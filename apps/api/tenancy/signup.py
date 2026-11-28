@@ -64,6 +64,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin import service as admin_service
 from apps.api.authn.subjects import load_subject
+from apps.api.billing.referrals import attribute_referral
 from apps.api.billing.trials import start_new_account_trial
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
@@ -395,6 +396,7 @@ async def create_self_serve_tenant(
     billing_email: str | None,
     plan_tier: SelfServeTier,
     ip: str | None = None,
+    referred_by: UUID | None = None,
 ) -> dict[str, Any]:
     """The tenant, its tier and its owner — in ONE transaction.
 
@@ -416,6 +418,7 @@ async def create_self_serve_tenant(
         await start_new_account_trial(
             session, tenant_id=tenant_id, actor=None, ip=ip, reason="self-serve signup"
         )
+        await attribute_referral(session, tenant_id=tenant_id, referred_by=referred_by)
         await write_audit(
             session,
             action="organization.self_serve_created",
@@ -424,7 +427,11 @@ async def create_self_serve_tenant(
             object_type="organization",
             object_id=str(tenant_id),
             ip=ip,
-            summary={"plan_tier": plan_tier, "vertical_template": vertical_template},
+            summary={
+                "plan_tier": plan_tier,
+                "vertical_template": vertical_template,
+                "referred": str(referred_by is not None),
+            },
         )
 
     created = await admin_service.create_organization(

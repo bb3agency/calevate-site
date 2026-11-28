@@ -13,7 +13,9 @@ stated correctly). On the first such payment at or above the minimum top-up it, 
    queued, `trials.end_trial`), or keeps
    the data of a trial that already ended without a sale (clears its pending `erase_after`);
 3. owes the account its own voice workspace (`queue_workspace_provisioning`, through the
-   outbox, in this same transaction), and the owner the go-live guide (`go_live_guides`).
+   outbox, in this same transaction), and the owner the go-live guide (`go_live_guides`);
+4. owes the partner who referred the account its reward, through the outbox
+   (`referrals.owe_referral_reward`, D-1055).
 
 An operator converting the trial of an account invoiced outside the wallet
 (`trial_routes.close_trial`) is the same fact by another door: `on_operator_conversion` stamps
@@ -46,6 +48,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.referrals import owe_referral_reward
 from apps.api.billing.trials import PAID_REASON, TRIAL_ACTIVE, end_trial, read_trial
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -138,6 +141,9 @@ async def on_payment_credited(
     converting, workspace_owed = await _unlock(
         session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON
     )
+    # A PAYMENT, and only a payment, earns the partner who referred this account its reward
+    # (D-1055): the complimentary and operator doors below are not money the client paid.
+    referral_owed = await owe_referral_reward(session, tenant_id=tenant_id)
     await write_audit(
         session,
         action="account.first_payment",
@@ -150,6 +156,7 @@ async def on_payment_credited(
             "amount_inr": str(amount_inr),
             "trial_converted": str(converting),
             "workspace_queued": str(workspace_owed),
+            "referral_reward_owed": str(referral_owed),
         },
     )
     log.info(

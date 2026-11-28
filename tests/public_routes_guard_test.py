@@ -221,8 +221,12 @@ class TestWiring:
         RAISED 56 -> 57 for `POST /v1/auth/signup/slug-availability` (wave A, W1): signup says
         a web address is taken before the form is sent. It needs the signed-in identity of the
         person signing up (`current_identity`), answers only taken or free for one slug, and
-        is rate limited like signup itself."""
-        assert len(exempt) <= 57, sorted(exempt)
+        is rate limited like signup itself.
+
+        RAISED 57 -> 58 for `GET /v1/public/partner-terms` (wave C, W11.4, D-1055): the public
+        partner page states the reward, or that it is being finalised, before anyone signs
+        in. Its body is one console setting and one constant, identical for everyone."""
+        assert len(exempt) <= 58, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

@@ -33,6 +33,7 @@ import { asText } from "@/lib/copilot/types";
 import { AddCreditDrawer } from "./AddCredit";
 import { AutoRechargePanel } from "./AutoRechargePanel";
 import { LowBalanceAlertPanel } from "./LowBalanceAlertPanel";
+import { PartnerLinkPanel } from "./PartnerLinkPanel";
 import {
   VOICE_TIERS,
   formatWhole,
@@ -424,6 +425,8 @@ export function BillingScreen({ slug }: { slug: string }) {
           <div className="space-y-3">
             <AutoTopUp session={session} />
             <LowBalanceAlertPanel session={session} wallet={wallet.data} />
+            {/* D-1055: this account's partner link, owner-only like the panels above. */}
+            <PartnerLinkPanel session={session} />
           </div>
         )}
         {/* D-707: the monthly platform fee, a separate payment from calling credit. */}

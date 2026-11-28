@@ -62,6 +62,12 @@ export interface PublicRoute {
    */
   readonly navLabel?: string;
   /**
+   * The footer's label, for a page the header has no room for but a visitor should still
+   * find from every page (the partner programme, the developer docs). Rendered by
+   * `pageShell.MarketingFooter` in this table's order.
+   */
+  readonly footerLabel?: string;
+  /**
    * Relative importance within this site, 0..1. It is a HINT about our own ranking of the
    * pages against each other and nothing more — it says nothing to a search engine about
    * how we compare to anybody else.
@@ -94,6 +100,37 @@ export interface PublicRoute {
  *     landing page.
  *   - `/invite` — reachable only with a token that came in an email.
  */
+/**
+ * THE FIVE JOBS an agent is sold for, one content page each (master plan W11.3). Plain data
+ * here rather than in the pages, because `PUBLIC_ROUTES` derives their paths from it and this
+ * module may import nothing.
+ */
+export const JOB_PAGES: readonly { readonly slug: string; readonly label: string }[] = [
+  { slug: "receptionist", label: "Answering your phone" },
+  { slug: "missed-call-call-back", label: "Calling back a missed call" },
+  { slug: "lead-call", label: "Calling a new lead" },
+  { slug: "campaigns", label: "Calling a list" },
+  { slug: "reminders", label: "Reminding before a date" },
+];
+
+/**
+ * PAGES BUILT AND HELD BACK. On disk, never in the sitemap or the navigation, `noindex`
+ * whenever they render, and answered 404 in a production build until their flag is on.
+ *
+ * The compare pages wait on counsel's review of comparative advertising (gate K-3, founder
+ * item 9 in the 28 Nov 2026 master plan). They name no other business (decided 28 Nov
+ * 2026) and state nothing about any alternative that is not a question the reader asks
+ * of it. Turning one on is this constant and nothing else: it moves the pages into the
+ * sitemap through `PUBLIC_ROUTES` above, so the flag is the whole publication act.
+ */
+export const COMPARE_PAGES_PUBLISHED = false as boolean;
+
+export const COMPARE_PAGES: readonly { readonly slug: string; readonly label: string }[] = [
+  { slug: "human-telecaller", label: "A person on the phone" },
+  { slug: "ivr", label: "A press-one phone menu" },
+  { slug: "calling-software", label: "A typical AI calling tool" },
+];
+
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     path: "/",
@@ -169,7 +206,73 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     changeFrequency: "daily",
     why: "the public status page (status.calevate.tech once OPERATIONS gate H-2 is done)",
   },
+  // ---- wave C, lane C5 (D-1055, D-1056) --------------------------------------------
+  {
+    path: "/trust",
+    footerLabel: "The rules on every dial",
+    priority: 0.7,
+    changeFrequency: "monthly",
+    why: "each compliance claim beside the mechanism that keeps it and the document behind it",
+  },
+  {
+    path: "/at-a-glance",
+    footerLabel: "At a glance",
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: "the one-page sales sheet: what we already do, each line with where it is kept",
+  },
+  {
+    path: "/developers",
+    footerLabel: "Developers",
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: "the public API and webhooks 0.6.1 shipped, drift-checked against the snapshot",
+  },
+  {
+    path: "/partners",
+    footerLabel: "Partners",
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: "the partner programme and its published terms",
+  },
+  {
+    path: "/telugu",
+    footerLabel: "Telugu calls",
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: "what an agent does in Telugu, the language the product leads with",
+  },
+  {
+    path: "/business-types",
+    footerLabel: "Business types",
+    priority: 0.6,
+    changeFrequency: "monthly",
+    why: "the eight business types signup offers, each with the details its agents start with",
+  },
+  ...JOB_PAGES.map(
+    (job): PublicRoute => ({
+      path: `/jobs/${job.slug}`,
+      priority: 0.6,
+      changeFrequency: "monthly",
+      why: `one job an agent does: ${job.label.toLowerCase()}`,
+    }),
+  ),
+  ...(COMPARE_PAGES_PUBLISHED
+    ? COMPARE_PAGES.map(
+        (page): PublicRoute => ({
+          path: `/compare/${page.slug}`,
+          priority: 0.5,
+          changeFrequency: "monthly",
+          why: `compared with ${page.label.toLowerCase()}`,
+        }),
+      )
+    : []),
 ];
+
+/** Every route on disk that is built but not published, for the guards that must skip it. */
+export const HELD_ROUTES: readonly string[] = COMPARE_PAGES_PUBLISHED
+  ? []
+  : COMPARE_PAGES.map((page) => `/compare/${page.slug}`);
 
 /**
  * URL PREFIXES NO CRAWLER MAY ENTER — read by `app/robots.ts`, and asserted against the

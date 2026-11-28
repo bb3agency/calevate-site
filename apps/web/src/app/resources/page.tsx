@@ -101,6 +101,23 @@ const READING: readonly { href: string; title: string; body: string }[] = [
       "The four rules enforced on every dial, where each part of a call runs, who can see " +
       "what, and the awkward calls an agent is tested against.",
   },
+  {
+    href: "/trust",
+    title: "The rules on every dial",
+    body: "Each rule a call keeps, how the product keeps it, and the document that says it.",
+  },
+  {
+    href: "/jobs/receptionist",
+    title: "One job at a time",
+    body:
+      "Answering your phone, calling back missed calls, calling new leads, calling a list " +
+      "and reminding before a date.",
+  },
+  {
+    href: "/business-types",
+    title: "The eight kinds of business",
+    body: "What an agent writes down for each kind of business you can choose at signup.",
+  },
 ];
 
 /**

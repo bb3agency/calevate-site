@@ -993,6 +993,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "What each client pays per month while the fee is on. A fee already raised keeps "
         "its amount.",
     ),
+    "partner_referral_reward_inr": _m(
+        "billing",
+        "prices",
+        "Partner referral reward",
+        "Credit a partner gets when a business it referred first pays. Empty: none is paid or "
+        "shown.",
+        details="The partner page shows this amount; until it is set it says rewards are being "
+        "finalised.",
+    ),
     "ai_overage_block_inr": _m(
         "billing",
         "prices",
@@ -1890,6 +1899,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- units ----------------------------------------------------------------------
     "self_serve_inr_per_min": ControlHint(unit="per minute"),
     "platform_fee_inr": ControlHint(unit="per month"),
+    "partner_referral_reward_inr": ControlHint(unit="per referral"),
     "ai_overage_block_inr": ControlHint(unit="per block"),
     "usd_inr_rate": ControlHint(unit="per US dollar"),
     "trial_call_max_seconds": ControlHint(kind="duration", unit="seconds"),
@@ -2051,6 +2061,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "platform_fee_enabled": "Decides whether every client is asked for a monthly fee.",
     "platform_fee_inr": "Every client is asked for this amount each month while the fee is on.",
     "ai_overage_block_inr": "Every client who buys extra AI help pays this amount.",
+    "partner_referral_reward_inr": "Every partner whose referred account first pays is credited "
+    "this amount, and the public partner page shows it.",
     "usd_inr_rate": "Used only if no rate was ever published, or with the override on.",
     "usd_inr_rate_override": "Every dollar cost converts at your manual rate while this is on.",
     "payment_provider": "Clients pay through the provider you choose.",

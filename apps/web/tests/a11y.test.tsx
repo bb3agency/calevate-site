@@ -163,6 +163,18 @@ import IndustriesPage from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
 import StatusPage from "@/app/status/page";
 import ResourcesPage from "@/app/resources/page";
+import AtAGlancePage from "@/app/(public)/at-a-glance/page";
+import BusinessTypesPage from "@/app/(public)/business-types/page";
+import ComparePage from "@/app/(public)/compare/[slug]/page";
+import PublicDevelopersPage from "@/app/(public)/developers/page";
+import JobCampaignsPage from "@/app/(public)/jobs/campaigns/page";
+import JobLeadCallPage from "@/app/(public)/jobs/lead-call/page";
+import JobMissedCallPage from "@/app/(public)/jobs/missed-call-call-back/page";
+import JobReceptionistPage from "@/app/(public)/jobs/receptionist/page";
+import JobRemindersPage from "@/app/(public)/jobs/reminders/page";
+import TeluguPage from "@/app/(public)/telugu/page";
+import TrustPage from "@/app/(public)/trust/page";
+import PartnersPage from "@/app/partners/page";
 import RoiPage from "@/app/roi/page";
 import SecurityPage from "@/app/security/page";
 import SolutionsPage from "@/app/solutions/page";
@@ -4194,6 +4206,8 @@ const CLIENT_SCREENS: Screen[] = [
       // header in its most dangerous state (`billingHub.tsx` explains the defaults).
       ...hubUsageIdle(),
       [COST_PER_RESULT_ROUTE]: COST_PER_RESULT,
+      // D-1055: the partner link, not made yet, with no reward published.
+      "/v1/billing/partner-link": { code: null, reward_inr: null },
       // The lot queue of a wallet that has run dry: no open lot, no minutes on either quality.
       "/v1/billing/wallet/lots": {
         lots: [],
@@ -4353,6 +4367,49 @@ const CLIENT_SCREENS: Screen[] = [
     realm: "client",
     element: () => <ResourcesPage />,
     routes: {},
+  },
+  // Wave C lane C5 (D-1055, D-1056): the trust page, the sales sheet, the developer docs,
+  // the partner programme, the content estate and the held compare pages.
+  { file: "(public)/trust/page.tsx", realm: "client", element: () => <TrustPage />, routes: {} },
+  {
+    file: "(public)/at-a-glance/page.tsx",
+    realm: "client",
+    element: () => <AtAGlancePage />,
+    routes: RATE_CARD_ROUTES,
+  },
+  { file: "(public)/developers/page.tsx", realm: "client", element: () => <PublicDevelopersPage />, routes: {} },
+  {
+    file: "partners/page.tsx",
+    realm: "client",
+    element: () => <PartnersPage />,
+    routes: { "/v1/public/partner-terms": { reward_inr: null, min_first_payment_inr: "500.00" } },
+  },
+  { file: "(public)/telugu/page.tsx", realm: "client", element: () => <TeluguPage />, routes: RATE_CARD_ROUTES },
+  {
+    file: "(public)/business-types/page.tsx",
+    realm: "client",
+    element: () => <BusinessTypesPage />,
+    routes: RATE_CARD_ROUTES,
+  },
+  ...(
+    [
+      ["receptionist", JobReceptionistPage],
+      ["missed-call-call-back", JobMissedCallPage],
+      ["lead-call", JobLeadCallPage],
+      ["campaigns", JobCampaignsPage],
+      ["reminders", JobRemindersPage],
+    ] as const
+  ).map(([slug, Page]) => ({
+    file: `(public)/jobs/${slug}/page.tsx`,
+    realm: "client" as const,
+    element: () => <Page />,
+    routes: RATE_CARD_ROUTES,
+  })),
+  {
+    file: "(public)/compare/[slug]/page.tsx",
+    realm: "client",
+    element: () => <ComparePage params={Promise.resolve({ slug: "calling-software" })} />,
+    routes: RATE_CARD_ROUTES,
   },
   // The public legal pages. Swept here so the coverage guard below sees them, and swept
   // AGAIN — over all eight documents rather than this one representative — in

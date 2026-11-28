@@ -63,6 +63,9 @@ const CLIENT_FACING = [
   "src/app/industries",
   "src/app/resources",
   "src/app/security",
+  // Wave C lane C5: the trust, sales-sheet, content, developer and partner pages.
+  "src/app/(public)",
+  "src/app/partners",
   "src/components/marketing",
   "src/lib/marketing",
 ];

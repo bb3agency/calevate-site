@@ -31,6 +31,7 @@ import { BrandLockup } from "@/components/brand";
 import { SkipLink } from "@/components/ui";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
+import { PUBLIC_ROUTES } from "@/lib/site";
 
 import { SmoothScroll } from "./motion";
 import { NAV_ROUTES, SiteHeader } from "./siteHeader";
@@ -214,6 +215,11 @@ export function ClosingCta({ line }: { line: string }) {
   );
 }
 
+/** The pages the footer offers beyond the header's, derived from `lib/site.footerLabel`. */
+export const FOOTER_ROUTES: readonly { href: string; label: string }[] = PUBLIC_ROUTES.flatMap(
+  (route) => (route.footerLabel ? [{ href: route.path, label: route.footerLabel }] : []),
+);
+
 /**
  * The footer.
  *
@@ -245,6 +251,20 @@ export function MarketingFooter() {
               </Link>
             </li>
             {NAV_ROUTES.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className="inline-block rounded-sm py-1 text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3.5"
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="More">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {FOOTER_ROUTES.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

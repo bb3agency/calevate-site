@@ -165,6 +165,14 @@ class Organization(PKMixin, TimestampMixin, Base):
             f"AND call_lines <= {CALL_LINES_MAX})",
             name="call_lines_range",
         ),
+        # The partner programme (D-1055, migration c4d8e1f7a2b6).
+        CheckConstraint(
+            "partner_code IS NULL OR partner_code ~ '^[a-z2-9]{10}$'", name="partner_code_shape"
+        ),
+        CheckConstraint(
+            "referred_by_tenant_id IS NULL OR referred_by_tenant_id <> id",
+            name="not_self_referred",
+        ),
         CheckConstraint(
             "caller_memory_attestation_version IS NULL OR caller_memory_attestation_version >= 1",
             name="caller_memory_attestation_version",
@@ -397,6 +405,15 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: On the row, because `audit_log` keeps who and what but not the words; set only with
     #: `first_paid_via = 'complimentary'`.
     first_paid_reason: Mapped[str | None] = mapped_column(Text)
+    #: THE PARTNER PROGRAMME (D-1055, migration c4d8e1f7a2b6). `partner_code` is the code in
+    #: this account's partner link, minted when the owner first asks for the link
+    #: (`billing/referrals.ensure_partner_code`). `referred_by_tenant_id` is the account whose
+    #: code was given when this one signed up, written once in the birth transaction; its
+    #: first payment owes that account the reward (`billing/referrals.owe_referral_reward`).
+    partner_code: Mapped[str | None] = mapped_column(Text, unique=True)
+    referred_by_tenant_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="SET NULL")
+    )
     #: THE MONTHLY PLATFORM FEE WAIVER (D-707, migration e5a1d706c3f2). An operator may
     #: excuse one client from the platform-wide fee, with a reason; the three columns are
     #: set and cleared together (a CHECK holds it) and every change writes an audit row

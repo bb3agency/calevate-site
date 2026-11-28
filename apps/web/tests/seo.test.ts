@@ -15,6 +15,17 @@ import { metadata as signupMetadata } from "@/app/signup/layout";
 import { metadata as solutionsMetadata } from "@/app/solutions/page";
 import { metadata as statusMetadata } from "@/app/status/page";
 import { metadata as whyCalevateMetadata } from "@/app/why-calevate/page";
+import { metadata as trustMetadata } from "@/app/(public)/trust/page";
+import { metadata as atAGlanceMetadata } from "@/app/(public)/at-a-glance/page";
+import { metadata as developersMetadata } from "@/app/(public)/developers/page";
+import { metadata as partnersMetadata } from "@/app/partners/page";
+import { metadata as teluguMetadata } from "@/app/(public)/telugu/page";
+import { metadata as businessTypesMetadata } from "@/app/(public)/business-types/page";
+import { metadata as receptionistMetadata } from "@/app/(public)/jobs/receptionist/page";
+import { metadata as missedCallMetadata } from "@/app/(public)/jobs/missed-call-call-back/page";
+import { metadata as leadCallMetadata } from "@/app/(public)/jobs/lead-call/page";
+import { metadata as campaignsMetadata } from "@/app/(public)/jobs/campaigns/page";
+import { metadata as remindersMetadata } from "@/app/(public)/jobs/reminders/page";
 import { NAV_ROUTES } from "@/components/marketing/siteHeader";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { organizationJsonLd, siteJsonLd, websiteJsonLd } from "@/lib/seo/structuredData";
@@ -56,6 +67,17 @@ const STATIC_METADATA: Readonly<Record<string, Metadata>> = {
   "/signup": signupMetadata,
   "/legal": legalIndexMetadata,
   "/status": statusMetadata,
+  "/trust": trustMetadata,
+  "/at-a-glance": atAGlanceMetadata,
+  "/developers": developersMetadata,
+  "/partners": partnersMetadata,
+  "/telugu": teluguMetadata,
+  "/business-types": businessTypesMetadata,
+  "/jobs/receptionist": receptionistMetadata,
+  "/jobs/missed-call-call-back": missedCallMetadata,
+  "/jobs/lead-call": leadCallMetadata,
+  "/jobs/campaigns": campaignsMetadata,
+  "/jobs/reminders": remindersMetadata,
 };
 
 /** `Metadata["title"]` is a union with a template form; these pages all use plain strings. */
