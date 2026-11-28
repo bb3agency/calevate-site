@@ -14,13 +14,13 @@ const ENGINE_DELETION_COPY: Record<string, string> = {
   not_deleted_expires_with_plan_retention:
     "not deleted at the voice platform; expires with its plan retention",
   contact_erasure_requested_in_client_workspace:
-    "erasure requested in this business's own workspace at the voice platform",
+    "erasure requested in this business's own space at the voice platform",
   call_content_deletion_requested:
     "deletion of each call's recording, transcript and details requested at the voice platform",
   call_content_and_contact_erasure_requested:
     "deletion of each call's content and of the contact requested at the voice platform",
   agents_contacts_and_workspace_deletion_requested:
-    "deletion of the account's agents, workspace and contacts requested at the voice platform",
+    "deletion of the account's agents, space and contacts requested at the voice platform",
 };
 
 export function engineDeletionCopy(status: string): string {

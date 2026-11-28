@@ -53,7 +53,7 @@ const QUESTIONS: { q: string; a: string }[] = [
   {
     q: "How do we get started?",
     a:
-      "You talk to us. We set the workspace up with you, build the agent from what you " +
+      "You talk to us. We set your business up with you, build the agent from what you " +
       "tell us about the business, and write in the facts it answers from. Nothing dials " +
       "anybody until you launch it.",
   },

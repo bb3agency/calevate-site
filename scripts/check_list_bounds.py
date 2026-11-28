@@ -268,6 +268,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/api-keys/{key_id}/renew": _API_KEY,
     "POST /v1/api-keys": _API_KEY,
     "GET /api/v1/me": _API_KEY,
+    "GET /v1/auth/client/accounts": BoundedByConstruction(
+        by="the caller's own memberships, LIMIT MAX_ACCOUNTS + 1 (51) and max_length on the model."
+    ),
     "POST /api/v1/webhooks": BoundedByConstruction(
         by=(
             "the stored subscription: at most the events `integrations/service.EVENT_TYPES` "

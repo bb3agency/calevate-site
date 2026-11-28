@@ -239,7 +239,7 @@ async def assert_email_verified(user_id: UUID) -> None:
         code="email_not_verified",
         title="Confirm your email address first",
         detail=(
-            "Your email address has not been confirmed yet, so we cannot create a workspace on it."
+            "Your email address has not been confirmed yet, so we cannot set up your business on it."
         ),
         remediation=(
             "Open your account settings, send yourself a confirmation code, and enter "

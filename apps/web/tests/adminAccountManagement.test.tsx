@@ -466,7 +466,7 @@ describe("the erasure panel", () => {
 
     await screen.findByText(/This client's data was erased on/);
     expect(container.textContent).toContain(
-      "Voice platform copies: deletion of the account's agents, workspace and contacts requested",
+      "Voice platform copies: deletion of the account's agents, space and contacts requested",
     );
     expect(container.textContent).not.toContain("agents_contacts_and_workspace_deletion_requested");
   });

@@ -466,6 +466,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "my-accounts":
+    "the accounts a login can open, read once on `/c` before any account is chosen; no account is in scope to announce it",
   authn: "the sign-in options of this deployment; they change with a deploy, not a write",
   // The phone service's state follows the dial hold, which a failed dial or a probe moves,
   // never a write anybody announces; both reads poll, faster while it is down.

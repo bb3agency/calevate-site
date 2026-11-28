@@ -3,6 +3,12 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.2 — 28-Nov-2026
+
+- Someone whose login opens more than one business now picks one when they sign in,
+  instead of seeing "Account not specified".
+- Client screens say "business" where they said "workspace".
+
 ## 0.6.1 — 28-Nov-2026
 
 - **API keys and a public API.** Integrations → Developers makes keys (the owner, with a code;

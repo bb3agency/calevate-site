@@ -189,7 +189,7 @@ function SignupClosed({
           <p>
             {deferred
               ? "New accounts are paused. Nothing you entered was wrong."
-              : "Every workspace is set up by hand with you."}
+              : "Every business is set up by hand with you."}
           </p>
           {/* The server's sentence wins when there is one; it knows why THIS request was
               refused. The fallback is only for the build-time closure, where no request
@@ -198,7 +198,7 @@ function SignupClosed({
             {remediation ??
               (deferred
                 ? "Give it a few minutes and try again."
-                : "Talk to us and we will set your workspace up with you.")}
+                : "Talk to us and we will set your business up with you.")}
           </p>
           {!deferred && SIGNUP_CONTACT_EMAIL && (
             <p className="flex items-start gap-1.5">
@@ -364,7 +364,7 @@ function SignupForm() {
             {created.name} is set up
           </h1>
           <p className="mt-2 text-body text-ink-muted">
-            Your workspace is at{" "}
+            Your business is at{" "}
             {/* A slug runs to 40 monospace characters, wider than a 360px card; without a
                 break point it pushes the page sideways. */}
             <code className="rounded bg-black/5 px-1 font-mono text-ink [overflow-wrap:anywhere] dark:bg-white/10">
@@ -582,7 +582,7 @@ function SignupForm() {
                 <span className="font-mono text-body text-ink-faint">/c/</span>
                 <input
                   {...props}
-                  {...valid.track("slug", "Choose a web address for your workspace.")}
+                  {...valid.track("slug", "Choose a web address for your business.")}
                   required={mustChooseSlug}
                   minLength={mustChooseSlug ? 3 : undefined}
                   // A phone keyboard capitalises and "corrects" the first word of a text

@@ -128,13 +128,13 @@ describe("a refused signup", () => {
       [SIGNUP]: problem(503, {
         type: "https://calevate.tech/problems/internal",
         title: "Service unavailable",
-        detail: "We could not create your workspace just now.",
+        detail: "We could not set up your business just now.",
         retryable: true,
       }),
     });
 
     expect(
-      await screen.findByText("We could not create your workspace just now."),
+      await screen.findByText("We could not set up your business just now."),
     ).toBeTruthy();
     // The three shapes a success would take. None of them may appear on a refusal.
     expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
@@ -152,14 +152,14 @@ describe("a refused signup", () => {
         type: "https://calevate.tech/problems/signup_disabled",
         title: "Signup disabled",
         detail: "Self-serve signup is not enabled on this deployment.",
-        remediation: "Ask us to set your workspace up.",
+        remediation: "Ask us to set your business up.",
       }),
     });
 
     expect(await screen.findByText("Signing up online is closed")).toBeTruthy();
     // The server's own remediation, not ours.
     expect(pageText()).toContain(
-      "Ask us to set your workspace up.",
+      "Ask us to set your business up.",
     );
     // A form whose every submission is refused is a trap, so it is gone rather than
     // disabled — and there is certainly no success.

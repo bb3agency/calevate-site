@@ -379,6 +379,16 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="_authenticated",
     ),
+    "GET /v1/auth/client/accounts": PublicRoute(
+        why=(
+            "The accounts a signed-in person can open, so `/c` offers a choice to someone "
+            "in more than one instead of refusing with `org_required`. It is not open: it "
+            "takes the client session cookie, names no account and reads only the caller's "
+            "own memberships through `user_session`; an operator's view-as session holds "
+            "no client cookie to reach it with."
+        ),
+        credential="_authenticated",
+    ),
     "POST /v1/auth/admin/stay-signed-in": PublicRoute(
         why=(
             "An operator's own 'Stay signed in' switch (D-766). It is not open: it takes an "

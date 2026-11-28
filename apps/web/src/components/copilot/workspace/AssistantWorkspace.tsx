@@ -74,7 +74,7 @@ export function ClientAssistantWorkspace({
         <Tile label="Routines on" value={routinesOn} onOpen={() => setTab("routines")} />
       </div>
       <Tabs
-        label={`${ASSISTANT_NAME}'s workspace`}
+        label={`${ASSISTANT_NAME}'s desk`}
         items={CLIENT_TABS.map((item) => ({
           value: item.value,
           label:
@@ -132,7 +132,7 @@ export function AdminAssistantWorkspace({
     <div className="space-y-5 pb-12">
       <PageHeader description={`Your conversation with ${ASSISTANT_NAME}, and everything it changed.`} />
       <Tabs
-        label={`${ASSISTANT_NAME}'s workspace`}
+        label={`${ASSISTANT_NAME}'s desk`}
         items={[...ADMIN_TABS]}
         value={tab}
         onValueChange={setTab}

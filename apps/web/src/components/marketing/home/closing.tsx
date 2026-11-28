@@ -86,7 +86,7 @@ export function Closing({ devSlug }: { devSlug?: string }) {
           <Reveal as="section" className={`${CARD} sm:p-8`}>
             <h2 className="text-xl font-semibold text-ink sm:text-2xl">Already a client</h2>
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
-              Your workspace is at{" "}
+              Your business is at{" "}
               <code className="rounded bg-black/5 px-1 font-mono text-[13px] text-ink dark:bg-white/10">
                 /c/your-slug
               </code>{" "}
@@ -119,7 +119,7 @@ export function Closing({ devSlug }: { devSlug?: string }) {
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
               {SIGNUP_OPEN
                 ? "Set up your first agent. Nothing calls anyone until you say so."
-                : "Calevate does not open accounts online. Every workspace is set up by hand with you."}
+                : "Calevate does not open accounts online. Every business is set up by hand with you."}
             </p>
             <Link
               href="/signup"

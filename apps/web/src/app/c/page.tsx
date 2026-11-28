@@ -22,9 +22,9 @@
  * lands here and immediately bounces forward again — a Back button that does nothing.
  *
  * WHAT IT DOES NOT DO IS INVENT AN ACCOUNT. A person who belongs to more than one gets
- * `org_required` from the API, and there is no endpoint that lists their memberships — so
- * this says so plainly rather than guessing at one. That gap is real and named here rather
- * than hidden behind a redirect to whichever account happened to sort first.
+ * `org_required` from `/v1/me`; this then lists their accounts
+ * (`GET /v1/auth/client/accounts`) and lets them choose, rather than sending them to
+ * whichever account happened to sort first.
  */
 
 import { useEffect } from "react";
@@ -33,13 +33,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
 import { AuthProblemNotice } from "@/components/authn/fields";
-import { Card, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { Card, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
+import { lookup } from "@/lib/lookup";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
 
 export default function ClientConsoleJunction() {
@@ -108,6 +110,9 @@ function Resolve() {
     if (noWorkspace) window.location.replace("/signup");
   }, [noWorkspace]);
 
+  const several = me.error instanceof ApiProblem && me.error.code === "org_required";
+  if (several) return <ChooseAccount />;
+
   if (me.error != null && !noWorkspace) {
     return (
       <Card>
@@ -116,9 +121,6 @@ function Resolve() {
             We could not open your console
           </h1>
           <AuthProblemNotice error={me.error} />
-          {/* No read lists a person's businesses yet, so the way to another one is the
-              link it sent (e2e audit OB-34); said in one line, with the one button. */}
-          <p className="text-sm text-ink-muted">In more than one business? Open the link it sent you.</p>
           <a href={CLIENT_SIGN_IN_PATH} className={SECONDARY_BUTTON}>
             Sign in again
           </a>
@@ -130,4 +132,48 @@ function Resolve() {
   // Both the in-flight read AND the moment after it lands, while `replace` is in flight —
   // BUILD-LOG §52: loading is a skeleton, and a blank screen is not a loading state.
   return <Skeleton rows={3} label="Opening your console…" />;
+}
+
+const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member" };
+
+/** More than one account: the person picks. Oldest membership first, as `/v1/me` would. */
+function ChooseAccount() {
+  const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
+  if (accounts.isPending) return <Skeleton rows={3} label="Finding your accounts…" />;
+  if (accounts.isError) {
+    return (
+      <Card>
+        <div className="space-y-3">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Choose an account</h1>
+          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <div className="space-y-3">
+        <h1 className="text-xl font-semibold tracking-tight text-ink">Choose an account</h1>
+        <p className="text-sm text-ink-muted">Your login opens more than one.</p>
+        <ul className="divide-y divide-line rounded-md border border-line">
+          {accounts.data.accounts.map((account) => (
+            <li key={account.slug}>
+              <a
+                href={`/c/${account.slug}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+              >
+                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{account.name}</span>
+                <span className="shrink-0 text-meta text-ink-muted">
+                  {lookup(ROLE_WORDS, account.role) ?? account.role}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {accounts.data.more ? (
+          <p className="text-meta text-ink-muted">Only the first 50 are shown.</p>
+        ) : null}
+      </div>
+    </Card>
+  );
 }

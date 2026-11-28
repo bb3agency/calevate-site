@@ -17499,6 +17499,53 @@
         "title": "CityOut",
         "type": "object"
       },
+      "ClientAccountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "role"
+        ],
+        "title": "ClientAccountOut",
+        "type": "object"
+      },
+      "ClientAccountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ClientAccountOut"
+            },
+            "maxItems": 50,
+            "title": "Accounts",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "more"
+        ],
+        "title": "ClientAccountsOut",
+        "type": "object"
+      },
       "ClientCallLinesOut": {
         "additionalProperties": false,
         "description": "What the client sees of its own lines: the number in force, how many are busy now,\nand its request for more. Choosing the number stays the operator's (a commercial\ndecision), so the client asks rather than sets.",
@@ -95596,6 +95643,33 @@
         "summary": "Answer the step-up code, optionally for one named action",
         "tags": [
           "auth-admin"
+        ]
+      }
+    },
+    "/v1/auth/client/accounts": {
+      "get": {
+        "operationId": "my_accounts_v1_auth_client_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientAccountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The accounts your login can open, oldest membership first",
+        "tags": [
+          "auth-client"
         ]
       }
     },

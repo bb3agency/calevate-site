@@ -31,7 +31,7 @@ export const metadata: Metadata = publicPageMetadata({
   // panel instead of the form, so a description promising a form would be false half the
   // time — and the half where it is false is the one a stranger arrives on.
   description:
-    "How a business gets a Calevate workspace: what you choose during setup, the " +
+    "How a business gets started on Calevate: what you choose during setup, the " +
     "languages an agent can answer in, and who to contact if self-serve signup is closed.",
 });
 

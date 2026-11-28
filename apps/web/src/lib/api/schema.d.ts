@@ -6210,6 +6210,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/client/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The accounts your login can open, oldest membership first */
+        get: operations["my_accounts_v1_auth_client_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/client/google/complete": {
         parameters: {
             query?: never;
@@ -22665,6 +22682,22 @@ export interface components {
             available: number;
             /** Name */
             name: string;
+        };
+        /** ClientAccountOut */
+        ClientAccountOut: {
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Slug */
+            slug: string;
+        };
+        /** ClientAccountsOut */
+        ClientAccountsOut: {
+            /** Accounts */
+            accounts: components["schemas"]["ClientAccountOut"][];
+            /** More */
+            more: boolean;
         };
         /**
          * ClientCallLinesOut
@@ -56184,6 +56217,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    my_accounts_v1_auth_client_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAccountsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
