@@ -7,7 +7,7 @@ is stored for review. The job:
    redelivery or a replaced draft never runs it twice;
 2. builds the agent as its publish would (`agents/service.campaign_config` / `line_config`
    over the DRAFT, never saved) and runs the call simulation the release gate runs
-   (`scripts/call_sim`): a cooperative caller, one who gets stuck, and one who stops early
+   (`apps/workers/call_sim`): a cooperative caller, one who gets stuck, and one who stops early
    (an inbound line has no early stop: the third caller asks a business question, or has an
    emergency when the business's callers may be in danger);
 3. scores each call with the scorecard's own kinds (`scorecard.score_recording`); on a call
@@ -61,16 +61,16 @@ from apps.workers.script_assist import LeftOut
 from apps.workers.script_context import HolderKind
 
 if TYPE_CHECKING:
-    from scripts.call_sim.agent import AgentUnderTest
-    from scripts.call_sim.scorecard import Recording
-    from scripts.call_sim.simulate import Ask, Spend
+    from apps.workers.call_sim.agent import AgentUnderTest
+    from apps.workers.call_sim.scorecard import Recording
+    from apps.workers.call_sim.simulate import Ask, Spend
 
 log = get_logger(__name__)
 
 #: The ARQ name, as the outbox row carries it.
 TRY_JOB: Final = "try_script_draft"
 
-#: The callers a draft is tried on, by direction (`scripts/call_sim/personas`).
+#: The callers a draft is tried on, by direction (`apps/workers/call_sim/personas`).
 TRIES: Final[dict[str, tuple[str, ...]]] = {
     "outbound": ("cooperative", "stuck", "stops_early"),
     "inbound": ("cooperative", "stuck", "business_question"),
@@ -354,7 +354,7 @@ def finding_warnings(
 ) -> list[LeftOut]:
     """The findings as the review's warnings, in the owner's words, the first carrying the
     count. A step written again after the try says so: its new words were not tried."""
-    from scripts.call_sim.scorecard import label
+    from apps.workers.call_sim.scorecard import label
 
     names = {stage.id: stage.name for stage in script.stages}
     out: list[LeftOut] = []
@@ -475,9 +475,8 @@ def personas_for_try(direction: str, sensitive: frozenset[str] | None) -> tuple[
 async def _agent(
     tenant_id: UUID, kind: HolderKind, holder_id: UUID, script: CallScript
 ) -> tuple[AgentUnderTest, frozenset[str] | None]:
-    from scripts.call_sim.agent import config_agent
-
     from apps.api.agents import service as agents_service
+    from apps.workers.call_sim.agent import config_agent
 
     async with tenant_session(tenant_id) as session:
         if kind == "campaign":
@@ -496,8 +495,8 @@ async def _agent(
 async def _tried(
     agent: AgentUnderTest, keys: Sequence[str], ask: Ask, spend: Spend, model: str
 ) -> list[Recording]:
-    from scripts.call_sim.personas import BY_KEY
-    from scripts.call_sim.simulate import simulate
+    from apps.workers.call_sim.personas import BY_KEY
+    from apps.workers.call_sim.simulate import simulate
 
     return list(
         await asyncio.gather(
@@ -532,7 +531,7 @@ async def with_counts(rec: Recording, ask: Ask, spend: Spend, model: str) -> Rec
 async def _kinds(
     rec: Recording, agent: AgentUnderTest, ask: Ask, spend: Spend, model: str
 ) -> dict[str, int]:
-    from scripts.call_sim.scorecard import score_recording
+    from apps.workers.call_sim.scorecard import score_recording
 
     counted = await with_counts(rec, ask, spend, model)
     return dict(score_recording(counted, known=agent.known).kinds)
@@ -598,7 +597,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     if not capability.available or capability.provider != GOOGLE_PROVIDER:
         return await finish("skipped_no_model")
 
-    from scripts.call_sim.simulate import Spend, google_ask
+    from apps.workers.call_sim.simulate import Spend, google_ask
 
     model = leg.model
     ask = google_ask(settings.gemini_api_key, model)

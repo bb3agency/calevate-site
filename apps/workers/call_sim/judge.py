@@ -26,11 +26,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from apps.workers.chat import ChatLeg, ChatMessage, complete
 from calevate_shared.engine import azure_openai_base_url
 
-from scripts.call_sim.scorecard import Recording
-from scripts.call_sim.simulate import TIMEOUT_S, Ask, Spend, google_ask
+from apps.workers.call_sim.scorecard import Recording
+from apps.workers.call_sim.simulate import TIMEOUT_S, Ask, Spend, google_ask
+from apps.workers.chat import ChatLeg, ChatMessage, complete
 
 CRITERIA: Final[dict[str, str]] = {
     "register": (

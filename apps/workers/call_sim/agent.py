@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
 from calevate_shared.call_script import (
     CallScript,
     CollectField,
@@ -41,7 +40,9 @@ from calevate_shared.engine import (
     notice_fields,
 )
 
-ROOT: Final = Path(__file__).resolve().parents[2]
+from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
+
+ROOT: Final = Path(__file__).resolve().parents[3]
 FIXTURES: Final = ROOT / "scripts" / "fixtures" / "call_sim"
 KNOWLEDGE_TOOL: Final = "search_knowledge"
 
@@ -259,9 +260,10 @@ async def holder_agent(
 ) -> AgentUnderTest:
     """A campaign's or inbound line's agent as its publish would send it, read in its own tenant
     and never written. `contact_name` is a made-up name for a campaign's `{{lead_name}}`."""
+    from sqlalchemy import text
+
     from apps.api.agents import service as agents_service
     from apps.api.db.session import admin_session, tenant_session
-    from sqlalchemy import text
 
     kind, holder_id = parse_holder(spec)
     async with admin_session() as directory:
@@ -271,11 +273,14 @@ async def holder_agent(
             saved = (await session.execute(text(_HOLDER_SQL[kind]), {"h": holder_id})).first()
             if saved is None:
                 continue
-            build = (
-                agents_service.campaign_config if kind == "campaign" else agents_service.line_config
-            )
-            ident = {"campaign_id": holder_id} if kind == "campaign" else {"line_id": holder_id}
-            cfg = await build(session, tenant_id=tenant_id, script=script, **ident)
+            if kind == "campaign":
+                cfg = await agents_service.campaign_config(
+                    session, tenant_id=tenant_id, script=script, campaign_id=holder_id
+                )
+            else:
+                cfg = await agents_service.line_config(
+                    session, tenant_id=tenant_id, script=script, line_id=holder_id
+                )
             stored = script or (CallScript.model_validate(saved[0]) if saved[0] else None)
             return config_agent(
                 spec,

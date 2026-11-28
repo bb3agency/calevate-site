@@ -79,10 +79,12 @@ def _script(*stages: ConversationStage, **kw: object) -> CallScript:
 
 
 def test_a_script_without_outcomes_compiles_exactly_as_before() -> None:
-    """FAILS IF: adding step outcomes changed what a script without any compiles to."""
+    """FAILS IF: a script without step outcomes gets an outcome condition. Since 0.5.97 every
+    script with steps carries the steps rules under `OUTCOMES_HEADER` (`STEPS_LEAD`), so the
+    header alone is not an outcome."""
     script = _script(_stage("s1", "Purpose"), _stage("s2", "Close"))
     body = compile_call_script(script)
-    assert OUTCOMES_HEADER not in body
+    assert "Go on only when" not in body
     assert all("This step is done when" not in step.detail for step in native_steps(script))
 
 

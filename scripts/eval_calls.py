@@ -60,12 +60,11 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
+from apps.workers.call_sim import scorecard as sc
+from apps.workers.call_sim.agent import FIXTURES, ROOT, AgentUnderTest, fixture_agent, holder_agent
+from apps.workers.call_sim.personas import BY_KEY, Persona, personas_for
 from calevate_shared.call_script import CallScript
 from calevate_shared.calling_window import IST
-
-from scripts.call_sim import scorecard as sc
-from scripts.call_sim.agent import FIXTURES, ROOT, AgentUnderTest, fixture_agent, holder_agent
-from scripts.call_sim.personas import BY_KEY, Persona, personas_for
 
 CANNOT_RUN: Final = 2
 GATE_FAILED: Final = 1
@@ -161,10 +160,9 @@ async def live_card(
     record: Path | None,
     judge: bool,
 ) -> tuple[sc.Scorecard, list[sc.Recording], Decimal, list[str]]:
+    from apps.workers.call_sim import judge as judging
+    from apps.workers.call_sim.simulate import Spend, google_ask, price, read_steps, simulate
     from apps.workers.script_sim_gate import with_counts
-
-    from scripts.call_sim import judge as judging
-    from scripts.call_sim.simulate import Spend, google_ask, price, read_steps, simulate
 
     agent_ask = google_ask(live.key, live.model)
     caller_ask = google_ask(live.key, live.caller_model)
@@ -349,9 +347,8 @@ COUNTER_LABELS: Final = ROOT / "tests" / "fixtures" / "turn_counts"
 async def calibrate_counter() -> int:
     """The per-turn counter (W3.10) on each labelled call: the turns it missed and the turns
     it flagged that the labels say ask one thing. Exit 1 unless every call is clean."""
+    from apps.workers.call_sim.simulate import Spend, google_ask, price
     from apps.workers.script_sim_gate import calibration, count_turns
-
-    from scripts.call_sim.simulate import Spend, google_ask, price
 
     key, model = await _prepare()
     if not key:
@@ -483,8 +480,8 @@ async def run(args: argparse.Namespace) -> int:
 
 
 async def _judge_pairs(live: Live, runs: list[list[sc.Recording]], notes: list[str]) -> str:
-    from scripts.call_sim import judge as judging
-    from scripts.call_sim.simulate import Spend
+    from apps.workers.call_sim import judge as judging
+    from apps.workers.call_sim.simulate import Spend
 
     grader = judging.judge_leg(live.key, live.model)
     spend = Spend()

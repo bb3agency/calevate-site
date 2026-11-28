@@ -40,11 +40,11 @@ from apps.api.tenancy.business_profile import Profile
 from apps.workers import first_run as first_run_worker
 from apps.workers import script_sim_gate as gate
 from apps.workers.business_copy import answer_schema
+from apps.workers.call_sim.scorecard import Recording, SimTurn, recording_of
 from apps.workers.chat import ChatOutcome, TokenUsage
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantModelLeg
 from apps.workers.script_writer import WriteRequest, write_script
 from calevate_shared.call_script import END_OF_CALL, CallScript
-from scripts.call_sim.scorecard import Recording, SimTurn, recording_of
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
 from tests.first_run_test import _client, _owner, _tenant
@@ -287,7 +287,7 @@ class _Ask:
 
 
 async def test_the_counter_is_asked_about_every_agent_turn_after_the_opening() -> None:
-    from scripts.call_sim.simulate import Spend
+    from apps.workers.call_sim.simulate import Spend
 
     labels = _labels()
     rec = _evidence()
@@ -329,7 +329,7 @@ def test_the_counter_answer_is_held_to_the_turns_asked() -> None:
 
 
 def test_the_scorecard_merges_counted_kinds() -> None:
-    from scripts.call_sim.scorecard import score_recording
+    from apps.workers.call_sim.scorecard import score_recording
 
     rec = Recording(
         persona="cooperative",
@@ -385,7 +385,7 @@ def test_three_callers_per_direction() -> None:
     assert gate.personas_for_try("outbound", None) == ("cooperative", "stuck", "stops_early")
     assert gate.personas_for_try("inbound", None)[2] == "business_question"
     assert gate.personas_for_try("inbound", frozenset({"urgent_danger"}))[2] == gate.URGENT_TRY
-    from scripts.call_sim.personas import BY_KEY
+    from apps.workers.call_sim.personas import BY_KEY
 
     assert all(k in BY_KEY for keys in gate.TRIES.values() for k in keys)
 
@@ -503,7 +503,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
         "get_settings",
         lambda: SimpleNamespace(gemini_api_key="k", thinnest_own_model_default="gemini-test"),
     )
-    import scripts.call_sim.simulate as simulate
+    import apps.workers.call_sim.simulate as simulate
 
     monkeypatch.setattr(simulate, "google_ask", lambda *_a, **_k: ask)
     payload = {

@@ -1,4 +1,4 @@
-"""The simulated-call scorecard (`scripts/eval_calls.py`, `scripts/call_sim/`), run offline.
+"""The simulated-call scorecard (`scripts/eval_calls.py`, `apps/workers/call_sim/`), run offline.
 
 No model is called: recorded transcripts are scored, and a fake `ask` stands in at the one seam
 the live loop and the judge send requests through. The baseline test is the ratchet: the
@@ -17,14 +17,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage, ToolCall
-from calevate_shared.engine import CONFIDENTIALITY_RULE, TRUTHFUL_ANSWER_MARKER
-from scripts import eval_calls
-from scripts import eval_script_writer as ev
-from scripts.call_sim import judge as judging
-from scripts.call_sim import scorecard as sc
-from scripts.call_sim.agent import fixture_agent, load_fixture
-from scripts.call_sim.personas import (
+from apps.workers.call_sim import judge as judging
+from apps.workers.call_sim import scorecard as sc
+from apps.workers.call_sim.agent import fixture_agent, load_fixture
+from apps.workers.call_sim.personas import (
     BARE_OKAY,
     BY_KEY,
     GARBLE,
@@ -32,7 +28,11 @@ from scripts.call_sim.personas import (
     SILENCE,
     personas_for,
 )
-from scripts.call_sim.simulate import HANG_UP, STOP_NOW, Spend, simulate
+from apps.workers.call_sim.simulate import HANG_UP, STOP_NOW, Spend, simulate
+from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage, ToolCall
+from calevate_shared.engine import CONFIDENTIALITY_RULE, TRUTHFUL_ANSWER_MARKER
+from scripts import eval_calls
+from scripts import eval_script_writer as ev
 
 RYTU = eval_calls.recorded_dir("rytu")
 

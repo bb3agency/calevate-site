@@ -259,7 +259,7 @@ def test_the_writers_are_told_one_action_then_stop() -> None:
 @pytest.mark.parametrize("said", ["ఏమయ్యాక చెప్పాలి", "Emayyaaka cheppaali", "कैसे करना है"])
 def test_a_confused_line_with_no_question_mark_is_a_question_never_a_done(said: str) -> None:
     from apps.api.agents.turn_checks import asks_question, caller_says_done
-    from scripts.call_sim import scorecard as sc
+    from apps.workers.call_sim import scorecard as sc
 
     assert asks_question(said)
     assert not caller_says_done(said)
@@ -267,7 +267,7 @@ def test_a_confused_line_with_no_question_mark_is_a_question_never_a_done(said: 
 
 
 def test_moving_on_after_a_confused_line_is_moving_on() -> None:
-    from scripts.call_sim import scorecard as sc
+    from apps.workers.call_sim import scorecard as sc
 
     turns = [
         Turn("Yes.", "Now tap the install button at the top."),

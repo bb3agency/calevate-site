@@ -30,7 +30,16 @@ from decimal import Decimal
 from typing import Any, Final
 
 import httpx
+from calevate_shared.calling_window import IST
+from calevate_shared.engine import google_openai_compat_base_url
+from calevate_shared.events import TranscriptTurn
+from calevate_shared.extraction import ExtractionSchemaSpec
+from calevate_shared.languages import find_language
+
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
+from apps.workers.call_sim.agent import AgentUnderTest
+from apps.workers.call_sim.personas import BARE_OKAY, GARBLE, SILENCE, Persona
+from apps.workers.call_sim.scorecard import Recording, SimTurn, done_signal
 from apps.workers.chat import (
     ChatLeg,
     ChatMessage,
@@ -39,15 +48,6 @@ from apps.workers.chat import (
     complete,
     replayed_tool_call,
 )
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import google_openai_compat_base_url
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionSchemaSpec
-from calevate_shared.languages import find_language
-
-from scripts.call_sim.agent import AgentUnderTest
-from scripts.call_sim.personas import BARE_OKAY, GARBLE, SILENCE, Persona
-from scripts.call_sim.scorecard import Recording, SimTurn, done_signal
 
 MAX_CALLER_TURNS: Final = 12
 #: A turn may call tools at most this many rounds before it must speak.
