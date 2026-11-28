@@ -7,6 +7,7 @@
     uv run python -m scripts.eval_calls --live --compare old.json new.json [--judge]
     uv run python -m scripts.eval_calls --write-baseline                 # after a reviewed change
     uv run python -m scripts.eval_calls --release --holder campaign:<uuid> --max-inr 200
+    uv run python -m scripts.eval_calls --calibrate-counter              # live: W3.10 counter
 
 THE RELEASE GATE (`--release`, docs/OPERATIONS.md §3.1): a change to what an agent is told on
 a call ships only with a live run on the release candidate's composed prompt. It is `--live
@@ -160,6 +161,8 @@ async def live_card(
     record: Path | None,
     judge: bool,
 ) -> tuple[sc.Scorecard, list[sc.Recording], Decimal, list[str]]:
+    from apps.workers.script_sim_gate import with_counts
+
     from scripts.call_sim import judge as judging
     from scripts.call_sim.simulate import Spend, google_ask, price, read_steps, simulate
 
@@ -185,6 +188,7 @@ async def live_card(
             max_turns=turns,
         )
         rec = await read_steps(rec, agent, json_ask, spend, live.model)
+        rec = await with_counts(rec, json_ask, spend, live.model)
         recordings.append(rec)
         if record is not None:
             save_recording(rec, record)
@@ -327,11 +331,52 @@ def parser() -> argparse.ArgumentParser:
         help=f"store this live run's counts as {LIVE_BASELINE.relative_to(ROOT)}",
     )
     p.add_argument(
+        "--calibrate-counter",
+        action="store_true",
+        help="live: the per-turn counter against the labelled turns in tests/fixtures/turn_counts",
+    )
+    p.add_argument(
         "--release",
         action="store_true",
         help=f"the release gate: --live --gate, {RELEASE_RUNS} runs of the release personas",
     )
     return p
+
+
+COUNTER_LABELS: Final = ROOT / "tests" / "fixtures" / "turn_counts"
+
+
+async def calibrate_counter() -> int:
+    """The per-turn counter (W3.10) on each labelled call: the turns it missed and the turns
+    it flagged that the labels say ask one thing. Exit 1 unless every call is clean."""
+    from apps.workers.script_sim_gate import calibration, count_turns
+
+    from scripts.call_sim.simulate import Spend, google_ask, price
+
+    key, model = await _prepare()
+    if not key:
+        print(
+            "No Google key (GEMINI_API_KEY) here; the calibration runs on the VPS.", file=sys.stderr
+        )
+        return CANNOT_RUN
+    ask, spend, clean = google_ask(key, model, json_mode=True), Spend(), True
+    for path in sorted(COUNTER_LABELS.glob("*.json")):
+        labels = json.loads(path.read_text(encoding="utf-8"))
+        rec = sc.recording_of(json.loads((ROOT / labels["recording"]).read_text(encoding="utf-8")))
+        lines = [(n, t.text) for n, t in enumerate(rec.turns, 1) if t.speaker == "agent"][1:]
+        found = calibration(
+            await count_turns(lines, ask, spend, model),
+            bundled=labels["bundled"],
+            report_back=labels["report_back"],
+        )
+        clean = clean and found.clean
+        print(
+            f"{path.stem}: missed bundled {list(found.missed_bundled)}, false bundled "
+            f"{list(found.false_bundled)}, missed report-back {list(found.missed_report_back)}, "
+            f"false report-back {list(found.false_report_back)}"
+        )
+    print(f"Spent about ₹{price(spend, _rates):.2f} on {model}.")
+    return 0 if clean else GATE_FAILED
 
 
 async def run(args: argparse.Namespace) -> int:
@@ -341,6 +386,8 @@ async def run(args: argparse.Namespace) -> int:
 
         vendor = vendor_rules()
     live: Live | None = None
+    if args.calibrate_counter:
+        return await calibrate_counter()
     if args.live:
         key, model = await _prepare()
         if not key:

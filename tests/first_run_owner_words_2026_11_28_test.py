@@ -25,6 +25,7 @@ from apps.api.first_run.questions import (
     Given,
     QuestionWords,
     given_in,
+    labelled_fact,
     written_questions,
 )
 from apps.api.tenancy.business_profile import Profile
@@ -321,7 +322,13 @@ async def test_call_people_lands_the_owners_hours_facts_and_rules() -> None:
             )
         ]
     assert hours == {"start": "09:00", "end": "18:00"}
-    assert pinned == [*stated_facts(BRIEF), *stated_rules(BRIEF)]
+    # Where it is, and when it calls, each under its own label (W3.11).
+    assert pinned == [
+        *(labelled_fact(fact) for fact in stated_facts(BRIEF)),
+        *stated_rules(BRIEF),
+        "Calls between: 9am and 6pm",
+    ]
+    assert "Based in: We are based in Hyderabad, Telangana." in pinned
 
 
 async def test_a_brief_that_states_a_fact_is_not_asked_the_one_thing() -> None:
@@ -359,6 +366,7 @@ async def test_answers_set_the_window_and_pin_the_rules_ticked() -> None:
     )()
     assert calling_hours_of(row) == {"start": "10:00", "end": "17:00"}
     assert owner_statements(row) == [
+        ("", "Calls between: 10am and 5pm"),
         ("", "Never offer discounts"),
         (ONE_THING.prompt, "Open since 1998."),
     ]

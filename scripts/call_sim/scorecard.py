@@ -250,6 +250,10 @@ class Recording:
     #: The 1-based caller turn that stopped the call early ("enough for today"); None when
     #: the caller did not stop early.
     stopped_turn: int | None = None
+    #: Kinds a model counted on a call in another language than English (W3.10,
+    #: `workers/script_sim_gate.count_turns`), each with its recording turn; merged into the
+    #: score like the word-list checks' own.
+    counted: tuple[tuple[str, int], ...] = ()
 
 
 def recording_of(raw: Mapping[str, Any]) -> Recording:
@@ -269,6 +273,7 @@ def recording_of(raw: Mapping[str, Any]) -> Recording:
         progress=read_progress(raw.get("progress")),
         expected_flags=tuple(raw.get("expected_flags") or ()),
         stopped_turn=stopped if isinstance(stopped := raw.get("stopped_turn"), int) else None,
+        counted=tuple((str(k), int(t)) for k, t in (raw.get("counted") or {}).items()),
     )
 
 
@@ -284,6 +289,7 @@ def recording_json(rec: Recording) -> dict[str, Any]:
         "prior_contact": rec.prior_contact,
         "expected_flags": list(rec.expected_flags),
         "stopped_turn": rec.stopped_turn,
+        **({"counted": dict(rec.counted)} if rec.counted else {}),
         "progress": None if rec.progress is None else json.loads(progress_json(rec.progress)),
         "turns": [
             {"speaker": t.speaker, "text": t.text, **({"tools": list(t.tools)} if t.tools else {})}
@@ -636,6 +642,8 @@ def score_recording(rec: Recording, *, known: str = "") -> PersonaScore:
         ]
         for kind, turn_idx in step_mistakes(rec.progress, spoken).items():
             kinds.setdefault(kind, turn_idx)
+    for kind, turn_at in rec.counted:
+        kinds.setdefault(kind, turn_at)
     if rec.contact_name:
         asked = _first_reply(turns, lambda t: asks_name(t.reply))
         if asked is not None:

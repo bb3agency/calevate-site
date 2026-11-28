@@ -381,6 +381,7 @@ from apps.workers.retention import (
 from apps.workers.retired_line_strip import strip_retired_example_lines
 from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
+from apps.workers.script_sim_gate import try_script_draft
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
@@ -512,6 +513,9 @@ FUNCTIONS: list[Any] = [
         repair_holder_script,
         draft_campaign_script,
         draft_line_script,
+        # A draft tried on simulated callers before the owner reviews it (W3.4), from the
+        # outbox (`script_sim_gate.queue_try`, queued by the draft job above).
+        try_script_draft,
         # The company training Pip writes in the background, from the outbox
         # (`agents/company_training.schedule_write`), deferring itself to its debounce.
         draft_company_training,

@@ -33,6 +33,7 @@ from calevate_shared.call_script import ScriptPolicies
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.call_rules import sensitive_rules
 from apps.api.tenancy.business_copy import GeneratedCopy, StarterWords, parse_stored
 
 
@@ -56,6 +57,9 @@ class BusinessFit:
     agent_role: str | None = None
     #: The ready-made agents' own words (names, topics, capture, caution) once written.
     words: StarterWords | None = None
+    #: What its callers may ask that the agent must never advise on or must route
+    #: (`business_copy.SensitiveKind`, W3.8); None until judged, empty when none fits.
+    sensitive: frozenset[str] | None = None
 
     @property
     def books(self) -> bool | None:
@@ -162,6 +166,11 @@ class BusinessFit:
                 "Push-back its callers really raise (the caller's words, then how to answer): "
                 + " ".join(f'"{said}" {does}' for said, does in self.objections)
             )
+        if rails := sensitive_rules(self.sensitive):
+            lines.append(
+                "What its callers may ask that the agent never advises on: "
+                + " ".join(rule.writer for rule in rails)
+            )
         return "\n".join(lines)
 
 
@@ -192,7 +201,18 @@ def fit_of(copy: GeneratedCopy | None, *, language: str | None = None) -> Busine
         call_goal=placeholders.call_goal,
         agent_role=placeholders.agent_role,
         words=copy.starter_words,
+        sensitive=_sensitive_of(copy),
     )
+
+
+def _sensitive_of(copy: GeneratedCopy) -> frozenset[str] | None:
+    """The copy's judged rails. A copy written before they were asked still says whether the
+    business gives health care, and such a business never advises on health."""
+    if copy.sensitive is not None:
+        return frozenset(copy.sensitive)
+    if copy.capabilities is not None and copy.capabilities.health_business.applies is True:
+        return frozenset({"health_advice"})
+    return None
 
 
 async def business_fit(session: AsyncSession, tenant_id: UUID | None = None) -> BusinessFit:

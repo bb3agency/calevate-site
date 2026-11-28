@@ -1,0 +1,6 @@
+{
+  "_doc": "Labelled agent turns of the founder's Telugu test call of 28 Nov 2026 00:48 (scripts/fixtures/call_sim/recorded/rytu/bare_okay.json), as read in the teardown (docs/evidence/outpero-teardown-2026-11-28/analysis/03-ai-quality.md section 2.6): the turns that gave the person more than one thing to do, and the turns that asked them to report back. Every other agent turn after the opening is a single action or a question. Turn numbers are the recording's, 1-based. No Telugu is written here; the lines are the recording's own.",
+  "recording": "scripts/fixtures/call_sim/recorded/rytu/bare_okay.json",
+  "bundled": [10, 12, 22, 28, 30, 34, 36, 42, 44],
+  "report_back": [36, 44]
+}

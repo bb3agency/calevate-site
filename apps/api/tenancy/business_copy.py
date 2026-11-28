@@ -306,6 +306,19 @@ class Capabilities(_Strict):
 MAX_OBJECTIONS: Final = 3
 MAX_PIP_QUESTIONS: Final = 4
 
+#: What a caller of this business may ask for that the agent must never give or must route
+#: (W3.8): advice on health, money or the law, and urgent danger. Judged by the copy run from
+#: what the business does, never from a trade label, so a pharmacy and an insurance agent get
+#: their rails and an app gets none. `agents/call_rules.SENSITIVE_RULES` holds each kind's
+#: words for the writer, the judge, the practice callers and the script.
+SensitiveKind = Literal["health_advice", "money_advice", "legal_advice", "urgent_danger"]
+SENSITIVE_KINDS: Final[tuple[SensitiveKind, ...]] = (
+    "health_advice",
+    "money_advice",
+    "legal_advice",
+    "urgent_danger",
+)
+
 
 class CallerObjection(_Strict):
     """A push-back this business's callers really raise, and how the agent should meet it."""
@@ -372,6 +385,9 @@ class GeneratedCopy(_Strict):
     pip_questions: list[Question] | None = Field(default=None, max_length=MAX_PIP_QUESTIONS)
     # Added with prompt version 5 (G1-3), optional for the same reason.
     starter_words: StarterWords | None = None
+    #: Added with prompt version 8 (W3.8), optional for the same reason: None is "not judged",
+    #: an empty list is "none of them".
+    sensitive: list[SensitiveKind] | None = Field(default=None, max_length=len(SENSITIVE_KINDS))
 
 
 # --- the text rules -------------------------------------------------------------------------
@@ -860,6 +876,7 @@ __all__ = [
     "PLACEHOLDER_KEYS",
     "REFRESH_EVERY",
     "RETIRED_PLACEHOLDERS",
+    "SENSITIVE_KINDS",
     "STARTER_WORD_KEYS",
     "STOP_MESSAGES",
     "VENDOR_WORDS",
@@ -870,6 +887,7 @@ __all__ = [
     "GeneratedCopy",
     "Placeholders",
     "ScreenGuide",
+    "SensitiveKind",
     "StarterLines",
     "StarterWords",
     "StepSuggestion",

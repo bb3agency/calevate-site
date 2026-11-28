@@ -95,6 +95,7 @@ from apps.api.tenancy.business_copy import (
     PROSE_MAX,
     QUESTION_MAX,
     REFRESH_EVERY,
+    SENSITIVE_KINDS,
     SHORT_MAX,
     STARTER_WORD_KEYS,
     GeneratedCopy,
@@ -133,7 +134,9 @@ JOB_NAME: Final = "generate_business_copy"
 #: symbols, the ellipsis, the spoken push-backs, the line caps), so a first answer can pass.
 #: Version 7: "appointment" is no longer a medical word, and the business is not framed as
 #: small (`calevate_shared.business_frame.BUSINESS_FRAME`).
-PROMPT_VERSION: Final = 7
+#: Version 8: what a caller may ask that the agent must never advise on or must route
+#: (`sensitive`, W3.8).
+PROMPT_VERSION: Final = 8
 
 #: The description handed to the model, in characters.
 MAX_INPUT_CHARS: Final = 9000
@@ -257,6 +260,12 @@ def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
                     "caller_noun": _STR,
                     "pip_questions": _strings(0, MAX_PIP_QUESTIONS),
                     "starter_words": _object(dict.fromkeys(STARTER_WORD_KEYS, _STR)),
+                    "sensitive": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": list(SENSITIVE_KINDS)},
+                        "minItems": 0,
+                        "maxItems": len(SENSITIVE_KINDS),
+                    },
                 }
             ),
         },
@@ -377,6 +386,14 @@ def instruction_for(inputs: Inputs) -> str:
         "'help callers with'; capture, the details its agent asks a caller for, in the order "
         "a conversation reaches them, as a clause; caution, the one thing its agent must "
         "never do or promise, as one sentence starting with Never. "
+        "sensitive: what this business's callers may ask for or be in that its agent must "
+        "never advise on or must send elsewhere at once, judged from what it does, never "
+        "from its name alone; each at most once, an empty list when none fits: health_advice, "
+        "callers may ask about an illness, a medicine or a treatment; money_advice, callers "
+        "may ask what to invest in, borrow, insure or pay in tax; legal_advice, callers may "
+        "ask what the law allows them or what to do in a dispute; urgent_danger, a caller may "
+        "be hurt, ill or in danger right now and need emergency help. An app, a shop or a "
+        "service that only sells or supports has none. "
         f"Keep short values under {SHORT_MAX} characters, one-line values under {LINE_MAX}, "
         f"prose under {PROSE_MAX}, details under {CHIP_MAX} and questions under "
         f"{QUESTION_MAX}; each capability reason under {LINE_MAX}. Only end_call_rules has a "
@@ -446,7 +463,7 @@ _DROPPABLE_ITEMS: Final[dict[str, int]] = {
 #: (a copy from an earlier prompt has none of them). The caller noun is one: every screen
 #: and plan that uses it says "person" or "caller" without it, and holding the whole copy on
 #: it left a client's profile unjudged on every run (production, 9 Nov 2026).
-_DROPPABLE_PARTS: Final = frozenset({"starter_words", "screen_guide", "caller_noun"})
+_DROPPABLE_PARTS: Final = frozenset({"starter_words", "screen_guide", "caller_noun", "sensitive"})
 #: The placeholders a stored copy may lack: the screens show their neutral example instead.
 #: The first eight are required of every copy, and the booking job must agree with the
 #: capabilities, so neither is ever left out.

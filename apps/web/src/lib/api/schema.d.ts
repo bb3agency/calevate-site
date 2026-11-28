@@ -27477,6 +27477,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Rule
+             * @default false
+             */
+            is_rule: boolean;
             /** Origin */
             origin: string;
             /** Pinned */

@@ -277,28 +277,52 @@ async def holder_agent(
             ident = {"campaign_id": holder_id} if kind == "campaign" else {"line_id": holder_id}
             cfg = await build(session, tenant_id=tenant_id, script=script, **ident)
             stored = script or (CallScript.model_validate(saved[0]) if saved[0] else None)
-            outbound = kind == "campaign"
-            name = contact_name if outbound else ""
-            return AgentUnderTest(
-                holder=spec,
-                language=cfg.language_primary,
-                direction="outbound" if outbound else "inbound",
-                system=prompt if prompt is not None else system_prompt(cfg, vendor),
-                first_words=_opening(cfg, name),
-                max_tokens=cfg.max_reply_tokens,
-                tools=tools_for(cfg),
-                known=cfg.system_prompt or "",
-                contact_name=name,
-                # A campaign calls people already on its list; an inbound caller is unknown.
-                prior_contact=True if outbound else None,
-                script=stored if stored is not None and stored.stages else None,
+            return config_agent(
+                spec,
+                cfg,
+                script=stored,
+                outbound=kind == "campaign",
+                contact_name=contact_name,
+                vendor=vendor,
+                prompt=prompt,
             )
     raise LookupError(f"{kind} {holder_id} not found")
+
+
+def config_agent(
+    holder: str,
+    cfg: AgentConfig,
+    *,
+    script: CallScript | None,
+    outbound: bool,
+    contact_name: str = "Ravi",
+    vendor: str = "",
+    prompt: str | None = None,
+) -> AgentUnderTest:
+    """A holder's agent from the config its publish builds (`campaign_config`/`line_config`),
+    for the harness and for the draft gate (`apps/workers/script_sim_gate`), which builds the
+    config over a draft that is not saved."""
+    name = contact_name if outbound else ""
+    return AgentUnderTest(
+        holder=holder,
+        language=cfg.language_primary,
+        direction="outbound" if outbound else "inbound",
+        system=prompt if prompt is not None else system_prompt(cfg, vendor),
+        first_words=_opening(cfg, name),
+        max_tokens=cfg.max_reply_tokens,
+        tools=tools_for(cfg),
+        known=cfg.system_prompt or "",
+        contact_name=name,
+        # A campaign calls people already on its list; an inbound caller is unknown.
+        prior_contact=True if outbound else None,
+        script=script if script is not None and script.stages else None,
+    )
 
 
 __all__ = [
     "AgentUnderTest",
     "Fixture",
+    "config_agent",
     "fixture_agent",
     "fixture_config",
     "fixture_known",
