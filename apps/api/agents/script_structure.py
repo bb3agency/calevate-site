@@ -17,6 +17,7 @@ from typing import Final
 
 from calevate_shared.call_script import (
     CALL_BACK,
+    END_OF_CALL,
     MAX_PRONUNCIATIONS,
     MAX_STAGE_BRANCHES,
     MAX_STAGE_COLLECT,
@@ -53,6 +54,9 @@ from apps.api.agents.script_shape import echo_branches
 CALL_BACK_TIME: Final = "When to call back"
 #: The way out such a step takes once the person gives a time.
 TIME_GIVEN: Final = "They give a time that suits them"
+#: The way out a step of Pip's with no other gets (`later_ways_given`): the person who stops
+#: part way is taken as a later (`call_script.STOPPED_EARLY_RULE`), never moved on.
+LATER_WAY_OUT: Final = "They cannot go on now, or want to do the rest later"
 
 
 def _explicit_exits(stage: ConversationStage) -> set[str]:
@@ -367,6 +371,42 @@ def without_fixed_endings(script: CallScript) -> CallScript:
     return script.model_copy(update={"style": mended})
 
 
+def later_ways_given(
+    script: CallScript, mine: set[str], manifest: CapabilityManifest | None
+) -> CallScript:
+    """`script` with each of Pip's steps before the last that has nowhere to go but on (no
+    way out, no Otherwise) given a way out for a person who cannot go on now or wants to do
+    the rest later: to the call back, or to the end on an account that keeps no call backs.
+    Without one the outcome section sends a step that cannot be reached on to the next step
+    (`mistake_lints.moved_on_unconfirmed_problems`): the Rytu Khata script of 28 Nov 2026 had
+    five such steps, and the repair, which rewrites words, could not add a way out. The
+    smaller step for a person who is stuck is the step's own `stuck` line, not a way out: a
+    call back stays the last resort (founder, 25 Nov 2026)."""
+    steps = stage_steps(script.stages)
+    if not steps:
+        return script
+    last = max(steps)
+    target = CALL_BACK if manifest is None or manifest.call_backs else END_OF_CALL
+    seen: set[int] = set()
+    stages = []
+    for stage, step in zip(script.stages, steps, strict=True):
+        first_of_step = step not in seen
+        seen.add(step)
+        if (
+            stage.id in mine
+            and first_of_step
+            and step != last
+            and stage.mode == "guide"
+            and not stage.branches
+            and not stage.otherwise
+        ):
+            stage = stage.model_copy(
+                update={"branches": [StageBranch(when=LATER_WAY_OUT, target=target)]}
+            )
+        stages.append(stage)
+    return script.model_copy(update={"stages": stages})
+
+
 def _mine(script: CallScript, base: CallScript | None) -> set[str]:
     """The ids of the steps Pip wrote or changed: all of them in a new script."""
     if base is None:
@@ -396,6 +436,7 @@ def settled(
     out = collected(out, context.collect, mine, context.call_back)
     out = time_taken(out, mine, context.call_back)
     out = ways_out_wired(out, mine, context.manifest)
+    out = later_ways_given(out, mine, context.manifest)
     out = pronounced(out, context)
     out = without_fixed_endings(out)
     return CallScript.model_validate(out.model_dump())
@@ -424,8 +465,10 @@ def policies_for_job(
 
 __all__ = [
     "CALL_BACK_TIME",
+    "LATER_WAY_OUT",
     "TIME_GIVEN",
     "collected",
+    "later_ways_given",
     "policies_for_job",
     "pronounced",
     "reached",

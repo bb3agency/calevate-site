@@ -87,11 +87,13 @@ def test_the_task_words_are_read_in_english_too_but_not_a_past_sign_up() -> None
     assert task_first_problem("opening_line", "You registered on our website.") is None
 
 
-def test_the_registry_warns_on_a_placed_opening_only() -> None:
+def test_the_registry_blocks_on_a_placed_opening_only() -> None:
+    # Block since D-1059 (founder, 28 Nov 2026): the live script still opened task-first
+    # while this only warned.
     script = CallScript(schema_version=2, opening_line=LIVE_OPENING)
     found = script_checks.run(script, PLACED, ids=("task_first_opening",))
     assert [f.path for f in found] == ["opening_line"]
-    assert found[0].severity == "warn"
+    assert found[0].severity == "block"
     answering = LintContext(manifest=CapabilityManifest(direction="inbound"))
     assert script_checks.run(script, answering, ids=("task_first_opening",)) == []
 

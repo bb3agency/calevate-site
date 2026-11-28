@@ -60,8 +60,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_checks, script_proposals
 from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps
-from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE
+from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, task_first_problem
 from apps.api.agents.owner_plan import OwnerPlan, numbered_items, opening_folded, owner_plan
+from apps.api.agents.owner_plan_shapes import (
+    ADOPTION_REASON_FIELD,
+    adoption_call,
+    adoption_framed,
+    device_split,
+)
 from apps.api.agents.owner_words import owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
 from apps.api.agents.script_lint import instruction_fields, offers_call_back
@@ -75,6 +81,7 @@ from apps.api.agents.script_plan import (
     plan_from_script,
     skeleton,
     with_base_ids,
+    with_required_ways,
 )
 from apps.api.agents.script_shape import structure_problems
 from apps.api.agents.script_structure import policies_for_job, settled
@@ -638,6 +645,36 @@ def outline_task_problems(raw: dict[str, Any], tasks: Sequence[str]) -> list[str
     return problems
 
 
+#: What the outline is told when code lays the adoption steps before it (`shaped`).
+ADOPTION_OUTLINE_NOTE: Final = (
+    "This call checks whether the person has started using what the business offers. Code "
+    "writes the steps that ask whether they use it already and why not yet, and the benefit "
+    "that answers their reason; plan only what comes after: each set-up action, then their "
+    "first real use, then the close. No step pitches it or checks their interest."
+)
+
+
+def adopting(context: ScriptContext) -> bool:
+    """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
+    the agent places whose job is getting people to start or keep using something."""
+    return context.placed and adoption_call(f"{context.main_task} {context.instruction}")
+
+
+def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
+    """`plan` with the call shapes code lays (`owner_plan_shapes`): the adoption steps for
+    an adoption call, and one path per device for a step whose actions depend on it. Only a
+    plan Pip made (from the main task's list, an outline or the playbook): the owner's own
+    steps and a saved script's shape are kept as they are."""
+    if plan.source not in ("task", "outline", "playbook"):
+        return plan
+    if adopting(context):
+        noted = {label.casefold(): label for label in context.lint().collect}
+        reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
+        plan = with_required_ways(adoption_framed(plan, reason_label=reason))
+    text = " ".join((context.main_task, context.instruction, *context.brief.facts))
+    return device_split(plan, text)
+
+
 def outline_request(
     context: ScriptContext,
     base: CallScript | None,
@@ -647,6 +684,8 @@ def outline_request(
     lines = [f"What the call is for:\n{context.main_task.strip()}"]
     if context.placed:
         lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
+    if adopting(context):
+        lines.append(ADOPTION_OUTLINE_NOTE)
     if tasks:
         lines.append(
             "The owner's tasks for the person, in their order (each its own step):\n"
@@ -911,6 +950,20 @@ async def _written(
     return out
 
 
+def _owners_instruction(problem: str, plan: ScriptPlan, script: CallScript) -> bool:
+    """Whether `problem` is on the instruction of a step the owner laid out, which the writer
+    keeps word for word (`owners_words_kept`): rewriting it would only be undone, so the
+    finding stays a warning for the owner."""
+    path = problem.partition(": ")[0].split(".")
+    if len(path) != 3 or path[0] != "stages" or path[2] != "instruction" or not path[1].isdigit():
+        return False
+    index = int(path[1])
+    if index >= len(script.stages):
+        return False
+    step = plan.step(script.stages[index].id)
+    return plan.source == "owner" and step is not None and step.owners
+
+
 @dataclass(slots=True)
 class _Checked:
     script: CallScript
@@ -933,7 +986,7 @@ async def _rounds(
     spends: list[Spent] = []
     left = [p for p in check(script) if by_step([p], script).keys() & set(targets)]
     for _round in range(REWRITE_ROUNDS):
-        failing = by_step(left, script)
+        failing = by_step([p for p in left if not _owners_instruction(p, plan, script)], script)
         keys = [k for k in targets if k in failing]
         if not keys or request_timeout(started) is None:
             break
@@ -1037,6 +1090,11 @@ async def _opening(
             if line and not force
             else []
         )
+        # The opening rule tells the writer to keep the task for the first step; a line that
+        # names it anyway (28 Nov 2026: "...calling to help you install the app") is sent
+        # back with the check's own words, the same finding that blocks it going live.
+        if line and dialled and not force and (task := task_first_problem(name, line)):
+            problems = [*problems, task]
         if line and not problems and not force:
             continue
         written, spent = await _opening_written(
@@ -1180,6 +1238,9 @@ def _unread_cleared(script: CallScript) -> CallScript:
 async def _whole(request: WriteRequest) -> WriteResult:
     context, base, started = request.context, request.base, request.started
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
+    # The adoption shape first: it can put a new step first, and the urgent-help side step
+    # hangs off whatever step 1 then is.
+    plan = shaped(context, plan)
     plan = with_sensitive_steps(plan, context.brief.fit)
     script = _unspoken_cleared(context, skeleton(plan, base))
     script, opened = await _opening(context, script, base, started)
@@ -1653,6 +1714,7 @@ async def write_script(request: WriteRequest) -> WriteResult:
 
 
 __all__ = [
+    "ADOPTION_OUTLINE_NOTE",
     "REWRITE_ROUNDS",
     "Mode",
     "OutcomesAsk",
@@ -1660,6 +1722,7 @@ __all__ = [
     "WriteRefusedError",
     "WriteRequest",
     "WriteResult",
+    "adopting",
     "by_step",
     "checked",
     "example_problems",
@@ -1668,6 +1731,7 @@ __all__ = [
     "openings_kept",
     "plan_for",
     "request_timeout",
+    "shaped",
     "stage_with",
     "with_opening",
     "with_parts",

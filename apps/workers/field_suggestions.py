@@ -61,6 +61,7 @@ from apps.api.agents.field_suggestions import (
     suggestion_fingerprint,
 )
 from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
+from apps.api.agents.owner_plan_shapes import ADOPTION_REASON_FIELD, adoption_call
 from apps.api.agents.script_builder import recompile_collect
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
 from apps.api.billing.models import (
@@ -419,6 +420,46 @@ def grounded(item: dict[str, Any], source: str, inputs: Inputs) -> bool:
     )
 
 
+#: Why the adoption detail is offered, as the owner reads it.
+ADOPTION_REASON_WHY: Final = (
+    "These calls check whether people have started using it; noting why not lets the "
+    "campaign's results show what keeps people from starting."
+)
+
+
+def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
+    """The detail a call shape needs, offered by code rather than the model: a campaign whose
+    calls check whether people have started using something (`owner_plan_shapes`) is offered
+    `ADOPTION_REASON_FIELD`, a typed choice whose counts the results page shows
+    (`campaigns/results` reads choice fields), with the person's own words kept where no
+    choice fits. Offered, never added: the job's list changes only when the owner accepts
+    (D-715). [] once the job notes it under its key or label."""
+    if kind != "campaign" or not adoption_call(inputs.purpose):
+        return []
+    wanted = ADOPTION_REASON_FIELD
+    if any(
+        f.key == wanted.key or normalise(f.label) == normalise(wanted.label) for f in inputs.fields
+    ):
+        return []
+    try:
+        validate_fields([*inputs.fields, wanted])
+    except ProblemError:
+        return []
+    values = list(wanted.enum_values or [])
+    return [
+        Suggestion(
+            id=suggestion_fingerprint("new_field", "", values, wanted.label),
+            kind="new_field",
+            field_key=wanted.key,
+            field_label=wanted.label,
+            values=values,
+            field=wanted,
+            reason=ADOPTION_REASON_WHY,
+            source="purpose",
+        )
+    ]
+
+
 def _new_field(
     item: dict[str, Any],
     values: list[str],
@@ -695,9 +736,17 @@ async def _store(
             )
         ).scalar()
         turned_down = {str(d) for d in dismissed or []}
-        suggestions = [
-            s for s in (answer.value if answer is not None else []) if s.id not in turned_down
-        ]
+        offered = [*shape_suggestions(kind, inputs), *(answer.value if answer is not None else [])]
+        labels: set[str] = set()
+        suggestions = []
+        for s in offered:
+            if s.id in turned_down or (
+                s.kind == "new_field" and normalise(s.field_label) in labels
+            ):
+                continue
+            labels.add(normalise(s.field_label))
+            suggestions.append(s)
+        suggestions = suggestions[:MAX_FIELD_SUGGESTIONS]
         closed = (
             await session.execute(
                 text(
@@ -857,6 +906,7 @@ async def rebuild_collect(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "ADOPTION_REASON_WHY",
     "COLLECT_JOB_NAME",
     "JOB_NAME",
     "SYSTEM_PROMPT",
@@ -864,6 +914,7 @@ __all__ = [
     "gather",
     "rebuild_collect",
     "script_text",
+    "shape_suggestions",
     "suggest_lead_details",
     "suggestions_from_model",
 ]
