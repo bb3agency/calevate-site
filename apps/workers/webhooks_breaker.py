@@ -39,7 +39,7 @@ log = get_logger(__name__)
 
 NOTICE_JOB: Final = breaker.PAUSED_NOTICE_JOB
 #: Hourly, at a minute no other fleet-wide walk uses (`tests/job_registration_test.py`).
-BREAKER_SWEEP_MINUTE: Final = 34
+BREAKER_SWEEP_MINUTE: Final = 38
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 120.0)
 #: How long the bell item shows; Resume is on the Integrations page whatever it says.
 IN_APP_DAYS: Final = 7

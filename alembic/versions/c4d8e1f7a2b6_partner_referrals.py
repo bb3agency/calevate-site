@@ -1,7 +1,7 @@
 """partner codes and signup attribution (D-1055)
 
 Revision ID: c4d8e1f7a2b6
-Revises: b2f7c4e9a1d3
+Revises: f3a8c6e2d417
 Create Date: 2026-11-28 12:00:00.000000
 
 Two columns on `organizations`, the tenant root, so no new table and no new policy: the
@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4d8e1f7a2b6"
-down_revision: str | None = "b2f7c4e9a1d3"
+down_revision: str | None = "f3a8c6e2d417"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

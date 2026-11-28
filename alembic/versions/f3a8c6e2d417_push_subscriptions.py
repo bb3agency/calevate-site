@@ -1,7 +1,7 @@
 """push_subscriptions: the phones and browsers a person has turned alerts on for (D-1054)
 
 Revision ID: f3a8c6e2d417
-Revises: b2f7c4e9a1d3
+Revises: d1053a7c4e2f
 Create Date: 2026-11-28
 
 One row per Web Push subscription (W3C Push API `PushSubscription`): the push service's
@@ -42,7 +42,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f3a8c6e2d417"
-down_revision: str | Sequence[str] | None = "b2f7c4e9a1d3"
+down_revision: str | Sequence[str] | None = "d1053a7c4e2f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
