@@ -89,6 +89,11 @@ _INDIC = (
 
 #: {file: (strings with Indian-language letters, why)}.
 INDIC_ALLOWED: dict[str, tuple[int, str]] = {
+    "apps/api/crm/find.py": (
+        45,
+        "a detector: each Telugu letter and the Latin letter it reads as, so Find matches a "
+        "Telugu name typed in English letters (W7.4, D-1052); never spoken",
+    ),
     "apps/workers/step_writer.py": (
         1,
         "a detector: the particle seen doubled in a production draft, collapsed to one (27 Nov "
