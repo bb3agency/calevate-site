@@ -482,6 +482,7 @@ export const STATIC_FAMILIES: Record<string, string> = {
   // `notification_preferences` is in the server's QUIET_TABLES: only its owner writes it,
   // and the save puts the answer straight into this cache.
   "alert-preferences": "one person's own alert choices; their save writes the answer into the cache",
+  "push-devices": "one person's own phone-alert devices; each change refetches them",
   signup: "whether a web address is free, asked before the asker has an account to stream to",
   "integration-options": "the fixed list of services an account can connect",
   "api-keys":

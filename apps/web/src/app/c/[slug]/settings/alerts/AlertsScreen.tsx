@@ -6,6 +6,7 @@ import { AlertTable } from "./AlertTable";
 import { DailySummary } from "./DailySummary";
 import { DesktopAlerts } from "./DesktopAlerts";
 import { JobAlertsList } from "./JobAlertsList";
+import { PhoneAlerts } from "./PhoneAlerts";
 import { TeamList } from "./TeamList";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -239,6 +240,7 @@ export function AlertsScreen() {
       <JobAlertsList />
       <DailySummary />
       <DesktopAlerts />
+      <PhoneAlerts />
     </div>
   );
 }

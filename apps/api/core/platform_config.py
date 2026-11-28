@@ -361,6 +361,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # workers/tls_expiry reads it inside the daily cron, so the next run uses the new
     # value with no restart.
     "tls_origin_address": AppliesRule(LIVE),
+    # workers/push reads both through `get_settings()` on every send (D-1054).
+    "vapid_private_key": AppliesRule(LIVE),
+    "vapid_subject": AppliesRule(LIVE),
     "whatsapp_enabled": AppliesRule(LIVE),  # workers/whatsapp, per send
     "whatsapp_provider": AppliesRule(LIVE),
     "whatsapp_template_hot_lead": AppliesRule(LIVE),

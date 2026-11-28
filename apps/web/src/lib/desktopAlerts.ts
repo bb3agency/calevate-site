@@ -156,3 +156,153 @@ export function usePersonDesktopAlerts(
   const allows = useCallback((kind: AttentionKind) => computerAllows(prefs, kind), [prefs]);
   useDesktopAlerts(session.orgSlug, queue, href, allows);
 }
+
+// --- PHONE ALERTS (D-1054) ---------------------------------------------------------------
+//
+// Web Push from an installed web app: the service worker at `/sw.js` shows each alert the
+// server sends, even with every tab closed. The server half is `lib/api/pushAlerts.ts`.
+//
+// iPhone and iPad give a page Push only once it is added to the Home Screen and opened from
+// there (iOS/iPadOS 16.4+, "Web Push for Web Apps on iOS and iPadOS", webkit.org/blog/13878),
+// and only from a direct tap; `phoneAlertSupport` tells those apart so the screen can say
+// "add it to your Home Screen first" rather than "not supported".
+
+export const SERVICE_WORKER_PATH = "/sw.js";
+const DEVICE_KEY = (slug: string) => `calevate.phoneDevice.${slug}`;
+
+export type PhoneAlertSupport = "supported" | "needs-install" | "unsupported";
+
+function isAppleMobile(): boolean {
+  const ua = navigator.userAgent;
+  // iPadOS reports a desktop Safari user agent; its touch points give it away.
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+function isInstalled(): boolean {
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return standalone || window.matchMedia?.("(display-mode: standalone)").matches === true;
+}
+
+export function phoneAlertSupport(): PhoneAlertSupport {
+  if (typeof window === "undefined") return "unsupported";
+  if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+    return "supported";
+  }
+  return isAppleMobile() && !isInstalled() ? "needs-install" : "unsupported";
+}
+
+/** The browser's permission prompt. Call it from the click handler itself (Safari). */
+export function askNotificationPermission(): Promise<NotificationPermission> {
+  if (!("Notification" in window)) return Promise.resolve("denied");
+  if (Notification.permission !== "default") return Promise.resolve(Notification.permission);
+  return Notification.requestPermission();
+}
+
+export function notificationPermission(): NotificationPermission | "unsupported" {
+  return typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported";
+}
+
+export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const padded = (value + "=".repeat((4 - (value.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(padded);
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function sameKey(subscription: PushSubscription, key: Uint8Array): boolean {
+  const current = subscription.options.applicationServerKey;
+  if (!current) return false;
+  const bytes = new Uint8Array(current);
+  return bytes.length === key.length && bytes.every((b, i) => b === key[i]);
+}
+
+/** Our own short words for this device, shown in the device list. Never sent anywhere else. */
+export function deviceLabel(ua: string = navigator.userAgent): string {
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : "Browser";
+  const system = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPod/.test(ua)
+      ? "iPhone"
+      : /iPad/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1)
+        ? "iPad"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Macintosh/.test(ua)
+            ? "Mac"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : "this device";
+  return `${browser} on ${system}`;
+}
+
+export type DeviceSubscription = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  label: string;
+};
+
+/**
+ * Register the service worker and subscribe with the server's key. A subscription made with
+ * an older key (the platform rotated it) is dropped and made again, since the push service
+ * would refuse every message signed with the new one.
+ */
+export async function subscribeThisDevice(publicKey: string): Promise<DeviceSubscription> {
+  const key = base64UrlToBytes(publicKey);
+  const registration = await navigator.serviceWorker.register(SERVICE_WORKER_PATH, {
+    scope: "/",
+    updateViaCache: "none",
+  });
+  await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (subscription && !sameKey(subscription, key)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const json = subscription.toJSON();
+  return {
+    endpoint: json.endpoint ?? subscription.endpoint,
+    keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
+    label: deviceLabel(),
+  };
+}
+
+export async function unsubscribeThisDevice(): Promise<void> {
+  const registration = await navigator.serviceWorker?.getRegistration("/");
+  const subscription = await registration?.pushManager.getSubscription();
+  await subscription?.unsubscribe();
+}
+
+/** The id the server gave this browser's subscription, kept so the list can say "this device". */
+export function thisDeviceId(slug: string): string | null {
+  try {
+    return window.localStorage.getItem(DEVICE_KEY(slug));
+  } catch {
+    return null;
+  }
+}
+
+export function rememberThisDevice(slug: string, id: string): void {
+  try {
+    window.localStorage.setItem(DEVICE_KEY(slug), id);
+  } catch {
+    // Storage blocked: the list cannot mark this device, and alerts still arrive.
+  }
+}
+
+export function forgetThisDevice(slug: string): void {
+  try {
+    window.localStorage.removeItem(DEVICE_KEY(slug));
+  } catch {
+    // Nothing was kept.
+  }
+}

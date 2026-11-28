@@ -4068,6 +4068,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # Alert choices and the alert gate's record (D-1048): ids and our own sentences.
         await session.execute(text("DELETE FROM notification_preferences"))
         await session.execute(text("DELETE FROM notification_deliveries"))
+        # Phone-alert devices (D-1054): push endpoints and keys, gone with the account.
+        await session.execute(text("DELETE FROM push_subscriptions"))
         # Requests for more calls at once: the account's own asks and our answers.
         await session.execute(text("DELETE FROM call_line_requests"))
         # Pip's notes (D-936): ids and counts about this account, gone with it.

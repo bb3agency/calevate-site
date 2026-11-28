@@ -247,7 +247,15 @@ _HOLDER_DIAGNOSIS = BoundedByConstruction(
 _ALERT_PREFERENCES = BoundedByConstruction(
     by=(
         "one row per `notifications/preferences.KINDS` entry (twelve), each with one cell per "
-        "`preferences.CHANNELS` entry (four); a fixed catalogue, not anybody's data."
+        "`preferences.CHANNELS` entry (five); a fixed catalogue, not anybody's data."
+    )
+)
+
+#: One person's phone-alert devices (D-1054).
+_PUSH_DEVICES = BoundedByConstruction(
+    by=(
+        "one person's devices, at most `notifications/push.MAX_DEVICES_PER_PERSON` (ten): "
+        "`push.save_device` deletes past it and `push.devices` LIMITs the read."
     )
 )
 
@@ -264,6 +272,7 @@ _API_KEY = BoundedByConstruction(
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/notifications/preferences": _ALERT_PREFERENCES,
     "PUT /v1/notifications/preferences": _ALERT_PREFERENCES,
+    "GET /v1/notifications/push": _PUSH_DEVICES,
     "POST /v1/api-keys/{key_id}/revoke": _API_KEY,
     "POST /v1/api-keys/{key_id}/renew": _API_KEY,
     "POST /v1/api-keys": _API_KEY,

@@ -74,6 +74,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import campaign_finished, preferences
 from apps.api.team_alerts import service as team_alerts
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
+from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, from_text, product_email
@@ -564,10 +565,9 @@ RELEASE_TENANTS_PER_TICK: Final = 200
 #: Items named one by one in the digest; the rest are "and N more".
 DIGEST_ITEMS: Final = 10
 
-_DUE_TENANTS = text(
-    "SELECT DISTINCT tenant_id FROM notification_deliveries "
-    "WHERE state IN ('held', 'folded') AND due_at <= :now ORDER BY tenant_id LIMIT :lim"
-)
+#: Through `alert_release_scan` (migration f3a8c6e2d417): `app.admin` widens `organizations`
+#: only, so a directory read of `notification_deliveries` itself sees no rows.
+_DUE_TENANTS = text("SELECT scanned_tenant_id FROM alert_release_scan(:now) ORDER BY 1 LIMIT :lim")
 _DUE_ROWS = text(
     "SELECT id, kind, channel, title, ref, state FROM notification_deliveries "
     "WHERE state IN ('held', 'folded') AND due_at <= :now "
@@ -628,6 +628,11 @@ async def release_one(tenant_id: UUID, *, now: datetime) -> str:
         if not rows:
             return "nothing_due"
         released: list[UUID] = []
+        # Phone alerts that waited go out as one message per device (D-1054).
+        phone = [UUID(str(r[0])) for r in rows if r[2] == "phone"]
+        if phone:
+            await push_alerts.queue_send(session, tenant_id=tenant_id, delivery_ids=phone)
+            released += phone
         for row in rows:
             if row[2] != "whatsapp":
                 continue

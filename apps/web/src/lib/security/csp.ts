@@ -42,7 +42,9 @@
  *    `src/fonts`, and the Noto faces `next/font/google` fetches at build time), so they
  *    are served from `/_next/static/media` — `'self'`. Every image is a local
  *    `/brand/*` asset (`components/brand.tsx`). There is no analytics, no CDN, no map
- *    tile, no avatar host, no service worker, no web worker and no manifest.
+ *    tile and no avatar host. The service worker (`public/sw.js`, phone alerts, D-1054)
+ *    and the manifest (`public/manifest.webmanifest`) are same-origin files, so
+ *    `worker-src 'self'` and `default-src 'self'` (for `manifest-src`) admit them.
  * 3. **`connect-src`.** The only cross-origin fetches this app makes are to the API:
  *    `lib/api/client.ts` builds `${API_BASE}${path}` for every request, including the
  *    event streams (`openEventStream`: the copilot's answers and a live call's speaker),
@@ -267,7 +269,8 @@ export function buildContentSecurityPolicy(
     // pdf.js reads an attached PDF's text in a worker the bundler serves from our own origin
     // (`lib/copilot/pdfText.ts`, D-781). Without this, `worker-src` falls back to
     // `script-src`, which also admits the payment, picker and SDK origins; naming `'self'`
-    // alone is narrower than what applied before. No `blob:`.
+    // alone is narrower than what applied before. No `blob:`. The phone-alert service
+    // worker (`public/sw.js`, D-1054) is the other same-origin worker it admits.
     "worker-src 'self'",
     `connect-src ${connect}`,
     `media-src ${mediaSources}`,
