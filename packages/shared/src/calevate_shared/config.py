@@ -1858,6 +1858,12 @@ class Settings(BaseSettings):
     platform_fee_enabled: bool = False
     platform_fee_inr: Decimal | None = Field(default=None, gt=0, le=1_000_000)
 
+    # THE PRICE OF ONE MORE CALL AT ONCE beyond what a client adds itself, in rupees a month
+    # (W6.6). The founder's figure: ThinnestAI has not stated what concurrency above our
+    # account's ceiling costs us (OPERATIONS question Q7), so there is no default, and the
+    # Phone number screen says "not available yet" until it is set.
+    extra_call_line_inr_per_month: Decimal | None = Field(default=None, gt=0, le=100_000)
+
     # THE EXTRA BLOCK OF DASHBOARD AI a client may buy once a month from calling credit, in
     # rupees (`billing/ai_quota`). A client-facing price, so the founder's console setting
     # rather than a code constant (audit of 5 Nov 2026, G8-1); ₹500 is the figure the founder

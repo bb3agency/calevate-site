@@ -122,6 +122,7 @@ from apps.api.campaigns.service import (
     campaign_dialable_now,
     campaign_hours_open,
     dispatch_blockers,
+    holiday_today,
     retry_spread_on,
     tenant_line_ceiling,
 )
@@ -834,6 +835,8 @@ async def _plan_tenant(
         tenant_budget = max(0, ceiling - work.active_outbound)
 
         now_ist = compliance_service.ist_now()
+        # One holiday list for the business (W6.3): read once, it closes every campaign.
+        on_holiday = await holiday_today(session, now_ist)
         for campaign in campaigns:
             campaign_id = campaign["id"]
             slider = campaign["concurrency"]
@@ -846,7 +849,7 @@ async def _plan_tenant(
             # on everything claimed. A campaign outside its hours is still VISITED
             # (`_settle_out_of_hours`): its last calls end after the window closes, and
             # without the visit it would say "running" with nobody left until morning.
-            if not campaign_hours_open(calling_hours, now_ist):
+            if on_holiday or not campaign_hours_open(calling_hours, now_ist):
                 settling.append(
                     _Settling(work.tenant_id, UUID(str(campaign_id)), retry_policy or {})
                 )

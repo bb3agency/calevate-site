@@ -452,6 +452,60 @@ export const DEFAULT_CAMPAIGN_LIMITS: CampaignLimits = {
   max_retry_attempts: 5,
   retry_gap_choices: [15, 30, 60, 120, 240, 1440],
 };
+export type CostEstimate = Schemas["CostEstimateOut"];
+
+/** About what this list will cost (W9.4), from this account's own calls; read when shown. */
+export function useCostEstimate(session: Session, campaignId: string, enabled = true): UseQueryResult<CostEstimate> {
+  return useQuery({
+    queryKey: ["campaign", session.orgSlug, campaignId, "cost-estimate"],
+    queryFn: () => apiRequest<CostEstimate>(session, `/v1/campaigns/${campaignId}/cost-estimate`),
+    enabled,
+  });
+}
+
+export type LeftOut = Schemas["LeftOutPeopleOut"];
+export type LeaveOutResult = Schemas["LeaveOutOut"];
+
+/** The people left out of this campaign only (W6.2). */
+export function useLeftOut(session: Session, campaignId: string): UseQueryResult<LeftOut> {
+  return useQuery({
+    queryKey: ["campaign", session.orgSlug, campaignId, "left-out"],
+    queryFn: () => apiRequest<LeftOut>(session, `/v1/campaigns/${campaignId}/left-out`),
+  });
+}
+
+/** Leave these numbers out of this campaign, now and in any later upload. */
+export function useLeaveOut(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (phones: string[]) =>
+      apiRequest<LeaveOutResult>(session, `/v1/campaigns/${campaignId}/left-out`, {
+        method: "POST",
+        body: { phones },
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug, campaignId] });
+      void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug, campaignId] });
+    },
+  });
+}
+
+/** Put people left out of this campaign back on it. */
+export function usePutBack(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (contactIds: string[]) =>
+      apiRequest<Schemas["IncludeContactsOut"]>(session, `/v1/campaigns/${campaignId}/left-out/put-back`, {
+        method: "POST",
+        body: { contact_ids: contactIds },
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug, campaignId] });
+      void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug, campaignId] });
+    },
+  });
+}
+
 export const DEFAULT_RETRY: RetryPolicy = { max_attempts: 3, gaps_minutes: [30, 120] };
 
 function searchOf(params: Record<string, string | number | string[] | undefined>): string {

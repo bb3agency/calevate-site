@@ -16,9 +16,11 @@
  *   campaign's own choices make it (D-943), said rather than chosen.
  */
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, ProblemNotice, formatPhone } from "@/components/ui";
 import { Why } from "@/components/why";
 import { useMyCallLines } from "@/lib/api/callLines";
@@ -36,6 +38,8 @@ import { campaignNumbers } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap } from "./campaignForm";
 
 import { FoldSection } from "./FoldSection";
+import { CALL_SETTINGS_SECTION } from "./campaignSections";
+import { holidaysWords } from "./campaignSummary";
 
 import { PLATFORM_WINDOW, windowRefusal, windowWords } from "./callingWindow";
 
@@ -110,7 +114,7 @@ export function OtherCallSettings({
 
   const disabled = !canWrite || !editable;
   return (
-    <FoldSection title="Other call settings" tone="settings">
+    <FoldSection title="Other call settings" tone="settings" id={CALL_SETTINGS_SECTION}>
       {!editable && (
         <p className="mb-3 text-meta text-ink-muted">It is archived. Restore it to change these.</p>
       )}
@@ -119,6 +123,7 @@ export function OtherCallSettings({
         <div>
           <h3 className="text-body font-semibold text-ink">When to call</h3>
           <p className="mt-0.5 text-meta text-ink-muted">Each day, in IST, from {windowWords()} at most.</p>
+          <HolidaysLine holidays={progress.holidays_ahead ?? []} />
           <div className="mt-2 flex items-end gap-2">
             <label className="text-meta font-medium text-ink">
               From
@@ -260,5 +265,22 @@ export function OtherCallSettings({
 
       {startLater && <div className="mt-6 border-t border-line pt-5">{startLater}</div>}
     </FoldSection>
+  );
+}
+
+/**
+ * The business's holidays, the one list Leads & hours keeps (W6.3): the campaign calls nobody
+ * on them, and Change goes to where the list is edited.
+ */
+function HolidaysLine({ holidays }: { holidays: readonly string[] }) {
+  const { session, href } = useClientRealm();
+  const words = holidaysWords(holidays);
+  return (
+    <p className="mt-1 text-meta text-ink-muted">
+      {words ?? "No holidays set."}{" "}
+      <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={TEXT_ACTION}>
+        {words ? "Change" : "Add holidays"}
+      </Link>
+    </p>
   );
 }

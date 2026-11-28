@@ -106,6 +106,15 @@ async def load_plan(session: AsyncSession) -> LeadCallPlan:
     return _plan(row) if row is not None else DEFAULT_PLAN
 
 
+async def business_holidays(session: AsyncSession) -> tuple[date, ...]:
+    """The business's holidays, sorted: the ONE list (Leads & hours) that new-lead calls and
+    campaigns both skip (W6.3), so an owner edits it in one place. Empty with no plan."""
+    value = (
+        await session.execute(text("SELECT holidays FROM lead_call_policies LIMIT 1"))
+    ).scalar()
+    return tuple(sorted(value)) if value else ()
+
+
 async def machine_detection_on(session: AsyncSession) -> bool:
     """The client's answering-machine switch, for an agent's published config."""
     value = (
@@ -617,6 +626,7 @@ __all__ = [
     "Timing",
     "align",
     "book_retry",
+    "business_holidays",
     "count_held",
     "drop_held",
     "hold_lead",

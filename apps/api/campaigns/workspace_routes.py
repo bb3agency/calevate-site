@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import give_callers_time, script_gate, script_proposals
+from apps.api.agents import give_callers_time, script_builder, script_gate, script_proposals
 from apps.api.agents.extraction_routes import MAX_EXTRACTION_FIELDS
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
 from apps.api.agents.mistake_fixes import Holder
@@ -125,6 +125,8 @@ class WorkspaceOut(_Out):
     step_outcomes_pending: bool = False
     #: An outcome is not one Pip wrote, so the owner may give them all back to Pip to rewrite.
     step_outcomes_by_owner: bool = False
+    #: The list columns the script speaks, for the People tab's chips (W6.2).
+    script_details: list[str] = Field(default_factory=list, max_length=100)
 
 
 def _proposal(p: workspace.CampaignProposal | None) -> CampaignProposalOut | None:
@@ -168,6 +170,7 @@ async def _workspace_out(session: AsyncSession, campaign_id: UUID) -> WorkspaceO
         source_ids=list(w.sources),
         step_outcomes_pending=w.step_outcomes_pending,
         step_outcomes_by_owner=w.step_outcomes_by_owner,
+        script_details=workspace.script_details(w.script),
     )
 
 
@@ -419,11 +422,15 @@ async def _save_then_put_live(
         if script is None:
             assert proposal_id is not None
             script = await script_draft.ready_script(own, "campaign", campaign_id, proposal_id)
+        author: script_history.Author = "owner"
+        if proposal_id is not None:
+            copied = await workspace.offered_copy(own, campaign_id, proposal_id)
+            author = "copied" if copied else "pip_draft"
         await workspace.save_script(
             own,
             campaign_id,
             script,
-            author="owner" if proposal_id is None else "pip_draft",
+            author=author,
             made_by=principal.user_id,
         )
         if proposal_id is not None and not await workspace.clear_proposal(
@@ -443,6 +450,138 @@ async def _save_then_put_live(
     if await workspace.holds_engine_agent(session, campaign_id):
         await _put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _workspace_out(session, campaign_id)
+
+
+class CopySourceOut(_Out):
+    kind: Literal["campaign", "inbound_line"]
+    id: UUID
+    name: str
+    #: How many steps its call flow has, so the owner can tell two similar names apart.
+    steps: int
+
+
+class CopySourcesOut(_Out):
+    sources: list[CopySourceOut] = Field(max_length=workspace.COPY_SOURCES_MAX)
+
+
+class CopyScriptIn(_Out):
+    kind: Literal["campaign", "inbound_line"]
+    id: UUID
+
+
+#: The longest pasted script read, in characters.
+PASTE_MAX: Final = 200_000
+
+
+class PasteScriptIn(_Out):
+    #: A script as "Copy this script" gives it (JSON).
+    text: str = Field(min_length=2, max_length=PASTE_MAX)
+
+
+@router.get(
+    "/{campaign_id}/script/copy-sources",
+    response_model=CopySourcesOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="This account's other campaigns and inbound lines whose script can be copied",
+)
+async def list_copy_sources(campaign_id: UUID, session: Session, _: Reader) -> CopySourcesOut:
+    found = await workspace.copy_sources(session, campaign_id)
+    return CopySourcesOut(
+        sources=[CopySourceOut(kind=f.kind, id=f.id, name=f.name, steps=f.steps) for f in found]
+    )
+
+
+async def _offer(
+    session: AsyncSession,
+    request: Request,
+    principal: Principal,
+    campaign_id: UUID,
+    script: CallScript,
+    *,
+    origin: str,
+    how: Literal["copied", "pasted"],
+) -> WorkspaceOut:
+    """Offer a copied or pasted script as a draft, after the length check every save runs."""
+    assert principal.tenant_id is not None
+    await script_builder.refuse_job_if_too_long(
+        session, kind="campaign", tenant_id=principal.tenant_id, job_id=campaign_id, script=script
+    )
+    proposal = await workspace.offer_script(
+        session, campaign_id, script, origin=origin, requested_by=principal.user_id
+    )
+    await write_audit(
+        session,
+        action="campaign.script_offered",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={"how": how, "proposal_id": str(proposal.id)},
+    )
+    return await _workspace_out(session, campaign_id)
+
+
+@router.post(
+    "/{campaign_id}/script/copy",
+    response_model=WorkspaceOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Start from another campaign's or line's script, as a draft to review",
+    description=(
+        "Nothing goes live: the copy is offered as a draft with Keep and Discard, like Pip's. "
+        "The notices are written again for this campaign once it is kept. Refused while Pip "
+        "is writing (`campaign_script_in_progress`)."
+    ),
+)
+async def copy_script(
+    campaign_id: UUID,
+    payload: CopyScriptIn,
+    session: Session,
+    request: Request,
+    principal: Dispatcher,
+) -> WorkspaceOut:
+    if payload.kind == "campaign" and payload.id == campaign_id:
+        raise ProblemError(
+            kind="validation",
+            code="script_copy_self",
+            title="Pick another script",
+            detail="This is this campaign's own script.",
+        )
+    name, script = await workspace.read_copy_source(session, payload.kind, payload.id)
+    return await _offer(
+        session, request, principal, campaign_id, script, origin=f"Copied from {name}", how="copied"
+    )
+
+
+@router.post(
+    "/{campaign_id}/script/paste",
+    response_model=WorkspaceOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Paste a script copied from another job, as a draft to review",
+    description=(
+        "The text is a script as Copy this script gives it, checked like any saved script. "
+        "Unreadable text is refused (`script_paste_unreadable`)."
+    ),
+)
+async def paste_script(
+    campaign_id: UUID,
+    payload: PasteScriptIn,
+    session: Session,
+    request: Request,
+    principal: Dispatcher,
+) -> WorkspaceOut:
+    try:
+        script = CallScript.model_validate_json(payload.text)
+    except ValueError:
+        raise ProblemError(
+            kind="validation",
+            code="script_paste_unreadable",
+            title="That is not a script we can read",
+            detail="Paste the whole text Copy this script gave you, without changing it.",
+        ) from None
+    return await _offer(
+        session, request, principal, campaign_id, script, origin="Pasted", how="pasted"
+    )
 
 
 _DRAFT_STREAM_DESCRIPTION = """\

@@ -458,6 +458,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "ai_overage_block_inr": AppliesRule(
         LIVE, "a block already bought keeps its amount; an open screen must reload to buy"
     ),
+    # Read per request by the client's Phone number screen (W6.6).
+    "extra_call_line_inr_per_month": AppliesRule(LIVE, "an open screen shows it on reload"),
     # Both read through `get_settings()` inside the blocker that uses them, once per
     # launch preview / dispatch tick — so counsel's answer takes effect within one poll
     # interval rather than on the next deploy, which is the whole reason they are config.

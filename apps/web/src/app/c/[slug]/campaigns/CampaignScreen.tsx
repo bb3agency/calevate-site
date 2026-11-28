@@ -36,6 +36,7 @@ import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
 import { CampaignNotes } from "./CampaignNotes";
 import { campaignRun } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
+import { CampaignReceipt } from "./CampaignReceipt";
 import { CampaignResults, ResultFigures } from "./CampaignResults";
 import { CampaignSettings } from "./CampaignSettings";
 import { CampaignStateNotice } from "./CampaignStateNotice";
@@ -536,6 +537,12 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             refusal={refusal}
           />
 
+          {data.status === "running" && data.holiday_today && (
+            <p role="status" className="text-body text-ink">
+              Holiday: not calling today.
+            </p>
+          )}
+
           {launch.data && (
             <p role="status" className="text-body text-ink-muted">
               Calling {formatCount(launch.data.dialable)} {launch.data.dialable === 1 ? "person" : "people"}.
@@ -545,16 +552,30 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           )}
         </div>
 
-        <Tabs
-          label="This campaign"
-          value={current}
-          onValueChange={(next) => selectTab(next as CampaignTab)}
-          variant="pills"
-          items={items}
-          keepMounted={SET_UP_TABS}
-          panelClassName="pt-5"
-          renderPanel={(tab) => panels[tab as CampaignTab]()}
-        />
+        {/* Before launch, what Start will do sits beside the tabs (a fold above them on a phone). */}
+        <div className={launched ? "" : "flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start xl:gap-8"}>
+          {!launched && (
+            <div className="xl:order-2">
+              <CampaignReceipt
+                campaignId={campaignId}
+                progress={data}
+                startRefused={check.data !== undefined && !check.data.ready}
+              />
+            </div>
+          )}
+          <div className="min-w-0 xl:order-1">
+            <Tabs
+              label="This campaign"
+              value={current}
+              onValueChange={(next) => selectTab(next as CampaignTab)}
+              variant="pills"
+              items={items}
+              keepMounted={SET_UP_TABS}
+              panelClassName="pt-5"
+              renderPanel={(tab) => panels[tab as CampaignTab]()}
+            />
+          </div>
+        </div>
       </div>
     </CampaignSectionsProvider>
   );

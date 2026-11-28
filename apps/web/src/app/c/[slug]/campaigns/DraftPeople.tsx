@@ -6,10 +6,12 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, formatCount } from "@/components/ui";
 import { useAddContacts } from "@/lib/api/campaigns";
+import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useClientRealm } from "@/lib/api/session";
 
 import { ContactEditor } from "./ContactEditor";
 import { FoldSection } from "./FoldSection";
+import { LeaveOut } from "./LeaveOut";
 import { ContactResults } from "./ContactResults";
 import { useCampaignForm } from "./campaignForm";
 import { peopleSectionId } from "./campaignSections";
@@ -46,6 +48,7 @@ export function DraftPeople({
   live?: boolean;
 }) {
   return (
+    <>
     <FoldSection title="Add people" tone="add" id={peopleSectionId(campaignId)}>
         {/* The same panel in every state (founder, 16 Nov 2026), saving people to a stopped
             campaign too; it never dials again, which the note says. */}
@@ -66,6 +69,31 @@ export function DraftPeople({
           </div>
         )}
       </FoldSection>
+      <LeaveOut campaignId={campaignId} canWrite={canWrite} refusal={refusal} stopped={stopped} />
+    </>
+  );
+}
+
+/**
+ * "This script uses: name, village" (W6.2): the list columns the campaign's script speaks,
+ * shown before an upload so the owner names the file's columns to match.
+ */
+function ScriptDetails({ campaignId }: { campaignId: string }) {
+  const { session } = useClientRealm();
+  const details = useCampaignWorkspace(session, campaignId).data?.script_details ?? [];
+  if (details.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-meta text-ink-muted">This script uses:</span>
+      <ul aria-label="Details the script uses" className="flex flex-wrap gap-1.5">
+        {details.map((detail) => (
+          <li key={detail}>
+            <StatusPill>{detail}</StatusPill>
+          </li>
+        ))}
+      </ul>
+      <span className="text-meta text-ink-muted">Name your columns the same.</span>
+    </div>
   );
 }
 
@@ -89,6 +117,7 @@ function AddPeoplePanel({
   return (
     <div className="space-y-8">
       <div className="space-y-3">
+        <ScriptDetails campaignId={campaignId} />
         {addContacts.error && <ProblemNotice error={addContacts.error} />}
         <ContactEditor entries={form.contacts} onChange={form.setContacts} label="People to add" />
         {/* Only once there is someone to add: an empty list has nothing to save. */}

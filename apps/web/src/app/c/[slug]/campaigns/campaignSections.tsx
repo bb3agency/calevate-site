@@ -56,6 +56,8 @@ export function agentSectionId(campaignId: string): string {
 export const MAIN_TASK_SECTION = "campaign-main-task";
 export const MATERIALS_SECTION = "campaign-materials";
 export const SCRIPT_SECTION = "campaign-script";
+/** When it calls, calls at once, tries and the number (`OtherCallSettings`). */
+export const CALL_SETTINGS_SECTION = "campaign-call-settings";
 /** `jobAlertsAnchor("campaign")`, which alert emails and the Alerts screen link to. */
 export const ALERTS_SECTION = "campaign-alerts";
 
@@ -69,7 +71,7 @@ export function campaignTabFor(sectionId: string, campaignId: string, launched: 
   )
     return "script";
   if (sectionId === peopleSectionId(campaignId)) return "people";
-  if (sectionId === ALERTS_SECTION) return "settings";
+  if (sectionId === ALERTS_SECTION || sectionId === CALL_SETTINGS_SECTION) return "settings";
   // Before launch the checks are their own tab; after it, their record sits in Settings.
   if (sectionId === complianceCardId(campaignId)) return launched ? "settings" : "checks";
   return null;

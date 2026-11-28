@@ -10,10 +10,13 @@
     GET  /v1/admin/call-line-requests                  every open request, for the console bell
     GET  /v1/call-lines                                the client's own lines and its request
     POST /v1/call-lines/requests                       the client asks for more
+    POST /v1/call-lines/self-serve                     the client adds up to four itself (W6.6)
 
-The number is a commercial decision about the client, so only an operator sets it; the client
-asks (`tenancy/call_line_requests`). The writer (`tenancy/call_lines.set_call_lines`) owes the
-client's own workspace the new value in the saving transaction.
+The number is a commercial decision about the client, so an operator sets it; the client asks
+(`tenancy/call_line_requests`), except that it may add up to four itself while the platform's
+shared ceiling has room (W6.6, `tenancy/call_lines.raise_call_lines_self_serve`). The writer
+(`tenancy/call_lines.set_call_lines`) owes the client's own workspace the new value in the
+saving transaction.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import engine_concurrency_cap
@@ -40,11 +44,16 @@ from apps.api.tenancy import call_line_requests as requests_
 from apps.api.tenancy.call_line_requests import LineRequest, RequestStatus
 from apps.api.tenancy.call_lines import (
     PAID_CALL_LINES_DEFAULT,
+    SELF_SERVE_LINES_MAX,
     TRIAL_CALL_LINES_DEFAULT,
     CallLines,
     EngineState,
+    SelfServeRefusal,
     calls_in_progress,
+    committed_call_lines,
+    raise_call_lines_self_serve,
     read_call_lines,
+    self_serve_room,
     set_call_lines,
 )
 from apps.api.tenancy.models import CALL_LINE_REQUEST_TEXT_MAX, CALL_LINES_MAX, CALL_LINES_MIN
@@ -406,6 +415,13 @@ class ClientCallLinesOut(BaseModel):
     being_applied: bool
     #: The open request, or one answered in the last week; null when there is neither.
     request: CallLineRequestOut | None = None
+    #: The most the client can give itself on the Phone number screen (W6.6).
+    self_serve_up_to: int = SELF_SERVE_LINES_MAX
+    #: Why one more line cannot be added at once now (it would go to our team), or null.
+    self_serve_blocked: SelfServeRefusal | None = None
+    #: The founder's monthly price for a line beyond `self_serve_up_to`, as a decimal string;
+    #: null while it is not set, which the screen says as "not available yet".
+    extra_line_inr_per_month: str | None = None
 
 
 @router.get(
@@ -417,10 +433,15 @@ class ClientCallLinesOut(BaseModel):
 )
 async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
     assert principal.tenant_id is not None
+    committed = await committed_call_lines()
     async with tenant_session(principal.tenant_id) as scoped:
         state = await read_call_lines(scoped, tenant_id=principal.tenant_id)
         busy = await calls_in_progress(scoped, tenant_id=principal.tenant_id)
         latest = await requests_.latest_request(scoped, tenant_id=principal.tenant_id)
+        room = await self_serve_room(
+            scoped, tenant_id=principal.tenant_id, wanted=state.lines + 1, committed=committed
+        )
+    price = get_settings().extra_call_line_inr_per_month
     return ClientCallLinesOut(
         call_lines=state.lines,
         in_progress=busy,
@@ -428,6 +449,84 @@ async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
         max_lines=CALL_LINES_MAX,
         being_applied=state.engine_state == "applying",
         request=_client_request(latest) if latest is not None else None,
+        self_serve_up_to=SELF_SERVE_LINES_MAX,
+        self_serve_blocked=room.refusal,
+        extra_line_inr_per_month=None if price is None else format(price, "f"),
+    )
+
+
+class SelfServeLinesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: The calls at once the account wants now.
+    wanted: int = Field(ge=CALL_LINES_MIN + 1, le=CALL_LINES_MAX)
+
+
+class SelfServeLinesOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: `raised`: the account has `call_lines` now (the phone system confirms it shortly);
+    #: `queued`: our team was asked, and `reason` says why.
+    outcome: Literal["raised", "queued"]
+    call_lines: int
+    being_applied: bool
+    reason: str | None
+    request: CallLineRequestOut | None
+
+
+@router.post(
+    "/v1/call-lines/self-serve",
+    response_model=SelfServeLinesOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Add calls at once yourself, up to four, while the shared pool has room",
+    description=(
+        "Applied at once when it is within four and the platform's shared ceiling has room; "
+        "otherwise it becomes a request our team answers (`outcome: queued`). Refused on a "
+        "free trial (`call_lines_self_serve_on_trial`) and while a change is still being "
+        "applied (`call_lines_self_serve_being_applied`)."
+    ),
+    tags=["numbers"],
+)
+async def add_call_lines_self_serve(
+    payload: SelfServeLinesIn, request: Request, principal: ClientOwner
+) -> SelfServeLinesOut:
+    assert principal.tenant_id is not None
+    person = principal.client_user_id
+    if person is None:
+        raise ProblemError.forbidden("Only the account's own people can add lines.")
+    committed = await committed_call_lines()
+    async with tenant_session(principal.tenant_id) as scoped:
+        done = await raise_call_lines_self_serve(
+            scoped,
+            tenant_id=principal.tenant_id,
+            user_id=person,
+            wanted=payload.wanted,
+            committed=committed,
+        )
+        await write_audit(
+            scoped,
+            action=(
+                "call_lines.self_serve_raised"
+                if done.outcome == "raised"
+                else "call_lines_request.opened"
+            ),
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="organization" if done.outcome == "raised" else "call_line_request",
+            object_id=(
+                str(principal.tenant_id)
+                if done.outcome == "raised" or done.request is None
+                else str(done.request.id)
+            ),
+            ip=client_request_ip(request),
+            summary={"wanted": payload.wanted, "outcome": done.outcome},
+        )
+    return SelfServeLinesOut(
+        outcome=done.outcome,
+        call_lines=done.lines.lines,
+        being_applied=done.lines.engine_state == "applying",
+        reason=done.reason,
+        request=_client_request(done.request) if done.request is not None else None,
     )
 
 
@@ -498,6 +597,8 @@ __all__ = [
     "ClientCallLinesOut",
     "DeclineIn",
     "OpenCallLineRequestOut",
+    "SelfServeLinesIn",
+    "SelfServeLinesOut",
     "call_lines_confirmation",
     "router",
 ]

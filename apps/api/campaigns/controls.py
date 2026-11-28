@@ -55,9 +55,11 @@ from apps.api.compliance.service import (
 )
 from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
+from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import events as integration_events
 
 log = get_logger(__name__)
@@ -269,10 +271,12 @@ async def set_included(
     """
     await _status_or_404(session, campaign_id)
     where = "" if contact_ids is None else " AND id = ANY(:ids)"
+    # Someone the owner left out (`leave_out`) is put back only by `put_back`, so "switch
+    # everyone on" cannot undo a list the owner made on purpose.
     result = await session.execute(
         text(
             "UPDATE campaign_contacts SET included = :on, updated_at = now() "
-            f"WHERE campaign_id = :cid AND included <> :on{where}"
+            f"WHERE campaign_id = :cid AND included <> :on AND left_out IS NULL{where}"
         ),
         {
             "cid": campaign_id,
@@ -281,6 +285,138 @@ async def set_included(
         },
     )
     return rowcount_of(result)
+
+
+#: The most numbers one "Leave these people out" may name, and the most the list shows.
+MAX_LEAVE_OUT = 1000
+
+
+async def leave_out(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, phones: list[str]
+) -> dict[str, int]:
+    """Leave these numbers out of this campaign only (W6.2): never dialled by it, whatever
+    is uploaded later. The account's Do-not-call list is the legal control and is untouched.
+
+    A number already on the list is switched off and marked `listed`. One not on it yet is
+    stored switched off and marked `added`, so a later upload of it is a duplicate of this
+    row (`add_contacts` dedupes on the number) and stays out. Answers how many were left
+    out, how many were already out, and how many could not be read as a number."""
+    status = await _status_or_404(session, campaign_id)
+    if status in ("cancelled", "completed"):
+        raise ProblemError.business_rule(
+            "campaign_stopped",
+            "This campaign has stopped, so nobody on it will be called.",
+            remediation="Duplicate it to call a new list.",
+        )
+    seen: dict[str, None] = {}
+    malformed = 0
+    for raw in phones:
+        phone = normalize_phone(raw)
+        if phone is None:
+            malformed += 1
+            continue
+        seen.setdefault(phone, None)
+    numbers = list(seen)
+    if not numbers:
+        return {"left_out": 0, "already": 0, "malformed": malformed}
+    already = int(
+        (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
+                    "AND phone_e164 = ANY(:phones) AND left_out IS NOT NULL"
+                ),
+                {"cid": campaign_id, "phones": numbers},
+            )
+        ).scalar_one()
+    )
+    marked = rowcount_of(
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET included = false, left_out = 'listed', "
+                "updated_at = now() WHERE campaign_id = :cid AND phone_e164 = ANY(:phones) "
+                "AND left_out IS NULL"
+            ),
+            {"cid": campaign_id, "phones": numbers},
+        )
+    )
+    added = rowcount_of(
+        await session.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status, "
+                "attempts, included, left_out, created_at, updated_at) "
+                "SELECT u.id, :tid, :cid, u.phone, 'pending', 0, false, 'added', now(), now() "
+                "FROM unnest(CAST(:ids AS uuid[]), CAST(:phones AS text[])) AS u(id, phone) "
+                "ON CONFLICT (campaign_id, phone_e164) DO NOTHING"
+            ),
+            {
+                "tid": tenant_id,
+                "cid": campaign_id,
+                "ids": [uuid7() for _ in numbers],
+                "phones": numbers,
+            },
+        )
+    )
+    return {"left_out": marked + added, "already": already, "malformed": malformed}
+
+
+async def put_back(session: AsyncSession, *, campaign_id: UUID, contact_ids: list[UUID]) -> int:
+    """Undo `leave_out` for these people. Someone who was on the list is switched back on; a
+    number that was only ever left out is removed, because nobody uploaded it to be called."""
+    await _status_or_404(session, campaign_id)
+    ids = list(dict.fromkeys(contact_ids))
+    removed = rowcount_of(
+        await session.execute(
+            text(
+                "DELETE FROM campaign_contacts WHERE campaign_id = :cid AND id = ANY(:ids) "
+                "AND left_out = 'added' AND attempts = 0"
+            ),
+            {"cid": campaign_id, "ids": ids},
+        )
+    )
+    restored = rowcount_of(
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET included = true, left_out = NULL, "
+                "updated_at = now() WHERE campaign_id = :cid AND id = ANY(:ids) "
+                "AND left_out IS NOT NULL"
+            ),
+            {"cid": campaign_id, "ids": ids},
+        )
+    )
+    return removed + restored
+
+
+async def left_out_people(
+    session: AsyncSession, *, campaign_id: UUID, limit: int = MAX_LEAVE_OUT
+) -> tuple[list[dict[str, Any]], int]:
+    """The people left out of this campaign, newest first, and how many there are."""
+    await _status_or_404(session, campaign_id)
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, phone_e164, name, left_out FROM campaign_contacts "
+                "WHERE campaign_id = :cid AND left_out IS NOT NULL "
+                "ORDER BY updated_at DESC, id LIMIT :n"
+            ),
+            {"cid": campaign_id, "n": limit},
+        )
+    ).all()
+    total = int(
+        (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM campaign_contacts "
+                    "WHERE campaign_id = :cid AND left_out IS NOT NULL"
+                ),
+                {"cid": campaign_id},
+            )
+        ).scalar_one()
+    )
+    people = [
+        {"id": r[0], "phone_e164": r[1], "name": r[2], "on_list": r[3] == "listed"} for r in rows
+    ]
+    return people, total
 
 
 async def delete_draft(session: AsyncSession, *, campaign_id: UUID) -> Literal["deleted"]:
@@ -440,8 +576,10 @@ async def duplicate_campaign(
     contacts = (
         await session.execute(
             text(
+                # Someone left out of the old campaign is not someone it never reached.
                 "SELECT phone_e164, name, custom FROM campaign_contacts "
-                "WHERE campaign_id = :cid AND status = ANY(:unreached) ORDER BY created_at, id"
+                "WHERE campaign_id = :cid AND status = ANY(:unreached) AND left_out IS NULL "
+                "ORDER BY created_at, id"
             ),
             {"cid": source_id, "unreached": list(unreached)},
         )
@@ -664,6 +802,7 @@ async def resume_campaigns_after_credit(session: AsyncSession, *, tenant_id: UUI
 __all__ = [
     "MAX_CONTACTS_PER_REMOVE",
     "MAX_LEADS_PER_ADD",
+    "MAX_LEAVE_OUT",
     "UNREACHED_STATUSES",
     "AccountPauseReason",
     "account_pause_reason",
@@ -673,6 +812,9 @@ __all__ = [
     "auto_pause",
     "delete_draft",
     "duplicate_campaign",
+    "leave_out",
+    "left_out_people",
+    "put_back",
     "remove_contacts",
     "resume_campaigns_after_credit",
     "stop_campaign",

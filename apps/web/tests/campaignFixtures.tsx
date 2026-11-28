@@ -62,6 +62,11 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     retries_waiting: 0,
     recently_called_waiting: 0,
     next_retry_at: null,
+    to_call: 0,
+    switched_off: 0,
+    left_out: 0,
+    holiday_today: false,
+    holidays_ahead: [],
     ...over,
   };
 }
@@ -259,6 +264,21 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
       failure: null,
       made: null,
     },
+    // The receipt's cost line: too few calls on this account to estimate.
+    [`/v1/campaigns/${id}/cost-estimate`]: {
+      people: 0,
+      tries: 3,
+      voice: "clear",
+      dials_sampled: 0,
+      answered_sampled: 0,
+      lookback_days: 30,
+      inr_per_min: null,
+      low_inr: null,
+      high_inr: null,
+      unknown: "no_people",
+    },
+    // People: nobody left out of this campaign.
+    [`/v1/campaigns/${id}/left-out`]: { people: [], total: 0 },
     [`/v1/campaigns/${id}/settings`]: settingsFixture(),
     [`/v1/campaigns/${id}/notes`]: notesFixture(),
     [`/v1/campaigns/${id}/team-alert`]: jobTeamAlert("campaign", id),

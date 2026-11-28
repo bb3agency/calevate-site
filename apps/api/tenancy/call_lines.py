@@ -1,7 +1,8 @@
 """How many calls one client may have at once (founder decision F7, 12 Oct 2026).
 
-An operator sets it per client on the admin client page; `organizations.call_lines` NULL is
-Calevate's default: 2 for a paying client, 1 on a free trial.
+An operator sets it per client on the admin client page, and a paying client may raise its own
+to four while the platform's shared ceiling has room (W6.6, `raise_call_lines_self_serve`);
+`organizations.call_lines` NULL is Calevate's default: 2 for a paying client, 1 on a free trial.
 
 Where it is enforced depends on where the client's calls run:
 
@@ -25,9 +26,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
+from calevate_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,8 +38,11 @@ from apps.api.compliance.audit import write_audit
 from apps.api.compliance.trial_access import restricting_trial, trial_line_horizon
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.db.session import untenanted_session
+from apps.api.engine.dial_lines import engine_concurrency_cap
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.tenancy.call_line_requests import LineRequest, close_on_raise
+from apps.api.tenancy.call_line_requests import LineRequest, ask_for_more, close_on_raise
 from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
 from apps.api.tenancy.models import CALL_LINES_MAX, CALL_LINES_MIN
 
@@ -224,6 +230,144 @@ async def record_engine_call_lines(
     return closed
 
 
+#: The most calls at once a paying client may give itself from the Phone number screen
+#: (W6.6, BIZ P-4): one or two above the default, at no fee, while the shared pool has room.
+SELF_SERVE_LINES_MAX: Final = 4
+#: The share of the voice platform's simultaneous-call ceiling past which a raise waits for
+#: an operator instead: every client draws on that one ceiling.
+SELF_SERVE_POOL_SHARE: Final = Decimal("0.8")
+
+SelfServeRefusal = Literal["on_trial", "above_self_serve", "pool_busy", "being_applied"]
+
+
+@dataclass(frozen=True, slots=True)
+class SelfServeRoom:
+    """Whether this client may raise its own lines to `up_to` now, and if not, why."""
+
+    lines: int
+    up_to: int
+    refusal: SelfServeRefusal | None
+
+
+def account_ceiling(settings: Settings | None = None) -> int:
+    """The simultaneous calls the voice platform gives our whole account: ThinnestAI's
+    console figure, or the carrier's on an engine without its own ceiling."""
+    cfg = settings or get_settings()
+    cap = engine_concurrency_cap(cfg)
+    return cfg.carrier_concurrency if cap is None else cap
+
+
+def pool_has_room(*, committed_elsewhere: int, wanted: int, ceiling: int) -> bool:
+    """Would every client's calls at once, with this one at `wanted`, stay under the share
+    of the ceiling self-serve may fill? Pure, for the test of the boundary."""
+    return Decimal(committed_elsewhere + wanted) < SELF_SERVE_POOL_SHARE * ceiling
+
+
+async def committed_call_lines() -> int:
+    """Calls at once every client with a published agent holds (`committed_call_lines`,
+    migration c2d8e4a1f6b9), each organization read under its own policy. Run in a session
+    with no tenant: the function walks every client's agent routes, which a tenant session
+    sees only its own of. Open it BEFORE the caller's tenant session, not inside it."""
+    async with untenanted_session() as session:
+        return int(
+            (
+                await session.execute(
+                    text("SELECT committed_call_lines(:paid)"), {"paid": PAID_CALL_LINES_DEFAULT}
+                )
+            ).scalar_one()
+        )
+
+
+async def self_serve_room(
+    session: AsyncSession, *, tenant_id: UUID, wanted: int, committed: int
+) -> SelfServeRoom:
+    """Can this client raise itself to `wanted` calls at once now? Tenant session;
+    `committed` is `committed_call_lines()`, which counts this client too once it has a
+    published agent."""
+    state = await read_call_lines(session, tenant_id=tenant_id)
+    up_to = max(state.lines, SELF_SERVE_LINES_MAX)
+    counted = (
+        await session.execute(
+            text("SELECT 1 FROM engine_agent_routes WHERE tenant_id = :tid AND active LIMIT 1"),
+            {"tid": tenant_id},
+        )
+    ).first()
+    elsewhere = committed - (state.lines if counted is not None else 0)
+    refusal: SelfServeRefusal | None = None
+    if state.on_trial:
+        refusal = "on_trial"
+    elif state.engine_state == "applying":
+        refusal = "being_applied"
+    elif wanted > SELF_SERVE_LINES_MAX:
+        refusal = "above_self_serve"
+    elif not pool_has_room(committed_elsewhere=elsewhere, wanted=wanted, ceiling=account_ceiling()):
+        refusal = "pool_busy"
+    return SelfServeRoom(lines=state.lines, up_to=up_to, refusal=refusal)
+
+
+#: What the client is told when a raise waits for an operator, by refusal.
+SELF_SERVE_REFUSALS: Final[dict[SelfServeRefusal, str]] = {
+    "on_trial": "A free trial has one call at a time. Once you pay, you can add more.",
+    "above_self_serve": (
+        f"More than {SELF_SERVE_LINES_MAX} at once is set up by our team. We have asked them."
+    ),
+    "pool_busy": (
+        "Lines are busy across our service, so our team will add this one. We have asked them."
+    ),
+    "being_applied": "A change to your lines is being applied. Try again in a few minutes.",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class SelfServeOutcome:
+    #: `raised`: applied now; `queued`: an operator was asked (the open request).
+    outcome: Literal["raised", "queued"]
+    lines: CallLines
+    request: LineRequest | None
+    #: Why it was queued, in the client's words; None when raised.
+    reason: str | None
+
+
+async def raise_call_lines_self_serve(
+    session: AsyncSession, *, tenant_id: UUID, user_id: UUID, wanted: int, committed: int
+) -> SelfServeOutcome:
+    """The client's own raise (W6.6). Within `SELF_SERVE_LINES_MAX` and while the shared pool
+    has room, it is applied at once through the writer an operator uses (`set_call_lines`,
+    which owes the client's workspace the value; `sync_engine_call_lines` reads it back).
+    Above that, or with the pool nearly spoken for, it becomes a request an operator answers
+    (`call_line_requests.ask_for_more`). A trial, or a change still being applied, is refused."""
+    before = await read_call_lines(session, tenant_id=tenant_id)
+    if wanted <= before.lines:
+        raise ProblemError(
+            kind="validation",
+            code="call_lines_not_a_raise",
+            title="Choose more calls than you have now",
+            detail=f"You have {before.lines} now.",
+        )
+    refuse_call_lines_out_of_range(wanted)
+    room = await self_serve_room(session, tenant_id=tenant_id, wanted=wanted, committed=committed)
+    if room.refusal in ("on_trial", "being_applied"):
+        raise ProblemError(
+            kind="business_rule",
+            code=f"call_lines_self_serve_{room.refusal}",
+            title="You can't add a line right now",
+            detail=SELF_SERVE_REFUSALS[room.refusal],
+        )
+    if room.refusal is not None:
+        request, _created = await ask_for_more(
+            session,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            lines_now=before.lines,
+            on_trial=False,
+            wanted=wanted,
+            note=None,
+        )
+        return SelfServeOutcome("queued", before, request, SELF_SERVE_REFUSALS[room.refusal])
+    after, _moved, closed = await set_call_lines(session, tenant_id=tenant_id, lines=wanted)
+    return SelfServeOutcome("raised", after, closed, None)
+
+
 async def calls_in_progress(session: AsyncSession, *, tenant_id: UUID) -> int:
     """This client's calls holding a line now. A row whose end was never reported stops
     counting at `trial_line_horizon()` (the longest test call plus a margin), so a lost
@@ -274,15 +418,26 @@ __all__ = [
     "CALL_LINES_BUSY_RULE",
     "CALL_LINES_SYNC_JOB",
     "PAID_CALL_LINES_DEFAULT",
+    "SELF_SERVE_LINES_MAX",
+    "SELF_SERVE_POOL_SHARE",
+    "SELF_SERVE_REFUSALS",
     "TRIAL_CALL_LINES_DEFAULT",
     "CallLines",
     "EngineState",
+    "SelfServeOutcome",
+    "SelfServeRefusal",
+    "SelfServeRoom",
+    "account_ceiling",
     "call_lines_blocker",
     "call_lines_busy_reason",
     "calls_in_progress",
+    "committed_call_lines",
+    "pool_has_room",
     "queue_call_lines_sync",
+    "raise_call_lines_self_serve",
     "read_call_lines",
     "record_engine_call_lines",
     "refuse_call_lines_out_of_range",
+    "self_serve_room",
     "set_call_lines",
 ]

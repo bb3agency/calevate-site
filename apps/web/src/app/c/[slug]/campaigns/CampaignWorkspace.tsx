@@ -61,6 +61,7 @@ import {
 import { AddSourceForm, SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
+import { CopyScript } from "./CopyScript";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
 import { FoldSection } from "./FoldSection";
@@ -467,7 +468,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   return (
     <FoldSection id={SCRIPT_SECTION} title="Script" tone="script" hint={SCRIPT_HINT} info={SCRIPT_INFO} reveal={reveal}>
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
-      <div className="mb-4">
+      <div className="mb-4 space-y-3">
         <GenerateScript
           campaignId={campaignId}
           space={space}
@@ -477,6 +478,13 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           onAsking={setAsking}
           ask={ask}
           onAsk={(asked) => askFeedback.run(asked)}
+        />
+        <CopyScript
+          campaignId={campaignId}
+          script={script}
+          canWrite={canWrite}
+          refusal={refusal}
+          busy={proposal != null && proposal.status !== "failed"}
         />
       </div>
 
