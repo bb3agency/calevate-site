@@ -46,6 +46,7 @@ from calevate_shared.spoken_guard import english_problem, has_indic_letters, spo
 from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
+from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE
 from apps.api.agents.script_lint import PLACED_LATER_RULE, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
@@ -69,21 +70,29 @@ FACTS_BUDGET: Final = 600
 TASK_BUDGET: Final = 1_200
 REGISTER_BUDGET: Final = 500
 
+#: What every writer of a line is told about offers (founder, 28 Nov 2026: a closing "the free
+#: support available from our Hyderabad team" from the facts "free for farmers" and "based in
+#: Hyderabad"). Checked by `script_lint.offer_problem`, which blocks.
+OFFER_RULE: Final = (
+    "Offer no support, help, team, service, guarantee or reassurance, and call nothing free, "
+    "unless one fact says exactly that; never fuse two facts into a new claim."
+)
+
 STEP_INSTRUCTION: Final = (
     f"You write one step of the phone call script of an AI voice agent for {BUSINESS_FRAME}. "
-    "You are given its plan, the facts and sources it may use, the call language as spoken, "
-    "the opening already said and the steps around it. Return JSON:\n"
-    "instruction: one or two plain English sentences for the agent, under 200 characters: "
-    "what it does in this step and when the step is done; in a step with a procedure, its "
-    "aim only, never its actions listed again.\n"
+    "You are given its plan, facts, sources, call language, the opening and the steps around "
+    "it. Return JSON:\n"
+    "instruction: one or two plain English sentences, under 200 characters: what the agent "
+    "does here and when it is done; with a procedure, its aim only, never its actions listed "
+    "again.\n"
     "procedure: when the step walks the person through doing something, the actions in "
     "order, one action each, as short English instructions: one thing to tap, type or pick, "
     "never two joined by and or then; wait_for says what they see or say once that "
     "action is done, never that they confirm or tell you, never a question the agent asks. "
     "Empty when there is nothing to do but talk.\n"
-    "examples: for each call language given, written in that language as people really say "
-    "it on the phone, in its own letters, with English product words as the owner writes "
-    f"them. turns: exactly {MIN_TURNS} different ways to say the agent's turn in this step; "
+    "examples: per call language, as people really say it on the phone, in its own letters, "
+    f"English product words as the owner writes them. turns: exactly {MIN_TURNS} different "
+    "ways to say the agent's turn in this step; "
     "each gives ONE action or asks ONE question, never two joined, then stops; in a step "
     "with actions every turn gives the first action only and asks nothing. confused: what "
     "the agent says when the person did not follow, the same action again in fewer, simpler "
@@ -95,16 +104,14 @@ STEP_INSTRUCTION: Final = (
     "another step, and never does the job of the step after it. No word is said twice in a "
     "row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English "
-    "only from the facts given.\n"
+    "from the fact that answers it, and only where one does.\n"
     "Every turn starts with its own point and never asks them to say when they are done. "
-    "Never tell the person anything about them, their number or what the business offers "
-    "that the step, the facts or the sources do not say, and never that records or a system "
-    "show something: the agent looks nothing up. "
-    "Use only facts, figures and names the step is given, every screen, button and feature "
-    "by the exact name the facts give; a screen label they read in English stays English, in "
-    "double quotes. Never call anything safe, secure or guaranteed unless the facts do. No "
-    "brackets, symbols, lists or emoji. Return ONLY "
-    "JSON."
+    "Never tell them anything about them or the business that the step, facts or sources do "
+    "not say, nor that records show something: the agent looks nothing up. Use only the "
+    "facts, figures and names given, each screen and button by the exact name the facts give, "
+    "in English in double quotes; name no other, guide in plain words. One device's step "
+    "names only its browser or store. "
+    f"{OFFER_RULE} No brackets, symbols, lists or emoji. Return ONLY JSON."
 )
 
 OPENING_NOTE: Final = (
@@ -113,9 +120,9 @@ OPENING_NOTE: Final = (
     "again, nor asks again whether to go ahead: their yes to the opening is the go-ahead."
 )
 CLOSE_NOTE: Final = (
-    "This is the last step: one short turn that says the one next thing, thanks them and "
-    "says goodbye, naming only the way to reach the business this step names. confused and "
-    "stuck stay empty."
+    "This is the last step: one short turn that only thanks them and says goodbye. It offers "
+    "nothing, promises no help, team or service, and asks nobody to call or contact the "
+    "business. confused and stuck stay empty."
 )
 SIDE_NOTE: Final = "Only some callers reach this step, through a way out: write it for them alone."
 OWNERS_NOTE: Final = (
@@ -297,6 +304,8 @@ def step_request(ask: StepAsk) -> str:
             lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
     if close:
         lines.append(CLOSE_NOTE)
+    if step.key == CHECK_KEY:
+        lines.append(CHECK_TURN_NOTE)
     if step.owners and plan.source == "owner":
         lines.append(OWNERS_NOTE)
     if step.side:
@@ -457,8 +466,11 @@ FRAME_INSTRUCTION: Final = (
     "else empty; ending: one sentence on how the agent closes the call; objections: 2 to 5 "
     "things this business's callers really say against it, each with how the agent answers, "
     "only from the facts given; where the facts say nothing, the agent says plainly that it "
-    "does not have that detail. Never an offer, discount, figure or reassurance (safe, secure, "
-    "guaranteed) the facts do not give. Return ONLY JSON."
+    "does not have that detail, and where a fact answers it the answer says that fact; each "
+    "response in the call language given, as the agent says it. The ending only thanks and "
+    "says goodbye, offering nothing and asking nobody to call. Never a discount or figure the "
+    f"facts do not give. {OFFER_RULE} A place fact says only where the business is, never "
+    "that a team there helps. Return ONLY JSON."
 )
 
 _FRAME_FORMAT: Final[dict[str, object]] = {
@@ -514,6 +526,7 @@ def frame_request(brief: ScriptBrief, plan: ScriptPlan, main_task: str, sources:
         for line in (
             f"Business: {brief.business_name or 'not given'}",
             "The agent places the calls." if brief.places_calls() else "The agent answers calls.",
+            f"Call language: {brief.language}",
             brief.fit.brief_text(),
             f"What the call is for: {' '.join(main_task.split())[:TASK_BUDGET]}"
             if main_task.strip()
@@ -542,7 +555,6 @@ def parsed_frame(raw: dict[str, Any], *, placed: bool) -> Frame:
         if isinstance(row, dict)
         and (o := _text(row.get("objection"), 300))
         and (r := _text(row.get("response"), 1000))
-        and not has_indic_letters(r)
     )
     return Frame(
         identity=texts["identity"],
@@ -651,6 +663,7 @@ __all__ = [
     "DOUBLED_PARTICLES",
     "FRAME_INSTRUCTION",
     "MIN_TURNS",
+    "OFFER_RULE",
     "OPENING_NOTE",
     "PARTS_INSTRUCTION",
     "STEP_INSTRUCTION",

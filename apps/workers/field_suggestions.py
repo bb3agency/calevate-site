@@ -61,7 +61,7 @@ from apps.api.agents.field_suggestions import (
     suggestion_fingerprint,
 )
 from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
-from apps.api.agents.owner_plan_shapes import ADOPTION_REASON_FIELD, adoption_call
+from apps.api.agents.owner_plan_shapes import adoption_call, adoption_reason_field
 from apps.api.agents.script_builder import recompile_collect
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
 from apps.api.billing.models import (
@@ -436,7 +436,8 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
     (D-715). [] once the job notes it under its key or label."""
     if kind != "campaign" or not adoption_call(inputs.purpose):
         return []
-    wanted = ADOPTION_REASON_FIELD
+    # The owner's own reasons as the choices where the task lists them (28 Nov 2026).
+    wanted = adoption_reason_field(inputs.purpose)
     if any(
         f.key == wanted.key or normalise(f.label) == normalise(wanted.label) for f in inputs.fields
     ):

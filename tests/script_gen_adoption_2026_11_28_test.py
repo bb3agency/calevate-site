@@ -409,7 +409,11 @@ def test_the_clinic_is_held_to_the_same_rule_and_a_plain_later_passes() -> None:
         objections=[Objection(objection="I'm busy", response="No problem, we can talk later.")],
         ending="Thank them; they can call us any time with a question.",
     )
-    assert script_checks.run(right, CLINIC, ids=("later_promise",)) == []
+    # "Call us any time" stands only where a fact gives the number (script_lint.
+    # contact_problem); without one the agent invents a way to reach the business.
+    assert [f.path for f in script_checks.run(right, CLINIC, ids=("later_promise",))] == ["ending"]
+    reachable = replace(CLINIC, facts=f"{CLINIC.facts} Call us on 040 2345 6789.")
+    assert script_checks.run(right, reachable, ids=("later_promise",)) == []
     # A call the agent answers may be told to ring back: it is the caller's call.
     answering = replace(CLINIC, places_calls=False)
     assert script_checks.run(wrong, answering, ids=("later_promise",)) == []

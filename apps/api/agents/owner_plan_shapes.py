@@ -38,6 +38,7 @@ from calevate_shared.call_script import (
 from calevate_shared.device_paths import Platform, depends_on_device, named_platforms, way_for
 from calevate_shared.extraction import ExtractionField
 
+from apps.api.agents.owner_plan import numbered_items
 from apps.api.agents.script_plan import (
     BUSY_WAY_OUT,
     NOT_FOR_THEM_WAY_OUT,
@@ -65,9 +66,16 @@ WHY_KEY: Final = "why-not-yet"
 ADOPTION_KEYS: Final = frozenset({CHECK_KEY, GOING_KEY, WHY_KEY})
 
 CHECK_INTENT: Final = (
-    "As the reason for this call, ask whether they have started using what the business "
-    "offers, by the name the brief gives it: whether it is set up and whether they use it. "
-    "Ask that one question; their answer chooses the way on."
+    "First say, in one sentence, that this call is to check whether they have started using "
+    "what the business offers, by the name the brief gives it; then ask whether it is set up "
+    "and whether they use it. One question; their answer chooses the way on."
+)
+#: What the step writer is told of the check step, so its first turn says the reason too: on
+#: 28 Nov 2026 the step only asked "have you installed it?", and the person never heard why
+#: they were called.
+CHECK_TURN_NOTE: Final = (
+    "Every language's first turn says that this call is to check whether they have started "
+    "using it, then asks."
 )
 CHECK_OUTCOME: Final = "They have said whether it is set up and whether they use it."
 ALREADY_USING_WAY: Final = "They already use it"
@@ -77,8 +85,18 @@ GOING_INTENT: Final = (
 )
 WHY_INTENT: Final = (
     "Ask one open question about what has kept them from starting, and wait for their answer. "
-    "Then say, in one sentence, the one benefit the owner's facts give that answers that "
-    "reason; never a benefit the facts do not give."
+    "Then say, in one sentence, the one benefit of using it that the call's task or the "
+    "owner's facts state and that answers that reason; where they state none, say none."
+)
+#: The WHY step's text when the owner listed why people do not start: each reason with the
+#: one answer it gets, written only from the owner's words.
+WHY_REASONS_INTENT: Final = (
+    "Ask one open question about what has kept them from starting, and wait for their answer. "
+    "The owner's reasons and the answer each gets:"
+)
+WHY_REASONS_CLOSE: Final = (
+    "Any other reason: one benefit the call's task or the facts state, or nothing. Never an "
+    "answer or benefit the owner's words do not give."
 )
 WHY_OUTCOME: Final = (
     "They have said what kept them from starting and heard the one benefit that answers it."
@@ -107,6 +125,155 @@ ADOPTION_REASON_FIELD: Final = ExtractionField(
     ),
 )
 
+#: The sentence that introduces the owner's list of why people do not start ("the reasons
+#: farmers are not using it:", "why they have not started yet"). English: the main task is.
+_REASONS_LEAD: Final = re.compile(
+    r"\breasons?\b|\bwhy\b|\b(?:not|n't|never)\s+(?:\w+\s+){0,2}(?:us(?:e|ing)|start\w*)\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+")
+#: Where a numbered list starts, as `owner_plan.numbered_items` reads one.
+_FIRST_ITEM: Final = re.compile(r"(?:^|(?<=\s))1[.)]\s+", re.MULTILINE)
+#: How far before the list its lead may sit, in characters.
+_LEAD_WINDOW: Final = 240
+#: The longest choice of a typed detail (`agents/extraction_routes.MAX_ENUM_VALUE_LEN`).
+REASON_CHOICE_MAX: Final = 80
+
+#: Each kind of reason an owner may list, and the one answer it gets (founder, 28 Nov 2026).
+#: Matched on the owner's own words for the reason; what the answer says comes from the
+#: owner's facts and task, so no business's reasons are written here. First match wins: a
+#: store reason often also says "cannot start".
+_REASON_ANSWERS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (
+        re.compile(
+            r"\b(?:stores?|play\s*store|app\s*store)\b|\bcan(?:not|'t)\s+find\b|\bsearch",
+            re.IGNORECASE,
+        ),
+        "say what the owner says about where it is found (not in a store where they say so), "
+        "then go on to the set-up for their device",
+    ),
+    (
+        re.compile(r"\bforg[eo]t\w*|\bremember", re.IGNORECASE),
+        "remind them in one sentence what it does, from the facts",
+    ),
+    (
+        re.compile(
+            r"\b(?:understand|unclear|confus\w*)|\bnot\s+clear\b|\bwhat\s+(?:it|the\s+\w+)\s+does\b",
+            re.IGNORECASE,
+        ),
+        "say in one line what it does, from the facts",
+    ),
+    (
+        re.compile(
+            r"\bstart\w*|\bbegin\w*|\bhow\s+to\b|\bset\s*up\b|\bdifficult|\bstuck", re.IGNORECASE
+        ),
+        "offer to do it together now, then go on to the set-up",
+    ),
+)
+_REASON_OTHER: Final = "answer only from what the owner says about it"
+
+
+def owner_reasons(text: str) -> tuple[str, ...]:
+    """The reasons the owner lists for people not starting: a numbered list just after a
+    sentence about why (`_REASONS_LEAD`), each item's first sentence, in order; () when the
+    text lists none. A numbered list with no such lead is the owner's steps
+    (`owner_plan.numbered_items`), never reasons."""
+    first = _FIRST_ITEM.search(text)
+    if first is None:
+        return ()
+    lead = text[max(0, first.start() - _LEAD_WINDOW) : first.start()]
+    if not _REASONS_LEAD.search(lead):
+        return ()
+    reasons = tuple(
+        head
+        for item in numbered_items(text[first.start() :])
+        if (head := _SENTENCE_END.split(item.strip(), maxsplit=1)[0].strip(" ;,"))
+    )
+    return reasons if len(reasons) >= 2 else ()
+
+
+def reason_answer(reason: str) -> str:
+    """The one answer the owner's reason `reason` gets (`_REASON_ANSWERS`)."""
+    return next((said for words, said in _REASON_ANSWERS if words.search(reason)), _REASON_OTHER)
+
+
+def reason_choice(reason: str) -> str:
+    """The owner's reason as a choice of the typed detail: its main clause, capitalised, at
+    most `REASON_CHOICE_MAX` characters cut at a word."""
+    main = re.split(r",|;|\s+because\b|\s+as\s+it\b", reason.strip(), maxsplit=1)[0]
+    main = " ".join(main.rstrip(".").split())
+    if len(main) > REASON_CHOICE_MAX:
+        main = main[:REASON_CHOICE_MAX].rsplit(" ", 1)[0]
+    return main[:1].upper() + main[1:]
+
+
+def why_intent(reasons: tuple[str, ...]) -> str:
+    """The WHY step's text: `WHY_INTENT`, or the owner's reasons, each with its answer."""
+    if not reasons:
+        return WHY_INTENT
+    listed = " ".join(f'"{reason.rstrip(".")}": {reason_answer(reason)}.' for reason in reasons)
+    return f"{WHY_REASONS_INTENT} {listed} {WHY_REASONS_CLOSE}"
+
+
+def adoption_reason_field(text: str) -> ExtractionField:
+    """`ADOPTION_REASON_FIELD`, its choices the owner's own reasons where `text` (the call's
+    task) lists them (`owner_reasons`), and "Other" for the rest."""
+    reasons = owner_reasons(text)
+    if not reasons:
+        return ADOPTION_REASON_FIELD
+    choices = list(dict.fromkeys(c for r in reasons if (c := reason_choice(r))))
+    return ADOPTION_REASON_FIELD.model_copy(update={"enum_values": [*choices, "Other"]})
+
+
+#: A step that asks whether it is set up or used, which the check step already asks (Rytu
+#: Khata, 28 Nov 2026: "Check Installation" as step 3 after "Where they are").
+_STATUS_STEP: Final = re.compile(
+    r"\b(?:check|confirm|verify|ask|see)\w*\b[^.]{0,40}\b(?:install\w*|using|uses?|set\s*up|"
+    r"registered|status|started)\b",
+    re.IGNORECASE,
+)
+#: What a set-up step does beyond asking.
+_GUIDES: Final = re.compile(
+    r"\b(?:guid|help|walk|show|tap|open|type|download|add|enter|log)\w*\b|\bstep\s+by\s+step\b",
+    re.IGNORECASE,
+)
+
+
+def _asks_status_only(step: PlanStep) -> bool:
+    return bool(_STATUS_STEP.search(f"{step.name} {step.intent}")) and not _GUIDES.search(
+        step.intent
+    )
+
+
+def _without_status_steps(steps: list[PlanStep]) -> list[PlanStep]:
+    """`steps` without a numbered step that only asks again whether it is set up or used, nor
+    its side steps; every way to it goes on to the numbered step after it. The close stays."""
+    numbered = [s for s in steps if not s.side]
+    onward_of = {
+        step.key: numbered[at + 1].key
+        for at, step in enumerate(numbered[:-1])
+        if _asks_status_only(step)
+    }
+    if not onward_of:
+        return steps
+    gone_numbers = {s.number for s in numbered if s.key in onward_of}
+
+    def onward(key: str) -> str:
+        while key in onward_of:
+            key = onward_of[key]
+        return key
+
+    return [
+        replace(
+            s,
+            ways_out=tuple(replace(w, to=onward(w.to)) for w in s.ways_out),
+            otherwise=onward(s.otherwise) if s.otherwise else "",
+        )
+        for s in steps
+        if s.key not in onward_of and not (s.side and s.number in gone_numbers)
+    ]
+
+
 #: An outline's first step that pitches or checks interest, which the adoption steps replace
 #: (28 Nov 2026 first run: "Check interest: explain the app ... ask if they want to proceed").
 _PITCH_STEP: Final = re.compile(
@@ -133,14 +300,19 @@ def _required(way: WayOut) -> bool:
     return way.when in (BUSY_WAY_OUT, NOT_FOR_THEM_WAY_OUT)
 
 
-def adoption_framed(plan: ScriptPlan, *, reason_label: str | None = None) -> ScriptPlan:
+def adoption_framed(
+    plan: ScriptPlan, *, reason_label: str | None = None, reasons: tuple[str, ...] = ()
+) -> ScriptPlan:
     """`plan` with the adoption steps laid before its own (see the module). The plan's own
     steps keep their order and words, renumbered after the two new numbered steps; a first
     step that only pitches or checks interest is dropped, since the new steps do its job. The
     first step's "busy" and "not for me" ways out move to the new first step
     (`script_plan.with_required_ways` adds them there). `reason_label`: the job's own name for
-    `ADOPTION_REASON_FIELD` where it notes it, which the "why" step collects. A plan that
-    already starts with the shape, or has no room for it, is returned as it is."""
+    `ADOPTION_REASON_FIELD` where it notes it, which the "why" step collects; `reasons`: the
+    owner's own reasons for not starting (`owner_reasons`), each given its answer there. A
+    later step that only asks again whether it is set up or used is dropped, since the first
+    step asks it. A plan that already starts with the shape, or has no room for it, is
+    returned as it is."""
     if not plan.steps or plan.steps[0].key == CHECK_KEY:
         return plan
     own = list(plan.steps)
@@ -148,13 +320,14 @@ def adoption_framed(plan: ScriptPlan, *, reason_label: str | None = None) -> Scr
     if len(numbered) > 1 and _PITCH_STEP.search(f"{own[0].name} {own[0].intent}"):
         dropped = own[0]
         own = [s for s in own[1:] if not (s.side and s.number == dropped.number)]
+    own = _without_status_steps(own)
     if not own or len(own) + 3 > MAX_SCRIPT_STAGES:
         return plan
-    base = min(s.number for s in own)
+    column = {n: at for at, n in enumerate(dict.fromkeys(s.number for s in own), 3)}
     own = [
         replace(
             s,
-            number=s.number - base + 3,
+            number=column[s.number],
             ways_out=tuple(w for w in s.ways_out if not _required(w)) if i == 0 else s.ways_out,
         )
         for i, s in enumerate(own)
@@ -189,7 +362,7 @@ def adoption_framed(plan: ScriptPlan, *, reason_label: str | None = None) -> Scr
         PlanStep(
             key=WHY_KEY,
             name="Why not yet",
-            intent=WHY_INTENT,
+            intent=why_intent(reasons),
             number=2,
             outcome=WHY_OUTCOME,
             ways_out=why_ways,
@@ -225,7 +398,10 @@ def device_split(plan: ScriptPlan, text: str) -> ScriptPlan:
     for step in steps:
         if (
             step.side
-            or step.owners
+            # The owner's own steps only: every step read from a task list or an outline is
+            # marked `owners` too (`script_plan._owners_step`), and skipping on that alone
+            # left every Pip-planned set-up step one path for both phones (28 Nov 2026).
+            or (step.owners and plan.source == "owner")
             or step.key in ADOPTION_KEYS
             or not depends_on_device(f"{step.name} {step.intent}")
             or len(step.ways_out) + len(devices) > MAX_STAGE_BRANCHES
@@ -286,12 +462,21 @@ __all__ = [
     "ALREADY_USING_WAY",
     "CHECK_INTENT",
     "CHECK_KEY",
+    "CHECK_TURN_NOTE",
     "GOING_INTENT",
     "GOING_KEY",
+    "REASON_CHOICE_MAX",
     "SET_UP_UNUSED_WAY",
     "WHY_INTENT",
     "WHY_KEY",
+    "WHY_REASONS_CLOSE",
+    "WHY_REASONS_INTENT",
     "adoption_call",
     "adoption_framed",
+    "adoption_reason_field",
     "device_split",
+    "owner_reasons",
+    "reason_answer",
+    "reason_choice",
+    "why_intent",
 ]

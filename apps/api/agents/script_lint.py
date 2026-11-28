@@ -362,8 +362,10 @@ def later_problem(where: str, text: str, context: LintContext) -> str | None:
     """A line of a placed call that puts the call off wrongly (`PLACED_LATER_RULE`): it asks
     the person to call the business back, or when they are free, or promises a call at the
     time they name. Read in every line the agent says or is told to say, push-back answers
-    included. A close that gives the business's number for questions ("you can call us any
-    time") is a way to reach the business, not a put-off, and is left to the contact checks."""
+    included. A close that invites them to call or contact the business ("feel free to call
+    us", "contact our team") stands only where a fact gives a way to reach it
+    (`contact_problem`): with none the agent invents one, and on the Rytu Khata close of
+    28 Nov 2026 none of the put-off patterns matched it."""
     if not context.places_calls or not text.strip():
         return None
     if _ASKS_TO_CALL_US.search(text):
@@ -376,7 +378,7 @@ def later_problem(where: str, text: str, context: LintContext) -> str | None:
             f"{where}: promises a call at the time they name; offer to go on another time, "
             "naming no time."
         )
-    return None
+    return contact_problem(where, text, context)
 
 
 #: A reassurance only the business can stand behind: that something is safe, secure,
@@ -426,6 +428,408 @@ def assurance_problem(where: str, text: str, context: LintContext) -> str | None
         f'{where}: says "{claim}", a reassurance no fact of the owner gives; say only what '
         "the facts say about it, or that you do not have that detail with you."
     )
+
+
+#: An offer only the business can make: support, help, a team or desk, a service, or that
+#: something is free. English here; the call languages' words are the founder's
+#: (`call_words.json`: `_OFFERS_HELP` for support, help, a team or a service, `_OFFERS_FREE`
+#: for free). "Feel free to", "free time" and "when you are free" offer nothing.
+_OFFERS: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:free|24\s*/\s*7|round[- ]the[- ]clock|dedicated|personal)\s+"
+        r"(?:of\s+(?:cost|charge)\s+)?(?:support|help|service|assistance|training|guidance|demo|installation|set\s*up|"
+        r"consultation|visit|delivery|parking|trial|check-?up)s?\b"
+        r"|\b(?:support|help|service|customer\s+care|care)\s+(?:team|desk|centre|center|line|"
+        r"staff|executives?)\b|\bhelp\s*lines?\b|\bhelp\s*desk\b|\bcustomer\s+(?:care|support|"
+        r"service)\b"
+        # A team that offers something, or help coming from one: "our team will help", "the
+        # free support from our Hyderabad team". Passing details "to the team" offers nothing.
+        r"|\b(?:team|staff|experts?|executives?)\s+(?:will|can|would|is\s+there\s+to|are\s+there"
+        r"\s+to)\s+(?:help|support|assist|guide|solve|answer|fix)\w*\b"
+        r"|\b(?:from|by|with)\s+(?:our|the)\s+(?:[A-Za-z]+\s+){0,2}(?:team|staff|experts?)\b"
+        r"|\b(?:team|staff)\s+(?:in|at|based\s+in)\s+[A-Za-z]+"
+        r"|\b(?:support|assistance|help)\s+(?:is\s+)?available\b|\bavailable\s+to\s+help\b"
+        r"|\bfree\s+of\s+(?:cost|charge)\b|\bat\s+no\s+cost\b|\bno\s+(?:charge|fee|cost)s?\b"
+        r"|\bcosts?\s+nothing\b"
+        r"|(?<!\byou\s)(?<!\bthey\s)(?<!\bwe\s)\b(?:is|are|it's|for|completely|totally|"
+        r"absolutely)\s+free\b(?!\s+(?:to|time|now|today))",
+        "script_lint._OFFERS_HELP",
+    ),
+    re.IGNORECASE,
+)
+#: The call languages' word for free, read apart from the rest: a fact that says something
+#: is free backs it, and nothing else does.
+_OFFERS_FREE: Final = _LivePattern(lambda: _extend(r"(?!)", "script_lint._OFFERS_FREE"))
+#: In an English fact: that something is free, and that the business offers help.
+_FREE_FACT: Final = re.compile(
+    r"\bfree\b|\bno\s+(?:charge|fee|cost)s?\b|\bat\s+no\s+cost\b|\bcosts?\s+nothing\b",
+    re.IGNORECASE,
+)
+_HELP_FACT: Final = re.compile(
+    r"\b(?:support|help\s*(?:line|desk)|team|staff|customer\s+care|service\s+(?:centre|center))\b",
+    re.IGNORECASE,
+)
+#: Words of an offer that name no thing offered, so a fact need not hold them.
+_OFFER_GLUE: Final = frozenset(
+    {
+        "our",
+        "the",
+        "is",
+        "are",
+        "it's",
+        "its",
+        "for",
+        "of",
+        "available",
+        "completely",
+        "totally",
+        "absolutely",
+        "free",
+        "no",
+        "at",
+        "cost",
+        "costs",
+        "charge",
+        "fee",
+        "nothing",
+        "dedicated",
+        "personal",
+        "to",
+    }
+)
+
+
+_ASKED_ABOUT: Final = re.compile(r"\b(?:whether|asks?|asked|asking|wonders?)\b", re.IGNORECASE)
+
+
+#: What a line calls the thing it says is free without naming it: the business's own
+#: offering, which a fact that its offering is free backs.
+_OWN_OFFERING: Final = frozenset(
+    {
+        "app",
+        "service",
+        "product",
+        "platform",
+        "website",
+        "site",
+        "portal",
+        "registration",
+        "account",
+        "yes",
+        "sir",
+        "madam",
+    }
+)
+#: Words before a bare "is free" that name nothing it is said of.
+_OFFER_SUBJECT_STOP: Final = frozenset(
+    {
+        "the",
+        "and",
+        "you",
+        "your",
+        "our",
+        "first",
+        "also",
+        "which",
+        "will",
+        "can",
+        "with",
+        "tell",
+        "say",
+        "them",
+        "they",
+        "remind",
+        "that",
+        "there",
+        "here",
+        "has",
+        "have",
+        "very",
+        "really",
+        "fully",
+        "now",
+        "then",
+        "this",
+    }
+)
+
+
+def _offer_backed(offer: str, facts: str, *, about: Sequence[str] = ()) -> bool:
+    """Whether one fact states the offer `offer` (an English match of `_OFFERS`): the same
+    fact holds every word naming what is offered and, for a free offer, that it is free.
+    One fact, not the facts together: "free for farmers" and "based in Hyderabad" do not
+    make "free support from our Hyderabad team" (Rytu Khata, 28 Nov 2026). `about`: what a
+    bare "is free" is said of, from its own clause, of which the fact must name one, so
+    "free parking" does not back "the first check-up is free"."""
+    words = [w.casefold() for w in re.findall(r"[A-Za-z]+", offer)]
+    things = [w for w in words if w not in _OFFER_GLUE and len(w) > 2]
+    free = bool(_FREE_FACT.search(offer)) or "free" in words
+    subject = [] if things else [w for w in about if w not in _OWN_OFFERING]
+    for fact in re.split(r"(?<=[.!?;])\s+|\n", facts):
+        said = fact.casefold()
+        if free and not _FREE_FACT.search(fact):
+            continue
+        if not all(re.search(rf"\b{re.escape(w)}", said) for w in things):
+            continue
+        if not subject or any(re.search(rf"\b{re.escape(w)}", said) for w in subject):
+            return True
+    return False
+
+
+def _said_of(clause: str, offer: str) -> list[str]:
+    """The words before `offer` in its clause that may name what it is said of."""
+    return [
+        word
+        for w in re.findall(r"[A-Za-z]{3,}", clause.split(offer, 1)[0])
+        if (word := w.casefold()) not in _OFFER_GLUE and word not in _OFFER_SUBJECT_STOP
+    ]
+
+
+def unbacked_offer(text: str, facts: str) -> str | None:
+    """The first offer in `text` (`_OFFERS`, `_OFFERS_FREE`) that no one fact of the owner
+    states (`_offer_backed`), or None. A clause that says it is not offered offers nothing.
+    The facts are English, so a call language's word is backed by a fact of its kind: free by
+    a fact that something is free, help by a fact that names the business's support or team."""
+    for pattern, kind in ((_OFFERS, _HELP_FACT), (_OFFERS_FREE, _FREE_FACT)):
+        for match in pattern.finditer(text):
+            offer = match.group(0)
+            clause = next((c for c in _CLAUSE_BREAK.split(text) if c and offer in c), offer)
+            if _NEGATED.search(clause) and not _FREE_FACT.search(offer):
+                continue
+            # A question about it offers nothing: "if they ask whether it is free".
+            if "?" in clause or _ASKED_ABOUT.search(clause.split(offer, 1)[0]):
+                continue
+            latin = bool(re.search(r"[A-Za-z]", offer))
+            backed = (
+                _offer_backed(offer, facts, about=_said_of(clause, offer))
+                if latin
+                else bool(kind.search(facts))
+            )
+            if not backed:
+                return offer.strip()
+    return None
+
+
+def offer_problem(where: str, text: str, context: LintContext) -> str | None:
+    claim = unbacked_offer(text, context.facts)
+    if claim is None:
+        return None
+    return (
+        f'{where}: offers "{claim}", which no fact of the owner states; say only what the '
+        "facts say, and close by thanking them and saying goodbye."
+    )
+
+
+#: An invitation to call or contact the business ("feel free to call us", "contact our
+#: office"). English here; the call languages' forms are the founder's (`call_words.json`).
+_INVITES_CONTACT: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:call|ring|phone|contact|reach|message|whatsapp)\s+(?:out\s+to\s+)?(?:us|our\s+\w+)\b"
+        r"|\bgive\s+us\s+a\s+(?:call|ring)\b|\bget\s+in\s+touch\b|\breach\s+out\b",
+        "script_lint._INVITES_CONTACT",
+    ),
+    re.IGNORECASE,
+)
+#: A way to reach the business that a fact gives: a phone number, an email, an address on
+#: the web, or the owner's own "call us" sentence.
+_REACH_FACT: Final = re.compile(
+    r"\+?\d[\d\s-]{7,}\d|[\w.+-]+@[\w-]+\.[\w.]+|\bhttps?://|\bwww\.|\b(?:call|contact|"
+    r"whatsapp|reach)\s+us\b",
+    re.IGNORECASE,
+)
+
+
+def contact_problem(where: str, text: str, context: LintContext) -> str | None:
+    """A placed call's line that asks the person to call or contact the business while no
+    fact gives a way to reach it: the agent would invent one, and the call is ours to make
+    (`PLACED_LATER_RULE`)."""
+    # A way out's condition and what shows an action is done are the person's words.
+    if where.endswith((".when", ".wait_for")):
+        return None
+    if not context.places_calls or not _INVITES_CONTACT.search(text):
+        return None
+    if _REACH_FACT.search(context.facts):
+        return None
+    return (
+        f"{where}: asks them to call or contact the business, and no fact gives a way to; "
+        "this call is ours, so close by thanking them and saying goodbye."
+    )
+
+
+#: A screen, menu or button named as the person sees it: a path ("Settings → Profile"), a
+#: capitalised name before a word for a place on the screen ("the Profile tab"), or a quoted
+#: label (`screen_labels`).
+_LABEL_PATH: Final = re.compile(
+    r"([A-Z][\w']*(?:\s+[A-Z][\w']*){0,3})\s*"
+    r"(?:\N{RIGHTWARDS ARROW}|->|>|\N{RIGHTWARDS DOUBLE ARROW})\s*"
+    r"([A-Z][\w']*(?:\s+[A-Z][\w']*){0,3})"
+)
+_NAMED_PLACE: Final = re.compile(
+    r"\b([A-Z][\w']*(?:\s+[A-Z][\w']*){0,2})\s+(?:tab|button|menu|screen|page|option|icon|"
+    r"section|link)s?\b"
+)
+#: Capitalised words that start a sentence rather than name a screen.
+_NOT_A_LABEL: Final = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "your",
+        "this",
+        "that",
+        "on",
+        "in",
+        "tap",
+        "open",
+        "go",
+        "press",
+        "click",
+        "select",
+        "choose",
+        "then",
+        "now",
+        "next",
+        "first",
+        "find",
+        "see",
+    }
+)
+
+
+def named_labels(text: str) -> tuple[str, ...]:
+    """The screen, menu and button names `text` gives (`_LABEL_PATH`, `_NAMED_PLACE`,
+    `screen_labels`), each once."""
+    found: list[str] = list(screen_labels(text))
+    for match in _LABEL_PATH.finditer(text):
+        found += [match.group(1), match.group(2)]
+    found += [m.group(1) for m in _NAMED_PLACE.finditer(text)]
+    out: dict[str, None] = {}
+    for label in found:
+        words = label.split()
+        while words and words[0].casefold() in _NOT_A_LABEL:
+            words = words[1:]
+        if words:
+            out.setdefault(" ".join(words))
+    return tuple(out)
+
+
+def unknown_label(text: str, known: str) -> str | None:
+    """The first screen name in `text` (`named_labels`) that `known` (the owner's facts,
+    task and sources, and the platforms' own ways) does not hold, or None."""
+    held = " ".join(known.casefold().split())
+    return next((label for label in named_labels(text) if label.casefold() not in held), None)
+
+
+def label_problem(where: str, text: str, known: str) -> str | None:
+    label = unknown_label(text, known)
+    if label is None:
+        return None
+    return (
+        f'{where}: names "{label}" on their screen, which the owner\'s words do not; guide in '
+        "plain words (open the menu) or use the name the facts give."
+    )
+
+
+#: Two platforms' apps named in one action ("open Google Chrome or Safari"): each device has
+#: its own path (`owner_plan_shapes.device_split`), and one line for both is two actions.
+_PLATFORM_THINGS: Final = re.compile(
+    r"\b(?:chrome|safari|play\s*store|app\s*store|android|iphone|ios)\b", re.IGNORECASE
+)
+
+
+def two_devices_problem(where: str, text: str) -> str | None:
+    for clause in re.split(r"(?<=[.?!।])\s+|;", text):
+        named = {m.group(0).casefold().replace(" ", "") for m in _PLATFORM_THINGS.finditer(clause)}
+        if len(named) >= 2 and names_caller_action(clause) and question_count(clause) == 0:
+            return (
+                f"{where}: tells them to act on two devices' apps at once; give only the way "
+                "for the device they named, one action a turn."
+            )
+    return None
+
+
+#: An answer that says the agent does not know.
+_NO_DETAIL: Final = re.compile(
+    r"\b(?:do\s+not|don't|dont)\s+have\s+(?:that|this|the|those)\s+(?:detail|information|"
+    r"info)\w*|\bnot\s+sure\b|\bno\s+information\b|\bcannot\s+say\b|\bcan't\s+say\b",
+    re.IGNORECASE,
+)
+#: Words of one topic, so "Do I have to pay?" meets the fact "free for farmers".
+_TOPICS: Final[tuple[frozenset[str], ...]] = (
+    frozenset(
+        {
+            "free",
+            "pay",
+            "paid",
+            "cost",
+            "costs",
+            "price",
+            "prices",
+            "charge",
+            "charges",
+            "fee",
+            "fees",
+            "money",
+            "rupees",
+            "expensive",
+            "cheap",
+        }
+    ),
+    frozenset({"open", "hours", "timing", "timings", "time", "closed", "close"}),
+    frozenset({"where", "located", "location", "address", "based", "office", "branch"}),
+)
+_STOP: Final = frozenset(
+    {
+        "the",
+        "and",
+        "you",
+        "your",
+        "for",
+        "this",
+        "that",
+        "have",
+        "with",
+        "what",
+        "does",
+        "can",
+        "will",
+        "are",
+        "app",
+        "use",
+        "how",
+        "who",
+    }
+)
+
+
+def _topic_words(text: str) -> set[str]:
+    words = {w.casefold() for w in re.findall(r"[A-Za-z]{3,}", text)} - _STOP
+    for topic in _TOPICS:
+        if words & topic:
+            words |= topic
+    return words
+
+
+def ignored_fact(objection: str, response: str, facts: str) -> str | None:
+    """The owner's fact an answer ignores: the answer says the agent does not have the
+    detail, or answers a cost question as paid, while one fact speaks to the question
+    (Rytu Khata, 28 Nov 2026: "Is the app free?" answered "I do not have that detail" beside
+    the fact "free for farmers"). None when no fact speaks to it."""
+    asked = _topic_words(objection)
+    if not asked:
+        return None
+    for fact in re.split(r"(?<=[.!?;])\s+|\n", facts):
+        if not fact.strip() or not (asked & _topic_words(fact)):
+            continue
+        if _NO_DETAIL.search(response):
+            return fact.strip()
+        if _FREE_FACT.search(fact) and re.search(
+            r"\b(?:not\s+free|you\s+(?:have|need)\s+to\s+pay|charges?\s+apply|paid)\b",
+            response,
+            re.IGNORECASE,
+        ):
+            return fact.strip()
+    return None
 
 
 #: A label quoted as the person sees it on their screen ("Add to Home screen"): it is read in
@@ -1835,10 +2239,12 @@ def own_script_line_problems(script: CallScript, context: LintContext) -> list[s
     opening writer holds its line to). Production, 27 Nov 2026: a campaign's lines came back in
     romanised Telugu, and a Telugu line carried a whole English sentence. Every line the agent
     says or copies is read, the openings and an owner's own lines included, each in its own
-    language (`line_language`)."""
+    language (`line_language`). A push-back answer is said in the call language too: English
+    answers on a Telugu call were said in English (Rytu Khata, 28 Nov 2026)."""
     names = (context.business_name, context.agent_name)
     found: list[str] = []
-    for path, text in agent_lines(script):
+    answers = [(f"objections.{i}.response", o.response) for i, o in enumerate(script.objections)]
+    for path, text in (*agent_lines(script), *answers):
         if _ENGLISH_ANSWER.match(path):
             continue
         tagged = _TRANSLATED_ANSWER.match(path)
@@ -2303,13 +2709,16 @@ __all__ = [
     "closes_the_call",
     "collected_label",
     "contact_channels",
+    "contact_problem",
     "empty_title_problems",
     "fake_branch_problems",
     "flow_problems",
+    "ignored_fact",
     "instruction_fields",
     "instruction_problems",
     "judged_field_asked_problems",
     "known_value_asked_problems",
+    "label_problem",
     "later_problem",
     "line_ending",
     "line_opener",
@@ -2317,8 +2726,10 @@ __all__ = [
     "multi_action_line_problems",
     "multi_question_line_problems",
     "name_segment_problem",
+    "named_labels",
     "names_caller_action",
     "next_steps",
+    "offer_problem",
     "offers_call_back",
     "opening_redone_problems",
     "order_problems",
@@ -2356,11 +2767,14 @@ __all__ = [
     "step_outcome_problems",
     "steps_after_close_problems",
     "tells_caller_to_act",
+    "two_devices_problem",
     "unasked_details",
     "unasked_problems",
     "unbacked_assurance",
+    "unbacked_offer",
     "unbacked_promise",
     "unknown_figure",
+    "unknown_label",
     "unpronounced_spellings",
     "unreachable_problems",
     "unreached_steps",

@@ -60,7 +60,7 @@ JOB: Final = "repair_holder_script"
 DEBOUNCE_S: Final = 30
 #: Joined to the script before it is hashed into `script_heal_inputs`: a new or changed check
 #: changes it, so every script is checked once more by the next sweep.
-CHECKS_VERSION: Final = "heal-6"
+CHECKS_VERSION: Final = "heal-7"
 #: The key in `script_heal_fixed` that records a whole-script rewrite asked for under the
 #: current rules (`workers/script_heal._ask_rewrite`), so it is asked once per holder.
 REWRITE_KEY: Final = f"pip_rewrite:{REWRITE_RULES}"

@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from calevate_shared.call_script import CallScript
+from calevate_shared.device_paths import tasks as device_tasks
 from calevate_shared.spoken_guard import has_indic_letters, latin_word_problem
 
 from apps.api.agents import mistake_lints as ml
@@ -61,8 +62,11 @@ from apps.api.agents.script_lint import (
     caller_paths,
     empty_title_problems,
     figure_problem,
+    ignored_fact,
     instruction_fields,
+    label_problem,
     later_problem,
+    offer_problem,
     opening_redone_problems,
     opening_shape_problems,
     order_problems,
@@ -84,6 +88,7 @@ from apps.api.agents.script_lint import (
     stacked_line_problems,
     step_number_problems,
     step_outcome_problems,
+    two_devices_problem,
     unasked_problems,
     unreachable_problems,
     untaken_time_problems,
@@ -289,6 +294,82 @@ def _assurance(script: CallScript, ctx: CheckContext) -> list[str]:
         for path, text in (*agent_lines(script), *_objection_answers(script))
         if path not in OPENING_FIELDS
         and (problem := assurance_problem(path, text, ctx.lint)) is not None
+    ]
+
+
+def _not_said_by_them(path: str) -> bool:
+    """A field the agent says or acts on, not a way out's condition or what shows an action
+    done, which are the person's words."""
+    return not path.endswith((".when", ".wait_for"))
+
+
+def _offers(script: CallScript, ctx: CheckContext) -> list[str]:
+    """An offer of support, help, a team, a service, or of something free, that no one fact
+    of the owner states (`script_lint.offer_problem`), in every line the agent says, every
+    push-back answer, the ending and every instruction: the closing of 28 Nov 2026 offered
+    "the free support available from our Hyderabad team" in its instruction. The openings
+    are their own writer's."""
+    return [
+        problem
+        for path, text in dict(
+            (*agent_lines(script), *_objection_answers(script), *instruction_fields(script))
+        ).items()
+        if path not in OPENING_FIELDS
+        and _not_said_by_them(path)
+        and (problem := offer_problem(path, text, ctx.lint)) is not None
+    ]
+
+
+def _known_labels(ctx: CheckContext) -> str:
+    """What a screen name may come from: the owner's facts, task and sources, the agent's
+    and business's names, and the platforms' own ways (`device_paths.json`)."""
+    ways = " ".join(way for task in device_tasks() for way in task.ways.values())
+    return " ".join((ctx.lint.facts, ctx.lint.business_name, ctx.lint.agent_name, ways))
+
+
+def _step_plan_fields(script: CallScript) -> list[tuple[str, str]]:
+    return [
+        (path, text)
+        for path, text in instruction_fields(script)
+        if re.match(r"^stages\.\d+\.(?:instruction|procedure\.\d+\.action)$", path)
+    ]
+
+
+def _labels(script: CallScript, ctx: CheckContext) -> list[str]:
+    """A screen, menu or button the owner's words do not name (`script_lint.label_problem`):
+    "Settings → Profile" where the owner never wrote either (Rytu Khata, 28 Nov 2026)."""
+    known = _known_labels(ctx)
+    return [
+        problem
+        for path, text in (*_step_plan_fields(script), *agent_lines(script))
+        if path not in OPENING_FIELDS and (problem := label_problem(path, text, known))
+    ]
+
+
+def _two_devices(script: CallScript, _ctx: CheckContext) -> list[str]:
+    """One action for two devices' apps ("open Google Chrome or Safari")."""
+    return [
+        problem
+        for path, text in (*_step_plan_fields(script), *agent_lines(script))
+        if path not in OPENING_FIELDS and (problem := two_devices_problem(path, text))
+    ]
+
+
+def _ignored_facts(script: CallScript, ctx: CheckContext) -> list[str]:
+    """A push-back answer or a step's answer that says it has no detail, or that it is paid,
+    while a fact of the owner speaks to the question (`script_lint.ignored_fact`)."""
+    asked = [
+        (f"objections.{i}.response", o.objection, o.response)
+        for i, o in enumerate(script.objections)
+    ] + [
+        (f"stages.{i}.qa.{j}.answer", qa.question, qa.answer)
+        for i, stage in enumerate(script.stages)
+        for j, qa in enumerate(stage.qa)
+    ]
+    return [
+        f'{path}: answers without the owner\'s fact "{fact}"; answer from that fact.'
+        for path, question, answer in asked
+        if (fact := ignored_fact(question, answer, ctx.lint.facts)) is not None
     ]
 
 
@@ -772,6 +853,49 @@ CHECKS: Final[tuple[Check, ...]] = (
         "script_lint._ASSURES",
         _assurance,
     ),
+    # An offer the facts do not state, often two facts fused into a new claim: "free for
+    # farmers" and "based in Hyderabad" became "free support from our Hyderabad team"
+    # (28 Nov 2026). Blocks like an assurance: the business would be held to it.
+    Check(
+        "unbacked_offer",
+        frozenset({*STEP_LINES, "frame", "instruction", "procedure"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "block",
+        "Offer only what one fact states; close by thanking them and saying goodbye.",
+        "script_lint._OFFERS_HELP, _OFFERS_FREE",
+        _offers,
+    ),
+    Check(
+        "unknown_label",
+        frozenset({"instruction", "procedure", *STEP_LINES}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Name only the screens and buttons the owner names; otherwise guide in plain words.",
+        "code (English)",
+        _labels,
+    ),
+    Check(
+        "two_devices",
+        frozenset({"instruction", "procedure", *STEP_LINES}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Give the way for the one device they use.",
+        "code (platform names)",
+        _two_devices,
+    ),
+    Check(
+        "ignored_fact",
+        frozenset({"frame", "qa"}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Answer from the owner's fact that answers the question.",
+        "code (English)",
+        _ignored_facts,
+    ),
     # The owner's own "Never" rules (W3.9): a line that breaks one is wrong on every call it
     # reaches, so it blocks like a promise the account cannot keep. Not healed: which way to
     # keep the owner's rule is for the owner, or the writer told the rule, to choose.
@@ -951,7 +1075,7 @@ CHECKS: Final[tuple[Check, ...]] = (
     ),
     Check(
         "own_letters",
-        LINES,
+        frozenset({*LINES, "frame"}),
         frozenset({"te", "hi"}),
         NATIVE,
         "warn",
@@ -1000,6 +1124,7 @@ SCRIPT_PROBLEM_CHECKS: Final[tuple[str, ...]] = (
     "unknown_figure",
     "later_promise",
     "unbacked_assurance",
+    "unbacked_offer",
     "several_questions",
     "opening_shape",
     "other_persona",

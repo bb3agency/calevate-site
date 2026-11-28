@@ -163,9 +163,11 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 # A stored recording and a failed translation, so the download and the
                 # retranslate rows below would SUCCEED for the owner: a refusal of the
                 # neighbour is then the row's RLS and not "nothing to download/translate".
+                # The other party's number too, so Forget this caller would file an erasure
+                # for the owner: the neighbour's refusal is then the call row's RLS.
                 "(id, tenant_id, agent_id, engine_call_id, direction, status, recording_url, "
-                " translation_state) VALUES (:i, :t, :a, :engine_call, 'outbound', "
-                " 'completed', 'recordings/adversarial.wav', 'failed')",
+                " translation_state, to_e164) VALUES (:i, :t, :a, :engine_call, 'outbound', "
+                " 'completed', 'recordings/adversarial.wav', 'failed', '+919000000007')",
                 {"engine_call": f"eng-{uuid.uuid4().hex[:10]}"},
             ),
             (
@@ -729,6 +731,33 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
             {"i": api_key_id, "t": tenant_id, "u": user_id},
         )
         ids["key_id"] = str(api_key_id)
+        # A phone-alert device (D-1054): pausing, removing or test-alerting a neighbour's
+        # would silence or ping another person's phone.
+        device_id = uuid.uuid4()
+        await s.execute(
+            text(
+                "INSERT INTO push_subscriptions (id, tenant_id, user_id, endpoint, p256dh, "
+                "auth, label, created_at, updated_at) VALUES (:i, :t, :u, :ep, 'p', 'a', "
+                "'Phone', now(), now())"
+            ),
+            {
+                "i": device_id,
+                "t": tenant_id,
+                "u": user_id,
+                "ep": f"https://fcm.googleapis.com/fcm/send/{device_id.hex}",
+            },
+        )
+        ids["device_id"] = str(device_id)
+        # A person left out of the campaign (W6.2), so put-back names a real row.
+        left_out_id = uuid.uuid4()
+        await s.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, "
+                "included, left_out) VALUES (:i, :t, :c, '+919000000008', false, 'added')"
+            ),
+            {"i": left_out_id, "t": tenant_id, "c": uuid.UUID(ids["campaign_id"])},
+        )
+        ids["left_out_contact_id"] = str(left_out_id)
     return ids
 
 
@@ -1363,6 +1392,34 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # D-945: a neighbour's script and campaign read through the promotional-wording check.
     ("GET", "/v1/compliance/promo-check/agents/{agent_id}", {}, {}),
     ("GET", "/v1/compliance/call-purpose/campaigns/{campaign_id}", {}, {}),
+    # W6.2: a neighbour's left-out list read, added to, or put back on their dialling list.
+    ("GET", "/v1/campaigns/{campaign_id}/left-out", {}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/left-out", {"phones": ["+919000000009"]}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/left-out/put-back",
+        {"contact_ids": ["{left_out_contact_id}"]},
+        {},
+    ),
+    # W9.4: what a neighbour's list will cost reads their calls and their rate.
+    ("GET", "/v1/campaigns/{campaign_id}/cost-estimate", {}, {}),
+    # W6.4: a neighbour's campaign listed as a copy target, or offered a script as a draft.
+    # The copy names the neighbour's line as its source too, so neither half resolves.
+    ("GET", "/v1/campaigns/{campaign_id}/script/copy-sources", {}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/script/copy",
+        {"kind": "inbound_line", "id": "{line_id}"},
+        {},
+    ),
+    # The smallest readable script, so the refusal is the campaign row and not the text.
+    ("POST", "/v1/campaigns/{campaign_id}/script/paste", {"text": "{}"}, {}),
+    # D-1054: another person's phone-alert device, paused, removed or sent a test.
+    ("PATCH", "/v1/notifications/push/devices/{device_id}", {"pause": "off"}, {}),
+    ("DELETE", "/v1/notifications/push/devices/{device_id}", {}, {}),
+    ("POST", "/v1/notifications/push/devices/{device_id}/test", {}, {}),
+    # W7.3: forgetting a neighbour's caller would erase another business's records.
+    ("POST", "/v1/compliance/remembered-callers/{call_id}/forget", {}, {}),
 )
 
 
@@ -1392,6 +1449,11 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
     from apps.api.campaigns import engine_number_routes
 
     monkeypatch.setattr(engine_number_routes, "engine_has_workspaces", lambda: True)
+    # The device test answers `push_unavailable` before it reads the device while phone
+    # alerts are not set up; with them on, the 404 can only come from the device row.
+    from apps.api.notifications import push
+
+    monkeypatch.setattr(push, "vapid_from", lambda _settings: object())
     org_a, org_b = await _make_org(), await _make_org()
     tenant_a = uuid.UUID(str(org_a["id"]))
     user_a, _token_a = await _make_member(tenant_a)
@@ -1413,11 +1475,16 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
             for key, value in ids.items():
                 path = path.replace("{" + key + "}", value)
             assert "{" not in path, f"{template}: the sweep has no id for this parameter"
+
             # A body may also carry an id (`POST /leads/{id}/call` names the agent), and
             # it has to be the NEIGHBOUR's for the same reason the path does.
-            sent = {
-                k: (ids.get(v.strip("{}"), v) if isinstance(v, str) else v) for k, v in body.items()
-            }
+            # A list of ids too (`put-back` names the people by id).
+            def neighbours(v: object) -> object:
+                if isinstance(v, list):
+                    return [neighbours(item) for item in v]
+                return ids.get(v.strip("{}"), v) if isinstance(v, str) else v
+
+            sent = {k: neighbours(v) for k, v in body.items()}
             # A step-up string may name an id too (`rotate_credential:{credential_id}`).
             extra = dict(extra_headers)
             extra = {k: v.replace("{caller_slug}", str(org_b["slug"])) for k, v in extra.items()}

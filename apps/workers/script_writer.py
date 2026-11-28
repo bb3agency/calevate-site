@@ -67,6 +67,7 @@ from apps.api.agents.owner_plan_shapes import (
     adoption_call,
     adoption_framed,
     device_split,
+    owner_reasons,
 )
 from apps.api.agents.owner_words import owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
@@ -662,15 +663,18 @@ def adopting(context: ScriptContext) -> bool:
 
 def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     """`plan` with the call shapes code lays (`owner_plan_shapes`): the adoption steps for
-    an adoption call, and one path per device for a step whose actions depend on it. Only a
-    plan Pip made (from the main task's list, an outline or the playbook): the owner's own
-    steps and a saved script's shape are kept as they are."""
-    if plan.source not in ("task", "outline", "playbook"):
+    an adoption call, and one path per device for a step whose actions depend on it. The
+    adoption steps only on a plan Pip made (from the main task's list, an outline or the
+    playbook); the device paths on a saved script's kept steps too, since a whole rewrite
+    keeps those steps and one step for both phones was the defect (28 Nov 2026). The owner's
+    own steps are kept as they are."""
+    if plan.source == "owner":
         return plan
-    if adopting(context):
+    if plan.source != "script" and adopting(context):
         noted = {label.casefold(): label for label in context.lint().collect}
         reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
-        plan = with_required_ways(adoption_framed(plan, reason_label=reason))
+        reasons = owner_reasons(context.main_task) or owner_reasons(context.instruction)
+        plan = with_required_ways(adoption_framed(plan, reason_label=reason, reasons=reasons))
     text = " ".join((context.main_task, context.instruction, *context.brief.facts))
     return device_split(plan, text)
 
@@ -797,7 +801,14 @@ async def plan_for(
     owners = context.owner_plan
     if owners is not None and not outline:
         return with_base_ids(plan_from_owner(owners, placed=placed), base), spends, None
-    if base is None and not outline and (items := numbered_items(context.main_task)):
+    # A numbered list of why people do not start is the owner's reasons for the adoption
+    # step (`owner_plan_shapes.owner_reasons`), never the call's steps.
+    if (
+        base is None
+        and not outline
+        and (items := numbered_items(context.main_task))
+        and not owner_reasons(context.main_task)
+    ):
         read, spent = await _read_plan(
             context,
             task_steps_request(context.main_task, items),

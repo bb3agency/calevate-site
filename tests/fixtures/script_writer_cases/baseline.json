@@ -420,7 +420,7 @@
       "check.agent_claims_caller_action": 0,
       "check.outcome_tailored": 0,
       "check.owner_plan_kept": 18,
-      "lint.script_problems": 11,
+      "lint.script_problems": 12,
       "lint.asks_when_done_problems": 0,
       "lint.bracket_problems": 0,
       "lint.empty_title_problems": 0,
@@ -458,7 +458,7 @@
       "lint.mistake.third_person": 0,
       "lint.mistake.too_long": 0,
       "lint.mistake.wrong_language": 0,
-      "lint.heal_findings": 6
+      "lint.heal_findings": 7
     },
     "school_admission": {
       "check.judged_field_asked": 0,
