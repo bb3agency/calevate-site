@@ -601,6 +601,11 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "renames a voice for clients (D-721). It moves no agent, calls no vendor, and is undone "
         "by renaming it back; for a cloned voice it may not contain the speaker's name."
     ),
+    ("apps/api/ops/hosted_voice_routes.py", "set_hosted_voice_tags"): (
+        "tags a voice's tone and gender for the clients' shelf filters (D-1053). It moves no "
+        "agent, calls no vendor, is audited with the previous tags, and is undone by tagging "
+        "it back."
+    ),
     ("apps/api/ops/hosted_voice_routes.py", "upload_preview"): (
         "stores a short preview clip for a voice (D-687). It changes what a picker can PLAY, "
         "not what any call speaks, and a new upload replaces it."

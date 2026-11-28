@@ -366,6 +366,11 @@ _NOT_AN_AUDITED_MUTATION: dict[str, str] = {
         "every admin assistant action is confirm-tier, so this route only ever refuses "
         "(409 copilot_action_not_undoable, or 404) and changes nothing"
     ),
+    "POST /v1/admin/copilot/runs/{run_id}/stop": (
+        "ends the operator's OWN assistant answer stream early (a Redis flag keyed to that "
+        "operator); it changes no client's or platform state, and the answer it cut short "
+        "was never acted on"
+    ),
 }
 
 

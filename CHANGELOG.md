@@ -3,6 +3,28 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.6 — 29-Nov-2026
+
+- **A request laid out step by step is written that way.** When the owner writes their request
+  under headings (Step 1, Why not yet, and so on), each step is written from its own part, so
+  nothing past the first few lines is lost.
+- The first step says why we are calling before it asks anything. "Why we are calling" is the
+  reason, never the task.
+- The owner's own answer for each case is kept word for word, and the reasons they list are
+  offered as choices.
+- Only a step where the person does something on their phone is split into Android and iPhone.
+  Each path runs to its end, and a repeated install step is merged away.
+- Promises made in Telugu or Hindi spellings of English words ("safe", "free service") are
+  caught like English ones. Quick facts are checked like the other answers.
+- Mixed-up Telugu and Hindi sentences ("I will note it, please do") are flagged and repaired.
+- Screen names the owner gave are accepted. A line that names a different screen from the
+  step's own actions is flagged.
+- Details the owner asks to note are offered as lead fields, and the step that asks for each
+  one collects it.
+- Repeated lines are trimmed before anything the call needs, so scripts stay within size.
+- A street address or PIN code is never said unless asked, and a place that conflicts with the
+  owner's text is shown to the owner.
+
 ## 0.6.5 — 29-Nov-2026
 
 - **Check-in calls do what the owner asked.** The first step says why we are calling (to check

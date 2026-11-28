@@ -43,7 +43,7 @@ _STOP: Final = frozenset(
         "the", "a", "an", "to", "of", "and", "or", "it", "its", "their", "them", "they", "for",
         "on", "in", "at", "with", "step", "steps", "this", "that", "then", "who", "what", "if",
         "is", "are", "be", "not", "yet", "do", "does", "how", "when", "from", "by", "as", "say",
-        "ask", "asks", "tell", "you", "your", "we", "our", "us", "one", "only",
+        "ask", "asks", "tell", "you", "your", "we", "our", "one", "only",
     }
 )  # fmt: skip
 #: How much a step's own part of the request one step's writer is shown, in characters.
