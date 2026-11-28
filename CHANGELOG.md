@@ -3,6 +3,12 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.4 — 29-Nov-2026
+
+- Shorter lines on the Alerts, phone alerts and background sound settings.
+- The "Remind appointments" job card is now "Remind bookings", for any business.
+- The live cost pill stops asking once the server has refused it for good.
+
 ## 0.6.3 — 29-Nov-2026
 
 - **Check-in calls follow a better order.** For a call about starting or keeping on with

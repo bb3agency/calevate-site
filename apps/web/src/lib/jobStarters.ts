@@ -55,8 +55,8 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "appointment_reminder",
-    title: "Remind appointments",
-    line: "Calls to remind people of their booking.",
+    title: "Remind bookings",
+    line: "Calls to remind people of what they booked.",
     icon: CalendarClock,
     firstJob: "call_leads",
     path: "/follow-ups",

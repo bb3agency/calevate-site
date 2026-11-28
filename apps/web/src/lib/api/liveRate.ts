@@ -8,6 +8,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { formatINR } from "@/components/ui";
+import { untilRefused } from "@/lib/api/queryRetry";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -24,7 +25,7 @@ export function useLiveRate(session: Session, enabled: boolean): UseQueryResult<
     queryFn: () => apiRequest<LiveRate>(session, "/v1/billing/wallet/live-rate"),
     enabled,
     // The live pill polls the call list every 20 seconds; this follows the same pace.
-    refetchInterval: enabled ? 20_000 : false,
+    refetchInterval: untilRefused(enabled ? 20_000 : false),
   });
 }
 

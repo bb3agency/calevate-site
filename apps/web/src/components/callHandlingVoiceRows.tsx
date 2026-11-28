@@ -599,7 +599,7 @@ const SOUND_ORDER: readonly Ambience[] = ["off", "office-quiet", "office"];
 
 /** There is no recording of the sound to play here: it is mixed in on the call itself. */
 export const SOUND_SAMPLE_NOTE =
-  "It is added on the call itself, so there is no sample to play here. Ring your own number to hear it behind the voice.";
+  "Added on the call itself. Ring your own number to hear it.";
 
 const SOUND_HINTS: Record<Ambience, string> = {
   off: "Silence behind the voice. Quiet between replies.",

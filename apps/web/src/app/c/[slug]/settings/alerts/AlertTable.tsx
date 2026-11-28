@@ -143,7 +143,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       <div className="space-y-3">
         <ToggleSwitch
           label="Quiet hours"
-          hint="Email, WhatsApp and phone alerts wait, then come as one message."
+          hint="Email, WhatsApp and phone alerts wait, then come as one."
           checked={quiet}
           disabled={!account}
           onChange={setQuiet}

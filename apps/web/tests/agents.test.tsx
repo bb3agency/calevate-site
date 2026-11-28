@@ -673,12 +673,14 @@ describe("the activity figures come from the server or are absent", () => {
         "/v1/agents/stats": [
           stats({ calls_total: 4102, last_call_at: "2026-08-20T11:05:00Z" }),
         ],
+        // The lifetime line is what a row shows when today's figures cannot be read.
+        "/v1/analytics/agents-today": problem(500, { title: "Server error" }),
       }),
     );
 
     await screen.findByText("Reception");
     const working = roster();
-    expect(within(working).getByText(/4,102 calls/)).toBeTruthy();
+    expect(await within(working).findByText(/4,102 calls/)).toBeTruthy();
     expect(within(working).getByText(/ · last /)).toBeTruthy();
   });
 

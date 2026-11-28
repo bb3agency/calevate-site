@@ -62,9 +62,9 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
   let showTurnOn = false;
   if (!status.available) hint = "Not switched on yet. Email and the bell still work.";
   else if (support === "needs-install")
-    hint = "On iPhone or iPad: tap Share, then Add to Home Screen, then open Calevate from there.";
+    hint = "iPhone: tap Share, Add to Home Screen, then open it there.";
   else if (support === "unsupported") hint = "This browser cannot show them.";
-  else if (permission === "denied") hint = "Blocked by your browser. Allow notifications for this site in its settings.";
+  else if (permission === "denied") hint = "Blocked. Allow notifications in your browser settings.";
   else showTurnOn = mine === null;
 
   return (
@@ -95,7 +95,7 @@ function TurnOn({ publicKey }: { publicKey: string }) {
       result.state === "on"
         ? "Phone alerts are on for this device"
         : result.state === "denied"
-          ? "Your browser blocked notifications. Allow them in its site settings."
+          ? "Blocked. Allow notifications in your browser settings."
           : "Nothing changed. Tap again and choose Allow.",
   });
   return (
