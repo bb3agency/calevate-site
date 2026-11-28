@@ -186,6 +186,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.billing.payment_routes import webhook_router as razorpay_router
     from apps.api.billing.platform_fee_routes import admin_router as platform_fee_admin_router
     from apps.api.billing.platform_fee_routes import router as platform_fee_router
+    from apps.api.billing.referral_routes import public_router as public_partner_terms_router
+    from apps.api.billing.referral_routes import router as partner_link_router
     from apps.api.billing.routes import client_router as billing_invoice_router
     from apps.api.billing.routes import router as billing_admin_router
     from apps.api.billing.spend_routes import client_router as billing_spend_router
@@ -603,6 +605,10 @@ def _mount_routers(application: FastAPI) -> None:
     # read in the API that is not a probe, a webhook or an auth flow. Its own prefix so
     # the RBAC exemption is exactly this surface (`core/rbac.PUBLIC_PREFIXES`).
     application.include_router(public_rate_card_router)
+    # The partner programme (D-1055): the public terms beside the rate card, under the same
+    # public prefix, and the owner's partner link under `/v1/billing`.
+    application.include_router(public_partner_terms_router)
+    application.include_router(partner_link_router)
     application.include_router(razorpay_router)
     # The identity-aggregator receiver (D-635), under the `/hooks` public prefix so
     # the RBAC exemption is exactly this surface. Signed over the raw bytes and

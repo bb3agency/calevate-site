@@ -73,6 +73,7 @@ const FIELD_IDS = {
   slug: "signup-slug",
   vertical_template: "signup-vertical",
   billing_email: "signup-billing-email",
+  partner_code: "signup-partner-code",
 } satisfies Record<string, string>;
 
 type ProblemField = NonNullable<ApiProblem["fields"]>[number];
@@ -322,6 +323,14 @@ function SignupForm() {
   const [vertical, setVertical] = useState<string>("");
   const businessTypes = useBusinessTypes();
   const [email, setEmail] = useState("");
+  // A partner's link carries its code as `?partner=` (D-1055, `lib/api/partners.ts`). Read
+  // once after mount rather than through `useSearchParams`, which would need a Suspense
+  // boundary around the whole form; the field stays editable either way.
+  const [partnerCode, setPartnerCode] = useState("");
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get("partner");
+    if (fromLink) setPartnerCode(fromLink.slice(0, 24));
+  }, []);
 
   const derived = slug || previewSlug(businessName);
   // The server REFUSES to invent a URL for a name it cannot fold to ASCII
@@ -510,6 +519,7 @@ function SignupForm() {
               vertical_template: vertical,
               plan_tier: "self_serve",
               ...(email.trim() ? { billing_email: email.trim() } : {}),
+              ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
             });
           })}
         >
@@ -680,6 +690,28 @@ function SignupForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="owner@example.com"
+                className={FIELD}
+              />
+            )}
+          </Field>
+
+          <Field
+            id={FIELD_IDS.partner_code}
+            label="Partner code"
+            hint="Optional — only if a partner sent you here."
+            error={fieldMessage(fields, "partner_code")}
+          >
+            {(props) => (
+              <input
+                {...props}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                maxLength={24}
+                value={partnerCode}
+                onChange={(e) => setPartnerCode(e.target.value)}
                 className={FIELD}
               />
             )}

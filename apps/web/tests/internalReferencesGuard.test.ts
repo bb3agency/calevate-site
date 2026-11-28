@@ -49,6 +49,9 @@ const CLIENT_SURFACES = [
   "src/app/invite",
   "src/app/legal",
   "src/app/status",
+  // Wave C lane C5: the trust, sales-sheet, content, developer and partner pages.
+  "src/app/(public)",
+  "src/app/partners",
   "src/components",
   "src/lib",
 ];
@@ -135,6 +138,21 @@ const CLIENT_ALLOWED: ReadonlyArray<{ file: string; word: RegExp; reason: string
     file: "src/components/marketing/solutions/solutionMockups.tsx",
     word: /^(?:webhooks?|endpoints?)$/i,
     reason: "the illustration of that same Integrations screen, labelled as the client sees it",
+  },
+  {
+    file: "src/app/(public)/developers/",
+    word: /^(?:webhooks?|endpoints?|payloads?|the API)$/i,
+    reason: "the developer docs page: the API and its webhooks are the reader's subject",
+  },
+  {
+    file: "src/lib/developers/",
+    word: /^(?:webhooks?|endpoints?|payloads?|the API)$/i,
+    reason: "the developer docs page's data: its operations and events",
+  },
+  {
+    file: "src/app/(public)/at-a-glance/page.tsx",
+    word: /^(?:webhooks?|the API)$/i,
+    reason: "the sales sheet's section for whoever wires the buyer's systems, as /solutions does",
   },
   {
     file: "src/components/marketing/faq.tsx",

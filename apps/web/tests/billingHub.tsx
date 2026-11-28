@@ -60,6 +60,8 @@ export function hubUsageIdle(): Routes {
     // The auto-recharge card on the Overview (D-699); its own suite answers these.
     "/v1/billing/auto-recharge": stillLoading(),
     "/v1/billing/auto-recharge/charges?limit=20": stillLoading(),
+    // The partner link card beside them (D-1055); `estatePages.test.tsx` covers it.
+    "/v1/billing/partner-link": stillLoading(),
     // Where the credit went (this month / all time) and Clear against Studio (D-869).
     [CREDIT_USAGE_PATH]: stillLoading(),
     [VOICE_TIERS_PATH]: stillLoading(),

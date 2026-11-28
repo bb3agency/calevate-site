@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import { lookup } from "@/lib/lookup";
-import { PUBLIC_ROUTES, isDisallowedPath, siteUrl } from "@/lib/site";
+import { HELD_ROUTES, PUBLIC_ROUTES, isDisallowedPath, siteUrl } from "@/lib/site";
 
 /**
  * `sitemap.xml`, generated — the Metadata Route file convention (`app/sitemap.ts`).
@@ -83,6 +83,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
 function assertNothingPrivate(entries: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   for (const entry of entries) {
     const path = new URL(entry.url).pathname;
+    if (HELD_ROUTES.includes(path)) {
+      // A page built and held back (`lib/site.HELD_ROUTES`, the compare pages awaiting
+      // counsel) is published by its flag, never by a sitemap entry.
+      throw new Error(`sitemap.xml would have published ${entry.url}, which is held back.`);
+    }
     if (isDisallowedPath(path)) {
       throw new Error(
         `sitemap.xml would have published ${entry.url}, which is inside a realm no ` +

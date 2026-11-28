@@ -2145,15 +2145,17 @@ async def record_grant(
     amount: Decimal,
     grant_reference: str,
     reason: str,
-    principal: Principal,
+    principal: Principal | None,
     ip: str | None,
     notify: bool = True,
 ) -> GrantOut:
     """Post one grant in the caller's tenant transaction: the ledger row, its lot, the audit
     row and the notices, or the existing entry when the reference was posted before. The
-    caller has checked the figure and the step-up. Shared by `grant_credits` and the
-    complimentary conversion, so a grant made either way is the same act. `notify=False` is
-    the conversion's, which tells the client once about both."""
+    caller has checked the figure and the step-up. Shared by `grant_credits`, the
+    complimentary conversion and the partner referral reward (D-1055), so a grant made any of
+    those ways is the same act. `principal=None` is the reward's: the system grants it, and
+    the audit row says `system` rather than naming a person who did nothing. `notify=False`
+    is the conversion's, which tells the client once about both."""
     ref = grant_ref(reference=grant_reference)
     # BEFORE the lookup, through the same function every other credit writer uses: two
     # operators granting under one reference at the same moment would otherwise both read
@@ -2201,7 +2203,7 @@ async def record_grant(
         )
 
     meta: dict[str, Any] = {"kind": GRANT_META_KIND, "reason": reason}
-    if principal.user_id:
+    if principal is not None and principal.user_id:
         meta["granted_by"] = str(principal.user_id)
     balance = await record_entry(
         scoped,
@@ -2235,6 +2237,7 @@ async def record_grant(
         scoped,
         action="credit.grant",
         actor=principal,
+        actor_type=None if principal is not None else "system",
         tenant_id=tenant_id,
         object_type="credit_ledger",
         object_id=str(written.entry_id),
@@ -2256,7 +2259,7 @@ async def record_grant(
             tenant_id=tenant_id,
             kind="grant",
             act_ref=ref,
-            actor_id=principal.user_id,
+            actor_id=principal.user_id if principal is not None else None,
             reason=reason,
             amount_inr=_paise(amount),
         )

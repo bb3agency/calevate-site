@@ -48352,6 +48352,66 @@
         "title": "ParamIn",
         "type": "object"
       },
+      "PartnerLinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "reward_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reward Inr"
+          }
+        },
+        "required": [
+          "code",
+          "reward_inr"
+        ],
+        "title": "PartnerLinkOut",
+        "type": "object"
+      },
+      "PartnerTermsOut": {
+        "additionalProperties": false,
+        "description": "What the public partner page may print. Money as exact decimal strings (hard rule 7).\n\n`reward_inr` is null until the founder sets it; the page then says rewards are being\nfinalised and shows no figure.",
+        "properties": {
+          "min_first_payment_inr": {
+            "title": "Min First Payment Inr",
+            "type": "string"
+          },
+          "reward_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reward Inr"
+          }
+        },
+        "required": [
+          "reward_inr",
+          "min_first_payment_inr"
+        ],
+        "title": "PartnerTermsOut",
+        "type": "object"
+      },
       "PasswordChangeIn": {
         "additionalProperties": false,
         "description": "The signed-in password change. BOTH passwords, per ASVS 5.0 \u00a76.2.3.\n\n`new_password` is bounded by the same absolute constants as every other password field\nhere \u2014 the SHAPE, not the policy (see `LoginIn`); `authn/policy.py` refuses a short one\nwith the realm's real number in the message. `current_password` is bounded at\n`MIN_PASSWORD_CHARS` too rather than at 1, because a value shorter than the KDF's floor\ncannot be anybody's stored password and refusing it at the boundary costs an Argon2\nverification we would otherwise perform to learn nothing.",
@@ -62253,6 +62313,18 @@
             "minLength": 2,
             "title": "Business Name",
             "type": "string"
+          },
+          "partner_code": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Code"
           },
           "plan_tier": {
             "default": "self_serve",
@@ -97398,6 +97470,62 @@
         "x-calevate-permission": "billing:read"
       }
     },
+    "/v1/billing/partner-link": {
+      "get": {
+        "description": "The code in the partner link, or null, and the reward as published.",
+        "operationId": "get_partner_link_v1_billing_partner_link_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "This account's partner link code, if its owner has made one",
+        "tags": [
+          "billing"
+        ],
+        "x-calevate-permission": "billing:read"
+      },
+      "post": {
+        "description": "Mints the account's partner code on the first call and returns it on every later one. Requires `org:manage`.",
+        "operationId": "make_partner_link_v1_billing_partner_link_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make this account's partner link. Safe to repeat: the code never changes",
+        "tags": [
+          "billing"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
     "/v1/billing/platform-fee": {
       "get": {
         "operationId": "read_platform_fee_v1_billing_platform_fee_get",
@@ -122670,6 +122798,34 @@
           }
         },
         "summary": "Every business type a picker offers",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/public/partner-terms": {
+      "get": {
+        "description": "Unauthenticated and identical for everyone: the reward a partner receives as calling credit when a business it referred first pays, or null while it is being decided, and the smallest first payment that counts. Nothing about the caller is read or returned.",
+        "operationId": "read_partner_terms_v1_public_partner_terms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The partner programme's reward, for the public partner page",
         "tags": [
           "public"
         ]

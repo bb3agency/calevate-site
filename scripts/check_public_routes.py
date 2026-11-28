@@ -591,6 +591,17 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
             "nothing, its own `public_read` rate profile and a 60s public cache."
         )
     ),
+    "GET /v1/public/partner-terms": PublicRoute(
+        why=(
+            "The partner programme's terms for the public /partners page (D-1055): the reward "
+            "a partner receives as calling credit, or null while the founder has not set it, "
+            "and the smallest first payment that counts. GENUINELY OPEN: the reader is the "
+            "marketing site's server, which holds no session, and the body is one console "
+            "setting and one code constant, identical for everyone. No tenant, principal or "
+            "partner code is read or returned. Writes nothing, its own `public_read` rate "
+            "profile and a 60s public cache."
+        )
+    ),
     "GET /v1/public/business-types": PublicRoute(
         why=(
             "The business types every picker renders, read by signup before its caller has "

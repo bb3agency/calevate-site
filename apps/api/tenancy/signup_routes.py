@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from apps.api.admin.service import _free_slug_like as free_slug_like
 from apps.api.admin.service import assert_slug_available
+from apps.api.billing.referrals import resolve_partner_code
 from apps.api.core.auth import client_request_ip, current_identity
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -142,6 +143,10 @@ class SignupIn(BaseModel):
     # `managed` is deliberately not in this Literal: it is the invoiced motion, the one
     # with no wallet gate in front of it, and it is not self-assignable.
     plan_tier: SelfServeTier = "self_serve"
+    #: The code from a partner's link, or typed in (D-1055). Optional: most businesses come
+    #: without one. An unknown code is refused with a field message rather than dropped, so
+    #: the person can correct it; their own account's code is refused too.
+    partner_code: str | None = Field(default=None, max_length=24)
 
 
 class SignupOut(BaseModel):
@@ -283,6 +288,10 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
     # is refused here rather than becoming a workspace nobody can name.
     business_name = clean_business_name(payload.business_name)
     slug = payload.slug or derive_slug(business_name)
+    async with admin_session() as directory:
+        referred_by = await resolve_partner_code(
+            directory, raw=payload.partner_code, user_id=user_id
+        )
     created = await create_self_serve_tenant(
         user_id=user_id,
         name=business_name,
@@ -291,6 +300,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
         billing_email=str(payload.billing_email) if payload.billing_email else None,
         plan_tier=payload.plan_tier,
         ip=caller_ip,
+        referred_by=referred_by,
     )
 
     return SignupOut(

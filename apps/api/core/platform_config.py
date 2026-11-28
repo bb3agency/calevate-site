@@ -461,6 +461,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "ai_overage_block_inr": AppliesRule(
         LIVE, "a block already bought keeps its amount; an open screen must reload to buy"
     ),
+    # Read when a referred account's first payment is credited to its partner, and by the
+    # public partner page (D-1055). A reward already credited keeps its amount.
+    "partner_referral_reward_inr": AppliesRule(
+        LIVE, "a reward already credited keeps its amount; the next is credited at the new one"
+    ),
     # Both read through `get_settings()` inside the blocker that uses them, once per
     # launch preview / dispatch tick — so counsel's answer takes effect within one poll
     # interval rather than on the next deploy, which is the whole reason they are config.

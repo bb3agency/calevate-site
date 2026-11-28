@@ -371,6 +371,7 @@ from apps.workers.recording_watch import (
     recopy_call_recording,
     report_missing_recordings,
 )
+from apps.workers.referral_rewards import credit_referral_reward
 from apps.workers.retention import (
     apply_retention,
     execute_deletion_request,
@@ -704,6 +705,9 @@ FUNCTIONS: list[Any] = [
         # D-890. The client's notice and email and every super admin's alert after a grant
         # or a complimentary conversion, from the outbox (`billing/comp_notices`).
         notify_comp,
+        # D-1055. A partner's referral reward, from the outbox, once the account it referred
+        # first pays (`billing/referrals.owe_referral_reward`).
+        credit_referral_reward,
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,

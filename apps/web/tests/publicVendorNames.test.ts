@@ -79,6 +79,9 @@ const PUBLIC_SURFACES = [
   "src/app/signup",
   "src/app/invite",
   "src/app/legal",
+  // Wave C lane C5: the trust, sales-sheet, content, developer and partner pages.
+  "src/app/(public)",
+  "src/app/partners",
   // EVERY shared component, not a hand-picked few. The admin console's own panels live
   // under `src/app/admin` and are not here; what is under `src/components` is either
   // client-facing or shared, and a shared component that names a vendor names it to a
@@ -135,7 +138,11 @@ describe("what a client reads names no vendor and no setting", () => {
 
   it("never quotes one of our settings or wire fields on a marketing page", () => {
     const found: string[] = [];
-    for (const entry of copyUnder(MARKETING_SURFACES)) {
+    // The developer docs page documents the wire on purpose: an event name and a key
+    // prefix ARE its content. Every other marketing page says the behaviour instead.
+    for (const entry of copyUnder(MARKETING_SURFACES).filter(
+      (candidate) => !candidate.file.includes("(public)/developers/"),
+    )) {
       WIRE_NAME.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = WIRE_NAME.exec(entry.text)) !== null) found.push(report(entry, match[0]));

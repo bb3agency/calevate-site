@@ -227,7 +227,14 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 )
             ).all()
         ]
-    actor = str(actor_row[0]) if actor_row and actor_row[0] else "a super admin"
+    # No actor id is a grant nobody made by hand: the partner referral reward (D-1055).
+    actor = (
+        str(actor_row[0])
+        if actor_row and actor_row[0]
+        else "a super admin"
+        if payload.get("actor_id")
+        else "the system, automatically"
+    )
 
     posted = await _post_notice(tenant_id, notice_text(kind=kind, amount=amount), retry=attempt > 1)
 

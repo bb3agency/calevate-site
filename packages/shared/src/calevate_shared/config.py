@@ -1876,6 +1876,13 @@ class Settings(BaseSettings):
     # price above, to catch a misplaced decimal point before it reaches a client.
     platform_fee_enabled: bool = False
     platform_fee_inr: Decimal | None = Field(default=None, gt=0, le=1_000_000)
+    #: THE PARTNER REFERRAL REWARD (D-1055), in rupees of calling credit, credited to the
+    #: referring account when an account it referred makes its first payment. The founder's
+    #: figure, so it has no default: unset, no amount is published anywhere and a reward that
+    #: falls due raises `partner_reward_unpriced` for an operator. Capped below
+    #: `billing/service.LARGE_GRANT_INR` so an automatic grant never needs the typed-twice
+    #: confirmation a person's grant does.
+    partner_referral_reward_inr: Decimal | None = Field(default=None, ge=1, le=50_000)
 
     # THE EXTRA BLOCK OF DASHBOARD AI a client may buy once a month from calling credit, in
     # rupees (`billing/ai_quota`). A client-facing price, so the founder's console setting

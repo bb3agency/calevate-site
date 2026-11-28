@@ -866,6 +866,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "comp_notice_no_billing_email": "attention",
     "comp_notice_no_superadmin_email": "attention",
     "comp_notice_undelivered": "attention",
+    # A partner is owed a referral reward and nothing is credited until someone acts (D-1055).
+    "partner_reward_unpriced": "attention",
+    "partner_reward_partner_gone": "attention",
     # A client asked for more calls at once and no operator has an email address.
     "call_lines_request_no_operator_email": "attention",
     # D-889: lead-detail suggestions and the rebuild of what an agent asks.

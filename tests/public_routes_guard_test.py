@@ -226,8 +226,12 @@ class TestWiring:
         RAISED 57 -> 58 for `GET /v1/auth/client/accounts`: the accounts a signed-in person
         can open, so `/c` lets someone in two accounts choose instead of showing a refusal.
         Session cookie only, the caller's own memberships only (`user_session`), rate
-        limited by the `/v1/auth/**` rule."""
-        assert len(exempt) <= 58, sorted(exempt)
+        limited by the `/v1/auth/**` rule.
+
+        RAISED 58 -> 59 for `GET /v1/public/partner-terms` (wave C, W11.4, D-1055): the public
+        partner page states the reward, or that it is being finalised, before anyone signs
+        in. Its body is one console setting and one constant, identical for everyone."""
+        assert len(exempt) <= 59, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

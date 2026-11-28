@@ -6883,6 +6883,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/partner-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This account's partner link code, if its owner has made one
+         * @description The code in the partner link, or null, and the reward as published.
+         */
+        get: operations["get_partner_link_v1_billing_partner_link_get"];
+        put?: never;
+        /**
+         * Make this account's partner link. Safe to repeat: the code never changes
+         * @description Mints the account's partner code on the first call and returns it on every later one. Requires `org:manage`.
+         */
+        post: operations["make_partner_link_v1_billing_partner_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/platform-fee": {
         parameters: {
             query?: never;
@@ -16525,6 +16549,26 @@ export interface paths {
          * @description The business types in picker order, each with its label, what choosing it does and the examples the admin console shows for it. The same list `POST /v1/auth/signup` and the admin account forms accept.
          */
         get: operations["list_business_types_v1_public_business_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/partner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The partner programme's reward, for the public partner page
+         * @description Unauthenticated and identical for everyone: the reward a partner receives as calling credit when a business it referred first pays, or null while it is being decided, and the smallest first payment that counts. Nothing about the caller is read or returned.
+         */
+        get: operations["read_partner_terms_v1_public_partner_terms_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -34135,6 +34179,26 @@ export interface components {
             /** Value */
             value?: string | null;
         };
+        /** PartnerLinkOut */
+        PartnerLinkOut: {
+            /** Code */
+            code: string | null;
+            /** Reward Inr */
+            reward_inr: string | null;
+        };
+        /**
+         * PartnerTermsOut
+         * @description What the public partner page may print. Money as exact decimal strings (hard rule 7).
+         *
+         *     `reward_inr` is null until the founder sets it; the page then says rewards are being
+         *     finalised and shows no figure.
+         */
+        PartnerTermsOut: {
+            /** Min First Payment Inr */
+            min_first_payment_inr: string;
+            /** Reward Inr */
+            reward_inr: string | null;
+        };
         /**
          * PasswordChangeIn
          * @description The signed-in password change. BOTH passwords, per ASVS 5.0 §6.2.3.
@@ -39234,6 +39298,8 @@ export interface components {
             billing_email?: string | null;
             /** Business Name */
             business_name: string;
+            /** Partner Code */
+            partner_code?: string | null;
             /**
              * Plan Tier
              * @default self_serve
@@ -57680,6 +57746,64 @@ export interface operations {
             };
         };
     };
+    get_partner_link_v1_billing_partner_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLinkOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    make_partner_link_v1_billing_partner_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLinkOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_platform_fee_v1_billing_platform_fee_get: {
         parameters: {
             query?: never;
@@ -75780,6 +75904,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BusinessTypesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_partner_terms_v1_public_partner_terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerTermsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
