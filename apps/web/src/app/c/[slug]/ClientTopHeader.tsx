@@ -8,7 +8,7 @@ import { Menu } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
-import { LiveCallsPill } from "@/components/console/liveCalls";
+import { LIVE_STATUS, LIVE_PAGE, LiveCallsPill } from "@/components/console/liveCalls";
 import { ViewSwitch } from "@/components/MobilePreview";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import {
@@ -20,7 +20,7 @@ import {
   formatCountOf,
 } from "@/components/ui";
 import { useAttention } from "@/lib/api/attention";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useCalls, useWriteAccess } from "@/lib/api/hooks";
 import {
   BELL_ROWS,
   useMarkNotificationsSeen,
@@ -28,13 +28,14 @@ import {
   type Notification,
 } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
-import { creditLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
+import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
 
 import { consoleHref } from "./ClientAnnouncements";
 import { ClientFind } from "./ClientFind";
+import { HelpMenu } from "./HelpMenu";
 import { HOME } from "./_ui/copy";
 import { TrialChip, trialView } from "./TrialBanner";
 
@@ -92,6 +93,10 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
           <CreditChip slug={slug} />
           {/* Wide or Mobile, from 1024px up only (global rule 13). */}
           <ViewSwitch />
+          {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
+          <span className="hidden sm:flex">
+            <HelpMenu slug={slug} />
+          </span>
           <NotificationBell slug={slug} />
           {/* The screen assistant, in the bar rather than floating over the page: a floating
               button sat on top of whatever filled the bottom-right corner. Inside
@@ -215,10 +220,24 @@ export function CreditStrip({ slug }: { slug: string }) {
 function CreditChip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
+  // While calls run, a reader with billing access sees the minutes left too (W9.3): the
+  // moment credit is being spent is when it is news. Same query as the live pill.
+  const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
+  const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
-  if (state !== "low" && state !== "stopped") return null;
+  if (state !== "low" && state !== "stopped") {
+    // A failed live read is said by the live pill beside this ("couldn't check").
+    if (live.isPending || live.isError) return null;
+    const minutes = minutesLeftPhrase(wallet.data);
+    if (!billing || !minutes || live.data.length === 0) return null;
+    return (
+      <Link href={href(`/c/${slug}/billing?tab=credits`)} className={`${BAR_STATUS} hidden text-ink sm:inline-flex`}>
+        {minutes}
+      </Link>
+    );
+  }
   const text = state === "stopped" ? "Calls stopped" : creditLeftPhrase(wallet.data);
   return (
     <Link

@@ -360,6 +360,14 @@ export function stubApi(routes: Routes): ApiCall[] {
         // per-trade table every existing assertion was written against. A test about the
         // generated examples names the route itself.
         if (scoped === "GET /v1/business-copy") return jsonResponse(NO_BUSINESS_COPY);
+        // HELP AND THE SHELL (W12.3, W12.6, W7.3), answered with the quiet defaults: no support
+        // contact set, a login in one business, and nobody remembered. A test about one names
+        // its route.
+        if (scoped === "GET /v1/help/contact") return jsonResponse({ available: false, phone: null, hours: null });
+        if (scoped === "GET /v1/auth/client/accounts") return jsonResponse({ accounts: [], more: false });
+        if (scoped === "GET /v1/compliance/remembered-callers") {
+          return jsonResponse({ memory_on: false, callers: [], more: false, limit: 200, engine_memory_clearable: false });
+        }
         // THE BUSINESS TYPES (`calevate_shared/verticals.json`), answered as shipped: every
         // business-type picker and label reads them. A test about the list names the route.
         if (scoped === `GET ${BUSINESS_TYPES_PATH}`) return jsonResponse(BUSINESS_TYPES_FIXTURE);

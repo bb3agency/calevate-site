@@ -99,6 +99,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "campaign-questions",
     // What goes wrong on a campaign's or line's calls is counted from them (D-1042).
     "holder-diagnosis",
+    // The live calls' cost a minute (W9.3) and the callers agents may remember (W7.3).
+    "wallet-live-rate",
+    "remembered-callers",
   ],
   leads: [
     ...SUMMARY,
@@ -206,6 +209,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   wallet: [
     ...SUMMARY,
+    // Priced from the open credit, so a top-up moves it (W9.3).
+    "wallet-live-rate",
     // The Performance summary's spend column (`/v1/analytics/summary`).
     "analytics",
     "wallet",
@@ -241,6 +246,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   agents: [
     ...SUMMARY,
     "agent",
+    // An agent's memory switch decides who it may remember (W7.3).
+    "remembered-callers",
     // How they speak, the training every agent is given (`company_trainings`, D-996).
     "company-training",
     // A campaign's settings page shows the agent's own values beside its overrides (D-994).
@@ -466,6 +473,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "help-contact": "the support number and hours, two console settings read once a session; nothing announces a setting",
   "my-accounts":
     "the accounts a login can open, read once on `/c` before any account is chosen; no account is in scope to announce it",
   authn: "the sign-in options of this deployment; they change with a deploy, not a write",

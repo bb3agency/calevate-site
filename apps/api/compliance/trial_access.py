@@ -2,7 +2,8 @@
 
 A trial account is one whose newest trial has not converted and which has not yet made its
 first payment (`first_payment.has_paid`). It may build agents and place outbound test calls
-from the shared trial number, and nothing else. Every refusal below is asked INSIDE the gate
+from the shared trial number, and verify its business once self-serve verification is live
+(`kyc_open_on_trial`, D-1058), and nothing else. Every refusal below is asked INSIDE the gate
 it belongs to — `compliance.service.check_dispatch`, `campaigns.service.launch_blockers`, the
 number purchase and record gates, the KYC write routes, `agents.service.publish_agent` — so
 there is no parallel gate, and each returns the `(rule, reason)` pair those gates already
@@ -36,6 +37,7 @@ from apps.api.billing.trials import (
     trial_calls_since,
     trial_seconds_used,
 )
+from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 
@@ -67,6 +69,7 @@ TRIAL_REFUSALS: Final[dict[TrialLocked, tuple[str, str]]] = {
         reason="Phone numbers are available once you add credit and verify your business. During "
         "your free trial, test calls ring from a shared Calevate number.",
     ),
+    # Asked only while no self-serve verification provider is live (`trial_blocker`).
     "kyc": _refusal(
         rule="trial_kyc_unavailable",
         reason="Business verification is available once you add credit.",
@@ -151,10 +154,27 @@ async def restricting_trial(session: AsyncSession, *, tenant_id: UUID) -> TrialS
     return trial
 
 
+def kyc_open_on_trial() -> bool:
+    """May a trial account verify its business now (W1.6)?
+
+    Yes once a self-serve verification provider is live (`kyc_providers.available_provider`,
+    operator step OPERATIONS K-2): the owner can then verify during the trial and the review
+    carries over, so paying no longer has to come before verifying. Without one, the only
+    path is our manual review, which waits for the first payment as before. What stays
+    behind the payment either way is what needs the client's own workspace: buying a number
+    (`numbers`) and sending the business details, which the workspace's activation queues
+    (`workers/engine_workspaces._activate`). The client screen reads the same selector
+    through `KycRecordOut.self_verification_available`, so it cannot offer a form this
+    refuses."""
+    return available_provider().available
+
+
 async def trial_blocker(
     session: AsyncSession, *, tenant_id: UUID, locked: TrialLocked
 ) -> tuple[str, str] | None:
     """`(rule, reason)` when a trial account asks for `locked`, else None."""
+    if locked == "kyc" and kyc_open_on_trial():
+        return None
     if await restricting_trial(session, tenant_id=tenant_id) is None:
         return None
     return TRIAL_REFUSALS[locked]
@@ -394,6 +414,7 @@ __all__ = [
     "TrialLocked",
     "daily_cap_reason",
     "ist_day_start",
+    "kyc_open_on_trial",
     "live_test_call_horizon",
     "read_trial_access",
     "refuse_on_trial",

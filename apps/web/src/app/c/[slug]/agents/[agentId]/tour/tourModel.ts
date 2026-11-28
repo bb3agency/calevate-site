@@ -30,7 +30,15 @@ export const TOUR_PARAM = "tour";
 /** The "Try it" link in the agent header carries this, so the tour can point at it. */
 export const TRY_IT_ANCHOR = "try-it";
 
-export type TourStep = {
+/** One step of any owner-started tour: the agent page's here, the account's (W12.4). */
+export type AnyTourStep = {
+  id: string;
+  title: string;
+  body: string;
+  target: (doc: Document) => HTMLElement | null;
+};
+
+export type TourStep = AnyTourStep & {
   id: "script" | "pip" | "knowledge" | "voice" | "try";
   title: string;
   body: string;

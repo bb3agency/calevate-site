@@ -179,6 +179,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("email", "Email"),
             Subsection("alerts", "Operator alerts and notices"),
             Subsection("whatsapp", "WhatsApp"),
+            Subsection("support", "Client support"),
         ),
     ),
     Section(
@@ -1253,6 +1254,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "email",
         "SMTP uses TLS",
         "Used only when the email provider is smtp.",
+    ),
+    "support_contact_phone": _m(
+        "notifications",
+        "support",
+        "Support number",
+        "Clients reach a person on it from Help, by WhatsApp or a call. Unset: Help offers none.",
+        details="Shown only once the hours are set too.",
+    ),
+    "support_contact_hours": _m(
+        "notifications",
+        "support",
+        "Support hours",
+        "When the support number is answered, as clients read it: Mon-Sat, 10am-6pm IST.",
     ),
     "notifications_from": _m(
         "notifications",

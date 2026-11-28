@@ -71,6 +71,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import OVERAGE_META_KIND
 from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND
+from apps.api.billing.engine_minutes import client_voice_tier
+from apps.api.billing.lots import read_open_lots
 from apps.api.billing.lots import runway as lot_runway
 from apps.api.billing.number_rental import RENTAL_CHARGE_META_KIND
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
@@ -83,6 +85,7 @@ from apps.api.billing.service import (
 )
 from apps.api.billing.trials import TrialState, read_trial
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
 
@@ -699,21 +702,83 @@ async def read_wallet(
     )
 
 
+#: The most live calls one rate read prices: the live pill's own page (`liveCalls.tsx`).
+LIVE_RATE_CALLS_LIMIT: Final = 20
+
+#: Each live, billed call of this account and the rate key of the engine agent it is on:
+#: the rung its minutes bill at (`engine_minutes.client_voice_tier`). A trial test call is
+#: on us, so it is not counted.
+_LIVE_CALL_RATE_KEYS_SQL: Final = (
+    "SELECT (SELECT r.engine_rate_key FROM engine_agent_routes r WHERE r.agent_id = c.agent_id "
+    "AND r.engine = :engine AND (r.engine_agent_ref = c.engine_agent_ref "
+    "OR (c.engine_agent_ref IS NULL AND r.active)) ORDER BY r.active DESC LIMIT 1) "
+    "FROM calls c WHERE c.status = 'in_progress' AND NOT c.trial_call "
+    "ORDER BY c.created_at DESC LIMIT :limit"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LiveRate:
+    """What the calls running now cost this wallet a minute (W9.3)."""
+
+    calls: int
+    #: Summed at the rate frozen on the lot the next minute is drawn from
+    #: (`lots.voice_tier_rates`' rule), per call's rung. None when it cannot be said: no
+    #: open lot, a trial on us, or a call whose rung is not known.
+    inr_per_min: Decimal | None
+
+
+async def live_rate(
+    session: AsyncSession, *, tenant_id: UUID, now: datetime | None = None
+) -> LiveRate:
+    """The live calls' cost a minute, from the server's own rates (hard rule 7)."""
+    keys = (
+        (
+            await session.execute(
+                text(_LIVE_CALL_RATE_KEYS_SQL),
+                {"engine": get_settings().engine, "limit": LIVE_RATE_CALLS_LIMIT},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    calls = len(keys)
+    if calls == 0:
+        return LiveRate(calls=0, inr_per_min=None)
+    trial = await read_trial(session, tenant_id=tenant_id)
+    if trial is not None and trial.is_active(at=now or datetime.now(UTC)):
+        return LiveRate(calls=calls, inr_per_min=None)
+    lots = await read_open_lots(session, tenant_id=tenant_id)
+    if not lots:
+        return LiveRate(calls=calls, inr_per_min=None)
+    engine = get_settings().engine
+    total = Decimal("0")
+    for key in keys:
+        tier = client_voice_tier(engine, key) if key is not None else None
+        if tier is None:
+            return LiveRate(calls=calls, inr_per_min=None)
+        total += lots[0].rate_for(tier)
+    return LiveRate(calls=calls, inr_per_min=total)
+
+
 __all__ = [
     "ATTEMPT_LIMIT",
     "BURN_WINDOW_DAYS",
     "CREDIT_ADDED_SQL",
     "DRAWDOWN_BUCKETS_SQL",
     "LEDGER_LIMIT",
+    "LIVE_RATE_CALLS_LIMIT",
     "MAX_RUNWAY_DAYS",
     "MIN_BURN_HISTORY_DAYS",
     "PENDING_GRACE_HOURS",
     "Drawdown",
+    "LiveRate",
     "Runway",
     "TierMinutes",
     "TopUpAttemptRow",
     "WalletSummary",
     "attempt_paid",
+    "live_rate",
     "read_attempts",
     "read_runway",
     "read_wallet",

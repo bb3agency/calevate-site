@@ -32861,6 +32861,37 @@
         "title": "FollowUpsOut",
         "type": "object"
       },
+      "ForgetCallerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "already_open": {
+            "title": "Already Open",
+            "type": "boolean"
+          },
+          "engine_memory_cleared": {
+            "const": false,
+            "title": "Engine Memory Cleared",
+            "type": "boolean"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "status",
+          "already_open",
+          "engine_memory_cleared"
+        ],
+        "title": "ForgetCallerOut",
+        "type": "object"
+      },
       "ForwardingOut": {
         "additionalProperties": false,
         "properties": {
@@ -42977,6 +43008,34 @@
           "runs"
         ],
         "title": "LiveApplyRunsOut",
+        "type": "object"
+      },
+      "LiveRateOut": {
+        "additionalProperties": false,
+        "description": "What the calls running now cost a minute (W9.3).",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "inr_per_min": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Min"
+          }
+        },
+        "required": [
+          "calls",
+          "inr_per_min"
+        ],
+        "title": "LiveRateOut",
         "type": "object"
       },
       "LiveVersionOut": {
@@ -57591,6 +57650,111 @@
         "title": "ReleasedOwnNumberOut",
         "type": "object"
       },
+      "RememberedCallerOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "last4": {
+            "title": "Last4",
+            "type": "string"
+          },
+          "last_call_at": {
+            "format": "date-time",
+            "title": "Last Call At",
+            "type": "string"
+          },
+          "last_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call_back_booked",
+                  "needs_you",
+                  "answered",
+                  "transferred",
+                  "hung_up_early",
+                  "missed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Outcome"
+          },
+          "lead_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Name"
+          }
+        },
+        "required": [
+          "call_id",
+          "last4",
+          "lead_name",
+          "agent_name",
+          "calls",
+          "last_call_at",
+          "last_outcome"
+        ],
+        "title": "RememberedCallerOut",
+        "type": "object"
+      },
+      "RememberedCallersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "callers": {
+            "items": {
+              "$ref": "#/components/schemas/RememberedCallerOut"
+            },
+            "title": "Callers",
+            "type": "array"
+          },
+          "engine_memory_clearable": {
+            "title": "Engine Memory Clearable",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "memory_on": {
+            "title": "Memory On",
+            "type": "boolean"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memory_on",
+          "callers",
+          "more",
+          "limit",
+          "engine_memory_clearable"
+        ],
+        "title": "RememberedCallersOut",
+        "type": "object"
+      },
       "RemoveContactsIn": {
         "additionalProperties": false,
         "properties": {
@@ -65436,6 +65600,45 @@
           "spent_inr"
         ],
         "title": "SummaryRowOut",
+        "type": "object"
+      },
+      "SupportContactOut": {
+        "additionalProperties": false,
+        "description": "Who answers a client who asks for a person (W12.3), from the console.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "available",
+          "phone",
+          "hours"
+        ],
+        "title": "SupportContactOut",
         "type": "object"
       },
       "SwitchIn": {
@@ -97704,6 +97907,35 @@
         "x-calevate-permission": "wallet:read"
       }
     },
+    "/v1/billing/wallet/live-rate": {
+      "get": {
+        "description": "The calls in progress now, each priced at its voice's rate on the credit the next minute is drawn from. A test call on a free trial is not counted.",
+        "operationId": "read_live_rate_v1_billing_wallet_live_rate_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveRateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What the calls in progress now cost a minute",
+        "tags": [
+          "billing"
+        ],
+        "x-calevate-permission": "billing:read"
+      }
+    },
     "/v1/billing/wallet/lots": {
       "get": {
         "description": "A wallet is a queue of purchases, not one balance: each carries the per-minute rates it was sold at, for each voice quality, and calls spend the oldest first. `tiers` is what the remaining credit buys on each quality \u2014 summed lot by lot at each lot's own rate, never one balance divided by one list price. `overdraft_inr` is what the wallet owes; the next top-up repays it before opening a lot.",
@@ -104493,6 +104725,76 @@
         "x-calevate-permission": "agents:read"
       }
     },
+    "/v1/compliance/remembered-callers": {
+      "get": {
+        "description": "One row per caller and agent, for agents whose caller memory is on, from this account's own calls. Numbers are shown as their last four digits.",
+        "operationId": "list_remembered_callers_v1_compliance_remembered_callers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RememberedCallersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The callers this account's agents may remember, newest first",
+        "tags": [
+          "compliance"
+        ],
+        "x-calevate-permission": "calls:read"
+      }
+    },
+    "/v1/compliance/remembered-callers/{call_id}/forget": {
+      "post": {
+        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false because clearing the platform's memory of past conversations is not available yet.",
+        "operationId": "forget_caller_v1_compliance_remembered_callers__call_id__forget_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgetCallerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Forget one caller: file a DPDP erasure for the person on this call",
+        "tags": [
+          "compliance"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
     "/v1/compliance/rights-requests": {
       "get": {
         "operationId": "list_rights_requests_v1_compliance_rights_requests_get",
@@ -108997,6 +109299,35 @@
           "healer"
         ],
         "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/help/contact": {
+      "get": {
+        "description": "Both are console settings; `available` is false until both are set.",
+        "operationId": "support_contact_v1_help_contact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportContactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The Calevate support number and the hours it is answered",
+        "tags": [
+          "tenancy"
+        ],
+        "x-calevate-permission": "org:read"
       }
     },
     "/v1/improve": {

@@ -277,6 +277,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/api-keys/{key_id}/renew": _API_KEY,
     "POST /v1/api-keys": _API_KEY,
     "GET /api/v1/me": _API_KEY,
+    "GET /v1/compliance/remembered-callers": BoundedByConstruction(
+        by="LIMIT REMEMBERED_CALLERS_LIMIT + 1 (201) in `caller_memory._REMEMBERED_CALLERS_SQL`."
+    ),
     "GET /v1/auth/client/accounts": BoundedByConstruction(
         by="the caller's own memberships, LIMIT MAX_ACCOUNTS + 1 (51) and max_length on the model."
     ),

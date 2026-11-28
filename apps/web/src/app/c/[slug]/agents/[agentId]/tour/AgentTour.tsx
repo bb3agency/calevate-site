@@ -42,7 +42,17 @@ import { useFocusTrap } from "@/lib/focusTrap";
 import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
-import { placeCard, readSeen, SHEET_BELOW_PX, TOUR_PARAM, TOUR_STEPS, writeSeen, type Box, type Placement } from "./tourModel";
+import {
+  placeCard,
+  readSeen,
+  SHEET_BELOW_PX,
+  TOUR_PARAM,
+  TOUR_STEPS,
+  writeSeen,
+  type AnyTourStep,
+  type Box,
+  type Placement,
+} from "./tourModel";
 
 const TRIGGER =
   "press inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body font-medium hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
@@ -100,7 +110,7 @@ export function AgentTour() {
         <Compass aria-hidden className="h-4 w-4" />
         Show me around
       </button>
-      {step !== null && <TourLayer step={step} onStep={setStep} onClose={close} />}
+      {step !== null && <TourLayer steps={TOUR_STEPS} step={step} onStep={setStep} onClose={close} />}
     </div>
   );
 }
@@ -110,11 +120,18 @@ const RING_PAD = 4;
 
 type Geometry = { ring: Box | null; place: Placement };
 
-function TourLayer({
+/**
+ * The step card and its highlight, for any owner-started tour: the agent page's above and
+ * the account's (`AccountTour`, W12.4), so both keep one focus, placement and phone-sheet
+ * rule.
+ */
+export function TourLayer({
+  steps,
   step,
   onStep,
   onClose,
 }: {
+  steps: readonly AnyTourStep[];
   step: number;
   onStep: (step: number) => void;
   onClose: () => void;
@@ -124,8 +141,8 @@ function TourLayer({
   const nextRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const bodyId = useId();
-  const current = TOUR_STEPS[step];
-  const last = step === TOUR_STEPS.length - 1;
+  const current = steps[step];
+  const last = step === steps.length - 1;
   // Starts in the shape the viewport calls for, so the first measurement is of that shape.
   const [geometry, setGeometry] = useState<Geometry>(() => ({
     ring: null,
@@ -159,8 +176,8 @@ function TourLayer({
   useEffect(() => {
     if (announced.current === step) return;
     announced.current = step;
-    setAnnouncement(`Step ${step + 1} of ${TOUR_STEPS.length}. ${current.title}. ${current.body}`);
-  }, [step, current]);
+    setAnnouncement(`Step ${step + 1} of ${steps.length}. ${current.title}. ${current.body}`);
+  }, [step, current, steps.length]);
 
   useLayoutEffect(() => {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -241,7 +258,7 @@ function TourLayer({
       >
         <div className="flex items-center justify-between gap-3">
           <p className="text-meta text-ink-muted">
-            Step {step + 1} of {TOUR_STEPS.length}
+            Step {step + 1} of {steps.length}
           </p>
           <button type="button" onClick={onClose} aria-label="Close the tour" className={`${QUIET_ICON_BUTTON} -mr-2`}>
             <X aria-hidden className="h-4 w-4" />

@@ -208,6 +208,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.compliance.a2p_filing_routes import tenant_router as a2p_filing_router
     from apps.api.compliance.autodialer_routes import router as autodialer_notice_router
     from apps.api.compliance.call_purpose_routes import router as call_purpose_router
+    from apps.api.compliance.caller_memory_routes import router as caller_memory_router
     from apps.api.compliance.caller_notice_routes import router as caller_notice_router
     from apps.api.compliance.consent_routes import call_router as call_consent_router
     from apps.api.compliance.consent_routes import router as messaging_consent_router
@@ -536,6 +537,7 @@ def _mount_routers(application: FastAPI) -> None:
     # literal `/v1/compliance/caller-notice`, declared with the other compliance routers
     # and ordered by the same rule they are.
     application.include_router(caller_notice_router)
+    application.include_router(caller_memory_router)
     # The calling-number declaration the dial gate reads (D-941).
     application.include_router(autodialer_notice_router)
     # D-943: the client's rights desk, and the promo check / call purpose reads.

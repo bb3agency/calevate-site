@@ -34,6 +34,7 @@ from apps.api.core.rbac import (
     permission_meta,
     withheld_from_view_as,
 )
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.kb.curation import CURATE_PERMISSION, may_curate_knowledge
 from apps.api.tenancy import members as members_service
@@ -197,6 +198,37 @@ async def me(session: Session, principal: Principal = Depends(requires("org:read
         name=name,
         phone=phone,
     )
+
+
+class SupportContactOut(BaseModel):
+    """Who answers a client who asks for a person (W12.3), from the console."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: False until an operator sets both the number and the hours: the screen then offers
+    #: no way to reach a person rather than a dead one.
+    available: bool
+    #: +91 form, for a call or a WhatsApp chat.
+    phone: str | None
+    hours: str | None
+
+
+@router.get(
+    "/help/contact",
+    response_model=SupportContactOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="The Calevate support number and the hours it is answered",
+    description="Both are console settings; `available` is false until both are set.",
+)
+async def support_contact(
+    principal: Principal = Depends(requires("org:read", realm="client")),
+) -> SupportContactOut:
+    settings = get_settings()
+    phone = settings.support_contact_phone
+    hours = (settings.support_contact_hours or "").strip() or None
+    if phone is None or hours is None:
+        return SupportContactOut(available=False, phone=None, hours=None)
+    return SupportContactOut(available=True, phone=phone, hours=hours)
 
 
 class MemberOut(BaseModel):

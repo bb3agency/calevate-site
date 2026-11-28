@@ -16,6 +16,7 @@ import { noFill } from "@/lib/copilot/types";
 import { useSubjectExportAccess } from "./access";
 import { Erasure } from "./Erasure";
 import { Register } from "./Register";
+import { RememberedCallers } from "./RememberedCallers";
 import { RightsDesk } from "./RightsDesk";
 import { SubjectExport } from "./SubjectExport";
 import { WhyTip } from "../agreements/_ui/WhyTip";
@@ -140,6 +141,8 @@ export default function DataRightsPage() {
         onExport={() => setTask("export")}
         onErase={() => setTask("erase")}
       />
+
+      <RememberedCallers session={session} />
 
       <Register session={session} />
 

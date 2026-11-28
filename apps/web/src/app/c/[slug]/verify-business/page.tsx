@@ -65,9 +65,13 @@ export default function VerifyBusinessPage() {
   const kyc = useKycRecord(session);
   const pledge = useOutboundPledge(session);
   const dlt = usePeRegistration(session);
-  // A free trial may accept the pledge but every verification write is refused
-  // (`trial_kyc_unavailable`), so the forms are shut rather than offered and then refused.
-  const trialLocked = useShellWallet(session)?.trial?.test_calls_only === true;
+  // A free trial may accept the pledge; verification opens on a trial only once
+  // self-serve verification is live (W1.6, `trial_access.kyc_open_on_trial`, read here
+  // through the same selector as `self_verification_available`). Otherwise every write is
+  // refused (`trial_kyc_unavailable`), so the forms are shut rather than offered and then
+  // refused. A number still waits for the first payment either way.
+  const onTrial = useShellWallet(session)?.trial?.test_calls_only === true;
+  const trialLocked = onTrial && kyc.data?.self_verification_available !== true;
   const write = useWriteAccess(session, "org:manage", "verify the business");
   const upload = useActAccess(session, "org:manage", "compliance.kyc_documents", "upload verification documents");
   const access: Access = {
@@ -98,7 +102,7 @@ export default function VerifyBusinessPage() {
         ) : (
           <OutgoingSummary record={record} pledge={pledge.data} open={outgoingOpen} />
         )}
-        <TrialLockNotice lock="kyc" />
+        {trialLocked ? <TrialLockNotice lock="kyc" /> : null}
       </div>
       {record && (
         <VerificationSteps

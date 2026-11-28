@@ -45,6 +45,8 @@ import { NextSteps, goLiveOffered } from "./NextSteps";
 import { WeekRecap } from "./WeekRecap";
 import { ExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { HOME } from "./_ui/copy";
+import { JobStartersCard } from "./JobStartersCard";
+import { isAnsweringNow } from "@/lib/agentState";
 
 // The trial's test-call panel (its form, meter and call follow-up) is only drawn on a trial,
 // so an account past its trial never downloads it.
@@ -300,6 +302,20 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // While the account is still being set up the steps ARE the page; afterwards the figures
   // lead and the steps fold to one line under them (founder, 5 Nov 2026).
   const settingUp = firstAgent !== null || goLiveOffered(goLive.data);
+  // THE BRIEF CARD (W12.1): the first block while no agent is live, a row under the
+  // results after; only for a role that may create agents.
+  // Null until the roster is read; a failed read shows neither (the roster says why).
+  const anyLive = agents.isSuccess ? agents.data.some(isAnsweringNow) : null;
+  const jobs =
+    agentAccess.allowed && agents.isSuccess ? (
+      <JobStartersCard
+        session={session}
+        slug={slug}
+        href={(path) => href(`/c/${slug}${path}`)}
+        folded={anyLive === true}
+        firstAgent={agents.data.length === 0}
+      />
+    ) : null;
   const nextSteps = (
     <NextSteps
       data={data}
@@ -354,6 +370,8 @@ export function DashboardScreen({ slug }: { slug: string }) {
       {/* One ranked list of next steps (the first agent, going live, the queue, hot leads,
           unanswered questions, credit and readiness fixes). It leads only while the account
           is being set up; each fact on this page is still said once. */}
+      {anyLive === false ? jobs : null}
+
       {settingUp ? nextSteps : null}
 
       {/* The charts people kept from the assistant (D-934). Renders nothing until one is
@@ -374,6 +392,8 @@ export function DashboardScreen({ slug }: { slug: string }) {
         }}
         href={(path) => href(`/c/${slug}${path}`)}
       />
+
+      {anyLive === true ? jobs : null}
 
       {settingUp ? null : nextSteps}
 

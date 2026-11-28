@@ -3,7 +3,7 @@
 import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, UserRound } from "lucide-react";
+import { ChevronDown, CircleHelp, UserRound } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
@@ -23,6 +23,8 @@ import {
 } from "@/components/sidebarCollapse";
 import { Avatar } from "@/components/ui";
 import { clientAuthn, CLIENT_ACCOUNT_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
+import { useAgents } from "@/lib/api/agents";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { useMe } from "@/lib/api/hooks";
@@ -39,7 +41,10 @@ import {
   type NavGroup,
   type NavItem,
 } from "@/lib/clientNav";
+import { isDeleted } from "@/lib/agentState";
 import { currentNavItem } from "@/lib/nav";
+
+import { BusinessSwitch } from "./BusinessSwitch";
 
 /**
  * The nav entry this path belongs to — the ONE answer the header title and the sidebar
@@ -67,6 +72,9 @@ export const SELECTED_ROW = "bg-ink/[0.07] font-semibold text-ink";
 export const SELECTED_ICON = "text-ink";
 
 /** A badge's fill: the text tokens, so the white count on them keeps 4.5:1. */
+/** The most agents listed under Agents in the sidebar (W12.5): more, and the roster is the list. */
+export const SIDEBAR_AGENTS_MAX = 5;
+
 const BADGE_FILL: Record<NonNullable<NavItem["badgeTone"]>, string> = {
   warn: "bg-warn",
   stop: "bg-danger",
@@ -119,13 +127,19 @@ export function ClientSidebar({
   const current = currentItem(groups, pathname);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const everything = useShowEverything();
+  // A small account's agents, one tap away under Agents (W12.5). Same query as the roster.
+  const roster = (useAgents(session).data ?? []).filter((agent) => !isDeleted(agent));
+  const quickAgents = roster.length > 0 && roster.length <= SIDEBAR_AGENTS_MAX ? roster : [];
+  const agentsHref = `/c/${slug}/agents`;
 
   const renderItem = (item: NavItem, to: string = item.href) => {
     const active = item.href === current?.href;
     const Icon = item.icon;
-    return (
+    const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
+    const row = (
       <Link
         key={item.href}
+        {...(tourId ? { [ACCOUNT_TOUR_ATTR]: tourId } : {})}
         href={href(to)}
         onClick={onClose}
         title={isCollapsed ? item.label : undefined}
@@ -172,6 +186,32 @@ export function ClientSidebar({
           </span>
         )}
       </Link>
+    );
+    if (item.href !== agentsHref || quickAgents.length === 0 || isCollapsed) return row;
+    return (
+      <div key={item.href}>
+        {row}
+        <ul aria-label="Your agents" className="mb-1 ml-7 border-l border-line pl-2">
+          {quickAgents.map((agent) => {
+            const path = `${agentsHref}/${agent.id}`;
+            const here = pathname === path || pathname.startsWith(`${path}/`);
+            return (
+              <li key={agent.id}>
+                <Link
+                  href={href(path)}
+                  onClick={onClose}
+                  aria-current={here ? "page" : undefined}
+                  className={`block truncate rounded-md px-2 py-1.5 text-meta transition-colors touch:min-h-11 touch:py-3 ${
+                    here ? SELECTED_ROW : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
+                  }`}
+                >
+                  {agent.name}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     );
   };
 
@@ -229,7 +269,12 @@ export function ClientSidebar({
           it is the one place the screen must not be vague about whose account this
           is. */}
       <div className={SIDEBAR_FOOTER_CLASS}>
-        <div className={SIDEBAR_IDENTITY_ROW_CLASS}>
+        <BusinessSwitch
+          slug={slug}
+          name={me.data?.organization?.name ?? null}
+          viewing={Boolean(session.impersonateOrg) || me.data?.impersonating === true}
+          className={SIDEBAR_IDENTITY_ROW_CLASS}
+        >
           <Avatar name={me.data?.organization?.name ?? null} />
           {/* `—` is an honest absence marker while the read is in flight and a
               PERMANENT, unexplained one after it fails: two dashes where the account
@@ -271,7 +316,18 @@ export function ClientSidebar({
               </>
             )}
           </SidebarLabel>
-        </div>
+        </BusinessSwitch>
+        {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
+            hold the tour and the way to a person too. */}
+        <Link
+          href={href(`/c/${slug}/help`)}
+          onClick={onClose}
+          title={isCollapsed ? "Help" : undefined}
+          className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink sm:hidden`}
+        >
+          <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
+          <SidebarLabel isCollapsed={isCollapsed}>Help</SidebarLabel>
+        </Link>
         {/* THE WAY TO YOUR OWN LOGIN, and it had no door from in here at all.
             `/auth/account` is where a signed-in person verifies their address, changes
             their password and ends every other session — and until this link existed the
