@@ -19,7 +19,7 @@ import { noFill } from "@/lib/copilot/types";
 import { AgentCallHandlingRows } from "../../panels/callHandling";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { CallerScreen } from "../../panels/callerScreen";
-import { CallCapChoice, VoiceChoice } from "../../panels/delivery";
+import { BackgroundSound, CallCapChoice, VoiceChoice } from "../../panels/delivery";
 import { Handover } from "../../panels/handover";
 import { VoiceNow, WorstCaseCost } from "../../panels/publishing";
 import { ClientVoiceTuning } from "../../panels/voiceTuning";
@@ -54,6 +54,7 @@ export function VoiceSection({ agent }: { agent: Agent }) {
       </SettingRows>
       <VoiceChoice agentId={agent.id} state={pending.data} />
       <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
+      <BackgroundSound agentId={agent.id} />
       <AgentVoiceNotes agentId={agent.id} />
     </div>
   );

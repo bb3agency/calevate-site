@@ -18,6 +18,7 @@ import {
   OPS_CLONES_PATH,
   OPS_CLONE_CONSENT_PATH,
   OPS_DISPLAY_NAME_PATH,
+  OPS_VOICE_TAGS_PATH,
   OPS_HOSTED_AGENTS_PATH,
   OPS_HOSTED_PATH,
   OPS_OWN_MODEL_DEVELOPER_PATH,
@@ -78,6 +79,8 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     label: "Anjali",
     vendor_label: "Anjali",
     display_label: null,
+    gender_tag: null,
+    tones: [],
     source: "engine",
     rung: "clear",
     band: "premium",
@@ -739,6 +742,34 @@ describe("one voice's detail", () => {
     expect(JSON.parse(calls.find((c) => c.path === OPS_DISPLAY_NAME_PATH)!.body!)).toEqual({
       voice_id: "byok:meera",
       display_label: "Meenakshi",
+    });
+  });
+});
+
+describe("the tags clients filter by (D-1053)", () => {
+  it("tags a voice's tone and gender with one PATCH, tones in the server's order", async () => {
+    const { calls } = renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [`PATCH ${OPS_VOICE_TAGS_PATH}`]: {
+          voice: { ...STUDIO, tones: ["calm", "warm"], gender_tag: "female" },
+          next_step: "Clients can now find this voice by these tags.",
+        },
+      }),
+    );
+
+    const drawer = await openVoice("Meera");
+    expect(within(drawer).getByText("Not tagged")).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Change its tone and gender" }));
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Warm" }));
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "Calm" }));
+    fireEvent.click(within(within(drawer).getByRole("radiogroup", { name: "Gender" })).getByRole("radio", { name: "Female" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Save tags" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === OPS_VOICE_TAGS_PATH)).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.path === OPS_VOICE_TAGS_PATH)!.body!)).toEqual({
+      voice_id: "byok:meera",
+      tones: ["calm", "warm"],
+      gender_tag: "female",
     });
   });
 });

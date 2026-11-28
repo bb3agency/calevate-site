@@ -59,6 +59,18 @@ VoiceTier = BillingVoiceTier
 
 Gender = Literal["female", "male", "neutral"]
 
+#: How a voice sounds, as an operator tags it for the client shelf's tone filter (D-1053). The
+#: voice platform's listing says nothing about tone, so this is our vocabulary, held by the
+#: CHECK `ck_platform_voice_catalog_tone_tags` (migration d1053a7c4e2f): adding a word here
+#: needs a migration widening it.
+VoiceTone = Literal["calm", "warm", "energetic"]
+TONE_TAGS: Final[tuple[VoiceTone, ...]] = ("calm", "warm", "energetic")
+
+#: The gender an operator records for a voice whose listing gives none (D-1053), held by the
+#: CHECK `ck_platform_voice_catalog_gender_tag`. Two words because the shelf filter offers two.
+GenderTag = Literal["female", "male"]
+GENDER_TAGS: Final[tuple[GenderTag, ...]] = ("female", "male")
+
 #: WHAT A CURATED VOICE'S STATE IS, in the vocabulary the console writes and the offer
 #: seam reads (D-588). It lives here because it is a fact
 #: ABOUT A VOICE — stored on `platform_voice_catalog`, checked by a DB constraint, rendered
@@ -494,16 +506,20 @@ def voice_tier_of_provider(provider: VoiceProvider, *, voice_id: str | None = No
 __all__ = [
     "ARRIVAL_CURATION_STATE",
     "DEFAULT_VOICE_ORIGIN",
+    "GENDER_TAGS",
+    "TONE_TAGS",
     "VOICE_TIER_OF_PROVIDER",
     "CatalogueSource",
     "CurationState",
     "Gender",
+    "GenderTag",
     "TtsModel",
     "UnpricedVoiceProviderError",
     "Voice",
     "VoiceOrigin",
     "VoiceProvider",
     "VoiceTier",
+    "VoiceTone",
     "catalogue",
     "catalogue_note",
     "catalogue_source",

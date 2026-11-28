@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 
 import { AgentCallHandlingRows } from "@/app/c/[slug]/agents/panels/callHandling";
+import { BackgroundSound } from "@/app/c/[slug]/agents/panels/delivery";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { ToastProvider } from "@/components/arc/toast";
 import TenantCallHandlingPage from "@/app/admin/tenants/[tenantId]/call-handling/page";
@@ -226,37 +227,6 @@ describe("one agent's call handling", () => {
     expect(screen.getByText("Waiting for your other change to save.")).toBeTruthy();
     await act(async () => {
       fireEvent.click(pauseSave);
-    });
-    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
-  });
-
-  it("holds the background sound's save too while another row's save is in flight", async () => {
-    const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
-      "/v1/me": OWNER,
-      [ORG_PATH]: organization(),
-      [AGENT_PATH]: agent(),
-      [`PATCH ${AGENT_PATH}`]: stillLoading(),
-    });
-    await screen.findByText("Background sound");
-    const changes = screen.getAllByRole("button", { name: "Change" });
-    await act(async () => {
-      fireEvent.click(changes[1]!);
-      fireEvent.click(changes[5]!);
-    });
-    await toggle("Use the Calevate default: On");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
-    });
-    await press("Save");
-    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
-
-    await toggle("Use the Calevate default: Off");
-    await pick("Office");
-    const soundSave = await screen.findByRole("button", { name: /Save sound/ });
-    expect(soundSave.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Waiting for your other change to save.")).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(soundSave);
     });
     expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
   });
@@ -592,8 +562,18 @@ describe("the voice settings", () => {
     await screen.findByText("1 line of your own");
   });
 
+  it("leaves the background sound to the Voice section", async () => {
+    await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization(),
+      [AGENT_PATH]: agent(),
+    });
+    await screen.findByText("Pause before the agent replies");
+    expect(screen.queryByText("Background sound")).toBeNull();
+  });
+
   it("switches an office sound on at a volume, and offers the default by its value", async () => {
-    const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
+    const { calls } = await renderClientPage(<BackgroundSound agentId="agent-1" />, {
       "/v1/me": OWNER,
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
@@ -606,9 +586,8 @@ describe("the voice settings", () => {
       }),
     });
     await screen.findByText("Background sound");
-    const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
-      fireEvent.click(changes[5]);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
     });
     const followDefault = screen.getByRole("checkbox", { name: "Use the Calevate default: Off" });
     expect((followDefault as HTMLInputElement).checked).toBe(true);

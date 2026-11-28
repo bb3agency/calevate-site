@@ -52,6 +52,7 @@ from apps.api.agents.hosted_voices import (
     read_hosted_voice,
     rung_of_source,
 )
+from apps.api.agents.languages import BUILT_LANGUAGES, Language
 from apps.api.agents.llm_models import LlmReasonAudience
 from apps.api.agents.llm_tiers import engine_model_token
 from apps.api.agents.own_model import (
@@ -62,6 +63,7 @@ from apps.api.agents.own_model import (
 )
 from apps.api.agents.studio_voices import studio_open_to
 from apps.api.agents.voice_offer import tts_price_is_billable
+from apps.api.agents.voices import GenderTag, VoiceTone
 from apps.api.billing.engine_minutes import attested_rate_keys
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
@@ -121,6 +123,15 @@ class EngineCatalogueVoiceOut(BaseModel):
     language_note: str
     #: A preview clip can be played from `GET /v1/agents/engine-catalogue/preview`.
     preview_available: bool
+    #: How it sounds, as an operator tagged it (D-1053); empty when nobody has.
+    tones: list[VoiceTone]
+    #: Its gender as the shelf filters on it, or null when nothing says.
+    gender: GenderTag | None
+    #: The agent languages it can speak.
+    languages: list[Language]
+    #: The one of those it speaks as its own, for "speaks Telugu natively"; null when the
+    #: listing does not say.
+    native_language: Language | None
     offerable: bool
     #: Why it cannot be chosen right now, in the reader's audience. Null exactly when offerable.
     reason: str | None
@@ -220,6 +231,18 @@ async def _held_voice_off_offer(
             return None
 
 
+def _shelf_facts(row: HostedVoiceRow) -> dict[str, Any]:
+    """What the shelf filters and groups a voice by (D-1053)."""
+    languages: list[Language] = [tag for tag in row.languages if tag in BUILT_LANGUAGES]
+    native = row.native_language
+    return {
+        "tones": list(row.tones),
+        "gender": row.shelf_gender,
+        "languages": languages,
+        "native_language": native if native in languages else None,
+    }
+
+
 def _studio_note(*, studio_ready: bool) -> str | None:
     """Why a reader cannot choose a Studio voice, or None. A free-trial account may choose one
     like any other while our developer workspace is on our key (D-727, D-806)."""
@@ -306,6 +329,7 @@ async def engine_catalogue(
             is_custom=row.is_custom,
             language_note=row.language_note,
             preview_available=row.preview_available,
+            **_shelf_facts(row),
             offerable=reason is None,
             reason=reason,
             standing="offered",
@@ -324,6 +348,7 @@ async def engine_catalogue(
                 language_note=held.language_note,
                 # A client's preview route serves offered voices only (`preview_object`).
                 preview_available=held.preview_available and not is_client,
+                **_shelf_facts(held),
                 offerable=False,
                 reason=KEPT_VOICE_NOTE if held.keepable else UNAVAILABLE_VOICE_NOTE,
                 standing="kept" if held.keepable else "unavailable",

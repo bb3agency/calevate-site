@@ -37,7 +37,7 @@ recorded (`studio_voices.studio_open_to`, D-806).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
@@ -53,8 +53,12 @@ from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_curation import VoiceUse, use_of
 from apps.api.agents.voices import (
     ARRIVAL_CURATION_STATE,
+    GENDER_TAGS,
+    TONE_TAGS,
     CurationState,
+    GenderTag,
     VoiceOrigin,
+    VoiceTone,
 )
 from apps.api.billing.engine_minutes import (
     BYOK_VOICE_RATE_KEY,
@@ -693,6 +697,27 @@ class HostedVoiceRow:
     #: Marked by an operator as a clone of a real person's voice.
     person_clone: bool
     consent: CloneConsent | None
+    #: How it sounds, as an operator tagged it (D-1053), in `TONE_TAGS` order.
+    tones: tuple[VoiceTone, ...] = ()
+    #: The gender an operator recorded, which wins over the listing's `gender`.
+    gender_tag: GenderTag | None = None
+
+    @property
+    def shelf_gender(self) -> GenderTag | None:
+        """The gender the client shelf filters on: the operator's tag, else the listing's
+        word when it is one of the two the filter offers, else None (not said)."""
+        if self.gender_tag is not None:
+            return self.gender_tag
+        word = (self.gender or "").strip().lower()
+        return word if word in GENDER_TAGS else None
+
+    @property
+    def native_language(self) -> str | None:
+        """The product language the voice speaks as its own: the listing's accent or language
+        tag, when it names a built language. A platform voice speaks every language with this
+        accent (list-voices.md:7), so it is the one language it speaks natively."""
+        base = (self.accent or "").strip().split("-")[0].lower()
+        return next((tag for tag in BUILT_LANGUAGES if tag.split("-")[0] == base), None)
 
     @property
     def clone_cleared(self) -> bool:
@@ -780,6 +805,9 @@ def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
         languages=tuple(entry.languages or ()),
         person_clone=entry.person_clone,
         consent=consent,
+        tones=tuple(t for t in TONE_TAGS if t in (entry.tone_tags or ())),
+        # The CHECK `ck_platform_voice_catalog_gender_tag` holds the vocabulary.
+        gender_tag=cast("GenderTag | None", entry.gender_tag),
     )
 
 
@@ -1010,6 +1038,24 @@ async def set_display_label(
         update(PlatformVoiceCatalogEntry)
         .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
         .values(display_label=cleaned)
+    )
+    return await read_hosted_voice(session, voice_id)
+
+
+async def set_voice_tags(
+    session: AsyncSession,
+    *,
+    voice_id: str,
+    tones: Sequence[VoiceTone],
+    gender_tag: GenderTag | None,
+) -> HostedVoiceRow:
+    """Set how a voice sounds and its gender, as clients filter the shelf by them (D-1053).
+    Whole replacement: the tones sent are the voice's tones. The caller commits and audits."""
+    await read_hosted_voice(session, voice_id, for_update=True)
+    await session.execute(
+        update(PlatformVoiceCatalogEntry)
+        .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
+        .values(tone_tags=[t for t in TONE_TAGS if t in tones], gender_tag=gender_tag)
     )
     return await read_hosted_voice(session, voice_id)
 
@@ -1349,6 +1395,7 @@ __all__ = [
     "set_display_label",
     "set_hosted_curation",
     "set_person_clone",
+    "set_voice_tags",
     "sold_hosted_band",
     "source_rate_key",
     "studio_listing_workspace",

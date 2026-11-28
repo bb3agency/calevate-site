@@ -30,6 +30,7 @@ import { VoiceDrawer } from "./VoiceDrawer";
 import {
   NO_FILTERS,
   accentOf,
+  genderOf,
   applyFilters,
   choices,
   isFiltered,
@@ -76,7 +77,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const voices = added.voices;
   const filtered = applyFilters(voices, filters);
   const accents = choices(voices, accentOf);
-  const genders = choices(voices, (v) => v.gender);
+  const genders = choices(voices, genderOf);
   const tierCount = (tier: TierFilter) =>
     applyFilters(voices, { ...filters, tier }).length;
   const open = openId ? voices.find((v) => v.voice_id === openId) : undefined;

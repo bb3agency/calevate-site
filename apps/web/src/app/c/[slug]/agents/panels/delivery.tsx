@@ -26,11 +26,19 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
-import { ProblemNotice, formatCallCap } from "@/components/ui";
+import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
+import { ProblemNotice, RestrictionNote, Skeleton, formatCallCap } from "@/components/ui";
 import { TEXT_ACTION } from "@/components/console/section";
-import { SettingRow } from "@/components/console/settingRow";
+import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
+import {
+  othersWithOwn,
+  useAgentCallHandling,
+  useOrganizationCallHandling,
+  useSaveCallHandling,
+} from "@/lib/api/callHandling";
 import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes, useSetMyCallCap, type PendingState } from "@/lib/api/publishing";
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -67,6 +75,53 @@ export function VoiceChoice({ agentId, state }: { agentId: string; state: Pendin
   });
 
   return <ClientEngineVoices session={session} agentId={agentId} />;
+}
+
+/**
+ * THE BACKGROUND SOUND, IN THE VOICE SECTION (W10.4): it is part of how the agent sounds, so
+ * it sits beside the voice rather than among the call rules. Same read and same save as the
+ * call-handling rows (`useAgentCallHandling`, `useSaveCallHandling`), with its own
+ * "Just this agent" / "All my agents" choice. There is no clip of the sound to play: it is
+ * mixed in on the call, and the row says so rather than playing something else.
+ */
+export function BackgroundSound({ agentId }: { agentId: string }) {
+  const session = useClientSession();
+  const state = useAgentCallHandling(session, agentId);
+  const write = useWriteAccess(session, "org:manage", "change this agent's background sound");
+  const account = useOrganizationCallHandling(session, { enabled: write.allowed });
+  const save = useSaveCallHandling(session, agentId);
+  const feedback = useActionFeedback(save, {
+    errorDisplay: "inline",
+    successToast: (_data, variables) =>
+      variables.scope === "all" ? "Saved for all your agents" : "Saved for this agent",
+  });
+  if (state.isLoading) return <Skeleton rows={1} />;
+  if (state.error || !state.data) {
+    return (
+      <ProblemNotice
+        error={state.error ?? new Error("Couldn't load its background sound.")}
+        onRetry={() => void state.refetch()}
+      />
+    );
+  }
+  const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
+  return (
+    <div className="space-y-2">
+      <RestrictionNote reason={write.allowed ? null : write.reason} />
+      <SettingRows className="border-y border-line">
+        <AgentVoiceRows
+          idPrefix={`agent-${agentId}`}
+          rows={["sound"]}
+          data={state.data}
+          canChange={write.allowed}
+          status={feedback.status}
+          error={save.error}
+          others={others ?? undefined}
+          onSave={(changes, done, scope) => save.mutate({ scope, changes }, { onSuccess: done })}
+        />
+      </SettingRows>
+    </div>
+  );
 }
 
 /** The longest one call may run, as one row: the limit in force, and an inline edit. */

@@ -1,7 +1,8 @@
 """Hear a work's first words without a phone (W1.3, UX P-01).
 
     GET  /v1/agents/{agent_id}/first-words      what callers hear first; can it be heard here
-    POST /v1/agents/{agent_id}/first-words      the same, with its audio
+    POST /v1/agents/{agent_id}/first-words      the same, with its audio; with `voice_id`,
+                                                spoken in another offered voice (D-1053)
 
 The text is composed from our rows exactly as the holder's engine agent is configured
 (`agents.service.held_greeting` over `line_config` / `campaign_config`, then
@@ -31,7 +32,7 @@ import base64
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -40,8 +41,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from apps.api.agents import voice_tuning
-from apps.api.agents.hosted_voices import parse_hosted_voice_id
+from apps.api.agents.hosted_voices import offered_hosted_voices, parse_hosted_voice_id
 from apps.api.agents.service import _load_agent, held_greeting
+from apps.api.agents.studio_voices import studio_open_to
 from apps.api.agents.voice_tuning import VoiceTuningState
 from apps.api.agents.voice_tuning_routes import _speaking_engine
 from apps.api.core.auth import requires
@@ -50,7 +52,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.redis import get_redis
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.catalogue import PreviewAudio
 from apps.api.engine.thinnest_workspace import in_workspace
 
@@ -77,16 +79,21 @@ _SENTENCE_END: Final = re.compile(r"(?<=[.?!।])\s+")
 
 
 class FirstWordsIn(BaseModel):
-    """Which of the agent's works: its inbound line or its campaign."""
+    """Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work
+    may be left out: the voice shelf auditions a voice in the agent's own opening (D-1053)."""
 
     model_config = ConfigDict(extra="forbid")
 
     line_id: UUID | None = None
     campaign_id: UUID | None = None
+    #: An offered Studio voice to speak the words in instead of the agent's own, before the
+    #: owner chooses it. Nothing is saved.
+    voice_id: str | None = Field(default=None, min_length=1, max_length=255)
 
     @model_validator(mode="after")
     def _one_work(self) -> FirstWordsIn:
-        if (self.line_id is None) == (self.campaign_id is None):
+        named = (self.line_id is not None) + (self.campaign_id is not None)
+        if named > 1 or (named == 0 and self.voice_id is None):
             raise ValueError("send `line_id` or `campaign_id`, one of them")
         return self
 
@@ -177,6 +184,22 @@ _HOLDER_AGENT_SQL: Final[dict[str, str]] = {
 
 _AGENT_SQL: Final = "SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL"
 
+#: The agent's works an audition speaks the opening of, in the order tried: its oldest open
+#: line, then its newest campaign. The agent's own greeting is the last resort.
+_AGENT_WORKS_SQL: Final = (
+    "SELECT 'line' AS kind, id FROM ("
+    "SELECT id FROM inbound_lines WHERE agent_id = :aid AND archived_at IS NULL "
+    "ORDER BY created_at, id LIMIT 3) lines "
+    "UNION ALL SELECT 'campaign' AS kind, id FROM ("
+    "SELECT id FROM campaigns WHERE agent_id = :aid AND archived_at IS NULL "
+    "ORDER BY created_at DESC, id LIMIT 3) campaigns"
+)
+
+CLEAR_AUDITION_REASON: Final = (
+    "A Clear voice cannot say your opening here yet. Play its sample, or ring your phone "
+    "after you choose it."
+)
+
 
 def _cache_key(*, voice: str, language: str, tuning: str, words: str) -> str:
     digest = hashlib.sha256("\x1f".join((voice, language, tuning, words)).encode()).hexdigest()
@@ -203,7 +226,58 @@ class _Words:
     state: VoiceTuningState
 
 
+async def _audition(tenant_id: UUID, agent_id: UUID, voice_id: str) -> _Words:
+    """The agent's opening, to be spoken in `voice_id` (an offered voice) rather than its own.
+
+    The words are its first open line's, else its newest campaign's, else its own greeting:
+    the first of those with words. The agent's saved speed and emotion are kept, so it sounds
+    as it would once chosen."""
+    async with untenanted_session() as session:
+        offered = {row.voice_id: row for row in await offered_hosted_voices(session)}
+    row = offered.get(voice_id)
+    if row is None:
+        raise ProblemError.not_found("Voice")
+    async with tenant_session(tenant_id) as scoped:
+        if row.source == "byok" and not await studio_open_to(scoped, tenant_id=tenant_id):
+            raise ProblemError(
+                kind="business_rule",
+                code="first_words_studio_not_open",
+                title="Studio voices are not available yet",
+                detail="This account cannot use Studio voices yet, so they cannot be heard here.",
+                remediation="Choose a Clear voice, or come back once Studio is available.",
+            )
+        agent = await _load_agent(scoped, tenant_id, agent_id)
+        state = await voice_tuning.read_voice_tuning(scoped, agent_id)
+        works = (await scoped.execute(text(_AGENT_WORKS_SQL), {"aid": agent_id})).all()
+        words: str | None = None
+        language = str(agent["language_primary"])
+        for work in works:
+            words = await held_greeting(
+                scoped,
+                tenant_id=tenant_id,
+                agent=agent,
+                line_id=work.id if work.kind == "line" else None,
+                campaign_id=work.id if work.kind == "campaign" else None,
+            )
+            if words:
+                break
+        if not words:
+            words = await held_greeting(scoped, tenant_id=tenant_id, agent=agent)
+    return _Words(
+        words=words,
+        language=language,
+        state=replace(state, studio=row.source == "byok", voice_id=row.voice_id),
+    )
+
+
 async def _read(tenant_id: UUID, agent_id: UUID, work: FirstWordsIn) -> _Words:
+    if work.voice_id is not None and work.line_id is None and work.campaign_id is None:
+        return await _audition(tenant_id, agent_id, work.voice_id)
+    if work.voice_id is not None:
+        # A named work in another voice: that work's words, the audition's voice.
+        audition = await _audition(tenant_id, agent_id, work.voice_id)
+        read = await _read(tenant_id, agent_id, work.model_copy(update={"voice_id": None}))
+        return replace(read, state=audition.state)
     kind = "line" if work.line_id is not None else "campaign"
     # Read and released before any engine round trip: no transaction is held open across a
     # vendor call.
@@ -226,7 +300,7 @@ async def _read(tenant_id: UUID, agent_id: UUID, work: FirstWordsIn) -> _Words:
     )
 
 
-def _unheard(read: _Words) -> FirstWordsOut | None:
+def _unheard(read: _Words, *, auditioning: bool = False) -> FirstWordsOut | None:
     """The answer for words that cannot be heard here, or None when they can."""
     if not read.words:
         return FirstWordsOut(
@@ -242,7 +316,7 @@ def _unheard(read: _Words) -> FirstWordsOut | None:
             language=read.language,
             playable=False,
             unavailable_rule=NOT_STUDIO_RULE,
-            unavailable_reason=NOT_STUDIO_REASON,
+            unavailable_reason=CLEAR_AUDITION_REASON if auditioning else NOT_STUDIO_REASON,
         )
     return None
 
@@ -305,7 +379,9 @@ async def read_first_words(
         f"settings: one part per {PART_MAX_CHARS} characters at most, cut between sentences, "
         "to be played in order. Counts as one sample against the "
         f"{voice_tuning.CLIENT_PREVIEWS_PER_DAY} a day the voice samples share, only when "
-        f"something new is spoken. {_WHEN_UNHEARD}"
+        f"something new is spoken. {_WHEN_UNHEARD} With `voice_id` (an offered voice), the "
+        "words are spoken in that voice instead, to audition it before choosing it; the work "
+        "may then be left out, and the agent's own opening is used. Nothing is saved."
     ),
 )
 async def hear_first_words(
@@ -314,7 +390,7 @@ async def hear_first_words(
     tenant_id = principal.tenant_id
     assert tenant_id is not None  # client realm; `requires()` resolves it
     read = await _read(tenant_id, agent_id, payload)
-    unheard = _unheard(read)
+    unheard = _unheard(read, auditioning=payload.voice_id is not None)
     if unheard is not None:
         return unheard
     words, language, state = read.words, read.language, read.state
