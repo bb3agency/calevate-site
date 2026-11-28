@@ -3,8 +3,9 @@
 /**
  * One agent's call settings on its Settings: the pause before replying and the hang-up
  * (D-751), whether its first words wait for the person's hello (D-871), and what it does when
- * the caller goes quiet, its lines while it looks something up and a background sound (F3,
- * F9).
+ * the caller goes quiet and its lines while it looks something up (F3, F9). Its background
+ * sound is a voice setting and sits in the Voice section (`panels/delivery.BackgroundSound`,
+ * W10.4), on the same read and the same save.
  *
  * This is the only place a client changes them (founder, 27 Oct 2026). Each row's editor asks
  * whom the change is for: "Just this agent" saves the agent's own value, "All my agents" makes
@@ -183,6 +184,7 @@ export function AgentCallHandlingRows({
         )}
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}
+          rows={["silence", "filler"]}
           data={data}
           canChange={write.allowed}
           status={

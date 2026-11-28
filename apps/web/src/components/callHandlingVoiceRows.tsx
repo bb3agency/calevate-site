@@ -597,6 +597,10 @@ type SoundChoice = "inherit" | Ambience;
 /** Quietest first, so the control reads as a scale. */
 const SOUND_ORDER: readonly Ambience[] = ["off", "office-quiet", "office"];
 
+/** There is no recording of the sound to play here: it is mixed in on the call itself. */
+export const SOUND_SAMPLE_NOTE =
+  "It is added on the call itself, so there is no sample to play here. Ring your own number to hear it behind the voice.";
+
 const SOUND_HINTS: Record<Ambience, string> = {
   off: "Silence behind the voice. Quiet between replies.",
   "office-quiet": "A soft office sound, so the line is never dead.",
@@ -656,10 +660,13 @@ export function BackgroundSoundRow({
         label="Background sound"
         hint={hint}
         info={
-          <p>
-            A quiet office sound behind the agent&apos;s voice, so the call sounds like it comes
-            from a busy front desk. Off by default.
-          </p>
+          <>
+            <p>
+              A quiet office sound behind the agent&apos;s voice, so the call sounds like it
+              comes from a busy front desk. Off by default.
+            </p>
+            <p className="mt-2">{SOUND_SAMPLE_NOTE}</p>
+          </>
         }
         value={ambienceSummary(effective.ambience, effective.ambience_volume_pct)}
         action={
@@ -743,7 +750,9 @@ export function BackgroundSoundRow({
 export type VoiceRow = "silence" | "filler" | "sound";
 
 /** The three rows for one agent, from its call handling read; used by the client's agent
- * Settings and the operator's console, each with its own save. */
+ * Settings and the operator's console, each with its own save. `rows` picks which: the
+ * client's agent screen shows the background sound in its Voice section (W10.4) and the
+ * other two under call handling. */
 export function AgentVoiceRows({
   idPrefix,
   data,
@@ -753,7 +762,10 @@ export function AgentVoiceRows({
   status,
   others,
   waitingFor,
+  rows = ["silence", "filler", "sound"],
 }: {
+  /** Which of the three rows to draw, in their fixed order. */
+  rows?: readonly VoiceRow[];
   idPrefix: string;
   data: AgentCallHandling;
   canChange: boolean;
@@ -786,7 +798,7 @@ export function AgentVoiceRows({
   const failed = (which: VoiceRow) => (row === which ? error : null);
   return (
     <>
-      <SilenceRow
+      {rows.includes("silence") && <SilenceRow
         idPrefix={idPrefix}
         hint={rowSource([
           data.nudge_after_seconds_source,
@@ -814,8 +826,8 @@ export function AgentVoiceRows({
         }}
         scope={offer("silence")}
         onSave={(next, done, scope) => send("silence", next, done, scope)}
-      />
-      <FillerLinesRow
+      />}
+      {rows.includes("filler") && <FillerLinesRow
         idPrefix={idPrefix}
         hint={rowSource([data.filler_lines_source])}
         bounds={data.bounds}
@@ -828,8 +840,8 @@ export function AgentVoiceRows({
         effective={data.filler_lines_effective}
         scope={offer("filler")}
         onSave={(next, done, scope) => send("filler", { filler_lines: next }, done, scope)}
-      />
-      <BackgroundSoundRow
+      />}
+      {rows.includes("sound") && <BackgroundSoundRow
         idPrefix={idPrefix}
         hint={rowSource([data.ambience_source, data.ambience_volume_pct_source])}
         bounds={data.bounds}
@@ -845,7 +857,7 @@ export function AgentVoiceRows({
         }}
         scope={offer("sound")}
         onSave={(next, done, scope) => send("sound", next, done, scope)}
-      />
+      />}
     </>
   );
 }

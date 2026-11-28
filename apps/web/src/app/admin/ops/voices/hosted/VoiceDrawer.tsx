@@ -14,6 +14,7 @@ import { Drawer } from "@/components/console/drawer";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import {
   FIELD,
@@ -43,9 +44,12 @@ import {
   useRecordConsent,
   useSetDisplayName,
   useSetHostedState,
+  useSetVoiceTags,
   useSetPersonClone,
   useUploadPreview,
   type HostedVoice,
+  type VoiceGenderTag,
+  type VoiceTone,
 } from "@/lib/api/opsHostedVoices";
 import { OPS_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import { lookup } from "@/lib/lookup";
@@ -53,7 +57,7 @@ import { lookup } from "@/lib/lookup";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
-import { accentOf } from "./voiceFilters";
+import { accentOf, genderOf } from "./voiceFilters";
 
 const DISPLAY_MAX = 60;
 
@@ -104,6 +108,7 @@ export function VoiceDrawer({
         <ListenSection voice={voice} />
         <OfferSection voice={voice} />
         <NameSection voice={voice} />
+        <TagsSection voice={voice} />
         <FactsSection voice={voice} />
         <AgentsSection voice={voice} />
         {voice.added && <CloneSection voice={voice} />}
@@ -386,6 +391,132 @@ function NameSection({ voice }: { voice: HostedVoice }) {
   );
 }
 
+/** The tones an operator may tag, in the server's vocabulary order (`voices.TONE_TAGS`). */
+const TONES: readonly { value: VoiceTone; label: string }[] = [
+  { value: "calm", label: "Calm" },
+  { value: "warm", label: "Warm" },
+  { value: "energetic", label: "Energetic" },
+];
+
+const GENDER_CHOICES: readonly { value: VoiceGenderTag | ""; label: string }[] = [
+  { value: "", label: "Not set" },
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+];
+
+/**
+ * How clients find the voice on their shelf (D-1053): its tone, which the platform never
+ * lists, and its gender where the listing gives none (the platform's own voices). Untagged,
+ * the voice still shows, but drops out of a client's tone or gender filter.
+ */
+function TagsSection({ voice }: { voice: HostedVoice }) {
+  const save = useSetVoiceTags();
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Tags saved" });
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (saveFeedback.status === "success") setEditing(false);
+  }, [saveFeedback.status]);
+  const [tones, setTones] = useState<VoiceTone[]>(voice.tones);
+  const [gender, setGender] = useState<VoiceGenderTag | "">(voice.gender_tag ?? "");
+  const listed = voice.gender ? sentenceCase(voice.gender) : null;
+  const shown = genderOf(voice);
+  const toneWords = voice.tones.length
+    ? sentenceCase(voice.tones.join(", "))
+    : "Not tagged";
+
+  return (
+    <section>
+      <SectionTitle>How clients find it</SectionTitle>
+      {!editing ? (
+        <SettingRows>
+          <SettingRow
+            label="Tone"
+            value={toneWords}
+            action={
+              <button
+                type="button"
+                className={TEXT_ACTION}
+                aria-label="Change its tone and gender"
+                onClick={() => {
+                  resetIfSettled(save);
+                  setTones(voice.tones);
+                  setGender(voice.gender_tag ?? "");
+                  setEditing(true);
+                }}
+              >
+                Change
+              </button>
+            }
+          />
+          <SettingRow
+            label="Gender"
+            value={
+              shown
+                ? `${sentenceCase(shown)}${voice.gender_tag ? "" : ", from the platform's listing"}`
+                : "Not set"
+            }
+          />
+        </SettingRows>
+      ) : (
+        <form
+          noValidate
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveFeedback.run({ voice_id: voice.voice_id, tones, gender_tag: gender || null });
+          }}
+        >
+          <fieldset>
+            <legend className={FIELD_LABEL}>Tone</legend>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+              {TONES.map((tone) => (
+                <label key={tone.value} className="inline-flex items-center gap-2 text-body text-ink touch:min-h-11">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-brand-strong"
+                    checked={tones.includes(tone.value)}
+                    onChange={(event) =>
+                      setTones((current) =>
+                        event.target.checked
+                          ? TONES.map((t) => t.value).filter((t) => t === tone.value || current.includes(t))
+                          : current.filter((t) => t !== tone.value),
+                      )
+                    }
+                  />
+                  {tone.label}
+                </label>
+              ))}
+            </div>
+            <p className={FIELD_HINT}>Pick what you hear in its preview. Clients filter by these.</p>
+          </fieldset>
+          <div>
+            <SegmentedControl
+              label="Gender"
+              value={gender}
+              onValueChange={(value) => setGender(value as VoiceGenderTag | "")}
+              options={GENDER_CHOICES.map((choice) => ({ value: choice.value, label: choice.label }))}
+            />
+            <p className={FIELD_HINT}>
+              {listed
+                ? `The platform lists it as ${listed}. Not set uses that.`
+                : "The platform lists no gender for this voice."}
+            </p>
+          </div>
+          {save.error != null && <ProblemNotice error={save.error} />}
+          <div className="flex gap-2">
+            <ActionButton type="submit" variant="primary-sm" status={saveFeedback.status} pendingLabel="Saving…">
+              Save tags
+            </ActionButton>
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function CopyId({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -423,7 +554,7 @@ function FactsSection({ voice }: { voice: HostedVoice }) {
         <SettingRow label="Voice id" value={<CopyId value={voice.vendor_id} />} />
         <SettingRow label="Speaks" value={languages} />
         {accent && <SettingRow label={voice.source === "engine" ? "Accent" : "Language"} value={accent} />}
-        {voice.gender && <SettingRow label="Gender" value={sentenceCase(voice.gender)} />}
+        {voice.gender && <SettingRow label="Listed gender" value={sentenceCase(voice.gender)} />}
         {voice.description && <SettingRow label="Description" value={voice.description} />}
         <SettingRow label="Last read from the platform" value={formatIST(voice.synced_at)} />
         {voice.curated_at && <SettingRow label="Last changed here" value={formatIST(voice.curated_at)} />}

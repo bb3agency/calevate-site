@@ -10,6 +10,7 @@
  *   PATCH  /v1/ops/voices/hosted                   enable | disable | archive one
  *   GET    /v1/ops/voices/hosted/agents            the agents set to one voice
  *   PATCH  /v1/ops/voices/hosted/display-name      the name clients see
+ *   PATCH  /v1/ops/voices/hosted/tags              its tone and gender, the client shelf's filters
  *   PATCH  /v1/ops/voices/hosted/person-clone      mark a cloned voice of a real person (step-up)
  *   POST   /v1/ops/voices/hosted/clone-consent     record that person's consent (step-up)
  *   GET    /v1/ops/voices/hosted/clone-consent/document  the signed consent
@@ -62,6 +63,9 @@ export type OwnModelEnableIn = Schemas["OwnModelEnableIn"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
 export type CloneConsentRecord = Schemas["CloneConsentOut"];
+export type VoiceTagsIn = Schemas["SetVoiceTagsIn"];
+export type VoiceTone = HostedVoice["tones"][number];
+export type VoiceGenderTag = NonNullable<HostedVoice["gender_tag"]>;
 
 export const OPS_HOSTED_PATH = "/v1/ops/voices/hosted";
 export const OPS_CLONES_PATH = "/v1/ops/voices/clones";
@@ -69,6 +73,7 @@ export const OPS_PREVIEW_UPLOAD_PATH = "/v1/ops/voices/hosted/preview";
 export const OPS_PREVIEW_FETCH_PATH = "/v1/ops/voices/hosted/preview/fetch";
 export const OPS_HOSTED_AGENTS_PATH = "/v1/ops/voices/hosted/agents";
 export const OPS_DISPLAY_NAME_PATH = "/v1/ops/voices/hosted/display-name";
+export const OPS_VOICE_TAGS_PATH = "/v1/ops/voices/hosted/tags";
 export const OPS_PERSON_CLONE_PATH = "/v1/ops/voices/hosted/person-clone";
 export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
 export const OPS_CLONE_CONSENT_DOCUMENT_PATH = "/v1/ops/voices/hosted/clone-consent/document";
@@ -124,6 +129,16 @@ export function useSetDisplayName(): UseMutationResult<
   return useMutation({
     mutationFn: (body) =>
       apiRequest<HostedVoiceWrite>(adminSession(), OPS_DISPLAY_NAME_PATH, { method: "PATCH", body }),
+    onSuccess: invalidate,
+  });
+}
+
+/** Tag a voice's tone and gender (D-1053): what clients filter the voice shelf by. */
+export function useSetVoiceTags(): UseMutationResult<HostedVoiceWrite, Error, VoiceTagsIn> {
+  const invalidate = useInvalidateVoices();
+  return useMutation({
+    mutationFn: (body) =>
+      apiRequest<HostedVoiceWrite>(adminSession(), OPS_VOICE_TAGS_PATH, { method: "PATCH", body }),
     onSuccess: invalidate,
   });
 }

@@ -6,6 +6,8 @@
     PATCH  /v1/ops/voices/hosted              enable | disable | archive one (audited)
     GET    /v1/ops/voices/hosted/agents       the agents set to one voice, in every account
     PATCH  /v1/ops/voices/hosted/display-name  the name clients see (audited)
+    PATCH  /v1/ops/voices/hosted/tags          its tone and gender, the shelf's filters
+                                              (audited; D-1053)
     PATCH  /v1/ops/voices/hosted/person-clone  mark a cloned voice of a real person (step-up,
                                               audited; D-721)
     POST   /v1/ops/voices/hosted/clone-consent  record that person's consent (step-up, audited)
@@ -87,6 +89,7 @@ from apps.api.agents.hosted_voices import (
     set_display_label,
     set_hosted_curation,
     set_person_clone,
+    set_voice_tags,
     sold_hosted_band,
     studio_listing_workspace,
     sync_hosted_voices,
@@ -120,7 +123,7 @@ from apps.api.agents.voice_curation import (
     VoiceUse,
     count_agents_by_engine_voice,
 )
-from apps.api.agents.voices import CurationState
+from apps.api.agents.voices import TONE_TAGS, CurationState, GenderTag, VoiceTone
 from apps.api.billing.own_model_prompt import PromptSource, current_prompt_basis
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import own_model_floor_inr_per_min
@@ -265,6 +268,15 @@ class SetDisplayLabelIn(Strict):
     display_label: str | None = Field(default=None, max_length=60)
 
 
+class SetVoiceTagsIn(Strict):
+    voice_id: str = Field(min_length=1, max_length=255)
+    #: How the voice sounds; the whole set, replacing what it had. Empty clears it.
+    tones: list[VoiceTone] = Field(default_factory=list, max_length=len(TONE_TAGS))
+    #: The voice's gender, or null to follow the listing (which says none for the
+    #: platform's own voices).
+    gender_tag: GenderTag | None = None
+
+
 class SetPersonCloneIn(Strict):
     voice_id: str = Field(min_length=1, max_length=255)
     person_clone: bool
@@ -318,6 +330,10 @@ class HostedVoiceOut(Strict):
     accent_label: str | None
     #: The provider's word for its gender, when its listing gives one.
     gender: str | None
+    #: The gender an operator recorded, which clients filter on before `gender` (D-1053).
+    gender_tag: GenderTag | None
+    #: How it sounds, as an operator tagged it; the client shelf's tone filter.
+    tones: list[VoiceTone]
     #: The product languages the voice is offered for.
     languages: list[str]
     #: Marked as a cloned voice of a real person (D-721).
@@ -343,6 +359,8 @@ class HostedVoiceOut(Strict):
             display_label=row.display_label,
             accent_label=accent_name(row.accent),
             gender=row.gender,
+            gender_tag=row.gender_tag,
+            tones=list(row.tones),
             languages=list(row.languages),
             person_clone=row.person_clone,
             clone_consent=(
@@ -885,6 +903,48 @@ async def set_hosted_display_name(
     return HostedVoiceWriteOut(
         voice=await _out(session, row, engine=engine.name),
         next_step=f"Clients see this voice as {row.label}.",
+    )
+
+
+@router.patch(
+    "/hosted/tags",
+    response_model=HostedVoiceWriteOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Tag one hosted voice's tone and gender (audited)",
+    description=(
+        "Clients filter the voice shelf by these. `tones` is the whole set and replaces what "
+        "the voice had; `gender_tag` null follows the platform's listing, which names no "
+        "gender for its own voices. The sync never changes either."
+    ),
+)
+async def set_hosted_voice_tags(
+    payload: SetVoiceTagsIn, session: GlobalSession, request: Request, principal: VoiceCurator
+) -> HostedVoiceWriteOut:
+    engine = _hosting_engine()
+    before = await read_hosted_voice(session, payload.voice_id)
+    row = await set_voice_tags(
+        session,
+        voice_id=payload.voice_id,
+        tones=payload.tones,
+        gender_tag=payload.gender_tag,
+    )
+    await _audit(
+        session,
+        request,
+        principal,
+        action="ops.hosted_voice_tags_set",
+        voice_id=row.voice_id,
+        summary={
+            "voice_id": row.voice_id,
+            "tones": list(row.tones),
+            "gender_tag": row.gender_tag,
+            "previous_tones": list(before.tones),
+            "previous_gender_tag": before.gender_tag,
+        },
+    )
+    return HostedVoiceWriteOut(
+        voice=await _out(session, row, engine=engine.name),
+        next_step="Clients can now find this voice by these tags.",
     )
 
 

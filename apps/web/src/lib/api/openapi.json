@@ -27550,6 +27550,21 @@
       "EngineCatalogueVoiceOut": {
         "additionalProperties": false,
         "properties": {
+          "gender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "female",
+                  "male"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
           "is_custom": {
             "title": "Is Custom",
             "type": "boolean"
@@ -27561,6 +27576,42 @@
           "language_note": {
             "title": "Language Note",
             "type": "string"
+          },
+          "languages": {
+            "items": {
+              "enum": [
+                "te-IN",
+                "hi-IN",
+                "en-IN",
+                "ta-IN",
+                "kn-IN",
+                "ml-IN",
+                "mr-IN"
+              ],
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "native_language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "te-IN",
+                  "hi-IN",
+                  "en-IN",
+                  "ta-IN",
+                  "kn-IN",
+                  "ml-IN",
+                  "mr-IN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Language"
           },
           "offerable": {
             "title": "Offerable",
@@ -27598,6 +27649,18 @@
             "title": "Standing",
             "type": "string"
           },
+          "tones": {
+            "items": {
+              "enum": [
+                "calm",
+                "warm",
+                "energetic"
+              ],
+              "type": "string"
+            },
+            "title": "Tones",
+            "type": "array"
+          },
           "voice_id": {
             "title": "Voice Id",
             "type": "string"
@@ -27610,6 +27673,10 @@
           "is_custom",
           "language_note",
           "preview_available",
+          "tones",
+          "gender",
+          "languages",
+          "native_language",
           "offerable",
           "reason",
           "standing"
@@ -30876,7 +30943,7 @@
       },
       "FirstWordsIn": {
         "additionalProperties": false,
-        "description": "Which of the agent's works: its inbound line or its campaign.",
+        "description": "Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work\nmay be left out: the voice shelf auditions a voice in the agent's own opening (D-1053).",
         "properties": {
           "campaign_id": {
             "anyOf": [
@@ -30901,6 +30968,19 @@
               }
             ],
             "title": "Line Id"
+          },
+          "voice_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
           }
         },
         "title": "FirstWordsIn",
@@ -35286,6 +35366,21 @@
             ],
             "title": "Gender"
           },
+          "gender_tag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "female",
+                  "male"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Tag"
+          },
           "is_custom": {
             "title": "Is Custom",
             "type": "boolean"
@@ -35384,6 +35479,18 @@
             "title": "Synced At",
             "type": "string"
           },
+          "tones": {
+            "items": {
+              "enum": [
+                "calm",
+                "warm",
+                "energetic"
+              ],
+              "type": "string"
+            },
+            "title": "Tones",
+            "type": "array"
+          },
           "used_by": {
             "$ref": "#/components/schemas/VoiceUsageOut"
           },
@@ -35439,6 +35546,8 @@
           "display_label",
           "accent_label",
           "gender",
+          "gender_tag",
+          "tones",
           "languages",
           "person_clone",
           "clone_consent",
@@ -61225,6 +61334,50 @@
           "summary"
         ],
         "title": "SetStatusStepOut",
+        "type": "object"
+      },
+      "SetVoiceTagsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "gender_tag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "female",
+                  "male"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender Tag"
+          },
+          "tones": {
+            "items": {
+              "enum": [
+                "calm",
+                "warm",
+                "energetic"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Tones",
+            "type": "array"
+          },
+          "voice_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Voice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice_id"
+        ],
+        "title": "SetVoiceTagsIn",
         "type": "object"
       },
       "SettingReplyTimes": {
@@ -91851,7 +92004,7 @@
         "x-calevate-permission": "agents:read"
       },
       "post": {
-        "description": "The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`.",
+        "description": "The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`. With `voice_id` (an offered voice), the words are spoken in that voice instead, to audition it before choosing it; the work may then be left out, and the agent's own opening is used. Nothing is saved.",
         "operationId": "hear_first_words_v1_agents__agent_id__first_words_post",
         "parameters": [
           {
@@ -121006,6 +121159,45 @@
           }
         },
         "summary": "Store the voice platform's own preview of one hosted voice (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voices/hosted/tags": {
+      "patch": {
+        "description": "Clients filter the voice shelf by these. `tones` is the whole set and replaces what the voice had; `gender_tag` null follows the platform's listing, which names no gender for its own voices. The sync never changes either.",
+        "operationId": "set_hosted_voice_tags_v1_ops_voices_hosted_tags_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVoiceTagsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostedVoiceWriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Tag one hosted voice's tone and gender (audited)",
         "tags": [
           "ops"
         ],

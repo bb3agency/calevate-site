@@ -4998,7 +4998,7 @@ export interface paths {
         put?: never;
         /**
          * Hear what callers hear first on one of this agent's works, without a call
-         * @description The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`.
+         * @description The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`. With `voice_id` (an offered voice), the words are spoken in that voice instead, to audition it before choosing it; the work may then be left out, and the agent's own opening is used. Nothing is saved.
          */
         post: operations["hear_first_words_v1_agents__agent_id__first_words_post"];
         delete?: never;
@@ -16040,6 +16040,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/voices/hosted/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Tag one hosted voice's tone and gender (audited)
+         * @description Clients filter the voice shelf by these. `tones` is the whole set and replaces what the voice had; `gender_tag` null follows the platform's listing, which names no gender for its own voices. The sync never changes either.
+         */
+        patch: operations["set_hosted_voice_tags_v1_ops_voices_hosted_tags_patch"];
+        trace?: never;
+    };
     "/v1/ops/voices/own-model": {
         parameters: {
             query?: never;
@@ -26524,12 +26544,18 @@ export interface components {
         };
         /** EngineCatalogueVoiceOut */
         EngineCatalogueVoiceOut: {
+            /** Gender */
+            gender: ("female" | "male") | null;
             /** Is Custom */
             is_custom: boolean;
             /** Label */
             label: string;
             /** Language Note */
             language_note: string;
+            /** Languages */
+            languages: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[];
+            /** Native Language */
+            native_language: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN") | null;
             /** Offerable */
             offerable: boolean;
             /** Preview Available */
@@ -26546,6 +26572,8 @@ export interface components {
              * @enum {string}
              */
             standing: "offered" | "kept" | "unavailable";
+            /** Tones */
+            tones: ("calm" | "warm" | "energetic")[];
             /** Voice Id */
             voice_id: string;
         };
@@ -27697,13 +27725,16 @@ export interface components {
         };
         /**
          * FirstWordsIn
-         * @description Which of the agent's works: its inbound line or its campaign.
+         * @description Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work
+         *     may be left out: the voice shelf auditions a voice in the agent's own opening (D-1053).
          */
         FirstWordsIn: {
             /** Campaign Id */
             campaign_id?: string | null;
             /** Line Id */
             line_id?: string | null;
+            /** Voice Id */
+            voice_id?: string | null;
         };
         /** FirstWordsOut */
         FirstWordsOut: {
@@ -29155,6 +29186,8 @@ export interface components {
             display_label: string | null;
             /** Gender */
             gender: string | null;
+            /** Gender Tag */
+            gender_tag: ("female" | "male") | null;
             /** Is Custom */
             is_custom: boolean;
             /** Label */
@@ -29192,6 +29225,8 @@ export interface components {
              * Format: date-time
              */
             synced_at: string;
+            /** Tones */
+            tones: ("calm" | "warm" | "energetic")[];
             used_by: components["schemas"]["VoiceUsageOut"];
             /** Vendor Id */
             vendor_id: string;
@@ -38702,6 +38737,15 @@ export interface components {
             status: "contacted" | "interested" | "hot" | "won" | "lost";
             /** Summary */
             summary: string;
+        };
+        /** SetVoiceTagsIn */
+        SetVoiceTagsIn: {
+            /** Gender Tag */
+            gender_tag?: ("female" | "male") | null;
+            /** Tones */
+            tones?: ("calm" | "warm" | "energetic")[];
+            /** Voice Id */
+            voice_id: string;
         };
         /** SettingReplyTimes */
         SettingReplyTimes: {
@@ -74520,6 +74564,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FetchPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostedVoiceWriteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_hosted_voice_tags_v1_ops_voices_hosted_tags_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVoiceTagsIn"];
             };
         };
         responses: {

@@ -1,15 +1,31 @@
 "use client";
 
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { CheckCircle2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { CheckCircle2, Pause, Play, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { InfoTip } from "@/components/console/infoTip";
 import { ModelLogo } from "@/components/console/modelLogo";
 import { SaveBar } from "@/components/console/saveBar";
+import { SegmentedControl } from "@/components/interior/segmented-control";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ApiProblem } from "@/lib/api/client";
+import { partBlob, useAuditionVoice } from "@/lib/api/firstWords";
+import { languageName } from "@/lib/languageNames";
+import {
+  ANY,
+  GENDER_LABELS,
+  TONE_LABELS,
+  matchesShelf,
+  openingLanguage,
+  shelfChoices,
+  shelfFacts,
+  shelfGroups,
+  type ShelfFilters,
+} from "@/lib/voiceShelf";
 import { formatINRExact } from "@/lib/numberDisplay";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import { viewAsSession } from "@/lib/api/admin";
@@ -41,6 +57,14 @@ import { StatusPill } from "@/components/console/statusPill";
  * as cards, with a quiet treatment for a voice that cannot be chosen and a save bar that
  * appears only once the choice differs from the saved one.
  *
+ * THE SHELF (W10.1, D-1053). The voices filter by language, gender and tone (the operator's
+ * tags, `lib/voiceShelf`), and with a language picked each rung splits into the voices that
+ * speak it natively and those that speak it too. It opens on the agent's own language. The
+ * agent's saved voice is never filtered away, so what is in use is always on screen. A Studio
+ * voice can be heard saying this agent's own opening before it is chosen (`useAuditionVoice`,
+ * the first-words render); a Clear voice cannot, because the platform renders no arbitrary
+ * text in its own voices, so it plays its stored sample and the shelf says so once.
+ *
  * "Platform default" sends `null`, which the server refuses by name once a choice has been
  * published, because the platform keeps the last voice it was given. Where the account runs
  * on its own keys the server says `choosable: false` and both pickers lock on `choice_note`.
@@ -56,8 +80,17 @@ const RUNGS = [
  *  server bounds ids to non-whitespace, and this has a space. */
 const DEFAULT = "platform default";
 
+/** Said once under the Clear heading where Studio voices can say the opening. */
+export const CLEAR_SAMPLE_NOTE = "A Clear voice plays a short sample, not your own opening.";
+
 /** One sentence, shared with the client voice picker, because it is one promise. */
 const NEXT_CALL_NOTE = "Applies from the next call. A call in progress finishes as it started.";
+
+/** Hearing a Studio voice say this agent's opening: the client's own agent screen only. */
+interface AuditionControl {
+  session: Session;
+  agentId: string;
+}
 
 /** What a picker needs to save one field. Absent, the list is read-only. */
 interface SaveControl {
@@ -105,8 +138,14 @@ export function EngineVoiceList({
   held = null,
   price,
   surcharge = null,
+  agentLanguage = null,
+  audition,
 }: {
   catalogue: UseQueryResult<EngineCatalogue>;
+  /** The agent's main language, which the shelf opens on when a voice speaks it. */
+  agentLanguage?: string | null;
+  /** Present, a Studio card can say this agent's opening. */
+  audition?: AuditionControl;
   /** The agent's own voice when the list does not offer it (`useHeldVoice`), shown selected. */
   held?: EngineCatalogueVoice | null;
   /** Who reads it: a client is never shown a model's name (D-679). */
@@ -124,6 +163,8 @@ export function EngineVoiceList({
   surcharge?: string | null;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
+  // Null until the reader moves a filter: the shelf then opens on the agent's language.
+  const [filterPick, setFilterPick] = useState<ShelfFilters | null>(null);
   const loaded = loadedState(catalogue, "voices");
   const saved = voiceId ?? DEFAULT;
   const selected = picked ?? saved;
@@ -132,6 +173,12 @@ export function EngineVoiceList({
   const data = loaded.data;
   if (!data.available) return null;
   const listed = held && !data.voices.some((entry) => entry.voice_id === held.voice_id) ? [...data.voices, held] : data.voices;
+  const onOffer = listed.filter((entry) => entry.standing === "offered");
+  const filters = filterPick ?? { ...ANY, language: openingLanguage(onOffer, agentLanguage) };
+  const setFilter = (patch: Partial<ShelfFilters>) => setFilterPick({ ...filters, ...patch });
+  // The saved voice and the agent's own off-picker voice stay whatever the filters say.
+  const onShelf = (entry: EngineCatalogueVoice) =>
+    entry.standing !== "offered" || entry.voice_id === voiceId || matchesShelf(entry, filters);
 
   const lockReason = !data.choosable ? (data.choice_note ?? null) : (control?.disabledReason ?? null);
   const locked = !control || lockReason !== null || control.status === "pending";
@@ -154,6 +201,7 @@ export function EngineVoiceList({
       </p>
       {control && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
       {control?.error && <ProblemNotice error={control.error} />}
+      <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
       {control && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ChoiceCard
@@ -180,7 +228,10 @@ export function EngineVoiceList({
           if (rung.value === "studio" && !data.studio_available && voices.length === 0) return null;
           const studioClosed = rung.value === "studio" && !data.studio_available;
           // With Studio closed to the account, only the agent's own Studio voice is shown.
-          const cardVoices = studioClosed ? voices.filter((entry) => entry.standing !== "offered") : voices;
+          const rungVoices = studioClosed ? voices.filter((entry) => entry.standing !== "offered") : voices;
+          const cardVoices = rungVoices.filter(onShelf);
+          const filteredOut = rungVoices.length - cardVoices.length;
+          const groups = shelfGroups(cardVoices, filters.language);
           const headingId = `engine-voice-${rung.value}`;
           return (
             <div key={rung.value} role="group" aria-labelledby={headingId}>
@@ -194,49 +245,69 @@ export function EngineVoiceList({
                   {data.studio_note ?? "Studio voices are not available on this account yet."}
                 </p>
               )}
-              {!studioClosed && cardVoices.length === 0 ? (
+              {rung.value === "clear" && audition && cardVoices.length > 0 && (
+                <p className="mt-1 text-meta text-ink-muted">{CLEAR_SAMPLE_NOTE}</p>
+              )}
+              {!studioClosed && rungVoices.length === 0 ? (
                 <p className="mt-2 text-body text-ink-muted">No {rung.label} voice is offered yet.</p>
+              ) : cardVoices.length === 0 && filteredOut > 0 ? (
+                <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-body text-ink-muted">
+                  No {rung.label} voice matches.
+                  <button type="button" className={TEXT_ACTION} onClick={() => setFilterPick(ANY)}>
+                    Show every voice
+                  </button>
+                </p>
               ) : cardVoices.length === 0 ? null : (
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {cardVoices.map((entry) => {
-                    const blocked = entry.rung === "studio" ? studioBlocked : null;
-                    // The agent's own voice off the picker: shown selected, with the server's
-                    // whole sentence (kept, or choose another now).
-                    const ownOffPicker = entry.standing !== "offered";
-                    return (
-                      <ChoiceCard
-                        key={entry.voice_id}
-                        name="engine-voice"
-                        value={control ? entry.voice_id : null}
-                        label={entry.label}
-                        suffix={entry.is_custom ? "made for this platform" : undefined}
-                        detail={entry.language_note}
-                        price={price ? (priceWords(price(rung.value)) ?? undefined) : undefined}
-                        reason={ownOffPicker ? null : entry.offerable ? blocked : entry.reason}
-                        note={
-                          ownOffPicker && entry.reason
-                            ? { text: entry.reason, stop: entry.standing === "unavailable" }
-                            : null
-                        }
-                        checked={selected === entry.voice_id}
-                        current={saved === entry.voice_id}
-                        disabled={locked || !entry.offerable || blocked !== null}
-                        onChange={setPicked}
-                        extra={
-                          entry.preview_available && previewSession ? (
-                            <VoicePreviewButton
-                              session={previewSession}
-                              path={CLIENT_PREVIEW_PATH}
-                              voiceId={entry.voice_id}
-                              label={entry.label}
-                              compact
-                            />
-                          ) : undefined
-                        }
-                      />
-                    );
-                  })}
-                </div>
+                groups.map((group) => (
+                  <div key={group.key} className="mt-2">
+                    {group.title && (
+                      <h4 className="mb-1.5 text-meta font-medium text-ink-muted">{group.title}</h4>
+                    )}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {group.voices.map((entry) => {
+                        const blocked = entry.rung === "studio" ? studioBlocked : null;
+                        // The agent's own voice off the picker: shown selected, with the server's
+                        // whole sentence (kept, or choose another now).
+                        const ownOffPicker = entry.standing !== "offered";
+                        return (
+                          <ChoiceCard
+                            key={entry.voice_id}
+                            name="engine-voice"
+                            value={control ? entry.voice_id : null}
+                            label={entry.label}
+                            suffix={entry.is_custom ? "made for this platform" : undefined}
+                            facts={shelfFacts(entry) || undefined}
+                            detail={entry.language_note}
+                            price={price ? (priceWords(price(rung.value)) ?? undefined) : undefined}
+                            reason={ownOffPicker ? null : entry.offerable ? blocked : entry.reason}
+                            note={
+                              ownOffPicker && entry.reason
+                                ? { text: entry.reason, stop: entry.standing === "unavailable" }
+                                : null
+                            }
+                            checked={selected === entry.voice_id}
+                            current={saved === entry.voice_id}
+                            disabled={locked || !entry.offerable || blocked !== null}
+                            onChange={setPicked}
+                            extra={
+                              audition && entry.rung === "studio" && entry.offerable && blocked === null ? (
+                                <VoiceAudition control={audition} voice={entry} />
+                              ) : entry.preview_available && previewSession ? (
+                                <VoicePreviewButton
+                                  session={previewSession}
+                                  path={CLIENT_PREVIEW_PATH}
+                                  voiceId={entry.voice_id}
+                                  label={entry.label}
+                                  compact
+                                />
+                              ) : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
               )}
             </div>
           );
@@ -432,6 +503,7 @@ function ChoiceCard({
   label,
   icon,
   suffix,
+  facts,
   detail,
   reason,
   note,
@@ -447,6 +519,8 @@ function ChoiceCard({
   label: string;
   icon?: ReactNode;
   suffix?: string;
+  /** What the voice sounds like, as tagged: "Woman · Calm, warm". */
+  facts?: string;
   detail?: string;
   /** What a minute on this option costs, in words (`priceWords`). */
   price?: string;
@@ -472,6 +546,7 @@ function ChoiceCard({
           <StatusPill tone="ok">In use</StatusPill>
         )}
       </span>
+      {facts && <span className="mt-0.5 block text-xs text-ink">{facts}</span>}
       {detail && <span className="mt-0.5 block text-xs text-ink-muted">{detail}</span>}
       {price && <span className="mt-0.5 block text-xs font-medium text-ink">{price}</span>}
       {reasonText && <span className="mt-0.5 block text-xs text-ink-muted">{reasonText}</span>}
@@ -643,6 +718,8 @@ export function ClientEngineVoices({
       control={agent.data ? saveControl(save, feedback.status, null, "engine_voice_id", onSaved) : undefined}
       previewSession={session}
       audience="client"
+      agentLanguage={agent.data?.language_primary ?? null}
+      audition={{ session, agentId }}
       price={price}
       surcharge={surcharge !== null && compareRates(surcharge, "0") === "dearer" ? surcharge : null}
     />
@@ -665,6 +742,194 @@ function RungPrice({ price, surcharge }: { price: VoiceMinutePrice; surcharge: s
       {surcharge !== null && price.kind !== "unknown" && (
         <p className="text-ink-muted">+ {formatINRExact(surcharge)} a minute for the AI model</p>
       )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════════
+ * THE SHELF'S FILTERS AND THE OPENING AUDITION (W10.1)
+ * ═══════════════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Language, gender and tone, each a segmented control offering only what some voice on the
+ * shelf has. Nothing renders for a shelf with one voice, or a filter with one choice.
+ */
+function ShelfFilterBar({
+  voices,
+  filters,
+  onChange,
+}: {
+  voices: readonly EngineCatalogueVoice[];
+  filters: ShelfFilters;
+  onChange: (patch: Partial<ShelfFilters>) => void;
+}) {
+  if (voices.length < 2) return null;
+  const choices = shelfChoices(voices);
+  const rows: ReactNode[] = [];
+  if (choices.languages.length > 1) {
+    rows.push(
+      <SegmentedControl
+        key="language"
+        label="Language"
+        value={filters.language}
+        onValueChange={(language) => onChange({ language })}
+        options={[
+          { value: "", label: "Any language" },
+          ...choices.languages.map((tag) => ({ value: tag, label: languageName(tag) ?? tag })),
+        ]}
+      />,
+    );
+  }
+  if (choices.genders.length > 0) {
+    rows.push(
+      <SegmentedControl
+        key="gender"
+        label="Man or woman"
+        value={filters.gender}
+        onValueChange={(gender) => onChange({ gender: gender as ShelfFilters["gender"] })}
+        options={[
+          { value: "", label: "Either" },
+          ...choices.genders.map((g) => ({ value: g, label: GENDER_LABELS[g] })),
+        ]}
+      />,
+    );
+  }
+  if (choices.tones.length > 0) {
+    rows.push(
+      <SegmentedControl
+        key="tone"
+        label="Tone"
+        value={filters.tone}
+        onValueChange={(tone) => onChange({ tone: tone as ShelfFilters["tone"] })}
+        options={[
+          { value: "", label: "Any tone" },
+          ...choices.tones.map((t) => ({ value: t, label: TONE_LABELS[t] })),
+        ]}
+      />,
+    );
+  }
+  if (rows.length === 0) return null;
+  return <div className="flex min-w-0 flex-wrap gap-2">{rows}</div>;
+}
+
+/**
+ * "Hear your opening": this agent's first words in a Studio voice it has not chosen yet, from
+ * the first-words render (`POST /v1/agents/{id}/first-words` with `voice_id`). The audio comes
+ * in parts, played one after another. Only the owner may spend the day's samples; anyone else
+ * is refused by the server, in its words, under the button.
+ */
+function VoiceAudition({ control, voice }: { control: AuditionControl; voice: EngineCatalogueVoice }) {
+  const audition = useAuditionVoice(control.session, control.agentId);
+  // Its refusal (the day's samples used, say) is said under the button, not in a toast.
+  useActionFeedback(audition, { errorDisplay: "inline" });
+  const audio = useRef<HTMLAudioElement>(null);
+  const [urls, setUrls] = useState<readonly string[]>([]);
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const wantsPlay = useRef(false);
+
+  useEffect(() => () => urls.forEach((url) => URL.revokeObjectURL(url)), [urls]);
+  useEffect(() => {
+    const element = audio.current;
+    return () => element?.pause();
+  }, []);
+
+  const playFrom = (list: readonly string[], index: number) => {
+    const element = audio.current;
+    const url = list[index];
+    if (!element || url === undefined) return;
+    setAt(index);
+    setFinished(false);
+    element.src = url;
+    void Promise.resolve(element.play()).catch(() => {
+      // The first press fetched the audio, so play() ran after the tap; a browser that lets
+      // sound start only from a tap refuses it, and the next tap plays.
+      setPlaying(false);
+      setNotice("Ready. Tap again to listen.");
+    });
+  };
+
+  useEffect(() => {
+    if (wantsPlay.current && urls.length > 0) {
+      wantsPlay.current = false;
+      playFrom(urls, 0);
+    }
+  }, [urls]);
+
+  const press = () => {
+    setNotice(null);
+    if (playing) {
+      audio.current?.pause();
+      return;
+    }
+    if (urls.length > 0) {
+      playFrom(urls, finished ? 0 : at);
+      return;
+    }
+    wantsPlay.current = true;
+    audition.mutate(
+      { voiceId: voice.voice_id },
+      {
+        onSuccess: (heard) => {
+          if (!heard.playable) {
+            wantsPlay.current = false;
+            setNotice(heard.unavailable_reason ?? "It cannot be heard here.");
+            return;
+          }
+          setUrls((heard.parts ?? []).map((part) => URL.createObjectURL(partBlob(part))));
+        },
+      },
+    );
+  };
+  const problem = audition.error instanceof ApiProblem ? audition.error : null;
+  const failure = audition.error
+    ? problem
+      ? [problem.message, problem.remediation].filter(Boolean).join(" ")
+      : "It could not be played. Try again."
+    : notice;
+  const name = `${voice.label} saying your opening`;
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <ActionButton
+        variant="secondary-sm"
+        status={audition.isPending ? "pending" : "idle"}
+        pendingLabel="Getting it ready…"
+        onClick={press}
+        aria-label={playing ? `Pause ${name}` : `Hear ${name}`}
+      >
+        {playing ? (
+          <Pause aria-hidden className="h-4 w-4" />
+        ) : finished ? (
+          <RotateCcw aria-hidden className="h-4 w-4" />
+        ) : (
+          <Play aria-hidden className="h-4 w-4" />
+        )}
+        <span aria-hidden>{playing ? "Pause" : "Your opening"}</span>
+      </ActionButton>
+      {failure && (
+        <p role="status" className="max-w-48 text-right text-xs text-warn">
+          {failure}
+        </p>
+      )}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- A sample of a voice saying
+          words the owner wrote; the words are on the agent's script page. */}
+      <audio
+        ref={audio}
+        preload="none"
+        className="hidden"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          if (at < urls.length - 1) playFrom(urls, at + 1);
+          else {
+            setPlaying(false);
+            setFinished(true);
+          }
+        }}
+      />
     </div>
   );
 }

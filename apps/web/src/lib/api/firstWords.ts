@@ -69,3 +69,21 @@ export function partBlob(part: FirstWordsPart): Blob {
   const bytes = Uint8Array.from(atob(part.audio), (char) => char.charCodeAt(0));
   return new Blob([bytes], { type: part.content_type });
 }
+
+/**
+ * The agent's opening in another offered voice, to audition it before choosing it (D-1053).
+ * The server picks the agent's own work; nothing is saved. Each press that speaks something
+ * new uses one of the day's samples, like `useSpeakFirstWords`.
+ */
+export function useAuditionVoice(
+  session: Session,
+  agentId: string,
+): UseMutationResult<FirstWords, Error, { voiceId: string }> {
+  return useMutation({
+    mutationFn: ({ voiceId }) =>
+      apiRequest<FirstWords>(session, PATH.replace("{agent_id}", agentId), {
+        method: "POST",
+        body: { voice_id: voiceId },
+      }),
+  });
+}

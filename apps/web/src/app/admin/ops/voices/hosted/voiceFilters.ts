@@ -32,6 +32,11 @@ export const NO_FILTERS: VoiceFilters = {
   preview: "any",
 };
 
+/** The gender clients filter on: the operator's tag, else the provider's word. */
+export function genderOf(voice: HostedVoice): string | null {
+  return voice.gender_tag ?? voice.gender ?? null;
+}
+
 export function accentOf(voice: HostedVoice): string | null {
   return voice.accent_label ?? voice.accent ?? null;
 }
@@ -58,7 +63,7 @@ export function matches(voice: HostedVoice, f: VoiceFilters): boolean {
   if (!matchesQuery(voice, f.query)) return false;
   if (f.tier !== "all" && voice.rung !== f.tier) return false;
   if (f.accent && accentOf(voice) !== f.accent) return false;
-  if (f.gender && voice.gender !== f.gender) return false;
+  if (f.gender && genderOf(voice) !== f.gender) return false;
   if (f.state === "active" && voice.state === "archived") return false;
   if (f.state === "offered" && !voice.offered) return false;
   if (f.state === "not_offered" && (voice.offered || voice.state === "archived")) return false;
@@ -86,11 +91,13 @@ export function findByVoiceId(voices: HostedVoice[], pasted: string): HostedVoic
   return voices.find((voice) => voice.vendor_id === id || voice.voice_id === id) ?? null;
 }
 
-/** "Indian English accent · Feminine" — the facts a row prints under the name. */
+/** "Indian English accent · Female · Calm, warm" — the facts a row prints under the name. */
 export function metaLine(voice: HostedVoice): string {
   const parts: string[] = [];
   const accent = accentOf(voice);
   if (accent) parts.push(voice.source === "engine" ? `${accent} accent` : accent);
-  if (voice.gender) parts.push(sentenceCase(voice.gender));
+  const gender = genderOf(voice);
+  if (gender) parts.push(sentenceCase(gender));
+  if (voice.tones.length) parts.push(sentenceCase(voice.tones.join(", ")));
   return parts.join(" · ");
 }

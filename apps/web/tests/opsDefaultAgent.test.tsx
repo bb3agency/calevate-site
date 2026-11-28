@@ -23,6 +23,8 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     label: "Meera",
     vendor_label: "Meera",
     display_label: null,
+    gender_tag: null,
+    tones: [],
     source: "byok",
     rung: "studio",
     band: null,

@@ -1882,6 +1882,14 @@ class PlatformVoiceCatalogEntry(Base):
     )
     #: The signed consent document, sealed under the platform key, when one was uploaded.
     consent_document_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: How the voice sounds, as an operator tagged it (`voices.TONE_TAGS`, D-1053): the client
+    #: shelf's tone filter. The listing gives no tone, so the sync never writes it.
+    tone_tags: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
+    )
+    #: The gender an operator recorded (`voices.GENDER_TAGS`), which wins over the listing's
+    #: `gender`; the platform's own voices are listed with none. Never written by the sync.
+    gender_tag: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PipecatAgent(PKMixin, TimestampMixin, Base):
