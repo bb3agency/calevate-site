@@ -3,6 +3,22 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.5 — 29-Nov-2026
+
+- **Check-in calls do what the owner asked.** The first step says why we are calling (to check
+  whether they have started using it) before it asks. When the owner's task lists reasons
+  people do not use it, the "why not" step hears which one it is and answers that one, from the
+  owner's own words: forgot, unsure what it does, not got started, or looking for it in the app
+  store. The same reasons are offered as a lead choice.
+- No question is asked twice: a later step that re-asks whether it is installed is removed.
+- Android and iPhone get separate steps wherever a step depends on the phone.
+- A script never names a screen or button the owner did not give, and answers a question from
+  the owner's facts, in the call's language.
+- A script never offers a support team, help, a service or "free" anything the facts do not
+  state, never joins two facts into a new promise, and never asks people to call us unless a
+  fact gives the number.
+- Saved scripts are checked again against these rules.
+
 ## 0.6.4 — 29-Nov-2026
 
 - Shorter lines on the Alerts, phone alerts and background sound settings.
