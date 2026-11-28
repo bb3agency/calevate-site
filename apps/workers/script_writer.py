@@ -59,6 +59,7 @@ from calevate_shared.spoken_guard import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_checks, script_proposals
+from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE
 from apps.api.agents.owner_plan import OwnerPlan, numbered_items, opening_folded, owner_plan
 from apps.api.agents.owner_words import owner_tasks
@@ -1179,6 +1180,7 @@ def _unread_cleared(script: CallScript) -> CallScript:
 async def _whole(request: WriteRequest) -> WriteResult:
     context, base, started = request.context, request.base, request.started
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
+    plan = with_sensitive_steps(plan, context.brief.fit)
     script = _unspoken_cleared(context, skeleton(plan, base))
     script, opened = await _opening(context, script, base, started)
     spends += opened
@@ -1213,7 +1215,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
     script = _unread_cleared(laid(script, first.words))
     if frame is not None:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
-    script = _settled(context, script, base=None)
+    script = with_sensitive_rails(_settled(context, script, base=None), context.brief.fit)
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
     script = _policies(context, done.script, base)
     left = [*_warnings(done.left, script), *_off_step_warnings(context, script)]

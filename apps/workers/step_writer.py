@@ -45,7 +45,7 @@ from calevate_shared.call_script import (
 from calevate_shared.spoken_guard import english_problem, has_indic_letters, spoken_swapped
 from calevate_shared.spoken_style import style_for
 
-from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE
+from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
@@ -507,6 +507,7 @@ def frame_request(brief: ScriptBrief, plan: ScriptPlan, main_task: str, sources:
             if main_task.strip()
             else "",
             f"The owner's facts: {facts}" if facts else "",
+            fact_labels_rule(brief.facts),
             f"From the business's sources:\n{found}" if found else "",
             f"The steps:\n{steps}",
         )

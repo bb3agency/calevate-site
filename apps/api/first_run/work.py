@@ -23,6 +23,7 @@ again (`service.due_for`), so nothing here touches their account.
 from __future__ import annotations
 
 import json
+from datetime import time
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
@@ -441,10 +442,23 @@ def owner_statements(row: Any) -> list[tuple[str, str]]:
     word for word, then each rule they ticked or typed in answer, then their answer to the
     one thing every caller should know, under its question."""
     from apps.api.agents.owner_words import stated_facts, stated_rules
-    from apps.api.first_run.questions import ONE_THING
+    from apps.api.first_run.questions import ONE_THING, calling_window_fact, labelled_fact
 
     brief = row.brief or ""
-    pairs = [("", s) for s in (*stated_facts(brief), *stated_rules(brief))]
+    pairs = [("", labelled_fact(s)) for s in stated_facts(brief)]
+    pairs += [("", s) for s in stated_rules(brief)]
+    # When the agent calls is the campaign's window, and pinned under its own label so no
+    # writer reads it as the hours the business is open (W3.11).
+    window = calling_hours_of(row)
+    if window is not None:
+        pairs.append(
+            (
+                "",
+                calling_window_fact(
+                    time.fromisoformat(window["start"]), time.fromisoformat(window["end"])
+                ),
+            )
+        )
     for item in row.answers or []:
         if not isinstance(item, dict):
             continue

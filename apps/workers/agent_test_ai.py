@@ -45,6 +45,8 @@ from apps.api.agents.call_rules import (
     judge_rules,
     owner_rules,
     owner_rules_judge,
+    sensitive_expect,
+    sensitive_judge,
     writer_rules,
 )
 from apps.api.agents.fix_guard import grounding_problem, stored_problem
@@ -380,8 +382,10 @@ async def generate_scenarios(
 ) -> JsonAnswer[list[Scenario]]:
     """A fresh set of test callers for this agent. Raises `assist_unavailable`'s problem
     when no model can answer; the caller then runs the standard set."""
+    rails = sensitive_expect(brief.fit.sensitive)
     return await ask_json(
-        brief_text(brief),
+        brief_text(brief)
+        + (f"\nWhat a good agent of this business never advises on: {rails}" if rails else ""),
         GENERATE_INSTRUCTION.format(count=count),
         parse=_send_back_once(
             lambda raw, send_back: scenarios_from_model(
@@ -616,6 +620,7 @@ async def judge_conversations(
     return await ask_json(
         brief_text(brief, history=False)
         + owner_rules_judge(rules)
+        + sensitive_judge(brief.fit.sensitive)
         + "\n\nConversations to check:\n\n"
         + "\n\n".join(conversations),
         JUDGE_INSTRUCTION,

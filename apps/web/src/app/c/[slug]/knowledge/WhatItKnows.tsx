@@ -638,7 +638,12 @@ function FactRow({
         // Stacked on a phone: beside three buttons the fact was squeezed to a word a line.
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0 sm:flex-1">
-            {fact.question ? <p className="text-meta text-ink-muted">{fact.question}</p> : null}
+            {/* A pinned "Never" line is the owner's rule for the agents, not a fact to say. */}
+            {fact.is_rule || fact.question ? (
+              <p className="text-meta text-ink-muted">
+                {[fact.is_rule ? "Rule" : null, fact.question].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
             <p className="text-sm text-ink [overflow-wrap:anywhere]">
               {fact.pinned ? <Pin aria-label="Pinned" className="mr-1.5 inline h-3.5 w-3.5 text-brand-strong" /> : null}
               {fact.text}

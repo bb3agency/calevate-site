@@ -18,6 +18,7 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.script_builder import assert_agent_visible
+from apps.api.agents.script_lint import owner_rules
 from apps.api.agents.test_conversations import readiness
 from apps.api.agents.test_titles import short_title
 from apps.api.billing.ai_quota import require_ai_assist
@@ -62,6 +63,17 @@ class FactOut(Strict):
     #: `taught` · `quick_fact` · `call_gap`.
     origin: str
     created_at: datetime
+    #: A pinned "Never" line the owner set the agents (W3.17): read by the one reader of the
+    #: owner's rules (`script_lint.owner_rules`), shown as a rule rather than a fact. Display
+    #: only: it is stored and carried like every pinned fact.
+    is_rule: bool = False
+
+
+def _fact_out(fact: object) -> FactOut:
+    out = FactOut.model_validate(fact, from_attributes=True)
+    if not out.pinned:
+        return out
+    return out.model_copy(update={"is_rule": bool(owner_rules([out.question or "", out.text]))})
 
 
 class KnownItemOut(Strict):
@@ -105,7 +117,7 @@ async def what_it_knows(
 ) -> KnowsOut:
     found = await knows.what_it_knows(session)
     return KnowsOut(
-        facts=[FactOut.model_validate(f, from_attributes=True) for f in found.facts],
+        facts=[_fact_out(f) for f in found.facts],
         facts_state=found.facts_state,
         items=[KnownItemOut.model_validate(i, from_attributes=True) for i in found.items],
         pinned_not_yet_on=[
@@ -248,7 +260,7 @@ async def add_fact(
         fact_id = added[0]
     await _audit_fact(session, request, principal, fact_id, "kb_fact.add")
     found = next(f for f in await fact_store.list_facts(session) if f.id == fact_id)
-    return FactOut.model_validate(found, from_attributes=True)
+    return _fact_out(found)
 
 
 @router.patch(
@@ -278,7 +290,7 @@ async def edit_fact(
         auto_approve=_auto_approve(principal),
     )
     await _audit_fact(session, request, principal, fact_id, "kb_fact.edit")
-    return FactOut.model_validate(updated, from_attributes=True)
+    return _fact_out(updated)
 
 
 class PinnedOrderIn(Strict):

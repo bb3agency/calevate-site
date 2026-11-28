@@ -21,11 +21,13 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import time
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES
 from apps.api.agents.starters import TRADES, vertical_of
 from apps.api.tenancy.business_profile import Profile
 
@@ -360,10 +362,15 @@ _ASKS_SERVICE_AREA: Final = re.compile(
 
 
 def _asks_given(question: Question, given: Given, words: QuestionWords) -> bool:
-    """Whether `question` asks what the description already says, or asks the areas served
-    of a business nobody comes to and that neither books nor takes orders, which has none."""
+    """Whether `question` asks what the description already says, files the areas served as
+    the business's address, or asks the areas served of a business nobody comes to and that
+    neither books nor takes orders, which has none."""
     prompt = question.prompt
     if given.calling_hours and _ASKS_CALLING_HOURS.search(prompt):
+        return True
+    if question.maps_to == "location" and _ASKS_SERVICE_AREA.search(prompt):
+        # The areas served filed as the business's address (W3.11): the answer would land
+        # as where callers come to.
         return True
     if given.rules and _ASKS_RULES.search(prompt):
         return True
@@ -372,6 +379,69 @@ def _asks_given(question: Question, given: Given, words: QuestionWords) -> bool:
         and words.goes_ahead is False
         and bool(_ASKS_SERVICE_AREA.search(prompt))
     )
+
+
+# --------------------------------------------------------------------------- labels
+
+#: What tells a fact of the owner's apart (W3.11): where the business is, the areas it
+#: serves, and when it is open. Each reads English, the language the description is typed in
+#: on this screen. A sentence that matches two is given no label: a guess between "where it
+#: is" and "where it serves" is the mistake the labels exist to stop.
+_SAYS_BASED: Final = re.compile(
+    r"\b(?:based|located|situated|headquartered)\s+(?:in|at|near|out\s+of)\b|"
+    r"\b(?:our|the)\s+(?:address|office|shop|store|branch)\s+is\s+(?:in|at|on|near)\b",
+    re.IGNORECASE,
+)
+_SAYS_SERVES: Final = re.compile(
+    r"\bwe\s+(?:serve|cover)\b|\bserves?\s+(?:all|every|across|the\s+whole)\b|\bserving\b|"
+    r"\bservice\s+areas?\b|\bareas?\s+(?:we\s+)?(?:serve|cover)\b|"
+    r"\bdeliver(?:s|y|ies)?\s+(?:to|in|across|all\s+over)\b|"
+    r"\bavailable\s+(?:in|across|all\s+over)\b",
+    re.IGNORECASE,
+)
+_SAYS_OPEN: Final = re.compile(
+    r"\b(?:open|opens|timings?|working\s+hours|business\s+hours|office\s+hours)\b",
+    re.IGNORECASE,
+)
+_NAMES_TIME: Final = re.compile(
+    r"\d|\b(?:mon|tues|wednes|thurs|fri|satur|sun)(?:day)?s?\b|\b(?:daily|weekdays?|weekends?)\b",
+    re.IGNORECASE,
+)
+
+
+def fact_label(sentence: str) -> str | None:
+    """The label one of the owner's fact sentences carries (`call_rules.FACT_LABELS`), or None
+    when it says none of them, or more than one."""
+    found = [
+        label
+        for label, says in (
+            (BASED_IN, bool(_SAYS_BASED.search(sentence))),
+            (SERVES, bool(_SAYS_SERVES.search(sentence))),
+            (OPEN, bool(_SAYS_OPEN.search(sentence) and _NAMES_TIME.search(sentence))),
+        )
+        if says
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def labelled_fact(sentence: str) -> str:
+    """`sentence` led by its label ("Based in: We are based in Hyderabad."), word for word
+    after it; unchanged when it has none. The label leads the fact itself rather than
+    standing as its question, so every reader of the pinned facts (the in-call prompt, the
+    writers, What it knows) sees it in the same line."""
+    label = fact_label(sentence)
+    return f"{label}: {sentence}" if label else sentence
+
+
+def _clock(at: time) -> str:
+    hour = at.hour % 12 or 12
+    minutes = f":{at.minute:02d}" if at.minute else ""
+    return f"{hour}{minutes}{'am' if at.hour < 12 else 'pm'}"
+
+
+def calling_window_fact(start: time, end: time) -> str:
+    """The calling window as a labelled fact: "Calls between: 9am and 6pm"."""
+    return f"{CALLS_BETWEEN}: {_clock(start)} and {_clock(end)}"
 
 
 # --------------------------------------------------------------------------- the gate
@@ -504,10 +574,13 @@ __all__ = [
     "QuestionKind",
     "QuestionWords",
     "answered_topics",
+    "calling_window_fact",
     "closed_topics",
+    "fact_label",
     "fallback_questions",
     "fixed_question",
     "given_in",
+    "labelled_fact",
     "question_words",
     "stored_questions",
     "with_one_thing",

@@ -53,6 +53,7 @@ from calevate_shared.spoken_guard import (
 from apps.api.agents import script_checks
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.call_rules import (
+    fact_labels_rule,
     placed_opening_problems,
     said_line_problem,
 )
@@ -438,6 +439,8 @@ class ScriptBrief:
             lines.append(about)
         if self.facts:
             lines.append("The owner's facts:\n" + "\n".join(f"- {fact}" for fact in self.facts))
+            if labels := fact_labels_rule(self.facts):
+                lines.append(labels)
         for key, answer in self.answers:
             question = OWNER_QUESTIONS.get(key)
             if question and answer.strip():

@@ -49,6 +49,7 @@ from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import FLOW_PART, TOO_LONG_RULE, task_steps_note
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
 from apps.workers.script_context import HolderKind, ScriptContext, holder_context, measured
+from apps.workers.script_sim_gate import queue_try
 from apps.workers.script_writer import (
     WriteRefusedError,
     WriteRequest,
@@ -620,6 +621,15 @@ async def _write(holder: _Holder, kind: HolderKind, started: float) -> str:
         if stored:
             await _save_if_asked(session, holder, result.script)
             await _save_if_rewrite(session, holder, result.script, clean=not left_out)
+            # A draft left for the owner's review is tried on simulated callers first (W3.4);
+            # one saved at once (the first run's, a rewrite's) has nobody waiting to review it.
+            await queue_try(
+                session,
+                kind=kind,
+                tenant_id=tenant_id,
+                holder_id=holder.holder_id,
+                proposal_id=holder.proposal_id,
+            )
         await meter(session, tenant_id, result.spends)
     log.info(
         "holder_script_written",

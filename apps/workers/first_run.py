@@ -139,7 +139,11 @@ QUESTIONS_INSTRUCTION: Final = (
     "when it may call them, and what it must never say or promise; an agent that answers "
     "calls needs what its callers ask about. Ask about an address, a place or the areas "
     "served only when people come to the business or it goes to them: a business people "
-    "use from anywhere (an app, a website, a phone or online service) has none. Never ask "
+    "use from anywhere (an app, a website, a phone or online service) has none. Where the "
+    "business is and the areas it serves are two different questions, never one: where it "
+    "is, kind address, maps_to location, only when people come to it; the areas it serves, "
+    "kind text, maps_to facts, only when it goes to people or delivers. When the agent may "
+    "call and when the business is open are different too. Never ask "
     "what the description already says. "
     "For when the agent may call: kind single_choice, maps_to null, options time ranges "
     'within 9am to 9pm such as "9am to 6pm". For what it must never say or promise: kind '

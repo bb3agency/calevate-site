@@ -29534,6 +29534,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_rule": {
+            "default": false,
+            "title": "Is Rule",
+            "type": "boolean"
+          },
           "origin": {
             "title": "Origin",
             "type": "string"

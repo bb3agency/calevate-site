@@ -157,3 +157,24 @@ describe("what one job knows alone", () => {
     expect(within(places).getByRole("link", { name: "Open Campaigns" }).getAttribute("href")).toBe("/c/acme/campaigns");
   });
 });
+
+describe("the owner's rules among the pinned facts", () => {
+  it("labels a pinned Never line a rule and leaves a fact as it is (W3.17)", async () => {
+    const fact = { question: null, pinned: true, origin: "quick_fact", created_at: "2026-11-28T10:00:00Z" };
+    await renderKnowledge({
+      "/v1/kb/knows": {
+        facts: [
+          { ...fact, id: "f1", text: "Never promise a time for a call back.", is_rule: true },
+          { ...fact, id: "f2", text: "We open at 9am.", is_rule: false },
+        ],
+        facts_state: "live",
+        items: [],
+        pinned_not_yet_on: [],
+      },
+    });
+    const pinned = await screen.findByRole("list", { name: "Pinned facts" });
+    const rows = within(pinned).getAllByRole("listitem");
+    expect(within(rows[0]).getByText("Rule")).toBeTruthy();
+    expect(within(rows[1]).queryByText("Rule")).toBeNull();
+  });
+});
