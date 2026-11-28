@@ -15,6 +15,7 @@ import { ClientAnnouncements } from "./ClientAnnouncements";
 import { ClientShellFallback } from "./ClientShellFallback";
 import { ClientSidebar } from "./ClientSidebar";
 import { ClientTopHeader, CreditStrip } from "./ClientTopHeader";
+import { PhoneBar } from "./PhoneBar";
 import { TrialBanner } from "./TrialBanner";
 import { ViewAsBanner } from "./ViewAsBanner";
 import { WrongAccountRedirect } from "./WrongAccountRedirect";
@@ -119,6 +120,8 @@ export default function ClientRealmLayout({
                   <MaintenanceGate>{children}</MaintenanceGate>
                 </div>
               </main>
+              {/* Under 768px: Home, Leads, Calls, Pip and the menu (W12.5). */}
+              <PhoneBar slug={slug} onMore={() => setIsMobileOpen(true)} />
             </div>
           </ClientRealmProvider>
         </div>

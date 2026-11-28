@@ -5,7 +5,8 @@ Caller memory is the engine's (D-973). `agents.caller_memory_enabled` publishes 
 and forgets what earlier calls said. This module holds what decides whether the switch may
 be on and whether it counts: the SPDI refusal (D-507(b)), the owner's versioned statement
 (D-513, D-900, D-971), and `MEMORY_ON_SQL`, the one predicate every reader of the switch
-uses.
+uses. It also lists the callers those agents may remember (`remembered_callers`, W7.3),
+from our own calls, because the engine offers no per-contact list yet (ThinnestAI Q6).
 
 Our own store of notes is retired (D-973): nothing writes or reads `caller_memories` or
 `calls.caller_memory_state` any more. Rows written before then are still erased by DPDP
@@ -16,9 +17,17 @@ the follow-up migration drops both.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
+from uuid import UUID
 
 from calevate_shared import verticals
+from calevate_shared.extraction import OutcomeTag
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.crm.outcomes import normalise
 
 #: Verticals where a note about a caller is SENSITIVE PERSONAL DATA by construction, and
 #: where cross-call memory is therefore refused however the agent's switch is set (D-507(b)).
@@ -141,12 +150,116 @@ def statement_is_current(version: int | None) -> bool:
     return version is not None and version >= CALLER_MEMORY_ATTESTATION_VERSION
 
 
+# --- Remembered callers (W7.3) ---------------------------------------------------------
+
+#: The most callers one read returns (`scripts/check_list_bounds.py`).
+REMEMBERED_CALLERS_LIMIT: Final = 200
+
+#: WHO THE AGENTS MAY REMEMBER, FROM OUR OWN CALLS. The engine keeps the memory (D-973) and
+#: has no documented way to list or delete it per contact (ThinnestAI Q6, unanswered), so
+#: this lists the callers an agent whose memory is on now (`MEMORY_ON_SQL`) has spoken to,
+#: one row per caller and agent: what it may remember, not what it holds. Whether the
+#: switch was on for each earlier call is not recorded anywhere, so it is not asked.
+#: The number leaves as its last four digits only (the Find rule, `crm/find.py`).
+_REMEMBERED_CALLERS_SQL: Final = (
+    "WITH party AS ("
+    " SELECT c.id, c.agent_id, COALESCE(c.started_at, c.created_at) AS at,"
+    " CASE WHEN c.direction = 'inbound' THEN c.from_e164 ELSE c.to_e164 END AS phone"
+    " FROM calls c JOIN agents a ON a.id = c.agent_id"
+    " JOIN organizations o ON o.id = a.tenant_id"
+    f" WHERE {MEMORY_ON_SQL}"
+    "), grouped AS ("
+    " SELECT phone, agent_id, count(*) AS calls, max(at) AS last_at,"
+    " (array_agg(id ORDER BY at DESC, id DESC))[1] AS last_call_id"
+    " FROM party WHERE phone IS NOT NULL GROUP BY phone, agent_id"
+    ") "
+    "SELECT g.last_call_id, right(g.phone, 4) AS last4, g.calls, g.last_at, a.name,"
+    " lc.outcome_tag, l.name AS lead_name "
+    "FROM grouped g JOIN agents a ON a.id = g.agent_id"
+    " JOIN calls lc ON lc.id = g.last_call_id"
+    " LEFT JOIN leads l ON l.id = lc.lead_id "
+    "ORDER BY g.last_at DESC, g.last_call_id DESC LIMIT :limit"
+)
+
+#: Is any agent of this account remembering callers now?
+_ANY_MEMORY_ON_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM agents a JOIN organizations o ON o.id = a.tenant_id"
+    f" WHERE a.status <> 'archived' AND {MEMORY_ON_SQL})"
+)
+
+#: The other party of one of this account's calls: the number an erasure is filed for.
+_CALL_PARTY_SQL: Final = (
+    "SELECT CASE WHEN direction = 'inbound' THEN from_e164 ELSE to_e164 END FROM calls "
+    "WHERE id = :cid"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class RememberedCaller:
+    """One caller one agent may remember. No number: `last4` only."""
+
+    #: The caller's latest call with this agent: the handle "Forget this caller" is sent by,
+    #: so no number travels in a URL or a request body (hard rule 6).
+    call_id: UUID
+    last4: str
+    lead_name: str | None
+    agent_name: str
+    calls: int
+    last_call_at: datetime
+    last_outcome: OutcomeTag | None
+
+
+@dataclass(frozen=True, slots=True)
+class RememberedCallers:
+    memory_on: bool
+    callers: tuple[RememberedCaller, ...]
+    #: More callers than `REMEMBERED_CALLERS_LIMIT`: the newest are listed.
+    more: bool
+
+
+async def remembered_callers(
+    session: AsyncSession, *, limit: int = REMEMBERED_CALLERS_LIMIT
+) -> RememberedCallers:
+    """The callers this account's agents may remember, newest first. Tenant-scoped by the
+    session (RLS); one row per caller and agent."""
+    rows = (await session.execute(text(_REMEMBERED_CALLERS_SQL), {"limit": limit + 1})).all()
+    memory_on = bool((await session.execute(text(_ANY_MEMORY_ON_SQL))).scalar())
+    return RememberedCallers(
+        memory_on=memory_on,
+        callers=tuple(
+            RememberedCaller(
+                call_id=row[0],
+                last4=str(row[1]),
+                lead_name=row[6],
+                agent_name=str(row[4]),
+                calls=int(row[2]),
+                last_call_at=row[3],
+                last_outcome=normalise(row[5]),
+            )
+            for row in rows[:limit]
+        ),
+        more=len(rows) > limit,
+    )
+
+
+async def caller_of_call(session: AsyncSession, *, call_id: UUID) -> str | None:
+    """The other party's number on one of this account's calls, or None when there is no
+    such call or its number is gone (erased already). Never returned to a client."""
+    value = (await session.execute(text(_CALL_PARTY_SQL), {"cid": call_id})).scalar()
+    return str(value) if value else None
+
+
 __all__ = [
     "CALLER_MEMORY_ATTESTATION",
     "CALLER_MEMORY_ATTESTATIONS",
     "CALLER_MEMORY_ATTESTATION_VERSION",
     "MEMORY_ON_SQL",
+    "REMEMBERED_CALLERS_LIMIT",
     "SPDI_REFUSED_VERTICALS",
+    "RememberedCaller",
+    "RememberedCallers",
+    "caller_of_call",
+    "remembered_callers",
     "spdi_refuses_memory",
     "statement_is_current",
 ]

@@ -85,6 +85,7 @@ from apps.api.billing.wallet import (
     MIN_BURN_HISTORY_DAYS,
     Drawdown,
     Runway,
+    live_rate,
     read_attempts,
     read_wallet,
     tier_minutes,
@@ -110,6 +111,8 @@ router = APIRouter(prefix="/v1/billing/wallet", tags=["billing"])
 #: than `Depends()` in a default: this file is not `routes.py`, so it is outside the B008
 #: per-file ignore.
 WalletRead = Annotated[Principal, Depends(requires("wallet:read", realm="client"))]
+#: The money a call costs while it runs is a billing figure, which staff do not see.
+BillingRead = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
 
 #: The ceiling on the ledger page. Bounded because every list in this repository is
 #: (`scripts/check_list_bounds.py`), and set to the same depth the operator's wallet shows
@@ -532,6 +535,37 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
             if summary.trial is not None
             else None
         ),
+    )
+
+
+class LiveRateOut(Strict):
+    """What the calls running now cost a minute (W9.3)."""
+
+    #: Billed calls in progress now, at most 20 counted.
+    calls: int
+    #: Rupees a minute for those calls together, at the rate frozen on the credit the next
+    #: minute comes from. Null when it cannot be said (no credit left to price from, a trial
+    #: on us, or no call running).
+    inr_per_min: Decimal | None
+
+
+@router.get(
+    "/live-rate",
+    response_model=LiveRateOut,
+    openapi_extra=permission_meta("billing:read"),
+    summary="What the calls in progress now cost a minute",
+    description=(
+        "The calls in progress now, each priced at its voice's rate on the credit the next "
+        "minute is drawn from. A test call on a free trial is not counted."
+    ),
+)
+async def read_live_rate(principal: BillingRead) -> LiveRateOut:
+    assert principal.tenant_id is not None
+    async with tenant_session(principal.tenant_id) as session:
+        rate = await live_rate(session, tenant_id=principal.tenant_id)
+    return LiveRateOut(
+        calls=rate.calls,
+        inr_per_min=to_paise(rate.inr_per_min) if rate.inr_per_min is not None else None,
     )
 
 

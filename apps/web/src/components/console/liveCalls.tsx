@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 
-import { useCalls } from "@/lib/api/hooks";
+import { useCalls, useWriteAccess } from "@/lib/api/hooks";
+import { liveRatePhrase, useLiveRate } from "@/lib/api/liveRate";
 import { useClientRealm } from "@/lib/api/session";
 import { BAR_STATUS } from "@/components/console/statusPill";
 
@@ -14,7 +15,7 @@ export const LIVE_STATUS = "in_progress";
  * page comes back full, because `/v1/calls` returns a list without a total and a full
  * page means "at least this many", not "exactly this many".
  */
-const LIVE_PAGE = 20;
+export const LIVE_PAGE = 20;
 
 /**
  * The "this is happening now" mark. A solid dot with a soft ping around it; under reduced
@@ -42,6 +43,11 @@ export function LiveDot({ className = "" }: { className?: string }) {
 export function LiveCallsPill({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
+  // What they cost a minute (W9.3), from the server, for a reader with billing access and
+  // only while a call runs.
+  const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  const rate = useLiveRate(session, billing && (live.data?.length ?? 0) > 0);
+  const money = billing ? liveRatePhrase(rate.data) : null;
   if (live.isPending) return null;
   // A failed read is not "no calls live": it says in words that it could not check.
   if (live.isError) {
@@ -77,7 +83,7 @@ export function LiveCallsPill({ slug }: { slug: string }) {
   return (
     <Link
       href={href(target)}
-      aria-label={`${label} ${noun} in progress now`}
+      aria-label={`${label} ${noun} in progress now${money ? `, ${money}` : ""}`}
       className={`${BAR_STATUS} text-ink max-sm:min-w-11 max-sm:justify-center max-sm:px-1.5`}
     >
       <LiveDot />
@@ -87,6 +93,7 @@ export function LiveCallsPill({ slug }: { slug: string }) {
         <span className="text-ink-muted max-sm:sr-only">Live: </span>
         <span className="tabular-nums">{label}</span>
         <span className="max-sm:sr-only"> {noun}</span>
+        {money ? <span className="text-ink-muted max-md:hidden"> · {money}</span> : null}
       </span>
     </Link>
   );

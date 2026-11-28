@@ -107,6 +107,8 @@ import AgentsPage from "@/app/c/[slug]/agents/page";
 import AiAssistPage from "@/app/c/[slug]/ai-assist/page";
 import AttentionPage from "@/app/c/[slug]/attention/page";
 import ImprovePage from "@/app/c/[slug]/improve/page";
+import HelpIndexPage from "@/app/c/[slug]/help/page";
+import HelpTopicPage from "@/app/c/[slug]/help/[topic]/page";
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
 import CallsPage from "@/app/c/[slug]/calls/page";
 import CampaignPage from "@/app/c/[slug]/campaigns/[campaignId]/page";
@@ -2324,6 +2326,8 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/attention": { total: 1, counts: { lead_blocked: 1 }, items: [] },
       // One call in progress, so the sweep covers the header's live-calls pill.
       [LIVE_CALLS_PATH]: [{ ...CALL, id: "live-1", status: "in_progress" }],
+      // What it costs a minute, so the pill's money words are swept (W9.3).
+      "/v1/billing/wallet/live-rate": { calls: 1, inr_per_min: "6.00" },
       // On the last day of a trial, so the sweep covers the trial strip in its fullest
       // state: the warning tone and the Add credit link.
       "/v1/billing/wallet": prepaidWallet({ trial: activeTrialBlock({ days_remaining: 1 }) }),
@@ -3162,6 +3166,22 @@ const CLIENT_SCREENS: Screen[] = [
     },
   },
   {
+    // Help with a support contact set, so the tour button and both ways to a person are swept.
+    file: "c/[slug]/help/page.tsx",
+    realm: "client",
+    element: () => <HelpIndexPage params={slug} />,
+    routes: {
+      "/v1/me": ME,
+      "/v1/help/contact": { available: true, phone: "+919000012345", hours: "Mon-Sat, 10am-6pm IST" },
+    },
+  },
+  {
+    file: "c/[slug]/help/[topic]/page.tsx",
+    realm: "client",
+    element: () => <HelpTopicPage params={Promise.resolve({ slug: "acme", topic: "credits" })} />,
+    routes: { "/v1/me": ME },
+  },
+  {
     // Every section drawn: a number that dropped, the best campaign and what works, a shared
     // mistake, a caller's question, spend, counts and Pip's fixes, with the week's paragraph.
     file: "c/[slug]/improve/page.tsx",
@@ -3612,6 +3632,24 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <DataRightsPage />,
     routes: {
       "/v1/me": ME,
+      // One remembered caller, so its row and Forget button are swept (W7.3).
+      "/v1/compliance/remembered-callers": {
+        memory_on: true,
+        callers: [
+          {
+            call_id: "0192f0aa-5555-7000-8000-0000000000c1",
+            last4: "4321",
+            lead_name: "Ravi",
+            agent_name: "Anjali",
+            calls: 3,
+            last_call_at: "2026-11-27T06:00:00Z",
+            last_outcome: "answered",
+          },
+        ],
+        more: false,
+        limit: 200,
+        engine_memory_clearable: false,
+      },
       // One open request per kind of row action, so the desk's buttons are swept.
       "/v1/compliance/rights-requests?limit=100": {
         items: [

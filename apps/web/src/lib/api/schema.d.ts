@@ -7117,6 +7117,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/wallet/live-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the calls in progress now cost a minute
+         * @description The calls in progress now, each priced at its voice's rate on the credit the next minute is drawn from. A test call on a free trial is not counted.
+         */
+        get: operations["read_live_rate_v1_billing_wallet_live_rate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/wallet/lots": {
         parameters: {
             query?: never;
@@ -9638,6 +9658,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/compliance/remembered-callers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The callers this account's agents may remember, newest first
+         * @description One row per caller and agent, for agents whose caller memory is on, from this account's own calls. Numbers are shown as their last four digits.
+         */
+        get: operations["list_remembered_callers_v1_compliance_remembered_callers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compliance/remembered-callers/{call_id}/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget one caller: file a DPDP erasure for the person on this call
+         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false because clearing the platform's memory of past conversations is not available yet.
+         */
+        post: operations["forget_caller_v1_compliance_remembered_callers__call_id__forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/compliance/rights-requests": {
         parameters: {
             query?: never;
@@ -11500,6 +11560,26 @@ export interface paths {
         put?: never;
         /** Dismiss a suggested change */
         post: operations["dismiss_proposal_v1_healer_proposals__proposal_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/help/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Calevate support number and the hours it is answered
+         * @description Both are console settings; `available` is false until both are set.
+         */
+        get: operations["support_contact_v1_help_contact_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28279,6 +28359,23 @@ export interface components {
             /** Hot Leads */
             hot_leads: number;
         };
+        /** ForgetCallerOut */
+        ForgetCallerOut: {
+            /** Already Open */
+            already_open: boolean;
+            /**
+             * Engine Memory Cleared
+             * @constant
+             */
+            engine_memory_cleared: false;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Status */
+            status: string;
+        };
         /** ForwardingOut */
         ForwardingOut: {
             /** Calevate Numbers */
@@ -31952,6 +32049,16 @@ export interface components {
         LiveApplyRunsOut: {
             /** Runs */
             runs: components["schemas"]["LiveApplyRunOut"][];
+        };
+        /**
+         * LiveRateOut
+         * @description What the calls running now cost a minute (W9.3).
+         */
+        LiveRateOut: {
+            /** Calls */
+            calls: number;
+            /** Inr Per Min */
+            inr_per_min: string | null;
         };
         /** LiveVersionOut */
         LiveVersionOut: {
@@ -37187,6 +37294,42 @@ export interface components {
             /** Released */
             released: boolean;
         };
+        /** RememberedCallerOut */
+        RememberedCallerOut: {
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Calls */
+            calls: number;
+            /** Last4 */
+            last4: string;
+            /**
+             * Last Call At
+             * Format: date-time
+             */
+            last_call_at: string;
+            /** Last Outcome */
+            last_outcome: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            /** Lead Name */
+            lead_name: string | null;
+        };
+        /** RememberedCallersOut */
+        RememberedCallersOut: {
+            /** Callers */
+            callers: components["schemas"]["RememberedCallerOut"][];
+            /** Engine Memory Clearable */
+            engine_memory_clearable: boolean;
+            /** Limit */
+            limit: number;
+            /** Memory On */
+            memory_on: boolean;
+            /** More */
+            more: boolean;
+        };
         /** RemoveContactsIn */
         RemoveContactsIn: {
             /** Contact Ids */
@@ -40216,6 +40359,18 @@ export interface components {
              * Format: date
              */
             to_date: string;
+        };
+        /**
+         * SupportContactOut
+         * @description Who answers a client who asks for a person (W12.3), from the console.
+         */
+        SupportContactOut: {
+            /** Available */
+            available: boolean;
+            /** Hours */
+            hours: string | null;
+            /** Phone */
+            phone: string | null;
         };
         /** SwitchIn */
         SwitchIn: {
@@ -57721,6 +57876,35 @@ export interface operations {
             };
         };
     };
+    read_live_rate_v1_billing_wallet_live_rate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRateOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     read_wallet_lots_v1_billing_wallet_lots_get: {
         parameters: {
             query?: {
@@ -62550,6 +62734,66 @@ export interface operations {
             };
         };
     };
+    list_remembered_callers_v1_compliance_remembered_callers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RememberedCallersOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    forget_caller_v1_compliance_remembered_callers__call_id__forget_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgetCallerOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_rights_requests_v1_compliance_rights_requests_get: {
         parameters: {
             query?: {
@@ -65954,6 +66198,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    support_contact_v1_help_contact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportContactOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

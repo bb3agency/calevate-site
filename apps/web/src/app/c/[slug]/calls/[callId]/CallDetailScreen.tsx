@@ -36,6 +36,7 @@ import { sourcePath } from "../callSource";
 import { CallHeader } from "./CallHeader";
 import { CallMistakesCard } from "./CallMistakesCard";
 import { CallStepsCard, STEPS_TITLE } from "./CallStepsCard";
+import { CallTalkShare, TALK_TITLE } from "./CallTalkShare";
 import { CallQualityCard, QUALITY_TITLE } from "./CallQualityCard";
 import { CallVerdict } from "./CallVerdict";
 import { CapturedDetails } from "./CapturedDetails";
@@ -446,6 +447,14 @@ export function CallDetailScreen({
           </CardBoundary>
           <CardBoundary name="Team notes">
             <CallNotesCard session={session} callId={callId} leadId={detail.lead_id} />
+          </CardBoundary>
+          <CardBoundary name={TALK_TITLE}>
+            <CallTalkShare
+              turns={detail.transcript ?? []}
+              agentName={detail.agent_name ?? null}
+              callPath={`/c/${slug}/calls/${callId}`}
+              viewing={Boolean(session.impersonateOrg)}
+            />
           </CardBoundary>
         </div>
 

@@ -380,6 +380,29 @@ async def test_campaigns_and_kyc_writes_are_refused_until_paid() -> None:
         assert await _kyc_writer(principal, session) is principal
 
 
+async def test_a_trial_owner_may_verify_once_a_verification_provider_is_live(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """W1.6: with self-serve verification live, the review starts during the trial and
+    carries over; a number and the business details still wait for the first payment."""
+    from apps.api.compliance import trial_access
+    from apps.api.compliance.kyc_providers.registry import ProviderCapability
+
+    tenant_id, _ = await _trial_tenant()
+    principal = Principal(user_id=uuid.uuid4(), tenant_id=tenant_id, role="owner", realm="client")
+    monkeypatch.setattr(
+        trial_access,
+        "available_provider",
+        lambda: ProviderCapability(object(), None),  # type: ignore[arg-type]
+    )
+    async with tenant_session(tenant_id) as session:
+        assert await _kyc_writer(principal, session) is principal
+        assert await trial_blocker(session, tenant_id=tenant_id, locked="kyc") is None
+        assert await restricting_trial(session, tenant_id=tenant_id) is not None
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert readiness.blocker == "trial_numbers_unavailable"
+
+
 async def test_an_answer_only_agent_cannot_be_published_on_a_trial() -> None:
     tenant_id, agent_id = await _trial_tenant(direction="inbound")
     async with tenant_session(tenant_id) as session:

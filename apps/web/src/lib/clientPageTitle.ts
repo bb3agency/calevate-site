@@ -13,6 +13,8 @@ import { currentNavItem } from "./nav";
 /** Screens reached from a flow rather than the sidebar, by the path segment after the slug. */
 const UNLISTED: Readonly<Record<string, string>> = {
   "go-live": "Go live",
+  // The Help menu's pages (W12.3): reached from the header, not the sidebar.
+  help: "How Calevate works",
 };
 
 /** `nouns` names the leads screens in the account's words (`useLeadNouns`); omitted: "Leads". */

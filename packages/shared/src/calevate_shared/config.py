@@ -707,6 +707,13 @@ class Settings(BaseSettings):
     #: (`callingAgent`), and its own line is a never-answering agent that tells a caller who
     #: rings back what the number is (D-742). Unset, trial calling says it is not available yet.
     trial_caller_number: str | None = Field(default=None, max_length=13, pattern=r"^\+91\d{10}$")
+    #: WHO ANSWERS A CLIENT WHO ASKS FOR A PERSON (W12.3): the Calevate support number,
+    #: offered from the console's Help menu as a WhatsApp chat or a call, and the hours it is
+    #: answered, in the words the client reads ("Mon-Sat, 10am-6pm IST"). The founder has not
+    #: named a support owner, so both are unset and Help offers no way to reach a person
+    #: until both are set.
+    support_contact_phone: str | None = Field(default=None, max_length=13, pattern=r"^\+91\d{10}$")
+    support_contact_hours: str | None = Field(default=None, max_length=80)
     #: How many test calls one trial account may place per IST day (D-697).
     trial_daily_call_cap: int = Field(default=10, ge=1, le=100)
     #: How many calls one account may place to one person in a rolling 24 hours, counted

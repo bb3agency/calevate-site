@@ -1,0 +1,89 @@
+"""Money while calls run (W9.3): the live calls priced from the server's own rates, each at
+its rung on the lot the next minute is drawn from; nothing quoted on a trial or without a
+lot, and a trial test call not counted."""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+import pytest
+from apps.api.billing import wallet
+from apps.api.billing.trials import start_trial
+from apps.api.core.settings import get_settings
+from apps.api.db.session import tenant_session
+from sqlalchemy import text
+from tests.credit_lots_helpers import add_lot, make_tenant
+
+RATES = (Decimal("4.50"), Decimal("6.00"))
+
+
+@pytest.fixture(autouse=True)
+def _on_thinnest(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = get_settings().model_copy(update={"engine": "thinnest"})
+    monkeypatch.setattr(wallet, "get_settings", lambda: settings)
+
+
+async def _live_call(tenant_id: uuid.UUID, *, rate_key: str, trial: bool = False) -> None:
+    ref = f"ag_{uuid.uuid4().hex[:12]}"
+    async with tenant_session(tenant_id) as session:
+        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, engine_rate_key, created_at, updated_at) VALUES ('thinnest', :ref, :t, "
+                ":a, false, :k, now(), now())"
+            ),
+            {"ref": ref, "t": tenant_id, "a": agent_id, "k": rate_key},
+        )
+        call_id = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, engine_agent_ref, "
+                "direction, status, to_e164, trial_call, created_at, updated_at) VALUES (:id, :t, "
+                ":a, :e, :ref, 'outbound', 'in_progress', '+919000000001', :trial, "
+                # A trial call dated outside the shared line's horizon
+                # (`trial_lines_in_use`), so it holds no other suite's trial line.
+                "CASE WHEN :trial THEN now() - interval '1 day' ELSE now() END, now())"
+            ),
+            {
+                "id": call_id,
+                "t": tenant_id,
+                "a": agent_id,
+                "e": f"exec_{call_id.hex[:10]}",
+                "ref": ref,
+                "trial": trial,
+            },
+        )
+
+
+async def _rate(tenant_id: uuid.UUID) -> wallet.LiveRate:
+    async with tenant_session(tenant_id) as session:
+        return await wallet.live_rate(session, tenant_id=tenant_id)
+
+
+async def test_each_live_call_is_priced_at_its_own_rung() -> None:
+    tenant_id = await make_tenant("live")
+    await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
+    await _live_call(tenant_id, rate_key=get_settings().thinnest_clear_voice_band)
+    await _live_call(tenant_id, rate_key="byok_voice")
+    await _live_call(tenant_id, rate_key="byok_voice", trial=True)
+    rate = await _rate(tenant_id)
+    assert rate.calls == 2
+    assert rate.inr_per_min == Decimal("10.50")
+
+
+async def test_nothing_is_quoted_without_credit_or_with_nothing_live() -> None:
+    tenant_id = await make_tenant("live")
+    assert await _rate(tenant_id) == wallet.LiveRate(calls=0, inr_per_min=None)
+    await _live_call(tenant_id, rate_key="byok_voice")
+    assert await _rate(tenant_id) == wallet.LiveRate(calls=1, inr_per_min=None)
+
+
+async def test_a_trial_on_us_quotes_no_rate() -> None:
+    tenant_id = await make_tenant("live")
+    await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
+    async with tenant_session(tenant_id) as session:
+        await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None)
+    await _live_call(tenant_id, rate_key="byok_voice")
+    assert (await _rate(tenant_id)).inr_per_min is None

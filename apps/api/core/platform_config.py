@@ -733,6 +733,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "thinnest_action_source_ips": AppliesRule(LIVE),
     # Compared on every workspace header and every own-workspace check (D-693).
     "thinnest_developer_workspace_id": AppliesRule(LIVE),
+    # Read on every open of the client console's Help menu (W12.3).
+    "support_contact_phone": AppliesRule(LIVE),
+    "support_contact_hours": AppliesRule(LIVE),
     # The free-trial test-call settings (D-697), read on every trial call.
     "trial_caller_number": AppliesRule(LIVE),
     "trial_daily_call_cap": AppliesRule(LIVE),
