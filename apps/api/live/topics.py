@@ -318,6 +318,9 @@ QUIET_TABLES: Final[dict[str, str]] = {
     "notification_deliveries": (
         "the alert gate's own record; the bell reads its posted items on its one-minute poll"
     ),
+    "push_subscriptions": (
+        "one person's own phone-alert devices; the alerts screen refetches on its own writes"
+    ),
     "platform_announcements": (
         "operator-written banners, read on the web's five-minute announcements poll"
     ),

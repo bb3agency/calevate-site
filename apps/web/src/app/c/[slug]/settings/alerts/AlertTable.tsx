@@ -23,12 +23,13 @@ import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
  * ALERTS YOU CAN SHAPE (D-1048): one table, rows = what happened, columns = where it arrives.
  * The server says which cells exist, which are always on and who may change the account ones
  * (email, WhatsApp, quiet hours, the daily limit: the owner's); this screen draws them and
- * sends back the cells left off. Bell and computer are each person's own.
+ * sends back the cells left off. Bell, computer and phone are each person's own.
  */
 
 const CHANNELS = [
   { key: "bell", label: "Bell" },
   { key: "computer", label: "Computer" },
+  { key: "phone", label: "Phone" },
   { key: "email", label: "Email" },
   { key: "whatsapp", label: "WhatsApp" },
 ] as const;
@@ -45,8 +46,8 @@ export function AlertTable() {
       description="Choose where each alert reaches you."
       info={
         <p>
-          Some alerts are always on, because missing them stops your calls. Bell and Computer are
-          yours alone; the owner sets email and WhatsApp for the account.
+          Some alerts are always on, because missing them stops your calls. Bell, Computer and
+          Phone are yours alone; the owner sets email and WhatsApp for the account.
         </p>
       }
     >
@@ -99,7 +100,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       }}
     >
       <div role="table" aria-label="Where each alert reaches you" className="border-y border-line">
-        <div role="row" className="hidden grid-cols-[1fr_repeat(4,5rem)] gap-2 py-2 sm:grid">
+        <div role="row" className="hidden grid-cols-[1fr_repeat(5,4.5rem)] gap-2 py-2 sm:grid">
           <span role="columnheader" className="text-meta text-ink-muted">
             What happened
           </span>
@@ -113,9 +114,9 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
           <div
             key={row.key}
             role="row"
-            className="grid grid-cols-4 items-center gap-2 border-t border-line py-3 sm:grid-cols-[1fr_repeat(4,5rem)]"
+            className="grid grid-cols-3 items-center gap-2 border-t border-line py-3 sm:grid-cols-[1fr_repeat(5,4.5rem)]"
           >
-            <span role="rowheader" className="col-span-4 flex items-center gap-1 text-body text-ink sm:col-span-1">
+            <span role="rowheader" className="col-span-3 flex items-center gap-1 text-body text-ink sm:col-span-1">
               {label(row)}
               {row.always && row.why ? (
                 <InfoTip label={`${label(row)}, always on`}>
@@ -142,7 +143,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       <div className="space-y-3">
         <ToggleSwitch
           label="Quiet hours"
-          hint="Email and WhatsApp wait, then come as one message."
+          hint="Email, WhatsApp and phone alerts wait, then come as one message."
           checked={quiet}
           disabled={!account}
           onChange={setQuiet}

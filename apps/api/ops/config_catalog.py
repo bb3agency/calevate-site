@@ -1327,6 +1327,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Hot-lead template name",
         "The approved template's name as registered with the provider.",
     ),
+    "vapid_subject": _m(
+        "notifications",
+        "alerts",
+        "Phone alerts contact",
+        "A mailto: or https: contact sent with each phone alert. Phone alerts are off until set.",
+        details="Phone alerts also need the vapid_private_key credential.",
+    ),
     "whatsapp_template_locale": _m(
         "notifications",
         "whatsapp",

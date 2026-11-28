@@ -260,6 +260,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.kb.routes import router as kb_router
     from apps.api.legal.routes import router as legal_readiness_router
     from apps.api.live.routes import router as live_router
+    from apps.api.notifications.push_routes import router as push_router
     from apps.api.notifications.routes import router as notifications_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
@@ -456,6 +457,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(announcements_router)
     application.include_router(announcements_admin_router)
     application.include_router(notifications_router)
+    # Phone alerts (D-1054): this person's devices under the bell's own prefix.
+    application.include_router(push_router)
     application.include_router(billing_tiers_router)
     # The call-backs an agent promised on a call (D-514). Its own literal `/v1/callbacks`
     # prefix, which collides with nothing above, so mount order is not load-bearing here.

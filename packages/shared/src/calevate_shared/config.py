@@ -1492,6 +1492,18 @@ class Settings(BaseSettings):
     # written, and `meta_cloud_api` selects it. What stayed true is the refusal for every
     # OTHER name — naming a BSP we have not written still fails loudly rather than looking
     # configured.
+    # PHONE ALERTS BY WEB PUSH (D-1054). The application server's VAPID signing key (RFC 8292):
+    # the P-256 private scalar, base64url without padding (43 characters), as
+    # `scripts/generate_vapid_key.py` prints it. The public half is derived from it and served
+    # to browsers, so there is no second value to keep in step. Unset means phone alerts are
+    # off and the Alerts screen says so. Rotating it invalidates every phone's subscription;
+    # each one subscribes again the next time its owner opens the console.
+    vapid_private_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{43}$")
+    # The VAPID `sub` claim: a contact the push services can reach us at. Apple's push service
+    # refuses a token without a valid one, so push stays off until it is set.
+    vapid_subject: str | None = Field(
+        default=None, max_length=320, pattern=r"^(mailto:[^\s@]+@[^\s@]+|https://\S+)$"
+    )
     whatsapp_enabled: bool = False
     whatsapp_provider: str | None = Field(default=None, max_length=64)
     # The approved template's name and language, as registered with the provider. Here

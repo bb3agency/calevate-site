@@ -590,6 +590,9 @@ TENANT_TABLES = [
     # the bell items a job posts. Our own sentences and ids only, never a caller's details.
     "notification_preferences",
     "notification_deliveries",
+    # D-1054 (migration f3a8c6e2d417): each person's phones and browsers for phone alerts, the
+    # Web Push endpoint and keys. No caller's data; deleted when the person leaves the account.
+    "push_subscriptions",
     # Pip's notes (D-936, migration e5b9d3f7a248): what the hourly detectors noticed in an
     # account, one row per episode, ids and counts only. NOT append-only: a note is seen,
     # dismissed, acted on and resolved. DELETEd by tenant erasure; notes older than

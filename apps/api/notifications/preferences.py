@@ -7,7 +7,8 @@ never offers a switch that controls nothing. Kinds marked `always` (money, numbe
 that stopped answering, failed calls) cannot be switched off from the screen or the API: each
 is a thing the owner must hear about to keep the account working.
 
-WHOSE ROW DECIDES. Every person has their own row and their own bell and computer columns. The
+WHOSE ROW DECIDES. Every person has their own row and their own bell, computer and phone
+columns. The
 account email and the owner's WhatsApp are one inbox and one phone, so one row decides them:
 the first owner's (`governing_user`). Anyone else sees those cells and the quiet hours and cap
 as read-only.
@@ -25,8 +26,9 @@ retried job gets the same answer:
 * `released`: it already went out in a digest; do not send it again.
 
 `always` kinds pass straight through: quiet hours and the cap never delay them. Quiet hours
-apply to email and WhatsApp only; the bell is a list the owner opens, and a desktop pop-up is
-for someone already at the screen.
+apply to email, WhatsApp and phone alerts (D-1054); the bell is a list the owner opens, and a
+desktop pop-up is for someone already at the screen. The cap counts email and phone alerts
+separately, each against the same daily number.
 
 The count-then-insert is serialised per (account, channel) by a transaction-scoped advisory
 lock, so two alerts finishing together cannot both be the twelfth.
@@ -48,12 +50,17 @@ from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 
-Channel = Literal["bell", "computer", "email", "whatsapp"]
-CHANNELS: Final[tuple[Channel, ...]] = ("bell", "computer", "email", "whatsapp")
+Channel = Literal["bell", "computer", "phone", "email", "whatsapp"]
+CHANNELS: Final[tuple[Channel, ...]] = ("bell", "computer", "phone", "email", "whatsapp")
 #: The channels the account's one inbox and one phone carry: decided by the governing row.
 ACCOUNT_CHANNELS: Final[frozenset[Channel]] = frozenset({"email", "whatsapp"})
 #: The channels quiet hours hold.
-HELD_CHANNELS: Final[frozenset[str]] = frozenset({"email", "whatsapp"})
+HELD_CHANNELS: Final[frozenset[str]] = frozenset({"phone", "email", "whatsapp"})
+#: The channels the daily cap counts, each against its own count.
+CAPPED_CHANNELS: Final[frozenset[str]] = frozenset({"phone", "email"})
+#: What the gate decides for. `phone` is each person's own cell, read when the message is
+#: sent to each device; the gate holds and caps it for the account like email.
+GatedChannel = Literal["phone", "email", "whatsapp"]
 
 DEFAULT_QUIET_START: Final = 21
 DEFAULT_QUIET_END: Final = 8
@@ -73,11 +80,14 @@ class AlertKind:
 
 #: Every row of the table, in the order the screen shows them. `channels` lists only where the
 #: kind is really delivered: hot-lead email and WhatsApp (`workers/notifications`), the bell
-#: feed (`notifications/service`), desktop pop-ups (`web lib/desktopAlerts.ts`), the low-credit
+#: feed (`notifications/service`), desktop pop-ups (`web lib/desktopAlerts.ts`), phone alerts
+#: (`workers/push_alerts`, D-1054), the low-credit
 #: email (`workers/wallet_alerts`), number and KYC emails (`workers/number_holds`,
 #: `workers/kyc_notices`), and the campaign-finished email (`workers/notifications`).
 KINDS: Final[tuple[AlertKind, ...]] = (
-    AlertKind("hot_lead", "A call flagged for you", ("bell", "computer", "email", "whatsapp")),
+    AlertKind(
+        "hot_lead", "A call flagged for you", ("bell", "computer", "phone", "email", "whatsapp")
+    ),
     AlertKind("callback_asked", "Someone asked for a call back", ("bell",)),
     AlertKind("message_left", "Someone left you a message", ("bell",)),
     AlertKind("campaign_finished", "A campaign finished", ("bell", "email")),
@@ -87,21 +97,21 @@ KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind(
         "credit_low",
         "Low credit",
-        ("bell", "computer", "email"),
+        ("bell", "computer", "phone", "email"),
         always=True,
         why="When credit runs out your agents stop calling and answering.",
     ),
     AlertKind(
         "inbound_stopped",
         "A line stopped answering",
-        ("bell", "computer"),
+        ("bell", "computer", "phone"),
         always=True,
         why="Callers are not being answered until this is fixed.",
     ),
     AlertKind(
         "call_failed",
         "A call failed",
-        ("bell", "computer"),
+        ("bell", "computer", "phone"),
         always=True,
         why="A failed call can mean a number or line problem that keeps happening.",
     ),
@@ -354,7 +364,7 @@ async def save(
             code="alert_owner_only",
             title="Only the owner can change this",
             detail="Email, WhatsApp, quiet hours and the daily limit are set by the account owner.",
-            remediation="Ask the owner, or change only your bell and computer alerts.",
+            remediation="Ask the owner, or change only your bell, computer and phone alerts.",
         )
     await session.execute(
         text(
@@ -402,9 +412,10 @@ async def gate(
     *,
     tenant_id: UUID,
     kind: str,
-    channel: Literal["email", "whatsapp"],
+    channel: GatedChannel,
     dedupe_key: str,
     title: str,
+    detail: str | None = None,
     href: str | None = None,
     ref: dict[str, Any] | None = None,
     now: datetime | None = None,
@@ -429,20 +440,20 @@ async def gate(
     prefs = await governing(session)
     spec = KIND_BY_KEY.get(kind)
     always = spec is None or spec.always
-    if not prefs.allows(kind, channel):
+    if channel in ACCOUNT_CHANNELS and not prefs.allows(kind, channel):
         return "off"
     state: Literal["sent", "held", "folded"] = "sent"
     due: datetime | None = None
     if not always and prefs.quiet_at(at):
         state, due = "held", prefs.quiet_ends(at)
-    elif not always and channel == "email":
+    elif not always and channel in CAPPED_CHANNELS:
         sent_today = (
             await session.execute(
                 text(
-                    "SELECT count(*) FROM notification_deliveries WHERE channel = 'email' "
+                    "SELECT count(*) FROM notification_deliveries WHERE channel = :ch "
                     "AND state = 'sent' AND created_at >= :since"
                 ),
-                {"since": ist_day_start(at)},
+                {"ch": channel, "since": ist_day_start(at)},
             )
         ).scalar_one()
         if int(sent_today) >= prefs.daily_cap:
@@ -450,8 +461,9 @@ async def gate(
     await session.execute(
         text(
             "INSERT INTO notification_deliveries (id, tenant_id, kind, channel, dedupe_key, "
-            "state, title, href, ref, due_at, created_at, updated_at) VALUES (:id, :tid, :kind, "
-            ":ch, :key, :state, :title, :href, CAST(:ref AS jsonb), :due, :at, :at)"
+            "state, title, detail, href, ref, due_at, created_at, updated_at) VALUES (:id, :tid, "
+            ":kind, :ch, :key, :state, :title, :detail, :href, CAST(:ref AS jsonb), :due, :at, "
+            ":at)"
         ),
         {
             "id": uuid7(),
@@ -461,6 +473,7 @@ async def gate(
             "key": dedupe_key,
             "state": state,
             "title": title,
+            "detail": detail,
             "href": href,
             "ref": None if ref is None else json.dumps(ref),
             "due": due,
@@ -509,6 +522,7 @@ async def post_bell(
 __all__ = [
     "ACCOUNT_CHANNELS",
     "ATTENTION_KIND",
+    "CAPPED_CHANNELS",
     "CHANNELS",
     "KINDS",
     "KIND_BY_KEY",
@@ -517,6 +531,7 @@ __all__ = [
     "AlertPreferencesIn",
     "AlertPreferencesOut",
     "Decision",
+    "GatedChannel",
     "Preferences",
     "cell",
     "gate",

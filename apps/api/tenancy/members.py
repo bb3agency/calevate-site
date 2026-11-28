@@ -382,6 +382,11 @@ async def remove_member(
             "This person was already removed by someone else.",
             remediation="Reload the team list.",
         )
+    # Their phones stop hearing this account's alerts at once (D-1054). The send also joins
+    # `memberships`, so this is the tidy half, not the only guard.
+    await session.execute(
+        text("DELETE FROM push_subscriptions WHERE user_id = :u"), {"u": target_user_id}
+    )
     return role, int(still_assigned)
 
 

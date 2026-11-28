@@ -127,7 +127,13 @@ async def test_the_api_refuses_an_always_on_cell_and_an_unknown_one() -> None:
         )
         assert saved.status_code == 200, saved.text
         hot = next(k for k in saved.json()["kinds"] if k["key"] == "hot_lead")
-        assert hot["cells"] == {"bell": "on", "computer": "on", "email": "off", "whatsapp": "on"}
+        assert hot["cells"] == {
+            "bell": "on",
+            "computer": "on",
+            "phone": "on",
+            "email": "off",
+            "whatsapp": "on",
+        }
         assert saved.json()["daily_cap"] == 5
 
 

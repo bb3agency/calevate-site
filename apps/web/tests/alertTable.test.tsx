@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AlertsPage from "@/app/c/[slug]/settings/alerts/page";
 import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
-import { ALERTS_PAGE_READS, alertPreferencesFixture } from "./fixtures/alertPreferences";
+import { ALERTS_PAGE_READS, alertPreferencesFixture, pushStatusFixture } from "./fixtures/alertPreferences";
 import { renderClientPage, type Routes } from "./harness";
 
 /**
@@ -79,3 +79,97 @@ describe("the alert table", () => {
     expect(screen.queryByRole("button", { name: /sample WhatsApp/ })).toBeNull();
   });
 });
+
+/**
+ * PHONE ALERTS (D-1054): off and said plainly without a signing key; on a browser that can,
+ * the permission is asked from the tap and the subscription the browser returns is what the
+ * server receives; a device already on offers pause and test.
+ */
+describe("phone alerts", () => {
+  const KEY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+  const DEVICE = {
+    id: "d1",
+    label: "Chrome on Android",
+    paused_until: null,
+    created_at: "2026-11-28T10:00:00Z",
+    last_sent_at: null,
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  function pushCapableBrowser() {
+    const subscription = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+      options: { applicationServerKey: null },
+      toJSON: () => ({
+        endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+        keys: { p256dh: KEY, auth: "BTBZMqHH6r4Tts7J_aSIgg" },
+      }),
+      unsubscribe: vi.fn(async () => true),
+    };
+    const registration = {
+      pushManager: { getSubscription: vi.fn(async () => null), subscribe: vi.fn(async () => subscription) },
+    };
+    const requestPermission = vi.fn(async () => "granted");
+    vi.stubGlobal("Notification", Object.assign(function Notification() {}, { permission: "default", requestPermission }));
+    vi.stubGlobal("PushManager", function PushManager() {});
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        register: vi.fn(async () => registration),
+        ready: Promise.resolve(registration),
+        getRegistration: vi.fn(async () => registration),
+      },
+    });
+    return { requestPermission, registration };
+  }
+
+  it("says plainly that phone alerts are not switched on yet", async () => {
+    await renderClientPage(<AlertsPage />, routes());
+    expect(await screen.findByText(/Not switched on yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Turn on phone alerts/ })).toBeNull();
+    expect(screen.getAllByRole("columnheader", { name: "Phone" }).length).toBe(1);
+  });
+
+  it("asks from the tap and sends the browser's subscription", async () => {
+    const browser = pushCapableBrowser();
+    const { calls } = await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/push": pushStatusFixture({ available: true, public_key: KEY }),
+        "PUT /v1/notifications/push/devices": DEVICE,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Turn on phone alerts/ }));
+    expect(browser.requestPermission).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path.includes("/push/devices"))).toBe(true));
+    const put = calls.find((c) => c.method === "PUT" && c.path.includes("/push/devices"));
+    const body = JSON.parse(put?.body ?? "{}");
+    expect(body.endpoint).toBe("https://fcm.googleapis.com/fcm/send/abc");
+    expect(body.keys).toEqual({ p256dh: KEY, auth: "BTBZMqHH6r4Tts7J_aSIgg" });
+    expect(browser.registration.pushManager.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ userVisibleOnly: true }),
+    );
+    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBe("d1");
+  });
+
+  it("pauses this device for the rest of today", async () => {
+    pushCapableBrowser();
+    window.localStorage.setItem("calevate.phoneDevice.acme", "d1");
+    const { calls } = await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/push": pushStatusFixture({ available: true, public_key: KEY, devices: [DEVICE] }),
+        "PATCH /v1/notifications/push/devices/d1": { ...DEVICE, paused_until: "2026-11-28T18:30:00Z" },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Pause for today/ }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({ pause: "today" });
+    expect(screen.getByRole("button", { name: /Send a test/ })).toBeTruthy();
+  });
+});
+

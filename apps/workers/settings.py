@@ -352,6 +352,7 @@ from apps.workers.pipeline import (
     run_post_call_pipeline,
 )
 from apps.workers.profile_wording import write_profile_wording
+from apps.workers.push_alerts import send_push, sweep_phone_alerts
 from apps.workers.qa_sampling import draw_qa_samples
 from apps.workers.rate_card_notice import (
     fan_out_rate_card_notice,
@@ -617,6 +618,9 @@ FUNCTIONS: list[Any] = [
         # write; and the alert settings' "Send me a sample".
         notify_campaign_finished,
         send_alert_sample,
+        # D-1054. One phone alert (or the several quiet hours held, or a test) to each device
+        # that should hear it; queued by the sweep below, the release sweep and the test button.
+        send_push,
         # D-904. Tell my team: a caller's details to the business's verified team address
         # (from the post-call pipeline and the agent's in-call action), and the code that
         # verifies that address.
@@ -1457,6 +1461,18 @@ CRON_JOBS = [
     # ALERTS THAT WAITED (D-1048): what quiet hours held or the daily cap folded goes out as one
     # message once due. Every five minutes, so quiet hours end within five minutes of the hour.
     # Bounded: one read of the due rows' accounts, at most RELEASE_TENANTS_PER_TICK of them.
+    # PHONE ALERTS (D-1054): every minute at :45s, the new hot leads, failed calls, low credit
+    # and silent lines of each account holding a phone subscription go to the alert gate and,
+    # when it says send, to `send_push`. Keyed per item, so a doubled tick queues nothing twice.
+    _cron(
+        traced_job(sweep_phone_alerts),
+        walk=bounded(
+            "one scan of accounts holding a phone subscription, then one tenant_session per "
+            "account, at most PUSH_TENANTS_PER_TICK"
+        ),
+        second={45},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     _cron(
         traced_job(release_held_alerts),
         walk=bounded("one directory read of accounts with due alerts, capped per tick"),

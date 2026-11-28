@@ -5897,7 +5897,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 48,
+            "maxItems": 60,
             "title": "Off",
             "type": "array"
           },
@@ -54592,6 +54592,189 @@
           "refused"
         ],
         "title": "PushAckOut",
+        "type": "object"
+      },
+      "PushDeviceIn": {
+        "description": "The browser's `PushSubscription.toJSON()`, plus a short name for the device.",
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeysIn"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushDeviceIn",
+        "type": "object"
+      },
+      "PushDeviceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sent At"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "paused_until",
+          "created_at",
+          "last_sent_at"
+        ],
+        "title": "PushDeviceOut",
+        "type": "object"
+      },
+      "PushKeysIn": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "maxLength": 64,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+=*$",
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 128,
+            "minLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+=*$",
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeysIn",
+        "type": "object"
+      },
+      "PushPauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "pause": {
+            "enum": [
+              "hour",
+              "today",
+              "off"
+            ],
+            "title": "Pause",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pause"
+        ],
+        "title": "PushPauseIn",
+        "type": "object"
+      },
+      "PushStatusOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PushDeviceOut"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "available",
+          "public_key",
+          "devices"
+        ],
+        "title": "PushStatusOut",
+        "type": "object"
+      },
+      "PushTestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "PushTestOut",
         "type": "object"
       },
       "PutBackOpeningIn": {
@@ -115824,6 +116007,194 @@
           }
         },
         "summary": "Send me a sample alert on one channel, marked as a sample",
+        "tags": [
+          "notifications"
+        ],
+        "x-calevate-permission": "leads:write"
+      }
+    },
+    "/v1/notifications/push": {
+      "get": {
+        "operationId": "get_push_v1_notifications_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether phone alerts can be turned on, the key a browser needs, and my devices",
+        "tags": [
+          "notifications"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/notifications/push/devices": {
+      "put": {
+        "description": "Takes the browser's PushSubscription. Refused with `push_unavailable` while phone alerts are not set up, and `push_endpoint_refused` for an address that is not a known push service.",
+        "operationId": "put_device_v1_notifications_push_devices_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Turn phone alerts on for this browser, or refresh its keys",
+        "tags": [
+          "notifications"
+        ],
+        "x-calevate-permission": "leads:write"
+      }
+    },
+    "/v1/notifications/push/devices/{device_id}": {
+      "delete": {
+        "operationId": "delete_device_v1_notifications_push_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stop phone alerts on one of my devices",
+        "tags": [
+          "notifications"
+        ],
+        "x-calevate-permission": "leads:write"
+      },
+      "patch": {
+        "operationId": "pause_device_v1_notifications_push_devices__device_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushPauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Pause one of my devices for an hour or the rest of today (IST), or resume it",
+        "tags": [
+          "notifications"
+        ],
+        "x-calevate-permission": "leads:write"
+      }
+    },
+    "/v1/notifications/push/devices/{device_id}/test": {
+      "post": {
+        "operationId": "test_device_v1_notifications_push_devices__device_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send a test alert to one of my devices, marked as a test",
         "tags": [
           "notifications"
         ],

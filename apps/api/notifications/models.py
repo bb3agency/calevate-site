@@ -11,7 +11,17 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, SmallInteger, Text, UniqueConstraint, false, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    false,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,3 +87,35 @@ class NotificationDelivery(PKMixin, TimestampMixin, Base):
     ref: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     due_at: Mapped[datetime | None] = mapped_column()
     released_at: Mapped[datetime | None] = mapped_column()
+
+
+class PushSubscription(PKMixin, TimestampMixin, Base):
+    """One phone or browser a person turned phone alerts on for (D-1054, migration
+    f3a8c6e2d417): the Web Push endpoint and the two keys RFC 8291 encrypts each message to.
+    `paused_until` is this device's own pause. No caller's data: the endpoint is a capability
+    URL at the browser vendor's push service and `label` is our own wording."""
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "endpoint"),
+        CheckConstraint("char_length(endpoint) BETWEEN 1 AND 2048", name="endpoint_length"),
+        CheckConstraint(
+            "char_length(p256dh) BETWEEN 1 AND 128 AND char_length(auth) BETWEEN 1 AND 64",
+            name="key_length",
+        ),
+        CheckConstraint("label IS NULL OR char_length(label) <= 60", name="label_length"),
+        Index("ix_push_subscriptions_user", "user_id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str | None] = mapped_column(Text)
+    paused_until: Mapped[datetime | None] = mapped_column()
+    last_sent_at: Mapped[datetime | None] = mapped_column()
