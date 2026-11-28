@@ -35,10 +35,23 @@ from calevate_shared.call_script import (
     SPECIAL_TARGETS,
     STAGE_TITLE_MAX,
 )
-from calevate_shared.device_paths import Platform, depends_on_device, named_platforms, way_for
+from calevate_shared.device_paths import (
+    Platform,
+    depends_on_device,
+    named_platforms,
+    task_in,
+    way_for,
+)
 from calevate_shared.extraction import ExtractionField
 
 from apps.api.agents.owner_plan import numbered_items
+from apps.api.agents.owner_plan_text import (
+    device_ways,
+    owner_cases,
+    owner_sections,
+    says_first,
+    section_for,
+)
 from apps.api.agents.script_plan import (
     BUSY_WAY_OUT,
     NOT_FOR_THEM_WAY_OUT,
@@ -173,11 +186,33 @@ _REASON_ANSWERS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
 _REASON_OTHER: Final = "answer only from what the owner says about it"
 
 
+def owner_reason_answers(text: str) -> tuple[tuple[str, str], ...]:
+    """The reasons the owner writes inside their own "why" part of a laid-out request ("WHY
+    NOT YET: ... forgot -> remind in one sentence what it does"), each with the answer they
+    gave it, in order; () when no such part lists two. A catch-all ("other") is the close of
+    the list, not a reason (`WHY_REASONS_CLOSE`)."""
+    for section in owner_sections(text):
+        if not _REASONS_LEAD.search(section.name):
+            continue
+        cases = tuple(c for c in owner_cases(section.body) if not _CATCH_ALL.match(c[0]))
+        if len(cases) >= 2:
+            return cases
+    return ()
+
+
+#: The case an owner's list ends with for every other answer.
+_CATCH_ALL: Final = re.compile(r"^\s*(?:any\s+)?(?:other|anything\s+else|else)\b", re.IGNORECASE)
+
+
 def owner_reasons(text: str) -> tuple[str, ...]:
-    """The reasons the owner lists for people not starting: a numbered list just after a
-    sentence about why (`_REASONS_LEAD`), each item's first sentence, in order; () when the
-    text lists none. A numbered list with no such lead is the owner's steps
-    (`owner_plan.numbered_items`), never reasons."""
+    """The reasons the owner lists for people not starting: those of their own "why" part
+    (`owner_reason_answers`), else a numbered list just after a sentence about why
+    (`_REASONS_LEAD`), each item's first sentence, in order; () when the text lists none. A
+    numbered list with no such lead is the owner's steps (`owner_plan.numbered_items`), never
+    reasons."""
+    laid = owner_reason_answers(text)
+    if laid:
+        return tuple(reason for reason, _answer in laid)
     first = _FIRST_ITEM.search(text)
     if first is None:
         return ()
@@ -207,11 +242,16 @@ def reason_choice(reason: str) -> str:
     return main[:1].upper() + main[1:]
 
 
-def why_intent(reasons: tuple[str, ...]) -> str:
-    """The WHY step's text: `WHY_INTENT`, or the owner's reasons, each with its answer."""
+def why_intent(reasons: tuple[str, ...], answers: tuple[tuple[str, str], ...] = ()) -> str:
+    """The WHY step's text: `WHY_INTENT`, or the owner's reasons, each with its answer: the
+    one the owner wrote for it (`owner_reason_answers`), else the kind's (`reason_answer`)."""
     if not reasons:
         return WHY_INTENT
-    listed = " ".join(f'"{reason.rstrip(".")}": {reason_answer(reason)}.' for reason in reasons)
+    given = {reason.casefold(): answer for reason, answer in answers}
+    listed = " ".join(
+        f'"{reason.rstrip(".")}": {given.get(reason.casefold()) or reason_answer(reason)}.'
+        for reason in reasons
+    )
     return f"{WHY_REASONS_INTENT} {listed} {WHY_REASONS_CLOSE}"
 
 
@@ -301,7 +341,11 @@ def _required(way: WayOut) -> bool:
 
 
 def adoption_framed(
-    plan: ScriptPlan, *, reason_label: str | None = None, reasons: tuple[str, ...] = ()
+    plan: ScriptPlan,
+    *,
+    reason_label: str | None = None,
+    reasons: tuple[str, ...] = (),
+    answers: tuple[tuple[str, str], ...] = (),
 ) -> ScriptPlan:
     """`plan` with the adoption steps laid before its own (see the module). The plan's own
     steps keep their order and words, renumbered after the two new numbered steps; a first
@@ -312,9 +356,12 @@ def adoption_framed(
     owner's own reasons for not starting (`owner_reasons`), each given its answer there. A
     later step that only asks again whether it is set up or used is dropped, since the first
     step asks it. A plan that already starts with the shape, or has no room for it, is
-    returned as it is."""
+    returned as it is. A plan that already holds steps of its own for the shape (an outline
+    that followed an owner's laid-out request) is shaped in place (`adoption_in_place`)."""
     if not plan.steps or plan.steps[0].key == CHECK_KEY:
         return plan
+    if {s.key for s in plan.steps} & ADOPTION_KEYS:
+        return adoption_in_place(plan, reason_label=reason_label, reasons=reasons, answers=answers)
     own = list(plan.steps)
     numbered = [s for s in own if not s.side]
     if len(numbered) > 1 and _PITCH_STEP.search(f"{own[0].name} {own[0].intent}"):
@@ -362,35 +409,179 @@ def adoption_framed(
         PlanStep(
             key=WHY_KEY,
             name="Why not yet",
-            intent=why_intent(reasons),
+            intent=why_intent(reasons, answers),
             number=2,
             outcome=WHY_OUTCOME,
             ways_out=why_ways,
             collect=(reason_label,) if reason_label else (),
         ),
     )
-    taken = {s.key for s in own}
-    if taken & ADOPTION_KEYS:
-        return plan
     return replace(plan, steps=(*framed, *own))
+
+
+#: What a check-in call's own first status step is given before its words when it does not
+#: already say something first (`adoption_in_place`).
+REASON_FIRST: Final = (
+    "First say, in one sentence, that this call is to check whether they have started using "
+    "it; then"
+)
+_HOW_IT_GOES: Final = re.compile(
+    r"\bhow\s+(?:it\s+is|it's|is\s+it)\s+going\b|\balready\s+(?:us\w+|added|set\s*up)\b",
+    re.IGNORECASE,
+)
+_USING_WAY: Final = re.compile(r"\b(?:already\s+)?(?:using|uses|use)\s+it\b|\bthey\s+use\b", re.I)
+_NOT_WAY: Final = re.compile(r"\bnot\b|\bn't\b|\bnever\b", re.IGNORECASE)
+_WHY_STEP: Final = re.compile(r"\bwhy\b|\breasons?\b", re.IGNORECASE)
+
+
+def _numbers_compacted(steps: list[PlanStep]) -> list[PlanStep]:
+    column = {n: at for at, n in enumerate(dict.fromkeys(s.number for s in steps), 1)}
+    return [replace(s, number=column[s.number]) for s in steps]
+
+
+def adoption_in_place(
+    plan: ScriptPlan,
+    *,
+    reason_label: str | None = None,
+    reasons: tuple[str, ...] = (),
+    answers: tuple[tuple[str, str], ...] = (),
+) -> ScriptPlan:
+    """A check-in plan that already has its own status, "how it is going" and "why not yet"
+    steps (an outline that followed the owner's layout) given the shape's three rules in
+    place of new steps, which would only duplicate them:
+
+    * its first step, when it asks whether they use it, says the reason for the call first
+      (`REASON_FIRST`; the step writer is told the same of its turns, `step_writer`);
+    * the "how it is going" step those already using it reach sits right after that first
+      step as its side step and goes on to the close, rather than after the set-up, where it
+      asked a person who had just installed how they liked it (`script_lint.order_problems`;
+      Rytu Khata, 28 Nov 2026: step 9 of 9);
+    * the "why not yet" step carries the owner's reasons, each with the answer they gave it,
+      and collects the reason detail where the job notes it.
+
+    The owner's own steps (`plan.source == "owner"`) keep their words and order: only the
+    reason detail is added to what their why step collects."""
+    steps = list(plan.steps)
+    numbered = [s for s in steps if not s.side]
+    if len(numbered) < 2:
+        return plan
+    owners = plan.source == "owner"
+    first, close = numbered[0], numbered[-1]
+    asks_status = bool(
+        _STATUS_STEP.search(f"{first.name} {first.intent}") or _ASKS_WHETHER.search(first.intent)
+    )
+    if asks_status and not owners and not says_first(first.intent):
+        lead = first.intent[:1].lower() + first.intent[1:]
+        first = replace(first, intent=f"{REASON_FIRST} {lead}")
+        steps[steps.index(numbered[0])] = first
+    going = next(
+        (
+            s
+            for s in steps
+            if s is not first
+            and (
+                s.key == GOING_KEY
+                or _HOW_IT_GOES.search(s.name)
+                or any(
+                    w.to == s.key and _USING_WAY.search(w.when) and not _NOT_WAY.search(w.when)
+                    for w in first.ways_out
+                )
+            )
+        ),
+        None,
+    )
+    if going is not None and going.key != close.key and not owners:
+        steps.remove(going)
+        home = max(i for i, s in enumerate(steps) if s.number == first.number)
+        side = replace(
+            going, number=first.number, side=True, otherwise=going.otherwise or close.key
+        )
+        steps.insert(home + 1, side)
+        if not any(w.to == going.key for w in first.ways_out) and (
+            len(first.ways_out) < MAX_STAGE_BRANCHES
+        ):
+            first = replace(first, ways_out=(*first.ways_out, WayOut(ALREADY_USING_WAY, going.key)))
+            steps[steps.index(next(s for s in steps if s.key == first.key))] = first
+        steps = _numbers_compacted(steps)
+    why = next((s for s in steps if s.key == WHY_KEY or _WHY_STEP.search(s.name)), None)
+    if why is not None:
+        changed = why
+        if reasons and not owners:
+            changed = replace(changed, intent=why_intent(reasons, answers))
+        if reason_label and reason_label not in changed.collect:
+            changed = replace(changed, collect=(*changed.collect, reason_label))
+        steps[steps.index(why)] = changed
+    return replace(plan, steps=tuple(steps))
+
+
+_DETAIL_STOP: Final = frozenset(
+    {"which", "what", "when", "where", "why", "how", "they", "their", "them", "the", "got",
+     "yet", "not", "using", "used", "any", "far", "with", "from", "this", "that"}
+)  # fmt: skip
+_ASKING: Final = re.compile(r"\b(?:ask|which|whether)\b", re.IGNORECASE)
+
+
+def _detail_words(label: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{3,}", label.casefold()) if w not in _DETAIL_STOP} | {
+        w.rstrip("s") for w in re.findall(r"[a-z]{4,}", label.casefold()) if w not in _DETAIL_STOP
+    }
+
+
+def with_noted_details(plan: ScriptPlan, labels: tuple[str, ...]) -> ScriptPlan:
+    """`plan` with each detail the job notes (`labels`, the accepted lead details) that no
+    step collects given to the numbered or side step that asks about it: the one whose name and
+    text share the most words with the label, an asking step first. A detail no step speaks
+    to is left to the call's own notes (`unasked_detail` warns of it). The closing step never
+    takes one."""
+    collected = {c.casefold() for s in plan.steps for c in s.collect}
+    close = plan.close
+    steps = list(plan.steps)
+    for label in labels:
+        if label.casefold() in collected:
+            continue
+        wanted = _detail_words(label)
+        if not wanted:
+            continue
+        best: tuple[int, int] = (0, -1)
+        for at, step in enumerate(steps):
+            if close is not None and step.key == close.key:
+                continue
+            said = f"{step.name} {step.intent}".casefold()
+            shared = sum(1 for w in wanted if re.search(rf"\b{re.escape(w)}", said))
+            named = sum(1 for w in wanted if re.search(rf"\b{re.escape(w)}", step.name.casefold()))
+            score = named * 3 + shared * 2 + (1 if shared and _ASKING.search(step.intent) else 0)
+            if shared and score > best[0]:
+                best = (score, at)
+        if best[1] < 0:
+            continue
+        step = steps[best[1]]
+        steps[best[1]] = replace(step, collect=(*step.collect, label))
+        collected.add(label.casefold())
+    return replace(plan, steps=tuple(steps))
 
 
 def _article(label: str) -> str:
     return "an" if label[:1].casefold() in "aeiou" else "a"
 
 
-def device_split(plan: ScriptPlan, text: str) -> ScriptPlan:
-    """`plan` with each step whose actions depend on the device given one side step per
-    device, for each device `text` (the call's task, the owner's request and facts) names,
-    when it names two or more (see the module). The step itself asks which they use and goes
-    by the answer; each side step carries the step's own task for that device alone, the
-    platform's way where the device file holds one, and goes on to the step after. The owner's
+def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPlan:
+    """`plan` with each step that acts on the person's device given one side step per device,
+    for each device `text` (the call's task, the owner's request and facts) names, when it
+    names two or more (see the module). The step itself asks which they use and goes by the
+    answer; each side step carries the step's own task for that device alone, to its end: the
+    owner's own path for that device where `owner_text` (their request and task) writes one
+    (`owner_plan_text.device_ways`), else the platform's way from the device file. Before the
+    split, a later step doing the same device task as an earlier one is merged into it
+    (`_without_twin_device_steps`). A step that only asks (whether they use it, why not) is
+    never split: the split belongs to the step that has them act (28 Nov 2026: the usage
+    check was split into "Check usage on Android" before the reason was asked). The owner's
     own steps and the adoption steps are left as they are, and a split that would not fit the
     step or branch limits is not made."""
     devices = named_platforms(text)
     if len(devices) < 2:
         return plan
-    steps = list(plan.steps)
+    steps = _without_twin_device_steps(list(plan.steps), owner=plan.source == "owner")
+    sections = owner_sections(owner_text)
     out: list[PlanStep] = []
     added = 0
     taken = {s.key for s in steps}
@@ -403,14 +594,18 @@ def device_split(plan: ScriptPlan, text: str) -> ScriptPlan:
             # left every Pip-planned set-up step one path for both phones (28 Nov 2026).
             or (step.owners and plan.source == "owner")
             or step.key in ADOPTION_KEYS
-            or not depends_on_device(f"{step.name} {step.intent}")
+            or not acts_on_device(step)
             or len(step.ways_out) + len(devices) > MAX_STAGE_BRANCHES
             or len(steps) + added + len(devices) > MAX_SCRIPT_STAGES
         ):
             out.append(step)
             continue
+        section = section_for(sections, step.name, step.intent) if sections else None
+        ways = device_ways(section.body if section is not None else owner_text)
         after = next((s for s in numbered if s.number > step.number), None)
-        sides = [_device_step(step, device, taken, after) for device in devices]
+        sides = [
+            _device_step(step, device, taken, after, ways.get(device.id, "")) for device in devices
+        ]
         labels = " or ".join(f"{_article(d.label)} {d.label}" for d in devices)
         asked = replace(
             step,
@@ -431,8 +626,75 @@ def device_split(plan: ScriptPlan, text: str) -> ScriptPlan:
     return replace(plan, steps=tuple(out))
 
 
+#: A step that only asks: whether they have it or use it, why not, which they have.
+_ASKS_WHETHER: Final = re.compile(
+    r"\b(?:ask|check|see|find\s+out|confirm|learn)\w*\b[^.]{0,60}\b(?:whether|if|why)\b",
+    re.IGNORECASE,
+)
+#: What a step that has them act says beyond asking.
+_HAS_THEM_ACT: Final = re.compile(
+    r"\b(?:guide|walk|show|help)\s+(?:them|the\s+person|him|her)\b|\bstep\s+by\s+step\b|"
+    r"\b(?:tap|type|press|enter|install|download|open)\b(?!\w)|\bgive\s+(?:only\s+)?"
+    r"(?:that|their|the)\s+(?:phone|device)(?:'s)?\s+steps\b",
+    re.IGNORECASE,
+)
+
+
+def acts_on_device(step: PlanStep) -> bool:
+    """Whether `step` has the person do something on their own device (`depends_on_device`)
+    rather than only asking about it, and is not already one device's path."""
+    said = f"{step.name} {step.intent}"
+    if not depends_on_device(said) or named_platforms(step.name):
+        return False
+    if _WHY_STEP.search(step.name):
+        return False
+    return not (_ASKS_WHETHER.search(step.intent) and not _HAS_THEM_ACT.search(step.intent))
+
+
+#: A step name that sets the thing up on the device, the kind a merge may fold.
+_SET_UP_NAME: Final = re.compile(
+    r"\b(?:install\w*|add\w*|download\w*|home\s*screen|set\s*up|setup|phone|device)\b",
+    re.IGNORECASE,
+)
+
+
+def _without_twin_device_steps(steps: list[PlanStep], *, owner: bool) -> list[PlanStep]:
+    """`steps` without a numbered step doing the same device task (`device_paths.task_in`)
+    as an earlier one, when both are named for setting it up (`_SET_UP_NAME`): the outline of
+    28 Nov 2026 kept a generic "Guided Install" with one browser path for both phones beside
+    the "Add it to the phone" step the owner laid out per device. Ways to a merged step go to
+    the step that holds the task. The owner's own steps are theirs and never merged."""
+    if owner:
+        return steps
+    first_of: dict[str, str] = {}
+    merged: dict[str, str] = {}
+    for step in steps:
+        if step.side or not _SET_UP_NAME.search(step.name):
+            continue
+        task = task_in(f"{step.name} {step.intent}")
+        if task is None or not acts_on_device(step):
+            continue
+        if task.id in first_of:
+            merged[step.key] = first_of[task.id]
+        else:
+            first_of[task.id] = step.key
+    if not merged:
+        return steps
+    gone = {s.number for s in steps if s.key in merged and not s.side}
+    kept = [
+        replace(
+            s,
+            ways_out=tuple(replace(w, to=merged.get(w.to, w.to)) for w in s.ways_out),
+            otherwise=merged.get(s.otherwise, s.otherwise),
+        )
+        for s in steps
+        if s.key not in merged and not (s.side and s.number in gone)
+    ]
+    return _numbers_compacted(kept)
+
+
 def _device_step(
-    step: PlanStep, device: Platform, taken: set[str], after: PlanStep | None
+    step: PlanStep, device: Platform, taken: set[str], after: PlanStep | None, owners_way: str
 ) -> PlanStep:
     key = f"{step.key[: 39 - len(device.id)]}-{device.id}"
     n = 2
@@ -440,8 +702,18 @@ def _device_step(
         key = f"{step.key[: 36 - len(device.id)]}-{device.id}-{n}"
         n += 1
     taken.add(key)
-    way = way_for(f"{step.name} {step.intent}", device.id)
-    known = f" Where the facts do not say how: {way}." if way else ""
+    if owners_way:
+        known = (
+            f" The owner's way on the {device.label}, every action in order to its end, one "
+            f"a turn: {owners_way}."
+        )
+    else:
+        way = way_for(f"{step.name} {step.intent}", device.id)
+        known = (
+            f" Where the facts do not say how: {way}; go on until its last action is done."
+            if way
+            else ""
+        )
     return PlanStep(
         key=key,
         name=f"{step.name} on {device.label}"[:STAGE_TITLE_MAX],
@@ -466,17 +738,22 @@ __all__ = [
     "GOING_INTENT",
     "GOING_KEY",
     "REASON_CHOICE_MAX",
+    "REASON_FIRST",
     "SET_UP_UNUSED_WAY",
     "WHY_INTENT",
     "WHY_KEY",
     "WHY_REASONS_CLOSE",
     "WHY_REASONS_INTENT",
+    "acts_on_device",
     "adoption_call",
     "adoption_framed",
+    "adoption_in_place",
     "adoption_reason_field",
     "device_split",
+    "owner_reason_answers",
     "owner_reasons",
     "reason_answer",
     "reason_choice",
     "why_intent",
+    "with_noted_details",
 ]

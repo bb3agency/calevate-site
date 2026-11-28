@@ -227,7 +227,11 @@ async def save_script(
         script=script,
     )
     await session.execute(
-        text("UPDATE campaigns SET script = CAST(:s AS jsonb), updated_at = now() WHERE id = :cid"),
+        text(
+            "UPDATE campaigns SET script = CAST(:s AS jsonb), "
+            "script_request = COALESCE(script_proposal->'ask'->>'instruction', script_request), "
+            "updated_at = now() WHERE id = :cid"
+        ),
         {"s": script.model_dump_json(), "cid": campaign_id},
     )
     await script_history.record(

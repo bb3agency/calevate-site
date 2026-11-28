@@ -46,7 +46,8 @@ from calevate_shared.spoken_guard import english_problem, has_indic_letters, spo
 from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
-from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE
+from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
+from apps.api.agents.owner_plan_text import says_first
 from apps.api.agents.script_lint import PLACED_LATER_RULE, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
@@ -125,6 +126,17 @@ CLOSE_NOTE: Final = (
     "business. confused and stuck stay empty."
 )
 SIDE_NOTE: Final = "Only some callers reach this step, through a way out: write it for them alone."
+#: Introduces the owner's own words for this step (`StepAsk.owner_words`).
+OWNER_PART_NOTE: Final = (
+    "The owner wrote this for this step; carry out every case, label and answer in it, in "
+    "their meaning, each screen by the name they give:"
+)
+#: An owner's (or the shape's) "first say X, then ask": the turns, not only the instruction,
+#: must say it, or the person is asked before they know why (Rytu Khata, 28 Nov 2026).
+SAY_FIRST_NOTE: Final = (
+    "The instruction and every language's first turn first say {said}, then ask; no turn "
+    "asks before saying it."
+)
 OWNERS_NOTE: Final = (
     "The owner wrote what this step does; their words are its instruction, kept word for "
     "word. Write the actions and turns that carry out every case and detail they name."
@@ -241,6 +253,9 @@ class StepAsk:
     current: str = ""
     #: What failed the checks last time, exactly as the checks said it.
     problems: tuple[str, ...] = ()
+    #: The part of the owner's laid-out request about this step, in their words
+    #: (`script_writer.owner_section`).
+    owner_words: str = ""
 
 
 def _after(plan: ScriptPlan, step: PlanStep) -> PlanStep | None:
@@ -294,6 +309,8 @@ def step_request(ask: StepAsk) -> str:
         )
     lines.append(f'THIS STEP: "{step.name}"')
     lines.append(f"What it does: {step.intent}")
+    if ask.owner_words.strip():
+        lines.append(f"{OWNER_PART_NOTE} {' '.join(ask.owner_words.split())}")
     if step.outcome:
         lines.append(f"Done when: {step.outcome}")
     if step.collect:
@@ -304,8 +321,11 @@ def step_request(ask: StepAsk) -> str:
             lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
     if close:
         lines.append(CLOSE_NOTE)
+    said_first = says_first(step.intent) or says_first(ask.owner_words)
     if step.key == CHECK_KEY:
         lines.append(CHECK_TURN_NOTE)
+    elif said_first or (first and step.intent.startswith(REASON_FIRST)):
+        lines.append(SAY_FIRST_NOTE.format(said=said_first or "why this call is made"))
     if step.owners and plan.source == "owner":
         lines.append(OWNERS_NOTE)
     if step.side:
@@ -462,15 +482,18 @@ FRAME_INSTRUCTION: Final = (
     "in plain English, from the business, what the call is for and its steps. Return JSON: "
     "identity: one sentence on the agent's job in this business's own terms; goal: one "
     "sentence on what a good call reaches; business_line: under 200 characters on what the "
-    "business is; outbound_purpose: for a call the agent places, one sentence on why it calls, "
-    "else empty; ending: one sentence on how the agent closes the call; objections: 2 to 5 "
+    "business is, never a street address or PIN code; outbound_purpose: for a call the agent "
+    "places, one sentence on why this person is called (what they did, or that it checks how "
+    "they are getting on), never the task it will do, else empty; ending: one sentence on "
+    "how the agent closes the call; objections: 2 to 5 "
     "things this business's callers really say against it, each with how the agent answers, "
     "only from the facts given; where the facts say nothing, the agent says plainly that it "
     "does not have that detail, and where a fact answers it the answer says that fact; each "
     "response in the call language given, as the agent says it. The ending only thanks and "
     "says goodbye, offering nothing and asking nobody to call. Never a discount or figure the "
     f"facts do not give. {OFFER_RULE} A place fact says only where the business is, never "
-    "that a team there helps. Return ONLY JSON."
+    "that a team there helps. Where the owner gives an answer, that answer is the response, "
+    "in its meaning. Return ONLY JSON."
 )
 
 _FRAME_FORMAT: Final[dict[str, object]] = {
@@ -517,8 +540,15 @@ class Frame:
         }
 
 
-def frame_request(brief: ScriptBrief, plan: ScriptPlan, main_task: str, sources: str) -> str:
+def frame_request(
+    brief: ScriptBrief,
+    plan: ScriptPlan,
+    main_task: str,
+    sources: str,
+    answers: Sequence[tuple[str, str]] = (),
+) -> str:
     steps = "\n".join(f"{i}. {s.name}: {s.intent}" for i, s in enumerate(plan.steps, 1))
+    owners = "; ".join(f'"{asked}": {said}' for asked, said in answers)
     facts = "; ".join(brief.facts)[:FACTS_BUDGET]
     found = passages(sources, f"{main_task} {steps}")
     return "\n".join(
@@ -535,6 +565,9 @@ def frame_request(brief: ScriptBrief, plan: ScriptPlan, main_task: str, sources:
             fact_labels_rule(brief.facts),
             f"From the business's sources:\n{found}" if found else "",
             f"The steps:\n{steps}",
+            f"The owner's answers to callers' questions, each an objection: {owners}"
+            if owners
+            else "",
             f"{PLACED_LATER_RULE}." if brief.places_calls() else "",
         )
         if line
@@ -575,10 +608,11 @@ async def write_frame(
     tenant_leg: TenantModelLeg | None,
     quota_exhausted: bool,
     timeout_s: float,
+    answers: Sequence[tuple[str, str]] = (),
 ) -> JsonAnswer[Frame]:
     placed = brief.places_calls()
     return await ask_json(
-        frame_request(brief, plan, main_task, sources),
+        frame_request(brief, plan, main_task, sources, answers),
         FRAME_INSTRUCTION,
         parse=lambda raw: parsed_frame(raw, placed=placed),
         azure_format=_FRAME_FORMAT,

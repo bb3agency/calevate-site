@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from calevate_shared.call_script import CallScript
+from calevate_shared.device_paths import named_platforms, way_for
 from calevate_shared.device_paths import tasks as device_tasks
 from calevate_shared.spoken_guard import has_indic_letters, latin_word_problem
 
@@ -52,9 +53,11 @@ from apps.api.agents.call_rules import (
     task_first_problem,
 )
 from apps.api.agents.owner_plan import OwnerPlan, plan_problems
+from apps.api.agents.owner_plan_text import device_ways, owner_sections, section_for
 from apps.api.agents.script_lint import (
     OPENING_FIELDS,
     LintContext,
+    address_problem,
     agent_lines,
     asks_when_done_problems,
     assurance_problem,
@@ -64,8 +67,10 @@ from apps.api.agents.script_lint import (
     figure_problem,
     ignored_fact,
     instruction_fields,
+    label_mismatch,
     label_problem,
     later_problem,
+    mixed_person_problem,
     offer_problem,
     opening_redone_problems,
     opening_shape_problems,
@@ -73,16 +78,20 @@ from apps.api.agents.script_lint import (
     own_script_line_problems,
     owner_rule_problem,
     persona_problem,
+    place_conflict_problem,
     placed_call_opening,
     placeholder_problems,
     promise_problem,
     promo_problem,
     pronunciation_problems,
     questions_problem,
+    reason_unstated_problems,
     repeated_line_problems,
     romanised_instruction_problems,
     same_ending_problems,
     same_opener_problems,
+    scenario_lines,
+    screen_labels,
     spoken_fields,
     stacked_instruction_problem,
     stacked_line_problems,
@@ -270,7 +279,13 @@ def _owner_rules(script: CallScript, ctx: CheckContext) -> list[str]:
 
 
 def _objection_answers(script: CallScript) -> list[tuple[str, str]]:
-    return [(f"objections.{i}.response", o.response) for i, o in enumerate(script.objections)]
+    """Each push-back answer and each quick fact's answer: both are said to the caller as
+    written (28 Nov 2026: a quick fact answered "is my data safe?" with "yes, very safe"
+    from no fact, and no check read the quick facts)."""
+    return [
+        *((f"objections.{i}.response", o.response) for i, o in enumerate(script.objections)),
+        *((f"faqs.{i}.answer", f.answer) for i, f in enumerate(script.faqs)),
+    ]
 
 
 def _later(script: CallScript, ctx: CheckContext) -> list[str]:
@@ -321,10 +336,14 @@ def _offers(script: CallScript, ctx: CheckContext) -> list[str]:
 
 
 def _known_labels(ctx: CheckContext) -> str:
-    """What a screen name may come from: the owner's facts, task and sources, the agent's
-    and business's names, and the platforms' own ways (`device_paths.json`)."""
+    """What a screen name may come from: the owner's facts, task and sources, the main task
+    and the owner's request for the script (`LintContext.owner_text`: "Profile" and "Select
+    Language" were flagged on 28 Nov 2026 though the owner's request named both), the
+    agent's and business's names, and the platforms' own ways (`device_paths.json`)."""
     ways = " ".join(way for task in device_tasks() for way in task.ways.values())
-    return " ".join((ctx.lint.facts, ctx.lint.business_name, ctx.lint.agent_name, ways))
+    return " ".join(
+        (ctx.lint.facts, ctx.lint.owner_text, ctx.lint.business_name, ctx.lint.agent_name, ways)
+    )
 
 
 def _step_plan_fields(script: CallScript) -> list[tuple[str, str]]:
@@ -346,6 +365,87 @@ def _labels(script: CallScript, ctx: CheckContext) -> list[str]:
     ]
 
 
+def _stage_own_text(script: CallScript, index: int) -> str:
+    stage = script.stages[index]
+    return " ".join(
+        (stage.name, stage.instruction, *(f"{p.action} {p.wait_for}" for p in stage.procedure))
+    )
+
+
+def _label_mismatches(script: CallScript, ctx: CheckContext) -> list[str]:
+    """A step's spoken line naming a screen its own actions do not (`label_mismatch`): read
+    only on a step with a step-by-step list, whose actions are the screens it opens."""
+    names = (ctx.lint.business_name, ctx.lint.agent_name)
+    found = []
+    for path, text in scenario_lines(script):
+        index = int(path.split(".")[1])
+        stage = script.stages[index]
+        if not stage.procedure:
+            continue
+        label = label_mismatch(text, _stage_own_text(script, index), names)
+        if label is not None:
+            actions = sorted({lb for p in stage.procedure for lb in screen_labels(p.action)})
+            named = f" ({', '.join(actions[:4])})" if actions else ""
+            found.append(
+                f'{path}: names "{label}", which this step\'s actions do not; name only the '
+                f"screens its actions name{named}."
+            )
+    return found
+
+
+def _mixed_person(script: CallScript, _ctx: CheckContext) -> list[str]:
+    return [
+        problem
+        for path, text in agent_lines(script)
+        if path not in OPENING_FIELDS and (problem := mixed_person_problem(path, text))
+    ]
+
+
+#: Where one action of a device's way ends and the next begins.
+_WAY_ACTIONS: Final = re.compile(r";|->|\N{RIGHTWARDS ARROW}|,\s*then\b|\bthen\b")
+
+
+def _device_path_short(script: CallScript, ctx: CheckContext) -> list[str]:
+    """One device's step whose actions stop before that device's way does: each action of
+    the owner's own path for the device (`owner_plan_text.device_ways`), else the platform's
+    way (`device_paths.way_for`), that names a screen in quotes must have one of its names
+    in the step (28 Nov 2026: the Android path stopped after typing the address, before the
+    three-dot menu and "Add to Home screen")."""
+    sections = owner_sections(ctx.lint.owner_text)
+    found = []
+    for i, stage in enumerate(script.stages):
+        device = named_platforms(stage.name)
+        if len(device) != 1:
+            continue
+        section = section_for(sections, stage.name, stage.instruction) if sections else None
+        ways = device_ways(section.body if section else ctx.lint.owner_text)
+        way = ways.get(device[0].id) or way_for(f"{stage.name} {stage.instruction}", device[0].id)
+        own = _stage_own_text(script, i).casefold()
+        for action in _WAY_ACTIONS.split(way):
+            labels = screen_labels(action)
+            if labels and not any(label.casefold() in own for label in labels):
+                found.append(
+                    f'stages.{i}.instruction: its actions stop before "{labels[0]}"; give '
+                    f"every action of the {device[0].label} way, one at a time, to its end."
+                )
+                break
+    return found
+
+
+def _reason_unstated(script: CallScript, ctx: CheckContext) -> list[str]:
+    return reason_unstated_problems(script, ctx.lint)
+
+
+def _place_conflict(script: CallScript, ctx: CheckContext) -> list[str]:
+    found = place_conflict_problem(script, ctx.lint)
+    return [found] if found else []
+
+
+def _address(script: CallScript, ctx: CheckContext) -> list[str]:
+    found = address_problem("business_line", script.business_line, ctx.lint.owner_text)
+    return [found] if found else []
+
+
 def _two_devices(script: CallScript, _ctx: CheckContext) -> list[str]:
     """One action for two devices' apps ("open Google Chrome or Safari")."""
     return [
@@ -358,14 +458,18 @@ def _two_devices(script: CallScript, _ctx: CheckContext) -> list[str]:
 def _ignored_facts(script: CallScript, ctx: CheckContext) -> list[str]:
     """A push-back answer or a step's answer that says it has no detail, or that it is paid,
     while a fact of the owner speaks to the question (`script_lint.ignored_fact`)."""
-    asked = [
-        (f"objections.{i}.response", o.objection, o.response)
-        for i, o in enumerate(script.objections)
-    ] + [
-        (f"stages.{i}.qa.{j}.answer", qa.question, qa.answer)
-        for i, stage in enumerate(script.stages)
-        for j, qa in enumerate(stage.qa)
-    ]
+    asked = (
+        [
+            (f"objections.{i}.response", o.objection, o.response)
+            for i, o in enumerate(script.objections)
+        ]
+        + [(f"faqs.{i}.answer", f.question, f.answer) for i, f in enumerate(script.faqs)]
+        + [
+            (f"stages.{i}.qa.{j}.answer", qa.question, qa.answer)
+            for i, stage in enumerate(script.stages)
+            for j, qa in enumerate(stage.qa)
+        ]
+    )
     return [
         f'{path}: answers without the owner\'s fact "{fact}"; answer from that fact.'
         for path, question, answer in asked
@@ -384,14 +488,21 @@ def _opening_shape(script: CallScript, ctx: CheckContext) -> list[str]:
 
 def _task_first(script: CallScript, ctx: CheckContext) -> list[str]:
     """A placed call's opening that names the task before who is calling and why
-    (`call_rules.task_first_problem`)."""
-    return [
+    (`call_rules.task_first_problem`), and its reason for calling (`outbound_purpose`, what
+    the agent says when asked "why are you calling?") that names the task instead of the
+    reason: on 28 Nov 2026 the opening was fixed and the purpose still said "I am calling to
+    help you install the app"."""
+    found = [
         problem
         for path, text in agent_lines(script)
         if path in OPENING_FIELDS
         and placed_call_opening(path, ctx.lint)
         and (problem := task_first_problem(path, text))
     ]
+    if ctx.lint.places_calls and script.outbound_purpose.strip():
+        problem = task_first_problem("outbound_purpose", script.outbound_purpose)
+        found += [problem] if problem else []
+    return found
 
 
 def _several_actions(script: CallScript, _ctx: CheckContext) -> list[str]:
@@ -887,6 +998,69 @@ CHECKS: Final[tuple[Check, ...]] = (
         _two_devices,
     ),
     Check(
+        "label_mismatch",
+        frozenset({"scripts", "examples"}),
+        ANY_LANGUAGE,
+        LATIN,
+        "warn",
+        "Name only the screens this step's actions name.",
+        "code (English screen names)",
+        _label_mismatches,
+    ),
+    Check(
+        "device_path_short",
+        frozenset({"procedure"}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Give every action of the device's way, one at a time, to its end.",
+        "code (owner's device paths, device_paths.json)",
+        _device_path_short,
+    ),
+    Check(
+        "mixed_person",
+        LINES,
+        frozenset({"te", "hi"}),
+        NATIVE,
+        "warn",
+        "Say who does the action once: what they do now.",
+        "script_lint._MIXED_PERSON",
+        _mixed_person,
+    ),
+    Check(
+        "reason_unstated",
+        frozenset({"instruction", "examples"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "warn",
+        "Say first why the call is made, then ask.",
+        "script_lint._STATES_REASON",
+        _reason_unstated,
+    ),
+    Check(
+        "business_address",
+        frozenset({"frame"}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Say what the business is, without a street address or PIN code.",
+        "code (PIN codes, street words)",
+        _address,
+    ),
+    # Not healed: which place is right is the owner's to say (the stored business details or
+    # this call's request), never the writer's to pick.
+    Check(
+        "place_conflict",
+        frozenset({"frame"}),
+        ENGLISH,
+        LATIN,
+        "warn",
+        "Make the business details and the request name the same place.",
+        "code (English place names, Indian states)",
+        _place_conflict,
+        heals=False,
+    ),
+    Check(
         "ignored_fact",
         frozenset({"frame", "qa"}),
         ENGLISH,
@@ -948,7 +1122,7 @@ CHECKS: Final[tuple[Check, ...]] = (
     # is never rewritten by a repair, so the owner sees why Put it live refuses.
     Check(
         "task_first_opening",
-        frozenset({"opening"}),
+        frozenset({"opening", "frame"}),
         ANY_LANGUAGE,
         BOTH_LETTERS,
         "block",

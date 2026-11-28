@@ -204,6 +204,11 @@ class LintContext:
     #: The owner's "Never ..." rules among the pinned facts (`owner_prohibitions`), each in
     #: the owner's own words, which no line of the script may break (W3.9).
     owner_rules: tuple[OwnerRule, ...] = ()
+    #: The holder's own words: its main task and the owner's request for the script. A
+    #: screen the owner named there is theirs (`unknown_label`), a device path written there
+    #: is the one each device's step follows (`device_path_short`), and a place named there is
+    #: where the owner says the business is (`place_conflict`).
+    owner_text: str = ""
 
 
 def _promo(text: str, context: LintContext) -> Finding | None:
@@ -409,11 +414,14 @@ def unbacked_assurance(text: str, facts: str) -> str | None:
             continue
         word = match.group(0)
         # The facts are English, so a call language's word is backed by any English
-        # reassurance among them; an English word by that word itself.
+        # reassurance among them; an English word by that word itself. Only a clause that
+        # asserts it counts (`backing_clauses`): the owner's "data safe -> say we will find
+        # out" names the question, and backed "your data is very safe" before this.
+        said = backing_clauses(facts)
         backed = (
-            re.search(re.escape(word), facts, re.IGNORECASE)
+            any(re.search(re.escape(word), c, re.IGNORECASE) for c in said)
             if re.search(r"[A-Za-z]", word)
-            else _ASSURES.search(facts)
+            else any(_ASSURES.search(c) for c in said)
         )
         if not backed:
             return word
@@ -565,7 +573,7 @@ def _offer_backed(offer: str, facts: str, *, about: Sequence[str] = ()) -> bool:
     things = [w for w in words if w not in _OFFER_GLUE and len(w) > 2]
     free = bool(_FREE_FACT.search(offer)) or "free" in words
     subject = [] if things else [w for w in about if w not in _OWN_OFFERING]
-    for fact in re.split(r"(?<=[.!?;])\s+|\n", facts):
+    for fact in backing_clauses(facts, negated=True):
         said = fact.casefold()
         if free and not _FREE_FACT.search(fact):
             continue
@@ -583,6 +591,40 @@ def _said_of(clause: str, offer: str) -> list[str]:
         for w in re.findall(r"[A-Za-z]{3,}", clause.split(offer, 1)[0])
         if (word := w.casefold()) not in _OFFER_GLUE and word not in _OFFER_SUBJECT_STOP
     ]
+
+
+#: Where an owner's case turns into what to do about it ("data safe -> say we will find out").
+_CASE_ARROW: Final = re.compile(r"\s*(?:\N{RIGHTWARDS ARROW}|->|=>|\N{RIGHTWARDS DOUBLE ARROW})\s*")
+
+
+def backing_clauses(facts: str, *, negated: bool = False) -> list[str]:
+    """The clauses of the owner's facts and words that can back a claim: each sentence or
+    line, but not a question, the case side of an owner's "case -> what to do" (only what to
+    do is said), nor, unless `negated` (an offer: "no fee" says it is free), a clause that
+    says it is not so; none of those states it."""
+    out: list[str] = []
+    for part in re.split(r"(?<=[.!?;])\s+|\n", facts):
+        if not part.strip() or part.rstrip().endswith("?"):
+            continue
+        pieces = _CASE_ARROW.split(part)
+        said = pieces[-1] if len(pieces) > 1 else part
+        if negated:
+            out += [said] if said.strip() else []
+            continue
+        # A negation is read in its own clause: "kept safe and never shared" asserts "safe".
+        out += [c for c in _CLAUSE_BREAK.split(said) if c.strip() and not _NEGATED.search(c)]
+    return out
+
+
+def _native_offer_backed(kind: re.Pattern[str], facts: str) -> bool:
+    """Whether a fact backs an offer said in a call language's own letters: for free, a
+    clause saying something is free (`_FREE_FACT`); for help, a clause that itself offers
+    the business's support (`_OFFERS`), not one that merely names a team ("our team will
+    call back"), which backed a Telugu "free support service" before this."""
+    said = backing_clauses(facts, negated=True)
+    if kind is _FREE_FACT:
+        return any(_FREE_FACT.search(c) for c in said)
+    return any(_OFFERS.search(c) and _HELP_FACT.search(c) for c in said)
 
 
 def unbacked_offer(text: str, facts: str) -> str | None:
@@ -603,7 +645,7 @@ def unbacked_offer(text: str, facts: str) -> str | None:
             backed = (
                 _offer_backed(offer, facts, about=_said_of(clause, offer))
                 if latin
-                else bool(kind.search(facts))
+                else _native_offer_backed(kind, facts)
             )
             if not backed:
                 return offer.strip()
@@ -727,6 +769,191 @@ def label_problem(where: str, text: str, known: str) -> str | None:
     return (
         f'{where}: names "{label}" on their screen, which the owner\'s words do not; guide in '
         "plain words (open the menu) or use the name the facts give."
+    )
+
+
+#: A capitalised English run inside a line in a call language's own letters: how a screen
+#: name is said there ("Settings ఓపెన్ చేయండి").
+_LATIN_LABEL: Final = re.compile(r"(?<![\w'])[A-Z][\w'&+-]*(?:\s+[A-Z][\w'&+-]*){0,3}")
+#: Names a line may give that are no screen of the step: the platforms, their apps and stores,
+#: and words every phone shows.
+_NOT_A_SCREEN: Final = frozenset(
+    {"android", "iphone", "ios", "chrome", "safari", "google", "play", "store", "app",
+     "whatsapp", "otp", "sms", "upi", "ok", "okay", "sir", "madam", "hello", "hi"}
+)  # fmt: skip
+
+
+def line_labels(text: str) -> tuple[str, ...]:
+    """The screen names a line the agent says gives: `named_labels`, and in a line in a call
+    language's own letters each capitalised English run."""
+    found = list(named_labels(text))
+    if has_indic_letters(text):
+        found += [m.group(0) for m in _LATIN_LABEL.finditer(text)]
+    return tuple(dict.fromkeys(found))
+
+
+def label_mismatch(text: str, own: str, names: Sequence[str] = ()) -> str | None:
+    """The first screen name `text` (a step's line) gives that its own step's actions and
+    instruction (`own`) do not: the line says "Settings" while the actions say "Profile"
+    (Rytu Khata, 28 Nov 2026), and the person looks for a screen the step never opens."""
+    held = {w.casefold() for w in re.findall(r"[A-Za-z][\w'&+-]*", own)}
+    skip = {w.casefold() for name in names for w in name.split()}
+    for label in line_labels(text):
+        words = [w.casefold() for w in re.findall(r"[A-Za-z][\w'&+-]*", label)]
+        if not words or all(w in skip or w in _NOT_A_SCREEN for w in words):
+            continue
+        if not any(w in held for w in words if w not in _NOT_A_SCREEN):
+            return label
+    return None
+
+
+#: A first-person future verb and an imperative in one clause ("I will note it do it"), by the
+#: call languages' own endings (`call_words.json`); English writes no such single clause.
+_MIXED_PERSON: Final = _LivePattern(lambda: _extend(r"(?!)", "script_lint._MIXED_PERSON"))
+
+
+def mixed_person_problem(where: str, text: str) -> str | None:
+    """A line that says "I will do it" and "you do it" of one action in one clause (Rytu
+    Khata, 28 Nov 2026: "I will note it ... do it" for the sale's value)."""
+    found = _MIXED_PERSON.search(text)
+    if found is None:
+        return None
+    return (
+        f'{where}: "{found.group(0)}" says both that you will do it and that they should; say '
+        "it once, as what they do now."
+    )
+
+
+#: That a line or instruction says why the call is made. English here; the call languages'
+#: forms are the founder's (`call_words.json`).
+_STATES_REASON: Final = _LivePattern(
+    lambda: _extend(
+        r"\bthis\s+call\s+is\b|\b(?:we|i)(?:\s+are|\s+am|'re|'m)\s+calling\b|\bcalling\s+"
+        r"(?:you\s+)?(?:to|because|about)\b|\bthe\s+reason\b|\bwhy\s+this\s+call\b|"
+        r"\bto\s+(?:check|see|find\s+out|know|learn)\s+(?:whether|if|how)\b",
+        "script_lint._STATES_REASON",
+    ),
+    re.IGNORECASE,
+)
+#: A first step that asks whether the person has done something: a check-in.
+_ASKS_STATUS: Final = re.compile(
+    r"\b(?:ask|check|see|find\s+out|confirm)\w*\b[^.]{0,40}\b(?:whether|if)\b[^.]{0,80}\b"
+    r"(?:start\w*|us(?:e|es|ing)|install\w*|set\s*up|added|registered|activated|paid|booked|"
+    r"visited|done|taken|received|got)\b",
+    re.IGNORECASE,
+)
+
+
+def states_reason(text: str) -> bool:
+    return _STATES_REASON.search(text) is not None
+
+
+def reason_unstated_problems(script: CallScript, context: LintContext) -> list[str]:
+    """A placed call's first step that asks whether the person has done something (a
+    check-in) and never says first why it asks: neither its instruction nor its first turn in
+    a language says the call is to check, and the opening did not either. On 28 Nov 2026 the
+    owner wrote "first say we are calling to check whether they have started using it, then
+    ask", and every turn only asked "are you using it?"."""
+    if not context.places_calls or not script.stages:
+        return []
+    first = script.stages[0]
+    if not _ASKS_STATUS.search(first.instruction):
+        return []
+    if any(states_reason(line) for line in (script.opening_line, script.outbound_opening_line)):
+        return []
+    rule = "say first, in one sentence, that this call is to check it, then ask"
+    found = []
+    if not states_reason(first.instruction):
+        found.append(f"stages.0.instruction: asks before saying why the call is made; {rule}.")
+    for tag, said in first.examples.items():
+        if said.turns and not states_reason(said.turns[0]):
+            found.append(
+                f"stages.0.examples.{tag}.turns.0: asks before saying why the call is made; {rule}."
+            )
+    return found
+
+
+#: An address on the street: a PIN code or a street word.
+_PIN_CODE: Final = re.compile(r"(?<!\d)\d{6}(?!\d)|(?<!\d)\d{3}\s\d{3}(?!\d)")
+_STREET: Final = re.compile(
+    r"\b(?:road|street|lane|nagar|colony|layout|plot|door\s*no|flat\s*no|floor|opposite|"
+    r"cross\s+road|main\s+road|h\.?\s*no)\b",
+    re.IGNORECASE,
+)
+_ASKED_FOR_ADDRESS: Final = re.compile(r"\baddress\b|\bpin\s*code\b|\bdirections?\b", re.I)
+
+
+def address_problem(where: str, text: str, owner_text: str) -> str | None:
+    """A business line that gives a street address or PIN code the owner never asked to be
+    said on calls: what the business is needs neither (28 Nov 2026: "located in Guntur
+    522007" from the profile's stored address)."""
+    if not (_PIN_CODE.search(text) or _STREET.search(text)):
+        return None
+    if _ASKED_FOR_ADDRESS.search(owner_text):
+        return None
+    return (
+        f"{where}: gives a street address or PIN code; say what the business is and leave "
+        "the address out unless the owner asks for it to be said."
+    )
+
+
+#: India's states and union territories, by the English name: a place named beside one is a
+#: city in it ("Hyderabad, Telangana").
+INDIAN_STATES: Final = frozenset(
+    {"andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh", "goa",
+     "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka", "kerala",
+     "madhya pradesh", "maharashtra", "manipur", "meghalaya", "mizoram", "nagaland", "odisha",
+     "punjab", "rajasthan", "sikkim", "tamil nadu", "telangana", "tripura", "uttar pradesh",
+     "uttarakhand", "west bengal", "delhi", "puducherry", "chandigarh", "ladakh",
+     "jammu and kashmir", "lakshadweep", "andaman and nicobar islands",
+     "dadra and nagar haveli and daman and diu"}
+)  # fmt: skip
+_PLACE_AFTER: Final = re.compile(
+    r"\b(?:in|at|from|based\s+in|located\s+in|office\s+in)\s*:?\s+"
+    r"([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)"
+)
+_PLACE_PAIR: Final = re.compile(r"\b([A-Z][a-z]{2,})\s*,\s*([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)")
+_PLACE_BY_PIN: Final = re.compile(r"\b([A-Z][a-z]{2,})\s*,?\s*\d{3}\s?\d{3}\b")
+
+
+def named_places(text: str, names: Sequence[str] = ()) -> set[str]:
+    """The places `text` names: after "in", "at", "from" or "based in", beside a state, or
+    before a PIN code; never one of `names` (the business's and agent's)."""
+    skip = {n.casefold() for name in names for n in (name, *name.split()) if n}
+    found = {m.group(1) for m in _PLACE_AFTER.finditer(text)}
+    for city, state in _PLACE_PAIR.findall(text):
+        if state.casefold() in INDIAN_STATES:
+            found |= {city, state}
+    found |= {m.group(1) for m in _PLACE_BY_PIN.finditer(text)}
+    return {
+        p
+        for p in found
+        if p.casefold() not in skip
+        and not any(w.casefold() in skip for w in p.split())
+        and p.casefold() not in _NOT_A_SCREEN
+    }
+
+
+def place_conflict_problem(script: CallScript, context: LintContext) -> str | None:
+    """The business line names a place the owner's own words for this call do not, while
+    those words name another: one side is stale (28 Nov 2026: "located in Guntur" from the
+    stored profile, "Hyderabad, Telangana" in the campaign's request). Neither is picked: the
+    owner says which is right."""
+    names = (context.business_name, context.agent_name)
+    said = named_places(script.business_line, names)
+    owners = named_places(context.owner_text, names)
+    if not said or not owners:
+        return None
+    held = context.owner_text.casefold()
+    if any(p.casefold() in held for p in said):
+        return None
+    line = script.business_line.casefold()
+    if any(p.casefold() in line for p in owners):
+        return None
+    return (
+        f"business_line: says {', '.join(sorted(said))}, but the owner's words for this call "
+        f"say {', '.join(sorted(owners))}; correct the business details or the request so "
+        "both name the same place."
     )
 
 

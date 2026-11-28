@@ -157,6 +157,9 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: Pip's pending draft of that script (`campaigns/workspace.py`): id, status, the written
     #: script or the failure note. Replaced by the next request, cleared by Update or Discard.
     script_proposal: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: The owner's request the saved script was written from, copied from the open draft's
+    #: ask on save (`workspace.save_script`), read as the owner's own words by the checks.
+    script_request: Mapped[str | None] = mapped_column(Text)
     #: The agent's script version this campaign put live at its last Start.
     script_live_version: Mapped[int | None]
     #: RETIRED (D-1039): the one switch-back copy, overwritten by every automatic pass, so

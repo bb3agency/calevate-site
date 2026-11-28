@@ -24,6 +24,7 @@ replaced is never resurrected; every request is metered, refusals included (hard
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Final
@@ -505,6 +506,79 @@ def trimmed_examples(script: CallScript, cut: int, main: str) -> CallScript | No
     return CallScript.model_validate(script.model_copy(update={"stages": stages}).model_dump())
 
 
+#: Two lines this alike (shared words over all words) say the same thing.
+_SAME_LINE: Final = 0.6
+#: The fewest turns a step keeps when one of its turns only repeats another.
+_DISTINCT_TURNS: Final = 2
+
+
+def _alike(one: str, other: str) -> bool:
+    a = {w.casefold() for w in re.findall(r"\w{2,}", one)}
+    b = {w.casefold() for w in re.findall(r"\w{2,}", other)}
+    return bool(a and b) and len(a & b) / len(a | b) >= _SAME_LINE
+
+
+def trimmed_repetition(script: CallScript, cut: int) -> CallScript | None:
+    """`script` without the writer's own repetition, up to about `cut` characters, before any
+    example the call needs is taken (`trimmed_examples`); None when it repeats nothing. In
+    order: a step's answer to a question a push-back answer or an earlier step already
+    answers; a "stuck" line on a step with no actions to be stuck on; a "confused" line that
+    only says a turn again; a turn that only says another turn again, down to
+    `_DISTINCT_TURNS`. The owner's own words are never among these: a repeated line is the
+    model's, and the first saying of it stays.
+
+    Why: on 28 Nov 2026 a script at the writer's minimum of three turns a step was 11,484
+    characters against 8,000, and the fitter had nothing it was allowed to take, since its
+    only lists were turns past the minimum and other languages."""
+    taken = 0
+    asked = [o.objection for o in script.objections]
+    stages = []
+    for stage in script.stages:
+        update: dict[str, Any] = {}
+        if taken < cut:
+            kept_qa = []
+            for qa in stage.qa:
+                if taken < cut and any(_alike(qa.question, q) for q in asked):
+                    taken += len(qa.question) + len(qa.answer) + 16
+                    continue
+                kept_qa.append(qa)
+                asked.append(qa.question)
+            if len(kept_qa) != len(stage.qa):
+                update["qa"] = kept_qa
+            examples = dict(stage.examples)
+            for tag, said in stage.examples.items():
+                if taken >= cut:
+                    break
+                fields: dict[str, Any] = {}
+                if said.stuck and not stage.procedure:
+                    taken += len(said.stuck) + 16
+                    fields["stuck"] = ""
+                if said.confused and any(_alike(said.confused, t) for t in said.turns):
+                    taken += len(said.confused) + 16
+                    fields["confused"] = ""
+                turns: list[str] = []
+                for n, turn in enumerate(said.turns):
+                    left = len(turns) + len(said.turns) - n - 1
+                    if (
+                        taken < cut
+                        and left >= _DISTINCT_TURNS
+                        and any(_alike(turn, t) for t in turns)
+                    ):
+                        taken += len(turn) + 4
+                        continue
+                    turns.append(turn)
+                if len(turns) != len(said.turns):
+                    fields["turns"] = turns
+                if fields:
+                    examples[tag] = said.model_copy(update=fields)
+            if examples != stage.examples:
+                update["examples"] = examples
+        stages.append(stage.model_copy(update=update) if update else stage)
+    if taken == 0:
+        return None
+    return CallScript.model_validate(script.model_copy(update={"stages": stages}).model_dump())
+
+
 async def fitted_to_box(
     context: ScriptContext, script: CallScript
 ) -> tuple[CallScript, PromptSize | None]:
@@ -524,11 +598,15 @@ async def fitted_to_box(
             break
         if size.fits:
             cut = size.script_chars - SCRIPT_TARGET_CHARS + 50
-            shorter = trimmed_examples(script, cut, context.language)
+            shorter = trimmed_repetition(script, cut) or trimmed_examples(
+                script, cut, context.language
+            )
         else:
             cut = size.over + size.over // 10 + 50
-            shorter = trimmed_procedures(script, cut) or trimmed_examples(
-                script, cut, context.language
+            shorter = (
+                trimmed_repetition(script, cut)
+                or trimmed_procedures(script, cut)
+                or trimmed_examples(script, cut, context.language)
             )
         if shorter is None:
             break

@@ -28,11 +28,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.business_frame import BUSINESS_KIND
+from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import ExtractionField, FieldType, call_level_detail
 from calevate_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS
 from calevate_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
@@ -62,6 +64,7 @@ from apps.api.agents.field_suggestions import (
 )
 from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
 from apps.api.agents.owner_plan_shapes import adoption_call, adoption_reason_field
+from apps.api.agents.owner_plan_text import NotedDetail, noted_details
 from apps.api.agents.script_builder import recompile_collect
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
 from apps.api.billing.models import (
@@ -427,38 +430,92 @@ ADOPTION_REASON_WHY: Final = (
 )
 
 
+#: Why a detail the owner's request lists is offered, as the owner reads it.
+NOTED_DETAIL_WHY: Final = "Your request asks the calls to note this."
+#: A detail about which device the person has: its choices are the devices the text names.
+_DEVICE_DETAIL: Final = re.compile(r"\b(?:phone|device|mobile|handset)\b", re.IGNORECASE)
+
+
+def _offered(field: ExtractionField, reason: str) -> Suggestion:
+    values = list(field.enum_values or [])
+    return Suggestion(
+        id=suggestion_fingerprint("new_field", "", values, field.label),
+        kind="new_field",
+        field_key=field.key,
+        field_label=field.label,
+        values=values,
+        field=field,
+        reason=reason,
+        source="purpose",
+    )
+
+
+def _noted_field(
+    detail: NotedDetail, purpose: str, taken: list[ExtractionField]
+) -> ExtractionField | None:
+    """The typed detail the owner's request asks to note: a choice of the options they list
+    ("which phone (Android / iPhone)"), or of the devices the text names for a detail about
+    the device, else free text. None for a detail already noted under its label."""
+    labels = {normalise(f.label) for f in [*taken, *CORE_FIELDS]}
+    if normalise(detail.label) in labels:
+        return None
+    key = _key_for(detail.label, {f.key for f in taken})
+    if key is None:
+        return None
+    choices = list(detail.choices)
+    if not choices and _DEVICE_DETAIL.search(detail.label):
+        devices = [p.label for p in named_platforms(purpose)]
+        choices = devices if len(devices) >= 2 else []
+    if choices and "other" not in {c.casefold() for c in choices}:
+        choices.append("Other")
+    return ExtractionField(
+        key=key,
+        label=detail.label,
+        type="enum" if choices else "text",
+        enum_values=choices or None,
+        reason=f"What the person said about it: {detail.label.casefold()}.",
+    )
+
+
 def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
-    """The detail a call shape needs, offered by code rather than the model: a campaign whose
-    calls check whether people have started using something (`owner_plan_shapes`) is offered
-    `ADOPTION_REASON_FIELD`, a typed choice whose counts the results page shows
-    (`campaigns/results` reads choice fields), with the person's own words kept where no
-    choice fits. Offered, never added: the job's list changes only when the owner accepts
-    (D-715). [] once the job notes it under its key or label."""
-    if kind != "campaign" or not adoption_call(inputs.purpose):
-        return []
-    # The owner's own reasons as the choices where the task lists them (28 Nov 2026).
-    wanted = adoption_reason_field(inputs.purpose)
-    if any(
-        f.key == wanted.key or normalise(f.label) == normalise(wanted.label) for f in inputs.fields
-    ):
-        return []
-    try:
-        validate_fields([*inputs.fields, wanted])
-    except ProblemError:
-        return []
-    values = list(wanted.enum_values or [])
-    return [
-        Suggestion(
-            id=suggestion_fingerprint("new_field", "", values, wanted.label),
-            kind="new_field",
-            field_key=wanted.key,
-            field_label=wanted.label,
-            values=values,
-            field=wanted,
-            reason=ADOPTION_REASON_WHY,
-            source="purpose",
-        )
-    ]
+    """The details the call needs, offered by code rather than the model:
+
+    * a campaign whose calls check whether people have started using something
+      (`owner_plan_shapes`) is offered `ADOPTION_REASON_FIELD`, a typed choice whose counts
+      the results page shows (`campaigns/results` reads choice fields), with the person's
+      own words kept where no choice fits, its choices the owner's own reasons where they
+      list them;
+    * each detail the owner's request or task lists to note ("DETAILS TO NOTE: why not using
+      yet; which phone (Android / iPhone); how far they got", `owner_plan_text.
+      noted_details`), typed as a choice where they list options (28 Nov 2026: all three
+      were ignored).
+
+    Offered, never added: the job's list changes only when the owner accepts (D-715). A
+    detail the job already notes under its key or label is not offered again."""
+    out: list[Suggestion] = []
+    taken = list(inputs.fields)
+
+    def fits(field: ExtractionField) -> bool:
+        if any(f.key == field.key or normalise(f.label) == normalise(field.label) for f in taken):
+            return False
+        try:
+            validate_fields([*taken, field])
+        except ProblemError:
+            return False
+        return True
+
+    if kind == "campaign" and adoption_call(inputs.purpose):
+        wanted = adoption_reason_field(inputs.purpose)
+        if fits(wanted):
+            out.append(_offered(wanted, ADOPTION_REASON_WHY))
+        # Noted already, or offered just now: the owner's "why not using yet" is this detail.
+        taken.append(wanted)
+    for detail in noted_details(inputs.purpose):
+        field = _noted_field(detail, inputs.purpose, taken)
+        if field is not None and fits(field):
+            out.append(_offered(field, NOTED_DETAIL_WHY))
+            taken.append(field)
+    return out
 
 
 def _new_field(
@@ -552,8 +609,14 @@ def _table(kind: JobKind) -> str:
 
 
 def _aims(kind: JobKind) -> str:
-    """What the job is for: a campaign's main task, purpose and goal; a line's main task."""
-    return "j.main_task, j.purpose, j.goal" if kind == "campaign" else "j.main_task, NULL, NULL"
+    """What the job is for: a campaign's main task, purpose and goal; a line's main task; and
+    the owner's request for either's script."""
+    # The owner's request for the script (the open draft's, else the one the saved script was
+    # kept from): its "details to note" are offered by `shape_suggestions`.
+    request = "COALESCE(j.script_proposal->'ask'->>'instruction', j.script_request)"
+    if kind == "campaign":
+        return f"j.main_task, j.purpose, j.goal, {request}"
+    return f"j.main_task, NULL, NULL, {request}"
 
 
 def _calls_of(kind: JobKind) -> str:

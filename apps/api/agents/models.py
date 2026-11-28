@@ -2306,6 +2306,8 @@ class InboundLine(PKMixin, TimestampMixin, Base):
     #: The line's call script, a `CallScript` as JSON (as `campaigns.script`).
     script: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     script_proposal: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: The owner's request the saved script was written from (as `campaigns.script_request`).
+    script_request: Mapped[str | None] = mapped_column(Text)
     #: What the line notes from each call, in the extraction-schema field shape.
     extraction_fields: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")

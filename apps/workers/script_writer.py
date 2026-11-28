@@ -42,12 +42,15 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.call_script import (
+    MAX_SCENARIO_QA,
     MAX_SCRIPT_STAGES,
     CallScript,
     ConversationStage,
+    ScenarioQa,
     ScriptPolicies,
     is_example_led,
 )
+from calevate_shared.device_paths import named_platforms
 from calevate_shared.opening_notices import OpeningNotices
 from calevate_shared.spoken_guard import (
     ENGLISH_RUN,
@@ -66,12 +69,25 @@ from apps.api.agents.owner_plan_shapes import (
     ADOPTION_REASON_FIELD,
     adoption_call,
     adoption_framed,
+    adoption_in_place,
     device_split,
+    owner_reason_answers,
     owner_reasons,
+    with_noted_details,
+)
+from apps.api.agents.owner_plan_text import (
+    SECTION_BUDGET,
+    device_ways,
+    every_step_rules,
+    owner_answers,
+    owner_cases,
+    owner_head,
+    owner_sections,
+    section_for,
 )
 from apps.api.agents.owner_words import owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
-from apps.api.agents.script_lint import instruction_fields, offers_call_back
+from apps.api.agents.script_lint import LintContext, instruction_fields, offers_call_back
 from apps.api.agents.script_plan import (
     PlanStep,
     ScriptPlan,
@@ -375,6 +391,11 @@ def example_problems(script: CallScript, context: ScriptContext) -> list[str]:
     return found
 
 
+def writer_lint(context: ScriptContext) -> LintContext:
+    """The holder's lint context with the owner's own words (`LintContext.owner_text`)."""
+    return replace(context.lint(), owner_text=context.owners_words)
+
+
 def checked(
     script: CallScript, context: ScriptContext, *, before: CallScript | None = None
 ) -> list[str]:
@@ -384,13 +405,16 @@ def checked(
     the ways out every placed call needs, and the example turns' own (`example_problems`).
     With `before` (a change), a finding the script already had is the owner's, not the
     writer's. What no step rewrite can mend is warned by `_off_step_warnings`."""
-    registry = script_checks.CheckContext(lint=context.lint(), plan=context.owner_plan)
+    registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
     found = [
         *script_checks.writer_findings(script, registry),
         *(
             problem
             for path, text in instruction_fields(script)
-            if (problem := english_problem(path, text))
+            # A push-back answer is said in the call language, as the frame writer writes it
+            # (`own_letters` reads it so): held to English here too, its repair could never
+            # pass both, and the frame's invented answers stayed (28 Nov 2026).
+            if not path.startswith("objections.") and (problem := english_problem(path, text))
         ),
         *(way_out_problems(script) if context.placed else ()),
         *example_problems(script, context),
@@ -667,16 +691,33 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     adoption steps only on a plan Pip made (from the main task's list, an outline or the
     playbook); the device paths on a saved script's kept steps too, since a whole rewrite
     keeps those steps and one step for both phones was the defect (28 Nov 2026). The owner's
-    own steps are kept as they are."""
+    reasons and answers come from their main task's list or their own "why" part of a laid-out
+    request (`owner_reason_answers`), and each device's path from their request where it
+    writes one. Every detail the job notes goes to the step that asks it
+    (`with_noted_details`). The owner's own steps keep their words and order."""
+    lint = context.lint()
+    # A detail judged from the whole call, or a call back's, is never a step's question.
+    collect = tuple(c for c in lint.collect if c not in lint.judged and c not in lint.call_back)
+    noted = {label.casefold(): label for label in lint.collect}
+    reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
     if plan.source == "owner":
-        return plan
+        # Their words and order stay; the reason detail they accepted still needs a step.
+        if adopting(context) and reason:
+            plan = adoption_in_place(plan, reason_label=reason)
+        return with_noted_details(plan, collect)
     if plan.source != "script" and adopting(context):
-        noted = {label.casefold(): label for label in context.lint().collect}
-        reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
+        answers = owner_reason_answers(context.instruction) or owner_reason_answers(
+            context.main_task
+        )
         reasons = owner_reasons(context.main_task) or owner_reasons(context.instruction)
-        plan = with_required_ways(adoption_framed(plan, reason_label=reason, reasons=reasons))
+        if answers:
+            reasons = tuple(r for r, _a in answers)
+        plan = with_required_ways(
+            adoption_framed(plan, reason_label=reason, reasons=reasons, answers=answers)
+        )
     text = " ".join((context.main_task, context.instruction, *context.brief.facts))
-    return device_split(plan, text)
+    plan = device_split(plan, text, owner_text=context.owners_words)
+    return with_noted_details(plan, collect)
 
 
 def outline_request(
@@ -882,6 +923,15 @@ def _ask(
     # A request that lays out the steps reaches each step as its plan entry; only what the
     # owner said around the steps (tone, "Rules: ...") is the owner's ask for every step.
     asked = owner_notes(context.instruction) if context.replans else context.instruction
+    section = owner_section(context, step)
+    sections = owner_sections(context.owners_words)
+    if sections:
+        # A request laid out under headings reaches each step as its own part of it, and
+        # every step gets what binds them all: cut at a fixed length instead, every step saw
+        # the first 1,200 characters and none of the cases written under the later headings.
+        asked = " ".join(
+            p for p in (owner_head(context.instruction), every_step_rules(sections)) if p
+        )
     instruction = " ".join(p for p in (asked, note) if p.strip())
     return StepAsk(
         brief=context.written_brief(),
@@ -895,7 +945,44 @@ def _ask(
         tone=TONES.get(context.tone or "", ""),
         current=current,
         problems=tuple(problems),
+        owner_words=section[:SECTION_BUDGET],
     )
+
+
+def owner_section(context: ScriptContext, step: PlanStep) -> str:
+    """The part of the owner's laid-out request about `step` (`owner_plan_text.section_for`:
+    a "STEP n" heading for a numbered step, else the heading naming it), or ""."""
+    sections = owner_sections(context.owners_words)
+    if not sections:
+        return ""
+    found = section_for(sections, step.name, step.intent, number=None if step.side else step.number)
+    if found is None:
+        return ""
+    # One device's path is written from that device's part alone.
+    device = named_platforms(step.name)
+    if step.side and device:
+        return device_ways(found.body).get(device[0].id, found.body)
+    return found.body
+
+
+def owner_cases_kept(section: str, words: StepWords) -> StepWords:
+    """`words` with each case the owner wrote for the step (`owner_plan_text.owner_cases`)
+    first among its answers, in the owner's own words: the case as what the person says,
+    what the owner said to do as the answer. Laid by code, so the owner's "forgot -> remind
+    them in one sentence what it does" can never be lost to a model that asks "why?" three
+    ways (Rytu Khata, 28 Nov 2026). A case that routes the call ("go to", "end the call") is
+    a way out, not an answer, and the model's answers to a question a case already holds go."""
+    cases = [
+        (when, said)
+        for when, said in owner_cases(section)
+        if not re.search(r"\bgo(?:es)?\s+to\b|\bend\s+(?:the\s+)?call\b", said, re.IGNORECASE)
+    ]
+    if not cases:
+        return words
+    owned = [ScenarioQa(question=when[:300], answer=said[:1000]) for when, said in cases]
+    asked = {q.question.casefold() for q in owned}
+    rest = [qa for qa in words.qa if qa.question.casefold() not in asked]
+    return replace(words, qa=tuple([*owned, *rest][:MAX_SCENARIO_QA]))
 
 
 def owners_words_kept(plan: ScriptPlan, key: str, words: StepWords) -> StepWords:
@@ -957,7 +1044,9 @@ async def _written(
             log.info("script_step_refused", extra={"reason": result.code})
             out.refused = out.refused or result
             continue
-        out.words[key] = owners_words_kept(plan, key, result.value)
+        kept = owners_words_kept(plan, key, result.value)
+        step = plan.step(key)
+        out.words[key] = owner_cases_kept(owner_section(context, step), kept) if step else kept
     return out
 
 
@@ -1267,6 +1356,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
                 tenant_leg=context.tenant_leg,
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=request_timeout(started) or MIN_REQUEST_S,
+                answers=owner_answers(context.owners_words),
             )
         )
         if base is None or context.pip_owned or not (base.identity or base.goal)
@@ -1289,9 +1379,55 @@ async def _whole(request: WriteRequest) -> WriteResult:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
     script = with_sensitive_rails(_settled(context, script, base=None), context.brief.fit)
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
-    script = _policies(context, done.script, base)
+    script, fixed = await _frame_fixed(context, done.script, started)
+    script = _policies(context, script, base)
     left = [*_warnings(done.left, script), *_off_step_warnings(context, script)]
-    return WriteResult(script, [*spends, *done.spends], left, plan, read)
+    return WriteResult(script, [*spends, *done.spends, *fixed], left, plan, read)
+
+
+#: The parts outside the steps a whole script's own findings are repaired in, once.
+_FRAME_PARTS: Final = re.compile(
+    r"^(?:outbound_purpose|business_line|identity|goal|ending|objections\.\d+\.response|"
+    r"faqs\.\d+\.answer)$"
+)
+
+
+async def _frame_fixed(
+    context: ScriptContext, script: CallScript, started: float
+) -> tuple[CallScript, list[Spent]]:
+    """`script` with the writer's own findings on the parts outside the steps (a task-first
+    reason for calling, an invented reassurance in a push-back answer, an address in the
+    business line) fixed by one small parts request (`step_writer.write_parts`), each line
+    kept only where it no longer has that finding. Before this a whole script's frame was
+    never sent back, so its findings reached the owner as warnings and blocks they could
+    not clear (28 Nov 2026: "I am calling to help you install ...")."""
+    found = [p for p in checked(script, context) if _FRAME_PARTS.match(p.partition(": ")[0])]
+    lines = [
+        (path, said, [p.partition(": ")[2] for p in found if p.partition(": ")[0] == path])
+        for path in dict.fromkeys(p.partition(": ")[0] for p in found)
+        if (said := _string_at(script, path)) is not None
+    ]
+    timeout_s = request_timeout(started)
+    if not lines or timeout_s is None:
+        return script, []
+    try:
+        answer = await write_parts(
+            lines,
+            language=context.language,
+            tenant_leg=context.tenant_leg,
+            quota_exhausted=context.quota_exhausted,
+            timeout_s=timeout_s,
+        )
+    except ProblemError as refused:
+        return script, [refused]
+    except UnusableAnswerError:
+        # The frame as written stays, its findings warned: this pass never stops a script.
+        log.info("script_frame_parts_unusable")
+        return script, []
+    fixed = with_parts(script, answer.value)
+    still = {p.partition(": ")[0] for p in checked(fixed, context)}
+    kept = {path: text for path, text in answer.value.items() if path not in still}
+    return (with_parts(script, kept) if kept else script), [answer]
 
 
 def _settled(context: ScriptContext, script: CallScript, *, base: CallScript | None) -> CallScript:
@@ -1304,7 +1440,7 @@ def _settled(context: ScriptContext, script: CallScript, *, base: CallScript | N
 
 def _off_step_warnings(context: ScriptContext, script: CallScript) -> list[LeftOut]:
     """Findings on no step (the goal, a quick fact, the script as a whole) as warnings."""
-    registry = script_checks.CheckContext(lint=context.lint(), plan=context.owner_plan)
+    registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
     found = [
         *script_checks.texts(script_checks.run(script, registry)),
         *structure_problems(

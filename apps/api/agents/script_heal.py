@@ -60,7 +60,7 @@ JOB: Final = "repair_holder_script"
 DEBOUNCE_S: Final = 30
 #: Joined to the script before it is hashed into `script_heal_inputs`: a new or changed check
 #: changes it, so every script is checked once more by the next sweep.
-CHECKS_VERSION: Final = "heal-7"
+CHECKS_VERSION: Final = "heal-8"
 #: The key in `script_heal_fixed` that records a whole-script rewrite asked for under the
 #: current rules (`workers/script_heal._ask_rewrite`), so it is asked once per holder.
 REWRITE_KEY: Final = f"pip_rewrite:{REWRITE_RULES}"
@@ -133,8 +133,25 @@ async def holder_lint_context(
         if kind == "campaign"
         else None
     )
+    # The holder's own words: its main task and the owner's request for the script (the open
+    # draft's, else the one the saved script was kept from), whose screen names and places
+    # are the owner's (`LintContext.owner_text`).
+    owned = (
+        await session.execute(
+            text(
+                "SELECT main_task, COALESCE(script_proposal->'ask'->>'instruction', "
+                f"script_request) FROM {table_of(kind)} WHERE id = :h"
+            ),
+            {"h": holder_id},
+        )
+    ).one_or_none()
+    owner_text = "\n".join(str(p) for p in (owned or ()) if p)
     return replace(
-        lint, promo=False, language=str(language or lint.language), judged=details.judged
+        lint,
+        promo=False,
+        language=str(language or lint.language),
+        judged=details.judged,
+        owner_text=owner_text,
     )
 
 

@@ -379,7 +379,8 @@ async def save_script(
         await session.execute(
             text(
                 "UPDATE inbound_lines SET script = CAST(:s AS jsonb), version = version + 1, "
-                "updated_at = now() WHERE id = :lid RETURNING version"
+                "script_request = COALESCE(script_proposal->'ask'->>'instruction', "
+                "script_request), updated_at = now() WHERE id = :lid RETURNING version"
             ),
             {"s": script.model_dump_json(), "lid": line_id},
         )
