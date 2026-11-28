@@ -24,7 +24,9 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from calevate_shared.call_script import STANDARD_VARIABLES, CallScript, extract_variable_names
+from calevate_shared.engine import PLATFORM_CALL_VARIABLES
+from calevate_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -550,6 +552,161 @@ async def copy_workspace(
         )
 
 
+#: The most scripts "Start from another script" lists.
+COPY_SOURCES_MAX: Final = 50
+
+CopySourceKind = Literal["campaign", "inbound_line"]
+
+
+@dataclass(frozen=True, slots=True)
+class CopySource:
+    kind: CopySourceKind
+    id: UUID
+    name: str
+    steps: int
+
+
+def _steps_of(script: CallScript) -> int:
+    return len(script.stages) or len(script.steps)
+
+
+async def copy_sources(session: AsyncSession, campaign_id: UUID) -> list[CopySource]:
+    """This account's other campaigns and inbound lines that have a script, newest first
+    (W6.4). RLS decides whose."""
+    from apps.api.inbound.lines import list_lines
+
+    await _campaign_row(session, campaign_id)
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, name, script FROM campaigns WHERE id <> :cid AND script IS NOT NULL "
+                "AND archived_at IS NULL ORDER BY updated_at DESC, id LIMIT :n"
+            ),
+            {"cid": campaign_id, "n": COPY_SOURCES_MAX},
+        )
+    ).all()
+    found: list[CopySource] = []
+    for row in rows:
+        script = _script(row.script)
+        if script is not None:
+            found.append(CopySource("campaign", row.id, str(row.name), _steps_of(script)))
+    for line in await list_lines(session):
+        if line.script is not None:
+            found.append(CopySource("inbound_line", line.id, line.name, _steps_of(line.script)))
+    return found[:COPY_SOURCES_MAX]
+
+
+async def read_copy_source(
+    session: AsyncSession, kind: CopySourceKind, holder_id: UUID
+) -> tuple[str, CallScript]:
+    """The name and script of one of this account's campaigns or inbound lines."""
+    from apps.api.inbound.lines import read_line
+
+    if kind == "inbound_line":
+        line = await read_line(session, holder_id)
+        if line.script is None:
+            raise ProblemError.not_found("Script")
+        return line.name, line.script
+    row = await _campaign_row(session, holder_id)
+    script = _script(row.script)
+    if script is None:
+        raise ProblemError.not_found("Script")
+    name = (
+        await session.execute(
+            text("SELECT name FROM campaigns WHERE id = :cid"), {"cid": holder_id}
+        )
+    ).scalar_one()
+    return str(name), script
+
+
+def for_a_new_job(script: CallScript) -> CallScript:
+    """A script copied from another job, as this campaign's draft. The notice words woven into
+    the source's opening belong to that job's line (D-971), so they are dropped here and the
+    notice writer weaves them again once this campaign keeps it; until then the stored
+    notice sentences are said beside the opening, as for any new opening."""
+    return script.model_copy(
+        update={
+            "opening_notices": OpeningNotices(),
+            "outbound_opening_notices": OpeningNotices(),
+        }
+    )
+
+
+async def offer_script(
+    session: AsyncSession,
+    campaign_id: UUID,
+    script: CallScript,
+    *,
+    origin: str,
+    requested_by: UUID | None,
+) -> CampaignProposal:
+    """Put a copied or pasted script in front of the owner as a draft to review (W6.4): the
+    same review, Keep and Discard as Pip's draft, so nothing is live until it is kept, and
+    Keep saves it through the same checks as any save. Refused while Pip is writing."""
+    row = await _campaign_row(session, campaign_id, lock=True)
+    now = datetime.now(UTC)
+    pending = _proposal(row.script_proposal, now=now)
+    if pending is not None and pending.status == "drafting":
+        raise ProblemError.conflict(
+            "campaign_script_in_progress",
+            "Pip is still writing this campaign's script.",
+            remediation="Wait for it to appear, or press Stop first.",
+        )
+    record: dict[str, Any] = {
+        "id": str(uuid7()),
+        "status": "ready",
+        "requested_at": now.isoformat(),
+        "requested_by": None if requested_by is None else str(requested_by),
+        "base_script": row.script,
+        "script": for_a_new_job(script).model_dump(mode="json"),
+        "disclosure": f"{origin}. Nothing changes until you keep it.",
+        COPIED_KEY: origin,
+    }
+    await session.execute(
+        text("UPDATE campaigns SET script_proposal = CAST(:p AS jsonb) WHERE id = :cid"),
+        {"p": json.dumps(record), "cid": campaign_id},
+    )
+    proposal = _proposal(record, now=now)
+    assert proposal is not None
+    return proposal
+
+
+async def offered_copy(session: AsyncSession, campaign_id: UUID, proposal_id: UUID) -> bool:
+    """Is this draft one the owner copied or pasted rather than one Pip wrote? Kept as
+    `copied` in the script's history when it is kept."""
+    found = (
+        await session.execute(
+            text(
+                "SELECT script_proposal ? :key FROM campaigns WHERE id = :cid "
+                "AND script_proposal->>'id' = :pid"
+            ),
+            {"key": COPIED_KEY, "cid": campaign_id, "pid": str(proposal_id)},
+        )
+    ).scalar()
+    return bool(found)
+
+
+CALLER_NAME_KEY: Final = STANDARD_VARIABLES[0][0]
+
+#: The key a copied or pasted draft carries in `script_proposal`.
+COPIED_KEY: Final = "copied_from"
+
+
+def script_details(script: CallScript | None) -> list[str]:
+    """The list columns this script speaks, in the order it uses them: what the People tab
+    shows as chips before an upload ("This script uses: name, village"). The caller's name
+    is `name`; the platform's own variables are filled by us and are left out."""
+    if script is None:
+        return []
+    out: list[str] = []
+    for key in extract_variable_names(script.model_dump_json()):
+        if key == CALLER_NAME_KEY:
+            out.append("name")
+        elif key not in PLATFORM_CALL_VARIABLES:
+            out.append(key.replace("_", " "))
+    return list(dict.fromkeys(out))
+
+
 async def holds_engine_agent(session: AsyncSession, campaign_id: UUID) -> bool:
     """The campaign has its own engine agent and is still going, so an edit reaches its
     calls now (`put_campaign_live`) rather than at its next Start or test call."""
@@ -568,20 +725,30 @@ async def holds_engine_agent(session: AsyncSession, campaign_id: UUID) -> bool:
 
 __all__ = [
     "CAMPAIGN_SCRIPT_JOB",
+    "COPIED_KEY",
+    "COPY_SOURCES_MAX",
     "MAIN_TASK_MAX",
     "CampaignProposal",
+    "CopySource",
+    "CopySourceKind",
     "Workspace",
     "add_link",
     "add_note",
     "clear_proposal",
+    "copy_sources",
+    "for_a_new_job",
     "holds_engine_agent",
+    "offer_script",
+    "offered_copy",
     "pick_source",
     "read_call_script",
+    "read_copy_source",
     "read_script_proposal",
     "read_workspace",
     "request_proposal",
     "restore_version",
     "save_main_task",
     "save_script",
+    "script_details",
     "set_sources",
 ]

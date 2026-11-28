@@ -1010,6 +1010,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "What a client pays from calling credit for one more block of AI help in a month.",
         details="A block already bought keeps its amount.",
     ),
+    "extra_call_line_inr_per_month": _m(
+        "billing",
+        "prices",
+        "Price of one more call at once",
+        "A client's monthly price for each call at once past the four it adds itself.",
+        details=(
+            "Shown on the client's Phone number screen; empty, it says the price is not "
+            "available yet. Our team still adds such a line."
+        ),
+    ),
     "usd_inr_rate": _m(
         "billing",
         "prices",
@@ -1921,6 +1931,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "self_serve_inr_per_min": ControlHint(unit="per minute"),
     "platform_fee_inr": ControlHint(unit="per month"),
     "partner_referral_reward_inr": ControlHint(unit="per referral"),
+    "extra_call_line_inr_per_month": ControlHint(unit="per month"),
     "ai_overage_block_inr": ControlHint(unit="per block"),
     "usd_inr_rate": ControlHint(unit="per US dollar"),
     "trial_call_max_seconds": ControlHint(kind="duration", unit="seconds"),
@@ -2084,6 +2095,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "ai_overage_block_inr": "Every client who buys extra AI help pays this amount.",
     "partner_referral_reward_inr": "Every partner whose referred account first pays is credited "
     "this amount, and the public partner page shows it.",
+    "extra_call_line_inr_per_month": "Every client sees this price for a fifth call at once "
+    "and more.",
     "usd_inr_rate": "Used only if no rate was ever published, or with the override on.",
     "usd_inr_rate_override": "Every dollar cost converts at your manual rate while this is on.",
     "payment_provider": "Clients pay through the provider you choose.",

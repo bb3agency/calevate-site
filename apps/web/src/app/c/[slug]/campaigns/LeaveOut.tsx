@@ -1,0 +1,138 @@
+"use client";
+
+import { UserMinus } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { StatusPill } from "@/components/console/statusPill";
+import { FIELD, ProblemNotice, Skeleton, formatCount, formatPhone } from "@/components/ui";
+import { useLeaveOut, useLeftOut, usePutBack } from "@/lib/api/campaigns";
+import { useClientRealm } from "@/lib/api/session";
+
+import { FoldSection } from "./FoldSection";
+
+/** Numbers in pasted text: anything with enough digits to be a phone number. */
+export function phonesIn(text: string): string[] {
+  return (text.match(/\+?[\d][\d\s()-]{7,}\d/g) ?? []).map((n) => n.trim());
+}
+
+/**
+ * "LEAVE THESE PEOPLE OUT" (W6.2): numbers this campaign never calls, such as existing
+ * customers, kept out of any later upload too. Only this campaign: the account's
+ * Do-not-call list is the rule for every call and is not changed here.
+ */
+export function LeaveOut({
+  campaignId,
+  canWrite,
+  refusal,
+  stopped,
+}: {
+  campaignId: string;
+  canWrite: boolean;
+  refusal: string | undefined;
+  stopped: boolean;
+}) {
+  const { session } = useClientRealm();
+  const list = useLeftOut(session, campaignId);
+  const leave = useLeaveOut(session, campaignId);
+  const putBack = usePutBack(session, campaignId);
+  const [text, setText] = useState("");
+  const leaveFeedback = useActionFeedback(leave, {
+    errorDisplay: "inline",
+    successToast: (out) => (out.left_out === 1 ? "1 person left out" : `${formatCount(out.left_out)} people left out`),
+  });
+  const putBackFeedback = useActionFeedback(putBack, { successToast: "Put back on the list" });
+  // The box empties once the numbers are left out, so the next paste starts clean.
+  useEffect(() => {
+    if (leaveFeedback.status === "success") setText("");
+  }, [leaveFeedback.status]);
+  const phones = phonesIn(text);
+  const disabled = !canWrite || stopped;
+
+  return (
+    <FoldSection
+      title="Leave people out"
+      tone="people"
+      hint="Only this campaign. Your Do-not-call list still applies to every call."
+    >
+      <div className="space-y-3">
+        <label className="block text-meta font-medium text-ink">
+          Numbers to leave out
+          <textarea
+            className={`${FIELD} mt-1 block`}
+            rows={3}
+            value={text}
+            disabled={disabled || leave.isPending}
+            placeholder="98765 43210, 91234 56789"
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        {leave.error != null && <ProblemNotice error={leave.error} />}
+        <ActionButton
+          variant="secondary"
+          title={refusal}
+          disabled={disabled || phones.length === 0}
+          status={leaveFeedback.status}
+          pendingLabel="Leaving out"
+          successLabel="Left out"
+          onClick={() => leaveFeedback.run(phones)}
+        >
+          <UserMinus aria-hidden className="h-4 w-4" />
+          {phones.length > 1 ? `Leave ${formatCount(phones.length)} out` : "Leave out"}
+        </ActionButton>
+        {leave.data && (leave.data.already > 0 || leave.data.malformed > 0) && (
+          <ul role="status" className="flex flex-wrap gap-x-4 gap-y-1">
+            {leave.data.already > 0 && (
+              <li>
+                <StatusPill>{`${formatCount(leave.data.already)} already left out`}</StatusPill>
+              </li>
+            )}
+            {leave.data.malformed > 0 && (
+              <li>
+                <StatusPill tone="warn">{`${formatCount(leave.data.malformed)} unreadable, skipped`}</StatusPill>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
+
+      <div className="mt-6 border-t border-line pt-4">
+        {list.isPending ? (
+          <Skeleton rows={2} />
+        ) : list.isError ? (
+          <ProblemNotice error={list.error} onRetry={() => list.refetch()} />
+        ) : list.data.total === 0 ? (
+          <p className="text-meta text-ink-muted">Nobody left out.</p>
+        ) : (
+          <>
+            <p className="text-meta text-ink-muted">
+              {list.data.total === 1 ? "1 person left out" : `${formatCount(list.data.total)} people left out`}
+            </p>
+            <ul className="mt-2 divide-y divide-line">
+              {list.data.people.map((person) => (
+                <li key={person.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 break-words text-body text-ink">
+                    {person.name ? `${person.name} · ` : ""}
+                    {formatPhone(person.phone_e164)}
+                    {!person.on_list && <span className="text-meta text-ink-muted"> · not on the list</span>}
+                  </span>
+                  <ActionButton
+                    variant="secondary-sm"
+                    title={refusal}
+                    disabled={disabled}
+                    status={putBack.variables?.includes(person.id) ? putBackFeedback.status : "idle"}
+                    pendingLabel="Putting back"
+                    successLabel="Put back"
+                    onClick={() => putBackFeedback.run([person.id])}
+                  >
+                    Put back
+                  </ActionButton>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </FoldSection>
+  );
+}

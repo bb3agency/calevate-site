@@ -91,6 +91,22 @@ export function useAskForMoreLines(
   });
 }
 
+export type SelfServeLines = components["schemas"]["SelfServeLinesOut"];
+
+/**
+ * `POST /v1/call-lines/self-serve` (`org:manage`) — add calls at once yourself, up to the
+ * server's `self_serve_up_to`, while the shared pool has room; otherwise the server asks our
+ * team and answers `queued` with the reason (W6.6).
+ */
+export function useAddCallLines(session: Session): UseMutationResult<SelfServeLines, Error, number> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (wanted: number) =>
+      apiRequest<SelfServeLines>(session, "/v1/call-lines/self-serve", { method: "POST", body: { wanted } }),
+    onSettled: () => void client.invalidateQueries({ queryKey: myCallLinesKey(session) }),
+  });
+}
+
 export type OpenCallLineRequest = components["schemas"]["OpenCallLineRequestOut"];
 export const OPEN_CALL_LINE_REQUESTS_KEY = ["call-line-requests"] as const;
 export const OPEN_CALL_LINE_REQUESTS_PATH = "/v1/admin/call-line-requests";

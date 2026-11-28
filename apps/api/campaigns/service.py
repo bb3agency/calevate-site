@@ -48,6 +48,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any, Final
 from uuid import UUID
 
+from calevate_shared.calling_window import IST
 from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -114,6 +115,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.db.transition import transition_status
 from apps.api.engine.dial_lines import outbound_line_pool
+from apps.api.ingest.lead_policy import business_holidays
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import events as integration_events
 from apps.api.legal.service import agreements_blocker
@@ -823,6 +825,16 @@ def campaign_hours_open(calling_hours: dict[str, Any] | None, now_ist: datetime)
 # `dispatch_blockers` and `check_dispatch` already share.
 CAMPAIGN_STOPPED_RULE = "campaign_not_running"
 CAMPAIGN_WINDOW_CLOSED_RULE = "campaign_window_closed"
+#: Today (IST) is on the business's holiday list (W6.3, `lead_policy.business_holidays`).
+CAMPAIGN_HOLIDAY_RULE = "campaign_holiday"
+#: How many of the coming holidays a campaign's screen names.
+HOLIDAYS_SHOWN = 10
+
+
+async def holiday_today(session: AsyncSession, now_ist: datetime) -> bool:
+    """Is today, in IST, one of the business's holidays? Campaigns dial nobody on one: the
+    dispatcher plans with this and every dial asks again (`campaign_dialable_now`)."""
+    return now_ist.astimezone(IST).date() in await business_holidays(session)
 
 
 async def campaign_dialable_now(
@@ -873,6 +885,8 @@ async def campaign_dialable_now(
         return CAMPAIGN_STOPPED_RULE
     if not campaign_window_open(row[0], now_ist):
         return CAMPAIGN_WINDOW_CLOSED_RULE
+    if await holiday_today(session, now_ist):
+        return CAMPAIGN_HOLIDAY_RULE
     return None
 
 
@@ -2340,10 +2354,38 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
             if campaign[9] is not None and status in ("draft", "scheduled", "running", "paused")
             else 0
         ),
+        **(await _people_and_holidays(session, campaign_id)),
+    }
+
+
+async def _people_and_holidays(session: AsyncSession, campaign_id: UUID) -> dict[str, Any]:
+    """What the "Before it dials" receipt and the When section read beside the counts: who
+    is still to be called, who the owner switched off or left out, and the business's
+    coming holidays (W6.1, W6.3)."""
+    to_call, switched_off, left_out = (
+        await session.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE status = 'pending' AND included), "
+                "  count(*) FILTER (WHERE NOT included AND left_out IS NULL), "
+                "  count(*) FILTER (WHERE left_out IS NOT NULL) "
+                "FROM campaign_contacts WHERE campaign_id = :cid"
+            ),
+            {"cid": campaign_id},
+        )
+    ).one()
+    today = compliance_clock.ist_now().date()
+    holidays = await business_holidays(session)
+    return {
+        "to_call": int(to_call),
+        "switched_off": int(switched_off),
+        "left_out": int(left_out),
+        "holiday_today": today in holidays,
+        "holidays_ahead": [day for day in holidays if day >= today][:HOLIDAYS_SHOWN],
     }
 
 
 __all__ = [
+    "CAMPAIGN_HOLIDAY_RULE",
     "CAMPAIGN_STOPPED_RULE",
     "CAMPAIGN_WINDOW_CLOSED_RULE",
     "CLASSIFICATION_REFUSALS",
@@ -2370,6 +2412,7 @@ __all__ = [
     "declare_consent_provenance",
     "dispatch_blockers",
     "effective_concurrency",
+    "holiday_today",
     "launch_blockers",
     "launch_campaign",
     "launch_refusal_for_agent_status",

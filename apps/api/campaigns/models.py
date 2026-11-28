@@ -59,6 +59,8 @@ CAMPAIGN_KINDS = ("standard", "pip")
 #: The automatic pauses that carry no marker column of their own (D-773). Maintenance and
 #: the healer are named by `paused_by_maintenance_id` / `paused_by_heal_id`.
 AUTO_PAUSE_REASONS = ("complaint_spike", "out_of_credit", "spend_cap")
+LEFT_OUT_KINDS = ("listed", "added")
+
 CONTACT_STATUSES = (
     "pending",
     "dialing",
@@ -396,6 +398,10 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
             "opening_variant IS NULL OR opening_variant IN ('a', 'b')",
             name="opening_variant_enum",
         ),
+        CheckConstraint(
+            f"left_out IS NULL OR (left_out IN {LEFT_OUT_KINDS!r} AND NOT included)",
+            name="left_out_enum",
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -416,6 +422,9 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
     opening_variant: Mapped[str | None] = mapped_column(String(1))
     #: Switched off, the person stays on the list and is never dialled (founder, 16 Nov 2026).
     included: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: Left out of this campaign by the owner (W6.2): `listed` was on the list, `added` was
+    #: left out before it was uploaded, so a later upload of it is a duplicate and stays out.
+    left_out: Mapped[str | None] = mapped_column(Text)
 
 
 class DltTemplate(PKMixin, TimestampMixin, Base):

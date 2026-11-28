@@ -466,6 +466,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "partner_referral_reward_inr": AppliesRule(
         LIVE, "a reward already credited keeps its amount; the next is credited at the new one"
     ),
+    # Read per request by the client's Phone number screen (W6.6).
+    "extra_call_line_inr_per_month": AppliesRule(LIVE, "an open screen shows it on reload"),
     # Both read through `get_settings()` inside the blocker that uses them, once per
     # launch preview / dispatch tick — so counsel's answer takes effect within one poll
     # interval rather than on the next deploy, which is the whole reason they are config.

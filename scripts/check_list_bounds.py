@@ -177,6 +177,8 @@ _CAMPAIGN_WORKSPACE_ROUTES = (
     "GET /v1/campaigns/{campaign_id}/workspace",
     "PUT /v1/campaigns/{campaign_id}/main-task",
     "PUT /v1/campaigns/{campaign_id}/script",
+    "POST /v1/campaigns/{campaign_id}/script/copy",
+    "POST /v1/campaigns/{campaign_id}/script/paste",
     "POST /v1/campaigns/{campaign_id}/script/restore-before-pip",
     "POST /v1/campaigns/{campaign_id}/script/versions/{script_version_id}/restore",
     "POST /v1/campaigns/{campaign_id}/script/step-outcomes/rewrite",
@@ -318,6 +320,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/agents/{agent_id}/call-mistakes": _CALL_MISTAKES,
     "GET /v1/ops/call-mistakes": _CALL_MISTAKES,
+    # W6.2: `controls.left_out_people` reads at most `controls.MAX_LEAVE_OUT` rows.
+    "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
+        by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."
+    ),
+    # W6.4: `workspace.copy_sources` keeps at most `COPY_SOURCES_MAX`.
+    "GET /v1/campaigns/{campaign_id}/script/copy-sources": BoundedByConstruction(
+        by="at most `campaigns/workspace.COPY_SOURCES_MAX` scripts, cut in `copy_sources`."
+    ),
     "POST /v1/follow-ups": _FOLLOW_UP,
     "GET /v1/follow-ups/{follow_up_id}": _FOLLOW_UP,
     # D-1041: the campaign card's one Follow-up; its list is the trigger's outcomes.

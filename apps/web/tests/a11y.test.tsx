@@ -3313,6 +3313,8 @@ const CLIENT_SCREENS: Screen[] = [
         { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },
       ],
       [`/v1/campaigns/${CAMPAIGN.id}/test-numbers`]: { numbers: ["+919876543210"] },
+      // People: nobody left out of this campaign (W6.2).
+      [`/v1/campaigns/${CAMPAIGN.id}/left-out`]: { people: [], total: 0 },
       "/v1/call-lines": { call_lines: 3, in_progress: 1, max_lines: 10, on_trial: false, being_applied: false },
       "/v1/campaigns/numbers": [],
       "/v1/kb/notes": {

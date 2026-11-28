@@ -16,7 +16,7 @@ asserted over the whole route table in tests/impersonation_reads_test.py.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -34,6 +34,7 @@ from apps.api.campaigns import (
     brief,
     controls,
     engine_numbers,
+    estimate,
     number_holds,
     results,
     scheduling,
@@ -698,6 +699,15 @@ class ProgressOut(Strict):
     skip_recent_days: int | None = None
     #: People still to call whom that skip holds right now; 0 when it is off.
     recently_called_waiting: int = 0
+    #: People not tried yet and switched on: who the next dial can reach.
+    to_call: int = 0
+    #: People the owner switched off, and people left out of this campaign (W6.2).
+    switched_off: int = 0
+    left_out: int = 0
+    #: Today (IST) is a business holiday, so the campaign calls nobody today (W6.3).
+    holiday_today: bool = False
+    #: The business's coming holidays from Leads & hours, soonest first, at most ten.
+    holidays_ahead: list[date] = Field(default_factory=list)
 
 
 class CampaignSummaryOut(Strict):
@@ -1920,6 +1930,173 @@ async def include_campaign_contacts(
             summary={"changed": changed, "all": payload.all},
         )
     return IncludeContactsOut(changed=changed)
+
+
+class LeaveOutIn(Strict):
+    """Numbers to leave out of this campaign, as typed or pasted (any phone format)."""
+
+    phones: list[Annotated[str, StringConstraints(max_length=40)]] = Field(
+        min_length=1, max_length=controls.MAX_LEAVE_OUT
+    )
+
+
+class LeaveOutOut(Strict):
+    left_out: int
+    #: Already left out before this request.
+    already: int
+    #: Could not be read as a phone number.
+    malformed: int
+
+
+class PutBackIn(Strict):
+    contact_ids: list[UUID] = Field(min_length=1, max_length=controls.MAX_LEAVE_OUT)
+
+
+class LeftOutPersonOut(Strict):
+    id: UUID
+    phone_e164: str
+    name: str | None
+    #: True when the person was on the list; false for a number left out before upload.
+    on_list: bool
+
+
+class LeftOutPeopleOut(Strict):
+    people: list[LeftOutPersonOut] = Field(max_length=controls.MAX_LEAVE_OUT)
+    total: int
+
+
+@router.get(
+    "/{campaign_id}/left-out",
+    response_model=LeftOutPeopleOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="The people left out of this campaign only, newest first",
+)
+async def list_left_out(
+    campaign_id: UUID,
+    session: Session,
+    _: Principal = Depends(requires("leads:read")),
+) -> LeftOutPeopleOut:
+    people, total = await controls.left_out_people(session, campaign_id=campaign_id)
+    return LeftOutPeopleOut(
+        people=[LeftOutPersonOut.model_validate(p) for p in people], total=total
+    )
+
+
+@router.post(
+    "/{campaign_id}/left-out",
+    response_model=LeaveOutOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Leave these numbers out of this campaign, now and in any later upload",
+    description=(
+        "Campaign-only: the account's Do-not-call list is not changed. A number already on "
+        "the list is switched off; one not on it yet is kept out of any later upload. "
+        "Refused on a stopped campaign (`campaign_stopped`)."
+    ),
+)
+async def leave_out_people(
+    campaign_id: UUID,
+    payload: LeaveOutIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> LeaveOutOut:
+    assert principal.tenant_id is not None
+    result = await controls.leave_out(
+        session, tenant_id=principal.tenant_id, campaign_id=campaign_id, phones=payload.phones
+    )
+    if result["left_out"]:
+        await write_audit(
+            session,
+            action="campaign.contacts_left_out",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="campaign",
+            object_id=str(campaign_id),
+            ip=client_request_ip(request),
+            summary=result,
+        )
+    return LeaveOutOut(**result)
+
+
+@router.post(
+    "/{campaign_id}/left-out/put-back",
+    response_model=IncludeContactsOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Put people left out of this campaign back on it",
+)
+async def put_back_people(
+    campaign_id: UUID,
+    payload: PutBackIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> IncludeContactsOut:
+    assert principal.tenant_id is not None
+    changed = await controls.put_back(
+        session, campaign_id=campaign_id, contact_ids=payload.contact_ids
+    )
+    if changed:
+        await write_audit(
+            session,
+            action="campaign.contacts_put_back",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="campaign",
+            object_id=str(campaign_id),
+            ip=client_request_ip(request),
+            summary={"changed": changed},
+        )
+    return IncludeContactsOut(changed=changed)
+
+
+class CostEstimateOut(Strict):
+    """What this list is likely to cost (W9.4), from this account's own last 30 days of
+    calls and the rate its next minute is charged at. Amounts are rupees as decimal strings
+    to the paisa; null with `unknown` saying why, and null too for a person who may not see
+    the account's money."""
+
+    people: int
+    tries: int
+    voice: Literal["clear", "studio"]
+    dials_sampled: int
+    answered_sampled: int
+    lookback_days: int
+    inr_per_min: str | None
+    low_inr: str | None
+    high_inr: str | None
+    unknown: Literal["no_people", "too_few_calls", "no_credit", "no_billing_access"] | None
+
+
+@router.get(
+    "/{campaign_id}/cost-estimate",
+    response_model=CostEstimateOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="About what this campaign's list will cost, from this account's own calls",
+)
+async def cost_estimate(
+    campaign_id: UUID,
+    session: Session,
+    principal: Principal = Depends(requires("leads:read")),
+) -> CostEstimateOut:
+    found = await estimate.estimate_campaign_cost(session, campaign_id)
+    sees_money = principal.role is not None and role_has(principal.role, "billing:read")
+    unknown = found.unknown if sees_money else "no_billing_access"
+
+    def money(value: Decimal | None) -> str | None:
+        return None if value is None or not sees_money else format(value, "f")
+
+    return CostEstimateOut(
+        people=found.people,
+        tries=found.tries,
+        voice=found.voice_tier,
+        dials_sampled=found.dials_sampled,
+        answered_sampled=found.answered_sampled,
+        lookback_days=estimate.LOOKBACK_DAYS,
+        inr_per_min=money(found.inr_per_min),
+        low_inr=money(found.low_inr),
+        high_inr=money(found.high_inr),
+        unknown=unknown,
+    )
 
 
 @router.post(

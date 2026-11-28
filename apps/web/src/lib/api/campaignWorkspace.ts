@@ -188,6 +188,39 @@ export function useRequestCampaignScript(session: Session, campaignId: string) {
   );
 }
 
+export type ScriptCopySource = Schemas["CopySourceOut"];
+
+/** This account's other campaigns and inbound lines whose script can be copied (W6.4). */
+export function useScriptCopySources(
+  session: Session,
+  campaignId: string,
+  enabled: boolean,
+): UseQueryResult<ScriptCopySource[]> {
+  return useQuery({
+    queryKey: [...workspaceKey(session.orgSlug, campaignId), "copy-sources"],
+    queryFn: async () =>
+      (await apiRequest<Schemas["CopySourcesOut"]>(session, `${base(campaignId)}/script/copy-sources`)).sources,
+    enabled,
+  });
+}
+
+/** Start from another campaign's or line's script: offered as a draft to review, never live. */
+export function useCopyScript(session: Session, campaignId: string) {
+  return useWorkspaceMutation(session, campaignId, (source: { kind: ScriptCopySource["kind"]; id: string }) =>
+    apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script/copy`, { method: "POST", body: source }),
+  );
+}
+
+/** Paste a script copied from another job, checked like any save and offered as a draft. */
+export function usePasteScript(session: Session, campaignId: string) {
+  return useWorkspaceMutation(session, campaignId, (pasted: string) =>
+    apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script/paste`, {
+      method: "POST",
+      body: { text: pasted },
+    }),
+  );
+}
+
 /** Stop Pip while it writes, or discard / settle a written draft. */
 export function useClearCampaignProposal(session: Session, campaignId: string) {
   return useWorkspaceMutation(session, campaignId, (proposalId: string) =>

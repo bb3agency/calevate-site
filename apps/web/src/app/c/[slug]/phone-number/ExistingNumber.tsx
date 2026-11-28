@@ -44,6 +44,7 @@ import {
   type ForwardingMode,
 } from "@/lib/api/forwarding";
 import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
+import { AddCallLine } from "./AddCallLine";
 import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -140,6 +141,7 @@ export function CallsAtOnce({ session }: { session: Session }) {
               </StatusPill>
             }
           />
+          <AddCallLine session={session} />
         </SettingRows>
       )}
     </Section>
