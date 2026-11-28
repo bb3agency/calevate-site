@@ -56,11 +56,13 @@ from apps.api.agents.script_lint import (
     LintContext,
     agent_lines,
     asks_when_done_problems,
+    assurance_problem,
     bracket_problems,
     caller_paths,
     empty_title_problems,
     figure_problem,
     instruction_fields,
+    later_problem,
     opening_redone_problems,
     opening_shape_problems,
     order_problems,
@@ -259,6 +261,34 @@ def _owner_rules(script: CallScript, ctx: CheckContext) -> list[str]:
         problem
         for path, text in (*agent_lines(script), *instruction_fields(script))
         if text.strip() and (problem := owner_rule_problem(path, text, rules))
+    ]
+
+
+def _objection_answers(script: CallScript) -> list[tuple[str, str]]:
+    return [(f"objections.{i}.response", o.response) for i, o in enumerate(script.objections)]
+
+
+def _later(script: CallScript, ctx: CheckContext) -> list[str]:
+    """A placed call's line, push-back answer or instruction that asks the person to call the
+    business or promises a call at their time (`script_lint.later_problem`)."""
+    return [
+        problem
+        for path, text in dict(
+            (*agent_lines(script), *_objection_answers(script), *instruction_fields(script))
+        ).items()
+        if (problem := later_problem(path, text, ctx.lint)) is not None
+    ]
+
+
+def _assurance(script: CallScript, ctx: CheckContext) -> list[str]:
+    """A reassurance no fact of the owner gives (`script_lint.assurance_problem`), in a line
+    the agent says, an answer to a question, or a push-back answer, which the agent says in
+    the call language as written."""
+    return [
+        problem
+        for path, text in (*agent_lines(script), *_objection_answers(script))
+        if path not in OPENING_FIELDS
+        and (problem := assurance_problem(path, text, ctx.lint)) is not None
     ]
 
 
@@ -716,6 +746,32 @@ CHECKS: Final[tuple[Check, ...]] = (
         "script_lint._WHATSAPP, _SMS, _CALL_BACK, _BOOKS, _HANDS_OVER",
         _promise,
     ),
+    # A placed call put off the wrong way round (`script_lint.PLACED_LATER_RULE`): asked to
+    # ring the business, or promised a call at a time the account may not keep. Wrong on
+    # every call it reaches, whoever wrote it, so it blocks like a promise.
+    Check(
+        "later_promise",
+        frozenset({*LINES, "instruction", "frame"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "block",
+        "Offer to go on another time; name no time, and never ask them to call.",
+        "script_lint._CALLS_AT_THEIR_TIME, _ASKS_TO_CALL_US",
+        _later,
+    ),
+    # A reassurance the owner's facts do not give (hard rule 11 on what a caller is told):
+    # "Is my data safe? Yes, completely safe" from no fact. Blocks: the agent would state it
+    # as the business's word on every call that asks.
+    Check(
+        "unbacked_assurance",
+        frozenset({*STEP_LINES, "frame"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "block",
+        "Say only what the facts say about it, or that you do not have that detail.",
+        "script_lint._ASSURES",
+        _assurance,
+    ),
     # The owner's own "Never" rules (W3.9): a line that breaks one is wrong on every call it
     # reaches, so it blocks like a promise the account cannot keep. Not healed: which way to
     # keep the owner's rule is for the owner, or the writer told the rule, to choose.
@@ -762,12 +818,16 @@ CHECKS: Final[tuple[Check, ...]] = (
         "structure (merge fields, punctuation)",
         _opening_shape,
     ),
+    # Blocks (founder, 28 Nov 2026): an opening that names the task before who is calling
+    # and why is said on every call it reaches, and the person is left asking what is going
+    # on. The writer repairs Pip's own (`workers/script_writer._opening`); an owner's opening
+    # is never rewritten by a repair, so the owner sees why Put it live refuses.
     Check(
         "task_first_opening",
         frozenset({"opening"}),
         ANY_LANGUAGE,
         BOTH_LETTERS,
-        "warn",
+        "block",
         "Say who is calling and why this person is called; the task waits for their yes.",
         "script_lint._CALLER_ACTION, code (English)",
         _task_first,
@@ -938,6 +998,8 @@ SCRIPT_PROBLEM_CHECKS: Final[tuple[str, ...]] = (
     "promo",
     "unbacked_promise",
     "unknown_figure",
+    "later_promise",
+    "unbacked_assurance",
     "several_questions",
     "opening_shape",
     "other_persona",
@@ -1052,15 +1114,21 @@ def _at(node: Any, path: str) -> Any:
 _STEP_PLAN: Final = re.compile(r"^stages\.\d+\.(?:instruction|procedure\.\d+\.action)$")
 
 
-def repairable(script: CallScript, finding: str) -> bool:
+def repairable(script: CallScript, finding: str, *, writing: bool = False) -> bool:
     """Whether a line repair (`script_writer.write_script`, `lines`) may rewrite the place
     `finding` names: one line, or the whole script's steps for a detail no step asks
     ("script"); never an opening or its notices (`mistake_fixes.fix_paths`), never a step
-    outcome, which its own pass writes."""
+    outcome, which its own pass writes.
+
+    `writing`: the writer's own rounds on a step it has just written, which may also rewrite
+    that step's instruction and step-by-step actions. A repair after the owner kept the
+    script never does (`_STEP_PLAN`); without this the writer could not split an action it
+    had itself joined ("open the menu and tap Add to Home screen", 28 Nov 2026), and its
+    example turns, written from that action, came back joined after every repair."""
     path = finding.partition(": ")[0]
     return (
         not path.startswith("step_outcomes")
-        and not _STEP_PLAN.match(path)
+        and (writing or not _STEP_PLAN.match(path))
         and bool(_fix_paths([finding]))
         and (path == "script" or isinstance(_node(script, path), str))
     )
@@ -1071,6 +1139,7 @@ def repairs(
     context: CheckContext | LintContext | None = None,
     *,
     ids: Iterable[str] | None = None,
+    writing: bool = False,
 ) -> list[str]:
     """What a line repair is asked to clear, by the writer's repair rounds and the healer
     alike: `run`'s findings a repair can reach (`repairable`), without the checks whose fix
@@ -1079,16 +1148,16 @@ def repairs(
     return [
         f.text
         for f in run(script, context, ids=ids)
-        if BY_ID[f.check].heals and repairable(script, f.text)
+        if BY_ID[f.check].heals and repairable(script, f.text, writing=writing)
     ]
 
 
 def writer_findings(
     script: CallScript, context: CheckContext | LintContext | None = None
 ) -> list[str]:
-    """What the writer and its repair rounds are asked to clear (`repairs`), block and warn
-    alike, as "<path>: <problem>"."""
-    return repairs(script, context)
+    """What the writer and its repair rounds are asked to clear (`repairs`, `writing`), block
+    and warn alike, as "<path>: <problem>"."""
+    return repairs(script, context, writing=True)
 
 
 def mistake_findings(script: CallScript, context: LintContext, kind: str) -> list[str]:

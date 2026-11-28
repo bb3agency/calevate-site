@@ -323,6 +323,130 @@ def unknown_figure(text: str, facts: str) -> str | None:
     return None
 
 
+#: How a call the agent places is put off, for every writer of a step, a push-back answer or
+#: a stuck line (founder, 28 Nov 2026). The person did not ring, so they are never asked to
+#: ring back; and a time the agent names or takes as a promise ("tell me when and I will call
+#: at that time") is one the account may not keep: the call-back path, where the account has
+#: one, takes a time the person offers on their own (`script_structure.time_taken`).
+PLACED_LATER_RULE: Final = (
+    "On a call the agent places, a person who is busy, has no time or wants to stop is offered "
+    "to go on another time: never name a time, never promise to call at a time they give, "
+    "and never ask them to call the business"
+)
+
+#: A promise to call at the time the person names, or a request that they call the business.
+#: English here; the call languages' forms are the founder's (`call_words.json`).
+_CALLS_AT_THEIR_TIME: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:tell|let)\s+(?:me|us)\s+(?:know\s+)?(?:when|what\s+time)\b[^.?!]{0,80}\bcall\b"
+        r"|\b(?:call|ring)\s+(?:you\s+)?(?:back\s+)?(?:at|on)\s+(?:that|the|your)\s+"
+        r"(?:time|day|hour)\b"
+        r"|\bat\s+(?:a|the|whatever)\s+time\s+(?:that\s+)?(?:suits|works for)\s+you\b[^.?!]{0,40}"
+        r"\bcall\b",
+        "script_lint._CALLS_AT_THEIR_TIME",
+    ),
+    re.IGNORECASE,
+)
+_ASKS_TO_CALL_US: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:call|ring|phone)\s+us\s+back\b"
+        r"|\b(?:call|ring|phone|give)\s+us\b[^.?!]{0,50}\b(?:free|have\s+(?:the\s+|some\s+)?time"
+        r"|convenient|suits\s+you)\b",
+        "script_lint._ASKS_TO_CALL_US",
+    ),
+    re.IGNORECASE,
+)
+
+
+def later_problem(where: str, text: str, context: LintContext) -> str | None:
+    """A line of a placed call that puts the call off wrongly (`PLACED_LATER_RULE`): it asks
+    the person to call the business back, or when they are free, or promises a call at the
+    time they name. Read in every line the agent says or is told to say, push-back answers
+    included. A close that gives the business's number for questions ("you can call us any
+    time") is a way to reach the business, not a put-off, and is left to the contact checks."""
+    if not context.places_calls or not text.strip():
+        return None
+    if _ASKS_TO_CALL_US.search(text):
+        return (
+            f"{where}: asks them to call the business, but this call is ours; offer to go on "
+            "another time instead."
+        )
+    if _CALLS_AT_THEIR_TIME.search(text):
+        return (
+            f"{where}: promises a call at the time they name; offer to go on another time, "
+            "naming no time."
+        )
+    return None
+
+
+#: A reassurance only the business can stand behind: that something is safe, secure,
+#: private, guaranteed or without risk. English here; the call languages' words are the
+#: founder's (`call_words.json`). Matched as the claim's own word, so "safety" in a question
+#: the agent repeats back counts only where it asserts.
+_ASSURES: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:safe|secure|securely|protected|private|confidential|guaranteed?|"
+        r"risk[- ]free|no risk|never shared?|encrypted)\b",
+        "script_lint._ASSURES",
+    ),
+    re.IGNORECASE,
+)
+
+
+def unbacked_assurance(text: str, facts: str) -> str | None:
+    """The first reassurance word in `text` (`_ASSURES`) that no fact of the owner says, or
+    None. A fact backs it when it holds the same word: the owner who wrote "your data is
+    stored encrypted" backs "encrypted", and nothing backs "completely safe" for an owner
+    whose facts are silent (Rytu Khata, 28 Nov 2026: "Is my data safe? Yes, completely safe
+    and secure", from no fact at all). Hard rule 11 applied to what the agent tells a caller."""
+    for match in _ASSURES.finditer(text):
+        clause = next(
+            (c for c in _CLAUSE_BREAK.split(text) if c and match.group(0) in c), match.group(0)
+        )
+        if _NEGATED.search(clause):
+            continue
+        word = match.group(0)
+        # The facts are English, so a call language's word is backed by any English
+        # reassurance among them; an English word by that word itself.
+        backed = (
+            re.search(re.escape(word), facts, re.IGNORECASE)
+            if re.search(r"[A-Za-z]", word)
+            else _ASSURES.search(facts)
+        )
+        if not backed:
+            return word
+    return None
+
+
+def assurance_problem(where: str, text: str, context: LintContext) -> str | None:
+    claim = unbacked_assurance(text, context.facts)
+    if claim is None:
+        return None
+    return (
+        f'{where}: says "{claim}", a reassurance no fact of the owner gives; say only what '
+        "the facts say about it, or that you do not have that detail with you."
+    )
+
+
+#: A label quoted as the person sees it on their screen ("Add to Home screen"): it is read in
+#: the letters it is written on the screen in, so a line in the call's own letters may hold
+#: it (`own_script_line_problems`). Double and curly quotes only: a plain apostrophe is part
+#: of a word. At most five words, so a quoted sentence is still a sentence.
+_QUOTED_LABEL: Final = re.compile(
+    r"[\"\N{LEFT DOUBLE QUOTATION MARK}\N{RIGHT DOUBLE QUOTATION MARK}]"
+    r"([^\"\N{LEFT DOUBLE QUOTATION MARK}\N{RIGHT DOUBLE QUOTATION MARK}\n]{1,40})"
+    r"[\"\N{LEFT DOUBLE QUOTATION MARK}\N{RIGHT DOUBLE QUOTATION MARK}]"
+    r"|\N{LEFT SINGLE QUOTATION MARK}([^\N{RIGHT SINGLE QUOTATION MARK}\n]{1,40})"
+    r"\N{RIGHT SINGLE QUOTATION MARK}"
+)
+
+
+def screen_labels(text: str) -> tuple[str, ...]:
+    """The on-screen labels `text` quotes (`_QUOTED_LABEL`), each at most five words."""
+    found = (m.group(1) or m.group(2) for m in _QUOTED_LABEL.finditer(text))
+    return tuple(label.strip() for label in found if label.strip() and len(label.split()) <= 5)
+
+
 def question_count(text: str) -> int:
     return text.count("?") + text.count("\uff1f")
 
@@ -494,6 +618,58 @@ def english_steps(text: str) -> int:
     return count
 
 
+#: Where an English action joins another, kept so the words around a label stay as written.
+_JOINER: Final = re.compile(r"(,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then\s+|\s+then\s+|\s+and\s+)")
+#: Sentence ends inside an action, but not the dots of a web address ("www.example.com").
+_ACTION_END: Final = re.compile(r"[.!?;]+(?=\s|$)")
+_TWO_FIELDS_SPLIT: Final = re.compile(
+    r"^(?P<verb>enter|type|fill in|select|choose|pick)\s+(?P<a>[^,]+?)\s+and\s+(?P<b>[^,]+)$",
+    re.IGNORECASE,
+)
+
+
+def _action(text: str) -> str:
+    said = text.strip().rstrip(".,;")
+    return f"{said[:1].upper()}{said[1:]}" if said else ""
+
+
+def split_actions(text: str) -> list[str]:
+    """`text`, an English action, as one action each where it gives several (`english_steps`):
+    split where a clause opens with an instruction's verb, and one verb given two boxes
+    ("Enter the farm name and acres") said once for each. A step-by-step list is one thing to
+    do per entry (`call_script.PROCEDURE_LEAD`), and the example turns are written from it, so
+    an entry that joins two is copied as two in one turn. One action comes back as it is."""
+    if english_steps(text) < 2:
+        return [text]
+    out: list[str] = []
+    for sentence in _ACTION_END.split(text):
+        if not sentence.strip():
+            continue
+        two = _TWO_FIELDS_SPLIT.match(_LEAD_IN.sub("", sentence.strip()))
+        if two and not _STEP_VERB.match(_LEAD_IN.sub("", two.group("b"))):
+            out += [
+                f"{two.group('verb')} {two.group('a')}",
+                f"{two.group('verb')} {two.group('b')}",
+            ]
+            continue
+        pieces = _JOINER.split(sentence)
+        current = pieces[0]
+        for joiner, piece in zip(pieces[1::2], pieces[2::2], strict=True):
+            if _STEP_VERB.match(_LEAD_IN.sub("", piece.strip())):
+                out.append(current)
+                current = piece
+            else:
+                current += joiner + piece
+        out.append(current)
+    actions = [said for part in out if (said := _action(part))]
+    return actions if len(actions) > 1 else [text]
+
+
+#: One verb given two boxes in a call language ("enter the name and the acres"), the
+#: spoken twin of `_TWO_FIELDS`: the founder's words (`call_words.json`), "(?!)" when empty.
+_TWO_FIELDS_SPOKEN: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._TWO_FIELDS"))
+
+
 def stacked_line(text: str) -> bool:
     """Whether a line the agent says gives the person more than one thing to do in one turn,
     in any language: two actions, or one said after "once it opens" (the step before it, not
@@ -510,7 +686,7 @@ def stacked_line(text: str) -> bool:
         # request in one sentence ("ఓపెన్ చేసి సెర్చ్ చేయండి, అయ్యాక నాకు చెప్తారా?", 26 Nov 2026).
         asked = _ASKS_WHEN_DONE.search(tail)
         text = text[: text.rfind(tail) + (asked.start() if asked else 0)]
-    if stacked_actions(text) or english_steps(text) >= 2:
+    if stacked_actions(text) or english_steps(text) >= 2 or _TWO_FIELDS_SPOKEN.search(text):
         return True
     actions = list(_SPOKEN_ACTION.finditer(text))
     if len(actions) >= 2:
@@ -812,9 +988,13 @@ _TIME_WORD: Final = re.compile(
 )
 #: A clock time said in a line: "5 PM", "5:30", "at 5", "five o'clock", and an hour said with
 #: the call languages' hour words ("5 గంటలకు", "5 baje", "5 बजे").
-_CLOCK_SAID: Final = re.compile(
-    r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|\b\d{1,2}:\d{2}\b|\bo'?clock\b|"
-    r"\bat\s+\d{1,2}\b|\b\d{1,2}\s*(?:గంట|baje\b|gantala|बजे)",
+_CLOCK_SAID: Final = _LivePattern(
+    lambda: (
+        r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|\b\d{1,2}:\d{2}\b|\bo'?clock\b|"
+        r"\bat\s+\d{1,2}\b|\b\d{1,2}\s*(?:"
+        + _extend(r"baje\b|gantala", "script_lint._HOUR_WORDS")
+        + ")"
+    ),
     re.IGNORECASE,
 )
 #: A time named without a clock ("which time", "a time"): it breaks the rule only in a clause
@@ -1458,10 +1638,15 @@ _SMALL_STEP_ENDING_WORDS: Final = 3
 _SMALL_STEP_ENDING_REPEATS: Final = 3
 
 
-def line_ending(text: str, words: int = _ENDING_WORDS) -> str | None:
+def line_ending(text: str, words: int = _ENDING_WORDS, *, plain: bool = False) -> str | None:
     """The last `words` words of `text`, lower case, or None for a line too short to have a
     closing tag apart from its point. The script checks and the call review (`turn_checks`)
-    read endings by this one rule."""
+    read endings by this one rule.
+
+    `plain`: a last word that only ends the sentence in the language's grammar is not read
+    (`_PLAIN_ENDING`), for the script's lines. The call review keeps it: on a real call the
+    same request ending every reply was heard as a fault (27 Nov 2026), and a script's lines
+    are only examples the model varies."""
     said = [
         word
         for token in re.sub(r"\{\{[^}]*\}\}", " ", text).split()
@@ -1469,7 +1654,18 @@ def line_ending(text: str, words: int = _ENDING_WORDS) -> str | None:
     ]
     if len(said) < _ENDING_MIN_LINE_WORDS:
         return None
+    # A plain verb ending is how the language ends a sentence, not a tag the agent copies:
+    # every Telugu request ends in its polite imperative ("press", "do" with -andi), so
+    # reading it as the ending found eleven "same ending" lines in one script (28 Nov 2026)
+    # that differed in everything but grammar. The tag, if any, is the words before it.
+    if plain and _PLAIN_ENDING.fullmatch(said[-1]):
+        said = said[:-1]
     return " ".join(said[-words:])
+
+
+#: A word that only inflects a verb to end a sentence (`line_ending`): the call languages'
+#: own forms are the founder's (`call_words.json`); English has none to strip.
+_PLAIN_ENDING: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._PLAIN_ENDINGS"))
 
 
 def same_ending_problems(script: CallScript) -> list[str]:
@@ -1493,7 +1689,7 @@ def same_ending_problems(script: CallScript) -> list[str]:
             if flat in seen:
                 continue
             seen.add(flat)
-            ending = line_ending(text, size)
+            ending = line_ending(text, size, plain=True)
             if ending is not None:
                 endings.setdefault(ending, []).append(path)
         for paths in endings.values():
@@ -1647,7 +1843,8 @@ def own_script_line_problems(script: CallScript, context: LintContext) -> list[s
             continue
         tagged = _TRANSLATED_ANSWER.match(path)
         language = tagged.group(1) if tagged else line_language(path, context.language)
-        if (problem := own_script_problem(path, text, language, names=names)) is not None:
+        labels = (*names, *screen_labels(text))
+        if (problem := own_script_problem(path, text, language, names=labels)) is not None:
             found.append(problem)
     return found
 
@@ -2084,6 +2281,7 @@ __all__ = [
     "NAME_FIELD",
     "NAME_PLACEMENT_RULE",
     "OPENING_FIELDS",
+    "PLACED_LATER_RULE",
     "PLACED_OPENING_BRIEF",
     "CapabilityManifest",
     "LintContext",
@@ -2098,6 +2296,7 @@ __all__ = [
     "asks_count",
     "asks_when_done",
     "asks_when_done_problems",
+    "assurance_problem",
     "bracket_problems",
     "breaks_owner_rule",
     "caller_paths",
@@ -2111,6 +2310,7 @@ __all__ = [
     "instruction_problems",
     "judged_field_asked_problems",
     "known_value_asked_problems",
+    "later_problem",
     "line_ending",
     "line_opener",
     "listed_asks",
@@ -2141,7 +2341,9 @@ __all__ = [
     "same_ending_problems",
     "same_opener_problems",
     "scenario_lines",
+    "screen_labels",
     "script_problems",
+    "split_actions",
     "spoken_fields",
     "spoken_line_problems",
     "stacked_actions",
@@ -2156,6 +2358,7 @@ __all__ = [
     "tells_caller_to_act",
     "unasked_details",
     "unasked_problems",
+    "unbacked_assurance",
     "unbacked_promise",
     "unknown_figure",
     "unpronounced_spellings",

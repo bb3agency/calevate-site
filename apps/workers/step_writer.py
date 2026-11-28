@@ -46,6 +46,7 @@ from calevate_shared.spoken_guard import english_problem, has_indic_letters, spo
 from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE
+from apps.api.agents.script_lint import PLACED_LATER_RULE, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
@@ -70,11 +71,9 @@ REGISTER_BUDGET: Final = 500
 
 STEP_INSTRUCTION: Final = (
     f"You write one step of the phone call script of an AI voice agent for {BUSINESS_FRAME}. "
-    "You are given the step's plan (what it does, what is true once it is done, the details "
-    "it asks), the facts and source passages it may use, the call language and how people "
-    "speak it on the phone, the opening line the agent already said, and the steps before "
-    "and after this one. Return JSON:\n"
-    "instruction: one or two plain English sentences for the agent, under 300 characters: "
+    "You are given its plan, the facts and sources it may use, the call language as spoken, "
+    "the opening already said and the steps around it. Return JSON:\n"
+    "instruction: one or two plain English sentences for the agent, under 200 characters: "
     "what it does in this step and when the step is done; in a step with a procedure, its "
     "aim only, never its actions listed again.\n"
     "procedure: when the step walks the person through doing something, the actions in "
@@ -89,20 +88,23 @@ STEP_INSTRUCTION: Final = (
     "with actions every turn gives the first action only and asks nothing. confused: what "
     "the agent says when the person did not follow, the same action again in fewer, simpler "
     "words. stuck: one smaller hint for the same action when they cannot do it, never a call "
-    "back, a later call or a hand over. busy: only when the plan says this is the first step, "
-    "asking when would suit them instead; otherwise empty.\n"
+    "back, a later call or a hand over. busy: on the first step only, an offer to go on "
+    "another time, naming no time and never asking them to call; otherwise empty. Turns are "
+    "short, and no sentence is said in two parts of the step.\n"
     "Every line belongs to THIS STEP alone: it never names a screen, button or action of "
     "another step, and never does the job of the step after it. No word is said twice in a "
     "row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English "
     "only from the facts given.\n"
-    "Every turn starts with its own point: the action, the answer or the question. The "
-    "agent waits for the person to answer; a turn never asks them to say when they are done. "
+    "Every turn starts with its own point and never asks them to say when they are done. "
     "Never tell the person anything about them, their number or what the business offers "
     "that the step, the facts or the sources do not say, and never that records or a system "
     "show something: the agent looks nothing up. "
     "Use only facts, figures and names the step is given, every screen, button and feature "
-    "by the exact name the facts give. No brackets, symbols, lists or emoji. Return ONLY JSON."
+    "by the exact name the facts give; a screen label they read in English stays English, in "
+    "double quotes. Never call anything safe, secure or guaranteed unless the facts do. No "
+    "brackets, symbols, lists or emoji. Return ONLY "
+    "JSON."
 )
 
 OPENING_NOTE: Final = (
@@ -350,9 +352,18 @@ def parsed_step(
         if has_indic_letters(action):
             problems.append("procedure: write each action in plain English")
             break
-        procedure.append(
-            ProcedureStep(action=action, wait_for=_text(row.get("wait_for"), PROCEDURE_WAIT_MAX))
-        )
+        # An action that joins two is split by code, the last part keeping what shows it is
+        # done: the example turns are written from this list, and a joined entry came back
+        # joined in every turn after every repair (28 Nov 2026: "open the menu and tap Add to
+        # Home screen"). Only here, where the writer writes the list, never on a kept script.
+        parts = split_actions(action)
+        wait_for = _text(row.get("wait_for"), PROCEDURE_WAIT_MAX)
+        procedure += [
+            ProcedureStep(
+                action=part[:PROCEDURE_STEP_MAX], wait_for=wait_for if n == len(parts) - 1 else ""
+            )
+            for n, part in enumerate(parts)
+        ]
     examples: dict[str, StepExamples] = {}
     given = raw.get("examples") if isinstance(raw.get("examples"), dict) else {}
     for tag in languages:
@@ -445,8 +456,9 @@ FRAME_INSTRUCTION: Final = (
     "business is; outbound_purpose: for a call the agent places, one sentence on why it calls, "
     "else empty; ending: one sentence on how the agent closes the call; objections: 2 to 5 "
     "things this business's callers really say against it, each with how the agent answers, "
-    "only from the facts given, offering to find out where the facts say nothing. Never an "
-    "offer, discount or figure the facts do not give. Return ONLY JSON."
+    "only from the facts given; where the facts say nothing, the agent says plainly that it "
+    "does not have that detail. Never an offer, discount, figure or reassurance (safe, secure, "
+    "guaranteed) the facts do not give. Return ONLY JSON."
 )
 
 _FRAME_FORMAT: Final[dict[str, object]] = {
@@ -509,6 +521,7 @@ def frame_request(brief: ScriptBrief, plan: ScriptPlan, main_task: str, sources:
             f"The owner's facts: {facts}" if facts else "",
             f"From the business's sources:\n{found}" if found else "",
             f"The steps:\n{steps}",
+            f"{PLACED_LATER_RULE}." if brief.places_calls() else "",
         )
         if line
     )

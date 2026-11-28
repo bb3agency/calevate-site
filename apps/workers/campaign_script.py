@@ -39,7 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_proposals
-from apps.api.agents.prompt_size import PromptSize
+from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.campaigns import script_history, workspace
 from apps.api.core.errors import ProblemError
@@ -507,17 +507,28 @@ def trimmed_examples(script: CallScript, cut: int, main: str) -> CallScript | No
 async def fitted_to_box(
     context: ScriptContext, script: CallScript
 ) -> tuple[CallScript, PromptSize | None]:
-    """The written script trimmed until the engine's box holds it, with its last measure.
+    """The written script trimmed until the engine's box holds it, then toward the script's
+    target (`prompt_size.SCRIPT_TARGET_CHARS`), with its last measure.
 
     Measured by the save's own measure (`measured`, `script_builder.job_size`), so a draft
     this passes is one Keep and Put it live accept. A script the lists cannot bring inside
-    comes back as it is, and its measure becomes the "too long" warning."""
+    comes back as it is, and its measure becomes the "too long" warning. Toward the target only
+    example lines are taken (`trimmed_examples`, which never takes the call language's own
+    turns below the minimum): a step's actions are the call's task, and past the box the
+    target is a length the calls are faster and steadier under, not a refusal (28 Nov 2026:
+    11,472 characters against 8,000)."""
     size = await measured(context, script)
     for _ in range(_FIT_ROUNDS):
-        if size is None or size.fits:
+        if size is None or (size.fits and not size.over_target):
             break
-        cut = size.over + size.over // 10 + 50
-        shorter = trimmed_procedures(script, cut) or trimmed_examples(script, cut, context.language)
+        if size.fits:
+            cut = size.script_chars - SCRIPT_TARGET_CHARS + 50
+            shorter = trimmed_examples(script, cut, context.language)
+        else:
+            cut = size.over + size.over // 10 + 50
+            shorter = trimmed_procedures(script, cut) or trimmed_examples(
+                script, cut, context.language
+            )
         if shorter is None:
             break
         script = shorter
