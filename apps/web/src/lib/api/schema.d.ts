@@ -7330,6 +7330,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/call-lines/self-serve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add calls at once yourself, up to four, while the shared pool has room
+         * @description Applied at once when it is within four and the platform's shared ceiling has room; otherwise it becomes a request our team answers (`outcome: queued`). Refused on a free trial (`call_lines_self_serve_on_trial`) and while a change is still being applied (`call_lines_self_serve_being_applied`).
+         */
+        post: operations["add_call_lines_self_serve_v1_call_lines_self_serve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/call-outcomes": {
         parameters: {
             query?: never;
@@ -8072,6 +8092,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/cost-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** About what this campaign's list will cost, from this account's own calls */
+        get: operations["cost_estimate_v1_campaigns__campaign_id__cost_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/diagnosis": {
         parameters: {
             query?: never;
@@ -8272,6 +8309,44 @@ export interface paths {
         put?: never;
         /** Turn down one suggested change; it is not offered again */
         post: operations["dismiss_campaign_lead_suggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/left-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people left out of this campaign only, newest first */
+        get: operations["list_left_out_v1_campaigns__campaign_id__left_out_get"];
+        put?: never;
+        /**
+         * Leave these numbers out of this campaign, now and in any later upload
+         * @description Campaign-only: the account's Do-not-call list is not changed. A number already on the list is switched off; one not on it yet is kept out of any later upload. Refused on a stopped campaign (`campaign_stopped`).
+         */
+        post: operations["leave_out_people_v1_campaigns__campaign_id__left_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/left-out/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put people left out of this campaign back on it */
+        post: operations["put_back_people_v1_campaigns__campaign_id__left_out_put_back_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8734,6 +8809,63 @@ export interface paths {
         get: operations["read_script_checks_v1_campaigns__campaign_id__script_checks_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/script/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start from another campaign's or line's script, as a draft to review
+         * @description Nothing goes live: the copy is offered as a draft with Keep and Discard, like Pip's. The notices are written again for this campaign once it is kept. Refused while Pip is writing (`campaign_script_in_progress`).
+         */
+        post: operations["copy_script_v1_campaigns__campaign_id__script_copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/script/copy-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This account's other campaigns and inbound lines whose script can be copied */
+        get: operations["list_copy_sources_v1_campaigns__campaign_id__script_copy_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/script/paste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paste a script copied from another job, as a draft to review
+         * @description The text is a script as Copy this script gives it, checked like any saved script. Unreadable text is refused (`script_paste_unreadable`).
+         */
+        post: operations["paste_script_v1_campaigns__campaign_id__script_paste_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22926,6 +23058,8 @@ export interface components {
             being_applied: boolean;
             /** Call Lines */
             call_lines: number;
+            /** Extra Line Inr Per Month */
+            extra_line_inr_per_month?: string | null;
             /** In Progress */
             in_progress: number;
             /** Max Lines */
@@ -22933,6 +23067,13 @@ export interface components {
             /** On Trial */
             on_trial: boolean;
             request?: components["schemas"]["CallLineRequestOut"] | null;
+            /** Self Serve Blocked */
+            self_serve_blocked?: ("on_trial" | "above_self_serve" | "pool_busy" | "being_applied") | null;
+            /**
+             * Self Serve Up To
+             * @default 4
+             */
+            self_serve_up_to: number;
         };
         /**
          * ClientFilingOut
@@ -24936,6 +25077,41 @@ export interface components {
             /** Vote Reason */
             vote_reason: ("wrong" | "not_done" | "too_slow" | "misunderstood" | "other") | null;
         };
+        /** CopyScriptIn */
+        CopyScriptIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line";
+        };
+        /** CopySourceOut */
+        CopySourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line";
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: number;
+        };
+        /** CopySourcesOut */
+        CopySourcesOut: {
+            /** Sources */
+            sources: components["schemas"]["CopySourceOut"][];
+        };
         /**
          * CoreLabelsIn
          * @description The client's names for the core details, every one at once. A blank or omitted
@@ -25002,6 +25178,38 @@ export interface components {
             other_inr: string;
             /** Total Inr */
             total_inr: string;
+        };
+        /**
+         * CostEstimateOut
+         * @description What this list is likely to cost (W9.4), from this account's own last 30 days of
+         *     calls and the rate its next minute is charged at. Amounts are rupees as decimal strings
+         *     to the paisa; null with `unknown` saying why, and null too for a person who may not see
+         *     the account's money.
+         */
+        CostEstimateOut: {
+            /** Answered Sampled */
+            answered_sampled: number;
+            /** Dials Sampled */
+            dials_sampled: number;
+            /** High Inr */
+            high_inr: string | null;
+            /** Inr Per Min */
+            inr_per_min: string | null;
+            /** Lookback Days */
+            lookback_days: number;
+            /** Low Inr */
+            low_inr: string | null;
+            /** People */
+            people: number;
+            /** Tries */
+            tries: number;
+            /** Unknown */
+            unknown: ("no_people" | "too_few_calls" | "no_credit" | "no_billing_access") | null;
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
         };
         /** CostPerResultOut */
         CostPerResultOut: {
@@ -31800,6 +32008,23 @@ export interface components {
             /** Status */
             status?: ("new" | "contacted" | "interested" | "hot" | "won" | "lost") | null;
         };
+        /**
+         * LeaveOutIn
+         * @description Numbers to leave out of this campaign, as typed or pasted (any phone format).
+         */
+        LeaveOutIn: {
+            /** Phones */
+            phones: string[];
+        };
+        /** LeaveOutOut */
+        LeaveOutOut: {
+            /** Already */
+            already: number;
+            /** Left Out */
+            left_out: number;
+            /** Malformed */
+            malformed: number;
+        };
         /** LedgerEntryOut */
         LedgerEntryOut: {
             /** Balance After Inr */
@@ -31842,6 +32067,27 @@ export interface components {
              * @enum {string}
              */
             why: "reading" | "failed";
+        };
+        /** LeftOutPeopleOut */
+        LeftOutPeopleOut: {
+            /** People */
+            people: components["schemas"]["LeftOutPersonOut"][];
+            /** Total */
+            total: number;
+        };
+        /** LeftOutPersonOut */
+        LeftOutPersonOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** On List */
+            on_list: boolean;
+            /** Phone E164 */
+            phone_e164: string;
         };
         /**
          * LegalDocumentOut
@@ -34234,6 +34480,11 @@ export interface components {
             /** Revoked */
             revoked: number;
         };
+        /** PasteScriptIn */
+        PasteScriptIn: {
+            /** Text */
+            text: string;
+        };
         /** PatternAgentOut */
         PatternAgentOut: {
             /**
@@ -35258,12 +35509,24 @@ export interface components {
             /** Goal */
             goal: string | null;
             /**
+             * Holiday Today
+             * @default false
+             */
+            holiday_today: boolean;
+            /** Holidays Ahead */
+            holidays_ahead?: string[];
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Launched At */
             launched_at: string | null;
+            /**
+             * Left Out
+             * @default 0
+             */
+            left_out: number;
             /** Name */
             name: string;
             national_dnd_scrub?: components["schemas"]["NationalDndScrubOut"] | null;
@@ -35299,6 +35562,16 @@ export interface components {
             skip_recent_days?: number | null;
             /** Status */
             status: string;
+            /**
+             * Switched Off
+             * @default 0
+             */
+            switched_off: number;
+            /**
+             * To Call
+             * @default 0
+             */
+            to_call: number;
             /** Total */
             total: number;
             /** Waiting For Calling Hours */
@@ -36458,6 +36731,11 @@ export interface components {
         PushTestOut: {
             /** Queued */
             queued: boolean;
+        };
+        /** PutBackIn */
+        PutBackIn: {
+            /** Contact Ids */
+            contact_ids: string[];
         };
         /** PutBackOpeningIn */
         PutBackOpeningIn: {
@@ -38934,6 +39212,26 @@ export interface components {
         SeenOut: {
             /** Seen Through */
             seen_through: string | null;
+        };
+        /** SelfServeLinesIn */
+        SelfServeLinesIn: {
+            /** Wanted */
+            wanted: number;
+        };
+        /** SelfServeLinesOut */
+        SelfServeLinesOut: {
+            /** Being Applied */
+            being_applied: boolean;
+            /** Call Lines */
+            call_lines: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "raised" | "queued";
+            /** Reason */
+            reason: string | null;
+            request: components["schemas"]["CallLineRequestOut"] | null;
         };
         /** SendExits */
         SendExits: {
@@ -44915,6 +45213,8 @@ export interface components {
             main_task: string;
             proposal: components["schemas"]["CampaignProposalOut"] | null;
             script: components["schemas"]["CallScript"] | null;
+            /** Script Details */
+            script_details?: string[];
             /** Script Live Version */
             script_live_version: number | null;
             /** Source Ids */
@@ -58519,6 +58819,39 @@ export interface operations {
             };
         };
     };
+    add_call_lines_self_serve_v1_call_lines_self_serve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfServeLinesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfServeLinesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_call_outcomes_v1_call_outcomes_get: {
         parameters: {
             query?: never;
@@ -60061,6 +60394,37 @@ export interface operations {
             };
         };
     };
+    cost_estimate_v1_campaigns__campaign_id__cost_estimate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostEstimateOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     campaign_diagnosis_v1_campaigns__campaign_id__diagnosis_get: {
         parameters: {
             query?: never;
@@ -60443,6 +60807,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadSuggestionAnsweredOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_left_out_v1_campaigns__campaign_id__left_out_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeftOutPeopleOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    leave_out_people_v1_campaigns__campaign_id__left_out_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveOutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveOutOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_back_people_v1_campaigns__campaign_id__left_out_put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncludeContactsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -61201,6 +61666,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScriptChecksOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    copy_script_v1_campaigns__campaign_id__script_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyScriptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_copy_sources_v1_campaigns__campaign_id__script_copy_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopySourcesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    paste_script_v1_campaigns__campaign_id__script_paste_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteScriptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

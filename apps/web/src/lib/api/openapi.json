@@ -17558,6 +17558,17 @@
             "title": "Call Lines",
             "type": "integer"
           },
+          "extra_line_inr_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Line Inr Per Month"
+          },
           "in_progress": {
             "title": "In Progress",
             "type": "integer"
@@ -17579,6 +17590,28 @@
                 "type": "null"
               }
             ]
+          },
+          "self_serve_blocked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "on_trial",
+                  "above_self_serve",
+                  "pool_busy",
+                  "being_applied"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Serve Blocked"
+          },
+          "self_serve_up_to": {
+            "default": 4,
+            "title": "Self Serve Up To",
+            "type": "integer"
           }
         },
         "required": [
@@ -22905,6 +22938,82 @@
         "title": "CopilotVoteOut",
         "type": "object"
       },
+      "CopyScriptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "inbound_line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "CopyScriptIn",
+        "type": "object"
+      },
+      "CopySourceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "inbound_line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "steps"
+        ],
+        "title": "CopySourceOut",
+        "type": "object"
+      },
+      "CopySourcesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CopySourceOut"
+            },
+            "maxItems": 50,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "title": "CopySourcesOut",
+        "type": "object"
+      },
       "CoreLabelsIn": {
         "additionalProperties": false,
         "description": "The client's names for the core details, every one at once. A blank or omitted\ndetail shows the platform's name.",
@@ -23097,6 +23206,104 @@
           "absorbed_other_inr"
         ],
         "title": "CostBreakdownOut",
+        "type": "object"
+      },
+      "CostEstimateOut": {
+        "additionalProperties": false,
+        "description": "What this list is likely to cost (W9.4), from this account's own last 30 days of\ncalls and the rate its next minute is charged at. Amounts are rupees as decimal strings\nto the paisa; null with `unknown` saying why, and null too for a person who may not see\nthe account's money.",
+        "properties": {
+          "answered_sampled": {
+            "title": "Answered Sampled",
+            "type": "integer"
+          },
+          "dials_sampled": {
+            "title": "Dials Sampled",
+            "type": "integer"
+          },
+          "high_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Inr"
+          },
+          "inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Min"
+          },
+          "lookback_days": {
+            "title": "Lookback Days",
+            "type": "integer"
+          },
+          "low_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Inr"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_people",
+                  "too_few_calls",
+                  "no_credit",
+                  "no_billing_access"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "people",
+          "tries",
+          "voice",
+          "dials_sampled",
+          "answered_sampled",
+          "lookback_days",
+          "inr_per_min",
+          "low_inr",
+          "high_inr",
+          "unknown"
+        ],
+        "title": "CostEstimateOut",
         "type": "object"
       },
       "CostPerResultOut": {
@@ -41791,6 +41998,51 @@
         "title": "LeadUpdateIn",
         "type": "object"
       },
+      "LeaveOutIn": {
+        "additionalProperties": false,
+        "description": "Numbers to leave out of this campaign, as typed or pasted (any phone format).",
+        "properties": {
+          "phones": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Phones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phones"
+        ],
+        "title": "LeaveOutIn",
+        "type": "object"
+      },
+      "LeaveOutOut": {
+        "additionalProperties": false,
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "malformed": {
+            "title": "Malformed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "left_out",
+          "already",
+          "malformed"
+        ],
+        "title": "LeaveOutOut",
+        "type": "object"
+      },
       "LedgerEntryOut": {
         "additionalProperties": false,
         "properties": {
@@ -41894,6 +42146,66 @@
           "why"
         ],
         "title": "LeftOutOut",
+        "type": "object"
+      },
+      "LeftOutPeopleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutPersonOut"
+            },
+            "maxItems": 1000,
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "total"
+        ],
+        "title": "LeftOutPeopleOut",
+        "type": "object"
+      },
+      "LeftOutPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "on_list": {
+            "title": "On List",
+            "type": "boolean"
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone_e164",
+          "name",
+          "on_list"
+        ],
+        "title": "LeftOutPersonOut",
         "type": "object"
       },
       "LegalDocumentOut": {
@@ -48456,6 +48768,22 @@
         "title": "PasswordChangeOut",
         "type": "object"
       },
+      "PasteScriptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 200000,
+            "minLength": 2,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PasteScriptIn",
+        "type": "object"
+      },
       "PatternAgentOut": {
         "additionalProperties": false,
         "properties": {
@@ -51764,6 +52092,19 @@
             ],
             "title": "Goal"
           },
+          "holiday_today": {
+            "default": false,
+            "title": "Holiday Today",
+            "type": "boolean"
+          },
+          "holidays_ahead": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Holidays Ahead",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -51780,6 +52121,11 @@
               }
             ],
             "title": "Launched At"
+          },
+          "left_out": {
+            "default": 0,
+            "title": "Left Out",
+            "type": "integer"
           },
           "name": {
             "title": "Name",
@@ -51923,6 +52269,16 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "switched_off": {
+            "default": 0,
+            "title": "Switched Off",
+            "type": "integer"
+          },
+          "to_call": {
+            "default": 0,
+            "title": "To Call",
+            "type": "integer"
           },
           "total": {
             "title": "Total",
@@ -55055,6 +55411,26 @@
           "queued"
         ],
         "title": "PushTestOut",
+        "type": "object"
+      },
+      "PutBackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Contact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contact_ids"
+        ],
+        "title": "PutBackIn",
         "type": "object"
       },
       "PutBackOpeningIn": {
@@ -61325,6 +61701,73 @@
           "seen_through"
         ],
         "title": "SeenOut",
+        "type": "object"
+      },
+      "SelfServeLinesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "wanted": {
+            "maximum": 50.0,
+            "minimum": 2.0,
+            "title": "Wanted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wanted"
+        ],
+        "title": "SelfServeLinesIn",
+        "type": "object"
+      },
+      "SelfServeLinesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "being_applied": {
+            "title": "Being Applied",
+            "type": "boolean"
+          },
+          "call_lines": {
+            "title": "Call Lines",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "raised",
+              "queued"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallLineRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "call_lines",
+          "being_applied",
+          "reason",
+          "request"
+        ],
+        "title": "SelfServeLinesOut",
         "type": "object"
       },
       "SendExits": {
@@ -77337,6 +77780,14 @@
                 "type": "null"
               }
             ]
+          },
+          "script_details": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Script Details",
+            "type": "array"
           },
           "script_live_version": {
             "anyOf": [
@@ -98423,6 +98874,46 @@
         "x-calevate-permission": "org:manage"
       }
     },
+    "/v1/call-lines/self-serve": {
+      "post": {
+        "description": "Applied at once when it is within four and the platform's shared ceiling has room; otherwise it becomes a request our team answers (`outcome: queued`). Refused on a free trial (`call_lines_self_serve_on_trial`) and while a change is still being applied (`call_lines_self_serve_being_applied`).",
+        "operationId": "add_call_lines_self_serve_v1_call_lines_self_serve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfServeLinesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfServeLinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add calls at once yourself, up to four, while the shared pool has room",
+        "tags": [
+          "admin",
+          "numbers"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
     "/v1/call-outcomes": {
       "get": {
         "operationId": "get_call_outcomes_v1_call_outcomes_get",
@@ -100948,6 +101439,46 @@
         "x-calevate-permission": "leads:dispatch"
       }
     },
+    "/v1/campaigns/{campaign_id}/cost-estimate": {
+      "get": {
+        "operationId": "cost_estimate_v1_campaigns__campaign_id__cost_estimate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "About what this campaign's list will cost, from this account's own calls",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
     "/v1/campaigns/{campaign_id}/diagnosis": {
       "get": {
         "operationId": "campaign_diagnosis_v1_campaigns__campaign_id__diagnosis_get",
@@ -101494,6 +102025,145 @@
           "agents"
         ],
         "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/left-out": {
+      "get": {
+        "operationId": "list_left_out_v1_campaigns__campaign_id__left_out_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftOutPeopleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The people left out of this campaign only, newest first",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:read"
+      },
+      "post": {
+        "description": "Campaign-only: the account's Do-not-call list is not changed. A number already on the list is switched off; one not on it yet is kept out of any later upload. Refused on a stopped campaign (`campaign_stopped`).",
+        "operationId": "leave_out_people_v1_campaigns__campaign_id__left_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveOutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Leave these numbers out of this campaign, now and in any later upload",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/left-out/put-back": {
+      "post": {
+        "operationId": "put_back_people_v1_campaigns__campaign_id__left_out_put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncludeContactsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put people left out of this campaign back on it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
       }
     },
     "/v1/campaigns/{campaign_id}/main-task": {
@@ -102560,6 +103230,148 @@
           "campaigns"
         ],
         "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/script/copy": {
+      "post": {
+        "description": "Nothing goes live: the copy is offered as a draft with Keep and Discard, like Pip's. The notices are written again for this campaign once it is kept. Refused while Pip is writing (`campaign_script_in_progress`).",
+        "operationId": "copy_script_v1_campaigns__campaign_id__script_copy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyScriptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Start from another campaign's or line's script, as a draft to review",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/script/copy-sources": {
+      "get": {
+        "operationId": "list_copy_sources_v1_campaigns__campaign_id__script_copy_sources_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopySourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "This account's other campaigns and inbound lines whose script can be copied",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/script/paste": {
+      "post": {
+        "description": "The text is a script as Copy this script gives it, checked like any saved script. Unreadable text is refused (`script_paste_unreadable`).",
+        "operationId": "paste_script_v1_campaigns__campaign_id__script_paste_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteScriptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Paste a script copied from another job, as a draft to review",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
       }
     },
     "/v1/campaigns/{campaign_id}/script/proposal": {

@@ -721,7 +721,7 @@ function SignupForm() {
             {/* Never disabled for the name rule: the field answers it in a sentence, and a
                 button dead at one character said nothing at all. */}
             <ActionButton type="submit" status={signupFeedback.status} successLabel="Created">
-              Create workspace
+              Set up my business
             </ActionButton>
             <p className="text-meta text-ink-faint">
               Free trial starts now, with test calls to your phone.

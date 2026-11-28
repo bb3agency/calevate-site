@@ -83,7 +83,7 @@ async function mount(): Promise<void> {
     render(<SignupPage />);
   });
   // Two reads decide what renders: the session restore and whether signing up is open.
-  await screen.findByRole("button", { name: "Create workspace" });
+  await screen.findByRole("button", { name: "Set up my business" });
   // The kinds of business arrive from the server (`GET /v1/public/business-types`).
   await screen.findByRole("option", { name: "Clinic or health" });
 }
@@ -93,7 +93,7 @@ async function submit(routes: Record<string, unknown>): Promise<ApiCall[]> {
   await mount();
   fill();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
   });
   return calls;
 }
@@ -118,7 +118,7 @@ describe("while the session is still being restored", () => {
     });
     expect(screen.queryByText("Signing up online is closed")).toBeNull();
     expect(screen.queryByLabelText("Work email")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Create workspace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up my business" })).toBeNull();
   });
 });
 
@@ -142,7 +142,7 @@ describe("a refused signup", () => {
     expect(pageText()).not.toContain("/c/sri-sai-dental-care");
     // The form is still there to correct and resubmit — a refusal is not a dead end.
     expect(
-      screen.queryByRole("button", { name: "Create workspace" }),
+      screen.queryByRole("button", { name: "Set up my business" }),
     ).not.toBeNull();
   });
 
@@ -164,7 +164,7 @@ describe("a refused signup", () => {
     // A form whose every submission is refused is a trap, so it is gone rather than
     // disabled — and there is certainly no success.
     expect(
-      screen.queryByRole("button", { name: "Create workspace" }),
+      screen.queryByRole("button", { name: "Set up my business" }),
     ).toBeNull();
     expect(pageText()).not.toContain("Sri Sai Dental Care is set up");
   });
@@ -405,7 +405,7 @@ describe("the kind of business", () => {
     expect(kind.value).toBe("");
     fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Lakeview Properties" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
     });
     expect(await screen.findByText("Choose the kind of business you run.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.path.includes("signup"))).toBe(false);
@@ -438,14 +438,14 @@ describe("a web address someone else holds (W1.8)", () => {
     fill();
     expect(await screen.findByText("Taken. Try sri-sai-dental-2.", {}, { timeout: 3000 })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
     });
     expect(calls.some((c) => c.path === SIGNUP)).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Use sri-sai-dental-2" }));
     expect((screen.getByLabelText("Your web address") as HTMLInputElement).value).toBe("sri-sai-dental-2");
     expect(await screen.findByText("Free", {}, { timeout: 3000 })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
     });
     const sent = calls.find((c) => c.path === SIGNUP);
     expect(JSON.parse(sent?.body ?? "{}").slug).toBe("sri-sai-dental-2");

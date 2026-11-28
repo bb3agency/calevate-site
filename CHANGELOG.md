@@ -3,6 +3,35 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.3 — 29-Nov-2026
+
+- **Check-in calls follow a better order.** For a call about starting or keeping on with
+  something, the opening says only who is calling and asks if now suits. The first step then
+  says we are checking whether they have started using it. Someone already using it is asked
+  how it is going. Someone who has not is asked why, hears the one benefit that answers it, and
+  is guided step by step, with separate steps for Android and iPhone. Their reason can be saved
+  on the lead.
+- **Scripts Pip writes are cleaner.** An opening that starts with the task is held back. A
+  script never promises a call-back time or asks people to call us back, and never makes a
+  reassurance your facts do not back. Two actions in one line are split, every step has a
+  "later" way out, and scripts aim for their size target.
+- **Drafts are tried before you review them.** Pip runs each new draft against three practice
+  callers (one who follows, one who gets stuck, one who stops early) and shows what went wrong.
+- **Care on sensitive work.** Health, money, legal and urgent businesses get a "never advise"
+  rule, and urgent ones an "urgent help" step.
+- **Campaigns:** a "before it dials" summary, holidays skipped, "Leave people out", copy or paste
+  a script from another campaign or line, a cost estimate before you start, and up to 4 calls
+  at once by yourself.
+- **Voices:** filter by language, man or woman, and tone, and hear a Studio voice say your own
+  opening before you choose it.
+- **Phone alerts:** add Calevate to your phone's home screen and get alerts there, with quiet
+  hours, pause and a test.
+- **Help:** a Help menu, a short tour, a phone bar, "Switch business", what calls cost while
+  they run, who talked more on a call, and which callers your agent remembers.
+- **New pages:** the rules on every call, developers, Telugu, business types and five jobs, and
+  a partner programme with a partner link.
+- Sign-up's button now says "Set up my business".
+
 ## 0.6.2 — 28-Nov-2026
 
 - Someone whose login opens more than one business now picks one when they sign in,
