@@ -128,7 +128,7 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
 /** Where this agent's tier comes from, in one line. A wire string chooses between them. */
 const SOURCE_LINE: Record<LlmModelSource, string> = {
   agent: "Set for this agent. The default does not change it.",
-  organization: "Follows your organisation default.",
+  organization: "Follows your business default.",
   platform: "Follows the standard default.",
 };
 

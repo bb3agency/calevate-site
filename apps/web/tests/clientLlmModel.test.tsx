@@ -526,9 +526,9 @@ describe("where one agent's model tier came from", () => {
   it("says an inheriting agent is following the account, and where to change that", async () => {
     const { container } = await renderClientPage(agentPage, agentRoutes());
 
-    await screen.findByText(/^Follows your organisation default\./);
+    await screen.findByText(/^Follows your business default\./);
     expect(screen.getByRole("link", { name: /Change it for every agent/ })).toBeTruthy();
-    const follow = await screen.findByRole("radio", { name: /^Organisation default/ });
+    const follow = await screen.findByRole("radio", { name: /^Business default/ });
     expect((follow as HTMLInputElement).checked).toBe(true);
     expect(follow.closest("label")?.textContent).toContain("Standard now");
     expect(follow.closest("label")?.textContent).toContain("the model running now");
@@ -536,7 +536,7 @@ describe("where one agent's model tier came from", () => {
     const model = screen.getByRole("heading", { level: 3, name: "Model" }).closest("section") as HTMLElement;
     expect(within(model).queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save model/ })).toBeNull();
-    expect(container.textContent).not.toContain("Follow my organisation");
+    expect(container.textContent).not.toMatch(/organi[sz]ation/i);
     expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
   });
 
@@ -548,7 +548,7 @@ describe("where one agent's model tier came from", () => {
 
     await screen.findByText(/^Set for this agent\./);
     expect(container.textContent).toContain("The default does not change it");
-    expect(screen.queryByText(/^Follows your organisation default\./)).toBeNull();
+    expect(screen.queryByText(/^Follows your business default\./)).toBeNull();
     const plus = await screen.findByRole("radio", { name: /^Plus/ });
     expect((plus as HTMLInputElement).checked).toBe(true);
     expect(plus.closest("label")?.textContent).toContain("+₹1.5 / min");
@@ -565,7 +565,7 @@ describe("where one agent's model tier came from", () => {
     );
 
     await act(async () => {
-      fireEvent.click(await enabledRadio(/^Organisation default/));
+      fireEvent.click(await enabledRadio(/^Business default/));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Save model/ }));
@@ -612,7 +612,7 @@ describe("where one agent's model tier came from", () => {
       }),
     );
 
-    await screen.findByText(/^Follows your organisation default\./);
+    await screen.findByText(/^Follows your business default\./);
     expect(screen.queryByRole("radio", { name: /^Standard/ })).toBeNull();
     expect(container.textContent).toContain("Bring it back to change its model");
   });

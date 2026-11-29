@@ -50,7 +50,7 @@ export function CallHandlingDefaultsRows({
   canChange,
   agentHref,
   idPrefix = "organization",
-  ownLabel = "Your organisation default",
+  ownLabel = "Your business default",
 }: {
   data: OrganizationCallHandling;
   save: UseMutationResult<OrganizationCallHandling, Error, OrganizationCallHandlingIn>;
