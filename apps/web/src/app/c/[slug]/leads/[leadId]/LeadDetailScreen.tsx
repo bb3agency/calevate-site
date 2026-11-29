@@ -26,6 +26,7 @@ import { useAgents } from "@/lib/api/agents";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useEditLead, useLead, useLeadTimeline, useMembers } from "@/lib/api/leads";
+import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -81,6 +82,8 @@ const TIMELINE_LIMIT = 50;
 export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: string }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href } = useClientRealm();
+  const stageLabel = useStageLabel();
+  const stageLabels = useStageLabels();
   const lead = useLead(session, leadId);
   const timeline = useLeadTimeline(session, leadId, TIMELINE_LIMIT);
   const members = useMembers(session);
@@ -240,7 +243,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
             title={leadTitle(lead.data)}
             status={
               <>
-                <StatusBadge value={lead.data.status} />
+                <StatusBadge value={lead.data.status} label={stageLabel(lead.data.status)} />
                 <span className="text-meta text-ink-muted">{stageSetBy(lead.data.status_set_by)}</span>
               </>
             }
@@ -325,6 +328,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               <FieldHead label="Stage" status={editingField === "status" ? editing.status : "idle"} />
               <StatusSelect
                 value={lead.data.status}
+                labels={stageLabels}
                 label={`Stage for ${lead.data.name ?? lead.data.phone_e164}`}
                 disabled={!mayAssign.allowed || editLead.isPending}
                 onChange={(next) => editing.run({ leadId, edit: { status: next } })}

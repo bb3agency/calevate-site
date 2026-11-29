@@ -4,7 +4,8 @@ Queued by the dispatcher in the transaction that writes the campaign `completed`
 (`workers/campaign_dispatch._settle_finished_campaign`), keyed on the campaign and its finish
 instant, so a re-run tick never queues it twice and a repeat that finishes again is told
 again. The figures are the campaign's own results (`campaigns/results.summary`): people
-tried, people who became a lead, and people whose latest answered call booked a call back.
+tried, people who became a lead, how many reached the campaign's own goal when it has one,
+and people whose latest answered call booked a call back.
 No phone number and no caller's name is in either the bell item or the email.
 
 WhatsApp is not offered: our WhatsApp account has no approved template for this message, and
@@ -66,14 +67,30 @@ def figures(result: dict[str, Any]) -> tuple[int, int, int]:
     )
 
 
-def title(name: str, numbers: tuple[int, int, int], words: CallerWords) -> str:
+def goal_reached(result: dict[str, Any]) -> int | None:
+    """People whose latest answered call reached the campaign's goal; None while it has
+    none (`campaigns/results._goal_counts`)."""
+    goal = result.get("goal")
+    return int(goal.get("reached") or 0) if isinstance(goal, dict) else None
+
+
+def title(
+    name: str,
+    numbers: tuple[int, int, int],
+    words: CallerWords,
+    *,
+    goal: int | None = None,
+) -> str:
+    """The campaign's own goal is counted when it has one: what it set out to do is the
+    figure its owner reads first, whatever the business."""
     called, leads, call_backs = numbers
     label = " ".join(name.split())[:80] or "Your campaign"
+    reached = "" if goal is None else f"{goal:,} reached the goal, "
     return (
         f"{label} finished: {_count(called, 'person', 'people')} called, "
-        f"{_count(leads, words.new_lead, words.new_leads)}, "
+        f"{_count(leads, words.new_lead, words.new_leads)}, {reached}"
         f"{_count(call_backs, 'call-back', 'call-backs')} asked for."
     )
 
 
-__all__ = ["JOB", "KIND", "dedupe_key", "figures", "queue", "title"]
+__all__ = ["JOB", "KIND", "dedupe_key", "figures", "goal_reached", "queue", "title"]

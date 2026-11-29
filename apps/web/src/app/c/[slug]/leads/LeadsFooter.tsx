@@ -3,7 +3,7 @@
 import { formatCount } from "@/components/ui";
 import { Pagination } from "@/components/interior/pagination";
 import { type LeadLens, type LeadList } from "@/lib/api/leads";
-import { stageLabel } from "@/lib/goalStage";
+import { useStageLabel } from "@/lib/api/leadStages";
 
 import { PAGE_SIZE } from "./leadsTable";
 
@@ -26,6 +26,7 @@ export function LeadsFooter({
   lens: LeadLens;
   onOffsetChange: (offset: number) => void;
 }) {
+  const stageLabel = useStageLabel();
   if (!leads.data) return null;
   const { total } = leads.data;
   // An empty list already says so in its empty state; "Showing 0 of 0" under it repeats it.

@@ -34,6 +34,7 @@ from apps.api.announcements.models import Tone
 from apps.api.campaigns import improve
 from apps.api.core.schemas import Instant
 from apps.api.crm.attention import attention_queue
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.notifications import preferences, sources
 from apps.api.tenancy import call_line_requests
@@ -316,7 +317,12 @@ async def feed(
     if on_bell("milestone"):
         own += [
             ("milestone", b)
-            for b in await sources.milestones(session, words=words, now=datetime.now(UTC))
+            for b in await sources.milestones(
+                session,
+                words=words,
+                now=datetime.now(UTC),
+                stages=await stage_labels(session, tenant_id=tenant_id),
+            )
         ]
     if on_bell("reminder"):
         own += [("reminder", b) for b in await sources.reminders(session, words=words)]

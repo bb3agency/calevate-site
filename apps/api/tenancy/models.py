@@ -187,6 +187,13 @@ class Organization(PKMixin, TimestampMixin, Base):
         ),
         CheckConstraint("jsonb_typeof(starter_plans) = 'object'", name="starter_plans_is_object"),
         CheckConstraint(
+            "jsonb_typeof(lead_stage_labels) = 'object'", name="lead_stage_labels_is_object"
+        ),
+        CheckConstraint(
+            "jsonb_typeof(contact_import_columns) = 'array'",
+            name="contact_import_columns_is_array",
+        ),
+        CheckConstraint(
             "jsonb_typeof(profile_wording) = 'object'", name="profile_wording_is_object"
         ),
     )
@@ -270,6 +277,17 @@ class Organization(PKMixin, TimestampMixin, Base):
     )
     #: When the one AI naming of those details was taken (`workers/core_labels`); NULL until.
     core_labels_drafted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The business's own names for the lead stages, stage key to shown name
+    #: (`crm.lead_definition.clean_stage_labels`); `{}` shows the platform's. Display only:
+    #: every rule, count and filter reads the key.
+    lead_stage_labels: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    #: What each contact-file column holds, `[folded header, role]` pairs newest last, role
+    #: `phone`, `name`, `detail` or `skip` (`crm.import_columns`); `[]` until the first import.
+    contact_import_columns: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     #: Each ready-made job's steps rewritten for this business (`agents/starter_plans`);
     #: `{}` shows the platform's.
     starter_plans: Mapped[dict[str, Any]] = mapped_column(

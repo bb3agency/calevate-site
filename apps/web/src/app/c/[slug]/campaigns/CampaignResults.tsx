@@ -7,6 +7,8 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
 import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
+import { goalReachedWords } from "@/lib/goalStage";
 import { outcomeLabel } from "@/lib/callReview";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
@@ -64,6 +66,7 @@ type ResultsRead = { data: Results | undefined; isLoading: boolean; error: unkno
  * that may not see billing.
  */
 export function ResultFigures({ results }: { results: ResultsRead }) {
+  const reached = goalReachedWords(useStageLabels());
   if (results.isLoading) return <Skeleton rows={2} />;
   if (!results.data) {
     return (
@@ -98,7 +101,7 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
       <Metric
         label="Interested"
         value={formatCount(r.interested_leads)}
-        hint={r.hot_leads ? `${formatCount(r.hot_leads)} reached a goal` : "None reached a goal yet"}
+        hint={r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet`}
       />
       <Metric
         label="Call backs booked"
@@ -143,6 +146,7 @@ export function CampaignResults({
 }) {
   const { href } = useClientRealm();
   const nouns = useLeadNouns();
+  const stageLabel = useStageLabel();
   if (results.isLoading) return <Skeleton rows={3} />;
   if (!results.data) {
     return (
@@ -219,7 +223,7 @@ export function CampaignResults({
                 >
                   {lead.name?.trim() || "Unnamed lead"}
                 </Link>
-                <StatusBadge value={lead.status} />
+                <StatusBadge value={lead.status} label={stageLabel(lead.status)} />
               </li>
             ))}
           </ul>

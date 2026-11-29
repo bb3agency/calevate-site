@@ -63,10 +63,10 @@ export const PAGE_SIZE = 100;
  * `narrowedBeyondStatus` rather than a second boolean chain — one derivation, exhaustive
  * over `LeadLens` by type, shared with the empty state and the stage tally.
  */
-export function scopeLabel(lens: LeadLens, total: number): string {
+export function scopeLabel(lens: LeadLens, total: number, nameOf: (stage: string) => string = stageLabel): string {
   // People, not leads: every row is a person called or calling, and a lead is only one who
-  // showed interest (`crm/lead_definition`, L3-01). The stage by its screen name.
-  const stage = lens.status ? ` at ${stageLabel(lens.status)}` : "";
+  // showed interest (`crm/lead_definition`, L3-01). The stage by the business's own name.
+  const stage = lens.status ? ` at ${nameOf(lens.status)}` : "";
   const noun = total === 1 ? "person" : "people";
   return narrowedBeyondStatus(lens) ? `${noun}${stage} matching your filters` : `${noun}${stage}`;
 }

@@ -12,9 +12,10 @@ import { useLeadNouns } from "@/lib/businessCapabilities";
 import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 
 import { RowFailure } from "./RowFailure";
-import { STATUSES, StatusSelect, stageLabel } from "./StatusSelect";
+import { STATUSES, StatusSelect } from "./StatusSelect";
 import { cellValue } from "./leadsTable";
 
 /** How many people each stage lists before "See all in the table". */
@@ -53,6 +54,7 @@ export type DeskProps = {
  * at a time under a stage picker, because six columns do not fit 375px.
  */
 export function LeadDesk(props: DeskProps) {
+  const stageLabel = useStageLabel();
   const phone = useMediaQuery(PHONE);
   const [stage, setStage] = useState<LeadStatus>("new");
   const nouns = useLeadNouns();
@@ -102,6 +104,7 @@ function DeskColumn({
   onOpenStage,
   stage,
 }: DeskProps & { stage: LeadStatus }) {
+  const stageLabel = useStageLabel();
   const column = useLeadsUnderLens(session, { ...lens, status: stage }, { limit: DESK_COLUMN_SIZE });
   const [over, setOver] = useState(false);
   // Rows of another stage held over while this one loads are not this stage's rows.
@@ -186,6 +189,7 @@ function DeskCard({
   needLabel: string | null;
   href: string;
 }) {
+  const stageLabels = useStageLabels();
   const name = lead.name ?? formatPhone(lead.phone_e164);
   const outcome = lead.last_call_id
     ? outcomeWords({ outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label })
@@ -233,6 +237,7 @@ function DeskCard({
       <div className="mt-2 flex items-center gap-2">
         <StatusSelect
           value={lead.status}
+          labels={stageLabels}
           label={`Move ${name} to another stage`}
           disabled={saving || readOnly}
           onChange={(next) => rows.edit(lead.id, { status: next })}

@@ -352,6 +352,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "call-notices",
     // The saved test numbers every campaign and inbound line offers (`organizations.test_numbers`).
     "test-numbers",
+    // The business's own stage names and saved contact-file columns are on `organizations`.
+    "lead-stages",
+    "contact-import-columns",
     "members",
     "invitations",
     "kyc",

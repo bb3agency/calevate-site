@@ -21,7 +21,8 @@ import { useJobNotes } from "@/lib/api/campaignWorkspace";
 import { useClientRealm } from "@/lib/api/session";
 import { CopilotSurfaceScope } from "@/lib/copilot/registry";
 
-import { LEAD_MOVE_WORDS } from "@/components/leadFields/CallOutcomesView";
+import { leadMoveWords } from "@/components/leadFields/CallOutcomesView";
+import { useStageLabel } from "@/lib/api/leadStages";
 
 const LEAD_DETAILS = (slug: string) => `/c/${slug}/settings/lead-details`;
 
@@ -122,6 +123,7 @@ function FieldList({ labels }: { labels: string[] }) {
 
 function Outcomes({ agent }: { agent: Agent }) {
   const { session } = useClientRealm();
+  const stageLabel = useStageLabel();
   const outcomes = useCallOutcomes(session);
   if (outcomes.isPending) return <Skeleton rows={3} label="Reading how its calls can end" />;
   if (outcomes.isError) {
@@ -137,7 +139,7 @@ function Outcomes({ agent }: { agent: Agent }) {
         <li key={outcome.key} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-6">
           <p className="text-body font-medium text-ink sm:w-48 sm:shrink-0">{outcome.label}</p>
           <p className="min-w-0 flex-1 text-body text-ink-muted">{outcome.meaning}</p>
-          <p className="text-meta text-ink-muted">{LEAD_MOVE_WORDS[outcome.lead_status]}</p>
+          <p className="text-meta text-ink-muted">{leadMoveWords(stageLabel)[outcome.lead_status]}</p>
         </li>
       ))}
     </ul>

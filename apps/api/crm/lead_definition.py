@@ -30,7 +30,8 @@ number that had once had a real call move it to Goal reached.
 
 from __future__ import annotations
 
-from typing import Final
+from collections.abc import Mapping
+from typing import Final, get_args
 
 from apps.api.crm.schemas import LeadStatus
 
@@ -47,6 +48,12 @@ GOAL_BAND: Final[tuple[LeadStatus, ...]] = ("hot", "won")
 #: lead", so no client-facing text says it. "Goal reached" is true for every business, and
 #: the specific goal is named by the business's own outcome label wherever one call is meant.
 GOAL_STAGE_NAME: Final = "Goal reached"
+
+#: Every stage key, in ladder order. The keys are what rules, counts and filters read; a
+#: business renames only what its owner and staff read (`clean_stage_labels`).
+STAGE_KEYS: Final[tuple[str, ...]] = get_args(LeadStatus)
+#: A stage's own name is a tab, a badge and a CSV cell: one short line.
+STAGE_LABEL_MAX_CHARS: Final = 30
 
 #: Built by joining quoted literals rather than `repr(LEAD_BAND)`: the same text, but one
 #: `scripts/check_raw_sql.py` can trace to literals in this file, where `repr()` of a value
@@ -94,11 +101,54 @@ __all__ = [
     "GOAL_STAGE_NAME",
     "LEAD_BAND",
     "REAL_CALL_SQL",
+    "STAGE_KEYS",
+    "STAGE_LABEL_MAX_CHARS",
+    "clean_stage_labels",
+    "default_stage_name",
+    "goal_reached_words",
     "stage_name",
 ]
 
 
-def stage_name(status: str) -> str:
-    """A stage as an owner reads it: its word capitalised, `hot` as `GOAL_STAGE_NAME`. The
-    web's `stageLabel` spells the same mapping for the screens."""
+def default_stage_name(status: str) -> str:
+    """The platform's name for a stage: its word capitalised, `hot` as `GOAL_STAGE_NAME`."""
     return GOAL_STAGE_NAME if status == "hot" else status.replace("_", " ").capitalize()
+
+
+def clean_stage_labels(labels: Mapping[str, object] | None) -> dict[str, str]:
+    """A business's own stage names, keyed by stage, as stored and served. Unknown keys,
+    blanks and a name equal to the platform's are dropped (no override); each name is one
+    line cut to `STAGE_LABEL_MAX_CHARS`; a name another stage already reads by keeps the
+    platform's, so two tabs never read the same. The web's `stageLabel` reads the result."""
+    defaults = {key: default_stage_name(key) for key in STAGE_KEYS}
+    out: dict[str, str] = {}
+    taken: set[str] = set()
+    for key in STAGE_KEYS:
+        raw = (labels or {}).get(key)
+        if not isinstance(raw, str):
+            continue
+        label = " ".join(raw.split())[:STAGE_LABEL_MAX_CHARS].strip()
+        if not label or label == defaults[key]:
+            continue
+        folded = label.casefold()
+        clashes = {name.casefold() for other, name in defaults.items() if other != key}
+        if folded in clashes or folded in taken:
+            continue
+        taken.add(folded)
+        out[key] = label
+    return out
+
+
+def stage_name(status: str, labels: Mapping[str, str] | None = None) -> str:
+    """A stage as this business reads it: its own name when it has one (`labels`, from
+    `crm.stage_labels.stage_labels`), else the platform's. The web's `stageLabel` spells the
+    same mapping for the screens."""
+    named = (labels or {}).get(status)
+    return named or default_stage_name(status)
+
+
+def goal_reached_words(labels: Mapping[str, str] | None = None) -> str:
+    """What "reached the goal" says after a count or a name: "reached a goal" while the
+    business has not named its goal stage, else "at App installed"."""
+    named = (labels or {}).get("hot")
+    return f"at {named}" if named else "reached a goal"

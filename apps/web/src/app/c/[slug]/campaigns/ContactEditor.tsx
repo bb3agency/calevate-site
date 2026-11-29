@@ -9,6 +9,7 @@ import { asciiDigits } from "@/lib/phoneNumber";
 import { problemToast } from "@/components/arc/feedback";
 import { ApiProblem } from "@/lib/api/client";
 import { contactsFromExcel } from "@/lib/api/campaignWorkspace";
+import { savedColumnsOf, useImportColumns, useSaveImportColumns } from "@/lib/api/importColumns";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { Pagination } from "@/components/interior/pagination";
@@ -24,18 +25,30 @@ import {
   formatPhone,
 } from "@/components/ui";
 
+import { ColumnPicker } from "./ColumnPicker";
 import {
   MAX_CONTACTS_PER_UPLOAD,
   MAX_FILE_BYTES,
   SAMPLE_CSV,
   checkContacts,
   decodeTextFile,
+  guessColumns,
+  hasHeaderRow,
   newEntry,
   parseCsv,
   rowsToEntries,
+  rowsWithColumns,
   type CheckedRow,
+  type ColumnRole,
   type ContactEntry,
 } from "./contactList";
+
+/** A file with a header row, waiting for the owner to say which column is which. */
+interface PendingFile {
+  table: string[][];
+  source: string;
+  roles: ColumnRole[];
+}
 
 /** What the file drop says about the list, as two short lines: what it takes, then that columns past
  * name and phone are read to the agent (founder, 15 Nov 2026). */
@@ -81,6 +94,9 @@ export function ContactEditor({
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [pending, setPending] = useState<PendingFile | null>(null);
+  const savedColumns = savedColumnsOf(useImportColumns(session).data);
+  const saveColumns = useSaveImportColumns(session);
 
   const checked = useMemo(() => checkContacts(entries), [entries]);
   const shown = useMemo(() => {
@@ -100,20 +116,30 @@ export function ContactEditor({
   const visible = shown.slice((current - 1) * PAGE, current * PAGE);
   const problems = checked.counts.invalid + checked.counts.duplicate;
 
+  const addRows = (rows: ContactEntry[], source: string, dropped: string[]) => {
+    onChange([...entries, ...rows]);
+    setNotice(
+      `Added ${formatCount(rows.length)} ${rows.length === 1 ? "row" : "rows"} from ${source}.` +
+        (dropped.length ? ` Left out: ${dropped.join(", ")}.` : ""),
+    );
+    setPage(1);
+  };
+
   const append = (text: string, source: string) => {
-    const { entries: added, dropped } = rowsToEntries(parseCsv(text), callerNoun);
-    if (added.length === 0) {
+    const table = parseCsv(text);
+    // A header row names its columns, so the owner says which is which before any row is
+    // added; the choice starts from what they chose for this sheet last time.
+    if (hasHeaderRow(table) && table.length > 1) {
+      setNotice(null);
+      setPending({ table, source, roles: guessColumns(table, callerNoun, savedColumns) });
+      return;
+    }
+    const { entries: rows, dropped } = rowsToEntries(table, callerNoun);
+    if (rows.length === 0) {
       setNotice(`No rows found in ${source}.`);
       return;
     }
-    onChange([...entries, ...added]);
-    setNotice(
-      `Added ${formatCount(added.length)} ${added.length === 1 ? "row" : "rows"} from ${source}.` +
-        (dropped.length
-          ? ` Skipped columns: ${dropped.join(", ")} (max 10 extra).`
-          : ""),
-    );
-    setPage(1);
+    addRows(rows, source, dropped);
   };
 
   const readFile = async (file: File | undefined) => {
@@ -151,6 +177,17 @@ export function ContactEditor({
     link.download = "calevate-contacts-sample.csv";
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const confirmColumns = () => {
+    if (!pending) return;
+    const header = pending.table[0];
+    const named = header.flatMap((cell, i) => (cell.trim() ? [{ header: cell.trim(), role: pending.roles[i] }] : []));
+    // Remembering the choice is a convenience: a refused save never blocks the list.
+    if (named.length) saveColumns.mutate(named);
+    const dropped = header.filter((cell, i) => cell.trim() !== "" && pending.roles[i] === "skip");
+    addRows(rowsWithColumns(pending.table, pending.roles), pending.source, dropped);
+    setPending(null);
   };
 
   const remove = (id: string) => onChange(entries.filter((entry) => entry.id !== id));
@@ -263,6 +300,17 @@ export function ContactEditor({
             {sample}
           </div>
         </div>
+      )}
+
+      {pending && (
+        <ColumnPicker
+          table={pending.table}
+          roles={pending.roles}
+          source={pending.source}
+          onRoles={(roles) => setPending({ ...pending, roles })}
+          onConfirm={confirmColumns}
+          onCancel={() => setPending(null)}
+        />
       )}
 
       {panel === "paste" && (

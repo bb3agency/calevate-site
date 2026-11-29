@@ -10,13 +10,14 @@ import { PageHeader } from "@/components/console/pageHeader";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useAttention, type AttentionKind } from "@/lib/api/attention";
+import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { useAttentionCopilot } from "./copilot";
-import { KIND_COPY, Row, byUrgency } from "./rows";
+import { KIND_COPY, Row, byUrgency, kindLabel } from "./rows";
 import { ATTENTION } from "../_ui/copy";
 
 const ALL = "all";
@@ -37,6 +38,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href } = useClientRealm();
   const queue = useAttention(session);
+  const stageLabel = useStageLabel();
   const me = useMe(session);
   const [chosen, setFilter] = useState<string>(ALL);
 
@@ -107,14 +109,14 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
             className="scroll-shadow-x"
             options={[
               { value: ALL, label: "All", count: formatCount(data?.total ?? 0) },
-              ...kinds.map((kind) => ({ value: kind, label: KIND_COPY[kind].label, count: formatCount(countOf(kind)) })),
+              ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
             ]}
           />
         </div>
       )}
       {kinds.length === 1 && (
         <p role="group" aria-label="Queue summary" className="text-meta text-ink-muted">
-          {KIND_COPY[kinds[0]].label} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
+          {kindLabel(kinds[0], stageLabel)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
         </p>
       )}
 

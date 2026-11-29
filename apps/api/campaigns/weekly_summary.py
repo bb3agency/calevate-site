@@ -22,9 +22,12 @@ from apps.api.billing.plans import IST
 from apps.api.campaigns import account_improve, diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
+from apps.api.db.session import session_tenant
 from apps.api.quality.sampling import ist_week_start
+from apps.api.tenancy.caller_words import caller_words_for
 
 #: Calls placed or taken in a week before it gets a summary: below it there is nothing to say.
 MIN_CALLS: Final = 5
@@ -47,6 +50,11 @@ class WeekFigures:
     fixes: int
     best_name: str | None
     best_goal_rate: float | None
+    #: What the business calls the people on its calls ("farmers", "customers").
+    people_word: str = "people"
+    #: The business's own name for a call that reached its goal (`crm.stage_labels`), or
+    #: None while it has not named one.
+    goal_name: str | None = None
 
 
 def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
@@ -138,6 +146,9 @@ async def _fixes(session: AsyncSession, since: datetime, until: datetime) -> int
 
 async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
     monday, since, until = closed_week(moment)
+    tenant_id = await session_tenant(session)
+    words = await caller_words_for(session, tenant_id)
+    stages = await stage_labels(session, tenant_id=tenant_id)
     counts = (
         await session.execute(
             text(
@@ -174,6 +185,8 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         fixes=await _fixes(session, since, until),
         best_name=best.name if best else None,
         best_goal_rate=round(best.goal_rate, 4) if best and best.goal_rate is not None else None,
+        people_word=words.callers,
+        goal_name=stages.get("hot"),
     )
 
 
@@ -185,7 +198,9 @@ SYSTEM_PROMPT: Final = (
     "only the figures in the JSON you are given and never invent a number, a name or a cause. "
     "Say the answer rate as a percentage when it is given, the script step where most people "
     "dropped off when one is named, how many fixes were made, and which campaign did best "
-    "when one is named. Leave out anything that is null. No markdown, lists, headings, emoji "
+    "when one is named. Call the people on the calls by people_word, and when goal_name is "
+    "given, call a reached goal by that name. Leave out anything that is null. No markdown, "
+    "lists, headings, emoji "
     "or quotation marks. Do not name any company or technology provider."
 )
 

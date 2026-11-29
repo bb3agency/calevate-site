@@ -17,6 +17,7 @@ does not say who is no use (the hot-lead email's rule, `workers/notifications._c
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
@@ -95,7 +96,13 @@ def _recent(at: object, now: datetime) -> datetime | None:
     return at if (now - at).days < MILESTONE_DAYS else None
 
 
-async def milestones(session: AsyncSession, *, words: CallerWords, now: datetime) -> list[BellItem]:
+async def milestones(
+    session: AsyncSession,
+    *,
+    words: CallerWords,
+    now: datetime,
+    stages: Mapping[str, str] | None = None,
+) -> list[BellItem]:
     items: list[BellItem] = []
     first = _recent((await session.execute(_FIRST_LEAD_SQL)).scalar(), now)
     if first is not None:
@@ -118,7 +125,11 @@ async def milestones(session: AsyncSession, *, words: CallerWords, now: datetime
             BellItem(
                 id="milestone:first_goal",
                 kind="milestone",
-                title="Your first goal reached.",
+                title=(
+                    f"Your first {words.caller} at {stages['hot']}."
+                    if stages and stages.get("hot")
+                    else "Your first goal reached."
+                ),
                 detail=None,
                 href="/leads",
                 occurred_at=goal,

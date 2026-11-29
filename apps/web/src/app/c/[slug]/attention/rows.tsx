@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 
 import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import type { AttentionItem, AttentionKind } from "@/lib/api/attention";
+import { useStageLabel } from "@/lib/api/leadStages";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -20,8 +21,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; dot: string; acti
   inbound_stopped: { label: "Calls not being answered", dot: "bg-danger", action: "Add credits", rank: 0 },
   credit_low: { label: "Credit low", dot: "bg-warn", action: "Add credits", rank: 1 },
   action_broken: { label: "Action needs a connection", dot: "bg-danger", action: "Reconnect", rank: 2 },
-  // The `hot` stage is the platform's key; owners read "Goal reached" and, in the title,
-  // the business's own outcome (`crm/attention.goal_title`).
+  // The `hot` stage is the platform's key; owners read the business's own name for it
+  // (`kindLabel`) and, in the title, its own outcome (`crm/attention.goal_title`).
   lead_hot: { label: "Goal reached", dot: "bg-brand", action: "Open the lead", rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
   call_needs_you: { label: "Needs you", dot: "bg-warn", action: "Open the call", rank: 3 },
@@ -52,13 +53,19 @@ export function byUrgency(items: AttentionItem[]): AttentionItem[] {
  * a link and names no action. The title is the server's own sentence, and a kind this
  * build has never heard of still gets its row, with the raw kind in place of a label.
  */
+/** A kind's label, the goal stage by the business's own name. */
+export function kindLabel(kind: AttentionKind, stageLabel: (stage: string) => string): string {
+  return kind === "lead_hot" ? stageLabel("hot") : KIND_COPY[kind].label;
+}
+
 export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
+  const stageLabel = useStageLabel();
   const copy = lookup(KIND_COPY, item.kind);
   const body = (
     <>
       <span className="inline-flex items-center gap-1.5 text-meta text-ink-muted">
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${copy?.dot ?? "bg-ink-faint"}`} />
-        {copy?.label ?? item.kind.replace(/_/g, " ")}
+        {copy ? kindLabel(item.kind, stageLabel) : item.kind.replace(/_/g, " ")}
         <span aria-hidden>·</span>
         <span className="whitespace-nowrap font-semibold text-ink">{formatIST(item.occurred_at)}</span>
       </span>

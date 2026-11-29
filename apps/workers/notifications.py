@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -68,6 +69,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.crm.lead_definition import stage_name
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
@@ -203,7 +205,15 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
         if billing_email:
             body = _compose(
-                name, phone, status, summary, triggers, slug=slug, lead_id=lead_id, words=words
+                name,
+                phone,
+                status,
+                summary,
+                triggers,
+                slug=slug,
+                lead_id=lead_id,
+                words=words,
+                stages=await stage_labels(session, tenant_id=tenant_id),
             )
             # INSIDE the transaction, DELIBERATELY, and the finding that produced the
             # `to_thread` above recommended moving it out as well. It is not moved, and
@@ -428,6 +438,7 @@ def _compose(
     slug: str,
     lead_id: UUID,
     words: CallerWords | None = None,
+    stages: Mapping[str, str] | None = None,
 ) -> str:
     """THE NUMBER STAYS MASKED HERE, AND D-436 IS THE REASON IT NEEDED RE-DECIDING.
 
@@ -483,7 +494,7 @@ def _compose(
         "",
         f"Name: {_one_line(name) or 'not captured'}",
         f"Phone: {masked}",
-        f"Stage: {stage_name(status)}",
+        f"Stage: {stage_name(status, stages)}",
     ]
     if triggers:
         lines.append(f"Why: {_one_line(', '.join(triggers))}")
@@ -724,7 +735,12 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
             session, campaign_id=campaign_id, include_spend=False
         )
         words = await caller_words_for(session, tenant_id)
-        title = campaign_finished.title(str(name), campaign_finished.figures(result), words)
+        title = campaign_finished.title(
+            str(name),
+            campaign_finished.figures(result),
+            words,
+            goal=campaign_finished.goal_reached(result),
+        )
         href = f"/campaigns/{campaign_id}"
         await preferences.post_bell(
             session,

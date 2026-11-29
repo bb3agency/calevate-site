@@ -1,9 +1,7 @@
 "use client";
 
 import type { LeadStatus } from "@/lib/api/leads";
-import { stageLabel } from "@/lib/goalStage";
-
-export { stageLabel };
+import { stageLabel, type StageLabels } from "@/lib/goalStage";
 
 /**
  * ONE spelling of the pipeline stages, shared by the table, the desk and the lead's own
@@ -27,12 +25,15 @@ export function StatusSelect({
   disabled,
   onChange,
   className,
+  labels,
 }: {
   value: LeadStatus;
   label: string;
   disabled: boolean;
   onChange: (next: LeadStatus) => void;
   className: string;
+  /** The business's own stage names (`useStageLabels`); the platform's without. */
+  labels?: StageLabels;
 }) {
   return (
     <select
@@ -44,7 +45,7 @@ export function StatusSelect({
     >
       {STATUSES.map((s) => (
         <option key={s} value={s}>
-          {stageLabel(s)}
+          {stageLabel(s, labels)}
         </option>
       ))}
     </select>

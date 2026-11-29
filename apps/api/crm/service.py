@@ -98,6 +98,7 @@ from apps.api.crm.schemas import (
     TurnTimingOut,
     insights_out,
 )
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.crm.step_progress import stored_progress
 from apps.api.crm.turn_times import LineTime, TimedLine, line_times, stored_timeline
 from apps.api.db.base import uuid7
@@ -2635,10 +2636,17 @@ async def export_leads_csv(
     # was over-counted by exactly the rows a person is most likely to have pasted into.
     # An audit trail is only worth the accuracy of its numbers.
     # Rendered on a worker thread for the reason `export_calls_csv` gives.
-    return LeadExport(csv=await asyncio.to_thread(_leads_csv, chosen, rows), row_count=len(rows))
+    stages = await stage_labels(session)
+    return LeadExport(
+        csv=await asyncio.to_thread(_leads_csv, chosen, rows, stages), row_count=len(rows)
+    )
 
 
-def _leads_csv(chosen: Sequence[lead_column_registry.LeadColumn], rows: Sequence[Any]) -> str:
+def _leads_csv(
+    chosen: Sequence[lead_column_registry.LeadColumn],
+    rows: Sequence[Any],
+    stages: Mapping[str, str] | None = None,
+) -> str:
     buffer = io.StringIO()
     # QUOTE_ALL, because the formula guard below depends on it. OWASP's Excel
     # mitigation is a TAB prefix *inside the quoted field* — unquoted, the leading
@@ -2689,7 +2697,7 @@ def _leads_csv(chosen: Sequence[lead_column_registry.LeadColumn], rows: Sequence
         writer.writerow(
             [
                 _csv_value(
-                    _shown_lead_cell(c.key, mapping[c.row_key])
+                    _shown_lead_cell(c.key, mapping[c.row_key], stages)
                     if c.row_key is not None
                     else _json_cell(data, c.key)
                 )
@@ -2699,11 +2707,12 @@ def _leads_csv(chosen: Sequence[lead_column_registry.LeadColumn], rows: Sequence
     return buffer.getvalue()
 
 
-def _shown_lead_cell(key: str, value: Any) -> Any:
-    """A fixed column's stored value as the Leads screen shows it: the stage, source and next
-    step in the owner's words (`crm/export_words`, `owner_step`), not the stored keys."""
+def _shown_lead_cell(key: str, value: Any, stages: Mapping[str, str] | None = None) -> Any:
+    """A fixed column's stored value as the Leads screen shows it: the stage by the
+    business's own name, the source and next step in the owner's words (`crm/export_words`,
+    `owner_step`), not the stored keys."""
     if key == "status":
-        return export_words.lead_stage(value)
+        return export_words.lead_stage(value, stages)
     if key == "source":
         return export_words.lead_source(value)
     if key == "next_step":
@@ -2846,7 +2855,10 @@ def _timeline_uuid(payload: dict[str, Any], key: str) -> UUID | None:
 
 
 def _project_event(
-    event_type: str, payload: dict[str, Any], member_names: dict[UUID, str | None]
+    event_type: str,
+    payload: dict[str, Any],
+    member_names: dict[UUID, str | None],
+    stages: Mapping[str, str] | None = None,
 ) -> tuple[str, str | None, UUID | None]:
     """`(title, detail, call_id)` for one row — the ONLY place a payload is read.
 
@@ -2859,7 +2871,11 @@ def _project_event(
     """
     if event_type == "status_change":
         status = _code(payload, "status")
-        return (f"Moved to {stage_name(status)}" if status else "Status changed", None, None)
+        return (
+            f"Moved to {stage_name(status, stages)}" if status else "Status changed",
+            None,
+            None,
+        )
 
     if event_type == "assignment":
         owner = _timeline_uuid(payload, "assigned_to")
@@ -3010,7 +3026,8 @@ async def lead_timeline(
                 wanted.add(target)
     names = await _member_names(session, wanted)
 
-    projected = [(row, _project_event(str(row[1]), row[2] or {}, names)) for row in rows]
+    stages = await stage_labels(session) if rows else {}
+    projected = [(row, _project_event(str(row[1]), row[2] or {}, names, stages)) for row in rows]
     notes = await note_bodies(
         session,
         {

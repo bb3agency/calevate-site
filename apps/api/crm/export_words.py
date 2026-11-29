@@ -1,7 +1,8 @@
 """The owner's words for the stored keys a CSV export carries.
 
 The exports are read by the owner and their staff in a spreadsheet, so a cell says what the
-screen says: "Goal reached", not `hot`; "Incoming call", not `inbound_call`; "Call-back
+screen says: the stage by the business's own name ("Goal reached" until it names one), not
+`hot`; "Incoming call", not `inbound_call`; "Call-back
 booked", not `call_back_booked`. These maps are the server's twin of the web's
 (`apps/web/src/lib/leadLabels.ts` SOURCE_LABELS, `apps/web/src/lib/callReview.ts`
 OUTCOME_WORDS and STATUS_WORDS); `tests/export_words_test.py` holds the two in step.
@@ -12,6 +13,7 @@ has not heard of is still a fact about the row.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final
 
 from apps.api.crm.lead_definition import stage_name
@@ -57,8 +59,8 @@ def _word(table: dict[str, str], key: str | None) -> str | None:
     return table.get(key) or _sentence(key)
 
 
-def lead_stage(status: str | None) -> str | None:
-    return stage_name(status) if status else None
+def lead_stage(status: str | None, stages: Mapping[str, str] | None = None) -> str | None:
+    return stage_name(status, stages) if status else None
 
 
 def lead_source(source: str | None) -> str | None:
