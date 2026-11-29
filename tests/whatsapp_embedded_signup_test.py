@@ -28,7 +28,6 @@ from apps.api.main import app as api_app
 from apps.api.reliability import engine_actions
 from apps.api.whatsapp import graph, hook_routes, routes, signup, templates, webhooks
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
 from tests.conftest import create_org_with_receptionist
 
 pytestmark = [pytest.mark.rls]
@@ -265,13 +264,18 @@ async def test_a_neighbour_sees_none_of_another_clients_whatsapp(
     async with whatsapp_waba_session(waba) as session:
         rows = (await session.execute(text("SELECT tenant_id FROM whatsapp_accounts"))).all()
         assert [UUID(str(r[0])) for r in rows] == [owner_tenant]
-        # The row is readable, so the UPDATE finds it and WITH CHECK refuses the write.
-        with pytest.raises(ProgrammingError, match="row-level security"):
-            async with session.begin_nested():
-                await session.execute(
-                    text("UPDATE whatsapp_accounts SET verified_name = 'x' WHERE waba_id = :w"),
-                    {"w": waba},
-                )
+        # The read is a FOR SELECT policy, so neither an UPDATE nor a DELETE finds the row.
+        for statement in (
+            "UPDATE whatsapp_accounts SET verified_name = 'x' WHERE waba_id = :w RETURNING id",
+            "DELETE FROM whatsapp_accounts WHERE waba_id = :w RETURNING id",
+        ):
+            assert (await session.execute(text(statement), {"w": waba})).all() == []
+    async with tenant_session(owner_tenant) as session:
+        assert (
+            await session.execute(
+                text("SELECT verified_name IS DISTINCT FROM 'x' FROM whatsapp_accounts")
+            )
+        ).scalar_one()
 
 
 # --- templates -------------------------------------------------------------------------

@@ -309,17 +309,14 @@ _READ_ONLY_WIDENING_GUCS: dict[str, str] = {
     "app.whatsapp_waba_id": (
         "whatsapp_waba_session() — the one WhatsApp account a signed Meta webhook names"
     ),
+    "app.api_key_sha256": "api_key_session() — the one API key whose secret the caller holds",
     "app.admin": "admin_session() — the tenant directory, enumerate only",
 }
 
 
 async def test_a_read_widening_guc_never_widens_a_write() -> None:
-    """`USING` may name these; `WITH CHECK` may not. Read from `pg_policies`, not assumed.
-
-    A `DELETE` policy is exempt because a DELETE has no `WITH CHECK` in SQL at all — the
-    one that exists (`organizations_delete_admin_only`, migration d1b8f30c94a7) is a
-    deliberate admin authority with its own suite (`tests/organizations_delete_rls_test.py`).
-    """
+    """`WITH CHECK` may not name these. Read from `pg_policies`, not assumed. A DELETE has
+    no `WITH CHECK` to inspect, so its half is the test below."""
     async with untenanted_session() as s:
         rows = (
             await s.execute(
@@ -341,6 +338,41 @@ async def test_a_read_widening_guc_never_widens_a_write() -> None:
     assert not offenders, "; ".join(offenders)
 
 
+#: Where a widening GUC may sit in a non-SELECT policy's `USING`, and why. `organizations`
+#: names `app.user_id` and `app.admin` in a `FOR ALL` policy, and its DELETE is fenced by
+#: the restrictive `organizations_delete_admin_only` (d1b8f30c94a7): only `app.admin` may
+#: delete a tenant root, deliberately (`tests/organizations_delete_rls_test.py`).
+_WIDENED_WRITE_FENCES: dict[str, str] = {"organizations": "organizations_delete_admin_only"}
+
+
+async def test_a_read_widening_guc_opens_no_delete() -> None:
+    """A DELETE is filtered by `USING` alone, so a widening arm in the `USING` of a `FOR
+    ALL`, `UPDATE` or `DELETE` policy lets the lookup session delete what it can read
+    (`tests/rls_widening_write_test.py`). The read is bought with a separate `FOR SELECT`
+    policy (migration b7d3e9a1c5f2)."""
+    async with untenanted_session() as s:
+        rows = (
+            await s.execute(
+                text(
+                    "SELECT tablename, policyname, cmd, permissive, qual FROM pg_policies "
+                    "WHERE schemaname = 'public' ORDER BY tablename, policyname"
+                )
+            )
+        ).all()
+    restrictive = {(r[0], r[1]) for r in rows if r[3] == "RESTRICTIVE"}
+    for table, fence in _WIDENED_WRITE_FENCES.items():
+        assert (table, fence) in restrictive, f"{table} lost {fence}, which fences its DELETE"
+    offenders = [
+        f"{table}.{policy} (FOR {cmd}) has {guc} in its USING, so {door} can DELETE "
+        f"through it: {qual}"
+        for table, policy, cmd, permissive, qual in rows
+        if cmd != "SELECT" and permissive == "PERMISSIVE" and table not in _WIDENED_WRITE_FENCES
+        for guc, door in _READ_ONLY_WIDENING_GUCS.items()
+        if guc in str(qual)
+    ]
+    assert not offenders, "; ".join(offenders)
+
+
 def test_every_widening_guc_this_repo_sets_is_covered_by_the_rule_above() -> None:
     """The other direction: a new GUC in `db/session.py` cannot slip past that assertion.
 
@@ -355,7 +387,8 @@ def test_every_widening_guc_this_repo_sets_is_covered_by_the_rule_above() -> Non
     source = (
         Path(__file__).resolve().parent.parent / "apps" / "api" / "db" / "session.py"
     ).read_text(encoding="utf-8")
-    found = set(re.findall(r"set_config\('(app\.[a-z_]+)'", source))
+    # Digits included: `app.api_key_sha256` has them, and `[a-z_]+` skipped it silently.
+    found = set(re.findall(r"set_config\('(app\.[a-z0-9_]+)'", source))
     accounted = set(_READ_ONLY_WIDENING_GUCS) | {"app.tenant_id", "app.auth"}
     assert found == accounted, (
         f"`db/session.py` sets {sorted(found)} but this file accounts for "
