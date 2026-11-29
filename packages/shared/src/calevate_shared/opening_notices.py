@@ -45,9 +45,29 @@ RECORDING_WORDS: Final = _LivePattern(
 )
 
 
+#: Words that DENY being an AI: "not an AI", "I am a human". They can hold `AI_WORDS` and say
+#: the opposite, so a check that a reply answered "are you an AI?" truthfully asks both. The
+#: Indian-language denials are the founder's (`call_words.json`, under `missing` until given).
+AI_DENIAL_WORDS: Final = _LivePattern(
+    lambda: _extend(
+        r"\b(?:not|never|no)\s+(?:an?\s+)?(?:AI\b|A\.I\.|artificial)"
+        r"|n't\s+(?:an?\s+)?(?:AI\b|A\.I\.|artificial)"
+        r"|\bI(?:'m|\s+am)\s+(?:a\s+)?(?:real\s+|actual\s+)?(?:human|person)\b",
+        "opening_notices.AI_DENIALS",
+    ),
+    re.IGNORECASE,
+)
+
+
 def says_ai(text: str) -> bool:
     """Does `text` tell the caller they are speaking with an AI?"""
     return bool(AI_WORDS.search(text))
+
+
+def denies_ai(text: str) -> bool:
+    """Does `text` tell the caller it is NOT an AI? Hard rule 5's truthful answer is the
+    opposite, so a reply holding the word "AI" only to deny it has not given that answer."""
+    return bool(AI_DENIAL_WORDS.search(text))
 
 
 def says_recorded(text: str) -> bool:
@@ -251,6 +271,7 @@ def first_words_disclose(
 
 
 __all__ = [
+    "AI_DENIAL_WORDS",
     "AI_WORDS",
     "NONE_SAID",
     "NO_AI_RULE",
@@ -263,6 +284,7 @@ __all__ = [
     "OpeningNotices",
     "SaidNotices",
     "WovenNotices",
+    "denies_ai",
     "first_words_disclose",
     "kept_by_owner",
     "opening_max_chars",
