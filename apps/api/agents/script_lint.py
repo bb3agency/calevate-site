@@ -1299,6 +1299,22 @@ def split_actions(text: str) -> list[str]:
 #: One verb given two boxes in a call language ("enter the name and the acres"), the
 #: spoken twin of `_TWO_FIELDS`: the founder's words (`call_words.json`), "(?!)" when empty.
 _TWO_FIELDS_SPOKEN: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._TWO_FIELDS"))
+#: A name in quotes, straight or curly (code points, so no look-alike sits in the source). The
+#: opening quote follows no letter, so the apostrophe of "don't" never opens one.
+_QUOTE_CHARS: Final = "\"'" + "".join(map(chr, (0x2018, 0x2019, 0x201C, 0x201D)))
+_SAID_LABEL: Final = re.compile(
+    f"(?<![^\\W_])[{_QUOTE_CHARS}][^{_QUOTE_CHARS}\\n]{{1,60}}[{_QUOTE_CHARS}](?![^\\W_])"
+)
+
+
+def _labels_dropped(text: str) -> str:
+    """`text` with its quoted screen names left out when it is written in an Indian script.
+
+    There the action is the language's own verb, and an English word in quotes is what the
+    screen shows: "press on 'Select Language'" said in Telugu (29 Nov 2026) is one tap, not a
+    select and a tap. An English line keeps its quotes, where "Tap 'Open', then
+    'Install'" gives its second action by the label alone."""
+    return _SAID_LABEL.sub(" ", text) if has_indic_letters(text) else text
 
 
 def stacked_line(text: str) -> bool:
@@ -1317,6 +1333,7 @@ def stacked_line(text: str) -> bool:
         # request in one sentence ("ఓపెన్ చేసి సెర్చ్ చేయండి, అయ్యాక నాకు చెప్తారా?", 26 Nov 2026).
         asked = _ASKS_WHEN_DONE.search(tail)
         text = text[: text.rfind(tail) + (asked.start() if asked else 0)]
+    text = _labels_dropped(text)
     if stacked_actions(text) or english_steps(text) >= 2 or _TWO_FIELDS_SPOKEN.search(text):
         return True
     actions = list(_SPOKEN_ACTION.finditer(text))
