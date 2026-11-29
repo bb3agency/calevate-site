@@ -1,0 +1,14 @@
+{
+  "_doc": "Questions no row of retrieval/routing.ROUTING_TABLE matches, about lines only the compiled block holds (the business profile is compiled into it and is not a knowledge source in kb_chunks). tests/kb_retrieval_quality_test.py requires each to reach its line through look_up (D-1075, tiered.lead_with_compiled). Add a case for every question a client saw answered 'nothing on file' while the agent knew it.",
+  "block": [
+    "Root canal treatment costs Rs 4000, children included.",
+    "The clinic takes a lunch break from 1 pm to 2 pm.",
+    "సోమవారం సెలవు, మంగళవారం నుండి తెరిచి ఉంటుంది."
+  ],
+  "questions": [
+    {"question": "root canal treatment", "expect": "Rs 4000"},
+    {"question": "do you do root canal treatment for children", "expect": "Rs 4000"},
+    {"question": "is there a lunch break", "expect": "lunch break"},
+    {"question": "సోమవారం సెలవు", "expect": "సోమవారం"}
+  ]
+}

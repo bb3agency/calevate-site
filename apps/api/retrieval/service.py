@@ -57,7 +57,7 @@ from apps.api.retrieval.shadow import (
 )
 from apps.api.retrieval.supermemory import PROVIDER_NAME as SUPERMEMORY_PROVIDER
 from apps.api.retrieval.supermemory import supermemory_t3
-from apps.api.retrieval.tiered import KnowledgeRetriever
+from apps.api.retrieval.tiered import KnowledgeRetriever, lead_with_compiled
 
 log = get_logger(__name__)
 
@@ -242,6 +242,14 @@ async def look_up(
     if result is None:
         result = await provider.retrieve(request)
         await cache.put(request, epoch=epoch, result=result)
+    if tier is None and decision.tier == "t3" and result.served_tier == "t3":
+        # The router chose the store; the compiled block the agent speaks from still leads
+        # where it answers (`tiered.lead_with_compiled`). Not when a caller asked for the
+        # store by name: `kb/store.search_store` reads facts and the profile itself.
+        compiled = await CompiledFactsRetriever(session).retrieve(
+            request.model_copy(update={"tier": "t0"})
+        )
+        result = lead_with_compiled(compiled, result, k=k)
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     record_retrieval_ms(

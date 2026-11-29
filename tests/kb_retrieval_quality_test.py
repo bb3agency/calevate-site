@@ -13,7 +13,9 @@ seeing part of a passage or only the undelivered ones.
 
 from __future__ import annotations
 
+import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -342,6 +344,50 @@ async def test_the_source_name_is_a_keyword_and_existing_keys_are_rebuilt_with_i
         again = await kb_service.refresh_projection_keys(session, tenant_id=tenant_id, limit=50)
         assert (rebuilt, again) == (1, 0)
         assert (await PgVectorRetriever(session).retrieve(question)).passages != ()
+
+
+#: Questions no keyword row matches, about lines only the compiled block holds. In a JSON
+#: fixture because they include Telugu.
+_UNROUTED: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "fixtures/unrouted_profile_questions.json").read_text("utf-8")
+)
+_PROFILE_BLOCK = "\n".join(_UNROUTED["block"])
+
+
+@pytest.mark.usefixtures("keyword_arm_only")
+async def test_a_question_the_router_sends_to_the_store_still_gets_the_compiled_line() -> None:
+    """FAILS IF: a question no keyword row matches is answered from the store alone, which
+    does not hold the profile, so the agent "knows nothing" about what it says on every call
+    (D-1075, `tiered.lead_with_compiled`)."""
+    from tests.retrieval_service_test import _point_at_new_block
+
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    await _publish(tenant_id, "Parking", "Free parking for cars inside the compound.")
+    await _point_at_new_block(tenant_id, agent_id, _PROFILE_BLOCK)
+    missed: list[str] = []
+    for case in _UNROUTED["questions"]:
+        question, expected = case["question"], case["expect"]
+        assert classify(question).rule is None, question
+        result = await _top(tenant_id, question)
+        assert result.requested_tier == "t3"
+        if not any(expected in passage.text for passage in result.passages):
+            missed.append(question)
+    assert missed == []
+
+
+@pytest.mark.usefixtures("keyword_arm_only")
+async def test_the_store_answer_still_shows_beside_the_compiled_line() -> None:
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    from tests.retrieval_service_test import _point_at_new_block
+
+    await _publish(tenant_id, "Treatments", "Root canal treatment takes two visits.")
+    await _point_at_new_block(tenant_id, agent_id, _PROFILE_BLOCK)
+    result = await _top(tenant_id, "root canal treatment")
+    texts = [passage.text for passage in result.passages]
+    assert texts[0].startswith("Root canal treatment costs Rs 4000")
+    assert "Root canal treatment takes two visits." in texts
 
 
 # --- what Pip is shown ---------------------------------------------------------------------

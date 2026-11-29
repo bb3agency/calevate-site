@@ -76,6 +76,35 @@ def _weak(compiled: RetrievalResult) -> bool:
     return best < WEAK_T0_SCORE
 
 
+def lead_with_compiled(
+    compiled: RetrievalResult, searched: RetrievalResult, *, k: int
+) -> RetrievalResult:
+    """The store's answer with the compiled block's strong lines in front (D-1075).
+
+    The mirror of `KnowledgeRetriever._fill_from_store`. The router sends a question to the
+    store when no keyword row matches, which is every Telugu question and every phrasing the
+    table lacks ("when can people come in"), and `kb_chunks` holds approved knowledge
+    sources, not the business profile the compiled block is built from. So a store answer
+    alone could say "nothing on file" about hours or staff the agent speaks every day. With
+    both directions filled, a routing miss costs a store query and never an answer, which is
+    the post-retrieval check the evidence favours over a smarter pre-retrieval router
+    (docs/evidence/ai-accuracy-2026-11-29/pip-copilot.md §Router).
+
+    A compiled line leads only when it carries at least `WEAK_T0_SCORE` of the question's
+    words, and takes at most half the page while the store has passages to show."""
+    seen = {passage.text for passage in searched.passages}
+    strong = [
+        passage
+        for passage in compiled.passages
+        if (passage.score or 0.0) >= WEAK_T0_SCORE and passage.text not in seen
+    ]
+    if not strong:
+        return searched
+    compiled_slots = max(k - len(searched.passages), (k + 1) // 2)
+    fused = (*strong[:compiled_slots], *searched.passages)[:k]
+    return searched.model_copy(update={"passages": fused})
+
+
 class KnowledgeRetriever:
     """T0 from the compiled block, T3 from `kb_chunks`. One `RetrievalProvider`.
 
@@ -186,4 +215,4 @@ class KnowledgeRetriever:
         return f"{t0}|{await self._t3.knowledge_epoch(request)}"
 
 
-__all__ = ["KnowledgeRetriever"]
+__all__ = ["KnowledgeRetriever", "lead_with_compiled"]
