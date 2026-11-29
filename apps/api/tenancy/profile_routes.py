@@ -81,6 +81,15 @@ class ProfileSetupOut(_Out):
     nudges: list[ProfileSetupNudgeOut]
 
 
+class FactSlotOut(_Out):
+    """A fact this business's type asks for: shown on Business details beside its answer,
+    or empty until it is answered."""
+
+    key: str
+    label: str
+    hint: str
+
+
 class ProfileBlockerOut(_Out):
     """Something an agent needs before it can go live, and the setup step that fixes it."""
 
@@ -104,6 +113,10 @@ class BusinessProfileOut(_Out):
     faqs: list[bp.Faq]
     staff: list[bp.StaffMember]
     booking_rules: str | None
+    #: The business's other facts: answers to `fact_slots`, and facts the owner named.
+    facts: list[bp.BusinessFact]
+    #: The facts its business type asks for, in form order (`verticals.json` `facts`).
+    fact_slots: list[FactSlotOut]
     contacts: list[bp.BusinessContactOut]
     languages: list[Language]
     setup: ProfileSetupOut
@@ -180,6 +193,11 @@ async def render(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Any]:
         "faqs": profile.faqs,
         "staff": profile.staff,
         "booking_rules": profile.booking_rules,
+        "facts": profile.facts,
+        "fact_slots": [
+            FactSlotOut(key=slot.key, label=slot.label, hint=slot.hint)
+            for slot in await bp.fact_slots(session, tenant_id=tenant_id)
+        ],
         "contacts": [
             bp.BusinessContactOut(id=c.id, label=c.label, phone_e164=c.phone_e164, note=c.note)
             for c in profile.contacts

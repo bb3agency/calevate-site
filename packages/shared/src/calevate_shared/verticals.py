@@ -63,6 +63,27 @@ EXAMPLE_KEYS: Final = (
 
 _KEY: Final = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
+#: A fact slot's caps, as the Business details form and the questions list show them.
+FACT_LABEL_MAX: Final = 60
+FACT_HINT_MAX: Final = 120
+FACT_QUESTION_MAX: Final = 120
+
+
+@dataclass(frozen=True, slots=True)
+class FactSlot:
+    """One business fact the type's owners are asked for, beside the profile's common
+    sections (hours, address, offers, questions, team, how to go ahead), which every type
+    shares. A delivery area means nothing to a coaching centre and batch timings nothing to
+    a shop, so each type names its own; the owner adds any others in their own words."""
+
+    key: str
+    label: str
+    hint: str
+    question: str
+    #: The caller-question topic it answers (`teach/questions.TOPIC_QUESTIONS`), so a
+    #: caller's question and this slot are asked once, under one key; None for its own.
+    topic: str | None
+
 
 @dataclass(frozen=True, slots=True)
 class Vertical:
@@ -76,10 +97,45 @@ class Vertical:
     starter: Mapping[str, str]
     #: Empty when the file gives none.
     examples: Mapping[str, str]
+    #: The business facts its owners are asked for (`FactSlot`); empty when the file gives none.
+    facts: tuple[FactSlot, ...] = ()
 
     def field_dicts(self) -> list[dict[str, Any]]:
         """The starting fields as fresh dicts, safe for a caller to change."""
         return [copy.deepcopy(dict(f)) for f in self.fields]
+
+
+def _text(value: Any, cap: int, where: str) -> str:
+    line = " ".join(str(value or "").split())
+    if not line or len(line) > cap:
+        raise ValueError(f"verticals.json: {where} must be 1 to {cap} characters")
+    return line
+
+
+def _fact_slots(key: str, raw: Any) -> tuple[FactSlot, ...]:
+    slots: list[FactSlot] = []
+    for item in raw or []:
+        slot_key = str(item.get("key", ""))
+        if not _KEY.fullmatch(slot_key):
+            raise ValueError(f"verticals.json: {key}.facts has a bad key {slot_key!r}")
+        topic = item.get("topic")
+        if topic is not None and not _KEY.fullmatch(str(topic)):
+            raise ValueError(f"verticals.json: {key}.facts.{slot_key} has a bad topic")
+        where = f"{key}.facts.{slot_key}"
+        slots.append(
+            FactSlot(
+                key=slot_key,
+                label=_text(item.get("label"), FACT_LABEL_MAX, f"{where}.label"),
+                hint=_text(item.get("hint"), FACT_HINT_MAX, f"{where}.hint"),
+                question=_text(item.get("question"), FACT_QUESTION_MAX, f"{where}.question"),
+                topic=None if topic is None else str(topic),
+            )
+        )
+    if len({s.key for s in slots}) != len(slots):
+        raise ValueError(f"verticals.json: {key} repeats a fact key")
+    if len({s.label.casefold() for s in slots}) != len(slots):
+        raise ValueError(f"verticals.json: {key} repeats a fact label")
+    return tuple(slots)
 
 
 def _vertical(raw: Mapping[str, Any]) -> Vertical:
@@ -113,6 +169,7 @@ def _vertical(raw: Mapping[str, Any]) -> Vertical:
         fields=fields,
         starter=MappingProxyType({k: str(starter[k]) for k in STARTER_KEYS}),
         examples=MappingProxyType({k: str(v) for k, v in examples.items()}),
+        facts=_fact_slots(key, raw.get("facts")),
     )
 
 
@@ -190,8 +247,12 @@ _loaded()
 __all__ = [
     "CUSTOM",
     "EXAMPLE_KEYS",
+    "FACT_HINT_MAX",
+    "FACT_LABEL_MAX",
+    "FACT_QUESTION_MAX",
     "STARTER_KEYS",
     "BusinessTypeKey",
+    "FactSlot",
     "Vertical",
     "all_keys",
     "all_types",

@@ -16,7 +16,8 @@ interface Basic {
  * The rest of what every agent is told from the business details, beside the offers and
  * common questions `ProfileKnowledge` lists: the same parts, in the same order, that
  * `tenancy/business_profile.fact_lines` writes into every agent's facts (hours, each
- * address, the team, the booking rules). Contact numbers are not among them: they never
+ * address, the team, the booking rules, then the business's own facts under their own
+ * names). Contact numbers are not among them: they never
  * reach an agent. Read-only here; Business details is where they change.
  */
 export function profileBasics(profile: BusinessProfile): Basic[] {
@@ -38,6 +39,9 @@ export function profileBasics(profile: BusinessProfile): Basic[] {
   if (profile.booking_rules?.trim()) {
     basics.push({ label: "Booking rules", value: profile.booking_rules.trim() });
   }
+  for (const fact of profile.facts) {
+    basics.push({ label: fact.label, value: fact.value });
+  }
   return basics;
 }
 
@@ -56,7 +60,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
     : all;
   return (
     <Group
-      title="Hours, places and team"
+      title="About your business"
       count={basicsCount(profile)}
       hidden={q !== "" && shown.length === 0}
       info={<p>From your business details. Every agent is told these.</p>}
@@ -70,7 +74,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
       }
     >
       {all.length === 0 ? (
-        <p className="text-meta text-ink-muted">No hours or address yet.</p>
+        <p className="text-meta text-ink-muted">Nothing here yet.</p>
       ) : (
         <dl className="divide-y divide-line border-y border-line">
           {shown.map((basic, index) => (

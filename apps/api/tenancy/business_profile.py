@@ -20,6 +20,8 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared import verticals
+from calevate_shared.verticals import FactSlot
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,9 +49,13 @@ MAX_FAQS: Final = 50
 MAX_STAFF: Final = 50
 MAX_CONTACTS: Final = 10
 MAX_LANGUAGES: Final = 6
+MAX_FACTS: Final = 30
 #: One common question and its answer.
 FAQ_QUESTION_MAX: Final = 300
 FAQ_ANSWER_MAX: Final = 1000
+#: One business fact: its name and what the agent says.
+FACT_LABEL_MAX: Final = 60
+FACT_VALUE_MAX: Final = 1000
 
 
 class DayHours(_Strict):
@@ -84,11 +90,23 @@ class Faq(_Strict):
 
 class StaffMember(_Strict):
     """`pronunciation` is how the agent should SAY the name (PROMPT-GUIDE §3): a
-    mispronounced doctor's name is the first thing a caller notices."""
+    mispronounced name is the first thing a caller notices."""
 
     name: str = Field(min_length=1, max_length=120)
     pronunciation: str | None = Field(default=None, max_length=120)
     role: str | None = Field(default=None, max_length=80)
+
+
+class BusinessFact(_Strict):
+    """One fact the agents tell callers that the common sections do not hold: delivery
+    areas, batch timings, an app link. `slot` is the business type's fact it answers
+    (`calevate_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
+    hint; None for a fact the owner named themselves. The label is stored with the value,
+    so a fact keeps its name when the business type changes."""
+
+    slot: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,39}$")
+    label: str = Field(min_length=1, max_length=FACT_LABEL_MAX)
+    value: str = Field(min_length=1, max_length=FACT_VALUE_MAX)
 
 
 class BusinessContactIn(_Strict):
@@ -130,6 +148,7 @@ class Profile:
     faqs: list[Faq] = field(default_factory=list)
     staff: list[StaffMember] = field(default_factory=list)
     booking_rules: str | None = None
+    facts: list[BusinessFact] = field(default_factory=list)
     languages: list[str] = field(default_factory=list)
     contacts: list[Contact] = field(default_factory=list)
     setup_steps: dict[str, str] = field(default_factory=dict)
@@ -145,7 +164,7 @@ class Profile:
 
 _PROFILE_SQL: Final = (
     "SELECT hours, branches, services, faqs, staff, booking_rules, languages, setup_steps, "
-    "setup_started_at, setup_dismissed_at, merge_notes, updated_at "
+    "setup_started_at, setup_dismissed_at, merge_notes, updated_at, facts "
     "FROM business_profiles WHERE tenant_id = :tid"
 )
 _CONTACTS_SQL: Final = (
@@ -206,6 +225,7 @@ async def load_profile(session: AsyncSession, *, tenant_id: UUID) -> Profile:
         faqs=_parsed(Faq, row[3], tenant_id=tenant_id, name="faqs"),
         staff=_parsed(StaffMember, row[4], tenant_id=tenant_id, name="staff"),
         booking_rules=row[5],
+        facts=_parsed(BusinessFact, row[12], tenant_id=tenant_id, name="facts"),
         languages=list(row[6] or []),
         contacts=contacts,
         setup_steps={k: v for k, v in (row[7] or {}).items() if k in PROFILE_STEPS},
@@ -253,7 +273,8 @@ BUSINESS_LANGUAGE_SQL: Final = (
 
 def fact_lines(profile: Profile, words: FactWords | None = None) -> list[str]:
     """The business half of [T0 FACTS], header excluded, in PROMPT-GUIDE §2's order:
-    hours, address, services and prices, FAQs, staff, booking rules.
+    hours, address, services and prices, FAQs, staff, booking rules; then the business's
+    own facts, each under its own name.
 
     Deterministic, so an unchanged profile compiles to the same bytes and the recompile
     mints nothing. No contacts and no languages: neither is something the agent says, and
@@ -282,6 +303,9 @@ def fact_lines(profile: Profile, words: FactWords | None = None) -> list[str]:
         lines.append(f"Staff: {_one_line(person.name)}{said}{role}")
     if profile.booking_rules and profile.booking_rules.strip():
         lines.append(f"Booking: {_one_line(profile.booking_rules)}")
+    for fact in profile.facts:
+        label = _one_line(fact.label).lstrip("[") or "Fact"
+        lines.append(f"{label}: {_one_line(fact.value)}")
     return lines
 
 
@@ -304,6 +328,17 @@ async def fact_words(session: AsyncSession, *, tenant_id: UUID) -> FactWords:
         wording.drafted and wording.price_label is None
     )
     return FactWords(offer_label=wording.offer_label, quotes_prices=not no_prices)
+
+
+async def fact_slots(session: AsyncSession, *, tenant_id: UUID) -> tuple[FactSlot, ...]:
+    """The facts this business's type asks its owner for (`verticals.json`); an account with
+    no type, or one the file no longer has, gets `custom`'s."""
+    vertical = (
+        await session.execute(
+            text("SELECT vertical_template FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+        )
+    ).scalar_one_or_none()
+    return verticals.of(None if vertical is None else str(vertical)).facts
 
 
 async def profile_fact_lines(session: AsyncSession, *, tenant_id: UUID) -> list[str]:
@@ -461,10 +496,13 @@ __all__ = [
     "BLOCKER_STEPS",
     "BUSINESS_LANGUAGE_SQL",
     "DAYS",
+    "FACT_LABEL_MAX",
+    "FACT_VALUE_MAX",
     "FAQ_ANSWER_MAX",
     "FAQ_QUESTION_MAX",
     "MAX_BRANCHES",
     "MAX_CONTACTS",
+    "MAX_FACTS",
     "MAX_FAQS",
     "MAX_LANGUAGES",
     "MAX_SERVICES",
@@ -472,6 +510,7 @@ __all__ = [
     "Branch",
     "BusinessContactIn",
     "BusinessContactOut",
+    "BusinessFact",
     "Contact",
     "DayHours",
     "FactWords",
@@ -486,6 +525,7 @@ __all__ = [
     "account_needs_contact",
     "assert_ready_to_go_live",
     "fact_lines",
+    "fact_slots",
     "fact_words",
     "go_live_blockers",
     "hours_line",

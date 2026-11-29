@@ -39,6 +39,8 @@ export function businessProfileFixture(over: Partial<BusinessProfile> = {}): Bus
     faqs: [],
     staff: [],
     booking_rules: null,
+    facts: [],
+    fact_slots: [],
     contacts: [{ id: "c1", label: "Front desk", phone_e164: "+919000000999", note: null }],
     languages: ["te-IN"],
     setup: {

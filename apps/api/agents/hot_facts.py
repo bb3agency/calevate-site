@@ -220,11 +220,11 @@ _HEADING_MAX_WORDS: Final = 8
 
 
 def _states_something(paragraph: str) -> bool:
-    """Whether a knowledge paragraph says something on its own. A manual's headings and
+    """Whether a knowledge paragraph says something on its own. A document's headings and
     lead-ins ("On an Android phone", "The message tells you which of the two things is
-    wrong:") were carried by heart as facts on the Rytu Khata agent of 29 Nov 2026, with the
-    lines they introduce left out. A label with its value ("Support: 98xx", digits or a
-    colon inside) stays: it is a fact with no full stop."""
+    wrong:") are not facts, and carried by heart they crowd out the lines they introduce.
+    A label with its value ("Support: 98xx", digits or a colon inside) stays: it is a fact
+    with no full stop."""
     line = paragraph.rstrip()
     if line.endswith(":"):
         return False

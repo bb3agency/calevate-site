@@ -51,7 +51,7 @@ import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 
 export const TAB_LEAD = "Every agent learns this before any line or campaign script.";
 export const OVERVIEW_HINT = "What is your business, and how should agents talk?";
-export const OVERVIEW_PLACEHOLDER = "For example: we bake cakes to order in Kukatpally.";
+export const OVERVIEW_PLACEHOLDER = "What you sell, who buys it, and how you talk to them.";
 export const TRAINING_HINT = "What every agent is given.";
 /** The save refusal naming an Inbound line or campaign the training would push over the box. */
 export const TOO_LONG_CODE = "company_training_too_long";

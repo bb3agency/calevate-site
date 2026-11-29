@@ -44,6 +44,7 @@ function draft(services = [blankService()]): ProfileDraft {
     faqs: [],
     staff: [blankStaff()],
     booking_rules: "",
+    facts: [],
     escalation_contacts: [],
     languages: [],
   };

@@ -142,7 +142,7 @@ describe("the count at the top", () => {
 describe("what the business details tell every agent", () => {
   it("lists hours, addresses and the team, not only offers and questions", async () => {
     await renderKnowledge();
-    expect(await screen.findByText("Hours, places and team")).toBeTruthy();
+    expect(await screen.findByText("About your business")).toBeTruthy();
     expect(screen.getByText("Monday 09:00–18:00")).toBeTruthy();
     expect(screen.getByText("1 Test Road, Hyderabad")).toBeTruthy();
     expect(screen.getByText("Ravi")).toBeTruthy();
