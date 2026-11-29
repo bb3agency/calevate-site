@@ -1,5 +1,5 @@
 /**
- * The eight business types signup offers, for `/business-types` (master plan W11.3, D-1056).
+ * The business types signup offers, for `/business-types` (master plan W11.3, D-1056).
  *
  * `key`, `label` and `fields` are `calevate_shared/verticals.json` VERBATIM and in its order;
  * `tests/estatePages.test.tsx` reads that file and diffs. The value of the field list to a
@@ -7,11 +7,11 @@
  * small lie that shows on the day they sign in. `calls` is an illustration of what such a
  * business's callers ring about, and the page says so.
  *
- * ONE PAGE FOR ALL EIGHT, NOT EIGHT PAGES. Google's spam policies name "substantially
+ * ONE PAGE FOR ALL OF THEM, NOT A PAGE EACH. Google's spam policies name "substantially
  * similar pages that are closer to search results than a clearly defined, browseable
  * hierarchy" as doorway abuse and "many pages ... without adding value" as scaled content
  * abuse (developers.google.com/search/docs/essentials/spam-policies, read 28 Nov 2026).
- * Eight pages that differ by a five-item field list would be exactly that, so the types are
+ * Pages that differ only by a five-item field list would be exactly that, so the types are
  * sections of one page and only the five jobs, which differ in what the product does, get
  * pages of their own.
  */
@@ -79,6 +79,36 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     label: "Education or coaching",
     fields: ["Course", "Class / year", "Fee concern", "Demo booked"],
     calls: "Which course, for which class, what it costs, and a demo class.",
+  },
+  {
+    key: "online_service",
+    label: "App, software or online service",
+    fields: ["Needs help with", "Account", "Device", "Sorted on the call"],
+    calls: "Getting signed up, getting started, a plan, or something that is not working.",
+  },
+  {
+    key: "hospitality",
+    label: "Hotel, restaurant or travel",
+    fields: ["Booking for", "Date", "Guests", "Special request", "Booking agreed"],
+    calls: "A room, a table or a trip, for which day, and for how many people.",
+  },
+  {
+    key: "finance",
+    label: "Loans or finance",
+    fields: ["Loan type", "Amount (lakhs)", "Works as", "City", "Advisor call agreed"],
+    calls: "Which loan, how much, the documents needed, and a call with an advisor.",
+  },
+  {
+    key: "professional_services",
+    label: "Legal, accounts or consulting",
+    fields: ["Service needed", "How soon", "New client", "Meeting agreed"],
+    calls: "A filing, a registration or advice they need, how soon, and a meeting.",
+  },
+  {
+    key: "fitness",
+    label: "Gym, yoga or fitness",
+    fields: ["Goal", "Membership", "Experience", "Trial agreed"],
+    calls: "Timings, a membership, a trainer, and a trial session.",
   },
   {
     key: "custom",

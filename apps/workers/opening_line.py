@@ -90,7 +90,7 @@ OPENING_WRITER_INSTRUCTION: Final = (
     "what the business is, then why this person is being called: what they did that led to "
     "the call (registered, enquired, bought, booked) as the brief says it of everyone the "
     "call is placed to, else what the business does for people like them; never the task the "
-    "call will do (installing, setting up, filling in), which the first step offers after "
+    "call will do (booking, paying, filling in, setting up), which the first step offers after "
     "their yes; then it asks whether now is a good time to talk, nothing else. Never a line "
     "any business could use, never a "
     "list of products, an offer, a discount or a figure the owner's facts do not give, never "

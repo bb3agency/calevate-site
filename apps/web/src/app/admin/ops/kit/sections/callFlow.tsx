@@ -34,7 +34,7 @@ const stage = (over: Partial<ConversationStage> & Pick<ConversationStage, "id" |
 const ONBOARDING: CallScript = {
   ...EMPTY_SCRIPT,
   schema_version: 2,
-  opening_line: "Namaste, this is the farm app's help desk. Is now a good time for two minutes?",
+  opening_line: "Namaste, this is the help desk of a business you signed up with. Is now a good time for two minutes?",
   stages: [
     stage({
       id: "intro",
@@ -45,12 +45,12 @@ const ONBOARDING: CallScript = {
       examples: {
         "te-IN": {
           turns: [
-            "We are calling to help you start the farm app today.",
-            "This call is to get you going on the farm app.",
-            "I can help you set up the farm app now. Please open it.",
+            "We are calling to help you get started today.",
+            "This call is to get you going with your account.",
+            "I can help you set it up now. Please open the app.",
           ],
-          confused: "The farm app on your phone. I will help you open it.",
-          stuck: "Look for the green leaf icon on your phone.",
+          confused: "The app on your phone. I will help you open it.",
+          stuck: "Look for the business's name among your apps.",
           busy: "No problem. When should I call back?",
         },
       },
@@ -64,7 +64,7 @@ const ONBOARDING: CallScript = {
       name: "App on home screen",
       step: 2,
       instruction: "Ask them to find the app icon on the home screen and open it.",
-      sounds_like: "Please find the farm app on your home screen and open it.",
+      sounds_like: "Please find the app on your home screen and open it.",
       branches: [{ when: "Not registered yet", target: "unreg" }],
     }),
     stage({
@@ -89,34 +89,34 @@ const ONBOARDING: CallScript = {
       otherwise: "lang",
     }),
     stage({
-      id: "farms",
-      name: "My Farms",
+      id: "profile",
+      name: "Your details",
       step: 5,
-      instruction: "Add their first farm: its name, village and acres.",
+      instruction: "Fill in their details: name, town and what they need it for.",
       branches: [{ when: "Busy, call later", target: CALL_BACK }],
     }),
     stage({
       id: "expense",
-      name: "First expense",
+      name: "First entry",
       step: 6,
-      instruction: "Record one expense together, like seeds or fertiliser.",
+      instruction: "Add one entry together, the first thing they would use it for.",
       branches: [{ when: "Already added one", target: "dash" }],
     }),
     stage({
       id: "sale",
-      name: "First sale",
+      name: "Second entry",
       step: 7,
-      instruction: "Record a sale so they see the profit figure change.",
+      instruction: "Add one more so they see the summary change.",
       branches: [
-        { when: "No sale yet", target: "dash" },
+        { when: "Nothing more to add", target: "dash" },
         { when: "Busy, call later", target: CALL_BACK },
       ],
     }),
     stage({
       id: "dash",
-      name: "Dashboard",
+      name: "Summary",
       step: 8,
-      instruction: "Show the dashboard: money in, money out, and this season's profit.",
+      instruction: "Show the summary screen and what each part of it means.",
     }),
     stage({
       id: "close",
@@ -149,13 +149,13 @@ const WITH_EXAMPLES: CallScript = {
           examples: {
             "te-IN": {
               turns: [
-                "Please find the farm app on your home screen.",
-                "Look at your home screen for the farm app.",
-                "Find the farm app icon on your phone's home screen.",
+                "Please find the app on your home screen.",
+                "Look at your home screen for the app.",
+                "Find the app's icon on your phone's home screen.",
                 "Tell me when you see it, and open it.",
               ],
-              confused: "The farm app, on the first screen of your phone.",
-              stuck: "Swipe left once and look for the green leaf.",
+              confused: "The app, on the first screen of your phone.",
+              stuck: "Swipe left once and look for its name.",
               busy: "",
             },
           },

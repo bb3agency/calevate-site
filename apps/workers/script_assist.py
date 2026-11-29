@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
 import httpx
+from calevate_shared import verticals
 from calevate_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
@@ -407,12 +408,20 @@ class ScriptBrief:
             owner_rules=owner_prohibitions(self.facts),
         )
 
+    def business_type_line(self) -> str:
+        """The business type the owner picked, by its label ("Business type: Real estate");
+        empty for one that fits no type, whose label ("Something else") tells a writer
+        nothing and whose own description says the rest."""
+        if not verticals.is_known(self.business_type) or self.business_type == verticals.CUSTOM:
+            return ""
+        return f"Business type: {verticals.label_of(self.business_type)}"
+
     def user_message(self) -> str:
         lines = [
             f"Business name: {self.business_name or 'not given'}",
             # A placed call's opening says who is calling (`call_rules.PLACED_OPENING_RULE`).
             *([f"Agent name: {self.agent_name}"] if self.agent_name.strip() else []),
-            f"Business type: {self.business_type}",
+            *([kind] if (kind := self.business_type_line()) else []),
             _DIRECTION_SENTENCES.get(self.direction, _DIRECTION_SENTENCES["inbound"]),
             f"Call language: {self.language}",
         ]

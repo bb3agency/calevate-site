@@ -137,23 +137,8 @@ class BusinessFit:
         """What a model writing for this business (a script, practice callers) is told about
         it, in English; empty while nothing is judged or written. Only what was judged is
         said, so an unjudged business's brief is what it was before the profile existed."""
-        lines: list[str] = []
-        said: list[str] = []
-        if self.books is False:
-            said.append("it takes no bookings or orders, so nothing offers one")
-        else:
-            if self.takes_bookings:
-                said.append("callers book times with it")
-            if self.takes_orders:
-                said.append("callers order from it")
-        if self.sells is False:
-            said.append("it sells nothing to its callers, so no talk of buying or a sale")
-        if self.quotes_prices is False:
-            said.append("it does not tell callers prices, so no line quotes or asks one")
-        if self.has_premises is False:
-            said.append("callers never visit it in person")
-        if said:
-            lines.append("What this business does with its callers: " + "; ".join(said) + ".")
+        does = self.does_text()
+        lines = [does] if does else []
         if self.caller_noun:
             lines.append(f"It calls the people on its calls: {self.caller_noun}.")
         if self.example_questions:
@@ -172,6 +157,27 @@ class BusinessFit:
                 + " ".join(rule.writer for rule in rails)
             )
         return "\n".join(lines)
+
+    def does_text(self) -> str:
+        """The one sentence of `brief_text` on what the business does with its callers, for a
+        request too small for the rest (one step of a script); empty while nothing is judged."""
+        said: list[str] = []
+        if self.books is False:
+            said.append("it takes no bookings or orders, so nothing offers one")
+        else:
+            if self.takes_bookings:
+                said.append("callers book times with it")
+            if self.takes_orders:
+                said.append("callers order from it")
+        if self.sells is False:
+            said.append("it sells nothing to its callers, so no talk of buying or a sale")
+        if self.quotes_prices is False:
+            said.append("it does not tell callers prices, so no line quotes or asks one")
+        if self.has_premises is False:
+            said.append("callers never visit it in person")
+        if not said:
+            return ""
+        return "What this business does with its callers: " + "; ".join(said) + "."
 
 
 UNKNOWN: Final = BusinessFit()

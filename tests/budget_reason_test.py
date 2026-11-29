@@ -62,7 +62,7 @@ def test_the_new_wording_spells_out_the_range_and_fits_the_field_limit() -> None
     for spoken in ("one two crores", "1-2 crore", "one and a half crore"):
         assert spoken in budget
     assert "200" in budget
-    for key in ("budget_lakhs", "sum_assured"):
+    for key in ("budget_lakhs", "sum_assured", "amount_lakhs"):
         reason = _shipped(key)["reason"]
         assert len(reason) <= MAX_REASON_LEN
         assert "range" in reason and "LAKHS" in reason

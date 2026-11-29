@@ -14,15 +14,15 @@ import { BUSINESS_TYPE_COPY, CORE_FIELDS } from "@/lib/marketing/businessTypes";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 /**
- * `/business-types` — the eight kinds of business signup offers, and what an agent for each
- * writes down (master plan W11.3, D-1056). One page for eight, for the reason
+ * `/business-types` — the kinds of business signup offers, and what an agent for each
+ * writes down (master plan W11.3, D-1056). One page for all of them, for the reason
  * `lib/marketing/businessTypes.ts` gives. Telugu section: the founder's to write.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/business-types",
   title: "Business types — Calevate",
   description:
-    "The eight kinds of business you can choose at signup, and the details an agent for " +
+    "The kinds of business you can choose at signup, and the details an agent for " +
     "each one writes down from every call before you change a thing.",
 });
 
@@ -33,13 +33,13 @@ export default async function BusinessTypesPage() {
       <PageHero
         label="Business types"
         title="Choose your kind of business"
-        lede="At signup you pick one of eight. It decides what your agent writes down from each call until you change it."
+        lede="At signup you pick one of these. It decides what your agent writes down from each call until you change it."
       />
 
       <Chapter tone="app">
         <Band
           id="types"
-          eyebrow="The eight"
+          eyebrow="The kinds"
           title="What each one writes down"
           lede={`Every lead also carries: ${CORE_FIELDS.join(", ").toLowerCase()}. What callers ring about is an example.`}
         >

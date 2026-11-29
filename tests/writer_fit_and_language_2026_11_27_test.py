@@ -234,9 +234,9 @@ def test_the_writer_asks_for_and_keeps_three_turns() -> None:
 
 def test_a_doubled_particle_is_said_once() -> None:
     """FAILS IF: the doubled particle of the Rytu Khata draft reaches the script."""
-    from apps.workers.step_writer import DOUBLED_PARTICLES, undoubled
+    from apps.workers.step_writer import doubled_particles, undoubled
 
-    particle = DOUBLED_PARTICLES[0]
+    particle = doubled_particles()[0]
     assert undoubled(f"{_IN} {particle} {particle}.") == f"{_IN} {particle}."
     assert undoubled(f"{_IN} {_IN} {particle}") == f"{_IN} {_IN} {particle}"
     raw = {

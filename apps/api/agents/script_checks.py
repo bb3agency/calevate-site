@@ -883,7 +883,7 @@ CHECKS: Final[tuple[Check, ...]] = (
         ENGLISH,
         LATIN,
         "warn",
-        "Ask them to do it; what they do in the app is theirs.",
+        "Ask them to do it; what they do themselves is theirs.",
         "code (English)",
         _lint(script_shape.caller_action_claimed_problems),
     ),
