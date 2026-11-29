@@ -1,0 +1,125 @@
+{
+  "_doc": "Golden set for Pip's number check (apps/api/copilot/grounding.py, D-1075). Each case is what the model was shown this run (corpus) and the answer it wrote; expect_missing is the figures the check must name, in reading order. Reformattings must pass; invented, summed, rounded and computed figures must be named. Add a case for every false positive or miss seen in production; never delete one to make the suite pass.",
+  "cases": [
+    {
+      "id": "grounded_counts",
+      "corpus": ["Last 30 days: 12 calls, 8 connected."],
+      "answer": "You've had 12 calls in the last 30 days, and 8 connected.",
+      "expect_missing": []
+    },
+    {
+      "id": "invented_count",
+      "corpus": ["Last 30 days: 12 calls, 8 connected."],
+      "answer": "You've had 14 calls this month.",
+      "expect_missing": ["14"]
+    },
+    {
+      "id": "summed_total",
+      "corpus": ["Leads waiting: hot 12, interested 15, new 4."],
+      "answer": "You have 27 leads waiting for a call.",
+      "expect_missing": ["27"]
+    },
+    {
+      "id": "computed_percentage",
+      "corpus": ["Last 7 days: 40 calls, 30 answered."],
+      "answer": "75% of your calls were answered.",
+      "expect_missing": ["75"]
+    },
+    {
+      "id": "rounded_duration",
+      "corpus": ["Average call length: 47.6 seconds over 120 calls."],
+      "answer": "Your calls last about 48 seconds on average.",
+      "expect_missing": ["48"]
+    },
+    {
+      "id": "indian_grouping_and_trailing_zeros",
+      "corpus": ["Credit balance: Rs 120000.00"],
+      "answer": "Your credit balance is ₹1,20,000.",
+      "expect_missing": []
+    },
+    {
+      "id": "western_grouping",
+      "corpus": ["Spent this month: 1250 rupees."],
+      "answer": "You have spent Rs 1,250 this month.",
+      "expect_missing": []
+    },
+    {
+      "id": "decimal_kept",
+      "corpus": ["Used Rs 1250.50 of the allowance."],
+      "answer": "You have used Rs 1250.5 so far.",
+      "expect_missing": []
+    },
+    {
+      "id": "date_reformatted",
+      "corpus": ["Last call: 2026-11-27 18:40 IST, outcome booked."],
+      "answer": "The last call was on 27 November at 6:40 pm, and it was booked.",
+      "expect_missing": []
+    },
+    {
+      "id": "clock_24_in_result_12_in_answer",
+      "corpus": ["Call-back due 23:15 today."],
+      "answer": "The call-back is due at 11:15 pm today.",
+      "expect_missing": []
+    },
+    {
+      "id": "clock_12_in_result_24_in_answer",
+      "corpus": ["The business closes at 10 pm."],
+      "answer": "It closes at 22:00.",
+      "expect_missing": []
+    },
+    {
+      "id": "list_markers_are_positions",
+      "corpus": ["Campaigns: Spring sale (running), Diwali offer (draft)."],
+      "answer": "Here they are:\n11. Spring sale\n12) Diwali offer",
+      "expect_missing": []
+    },
+    {
+      "id": "telugu_digits_grounded",
+      "corpus": ["Today: 12 calls."],
+      "answer": "ఈ రోజు ౧౨ కాల్స్.",
+      "expect_missing": []
+    },
+    {
+      "id": "telugu_digits_invented",
+      "corpus": ["Today: 12 calls."],
+      "answer": "ఈ రోజు ౧౪ కాల్స్.",
+      "expect_missing": ["14"]
+    },
+    {
+      "id": "small_numbers_not_checked",
+      "corpus": ["Campaigns: Spring sale, Diwali offer, Pongal reminder."],
+      "answer": "You have 3 campaigns.",
+      "expect_missing": []
+    },
+    {
+      "id": "id_fragment_is_not_a_figure",
+      "corpus": ["One knowledge item matched."],
+      "answer": "It is the item K12 on the What your agents know screen.",
+      "expect_missing": []
+    },
+    {
+      "id": "number_from_the_question",
+      "corpus": ["Show me the last 15 calls.", "15 calls:\n- Ravi, booked\n- Meena, no answer"],
+      "answer": "Here are your last 15 calls.",
+      "expect_missing": []
+    },
+    {
+      "id": "year_from_the_live_block",
+      "corpus": ["<live now=\"2026-11-29 11:30 IST\"/>", "Calls this year: 340."],
+      "answer": "So far in 2026 your agents have taken 340 calls.",
+      "expect_missing": []
+    },
+    {
+      "id": "one_invented_among_grounded",
+      "corpus": ["Hot leads: 9. Calls today: 23."],
+      "answer": "You have 9 hot leads, 23 calls today and 17 call-backs due.",
+      "expect_missing": ["17"]
+    },
+    {
+      "id": "each_missing_figure_named_once",
+      "corpus": ["Nothing on file for that."],
+      "answer": "You had 40 calls, 40 answered, and 25 booked.",
+      "expect_missing": ["40", "25"]
+    }
+  ]
+}

@@ -62,6 +62,7 @@ from apps.api.copilot import (
     coverage_actions,
     diagnostics,
     follow_up_actions,
+    grounding,
     id_kinds,
     jobs,
     live_turn,
@@ -2324,6 +2325,12 @@ async def _run_tool_loop(
 
     malformed_retried = False
     written_call_retried = False
+    numbers_retried = False
+    #: A picture or a PDF reaches the model as bytes, so a figure read off one is in no text
+    #: this run holds and the number check would refuse a right answer.
+    checks_numbers = not (attached.pictures or attached.pdfs)
+    #: Where this run's own messages begin: what came before is the conversation so far.
+    run_starts_at = len(messages)
     #: The fields of a fill this run grounded in the latest message; a repair naming only
     #: these inherits the grounding (`validate_fill`).
     fill_grounded: frozenset[str] = frozenset()
@@ -2509,6 +2516,33 @@ async def _run_tool_loop(
                 continue
             log.warning("copilot_written_call_again", extra={"turn": turn_index})
             held = [WRITTEN_CALL_FAILED]
+        if not acts and not read_calls and checks_numbers:
+            # THE ANSWER'S FIGURES MUST BE ONES THIS RUN WAS SHOWN (D-1075, `grounding.py`).
+            # Held text is judged before it is shown: an untraced figure sends the answer
+            # back once with the figures named, and a second miss is shown with a line
+            # saying a number was not checked rather than withheld.
+            corpus = grounding.corpus_of(messages, run_starts_at=run_starts_at)
+            missing = grounding.ungrounded_numbers("".join(held), grounding.grounding_keys(corpus))
+            if missing and not numbers_retried and turn_index + 1 < limits.max_turns:
+                numbers_retried = True
+                # A count only: the figures themselves may be a caller's (hard rule 6).
+                log.info(
+                    "copilot_ungrounded_number_retry",
+                    extra={"turn": turn_index, "numbers": len(missing)},
+                )
+                held = []
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": outcome.content},
+                    {"role": "user", "content": grounding.number_check_note(missing)},
+                ]
+                continue
+            if missing:
+                log.warning(
+                    "copilot_ungrounded_number_shown",
+                    extra={"turn": turn_index, "numbers": len(missing)},
+                )
+                held = [*held, grounding.UNCHECKED_NUMBERS_LINE]
         if not acts:
             # Prose or a lookup: nothing in this turn can have been refused, so its words
             # stand. A turn that acts shows them only once its act has gone through.
