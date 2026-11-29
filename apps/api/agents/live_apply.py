@@ -747,11 +747,37 @@ _HELD_BACK: Final = text(
 )
 
 
+#: When a publish of this agent last went through: the newest publish stamped on any of
+#: its engine agents (its own, its lines', campaigns' and arms'), its test copy left out,
+#: since a copy taking a change says nothing about what callers reach.
+_LAST_PUBLISHED: Final = text(
+    "SELECT max(r.published_at) FROM engine_agent_routes r WHERE r.agent_id = :aid "
+    "AND NOT EXISTS (SELECT 1 FROM agent_test_copies c "
+    "WHERE c.agent_id = :aid AND c.engine_agent_ref = r.engine_agent_ref)"
+)
+
+
+async def held_back_since(
+    session: AsyncSession, *, agent_id: UUID, verified_at: datetime | None
+) -> datetime | None:
+    """The instant a refusal must postdate to still be held back: the later of the last
+    proven publish (`verified_at`) and the last publish that went through at all.
+
+    Not `verified_at` alone: a publish whose read-back was unreadable or unreachable records
+    no proof time (`service.publish_agent`), and an agent holding no engine agent of its own
+    (D-1019) never records one, so a refusal from before such a publish was shown as still
+    holding the agent back after the agent took the later update. `session` is the tenant's
+    (`agent_test_copies` is tenant-scoped)."""
+    published = (await session.execute(_LAST_PUBLISHED, {"aid": agent_id})).scalar()
+    stamps = [stamp for stamp in (verified_at, published) if stamp is not None]
+    return max(stamps) if stamps else None
+
+
 async def held_back(
     session: AsyncSession, *, agent_id: UUID, since: datetime | None
 ) -> HeldBack | None:
-    """The newest live-apply refusal for `agent_id` recorded after `since` (when the agent
-    last went live, `agents.live_verified_at`), or None. `session` may be untenanted: the
+    """The newest live-apply refusal for `agent_id` recorded after `since` (when a publish of
+    the agent last went through, `held_back_since`), or None. `session` may be untenanted: the
     caller has already proved the agent is its tenant's."""
     row = (await session.execute(_HELD_BACK, {"aid": str(agent_id), "since": since})).first()
     if row is None:
@@ -782,6 +808,7 @@ __all__ = [
     "failure_detail",
     "held_back",
     "held_back_from",
+    "held_back_since",
     "is_permanent",
     "lock_tenant_target",
     "queue_agent_retry",

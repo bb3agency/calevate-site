@@ -38,6 +38,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from tests.conftest import accept_agreements, create_org_with_receptionist
 
 APPLIED = "Applied script: greet in Telugu, then take the appointment details."
@@ -283,6 +284,47 @@ async def test_apply_never_puts_live_a_draft_saved_after_its_check(
     assert exc.value.code == "stale_pending_change"
     _draft, live = await _pointers(tenant_id, agent_id)
     assert live == applied, "a version nobody reviewed was put on the phone line"
+
+
+async def test_a_script_save_racing_go_live_is_staged_not_applied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The save decides stage-or-apply from the agent's status, then moves the pointers. A
+    go-live committed between the two (activate holds the row and publishes) must not leave
+    the new version as the applied script of a live agent the engine was never sent."""
+    reset_engine_cache()
+    tenant_id, agent_id = await _tenant()
+    original = prompts.insert_prompt_version
+
+    async def go_live_then_insert(session: object, **kwargs: object) -> int:
+        try:
+            async with tenant_session(tenant_id) as other:
+                await other.execute(text("SET LOCAL lock_timeout = '500ms'"))
+                await other.execute(
+                    text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": agent_id}
+                )
+        except DBAPIError:
+            pass  # held by the save: the go-live waits for it and then sees its version
+        return await original(session, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(prompts, "insert_prompt_version", go_live_then_insert)
+    async with tenant_session(tenant_id) as session:
+        version = await prompts.write_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body=STAGED,
+            notes=None,
+            created_by=None,
+        )
+    async with tenant_session(tenant_id) as session:
+        status = (
+            await session.execute(text("SELECT status FROM agents WHERE id = :a"), {"a": agent_id})
+        ).scalar()
+    _draft, live = await _pointers(tenant_id, agent_id)
+    assert not (status == "live" and live == version), (
+        "a script nobody applied became the live agent's applied version"
+    )
 
 
 async def test_undo_never_discards_a_draft_saved_after_its_read(

@@ -1405,6 +1405,8 @@ def _drift_detail(verdict: PublishVerification) -> str:
         verdict.prompt_applied,
         verdict.voice_applied,
         verdict.handoff_applied,
+        # The voice key and language model settings, which `judge` folds into one verdict.
+        verdict.own_voice_key_applied,
     )
     if verdict.confidentiality_applied is False and False not in others:
         return (
@@ -1414,8 +1416,8 @@ def _drift_detail(verdict: PublishVerification) -> str:
         )
     return (
         "The voice platform is running a different script, opening line, memory notice, "
-        "truthful-answer rule, confidentiality rule, voice or handover destination from "
-        "the one this agent last published."
+        "truthful-answer rule, confidentiality rule, voice, voice key or language model "
+        "setting, or handover destination from the one this agent last published."
     )
 
 
