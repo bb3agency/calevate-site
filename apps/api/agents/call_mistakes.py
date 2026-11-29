@@ -27,7 +27,9 @@ numbers make unreliable, and a false mistake shown to an owner costs more trust 
 missed one. Two kinds are read with the call's own data: `false_history`, with whether the
 business had the person on file before the call, which the pipeline reads and hands in; and
 `missed_lookup`, with the call's lookup count and the topics its script and known facts cover
-(`call_lookup_figures`).
+(`call_lookup_figures`). And with the script and facts the call ran on (`call_context`): where
+a button is said after "where is it?" (`guessed_place`), and a bare "OK" taken as done at a
+small step that waits for what the caller sees (`moved_on_unconfirmed`).
 """
 
 from __future__ import annotations
@@ -250,18 +252,13 @@ LESSONS["owner_rule_broken"] = Lesson(
 def owner_rule_mistakes(
     turns: Sequence[SpokenTurn], rules: Sequence[call_rules.OwnerRule]
 ) -> dict[str, int]:
-    """`owner_rule_broken` on the first agent line that does what one of `rules` forbids."""
+    """`owner_rule_broken` on the first agent line that does what one of `rules` forbids,
+    read over the whole call ("anything else? more than once" is broken on the second)."""
     if not rules:
         return {}
-    first = next(
-        (
-            t.idx
-            for t in sorted(turns, key=lambda t: t.idx)
-            if t.speaker == "agent" and call_rules.broken_rule(t.text, rules) is not None
-        ),
-        None,
-    )
-    return {} if first is None else {"owner_rule_broken": first}
+    lines = [t for t in sorted(turns, key=lambda t: t.idx) if t.speaker == "agent"]
+    broken = call_rules.broken_rule_in([t.text for t in lines], rules)
+    return {} if broken is None else {"owner_rule_broken": lines[broken[0]].idx}
 
 
 # --- Lookups when they were needed (founder, 24 Nov 2026) ----------------------------------
@@ -358,19 +355,8 @@ async def lookup_covered_topics(
     agent's live script (its quick facts spliced in), the script of the campaign or inbound
     line the call was on, and the known facts (`hot_facts`). Matched with the gap detector's
     own topic words, so the two never disagree about what a topic is."""
-    body = (
-        await session.execute(
-            text(
-                "SELECT pv.body FROM agents a LEFT JOIN prompt_versions pv "
-                "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) WHERE a.id = :a"
-            ),
-            {"a": agent_id},
-        )
-    ).scalar()
-    holder = await holder_script(session, call_id)
-    known = await hot_facts.load_texts(session, agent_id=agent_id)
-    texts = [str(body or ""), script_text(holder) if holder is not None else "", *known]
-    return detection.topics_in(" ".join(texts))
+    context = await call_context(session, call_id=call_id, agent_id=agent_id)
+    return detection.topics_in(context.known)
 
 
 def _count(value: object) -> int | None:
@@ -384,11 +370,12 @@ async def call_lookup_figures(
     agent_id: UUID,
     turns: Sequence[SpokenTurn],
     unheard: Iterable[int] = (),
+    context: CallContext | None = None,
 ) -> LookupFigures:
     """`lookup_figures` with the call's stored lookup count and the topics its script and
     known facts cover: what the pipeline records the mistake from and the call page shows, so
     the two never disagree. Read again on every view, so a call from before this measure
-    shows it too."""
+    shows it too. `context` is the call's `call_context` when the caller has read it."""
     stored = (
         await session.execute(
             text("SELECT engine_quality FROM calls WHERE id = :c"), {"c": call_id}
@@ -398,13 +385,82 @@ async def call_lookup_figures(
     return lookup_figures(
         turns,
         unheard=unheard,
-        covered=await lookup_covered_topics(session, call_id=call_id, agent_id=agent_id),
+        covered=(
+            detection.topics_in(context.known)
+            if context is not None
+            else await lookup_covered_topics(session, call_id=call_id, agent_id=agent_id)
+        ),
         knowledge_turns=_count(quality.get("knowledge_turns")),
         replies_counted=_count(quality.get("turns")),
     )
 
 
 # --- end of the lookup block -----------------------------------------------------------------
+
+# --- The Rytu Khata campaign call of 29 Nov 2026 (08:25) -----------------------------------
+# What the call page missed on a guided set-up call. Each is read off the call's own words;
+# where a button is and a step that waits for what the caller sees are read with the script
+# and facts the call ran on (`call_context`). All are how the agent behaves during the call
+# (`turn_checks.IN_CALL_KINDS`): no line of a script causes them.
+LESSONS["suggested_answer"] = Lesson(
+    "Guessed the answer to its own question",
+    "Ask the open question alone and wait for the caller's own answer.",
+    'HOW TO SPEAK: "One action or one question a turn, last"',
+)
+LESSONS["guessed_place"] = Lesson(
+    "Said where a button is without knowing",
+    "Say where something is only when your steps or information say it; otherwise ask what "
+    "they see on the screen.",
+)
+LESSONS["changed_place"] = Lesson(
+    "Put the same button in two different places",
+    "Say where something is only when your steps or information say it; otherwise ask what "
+    "they see on the screen.",
+)
+LESSONS["ignored_change"] = Lesson(
+    "Carried on when the caller changed an earlier choice",
+    "Go back and change it as they asked, then go on from where you were.",
+)
+LESSONS["picked_for_them"] = Lesson(
+    "Chose for the caller instead of asking",
+    "Ask which one, or which day and time, and keep exactly what they say.",
+    'HOW TO SPEAK: "never guess, pick for them or count it done"',
+)
+LESSONS["repeated_turn"] = Lesson(
+    "Said the same thing twice in one reply",
+    "Say each thing once, and one goodbye at the end.",
+    'HOW TO SPEAK: "then one goodbye, nothing more"',
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CallContext:
+    """What the call ran on, for the checks that need it: the agent's script, the script of
+    the campaign or line the call was on and the known facts, as one text, and that script's
+    small steps that wait for something (`turn_checks.procedure_waits`)."""
+
+    known: str = ""
+    waits: tuple[tuple[str, str], ...] = ()
+
+
+async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) -> CallContext:
+    body = (
+        await session.execute(
+            text(
+                "SELECT pv.body FROM agents a LEFT JOIN prompt_versions pv "
+                "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) WHERE a.id = :a"
+            ),
+            {"a": agent_id},
+        )
+    ).scalar()
+    holder = await holder_script(session, call_id)
+    known = await hot_facts.load_texts(session, agent_id=agent_id)
+    texts = [str(body or ""), script_text(holder) if holder is not None else "", *known]
+    return CallContext(
+        known=" ".join(t for t in texts if t), waits=turn_checks.procedure_waits(holder)
+    )
+
+
 assert set(LESSONS) <= set(turn_checks.SOUND_KINDS | turn_checks.JOB_KINDS)
 
 #: How far back the owner's list and the admin roll-up look.
@@ -504,13 +560,17 @@ def mistakes_in(
     language: str,
     unheard: Iterable[int] = (),
     prior_contact: bool | None = None,
+    context: CallContext | None = None,
 ) -> dict[str, int]:
     """Each lesson kind this call shows, with the agent turn it first appears on.
 
     A reply's own problems are read reply by reply; what only the conversation shows is
     read on each growing prefix, so the first reply that makes it true is the one named.
     `prior_contact` is whether the business had this person on file before the call
-    (`workers/pipeline._prior_contact`); None leaves `false_history` unjudged."""
+    (`workers/pipeline._prior_contact`); None leaves `false_history` unjudged. `context` is
+    what the call ran on (`call_context`); without it, where a button is said is judged only
+    when it contradicts itself, and no step is known to wait for the caller."""
+    context = context or CallContext()
     opening, replies, cut_first, trailing = _replies(turns, frozenset(unheard))
     found: dict[str, int] = {}
     if cut_first is not None and turn_checks.opened_again(cut_first.exchange.reply):
@@ -534,6 +594,8 @@ def mistakes_in(
             opening=opening,
             prior_contact=prior_contact,
             language=language,
+            known=context.known,
+            waits=context.waits,
         )
         for problem in (*own, *whole):
             if problem.kind in LESSONS:

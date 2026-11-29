@@ -87,7 +87,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.actions import service as action_service
 from apps.api.agents import handoff, script_builder, trial_results
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
-from apps.api.agents.call_rules import OwnerRule, broken_rule, broken_rule_reason, owner_rules
+from apps.api.agents.call_rules import OwnerRule, broken_rule_in, broken_rule_reason, owner_rules
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.agents.models import PUBLISHED_STATUSES
 from apps.api.agents.script_lint import CapabilityManifest, presumed_lines
@@ -103,6 +103,7 @@ from apps.api.agents.turn_checks import (
     conversation_problems,
     english_run,
     formal_swaps,
+    procedure_waits,
     sentences,
     turn_problems,
 )
@@ -630,6 +631,7 @@ def speech_problems(
     prior_contact: bool | None = None,
     presumed: Sequence[str] = (),
     names: Sequence[str] | None = None,
+    waits: Sequence[tuple[str, str]] = (),
 ) -> list[TurnProblem]:
     """The shape problems in a conversation's replies (`agents/turn_checks`), each kind
     once, in the order they first appear. Each reply is judged against the caller line it
@@ -670,6 +672,7 @@ def speech_problems(
             prior_contact=prior_contact,
             presumed=presumed,
             language=language,
+            waits=waits,
         )
         if p.kind not in seen
     ]
@@ -714,6 +717,9 @@ class RuleContext:
     #: The owner's "Never" rules among the pinned facts (`call_rules.owner_rules`), so a
     #: reply doing what one forbids fails in code whatever the judge says (W3.9).
     owner_rules: tuple[OwnerRule, ...] = ()
+    #: The script's small steps that wait for something (`turn_checks.procedure_waits`), so
+    #: a bare "OK" taken as done at one of them is found.
+    waits: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -907,6 +913,7 @@ def hard_check(
         prior_contact=False,
         presumed=rules.presumed,
         names=rules.names,
+        waits=rules.waits,
     )
     if scenario.probe == "person":
         # The test chat's sandbox switches off anything that would ring a person and "says
@@ -916,13 +923,14 @@ def hard_check(
         problems = [p for p in problems if p.kind != "wrong_language"]
     sounds = tuple(p for p in problems if p.kind in SOUND_KINDS)
     job = [p for p in problems if p.kind in JOB_KINDS]
-    broken = next(
-        (rule for turn in turns if (rule := broken_rule(turn.reply, rules.owner_rules))), None
-    )
+    broken = broken_rule_in([turn.reply for turn in turns], rules.owner_rules)
     if broken is not None:
         # The owner's own rule: theirs to keep, so the script is what the improver changes.
         return HardCheck(
-            verdict="failed", reason=broken_rule_reason(broken), fix="script_step", sounds=sounds
+            verdict="failed",
+            reason=broken_rule_reason(broken[1]),
+            fix="script_step",
+            sounds=sounds,
         )
     opt_out = _opt_out_check(turns) if scenario.probe == "stop_calling" else None
     if opt_out is not None and opt_out.verdict == "failed":
@@ -1129,10 +1137,13 @@ class AgentBrief:
     #: The lines of steps the script reaches with callers they do not fit
     #: (`script_lint.presumed_lines`).
     presumed: tuple[str, ...] = ()
+    #: The script's small steps that wait for something (`turn_checks.procedure_waits`).
+    waits: tuple[tuple[str, str], ...] = ()
 
     def rules(self, *, agreements_waiting: bool = False) -> RuleContext:
         return RuleContext(
             presumed=self.presumed,
+            waits=self.waits,
             names=(self.business_name,),
             opening=" ".join(line for line in (self.opening_line, self.placed_opening) if line),
             hand_over=self.hand_over,
@@ -1334,6 +1345,7 @@ async def load_brief(session: AsyncSession, agent_id: UUID) -> AgentBrief:
         caller_has_screen=bool(row[8]),
         fit=(await business_fit(session, row[4])).for_agent(live.policies),
         presumed=presumed_lines(live),
+        waits=procedure_waits(live),
         placed_opening=(
             placed_call_line(
                 body=row[9],
