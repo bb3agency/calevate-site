@@ -52,10 +52,10 @@ def _anjali(**over: Any) -> AgentConfig:
 # --- 1. say only what the facts or the caller said ---------------------------------------
 
 
-def test_the_facts_rule_names_places_projects_availability_and_how_they_found_you() -> None:
+def test_the_facts_rule_names_places_availability_and_how_they_found_you() -> None:
     facts = dict(engine_prompt_layers(_anjali()))["business_facts"]
     assert "Say only what your facts or the caller said" in facts
-    for named in ("a place", "a project", "stock or availability", "how they found you"):
+    for named in ("a place", "what is available", "how they found you"):
         assert named in facts
     # Not knowing has one way to be said, in the cannot-help rule rather than a second rule.
     can_do = dict(engine_prompt_layers(_anjali()))["what_you_can_do"]

@@ -2,20 +2,24 @@
   "about": "The devices a step's actions can depend on, and how common on-screen tasks are done on each. Read by the script writer: a step whose actions differ by device is split into one path per device the owner's facts or the call's task name (apps/api/agents/owner_plan_shapes.device_split), and each path's writer is told the platform's own way where the owner's facts give none. Platform facts, never one business's: a business's own screens and buttons come from its facts.",
   "depends": "\\b(?:install\\w*|download\\w*|home\\s*screen|browser|chrome|safari|open\\s+(?:the\\s+|our\\s+|your\\s+)?(?:app|website|site|portal|link|page)|log\\s*(?:s\\s+)?in|sign\\s*(?:s\\s+)?in|settings|notifications?|permissions?|bookmark\\w*|shortcut)\\b",
   "depends_about": "An action done on the person's own device: where the call names two or more devices, such a step gets one path per device.",
+  "is_phone_about": "Whether the platform is a phone, so the screen may be the phone the call is on: the in-call screen rules say tap and offer the speaker only then (calevate_shared.engine.screen_on_phone).",
   "platforms": [
     {
       "id": "android",
       "label": "Android phone",
+      "is_phone": true,
       "words": "\\bandroid\\b|\\bplay\\s*store\\b"
     },
     {
       "id": "ios",
       "label": "iPhone",
+      "is_phone": true,
       "words": "\\biphones?\\b|\\bipads?\\b|\\bios\\b|\\bapp\\s*store\\b"
     },
     {
       "id": "computer",
       "label": "computer",
+      "is_phone": false,
       "words": "\\b(?:laptop|desktop|computer|pc|windows|mac(?:book)?)\\b"
     }
   ],

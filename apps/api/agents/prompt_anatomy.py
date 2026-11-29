@@ -56,8 +56,9 @@ LAYER_GUIDE: Final[dict[PromptLayer, LayerGuide]] = {
     ),
     "how_to_speak": LayerGuide(
         "platform",
-        False,
-        "How to sound on a phone call: short turns, no lists, numbers digit by digit.",
+        True,
+        "How to sound on a phone call: short turns, no lists, numbers digit by digit; the "
+        "step-by-step rules only for an agent that walks callers through something.",
     ),
     "languages": LayerGuide(
         "platform", True, "Which languages this agent speaks and when to switch."
@@ -66,7 +67,7 @@ LAYER_GUIDE: Final[dict[PromptLayer, LayerGuide]] = {
         "platform", True, "How everyday speech sounds in this agent's languages."
     ),
     "business_facts": LayerGuide(
-        "platform", False, "Where to look up the business's facts, and never to guess one."
+        "platform", True, "Where to look up the business's facts, and never to guess one."
     ),
     "notices": LayerGuide(
         "platform", True, "The greeting and notices already spoken, so they are not repeated."

@@ -35,11 +35,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from calevate_shared import spoken_lines
 from calevate_shared.call_script import (
+    ACTIONS_LEAD,
     BUSINESS_HEADER,
+    CHECKED_ACTIONS_LEAD,
     COLLECT_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
     STEP_EXAMPLES_LEAD,
+    STEPS_LEAD,
     NativeStep,
     mark_variables,
     opening_line_of,
@@ -49,6 +52,7 @@ from calevate_shared.call_script import (
     without_opening_sections,
 )
 from calevate_shared.calling_window import ist_wall_clock
+from calevate_shared.device_paths import depends_on_device, named_platforms
 from calevate_shared.events import (
     CallBilling,
     CallDirection,
@@ -2926,9 +2930,12 @@ def platform_rules_preamble(cfg: AgentConfig) -> str:
 #: as English, it turned the agent English three times. The guide's English-letter loanwords
 #: (D-1024) took away the all-Telugu-letters prompt that had kept it in Telugu, so the rule
 #: now says English letters alone are no switch.
+#: The English-letters clause is for a language written in its own script; an agent that
+#: speaks only Latin-script languages leaves it out (`_latin_only`).
+_OWN_LANGUAGE_IN_LATIN: Final = " or your language in English letters"
 _SWITCH_RULE: Final = (
     "Keep the language you greeted in until asked, or two full sentences running in another; "
-    "a few words or your language in English letters never switch."
+    f"a few words{_OWN_LANGUAGE_IN_LATIN} never switch."
 )
 #: Each language's own script and its English words are in its SPOKEN REGISTER line.
 _REGISTER_BULLET: Final = (
@@ -3226,6 +3233,11 @@ _STEPS_BULLET: Final = (
 _SCRIPT_STEPS_BULLET: Final = (
     f'- Steps: never "done?" or "understood?"; to check, ask what they see. {_ANYTHING_ELSE}'
 )
+#: An agent that walks nobody through anything (`walks_callers_through` false) keeps only
+#: what the steps bullet says of every call, and the unclear bullet loses its step clause.
+_ANYTHING_ELSE_BULLET: Final = f"- {_ANYTHING_ELSE}"
+_STEP_REPEAT: Final = 'Asked to repeat, or "what?" to a step? Say it shorter.'
+_PLAIN_REPEAT: Final = "Asked to repeat? Say it shorter."
 #: The script section that says how the call ends (`call_script._compile_v2`).
 _ENDING_SECTION: Final = "[ENDING]"
 _CLOSE_BULLET: Final = (
@@ -3337,18 +3349,67 @@ SCREEN_PLACE_RULE: Final = (
 )
 
 
-def screen_steps_bullet(language: str | None) -> str:
+#: How the caller works their screen: a phone is tapped, a computer clicked
+#: (`screen_on_phone`).
+ScreenVerb = Literal["tap", "click"]
+
+
+def screen_steps_bullet(language: str | None, verb: ScreenVerb = "tap") -> str:
     """The HOW TO SPEAK bullet a screen agent carries, with its language's spelled example."""
     example = spelled_address(language)
     spelled = f' ("{example}")' if example else ""
     return (
-        "- They follow you on their screen: one step a turn, naming what to tap once, by its "
-        "label word for word, never again in brackets or other letters. Say a web address "
+        f"- They follow you on their screen: one step a turn, naming what to {verb} once, "
+        "by its label word for word, never again in brackets or other letters. Say a web address "
         "once, as it reads, no www: a word as a word, initials each by its English letter "
         f'name in the call\'s letters, a comma between, "dot" as a word{spelled}. Spell a word '
         "by letters only if they cannot find it, or send the link if a tool can. "
         f"{SCREEN_PLACE_RULE}\n"
     )
+
+
+def _steps_text(cfg: AgentConfig) -> str:
+    """The words of the agent's steps: its engine steps when the engine takes them, else its
+    script, which then holds the outline (or is a raw script with no structure at all)."""
+    steps = " ".join(f"{step.title} {step.detail}" for step in cfg.script_steps)
+    return steps or (cfg.system_prompt or "")
+
+
+def walks_callers_through(cfg: AgentConfig) -> bool:
+    """Whether this agent has callers do something themselves, step by step, while it waits:
+    the screen switch (D-906), a compiled step-by-step list or step checks
+    (`call_script.walks_through`), actions held in an engine step, or steps whose own words
+    have the caller act on a device (`device_paths.depends_on_device`, which also reads a raw
+    script). Only such an agent carries the walk-through rules of HOW TO SPEAK and the
+    stuck-on-a-step search; a receptionist or a booking agent reads none of them."""
+    if cfg.caller_has_screen:
+        return True
+    script = cfg.system_prompt or ""
+    if PROCEDURE_LEAD in script or STEPS_LEAD in script:
+        return True
+    if any(
+        ACTIONS_LEAD in step.detail or CHECKED_ACTIONS_LEAD in step.detail
+        for step in cfg.script_steps
+    ):
+        return True
+    return depends_on_device(_steps_text(cfg))
+
+
+def screen_on_phone(cfg: AgentConfig) -> bool:
+    """Whether the caller's screen may be the phone the call is on: true unless the agent's
+    steps name only devices that are not phones (`device_paths.json` `is_phone`), so a
+    walk-through of a website on a computer is told to say "click" and not to offer the
+    speaker."""
+    named = named_platforms(_steps_text(cfg))
+    return not named or any(platform.is_phone for platform in named)
+
+
+def _latin_only(cfg: AgentConfig) -> bool:
+    """Whether every language the agent speaks is written in Latin letters, so the rules
+    about another script's letters (how words join, English letters not being a switch) have
+    nothing to govern. An unknown tag counts as not Latin, which keeps those rules."""
+    rows = [find_language(tag) for tag in (cfg.language_primary, *cfg.languages_extra)]
+    return all(row is not None and row.script.iso15924 == "Latn" for row in rows)
 
 
 def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> str:
@@ -3358,20 +3419,29 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
         own_amounts = amounts_rule(cfg.language_primary) or _NEUTRAL_AMOUNTS
         guidance = guidance.replace(_DEFAULT_AMOUNTS, own_amounts)
         example = written_form(cfg.language_primary)
-        if example:
+        if example and not _latin_only(cfg):
             guidance = guidance.replace(
                 _WRITTEN_FORM_BULLET, f'{_WRITTEN_FORM_BULLET[:-1]} Like: "{example}"\n'
             )
     if pack is not None:
         guidance = guidance.replace(_REGISTER_BULLET, _PACK_REGISTER_BULLET)
-    if cfg is not None and cfg.caller_has_screen:
+    if cfg is None:
+        return guidance
+    if _latin_only(cfg):
+        guidance = guidance.replace(_WRITTEN_FORM_BULLET, "").replace(_OWN_LANGUAGE_IN_LATIN, "")
+    if cfg.caller_has_screen:
+        verb: ScreenVerb = "tap" if screen_on_phone(cfg) else "click"
         guidance = guidance.replace(_NO_REPEAT, _SCREEN_NO_REPEAT).replace(
-            _SCREEN_ANCHOR, f"{_SCREEN_ANCHOR}{screen_steps_bullet(cfg.language_primary)}"
+            _SCREEN_ANCHOR, f"{_SCREEN_ANCHOR}{screen_steps_bullet(cfg.language_primary, verb)}"
         )
-    script = (cfg.system_prompt or "") if cfg is not None else ""
+    script = cfg.system_prompt or ""
     if f"{PROCEDURE_HEADER} {PROCEDURE_LEAD}" in script:
         guidance = guidance.replace(_STEPS_BULLET, _SCRIPT_STEPS_BULLET)
-    if PROCEDURE_HEADER in script and not (cfg is not None and cfg.caller_has_screen):
+    if not walks_callers_through(cfg):
+        guidance = guidance.replace(_STEPS_BULLET, _ANYTHING_ELSE_BULLET).replace(
+            _STEP_REPEAT, _PLAIN_REPEAT
+        )
+    elif not cfg.caller_has_screen:
         # A walk-through with the screen switch off still names buttons from its steps; the
         # screen bullet, which carries this rule, is not there to say it.
         for bullet in (_STEPS_BULLET, _SCRIPT_STEPS_BULLET):
@@ -3397,6 +3467,7 @@ FACTS_INLINE_GUIDANCE: Final = (
 #: Telugu campaign call of 24 Nov 2026) and, told a menu option was missing, improvised while
 #: its knowledge held the answer for exactly that case. Still a trigger, not "search every
 #: turn": each search delays the first word (`docs/evidence/latency-research-2026-10-27.md`).
+#: Said only by an agent that walks callers through steps (`walks_callers_through`).
 STUCK_SEARCH: Final = "if stuck on a step"
 
 #: Said by a language pack's keep-English-nouns rule when the agent has one (D-830).
@@ -3412,6 +3483,9 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     named where the engine tells us its name (`AgentConfig.knowledge_tool`), searching comes
     before any "I don't know", and the script's quick facts win where the two disagree.
     """
+    walks = walks_callers_through(cfg)
+    stuck = f"{STUCK_SEARCH}, " if walks else ""
+    stuck_or = f"{STUCK_SEARCH} or " if walks else ""
     if cfg.facts_in_knowledge and cfg.facts_inline:
         # A search is a second model pass before the first word (about a second on our
         # model, `docs/evidence/latency-research-2026-10-27.md` §0), so with the commonest
@@ -3420,13 +3494,13 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
         where = (
             f"{FACTS_IN_KNOWLEDGE_GUIDANCE} {FACTS_INLINE_GUIDANCE} Search with {tool}, in the "
             f"caller's words and the plain English name, only for what they do not cover, "
-            f"{STUCK_SEARCH}, and before saying you do not know."
+            f"{stuck}and before saying you do not know."
         )
     elif cfg.facts_in_knowledge:
         tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
         where = (
             f"{FACTS_IN_KNOWLEDGE_GUIDANCE} Search with {tool}, in the caller's words and the "
-            f"plain English name, {STUCK_SEARCH} or before answering about the business or "
+            f"plain English name, {stuck_or}before answering about the business or "
             "saying you do not know."
         )
     else:
@@ -3439,17 +3513,19 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     # anything medical, legal or financial.
     # The address and duration clauses and "how such businesses usually work" came from the
     # engine's default call rules, which `CALL_INSTRUCTIONS` no longer repeats (D-856).
-    # Places, projects, availability and how the caller reached the business are named
-    # because a real-estate agent whose facts named only its town said it builds "in many
-    # areas of Hyderabad", offered "good options in Badangpet" and told a caller "you
-    # enquired on our website" (calls of 25 Oct 2026, D-888): "never guess a fact" did not
-    # stop it, because the model did not read any of those as facts it lacked.
+    # Places, what is available and how the caller reached the business are named because
+    # a real-estate agent whose facts named only its town said it builds "in many areas of
+    # Hyderabad", offered "good options in Badangpet" and told a caller "you enquired on our
+    # website" (calls of 25 Oct 2026, D-888): "never guess a fact" did not stop it, because
+    # the model did not read any of those as facts it lacked. Every item is worded for any
+    # business ("what is available", not one trade's projects or stock): this reaches every
+    # agent, and a trade's own cautions come from its starter (`verticals.json` `caution`).
     return (
         "--- BUSINESS FACTS ---\n"
         f"{where} Say only what your facts or the caller said, never a guess: a place or "
-        "address, a project, stock or availability, a price, an offer, how long something "
-        "takes, what a product is or how it is made, anything medical, legal or financial, "
-        "how such businesses usually work, a reassurance, or how they found you."
+        "address, what is available, a price, an offer, how long something takes, what "
+        "something is or how it is made, anything medical, legal or financial, how such "
+        "businesses usually work, a reassurance, or how they found you."
         f"{'' if pack else _NAMES_RULE} Two possible answers? Ask which."
     )
 
@@ -3592,11 +3668,20 @@ CALL_INSTRUCTIONS: Final = (
 #: setting the app to Telugu", which the agent cannot do. The speaker line is new: the caller
 #: asked how he could look at his screen with the phone at his ear, and nothing told the agent
 #: to say so before the first step.
+#: The touch and speaker sentences assume the screen is the phone the call is on; for a
+#: walk-through on a computer (`screen_on_phone` false) `_COMPUTER_TOUCH` replaces both.
+_PHONE_TOUCH: Final = (
+    " You cannot touch their phone: say what they tap, never that you are doing it. Before "
+    "the first step on their screen, say once that they can put the call on speaker to see it "
+    "while you talk."
+)
+_COMPUTER_TOUCH: Final = (
+    " You cannot touch their computer: say what they click, never that you are doing it."
+)
 SCREEN_STEP_REMINDER: Final = (
     " When they say a step is done, give the next one straight away, and never ask them to "
-    "tell you when it is done. You cannot touch their phone: say what they tap, never that "
-    "you are doing it. Before the first step on their screen, say once that they can put the "
-    'call on speaker to see it while you talk. A "no" or "why" that does not fit the step '
+    f"tell you when it is done.{_PHONE_TOUCH}"
+    ' A "no" or "why" that does not fit the step '
     "you just gave may be misheard: ask once if it is done, and honour a clear no."
 )
 SCREEN_CALL_INSTRUCTIONS: Final = (
@@ -3604,11 +3689,17 @@ SCREEN_CALL_INSTRUCTIONS: Final = (
     "their own screen, never what you write, so never mention lists, links or images of "
     f"yours.{TURN_START_REMINDER}{SCREEN_STEP_REMINDER}"
 )
+#: `SCREEN_CALL_INSTRUCTIONS` for a caller working a computer.
+COMPUTER_SCREEN_CALL_INSTRUCTIONS: Final = SCREEN_CALL_INSTRUCTIONS.replace(
+    _PHONE_TOUCH, _COMPUTER_TOUCH
+)
 
 
 def call_instructions(cfg: AgentConfig) -> str:
     """Our call frame for this agent, sent while `sends_our_call_rules` holds."""
-    return SCREEN_CALL_INSTRUCTIONS if cfg.caller_has_screen else CALL_INSTRUCTIONS
+    if not cfg.caller_has_screen:
+        return CALL_INSTRUCTIONS
+    return SCREEN_CALL_INSTRUCTIONS if screen_on_phone(cfg) else COMPUTER_SCREEN_CALL_INSTRUCTIONS
 
 
 def sends_our_call_rules(cfg: AgentConfig) -> bool:
@@ -7267,6 +7358,7 @@ __all__ = [
     "CLIENT_SCRIPT_CLOSE",
     "CLIENT_SCRIPT_OPEN",
     "COLLECT_RULE",
+    "COMPUTER_SCREEN_CALL_INSTRUCTIONS",
     "CONFIDENTIALITY_MARKER",
     "CONFIDENTIALITY_RULE",
     "DAYS_AHEAD",
@@ -7363,6 +7455,7 @@ __all__ = [
     "RecallOutcome",
     "ResidencyPosture",
     "SarvamSttModel",
+    "ScreenVerb",
     "SpeechControl",
     "SpeechLeg",
     "VoiceEngine",
@@ -7389,9 +7482,11 @@ __all__ = [
     "said_as_taught",
     "said_first_values",
     "said_notices",
+    "screen_on_phone",
     "screen_steps_bullet",
     "sends_our_call_rules",
     "tenant_of_pipecat_ref",
     "today_value",
+    "walks_callers_through",
     "without_this_call",
 ]

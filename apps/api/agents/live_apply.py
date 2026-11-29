@@ -214,6 +214,7 @@ def platform_prompt_revision() -> str:
     )
     from calevate_shared.engine import (
         CALL_INSTRUCTIONS,
+        COMPUTER_SCREEN_CALL_INSTRUCTIONS,
         INTRODUCTION_SALUTATIONS,
         NAME_VARIABLE,
         SCREEN_CALL_INSTRUCTIONS,
@@ -327,7 +328,7 @@ def platform_prompt_revision() -> str:
     ]
     # Our call rules (D-850), and which agents send them with the console's switch off: a
     # screen agent does (D-906), so a change to that rule republishes every live agent.
-    parts += [CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS]
+    parts += [CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS, COMPUTER_SCREEN_CALL_INSTRUCTIONS]
     for screen in (False, True):
         off = cfg.model_copy(
             update={"engine_call_instructions": False, "caller_has_screen": screen}

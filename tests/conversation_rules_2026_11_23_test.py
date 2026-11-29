@@ -40,8 +40,11 @@ SPEAKING_RULES = (
     # A reply off the point (a misheard "Friday") is asked about, never guessed at.
     '- Unclear, off the point, or a bare "OK" to a question? Ask what they meant, reworded; '
     "never guess, pick for them or count it done.",
-    # A step's result is asked for, never asserted for them.
-    '"done?" or "understood?". Waiting on what they see? Only their description moves on,',
+)
+#: Said by an agent that walks callers through steps (`engine.walks_callers_through`).
+#: A step's result is asked for, never asserted for them.
+WALK_THROUGH_RULE = (
+    '"done?" or "understood?". Waiting on what they see? Only their description moves on,'
 )
 
 
@@ -88,6 +91,7 @@ def test_every_agent_carries_the_rules(direction: str, screen: bool) -> None:
     prompt = compose_engine_prompt(_config(direction, caller_has_screen=screen))
     for rule in SPEAKING_RULES:
         assert prompt.count(rule) == 1, (direction, screen, rule)
+    assert prompt.count(WALK_THROUGH_RULE) == int(screen), (direction, screen)
     # A reassurance is one of the things never said without a fact behind it.
     assert "how such businesses usually work, a reassurance, or how they found you." in prompt
 

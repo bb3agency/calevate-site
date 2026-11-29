@@ -47,6 +47,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from calevate_shared.device_paths import depends_on_device
 from calevate_shared.languages import built_languages
 from calevate_shared.opening_notices import NONE_SAID, OpeningNotices, SaidNotices, said_in
 
@@ -1508,11 +1509,27 @@ OUTCOMES_LEAD: Final = (
 #: The same two checks for a script whose steps carry no outcome (an account with Pip off
 #: gets none filled in, `campaigns/step_outcomes`): said after the step list, since there is
 #: no outcome section to hold them, and only there, so a script never reads them twice.
+#: Only for a script that `walks_through`: a booking or receptionist script has no step the
+#: person looks at or does.
 STEPS_LEAD: Final = (
     f"A step that needs them to look or do something: {CHECK_WHAT_THEY_SEE} " + STOPPED_EARLY_RULE
 )
 #: The outcome as a step carries it, when there is room.
 OUTCOME_IN_STEP: Final = "Go on only when: {outcome}."
+
+
+def walks_through(script: CallScript) -> bool:
+    """Whether a step of `script` has the person do something themselves while the agent
+    waits: a stage with a step-by-step list, or one whose own words have them act on their
+    device (`device_paths.depends_on_device`). Only such a script gets the walk-through leads
+    (`PROCEDURE_LEAD`, `STEPS_LEAD`); a receptionist's or a booking script's stages are things
+    the agent says and asks, and a rule about waiting for a tap is noise to them."""
+    return any(
+        stage.procedure
+        or depends_on_device(f"{stage.name} {stage.instruction} {stage.sounds_like}")
+        for stage in script.stages
+        if stage.instruction.strip()
+    )
 
 
 def outcomes_by_stage(script: CallScript) -> list[str]:
@@ -1774,13 +1791,15 @@ def _compile_v2(
         # The lead is the one rule for every step; each outcome is in its own step.
         outcomes = [f"{OUTCOMES_HEADER} {OUTCOMES_LEAD}", _unplaced_outcome_lines(script)]
         sections.append("\n".join(part for part in outcomes if part))
-    elif len(stages) > 1:
+    elif len(stages) > 1 and walks_through(script):
         sections.append(f"{OUTCOMES_HEADER} {STEPS_LEAD}")
 
     seed = script_seed(script)
     example_led = is_example_led(script)
     if example_led and (blocks := _step_blocks(stages, languages, seed)):
-        add(f"{PROCEDURE_HEADER} {PROCEDURE_LEAD}", blocks)
+        # Example turns alone are how a step sounds; the action rules are for a walk-through.
+        lead = f" {PROCEDURE_LEAD}" if walks_through(script) else ""
+        add(f"{PROCEDURE_HEADER}{lead}", blocks)
     elif not example_led and (with_steps := [s for s in stages if s.procedure]):
         add(f"{PROCEDURE_HEADER} {PROCEDURE_LEAD}", _procedures(with_steps))
 
@@ -2327,6 +2346,7 @@ __all__ = [
     "substitute_variables",
     "unplaced_lines",
     "upgrade_to_v2",
+    "walks_through",
     "without_fixed_ending",
     "without_opening_sections",
     "without_outline",

@@ -69,6 +69,10 @@ TRADE_WORDS: tuple[str, ...] = (
     "premium",
     "vehicle",
     "garage",
+    "android",
+    "iphone",
+    "chrome",
+    "expense",
 )
 _TRADE = re.compile(
     r"\b(?:" + "|".join(re.escape(w) + r"(?:e?s)?" for w in TRADE_WORDS) + r")\b",
@@ -76,8 +80,8 @@ _TRADE = re.compile(
 )
 
 _LIST_OF_FACTS = (
-    "one item in a list of facts never to guess that spans every trade (a place, a project, "
-    "a price, hours, anything medical, legal or financial), so it singles out none"
+    "one item in a list of facts never to guess that spans every trade (a place, a price, "
+    "hours, anything medical, legal or financial), so it singles out none"
 )
 #: Phrase (matched case-insensitively) -> why the trade word inside it is generic there.
 ALLOWED: dict[str, str] = {
@@ -89,8 +93,6 @@ ALLOWED: dict[str, str] = {
         "the two commitments a call can claim, named together so neither is claimed done; "
         "a business taking neither never reaches the rule"
     ),
-    "stock or availability": _LIST_OF_FACTS,
-    "what a product is": _LIST_OF_FACTS,
     "prices, stock, hours": _LIST_OF_FACTS,
     "calevate product": "our own software",
     "of that product": "our own software",

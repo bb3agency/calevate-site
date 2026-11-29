@@ -25,7 +25,6 @@ from calevate_shared.engine import (
     CONFIDENTIALITY_MARKER,
     OPENING_CONTINUES_RULE,
     TRUTHFUL_ANSWER_MARKER,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
 )
@@ -62,7 +61,7 @@ def _kinds(turns: tuple[Turn, ...] | list[Turn]) -> list[str]:
 
 def test_the_prompt_carries_each_fix_and_keeps_the_locked_text() -> None:
     prompt = compose_engine_prompt(_anjali())
-    assert VOICE_STYLE_GUIDANCE in prompt
+    assert "--- HOW TO SPEAK ---" in prompt
     # The partial-number rule comes before the read-back, as its own bullet.
     partial = prompt.index("- Under ten digits of a mobile? Ask for the rest")
     assert partial < prompt.index("- Read back what you heard")

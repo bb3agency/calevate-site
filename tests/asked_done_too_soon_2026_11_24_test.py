@@ -240,7 +240,7 @@ async def test_the_repair_pass_rewrites_the_line_into_the_action_alone(
 # --- the in-call rule and the writer -------------------------------------------------------
 
 
-def test_every_agent_is_told_never_to_ask_if_done() -> None:
+def test_a_walk_through_agent_is_told_never_to_ask_if_done() -> None:
     """The invitation this test once pinned went too (Varsha call of 26 Nov 2026): a step's turn
     ends on the action."""
     assert 'never "say when done", "done?" or "understood?"' in VOICE_STYLE_GUIDANCE
@@ -254,6 +254,7 @@ def test_every_agent_is_told_never_to_ask_if_done() -> None:
         system_prompt="",
         opening_line="",
         call_is_recorded=True,
+        caller_has_screen=True,
     )
     assert '"say when done", "done?"' in compose_engine_prompt(cfg)
 
