@@ -45,6 +45,7 @@ from calevate_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
     MAX_SCRIPT_STAGES,
+    MAX_STAGE_BRANCHES,
     PROCEDURE_STEP_MAX,
     STAGE_DETAIL_MAX,
     STAGE_TITLE_MAX,
@@ -80,17 +81,20 @@ from apps.api.agents.owner_plan_shapes import (
     fitted_split,
     owner_reason_answers,
     owner_reasons,
+    route_step,
     with_noted_details,
     with_owner_routes,
 )
 from apps.api.agents.owner_plan_text import (
     SECTION_BUDGET,
+    action_parts,
     checkpoint_points,
     device_ways,
     every_step_rules,
     owner_answers,
     owner_cases,
     owner_head,
+    owner_routes,
     owner_sections,
     owner_steps,
     part_for,
@@ -764,7 +768,13 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
         if answers:
             reasons = tuple(r for r, _a in answers)
         plan = with_required_ways(
-            adoption_framed(plan, reason_label=reason, reasons=reasons, answers=answers)
+            adoption_framed(
+                plan,
+                reason_label=reason,
+                reasons=reasons,
+                answers=answers,
+                owners_parts=bool(owner_sections(context.owners_words)),
+            )
         )
     text = " ".join((context.main_task, context.instruction, *context.brief.facts))
     if plan.source != "script":
@@ -1180,6 +1190,92 @@ def owners_words_kept(plan: ScriptPlan, key: str, words: StepWords) -> StepWords
     return replace(words, instruction=" ".join(step.intent.split()))
 
 
+#: What the owner is told of their laid-out request where code could not lay all of it.
+PART_LEFT_RULE: Final = (
+    'Your request\'s part "{name}" has things for the person to do, but no step of the '
+    "script does them."
+)
+ACTIONS_LEFT_RULE: Final = (
+    "Only {limit} actions fit one step, so {count} of the actions your request gives this "
+    'step are not in it, from "{first}".'
+)
+ACTION_CUT_RULE: Final = (
+    'The action "{first}" from your request is longer than {limit} characters, so only its '
+    "start is in this step."
+)
+CASES_LEFT_RULE: Final = (
+    "Only {limit} answers fit one step, so {count} of the cases your request gives this step "
+    'are not in it, from "{first}".'
+)
+ROUTE_LEFT_RULE: Final = (
+    'Your request sends the call on to "{to}" when "{when}", but this step has no room for '
+    "another way on ({limit} at most)."
+)
+PHONES_LEFT_RULE: Final = (
+    "Your request gives this step one path per phone, but the script has no step per phone, "
+    "so neither path is in it."
+)
+
+
+def _folded(text: str) -> str:
+    return " ".join(text.split())
+
+
+def owner_parts_left(context: ScriptContext, plan: ScriptPlan) -> list[LeftOut]:
+    """What of the owner's laid-out request the plan's steps cannot hold, each as a warning
+    the owner reads: a part with things to do that no step's own part holds, actions past
+    `MAX_PROCEDURE_STEPS` or `PROCEDURE_STEP_MAX`, cases past `MAX_SCENARIO_QA`, a way on
+    past `MAX_STAGE_BRANCHES`, and a part laid per phone with no side step per phone. Each
+    limit cuts in code (`owner_actions_kept`, `owner_cases_kept`, `with_owner_routes`,
+    `device_split`), so without this the owner's words were dropped without a word to them.
+    The owner's own numbered steps are checked by `owner_plan.plan_problems` instead."""
+    sections = owner_sections(context.owners_words)
+    if not sections or plan.source == "owner":
+        return []
+    parts = {s.key: owner_section(context, s) for s in plan.steps}
+    held = [_folded(text) for text in parts.values() if text]
+    left = [
+        LeftOut("stages", "", PART_LEFT_RULE.format(name=part.name), unfixed=True)
+        for part in action_parts(sections)
+        if not any(_folded(part.body) in text for text in held)
+    ]
+    close = plan.close
+    for step in plan.steps:
+        text = parts[step.key]
+        if not text:
+            continue
+
+        def warn(rule: str, step: PlanStep = step) -> None:
+            left.append(LeftOut(f"stages.{step.key}", step.name, rule, unfixed=True))
+
+        actions = owner_steps(text).actions
+        if len(actions) > MAX_PROCEDURE_STEPS:
+            first = actions[MAX_PROCEDURE_STEPS].action
+            count = len(actions) - MAX_PROCEDURE_STEPS
+            warn(ACTIONS_LEFT_RULE.format(limit=MAX_PROCEDURE_STEPS, count=count, first=first))
+        long = next((a.action for a in actions if len(a.action) > PROCEDURE_STEP_MAX), "")
+        if long:
+            warn(ACTION_CUT_RULE.format(first=long[:60], limit=PROCEDURE_STEP_MAX))
+        cases = [c for c in owner_cases(text) if not routes_only(c[1])]
+        if len(cases) > MAX_SCENARIO_QA:
+            count = len(cases) - MAX_SCENARIO_QA
+            first = cases[MAX_SCENARIO_QA][0]
+            warn(CASES_LEFT_RULE.format(limit=MAX_SCENARIO_QA, count=count, first=first))
+        if step.side or (close is not None and step.key == close.key):
+            continue
+        if plan.source != "script":
+            for when, name in owner_routes(text, sections):
+                target = route_step(plan, name, step.key)
+                if target is not None and not any(w.to == target.key for w in step.ways_out):
+                    warn(ROUTE_LEFT_RULE.format(to=name, when=when, limit=MAX_STAGE_BRANCHES))
+        phones = any(
+            s.side and s.number == step.number and named_platforms(s.name) for s in plan.steps
+        )
+        if len(device_ways(text)) > 1 and not phones:
+            warn(PHONES_LEFT_RULE)
+    return left
+
+
 async def _written(
     context: ScriptContext,
     plan: ScriptPlan,
@@ -1569,7 +1665,11 @@ async def _whole(request: WriteRequest) -> WriteResult:
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
     script, fixed = await _frame_fixed(context, done.script, started)
     script = _policies(context, script, base)
-    left = [*_warnings(done.left, script), *_off_step_warnings(context, script)]
+    left = [
+        *_warnings(done.left, script),
+        *_off_step_warnings(context, script),
+        *owner_parts_left(context, plan),
+    ]
     return WriteResult(script, [*spends, *done.spends, *fixed], left, plan, read)
 
 
