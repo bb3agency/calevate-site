@@ -60,12 +60,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.callbacks.models import STATUSES
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
 from apps.api.db.result import rowcount_of
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE
 from apps.workers.redaction import redact
 
-#: How long past the promised time we keep trying before giving up and SAYING SO.
+#: How long past the promised time we keep trying before giving up and SAYING SO, for a
+#: business that has not set its own (`lead_call_policies.callback_grace_minutes`, 30
+#: minutes to six hours, on Leads & hours; `expire_stale` reads it per call-back).
 #:
 #: Two hours is chosen against what a caller remembers rather than against what a queue
 #: can afford. A callback that arrives ninety minutes late is still recognisably the call
@@ -74,8 +77,15 @@ from apps.workers.redaction import redact
 #: long enough to outlast every transient blocker that realistically clears by itself — a
 #: topped-up wallet, a lifted platform halt, a worker restart — and short enough that a
 #: callback promised at 20:00 does not survive into the next day's calling window, which
-#: is the case that would otherwise ring somebody at 09:00 with no idea why.
+#: is the case that would otherwise ring somebody at 09:00 with no idea why. The six-hour
+#: ceiling on a business's own keeps that true: 21:00 to 09:00 is twelve hours.
 GRACE: Final[timedelta] = timedelta(hours=2)
+
+#: The call-back aliased `s`'s grace: its business's own, else `GRACE`.
+_GRACE_SQL: Final = (
+    "make_interval(mins => coalesce((SELECT p.callback_grace_minutes FROM lead_call_policies p "
+    "WHERE p.tenant_id = s.tenant_id), :default_grace_minutes))"
+)
 
 #: How long a transient refusal defers a callback. The campaign dispatcher waits thirty
 #: minutes because its contacts are interchangeable and its list is long; a callback has
@@ -356,15 +366,17 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
     """
     result = await session.execute(
         text(
-            "UPDATE scheduled_callbacks SET status = 'missed', settled_at = now(), "
-            "  last_refusal_reason = coalesce(last_refusal_reason, :fallback), "
+            "UPDATE scheduled_callbacks s SET status = 'missed', settled_at = now(), "
+            "  last_refusal_reason = coalesce(s.last_refusal_reason, :fallback), "
             "  updated_at = now() "
-            "WHERE status = 'scheduled' "
-            "  AND greatest(requested_at, coalesce(grace_from, requested_at)) < :cutoff "
-            "  AND last_refusal_rule IS DISTINCT FROM :held"
+            "WHERE s.status = 'scheduled' "
+            "  AND greatest(s.requested_at, coalesce(s.grace_from, s.requested_at)) "
+            f"    < CAST(:now AS timestamptz) - {_GRACE_SQL} "
+            "  AND s.last_refusal_rule IS DISTINCT FROM :held"
         ),
         {
-            "cutoff": (now or datetime.now(UTC)) - GRACE,
+            "now": now or datetime.now(UTC),
+            "default_grace_minutes": int(GRACE.total_seconds() // 60),
             "fallback": UNATTEMPTED_REASON,
             "held": CAMPAIGN_PAUSED_RULE,
         },
@@ -412,7 +424,8 @@ async def release_resumed(session: AsyncSession, *, now: datetime | None = None)
     rows = (
         await session.execute(
             text(
-                "SELECT s.id, s.requested_at, c.calling_hours FROM scheduled_callbacks s "
+                f"SELECT s.id, s.requested_at, {effective_hours_sql('c')} "
+                "FROM scheduled_callbacks s "
                 "LEFT JOIN calls k ON k.id = s.source_call_id "
                 "LEFT JOIN campaigns c ON c.id = k.campaign_id "
                 "WHERE s.status = 'scheduled' AND s.last_refusal_rule = :rule "
@@ -594,7 +607,7 @@ async def claim_due(
                 "FROM picked WHERE s.id = picked.id "
                 "RETURNING s.id, s.agent_id, s.lead_id, s.phone_e164, s.requested_at, s.note, "
                 "  s.source_execution_id, s.booked_at, s.source_call_id, s.grace_from, "
-                "  (SELECT c.calling_hours FROM calls k JOIN campaigns c "
+                f"  (SELECT {effective_hours_sql('c')} FROM calls k JOIN campaigns c "
                 "   ON c.id = k.campaign_id WHERE k.id = s.source_call_id)"
             ),
             {"now": now or datetime.now(UTC), "n": limit, "held": CAMPAIGN_PAUSED_RULE},

@@ -159,6 +159,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.workspace_slots import ENGINE_AGENT_ALLOWANCE_FULL_RULE, SLOTS_FULL_CODES
+from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import START_NOT_READY_RULE, launch_campaign, put_live_for_start
 from apps.api.compliance.service import DEFAULT_WINDOW
@@ -375,7 +376,7 @@ def _window_for(calling_hours: dict[str, Any] | None) -> tuple[time, time]:
     column is worth re-bounding against the law it is supposed to sit inside.
     """
     platform_start, platform_end = DEFAULT_WINDOW
-    if not calling_hours:
+    if not calling_hours or ("start" not in calling_hours and "end" not in calling_hours):
         return platform_start, platform_end
     try:
         start = datetime.strptime(str(calling_hours["start"]), "%H:%M").time()
@@ -393,8 +394,25 @@ def first_dial_not_before(
     """When this campaign can place its first call, given a UTC start instant.
 
     IST at the edge: the window is expressed in IST clock time, so the start is converted
-    into IST, compared there, and converted back to UTC.
+    into IST, compared there, and converted back to UTC. A window with `days`
+    (`business_window`) moves a start on a day it does not call to the next day it does.
     """
+    opens = _first_in_hours(start_at, calling_hours)
+    for _ in range(7):
+        opens_ist = opens.astimezone(IST)
+        if day_open(calling_hours, opens_ist.date()):
+            return opens
+        window_start, _end = _window_for(calling_hours)
+        next_day = (opens_ist + timedelta(days=1)).replace(
+            hour=window_start.hour, minute=window_start.minute, second=0, microsecond=0
+        )
+        opens = next_day.astimezone(UTC)
+    # Unreachable: the CHECKs keep at least one calling day, so a week always holds one.
+    return opens
+
+
+def _first_in_hours(start_at: datetime, calling_hours: dict[str, Any] | None) -> datetime:
+    """The first instant at or after `start_at` inside the window's hours, any day."""
     window_start, window_end = _window_for(calling_hours)
     start_ist = start_at.astimezone(IST)
     if start_ist.time() < window_start:
@@ -464,7 +482,7 @@ async def schedule_campaign(
             "UPDATE campaigns SET schedule = CAST(:sched AS jsonb), status = 'scheduled', "
             "updated_at = now() WHERE id = :cid AND tenant_id = :tid "
             "AND status IN ('draft', 'scheduled') AND archived_at IS NULL "
-            "RETURNING calling_hours"
+            f"RETURNING {effective_hours_sql('campaigns')}"
         ),
         {"sched": json.dumps(payload), "cid": campaign_id, "tid": tenant_id},
     )
@@ -592,7 +610,7 @@ async def schedule_recurrence(
             "UPDATE campaigns SET schedule = CAST(:sched AS jsonb), status = 'scheduled', "
             "updated_at = now() WHERE id = :cid AND tenant_id = :tid "
             "AND status IN ('draft', 'scheduled') AND archived_at IS NULL "
-            "RETURNING calling_hours"
+            f"RETURNING {effective_hours_sql('campaigns')}"
         ),
         {"sched": json.dumps(payload), "cid": campaign_id, "tid": tenant_id},
     )

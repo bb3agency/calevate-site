@@ -8747,7 +8747,9 @@ export interface paths {
          *     * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
          *       every line of the written draft in script order, sent at `ready`.
          *     * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-         *       "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+         *       "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+         *       "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+         *       proposal's own `left_out`, shown before Keep.
          *
          *     The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
          *     current state; with no draft it answers 404, which stops the browser reconnecting.
@@ -13316,7 +13318,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The account's calling hours, days, holidays and after-hours handling */
+        /** The account's calling hours, days, holidays, after-hours and call-back handling */
         get: operations["get_lead_calling_v1_lead_calling_get"];
         /**
          * Save how new leads are called
@@ -20099,6 +20101,19 @@ export interface components {
             /** Submitted At */
             submitted_at: string | null;
         };
+        /**
+         * BusinessHoursOut
+         * @description The business's calling hours (IST) and days from Leads & hours: what a campaign that
+         *     set none of its own calls inside.
+         */
+        BusinessHoursOut: {
+            /** Days */
+            days: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+        };
         /** BusinessOutcomeCountOut */
         BusinessOutcomeCountOut: {
             /** Count */
@@ -25282,6 +25297,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Calling Days */
+            calling_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
             calling_hours?: components["schemas"]["CallingHoursIn"] | null;
             /**
              * Classification
@@ -31168,6 +31185,10 @@ export interface components {
              * @enum {string}
              */
             after_hours: "next_open" | "open_plus_3h" | "next_day" | "hold";
+            /** Callback Default Days */
+            callback_default_days?: number | null;
+            /** Callback Grace Minutes */
+            callback_grace_minutes?: number | null;
             /** Days */
             days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
             /**
@@ -31204,6 +31225,10 @@ export interface components {
             agents_updated: number;
             /** Always Applied */
             always_applied: string[];
+            /** Callback Default Days */
+            callback_default_days: number;
+            /** Callback Grace Minutes */
+            callback_grace_minutes: number;
             /** Days */
             days: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
             /** Detect Machines */
@@ -35480,6 +35505,9 @@ export interface components {
             archived_at?: string | null;
             /** Archived By Realm */
             archived_by_realm?: ("client" | "admin") | null;
+            business_hours?: components["schemas"]["BusinessHoursOut"] | null;
+            /** Calling Days */
+            calling_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
             calling_hours?: components["schemas"]["CallingHoursIn"] | null;
             /** Classification */
             classification: string;
@@ -43602,6 +43630,8 @@ export interface components {
         UpdateCampaignIn: {
             /** Agent Id */
             agent_id?: string | null;
+            /** Calling Days */
+            calling_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
             calling_hours?: components["schemas"]["CallingHoursIn"] | null;
             /** Classification */
             classification?: ("promotional" | "service") | null;

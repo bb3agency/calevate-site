@@ -13,7 +13,7 @@ import { briefValue } from "./BriefFields";
 import type { CampaignFormState, ScheduleFormState } from "./campaignForm";
 import { CONSENT_SOURCES } from "./choices";
 import { placementWords, rulesWords } from "./NewCampaignSteps";
-import { windowWords } from "./callingWindow";
+import { whenWords } from "./callingWindow";
 import { describeRepeat } from "./scheduleCopy";
 
 /**
@@ -173,11 +173,6 @@ export function holidaysWords(days: readonly string[]): string | null {
   return days.length > 0 ? `Skips your holidays: ${days.map(holidayWords).join(", ")}` : null;
 }
 
-/** The hours a campaign calls in: its own narrowing, else the platform's. */
-export function hoursWords(window: { start: string; end: string } | null | undefined): string {
-  return window ? `Between ${window.start} and ${window.end} IST` : `Between ${windowWords(" and ")} IST`;
-}
-
 /** Where a receipt line takes the owner: the tab (and section) that changes it. */
 export type ReceiptTarget = "agent" | "people" | "settings";
 
@@ -200,6 +195,8 @@ export type ReceiptInput = Pick<
   | "switched_off"
   | "recently_called_waiting"
   | "calling_hours"
+  | "calling_days"
+  | "business_hours"
   | "holidays_ahead"
   | "effective_concurrency"
   | "retry_policy"
@@ -244,7 +241,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
     {
       key: "when",
       label: "When",
-      value: holidays ? `${hoursWords(p.calling_hours)} · ${holidays}` : hoursWords(p.calling_hours),
+      value: holidays ? `Between ${whenWords(p, " and ")} · ${holidays}` : `Between ${whenWords(p, " and ")}`,
       target: "settings",
       problem: false,
     },

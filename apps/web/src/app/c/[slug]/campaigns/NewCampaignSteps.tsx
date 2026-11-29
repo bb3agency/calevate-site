@@ -35,7 +35,7 @@ import { RepeatFields, StartAtFields } from "./ScheduleFields";
 import { describeRepeat } from "./scheduleCopy";
 import { MAIN_TASK_MAX_CHARS, charCount } from "@/lib/textLimits";
 import { clockWords } from "@/lib/clock";
-import { PLATFORM_WINDOW, windowWords } from "./callingWindow";
+import { PLATFORM_WINDOW } from "./callingWindow";
 
 /** A read a step is BUILT from: its failure is a dead picker, not an empty one. */
 export interface ListQuery<T> {
@@ -581,7 +581,7 @@ export function StartChoice({ schedule }: { schedule: ScheduleFormState }) {
 }
 
 const HOURS = [
-  { value: "any", label: windowWords() },
+  { value: "any", label: "Business hours" },
   { value: "set", label: "Set hours" },
 ] as const;
 
@@ -676,7 +676,8 @@ export function PaceFields({
             onValueChange={(next) => form.setRestrictHours(next === "set")}
           />
           <p className={FIELD_HINT}>
-            Never before {clockWords(PLATFORM_WINDOW.start)} or after {clockWords(PLATFORM_WINDOW.end)} IST. You can narrow it.
+            Your hours from Leads &amp; hours. Never before {clockWords(PLATFORM_WINDOW.start)} or after{" "}
+            {clockWords(PLATFORM_WINDOW.end)} IST.
           </p>
         </div>
         {form.restrictHours && (
@@ -718,14 +719,14 @@ function DncNote() {
   );
 }
 
-/** "Between 9am and 9pm IST, up to 2 at a time. 3 tries, 30 min then 2 hours apart." */
+/** "In your business hours, up to 2 at a time. 3 tries, 30 min then 2 hours apart." */
 export function rulesWords(
   form: Pick<CampaignFormState, "restrictHours" | "windowStart" | "windowEnd" | "retry">,
   concurrency: number,
 ): string {
   const hours = form.restrictHours
-    ? `Between ${form.windowStart || "…"} and ${form.windowEnd || "…"} IST`
-    : `Between ${windowWords(" and ")} IST`;
+    ? `Between ${clockWords(form.windowStart) || "…"} and ${clockWords(form.windowEnd) || "…"} IST`
+    : "In your business hours";
   return `${hours}, up to ${concurrency} at a time. ${describeRetry(form.retry)}.`;
 }
 

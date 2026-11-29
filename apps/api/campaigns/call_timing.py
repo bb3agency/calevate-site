@@ -20,6 +20,8 @@ from typing import Any, Final
 
 from calevate_shared.calling_window import DEFAULT_WINDOW, IST
 
+from apps.api.campaigns.business_window import day_open
+
 BLOCK_MINUTES: Final = 180
 #: How many days ahead a spread retry is looked for before falling back to the plain gap.
 SEARCH_DAYS: Final = 8
@@ -55,9 +57,10 @@ def _clock(minutes: int) -> time:
 
 def calling_window(calling_hours: dict[str, Any] | None) -> tuple[time, time] | None:
     """The platform window narrowed by the campaign's own hours, or None when the two do not
-    overlap or the stored hours cannot be read (closed, as `service.campaign_window_open`)."""
+    overlap or the stored hours cannot be read (closed, as `service.campaign_window_open`).
+    A window that limits only the days keeps the platform's hours."""
     start, end = DEFAULT_WINDOW
-    if not calling_hours:
+    if not calling_hours or ("start" not in calling_hours and "end" not in calling_hours):
         return start, end
     try:
         own_start = datetime.strptime(str(calling_hours["start"]), "%H:%M").time()
@@ -100,9 +103,10 @@ def spread_retry_at(
     *, failed_at: datetime, earliest: datetime, calling_hours: dict[str, Any] | None
 ) -> datetime:
     """The first instant at or after `earliest`, inside the campaign's calling window, in a
-    different block of the day than `failed_at`. A window of one block has no other time
-    of day, so the retry goes to a later day instead. `earliest` (the gap the policy asks
-    for) is never shortened: spreading only ever waits longer.
+    different block of the day than `failed_at`, on a day the window calls on. A window of
+    one block has no other time of day, so the retry goes to a later day instead.
+    `earliest` (the gap the policy asks for) is never shortened: spreading only ever waits
+    longer.
 
     Falls back to `earliest` when nothing fits within `SEARCH_DAYS`; the dispatcher still
     holds every dial to the window, so the fallback only loses the spreading."""
@@ -114,6 +118,8 @@ def spread_retry_at(
     start = earliest.astimezone(IST)
     for offset in range(SEARCH_DAYS):
         day: date = start.date() + timedelta(days=offset)
+        if not day_open(calling_hours, day):
+            continue
         for index, block in enumerate(blocks):
             opens = datetime.combine(day, block.start, IST)
             closes = datetime.combine(day, block.end, IST)

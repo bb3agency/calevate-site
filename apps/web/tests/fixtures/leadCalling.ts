@@ -6,6 +6,8 @@ export const LEAD_CALLING_DEFAULT = {
   holidays: [],
   after_hours: "next_open",
   detect_machines: false,
+  callback_grace_minutes: 120,
+  callback_default_days: 1,
   new_leads_follow_up: { id: "00000000-0000-7000-8000-000000000001", name: "Call new leads", status: "live" },
   updated_at: null,
   window_start: "09:00:00",

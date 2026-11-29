@@ -72,6 +72,7 @@ from apps.api.billing.platform_fee import (
     platform_fee_paused,
 )
 from apps.api.campaigns import engine_agent as campaign_engine_agent
+from apps.api.campaigns.business_window import day_open, effective_hours_sql, validated_days
 from apps.api.campaigns.models import (
     CAMPAIGN_STATUSES,
     CONSENT_SOURCES,
@@ -115,7 +116,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.db.transition import transition_status
 from apps.api.engine.dial_lines import outbound_line_pool
-from apps.api.ingest.lead_policy import business_holidays
+from apps.api.ingest.lead_policy import business_holidays, load_plan
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import events as integration_events
 from apps.api.legal.service import agreements_blocker
@@ -789,14 +790,21 @@ def _validated_provenance(
 
 
 def campaign_window_open(calling_hours: dict[str, Any] | None, now_ist: datetime) -> bool:
-    """Is this campaign's OWN window open right now (IST)?
+    """Is this campaign's window open right now (IST)? `calling_hours` is the window
+    `business_window.effective_hours_sql` resolves: hours and days, each the campaign's own
+    or the business's.
 
     None means "no extra restriction — the platform window applies", so True: this
     helper answers only the narrowing question. The platform's 09:00-21:00 IST
     bound is enforced separately by the per-dial compliance gate, which every
-    claimed contact still passes through (defense in depth).
+    claimed contact still passes through (defense in depth). A window with days and no
+    hours limits only the days.
     """
     if calling_hours is None:
+        return True
+    if not day_open(calling_hours, now_ist.astimezone(IST).date()):
+        return False
+    if "start" not in calling_hours and "end" not in calling_hours:
         return True
     try:
         start = _parse_hhmm(calling_hours["start"])
@@ -877,7 +885,10 @@ async def campaign_dialable_now(
     """
     row = (
         await session.execute(
-            text("SELECT calling_hours FROM campaigns WHERE id = :cid AND status = 'running'"),
+            text(
+                f"SELECT {effective_hours_sql('c')} FROM campaigns c "
+                "WHERE c.id = :cid AND c.status = 'running'"
+            ),
             {"cid": campaign_id},
         )
     ).first()
@@ -901,6 +912,7 @@ async def create_campaign(
     dlt_template_id: UUID | None,
     concurrency: int,
     calling_hours: dict[str, Any] | None = None,
+    calling_days: list[str] | None = None,
     consent_source: str | None = None,
     consent_collected_at: datetime | None = None,
     retry_policy: dict[str, Any] | None = None,
@@ -947,8 +959,10 @@ async def create_campaign(
     await assert_assignable(session, agent_id)
 
     # Validated HERE, at the only write path, so the column can never hold a window
-    # the dispatcher would have to second-guess. None = "platform window applies".
+    # the dispatcher would have to second-guess. None = the business's hours and days
+    # (`business_window`), inside the platform window.
     window = validated_window(calling_hours) if calling_hours is not None else None
+    days = validated_days(calling_days) if calling_days is not None else None
     source, collected_at = _validated_provenance(consent_source, consent_collected_at)
     campaign_id = uuid7()
     # A new campaign notes what its voice's starting list holds, so it never starts noting
@@ -957,12 +971,12 @@ async def create_campaign(
     await session.execute(
         text(
             "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, number_id, "
-            "dlt_template_id, status, concurrency, retry_policy, calling_hours, "
+            "dlt_template_id, status, concurrency, retry_policy, calling_hours, calling_days, "
             "consent_source, consent_collected_at, kind, purpose, goal, extraction_fields, "
             "created_at, updated_at) "
             "VALUES (:id, :tid, :aid, :name, :cls, :nid, :dlt, 'draft', :conc, "
-            "CAST(:retry AS jsonb), CAST(:window AS jsonb), :source, :collected, :kind, "
-            ":purpose, :goal, CAST(:notes AS jsonb), now(), now())"
+            "CAST(:retry AS jsonb), CAST(:window AS jsonb), CAST(:days AS text[]), :source, "
+            ":collected, :kind, :purpose, :goal, CAST(:notes AS jsonb), now(), now())"
         ),
         {
             "notes": json.dumps(notes),
@@ -987,6 +1001,7 @@ async def create_campaign(
                 else DEFAULT_RETRY_POLICY
             ),
             "window": json.dumps(window) if window is not None else None,
+            "days": days,
         },
     )
     if purpose or goal:
@@ -2249,7 +2264,8 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 # ringing N strangers could not tell them WHEN it would ring or WHICH
                 # number would appear on the handset. Both are properties of the
                 # irreversible act being confirmed.
-                "  c.calling_hours, p.e164, c.skip_recent_days "
+                "  c.calling_hours, p.e164, c.skip_recent_days, c.calling_days, "
+                f"  {effective_hours_sql('c')} "
                 # LEFT: `number_id` is nullable and `ON DELETE SET NULL`, so a campaign
                 # whose number was released still has to render. NULL means "the platform
                 # picks at dial time", which is what the screen must say rather than
@@ -2276,7 +2292,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
             session, tenant_id=tenant_id, campaign_id=campaign_id, agent_status=str(about[13])
         )
         now_ist = compliance_clock.ist_now()
-        waiting_for_hours = not campaign_hours_open(campaign[7], now_ist)
+        waiting_for_hours = not campaign_hours_open(campaign[11], now_ist)
     pause_reason = about[10]
     return {
         "id": about[0],
@@ -2347,6 +2363,10 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         # one at dial time" and "we could not read it" are different facts to a client
         # deciding whether to authorise the calls.
         "number_e164": campaign[8],
+        # The campaign's own days, None when it follows the business's; the business's
+        # hours and days beside them, so the screen can say what "the business's" is.
+        "calling_days": list(campaign[10]) if campaign[10] is not None else None,
+        "business_hours": await business_hours_view(session),
         "skip_recent_days": campaign[9],
         # Only where someone is still to be called: a finished campaign holds nobody.
         "recently_called_waiting": (
@@ -2355,6 +2375,17 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
             else 0
         ),
         **(await _people_and_holidays(session, campaign_id)),
+    }
+
+
+async def business_hours_view(session: AsyncSession) -> dict[str, Any]:
+    """The business's calling hours and days (Leads & hours), the window a campaign that set
+    none of its own calls in."""
+    plan = await load_plan(session)
+    return {
+        "start": plan.hours_start.strftime("%H:%M"),
+        "end": plan.hours_end.strftime("%H:%M"),
+        "days": list(plan.days),
     }
 
 

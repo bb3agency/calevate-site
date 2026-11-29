@@ -106,6 +106,84 @@ async def load_plan(session: AsyncSession) -> LeadCallPlan:
     return _plan(row) if row is not None else DEFAULT_PLAN
 
 
+@dataclass(frozen=True, slots=True)
+class CallbackPolicy:
+    """The business's call-back settings, kept on the same row as its calling hours.
+
+    `grace_minutes`: how long past its promised time a call-back is still tried
+    (`callbacks.service.expire_stale`). `default_days`: how many days later a caller who
+    asked to talk again without naming a time is rung (`workers/after_call_callbacks`).
+    Separate from `LeadCallPlan` so a save of the hours (the screen's or Pip's) never
+    resets them."""
+
+    grace_minutes: int = 120
+    default_days: int = 1
+
+
+DEFAULT_CALLBACK_POLICY: Final = CallbackPolicy()
+CALLBACK_GRACE_MIN: Final = 30
+#: Six hours: a call-back promised at 20:00 must not survive into the next morning's hours.
+CALLBACK_GRACE_MAX: Final = 360
+CALLBACK_DEFAULT_DAYS_MAX: Final = 7
+
+
+async def load_callback_policy(session: AsyncSession) -> CallbackPolicy:
+    """The tenant's call-back settings (the session's RLS decides whose), or the defaults."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT callback_grace_minutes, callback_default_days "
+                "FROM lead_call_policies LIMIT 1"
+            )
+        )
+    ).first()
+    if row is None:
+        return DEFAULT_CALLBACK_POLICY
+    return CallbackPolicy(grace_minutes=int(row[0]), default_days=int(row[1]))
+
+
+def validated_callback_policy(policy: CallbackPolicy) -> CallbackPolicy:
+    """The settings as they will be stored, or a refusal naming the field."""
+    if not CALLBACK_GRACE_MIN <= policy.grace_minutes <= CALLBACK_GRACE_MAX:
+        raise _refuse(
+            "callback_grace_invalid",
+            "Keep trying for between 30 minutes and 6 hours.",
+            "callback_grace_minutes",
+        )
+    if not 1 <= policy.default_days <= CALLBACK_DEFAULT_DAYS_MAX:
+        raise _refuse(
+            "callback_default_days_invalid",
+            "Call back between 1 and 7 days later.",
+            "callback_default_days",
+        )
+    return policy
+
+
+async def save_callback_policy(
+    session: AsyncSession, *, tenant_id: UUID, policy: CallbackPolicy, user_id: UUID | None
+) -> CallbackPolicy:
+    """Store the call-back settings, creating the row with default hours when there is none."""
+    clean = validated_callback_policy(policy)
+    await session.execute(
+        text(
+            "INSERT INTO lead_call_policies (id, tenant_id, callback_grace_minutes, "
+            "callback_default_days, updated_by) VALUES (:id, :tid, :grace, :days, :by) "
+            "ON CONFLICT (tenant_id) DO UPDATE SET "
+            "callback_grace_minutes = EXCLUDED.callback_grace_minutes, "
+            "callback_default_days = EXCLUDED.callback_default_days, "
+            "updated_by = EXCLUDED.updated_by, updated_at = now()"
+        ),
+        {
+            "id": uuid7(),
+            "tid": tenant_id,
+            "grace": clean.grace_minutes,
+            "days": clean.default_days,
+            "by": user_id,
+        },
+    )
+    return clean
+
+
 async def business_holidays(session: AsyncSession) -> tuple[date, ...]:
     """The business's holidays, sorted: the ONE list (Leads & hours) that new-lead calls and
     campaigns both skip (W6.3), so an owner edits it in one place. Empty with no plan."""
@@ -135,14 +213,15 @@ def _utc(day: date, clock: time) -> datetime:
     return datetime.combine(day, clock, tzinfo=IST).astimezone(UTC)
 
 
-def _open_day(plan: LeadCallPlan, day: date) -> bool:
+def open_day(plan: LeadCallPlan, day: date) -> bool:
+    """Is `day` (IST) one of the plan's calling days, and not a holiday?"""
     return WEEKDAYS[day.weekday()] in plan.days and day not in plan.holidays
 
 
 def is_open(plan: LeadCallPlan, moment: datetime) -> bool:
     """Is `moment` inside the plan's hours, on an open day? Half-open, like the platform."""
     wall = _ist(moment)
-    return _open_day(plan, wall.date()) and plan.hours_start <= wall.time() < plan.hours_end
+    return open_day(plan, wall.date()) and plan.hours_start <= wall.time() < plan.hours_end
 
 
 def next_opening(plan: LeadCallPlan, moment: datetime) -> datetime | None:
@@ -151,11 +230,11 @@ def next_opening(plan: LeadCallPlan, moment: datetime) -> datetime | None:
         return moment
     wall = _ist(moment)
     day = wall.date()
-    if wall.time() < plan.hours_start and _open_day(plan, day):
+    if wall.time() < plan.hours_start and open_day(plan, day):
         return _utc(day, plan.hours_start)
     for offset in range(1, _SEARCH_DAYS):
         candidate = day + timedelta(days=offset)
-        if _open_day(plan, candidate):
+        if open_day(plan, candidate):
             return _utc(candidate, plan.hours_start)
     return None
 
@@ -165,7 +244,7 @@ def next_day_opening(plan: LeadCallPlan, moment: datetime) -> datetime | None:
     day = _ist(moment).date()
     for offset in range(1, _SEARCH_DAYS):
         candidate = day + timedelta(days=offset)
-        if _open_day(plan, candidate):
+        if open_day(plan, candidate):
             return _utc(candidate, plan.hours_start)
     return None
 
@@ -615,12 +694,17 @@ async def retry_still_wanted(
 
 
 __all__ = [
+    "CALLBACK_DEFAULT_DAYS_MAX",
+    "CALLBACK_GRACE_MAX",
+    "CALLBACK_GRACE_MIN",
+    "DEFAULT_CALLBACK_POLICY",
     "DEFAULT_PLAN",
     "LEAD_INGEST_PREFIX",
     "LEAD_RELEASE_PREFIX",
     "LEAD_RETRY_PREFIX",
     "MAX_HELD_PAGE",
     "AfterHours",
+    "CallbackPolicy",
     "HeldLead",
     "LeadCallPlan",
     "Timing",
@@ -632,15 +716,19 @@ __all__ = [
     "hold_lead",
     "is_open",
     "list_held",
+    "load_callback_policy",
     "load_plan",
     "machine_detection_on",
     "new_lead_attempt",
     "next_day_opening",
     "next_opening",
+    "open_day",
     "release_held",
     "retry_key",
     "retry_still_wanted",
+    "save_callback_policy",
     "save_plan",
     "validated",
+    "validated_callback_policy",
     "when_to_call",
 ]

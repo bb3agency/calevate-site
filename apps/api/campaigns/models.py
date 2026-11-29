@@ -134,6 +134,11 @@ class Campaign(PKMixin, TimestampMixin, Base):
             "opening_test_result IS NULL OR jsonb_typeof(opening_test_result) = 'object'",
             name="opening_test_result_object",
         ),
+        CheckConstraint(
+            "calling_days IS NULL OR (cardinality(calling_days) BETWEEN 1 AND 7 AND "
+            "calling_days <@ ARRAY['mon','tue','wed','thu','fri','sat','sun'])",
+            name="calling_days",
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -276,6 +281,9 @@ class Campaign(PKMixin, TimestampMixin, Base):
     # {max_attempts, backoff_minutes, windows} — FLOWS §5 per-contact retries.
     retry_policy: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     calling_hours: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: The weekdays it calls on; NULL follows the business's calling days, as NULL
+    #: `calling_hours` follows the business's hours (`campaigns/business_window`).
+    calling_days: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     engine_campaign_ref: Mapped[str | None] = mapped_column(Text)
     launched_at: Mapped[datetime | None]
     #: WHICH MAINTENANCE WINDOW PAUSED THIS CAMPAIGN, if one did (D-544).

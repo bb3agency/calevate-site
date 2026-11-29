@@ -9032,6 +9032,43 @@
         "title": "BusinessDetailsStateOut",
         "type": "object"
       },
+      "BusinessHoursOut": {
+        "additionalProperties": false,
+        "description": "The business's calling hours (IST) and days from Leads & hours: what a campaign that\nset none of its own calls inside.",
+        "properties": {
+          "days": {
+            "items": {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "days"
+        ],
+        "title": "BusinessHoursOut",
+        "type": "object"
+      },
       "BusinessOutcomeCountOut": {
         "additionalProperties": false,
         "properties": {
@@ -23540,6 +23577,31 @@
             "format": "uuid",
             "title": "Agent Id",
             "type": "string"
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -39658,6 +39720,32 @@
             "title": "After Hours",
             "type": "string"
           },
+          "callback_default_days": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Default Days"
+          },
+          "callback_grace_minutes": {
+            "anyOf": [
+              {
+                "maximum": 360.0,
+                "minimum": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Grace Minutes"
+          },
           "days": {
             "items": {
               "enum": [
@@ -39730,6 +39818,14 @@
             },
             "title": "Always Applied",
             "type": "array"
+          },
+          "callback_default_days": {
+            "title": "Callback Default Days",
+            "type": "integer"
+          },
+          "callback_grace_minutes": {
+            "title": "Callback Grace Minutes",
+            "type": "integer"
           },
           "days": {
             "items": {
@@ -39824,6 +39920,8 @@
           "holidays",
           "after_hours",
           "detect_machines",
+          "callback_grace_minutes",
+          "callback_default_days",
           "new_leads_follow_up",
           "updated_at",
           "window_start",
@@ -51996,6 +52094,39 @@
               }
             ],
             "title": "Archived By Realm"
+          },
+          "business_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHoursOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -73256,6 +73387,31 @@
               }
             ],
             "title": "Agent Id"
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -103035,7 +103191,7 @@
     },
     "/v1/campaigns/{campaign_id}/script-draft/stream": {
       "get": {
-        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\"}`, once, after the lines.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
+        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\", \"left_out\": [{\"part\", \"label\", \"rule\",\n  \"added\", \"unfixed\"}]}`, once, after the lines. `left_out` is the draft's warnings, the\n  proposal's own `left_out`, shown before Keep.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
         "operationId": "stream_script_draft_v1_campaigns__campaign_id__script_draft_stream_get",
         "parameters": [
           {
@@ -114845,7 +115001,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The account's calling hours, days, holidays and after-hours handling",
+        "summary": "The account's calling hours, days, holidays, after-hours and call-back handling",
         "tags": [
           "lead-ingest"
         ],

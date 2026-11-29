@@ -35,6 +35,7 @@ from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.callbacks.service import call_off_for_stopped_campaigns
 from apps.api.campaigns import improve
+from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import (
     DEFAULT_RETRY_POLICY,
@@ -79,6 +80,7 @@ _EDITABLE = (
     "classification",
     "concurrency",
     "calling_hours",
+    "calling_days",
     "retry_policy",
     "purpose",
     "goal",
@@ -91,7 +93,15 @@ _JSON_COLUMNS = frozenset({"calling_hours", "retry_policy"})
 #: on those, and the dispatcher re-reads the agent, the hours, the tries, the pace and who it
 #: skips each tick.
 STARTED_EDITABLE = frozenset(
-    {"name", "agent_id", "calling_hours", "retry_policy", "concurrency", "skip_recent_days"}
+    {
+        "name",
+        "agent_id",
+        "calling_hours",
+        "calling_days",
+        "retry_policy",
+        "concurrency",
+        "skip_recent_days",
+    }
 )
 STARTED_STATUSES = ("scheduled", "running", "paused", "cancelled", "completed")
 #: Started and holding its agent: a new agent must take the script now, not at the next Start.
@@ -167,6 +177,8 @@ async def update_draft(
     values = dict(changes)
     if values.get("calling_hours") is not None:
         values["calling_hours"] = validated_window(values["calling_hours"])
+    if values.get("calling_days") is not None:
+        values["calling_days"] = validated_days(values["calling_days"])
     if values.get("concurrency") is not None:
         values["concurrency"] = validated_concurrency(int(values["concurrency"]))
 
@@ -528,7 +540,7 @@ async def duplicate_campaign(
             text(
                 "SELECT name, agent_id, classification, number_id, dlt_template_id, "
                 "concurrency, calling_hours, retry_policy, status, purpose, goal, "
-                "skip_recent_days FROM campaigns WHERE id = :cid"
+                "skip_recent_days, calling_days FROM campaigns WHERE id = :cid"
             ),
             {"cid": source_id},
         )
@@ -558,6 +570,7 @@ async def duplicate_campaign(
         dlt_template_id=None if row[4] is None else UUID(str(row[4])),
         concurrency=int(row[5]),
         calling_hours=calling_hours,
+        calling_days=list(row[12]) if row[12] is not None else None,
         retry_policy=retry_policy,
         purpose=row[9],
         goal=row[10],
