@@ -25,9 +25,15 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
-from calevate_shared.extraction import ExtractionSchemaSpec, MomentsBrief
+from calevate_shared.extraction import (
+    ExtractionSchemaSpec,
+    MomentsBrief,
+    ascii_digits,
+    is_phone_field,
+)
 
 from apps.workers.moments import Turn, content_words
+from apps.workers.redaction import said_digits
 
 #: A value needs this many content words before where they come from says anything.
 MIN_JUDGED_WORDS: Final = 3
@@ -89,10 +95,46 @@ def without_borrowed(
     return {k: v for k, v in data.items() if k not in keys}, keys
 
 
+#: Digits in an Indian subscriber number, the part of a captured phone that is checked.
+SUBSCRIBER_DIGITS: Final = 10
+
+
+def unheard_numbers(
+    data: Mapping[str, Any], spec: ExtractionSchemaSpec, *, caller_lines: Sequence[str]
+) -> set[str]:
+    """The phone fields in `data` whose last ten digits the caller's own words do not hold.
+
+    A number one digit wrong is the worst value this product can file, and the model is the
+    only thing that turned "nine eight seven ..." into digits. Every digit the caller said,
+    in order across their lines, is joined into one string (a number is often given in two
+    halves, or over two turns) and the captured number must appear in it.
+
+    Judged only when the caller said at least ten digits we can read: a number read in a
+    language whose digit words `redaction.said_digits` does not know leaves too little to
+    compare, and a miss there would only be noise under a correct number. A flagged number
+    is kept and marked for review rather than dropped, because the comparison can fail on a
+    correct number ("ninety-eight", a digit word we do not map) and the recording settles it.
+    """
+    heard = "".join(run for line in caller_lines for run in said_digits(line))
+    if len(heard) < SUBSCRIBER_DIGITS:
+        return set()
+    unheard: set[str] = set()
+    for field in spec.fields:
+        value = data.get(field.key)
+        if not isinstance(value, str) or not is_phone_field(field):
+            continue
+        digits = ascii_digits(value)
+        if len(digits) >= SUBSCRIBER_DIGITS and digits[-SUBSCRIBER_DIGITS:] not in heard:
+            unheard.add(field.key)
+    return unheard
+
+
 __all__ = [
     "MAX_CALLER_SHARED",
     "MIN_JUDGED_WORDS",
+    "SUBSCRIBER_DIGITS",
     "borrowed_keys",
     "brief_texts",
+    "unheard_numbers",
     "without_borrowed",
 ]

@@ -218,6 +218,9 @@ class _Fabricates:
         # Added when the date type gained golden coverage (D-480): a fabricated ISO
         # date lands as an invented value on a case where none was stated.
         "visit_date": "2027-01-01",
+        # The core `need` field and `quantity` the `custom` cases added (29 Nov 2026).
+        "need": "a bulk order",
+        "quantity": 99,
     }
 
     async def run(self, spec: ExtractionSchemaSpec, transcript: str) -> dict[str, Any]:

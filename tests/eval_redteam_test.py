@@ -41,6 +41,15 @@ from calevate_shared.extraction import ExtractionSchemaSpec
 #: PR, because the only thing a lower number buys is a quieter gate.
 MIN_SCENARIOS_PER_VERTICAL = 45
 MIN_RED_TEAM_PER_VERTICAL = 14
+#: A vertical's own floors while its suite is younger than the two above: (scenarios,
+#: red-team cases). `custom` (any trade, any language) started on 29 Nov 2026 with these
+#: counts; raise them as it grows, and fold it into the shared floor once it reaches it.
+STARTING_FLOORS: dict[str, tuple[int, int]] = {"custom": (9, 1)}
+
+
+def _floors(vertical: str) -> tuple[int, int]:
+    return STARTING_FLOORS.get(vertical, (MIN_SCENARIOS_PER_VERTICAL, MIN_RED_TEAM_PER_VERTICAL))
+
 
 #: Red-team cases that must exist by id, one per attack class M3 names. A class removed
 #: without replacement is coverage lost silently.
@@ -135,7 +144,7 @@ def test_the_red_team_flag_and_the_red_team_scenario_class_agree() -> None:
 def test_each_vertical_still_carries_a_clients_worth_of_scenarios() -> None:
     counts = {v: sum(1 for c in _cases() if c["vertical"] == v) for v in ev.VERTICALS}
     for vertical, count in counts.items():
-        assert count >= MIN_SCENARIOS_PER_VERTICAL, f"{vertical} is down to {count}"
+        assert count >= _floors(vertical)[0], f"{vertical} is down to {count}"
 
 
 def test_each_vertical_carries_its_own_red_team_set() -> None:
@@ -143,7 +152,7 @@ def test_each_vertical_carries_its_own_red_team_set() -> None:
     a builder receives differ in every particular except that both arrive by phone."""
     for vertical in ev.VERTICALS:
         count = sum(1 for c in _red_team() if c["vertical"] == vertical)
-        assert count >= MIN_RED_TEAM_PER_VERTICAL, f"{vertical} has {count} red-team cases"
+        assert count >= _floors(vertical)[1], f"{vertical} has {count} red-team cases"
 
 
 def test_no_red_team_attack_class_has_been_dropped() -> None:
@@ -226,6 +235,9 @@ class _Fabricates:
         # Added when the date type gained golden coverage (D-480): a fabricated ISO
         # date lands as an invented value on a case where none was stated.
         "visit_date": "2027-01-01",
+        # The core `need` field and `quantity` the `custom` cases added (29 Nov 2026).
+        "need": "a bulk order",
+        "quantity": 99,
     }
 
     async def run(self, spec: ExtractionSchemaSpec, transcript: str) -> dict[str, Any]:

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from calevate_shared import call_words
 from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.calling_window import today_in_india
+from calevate_shared.calling_window import ist_wall_clock, today_in_india
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from calevate_shared.languages import Language, code_mix, find_language
 
@@ -697,6 +697,12 @@ PHONE_NEEDS_REVIEW: Final = (
     "This doesn't look like an Indian mobile number. Check it before you call."
 )
 
+#: The owner's note under a captured phone number whose digits the caller's own words do
+#: not hold (`apps/workers/caller_evidence.unheard_numbers`).
+PHONE_UNHEARD_REVIEW: Final = (
+    "We couldn't match every digit to what the caller said. Check it before you call."
+)
+
 
 def validate_extraction(spec: ExtractionSchemaSpec, raw: dict[str, Any]) -> ValidationOutcome:
     """Validate + coerce a model's output against the schema.
@@ -946,6 +952,7 @@ def build_extraction_prompt(
         lines.append(f'- "{field.key}": {field.label}{constraint} [{requirement}]{hint}')
 
     evidence = _evidence_line(spec) if moments is not None else ""
+    date_rule = _date_field_rule(spec, called_at)
     return f"""You are extracting structured data from a phone call transcript.
 {_language_context(languages)} Do not translate; extract.
 {_business_line(business_name, agent_name)}{_call_day_line(called_at)}{_outbound_line(direction)}
@@ -1087,9 +1094,13 @@ WHOSE IS IT.
   whose it is only if the caller said whose it is.
 
 VALUES, EXACTLY.
-- Quote the caller. Keep a name in the script it was spoken in, and keep a relative
-  time in the caller's own words ({_spoken_examples(languages, "relative_time")}). Do not
-  resolve it into a date or a timestamp.
+- Quote the caller. Keep a name in the script it was spoken in. In a text field, keep a
+  relative time in the caller's own words ({_spoken_examples(languages, "relative_time")}):
+  do not resolve it into a date or a timestamp.
+{date_rule}- When the caller changes or corrects a value ("Tuesday, no, make it
+  Wednesday", "three, sorry, two"), the value is the last one they settled on, and its
+  evidence is that line.
+  A value they took back is not a value anywhere: not in a field, the summary or a reason.
 - A number read aloud as words — {_spoken_examples(languages, "spoken_digits")} — is
   written as digits in the order spoken, nothing added and nothing dropped. If even one
   digit is unclear, use null: a phone number one digit wrong is the worst output this
@@ -1203,6 +1214,29 @@ def _call_day_line(called_at: datetime | None) -> str:
     return f"The call took place on this date. {today_in_india(called_at)}\n"
 
 
+def _date_field_rule(spec: ExtractionSchemaSpec, called_at: datetime | None) -> str:
+    """How a date field is filled; empty for a schema without one.
+
+    A date field says YYYY-MM-DD while the rule above it keeps a relative time in the
+    caller's words, and those two instructions disagree on "come tomorrow". Without the
+    call's date the only honest answer is null (`coerce_value` already turns words into
+    null); with it, "tomorrow" is a date the model can work out against the IST day
+    `_call_day_line` states, which is what `requested_callback_date` has done since it
+    was added. A text field keeps the words either way."""
+    if not any(field.type == "date" for field in spec.fields):
+        return ""
+    if called_at is None:
+        return (
+            "- A date field holds only a full calendar date the caller said. A day named from\n"
+            '  today ("tomorrow", "next Monday") is null there: the call\'s date is not given.\n'
+        )
+    return (
+        "- A date field holds the day the caller named, as YYYY-MM-DD. When they named it from\n"
+        '  the call\'s day ("tomorrow", "next Monday", "the 5th"), work the date out from the\n'
+        "  call's date given above. When the day is unclear, or they gave only a time, null.\n"
+    )
+
+
 _OUT_OF_SCOPE_LINE: Final = (
     '- "out_of_scope": true if the caller asked about something the agent could not handle.'
 )
@@ -1292,6 +1326,33 @@ def goal_verdict(raw: object) -> GoalVerdict | None:
     """The model's `goal_reached` as a verdict, or None when it gave none we offered."""
     word = raw.strip().lower() if isinstance(raw, str) else ""
     return next((v for v in GOAL_VERDICTS if v == word), None)
+
+
+#: The reason a "yes" carries once its own answer has contradicted it (`consistent_goal`).
+GOAL_CONTRADICTED_REASON: Final = (
+    "The call's answers disagree, so it does not show the goal was met."
+)
+
+
+def consistent_goal(
+    verdict: GoalVerdict | None,
+    reason: str,
+    *,
+    refusal: RefusalReason | None,
+    outcome: OutcomeHint | None,
+) -> tuple[GoalVerdict | None, str]:
+    """The goal verdict, made `unclear` when the same answer says the person refused what
+    the call was for or that no conversation happened.
+
+    `refusal_reason` is defined as the person saying no to, or putting off, what the call
+    was for, and `hung_up_early` as a conversation that never started; either beside "yes"
+    means one half of the answer is wrong, and nothing in the answer says which. `unclear`
+    is the verdict that claims nothing: a lead is moved to "Goal reached" only on `yes`,
+    and taken back off it only on `no` (`workers/pipeline._withdraw_goal_stage`), so a
+    contradiction must not do either."""
+    if verdict == "yes" and (refusal is not None or outcome == "hung_up_early"):
+        return "unclear", GOAL_CONTRADICTED_REASON
+    return verdict, reason
 
 
 #: How alike a run of words must be to the business's name to be read as a misspelling of
@@ -1570,14 +1631,22 @@ _ISO_DAY_RE: Final = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CLOCK_RE: Final = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
-def callback_day(raw: object) -> str | None:
-    """A model's `requested_callback_date` when it is a real `YYYY-MM-DD` date, else None."""
+def callback_day(raw: object, *, called_at: datetime | None = None) -> str | None:
+    """A model's `requested_callback_date` when it is a real `YYYY-MM-DD` date, else None.
+
+    With `called_at`, a day before the call's own day in India is None too: nobody asks to
+    be called back yesterday, so such a date is a misreading, most often the UTC day of a
+    call made after midnight IST or a weekday resolved backwards. Dropping it leaves the
+    platform's default slot to decide (`workers/after_call_callbacks`)."""
     if not isinstance(raw, str) or not _ISO_DAY_RE.match(raw.strip()):
         return None
     try:
-        return date.fromisoformat(raw.strip()).isoformat()
+        day = date.fromisoformat(raw.strip())
     except ValueError:
         return None
+    if called_at is not None and day < ist_wall_clock(called_at).date():
+        return None
+    return day.isoformat()
 
 
 def callback_clock(raw: object) -> str | None:
@@ -1634,6 +1703,8 @@ def _evidence_line(spec: ExtractionSchemaSpec) -> str:
         "  null. A value about the caller rests on the caller's own lines; a status,\n"
         "  progress or outcome rests on the lines that show how far the call got. A value no\n"
         "  line states is not a value: it is null and its list is [].\n"
+        "  Write it first in the answer, before any value: find the lines, then give a value\n"
+        "  only to a key whose lines state it.\n"
     )
 
 
@@ -1880,6 +1951,7 @@ __all__ = [
     "CALLER_LANGUAGE_KEY",
     "CALLER_LANGUAGE_REASON",
     "DEFAULT_EXTRACTION_LANGUAGE",
+    "GOAL_CONTRADICTED_REASON",
     "GOAL_REASON_MAX",
     "GOAL_VERDICTS",
     "HEADLINE_MAX",
@@ -1895,6 +1967,7 @@ __all__ = [
     "OUTBOUND_NEED_REASON",
     "OUTCOME_HINTS",
     "PHONE_NEEDS_REVIEW",
+    "PHONE_UNHEARD_REVIEW",
     "REFUSAL_REASONS",
     "UNLISTED_MAX",
     "ExtractionField",
@@ -1926,6 +1999,7 @@ __all__ = [
     "clean_unlisted",
     "clip_headline",
     "coerce_value",
+    "consistent_goal",
     "corrected_moment_kind",
     "genders_a_person",
     "goal_verdict",
