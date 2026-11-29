@@ -8747,7 +8747,9 @@ export interface paths {
          *     * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
          *       every line of the written draft in script order, sent at `ready`.
          *     * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-         *       "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+         *       "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+         *       "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+         *       proposal's own `left_out`, shown before Keep.
          *
          *     The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
          *     current state; with no draft it answers 404, which stops the browser reconnecting.
@@ -17557,6 +17559,10 @@ export interface components {
             business_name: string;
             /** Contacts */
             contacts: components["schemas"]["BusinessContactOut"][];
+            /** Fact Slots */
+            fact_slots: components["schemas"]["FactSlotOut"][];
+            /** Facts */
+            facts: components["schemas"]["BusinessFact"][];
             /** Faqs */
             faqs: components["schemas"]["Faq"][];
             /** Hours */
@@ -20099,6 +20105,22 @@ export interface components {
             /** Submitted At */
             submitted_at: string | null;
         };
+        /**
+         * BusinessFact
+         * @description One fact the agents tell callers that the common sections do not hold: delivery
+         *     areas, batch timings, an app link. `slot` is the business type's fact it answers
+         *     (`calevate_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
+         *     hint; None for a fact the owner named themselves. The label is stored with the value,
+         *     so a fact keeps its name when the business type changes.
+         */
+        BusinessFact: {
+            /** Label */
+            label: string;
+            /** Slot */
+            slot?: string | null;
+            /** Value */
+            value: string;
+        };
         /** BusinessOutcomeCountOut */
         BusinessOutcomeCountOut: {
             /** Count */
@@ -20122,6 +20144,10 @@ export interface components {
             business_name: string;
             /** Contacts */
             contacts: components["schemas"]["BusinessContactOut"][];
+            /** Fact Slots */
+            fact_slots: components["schemas"]["FactSlotOut"][];
+            /** Facts */
+            facts: components["schemas"]["BusinessFact"][];
             /** Faqs */
             faqs: components["schemas"]["Faq"][];
             /** Hours */
@@ -27707,6 +27733,19 @@ export interface components {
             question?: string | null;
             /** Text */
             text?: string | null;
+        };
+        /**
+         * FactSlotOut
+         * @description A fact this business's type asks for: shown on Business details beside its answer,
+         *     or empty until it is answered.
+         */
+        FactSlotOut: {
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /** FallbackPhoneIn */
         FallbackPhoneIn: {
@@ -35379,6 +35418,8 @@ export interface components {
             branches?: components["schemas"]["Branch"][] | null;
             /** Contacts */
             contacts?: components["schemas"]["BusinessContactIn"][] | null;
+            /** Facts */
+            facts?: components["schemas"]["BusinessFact"][] | null;
             /** Faqs */
             faqs?: components["schemas"]["Faq"][] | null;
             /** Hours */
@@ -40139,7 +40180,7 @@ export interface components {
         /**
          * StaffMember
          * @description `pronunciation` is how the agent should SAY the name (PROMPT-GUIDE §3): a
-         *     mispronounced doctor's name is the first thing a caller notices.
+         *     mispronounced name is the first thing a caller notices.
          */
         StaffMember: {
             /** Name */

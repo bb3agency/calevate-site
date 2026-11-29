@@ -1,4 +1,5 @@
-"""The English gloss sweep: one short English rendering beside each Telugu knowledge chunk.
+"""The English gloss sweep: one short English rendering beside each native-script knowledge
+chunk (Telugu, Devanagari, Tamil and the other scripts an agent speaks, `kb/gloss`).
 
 WHY THIS EXISTS, MEASURED RATHER THAN ASSUMED. `docs/evidence/telugu-embedding-quality.md`
 measured retrieval over this repo's own seeded verticals (n=24) and found the worst case is
@@ -232,9 +233,10 @@ async def _gloss_one(
     """One chunk → a stored gloss, or a stored "nothing owed". True when a model was paid.
 
     THE FREE BRANCH COMES FIRST and it is most of the traffic: `needs_gloss` is a character
-    count, so an English (or Devanagari, or purely numeric) chunk is closed out for nothing.
-    Only Telugu-script text reaches the provider — the asymmetry `kb/gloss.needs_gloss`
-    argues, and the reason this feature is nearly free for an English-speaking account.
+    count, so an English (or purely numeric) chunk is closed out for nothing. Only text in
+    a script an agent speaks other than Latin reaches the provider — the asymmetry
+    `kb/gloss.needs_gloss` argues, and the reason this feature is nearly free for an
+    English-speaking account.
     """
     if not needs_gloss(content):
         await session.execute(

@@ -8,9 +8,10 @@ reaches the agents or leaves the gaps open, and a neighbour's rows.
 
 from __future__ import annotations
 
+import json
 import uuid
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import pytest
 from apps.api.agents import test_conversations
@@ -23,6 +24,7 @@ from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
 from apps.workers.script_assist import JsonAnswer
+from calevate_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -34,7 +36,17 @@ class _Turn:
     text: str
 
 
-async def _tenant() -> tuple[uuid.UUID, uuid.UUID, str]:
+#: The retail type's own facts, answered: most tests here are about the questions every
+#: business is asked, and the type's facts have tests of their own below.
+_TYPE_FACTS_ANSWERED: Final = json.dumps(
+    [
+        {"slot": slot.key, "label": slot.label, "value": "Answered."}
+        for slot in verticals.of("retail").facts
+    ]
+)
+
+
+async def _tenant(*, type_facts_answered: bool = True) -> tuple[uuid.UUID, uuid.UUID, str]:
     created = await create_org_with_receptionist(
         name="Raghava Organics",
         slug=f"tq-{uuid.uuid4().hex[:8]}",
@@ -51,8 +63,9 @@ async def _tenant() -> tuple[uuid.UUID, uuid.UUID, str]:
         await session.execute(
             text(
                 "UPDATE business_profiles SET hours = '{}'::jsonb, branches = '[]'::jsonb, "
-                "services = '[]'::jsonb"
-            )
+                "services = '[]'::jsonb, facts = CAST(:facts AS jsonb)"
+            ),
+            {"facts": _TYPE_FACTS_ANSWERED if type_facts_answered else "[]"},
         )
     return tenant_id, uuid.UUID(str(created["agent_id"])), str(created["slug"])
 
@@ -414,7 +427,8 @@ async def test_the_worker_stores_a_grounded_draft_and_the_list_offers_it(
 
 
 async def test_no_draft_without_sources_and_no_model_call(monkeypatch: pytest.MonkeyPatch) -> None:
-    tenant_id, _agent_id, _ = await _tenant()
+    # Nothing on file at all: an answered type fact would itself be a source.
+    tenant_id, _agent_id, _ = await _tenant(type_facts_answered=False)
     await _list(tenant_id, queue_drafts=True)
     async with tenant_session(tenant_id) as session:
         fingerprint = (
@@ -544,3 +558,42 @@ async def test_hours_said_in_words_the_patterns_miss_are_not_asked_again() -> No
     after = {q.key: q for q in (await _list(tenant_id)).items}
     assert "timings" not in after
     assert after[callers.key].draft == "We welcome customers from nine to six."
+
+
+# --- the business type's own facts ------------------------------------------------------
+
+
+async def test_the_business_type_asks_for_its_own_facts_until_the_profile_holds_them() -> None:
+    """A shop is asked where it delivers and what it stocks; a fact that answers a caller
+    topic is asked under that topic's key, so it is one question with the callers' one."""
+    tenant_id, _agent_id, _ = await _tenant(type_facts_answered=False)
+    listed = {q.key: q for q in (await _list(tenant_id)).items}
+    delivery = listed["delivery"]
+    assert (delivery.why, delivery.topic) == ("setup", "Delivery areas")
+    assert delivery.question == "Do you deliver, and where?"
+    assert {"availability", "refund", "payment"} <= set(listed)
+
+    await _profile(
+        tenant_id,
+        facts=json.dumps([{"slot": "delivery_areas", "label": "Delivery areas", "value": "5 km"}]),
+    )
+    after = {q.key for q in (await _list(tenant_id)).items}
+    assert "delivery" not in after and "payment" in after
+
+
+async def test_a_type_fact_with_no_caller_topic_is_asked_under_its_own_key() -> None:
+    created = await create_org_with_receptionist(
+        name="Bright Minds Tuition",
+        slug=f"tq-{uuid.uuid4().hex[:8]}",
+        vertical_template="education",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id = uuid.UUID(str(created["id"]))
+    await accept_agreements(tenant_id)
+    listed = {q.key: q for q in (await _list(tenant_id)).items}
+    batches = listed[f"{questions.SLOT_KEY_PREFIX}batches"]
+    assert batches.question == "When do batches run?"
+    # Another type's facts are never asked of it.
+    assert "delivery" not in listed and "availability" not in listed

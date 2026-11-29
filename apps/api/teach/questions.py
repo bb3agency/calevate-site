@@ -9,7 +9,9 @@ Three kinds of question, merged by topic key so one subject is asked once:
    reading that writes "Add your prices first" above a practice run.
 3. **Setup leaves it open** (`setup`): opening hours and the address, which the after-hours
    branch and every "where are you?" depend on (`business_profile.BLOCKER_STEPS`), while
-   neither the profile nor a fact gives them.
+   neither the profile nor a fact gives them; and each fact the business type asks for
+   (`verticals.json` `facts`) that the profile does not hold yet, so a shop is asked where it
+   delivers and a coaching centre when its batches run, never the other way round.
 
 A question is answered through the teach path: the answer becomes a fact every agent searches
 (`facts.add_facts`, D-821's store), the topic's open gaps close as taught, and the facts
@@ -52,7 +54,13 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import facts as fact_store
 from apps.api.teach.models import MAX_DISMISS_REASON_CHARS, MAX_QUESTION_KEY_CHARS
 from apps.api.tenancy.business_copy import capabilities_for
-from apps.api.tenancy.business_profile import fact_lines, fact_words, load_profile
+from apps.api.tenancy.business_profile import (
+    Profile,
+    fact_slots,
+    fact_words,
+    load_profile,
+    profile_fact_lines,
+)
 
 #: The worker job that drafts one question's answer (`workers/teach_questions.py`).
 DRAFT_JOB: Final = "draft_teach_question"
@@ -225,6 +233,9 @@ async def _open_questions(
     has_premises = caps.has_premises.applies is not False
     if has_premises and not profile.branches and not await _covered(session, _ADDRESS_PATTERN()):
         extra.append(_asked("location", "Location & directions", "setup"))
+    extra.extend(
+        await _slot_questions(session, tenant_id=tenant_id, answered=profile, withheld=withheld)
+    )
     settled = await _settled_keys(session, [q.key for q in extra])
     for question in extra:
         if question.key not in found and question.key not in settled:
@@ -241,10 +252,38 @@ async def _open_questions(
     )
 
 
+#: The key of a business-type fact question that answers no caller topic: `fact.<slot>`.
+SLOT_KEY_PREFIX: Final = "fact."
+
+
+async def _slot_questions(
+    session: AsyncSession, *, tenant_id: UUID, answered: Profile, withheld: frozenset[str]
+) -> list[Question]:
+    """One setup question per fact the business type asks for that the profile does not
+    hold. A slot that answers a caller topic is asked under that topic's key, so a caller's
+    question and the slot are one question; a topic this business cannot have is skipped."""
+    held = {fact.slot for fact in answered.facts if fact.slot is not None}
+    out: list[Question] = []
+    for slot in await fact_slots(session, tenant_id=tenant_id):
+        if slot.key in held or (slot.topic is not None and slot.topic in withheld):
+            continue
+        out.append(
+            replace(
+                _asked_as(slot.topic or f"{SLOT_KEY_PREFIX}{slot.key}", slot.label, "setup"),
+                question=slot.question,
+            )
+        )
+    return out
+
+
 def _asked(key: str, topic: str, why: Why) -> Question:
+    return replace(_asked_as(key, topic, why), question=TOPIC_QUESTIONS[key])
+
+
+def _asked_as(key: str, topic: str, why: Why) -> Question:
     return Question(
         key=key,
-        question=TOPIC_QUESTIONS[key],
+        question=topic,
         topic=topic,
         why=why,
         callers=0,
@@ -565,7 +604,7 @@ async def draft_sources(
     match the question. The owner's own content (tenant-authored); no caller's words."""
     sources: list[Source] = [
         Source("profile", "Your business profile", line)
-        for line in fact_lines(await load_profile(session, tenant_id=tenant_id))
+        for line in await profile_fact_lines(session, tenant_id=tenant_id)
     ]
     sources.extend(
         Source("fact", "What you taught", fact.text)
@@ -605,6 +644,7 @@ __all__ = [
     "DRAFT_JOB",
     "MAX_DRAFTS_PER_READ",
     "MAX_QUESTIONS",
+    "SLOT_KEY_PREFIX",
     "TOPIC_QUESTIONS",
     "Question",
     "QuestionList",

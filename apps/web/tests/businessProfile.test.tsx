@@ -49,6 +49,8 @@ function profile(over: Partial<BusinessProfile> = {}): BusinessProfile {
     faqs: [],
     staff: [],
     booking_rules: null,
+    facts: [],
+    fact_slots: [],
     contacts: [{ id: "c1", label: "Reception", phone_e164: "+919000000123", note: null }],
     languages: ["te-IN"],
     setup: {
@@ -124,6 +126,42 @@ describe("the wire mapping", () => {
     const draft = draftFromProfile(profile());
     draft.faqs.push({ question: "", answer: "" });
     expect(toPatch(draft, "faqs").faqs).toEqual([]);
+  });
+
+  it("asks the business type's facts and keeps the owner's own beside them", () => {
+    const draft = draftFromProfile(
+      profile({
+        fact_slots: [
+          { key: "delivery_areas", label: "Delivery areas", hint: "Where you deliver." },
+          { key: "returns", label: "Returns and exchanges", hint: "Whether you take things back." },
+        ],
+        facts: [
+          { slot: "delivery_areas", label: "Delivery areas", value: "Within 5 km" },
+          { slot: null, label: "App link", value: "Search our name in the app store" },
+        ],
+      }),
+    );
+    expect(draft.facts.map((row) => [row.label, row.value, row.fixed])).toEqual([
+      ["Delivery areas", "Within 5 km", true],
+      ["Returns and exchanges", "", true],
+      ["App link", "Search our name in the app store", false],
+    ]);
+    // An unanswered slot is not sent; only the facts section is.
+    const patch = toPatch(draft, "facts");
+    expect(Object.keys(patch)).toEqual(["facts"]);
+    expect(patch.facts).toEqual([
+      { slot: "delivery_areas", label: "Delivery areas", value: "Within 5 km" },
+      { slot: null, label: "App link", value: "Search our name in the app store" },
+    ]);
+  });
+
+  it("keeps a fact whose slot the business type no longer asks for", () => {
+    const draft = draftFromProfile(
+      profile({ facts: [{ slot: "batches", label: "Batch timings", value: "6 to 8 pm" }] }),
+    );
+    expect(draft.facts).toEqual([
+      { slot: "batches", label: "Batch timings", value: "6 to 8 pm", fixed: false, hint: "" },
+    ]);
   });
 
   it("says the languages are where new agents start, not a change to existing ones (D-815)", () => {
@@ -255,6 +293,29 @@ describe("the business profile screen", () => {
     fireEvent.change(other, { target: { value: "Walk-ins before noon only" } });
     await screen.findByText("Your agents use this now.");
     expect((textboxesOf(5)[0] as HTMLInputElement).value).toBe("Walk-ins before noon only");
+  });
+
+  it("shows the business type's facts under their own names, and saves only them", async () => {
+    const { calls } = await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({
+        fact_slots: [{ key: "batches", label: "Batch timings", hint: "When batches or classes run." }],
+      }),
+      "PATCH /v1/business-profile": profile({
+        fact_slots: [{ key: "batches", label: "Batch timings", hint: "When batches or classes run." }],
+        facts: [{ slot: "batches", label: "Batch timings", value: "Evenings, 6 to 8" }],
+      }),
+    });
+    const box = await screen.findByLabelText("Batch timings");
+    fireEvent.change(box, { target: { value: "Evenings, 6 to 8" } });
+    const section = box.closest("form") as HTMLFormElement;
+    fireEvent.submit(section);
+    await waitFor(() => {
+      const patch = calls.find((call) => call.method === "PATCH");
+      expect(JSON.parse(patch?.body ?? "null")).toEqual({
+        facts: [{ slot: "batches", label: "Batch timings", value: "Evenings, 6 to 8" }],
+      });
+    });
   });
 
   it("asks the same facts one at a time, where the dashboard's next steps resume", async () => {

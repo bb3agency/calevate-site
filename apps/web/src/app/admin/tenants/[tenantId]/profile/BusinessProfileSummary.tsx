@@ -48,6 +48,9 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
         <Fact label="Opening hours">{`${data.hours.length} of 7 days answered`}</Fact>
         <Fact label="Addresses">{String(data.branches.length)}</Fact>
         <Fact label="Services">{String(data.services.length)}</Fact>
+        <Fact label="Other facts">
+          {`${data.facts.length} (${data.fact_slots.filter((slot) => data.facts.some((f) => f.slot === slot.key)).length} of ${data.fact_slots.length} asked for its type)`}
+        </Fact>
         <Fact label="People who take calls">{String(data.contacts.length)}</Fact>
         <Fact label="Legal name (verification)">{data.legal_name ?? "Not verified"}</Fact>
         {data.merge_notes.length > 0 && (

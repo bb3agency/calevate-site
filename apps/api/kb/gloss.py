@@ -38,6 +38,8 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from calevate_shared.languages import built_languages
+
 #: `kb_documents.gloss_state`. A CLOSED vocabulary, rendered verbatim into the CHECK
 #: constraint by migration `a7f4c31d95e8`.
 #:
@@ -52,67 +54,86 @@ GLOSS_NOT_NEEDED: Final = "not_needed"
 
 GLOSS_STATES: Final[tuple[str, ...]] = (GLOSS_PENDING, GLOSS_READY, GLOSS_NOT_NEEDED)
 
-#: Telugu, as Unicode defines it (block U+0C00 to U+0C7F). Named by its block rather than by a
-#: language guess: this is a question about CHARACTERS, which is decidable, and not about
-#: language, which is not. A romanised Telugu sentence is Latin script and this function
-#: says so — which is the whole point, because that is the form Saaras returns and the form
-#: a Telugu-script passage cannot match.
-_TELUGU = re.compile(r"[\u0c00-\u0c7f]")
+#: Each script's Unicode letters, by ISO 15924 code (`calevate_shared.languages.Script`).
+#: Named by block rather than by a language guess: this is a question about CHARACTERS,
+#: which is decidable, and not about language, which is not. A romanised Telugu or Hindi
+#: sentence is Latin script and is read as such — which is the whole point, because that is
+#: the form speech-to-text returns and the form a native-script passage cannot match.
+_BLOCKS: Final[dict[str, str]] = {
+    "Latn": "A-Za-zÀ-ɏ",
+    "Deva": "ऀ-ॿ꣠-ꣿ",
+    "Beng": "ঀ-৿",
+    "Guru": "਀-੿",
+    "Gujr": "઀-૿",
+    "Orya": "଀-୿",
+    "Taml": "஀-௿",
+    "Telu": "ఀ-౿",
+    "Knda": "ಀ-೿",
+    "Mlym": "ഀ-ൿ",
+    "Arab": "؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿",
+    "Olck": "᱐-᱿",
+    "Mtei": "ꯀ-꯿",
+}
+_SCRIPT_RE: Final[dict[str, re.Pattern[str]]] = {
+    code: re.compile(f"[{chars}]") for code, chars in _BLOCKS.items()
+}
 
-#: Latin letters. ASCII plus the Latin-1/Extended-A ranges, so an accented borrowing does
-#: not silently fall through to "other".
-_LATIN = re.compile(r"[A-Za-z\u00c0-\u024f]")
-
-#: The script names this module returns. `other` is a real answer, not a failure: a chunk of
-#: pure digits, Devanagari, or emoji is none of the two scripts this product's retrieval
-#: problem is about, and pretending otherwise would gloss text nobody asked about.
-SCRIPT_TELUGU: Final = "telugu"
-SCRIPT_LATIN: Final = "latin"
+#: The script names this module returns: an ISO 15924 code, or `other`. `other` is a real
+#: answer, not a failure: digits, emoji, or a string mixed past `_DOMINANCE` is none of the
+#: scripts this product's retrieval problem is about.
+SCRIPT_TELUGU: Final = "Telu"
+SCRIPT_LATIN: Final = "Latn"
 SCRIPT_OTHER: Final = "other"
+
+#: The scripts whose passages earn an English gloss: every non-Latin script an agent can
+#: speak (`built_languages`), so a Hindi or Tamil business's knowledge is found by a
+#: romanised question exactly as a Telugu one's is. Derived, so staging a language glosses
+#: its script with no change here.
+GLOSSED_SCRIPTS: Final[frozenset[str]] = frozenset(
+    row.script.iso15924 for row in built_languages() if row.script.iso15924 != SCRIPT_LATIN
+)
+if not set(_BLOCKS) >= GLOSSED_SCRIPTS:
+    raise ValueError(f"kb.gloss: no Unicode block for {sorted(GLOSSED_SCRIPTS - set(_BLOCKS))}")
 
 #: How much of one script it takes to call a mixed string that script.
 #:
-#: A Telugu passage naturally carries Latin fragments — "WhatsApp", "Star Health", "9 am" —
-#: and a majority rule on raw counts would flip a genuinely Telugu chunk to `latin` the
-#: moment it quoted a brand name. Two-thirds of the *letters that carry script at all*
-#: (digits, spaces and punctuation are excluded by both patterns) is comfortably above the
-#: borrowing rate of the seeded verticals' own text and comfortably below a genuine mix.
-#: A string that reaches neither share is `other` and is left alone.
+#: A native-script passage naturally carries Latin fragments — "WhatsApp", "Star Health",
+#: "9 am" — and a majority rule on raw counts would flip a genuinely Telugu chunk to Latin
+#: the moment it quoted a brand name. Two-thirds of the *letters that carry script at all*
+#: (digits, spaces and punctuation are in no block) is comfortably above the borrowing rate
+#: of the seeded verticals' own text and comfortably below a genuine mix. A string that
+#: reaches no share is `other` and is left alone.
 _DOMINANCE: Final = 2 / 3
 
 
 def dominant_script(value: str) -> str:
-    """`telugu`, `latin` or `other` — the script a reader would say this text is in.
+    """The ISO 15924 code of the script a reader would say this text is in, or `other`.
 
-    Counts characters rather than words on purpose: Telugu is agglutinative and written
-    without spaces between many morphemes, so a word count is a different measurement in
-    the two scripts and would not compare.
+    Counts characters rather than words on purpose: Telugu and Tamil are agglutinative and
+    written without spaces between many morphemes, so a word count is a different
+    measurement in each script and would not compare.
     """
-    telugu = len(_TELUGU.findall(value))
-    latin = len(_LATIN.findall(value))
-    total = telugu + latin
+    counts = {code: len(pattern.findall(value)) for code, pattern in _SCRIPT_RE.items()}
+    total = sum(counts.values())
     if total == 0:
         return SCRIPT_OTHER
-    if telugu / total >= _DOMINANCE:
-        return SCRIPT_TELUGU
-    if latin / total >= _DOMINANCE:
-        return SCRIPT_LATIN
-    return SCRIPT_OTHER
+    code, top = max(counts.items(), key=lambda item: item[1])
+    return code if top / total >= _DOMINANCE else SCRIPT_OTHER
 
 
 def needs_gloss(content: str) -> bool:
     """Does this chunk earn an English rendering?
 
-    ONLY TELUGU-SCRIPT TEXT DOES, and the asymmetry is the finding rather than a shortcut.
-    The measurement's binding constraint is a Latin-script question against a Telugu-script
-    passage; an English passage is ALREADY the thing a gloss would produce, so glossing it
-    would pay a model call to store a second copy of the same string and then — because
-    `gloss_applies` gates on a script DIFFERENCE that a copy does not create — never read
-    it. `other` is left alone for the same reason with less confidence: nobody has measured
-    retrieval on a script this product does not yet serve, and inventing a translation for
-    it would be spend against an unmeasured benefit.
+    ONLY A NATIVE-SCRIPT PASSAGE DOES, and the asymmetry is the finding rather than a
+    shortcut. The measurement's binding constraint is a Latin-script question against a
+    Telugu-script passage; an English passage is ALREADY the thing a gloss would produce,
+    so glossing it would pay a model call to store a second copy of the same string and
+    then — because `gloss_applies` gates on a script DIFFERENCE that a copy does not create —
+    never read it. The other scripts an agent speaks get the same treatment: the measured
+    gap is between a romanised question and a native-script passage, and speech-to-text
+    romanises Hindi or Tamil as it does Telugu. `other` is left alone.
     """
-    return dominant_script(content) == SCRIPT_TELUGU
+    return dominant_script(content) in GLOSSED_SCRIPTS
 
 
 def gloss_applies(*, question: str, passage: str) -> bool:
@@ -138,6 +159,7 @@ def gloss_applies(*, question: str, passage: str) -> bool:
 
 
 __all__ = [
+    "GLOSSED_SCRIPTS",
     "GLOSS_NOT_NEEDED",
     "GLOSS_PENDING",
     "GLOSS_READY",

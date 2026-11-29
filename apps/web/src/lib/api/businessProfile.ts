@@ -41,6 +41,11 @@ export type DayHours = Schemas["DayHours"];
 export type Weekday = DayHours["day"];
 export type BusinessContact = Schemas["BusinessContactOut"];
 export type ProfileWording = Schemas["ProfileWording"];
+export type BusinessFact = Schemas["BusinessFact"];
+export type FactSlot = Schemas["FactSlotOut"];
+/** A part of the profile saved on its own: a setup step, or the business's own facts, which
+ *  every business answers in its own way and so is not a step of the wizard. */
+export type SectionId = StepId | "facts";
 
 /** The week in the order the agent reads it out. `Weekday` is the generated union. */
 export const DAYS: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -57,8 +62,8 @@ export const DAY_LABELS: Record<Weekday, string> = {
 
 /* ------------------------------------------------------------------------ the steps */
 
-export interface StepCopy {
-  id: StepId;
+export interface SectionCopy {
+  id: SectionId;
   /** The step's question, as a heading. */
   title: string;
   /** One line under the title. */
@@ -66,6 +71,18 @@ export interface StepCopy {
   /** The checklist row's label. */
   short: string;
 }
+
+export interface StepCopy extends SectionCopy {
+  id: StepId;
+}
+
+/** The business's own facts: the ones its type asks for (`fact_slots`) and any it names. */
+export const FACTS_SECTION: SectionCopy = {
+  id: "facts",
+  title: "What else do callers ask about?",
+  hint: "What callers ask that the parts above do not cover.",
+  short: "More about your business",
+};
 
 /** One topic per step, in the order the wizard asks them. Business facts only: what each
  *  agent says, its voice and its language live on the agent's own screens.
@@ -158,6 +175,19 @@ export interface StaffDraft {
   role: string;
 }
 
+export interface FactDraft {
+  /** The business type's fact this row answers (`FactSlot.key`), or `null` for one the
+   *  owner named. */
+  slot: string | null;
+  label: string;
+  value: string;
+  /** True for a slot of the business type: its name is fixed and the row stays when empty.
+   *  Never sent, like `hint`. */
+  fixed: boolean;
+  /** The slot's hint, shown under it. */
+  hint: string;
+}
+
 export interface ContactDraft {
   /** The stored contact this row edits, or `null` for a new person. Kept so every agent's
    *  handover list keeps pointing at the same person after a rename. */
@@ -176,6 +206,8 @@ export interface ProfileDraft {
   faqs: FaqDraft[];
   staff: StaffDraft[];
   booking_rules: string;
+  /** Every slot of the business type, answered or not, then the owner's own facts. */
+  facts: FactDraft[];
   escalation_contacts: ContactDraft[];
   languages: NonNullable<ProfilePatch["languages"]>;
 }
@@ -185,6 +217,27 @@ export const blankService = (): ServiceDraft => ({ name: "", price_inr: "", note
 export const blankFaq = (): FaqDraft => ({ question: "", answer: "" });
 export const blankStaff = (): StaffDraft => ({ name: "", pronunciation: "", role: "" });
 export const blankContact = (): ContactDraft => ({ id: null, name: "", phone_e164: "", hours: "" });
+export const blankFact = (): FactDraft => ({ slot: null, label: "", value: "", fixed: false, hint: "" });
+
+/** The facts as the form edits them: one row per slot of the business type, in its order,
+ *  holding the stored answer or nothing; then every other stored fact, an answer to a slot
+ *  the type no longer has included, so nothing on file is hidden. */
+export function factRows(facts: readonly BusinessFact[], slots: readonly FactSlot[]): FactDraft[] {
+  const bySlot = new Map(facts.filter((f) => f.slot).map((f) => [f.slot as string, f]));
+  const own = new Set(slots.map((slot) => slot.key));
+  return [
+    ...slots.map((slot) => ({
+      slot: slot.key,
+      label: slot.label,
+      value: bySlot.get(slot.key)?.value ?? "",
+      fixed: true,
+      hint: slot.hint,
+    })),
+    ...facts
+      .filter((f) => !f.slot || !own.has(f.slot))
+      .map((f) => ({ slot: f.slot ?? null, label: f.label, value: f.value, fixed: false, hint: "" })),
+  ];
+}
 
 const text = (value: string | null | undefined): string => value ?? "";
 
@@ -209,6 +262,7 @@ export function draftFromProfile(profile: BusinessProfile): ProfileDraft {
       role: text(row.role),
     })),
     booking_rules: text(profile.booking_rules),
+    facts: factRows(profile.facts, profile.fact_slots),
     escalation_contacts: profile.contacts.map((row) => ({
       id: row.id,
       name: row.label,
@@ -240,8 +294,8 @@ export function pruneDraft(draft: ProfileDraft): ProfileDraft {
   };
 }
 
-/** The PATCH body for ONE step: only that topic is sent, so it replaces only that topic. */
-export function toPatch(draft: ProfileDraft, step: StepId): ProfilePatch {
+/** The PATCH body for ONE section: only that topic is sent, so it replaces only that topic. */
+export function toPatch(draft: ProfileDraft, step: SectionId): ProfilePatch {
   const pruned = pruneDraft(draft);
   switch (step) {
     case "hours":
@@ -277,6 +331,13 @@ export function toPatch(draft: ProfileDraft, step: StepId): ProfilePatch {
       };
     case "booking":
       return { booking_rules: trimmed(draft.booking_rules) };
+    case "facts":
+      // A slot left empty is not answered, and a fact with no words says nothing.
+      return {
+        facts: draft.facts
+          .filter((row) => row.label.trim() !== "" && row.value.trim() !== "")
+          .map((row) => ({ slot: row.slot, label: row.label.trim(), value: row.value.trim() })),
+      };
     case "contacts":
       return {
         contacts: pruned.escalation_contacts.map((row) => ({
@@ -301,9 +362,10 @@ const STEP_FIELDS = {
   faqs: ["faqs"],
   staff: ["staff"],
   booking: ["booking_rules"],
+  facts: ["facts"],
   contacts: ["escalation_contacts"],
   languages: ["languages"],
-} as const satisfies Record<StepId, readonly (keyof ProfileDraft)[]>;
+} as const satisfies Record<SectionId, readonly (keyof ProfileDraft)[]>;
 
 /**
  * The draft brought up to a newer profile: a step whose part still reads as it did when
@@ -318,7 +380,7 @@ export function rebaseDraft(
   latest: ProfileDraft,
 ): ProfileDraft {
   const next: ProfileDraft = { ...draft };
-  for (const step of Object.keys(STEP_FIELDS) as StepId[]) {
+  for (const step of Object.keys(STEP_FIELDS) as SectionId[]) {
     if (JSON.stringify(toPatch(draft, step)) !== JSON.stringify(toPatch(base, step))) continue;
     for (const field of STEP_FIELDS[step]) {
       Object.assign(next, { [field]: latest[field] });
@@ -333,7 +395,7 @@ export function rebaseDraft(
  * typing that was sent never equals the stored answer again; kept as typed, the step read
  * as unsaved after it saved, and the leave-without-saving guard never let go.
  */
-export function takeSavedStep(draft: ProfileDraft, saved: ProfileDraft, step: StepId): ProfileDraft {
+export function takeSavedStep(draft: ProfileDraft, saved: ProfileDraft, step: SectionId): ProfileDraft {
   const next: ProfileDraft = { ...draft };
   for (const field of STEP_FIELDS[step]) Object.assign(next, { [field]: saved[field] });
   return next;

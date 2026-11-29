@@ -2739,7 +2739,15 @@ BUSINESS_HOURS_SET: Final = ActionTool(
 #: The profile sections `business_profile_set` may replace. Contacts are NOT among them:
 #: each carries a phone number, and the model is never told one — they are edited on the
 #: Business profile screen.
-_PROFILE_SECTIONS: Final = ("branches", "services", "faqs", "staff", "booking_rules", "languages")
+_PROFILE_SECTIONS: Final = (
+    "branches",
+    "services",
+    "faqs",
+    "staff",
+    "booking_rules",
+    "facts",
+    "languages",
+)
 
 
 async def _plan_business_profile(
@@ -2756,8 +2764,8 @@ async def _plan_business_profile(
     unknown = set(args) - set(_PROFILE_SECTIONS)
     if unknown:
         raise WriteRefusedError(
-            "only branches, services, faqs, staff, booking_rules and languages can be set "
-            "here; contacts are edited on the Business profile screen"
+            "only branches, services, faqs, staff, booking_rules, facts and languages can be "
+            "set here; contacts are edited on the Business profile screen"
         )
     sent = {key: value for key, value in args.items() if value is not None}
     if not sent:
@@ -2846,12 +2854,10 @@ BUSINESS_PROFILE_SET: Final = ActionTool(
     where="on the Business profile screen",
     schema=action_schema(
         "business_profile_set",
-        "Propose replacing sections of the business profile every agent answers from: "
-        "branches and addresses, what the business offers (with prices only where it has "
-        "them), FAQs, staff, how callers go ahead (booking_rules), "
-        "languages. Send the WHOLE section, including what should stay — read it from the "
-        "Business profile screen state first. Hours have their own tool; contacts are "
-        "edited on the screen." + PROPOSES_ONLY,
+        "Propose replacing sections of the business profile every agent answers from. Send "
+        "the WHOLE section, including what should stay; read it from the Business profile "
+        "screen state first. Hours have their own tool; contacts are edited on the screen."
+        + PROPOSES_ONLY,
         {
             "branches": _nullable_list(
                 _strict_object({"label": {"type": "string"}, "address": {"type": "string"}}),
@@ -2884,8 +2890,18 @@ BUSINESS_PROFILE_SET: Final = ActionTool(
             ),
             "booking_rules": {
                 **_NULLABLE_TEXT,
-                "description": "How bookings work, in the owner's words, or null to leave it.",
+                "description": "How callers go ahead, in the owner's words, or null.",
             },
+            "facts": _nullable_list(
+                _strict_object(
+                    {
+                        "slot": _NULLABLE_TEXT,
+                        "label": {"type": "string"},
+                        "value": {"type": "string"},
+                    }
+                ),
+                "Other facts, e.g. delivery areas or an app link; slot is the form's key.",
+            ),
             "languages": {
                 "anyOf": [
                     {

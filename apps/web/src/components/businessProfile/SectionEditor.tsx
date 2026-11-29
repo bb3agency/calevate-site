@@ -6,14 +6,16 @@ import type { LanguageChoice } from "@/lib/api/agentLanguages";
 import {
   blankBranch,
   blankContact,
+  blankFact,
   blankFaq,
   blankService,
   blankStaff,
   profileFieldId,
   showsPrice,
   type ProfileDraft,
+  type FactDraft,
   type ProfileWording,
-  type StepId,
+  type SectionId,
 } from "@/lib/api/businessProfile";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
 
@@ -43,7 +45,7 @@ export function SectionEditor({
   wording,
   languages,
 }: {
-  step: StepId;
+  step: SectionId;
   draft: ProfileDraft;
   onChange: (next: ProfileDraft) => void;
   disabled: boolean;
@@ -222,6 +224,8 @@ export function SectionEditor({
           )}
         </Field>
       );
+    case "facts":
+      return <FactsEditor draft={draft} onChange={onChange} disabled={disabled} error={errorAt("facts")} />;
     case "contacts":
       return (
         <RowList
@@ -283,6 +287,92 @@ export function SectionEditor({
   }
 }
 
+/**
+ * The business's own facts: first what its business type asks for (a shop's delivery areas,
+ * a coaching centre's batch timings), each under its fixed name and left empty until it is
+ * known; then any the owner names, as many as they need.
+ */
+function FactsEditor({
+  draft,
+  onChange,
+  disabled,
+  error,
+}: {
+  draft: ProfileDraft;
+  onChange: (next: ProfileDraft) => void;
+  disabled: boolean;
+  error: string | undefined;
+}) {
+  const fixed = draft.facts.filter((row) => row.fixed);
+  const own = draft.facts.filter((row) => !row.fixed);
+  const setFixed = (index: number, value: string) =>
+    onChange({
+      ...draft,
+      facts: [...fixed.map((row, i) => (i === index ? { ...row, value } : row)), ...own],
+    });
+  const setOwn = (rows: FactDraft[]) => onChange({ ...draft, facts: [...fixed, ...rows] });
+  return (
+    <div className="space-y-4">
+      {fixed.map((row, i) => (
+        <Field key={row.slot ?? i} id={profileFieldId(`facts.slot.${row.slot}`)} label={row.label} hint={row.hint}>
+          {(props) => (
+            <textarea
+              {...props}
+              rows={2}
+              maxLength={1000}
+              value={row.value}
+              disabled={disabled}
+              onChange={(e) => setFixed(i, e.target.value)}
+              className={FIELD}
+            />
+          )}
+        </Field>
+      ))}
+      <RowList
+        noun="fact"
+        rows={own}
+        blank={blankFact}
+        addLabel="Add your own"
+        empty={fixed.length > 0 ? "Anything else callers ask? Add it here." : "Nothing yet. You can skip this."}
+        columns={1}
+        disabled={disabled}
+        onChange={setOwn}
+      >
+        {(row, i, patch) => (
+          <>
+            <Field id={profileFieldId(`facts.own.${i}.label`)} label="Name" hint="Like Delivery areas or App link.">
+              {(props) => (
+                <input
+                  {...props}
+                  value={row.label}
+                  maxLength={60}
+                  disabled={disabled}
+                  onChange={(e) => patch({ label: e.target.value })}
+                  className={FIELD}
+                />
+              )}
+            </Field>
+            <Field id={profileFieldId(`facts.own.${i}.value`)} label="What your agents say">
+              {(props) => (
+                <textarea
+                  {...props}
+                  rows={2}
+                  maxLength={1000}
+                  value={row.value}
+                  disabled={disabled}
+                  onChange={(e) => patch({ value: e.target.value })}
+                  className={FIELD}
+                />
+              )}
+            </Field>
+          </>
+        )}
+      </RowList>
+      {error && <FieldMessage id="profile-facts-error">{error}</FieldMessage>}
+    </div>
+  );
+}
+
 /** The languages the profile offers: the server's list for this account, plus any the
  *  profile already holds that it no longer offers (a staged language switched off), so the
  *  owner can see and untick it rather than have it kept out of sight. */
@@ -304,10 +394,20 @@ export function inSentence(label: string): string {
     : first.toLowerCase() + label.slice(1);
 }
 
-/** Whether the draft for one step can be sent, or the sentence that says why not. */
-export function stepProblem(draft: ProfileDraft, step: StepId): string | null {
+/** Whether the draft for one section can be sent, or the sentence that says why not. */
+export function stepProblem(draft: ProfileDraft, step: SectionId): string | null {
   if (step === "hours" && Object.keys(hoursProblems(draft)).length > 0) {
     return "Some days have only one time. Give both, or tick Closed.";
+  }
+  if (step === "facts") {
+    const own = draft.facts.filter((row) => !row.fixed);
+    if (own.some((row) => row.value.trim() !== "" && row.label.trim() === "")) {
+      return "Give each fact a name.";
+    }
+    const names = draft.facts
+      .filter((row) => row.value.trim() !== "")
+      .map((row) => row.label.trim().toLocaleLowerCase());
+    if (new Set(names).size !== names.length) return "Two facts have the same name. Give each its own.";
   }
   return null;
 }

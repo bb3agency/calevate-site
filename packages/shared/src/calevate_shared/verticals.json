@@ -1,5 +1,5 @@
 {
-  "about": "PLATFORM-OWNED. The business types (verticals) every picker offers, in picker order (it does not start with a clinic: no type is anybody's default). Read by calevate_shared/verticals.py, which every server reader and the business-types endpoint go through. Adding a type is an edit here and nowhere else: key (lower_snake_case, never reused or renamed, because accounts store it), label (what a picker shows), hint (what choosing the type does), health (true only for a business that gives health or medical care: cross-call memory is refused for it, compliance/caller_memory), fields (the lead details its agents start with, in the ExtractionField shape; an empty list means the business's own fields are drafted by AI from its details, as custom's are), starter (the words a ready-made agent uses until the business's own are written, agents/starters.Trade: capture must stay within fields plus the core every lead carries), and optionally examples (the placeholders the admin console shows while it creates an account of this type; a type without them shows custom's neutral ones). custom must stay: it is the type any business that fits none runs as. A field's note is for the reader of this file and is sent nowhere.",
+  "about": "PLATFORM-OWNED. The business types (verticals) every picker offers, in picker order (it does not start with a clinic: no type is anybody's default). Read by calevate_shared/verticals.py, which every server reader and the business-types endpoint go through. Adding a type is an edit here and nowhere else: key (lower_snake_case, never reused or renamed, because accounts store it), label (what a picker shows), hint (what choosing the type does), health (true only for a business that gives health or medical care: cross-call memory is refused for it, compliance/caller_memory), fields (the lead details its agents start with, in the ExtractionField shape; an empty list means the business's own fields are drafted by AI from its details, as custom's are), starter (the words a ready-made agent uses until the business's own are written, agents/starters.Trade: capture must stay within fields plus the core every lead carries), facts (what its owner is asked for beyond the profile's common sections: key, label and hint as the Business details form shows them, question as the Questions to answer list asks it, and optionally topic, the caller-question topic it answers, so one subject is asked once; the owner adds facts of their own beside these), and optionally examples (the placeholders the admin console shows while it creates an account of this type; a type without them shows custom's neutral ones). custom must stay: it is the type any business that fits none runs as. A field's note is for the reader of this file and is sent nowhere.",
   "types": [
     {
       "key": "retail",
@@ -56,6 +56,36 @@
         "capture": "what they want to buy, how much, whether they will pick it up or want it delivered, and the area to deliver to",
         "caution": "Never confirm stock, a price or a delivery time you have not been told; take the order details for the shop to confirm."
       },
+      "facts": [
+        {
+          "key": "delivery_areas",
+          "label": "Delivery areas",
+          "hint": "Where you deliver, and any delivery charge.",
+          "question": "Do you deliver, and where?",
+          "topic": "delivery"
+        },
+        {
+          "key": "stock",
+          "label": "What you usually stock",
+          "hint": "What you usually have, and how a caller can check.",
+          "question": "What do you usually have in stock?",
+          "topic": "availability"
+        },
+        {
+          "key": "returns",
+          "label": "Returns and exchanges",
+          "hint": "Whether you take things back, and within how long.",
+          "question": "Do you take returns or exchanges?",
+          "topic": "refund"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Green Basket Organics",
         "org_slug": "green-basket-organics",
@@ -125,6 +155,33 @@
         "capture": "the service they want, whether they will come in or want someone to come to them, the area for a home visit, anyone they ask for by name, and the day and time they prefer",
         "caution": "Never promise a slot or a person's availability without checking; take the details for the team to confirm."
       },
+      "facts": [
+        {
+          "key": "service_areas",
+          "label": "Areas you cover",
+          "hint": "Where you go to customers, if you do.",
+          "question": "Which areas do you cover?"
+        },
+        {
+          "key": "visit_charge",
+          "label": "Visit charge",
+          "hint": "What you charge to come to the customer, if anything.",
+          "question": "Do you charge for coming to the customer?"
+        },
+        {
+          "key": "cancellations",
+          "label": "Cancelling or moving",
+          "hint": "Whether a caller can cancel or move a booking, and how.",
+          "question": "Can callers cancel or move a booking?"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Glow Studio",
         "org_slug": "glow-studio",
@@ -195,6 +252,34 @@
         "capture": "the vehicle and its model, what work it needs, the registration if they have it, whether they want it picked up, and the day that suits them",
         "caution": "Never quote a repair cost or a delivery date before the vehicle is inspected; offer an inspection instead."
       },
+      "facts": [
+        {
+          "key": "makes",
+          "label": "Makes you handle",
+          "hint": "Which makes, models or kinds of vehicle you work on.",
+          "question": "Which makes and models do you handle?"
+        },
+        {
+          "key": "pickup_drop",
+          "label": "Pickup and drop",
+          "hint": "Whether you collect and return vehicles, and where.",
+          "question": "Do you pick up and drop vehicles?"
+        },
+        {
+          "key": "warranty",
+          "label": "Warranty on work",
+          "hint": "What your work or parts are covered for.",
+          "question": "Is there a warranty on your work?",
+          "topic": "warranty"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Sai Ram Motors",
         "org_slug": "sai-ram-motors",
@@ -265,6 +350,33 @@
         "capture": "the reason for the visit, how soon they need to be seen, the day and time they prefer, any doctor they ask for, and whether they will use insurance",
         "caution": "Never give medical advice or a diagnosis. If it sounds like an emergency, ask them to go to the nearest hospital or call emergency services straight away."
       },
+      "facts": [
+        {
+          "key": "insurance_accepted",
+          "label": "Insurance accepted",
+          "hint": "Which insurance or health schemes you accept.",
+          "question": "Which insurance do you accept?"
+        },
+        {
+          "key": "emergencies",
+          "label": "Emergencies",
+          "hint": "What a caller with an emergency should do.",
+          "question": "What should a caller do in an emergency?"
+        },
+        {
+          "key": "reports",
+          "label": "Reports and results",
+          "hint": "How and when callers get their reports.",
+          "question": "How do callers get their reports?"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Sunrise Clinic",
         "org_slug": "sunrise-clinic",
@@ -339,6 +451,34 @@
         "capture": "the area they want, the size of home (how many BHK), their budget, and when they plan to buy",
         "caution": "Never quote a final price or promise that a unit is still available; offer a site visit instead."
       },
+      "facts": [
+        {
+          "key": "projects",
+          "label": "Projects and places",
+          "hint": "Each project, where it is, and what is still available.",
+          "question": "Which projects do you have, and where?",
+          "topic": "availability"
+        },
+        {
+          "key": "approvals",
+          "label": "Approvals",
+          "hint": "The registrations and approvals your projects hold.",
+          "question": "Which approvals do the projects have?",
+          "topic": "documents"
+        },
+        {
+          "key": "site_visits",
+          "label": "Site visits",
+          "hint": "How a caller can visit a site, and when.",
+          "question": "How can callers visit a site?"
+        },
+        {
+          "key": "home_loans",
+          "label": "Home loans",
+          "hint": "Whether you help with a loan, and with which lenders.",
+          "question": "Do you help with home loans?"
+        }
+      ],
       "examples": {
         "org_name": "Skyline Properties",
         "org_slug": "skyline-properties",
@@ -402,6 +542,34 @@
         "capture": "the kind of policy they want, the cover amount they have in mind, when their renewal is due, and who insures them today",
         "caution": "Never confirm a premium, a cover amount or a claim outcome on the phone; take the details for an advisor."
       },
+      "facts": [
+        {
+          "key": "insurers",
+          "label": "Insurers you work with",
+          "hint": "The companies whose policies you offer.",
+          "question": "Which insurers do you work with?"
+        },
+        {
+          "key": "claims",
+          "label": "Help with claims",
+          "hint": "How you help a customer make a claim.",
+          "question": "How do you help with claims?"
+        },
+        {
+          "key": "documents",
+          "label": "Documents needed",
+          "hint": "What a customer must have ready.",
+          "question": "What documents do customers need?",
+          "topic": "documents"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Sujatha Insurance Services",
         "org_slug": "sujatha-insurance",
@@ -458,6 +626,33 @@
         "capture": "the course they are interested in, the student's class or year, any concern about fees, and whether they would like a demo class",
         "caution": "Never promise a seat, a scholarship or a result; offer a counselling session instead."
       },
+      "facts": [
+        {
+          "key": "batches",
+          "label": "Batch timings",
+          "hint": "When batches or classes run.",
+          "question": "When do batches run?"
+        },
+        {
+          "key": "class_mode",
+          "label": "Online or in person",
+          "hint": "Whether classes are online, in person or both.",
+          "question": "Are classes online, in person or both?"
+        },
+        {
+          "key": "admission",
+          "label": "How to join",
+          "hint": "What someone does to join, and by when.",
+          "question": "How does someone join?"
+        },
+        {
+          "key": "fee_payment",
+          "label": "Paying fees",
+          "hint": "How fees are paid, and whether in parts.",
+          "question": "How can fees be paid?",
+          "topic": "payment"
+        }
+      ],
       "examples": {
         "org_name": "Vidya Coaching Centre",
         "org_slug": "vidya-coaching",
@@ -831,7 +1026,28 @@
         "booking": "a booking",
         "capture": "what they need and the day or time that suits them",
         "caution": "Never promise a price, a delivery date or availability without checking; say the team will confirm."
-      }
+      },
+      "facts": [
+        {
+          "key": "website_or_app",
+          "label": "Website or app",
+          "hint": "Where callers can see more, or the app they can use.",
+          "question": "Is there a website or app callers can use?"
+        },
+        {
+          "key": "service_area",
+          "label": "Where you serve",
+          "hint": "The places you serve or deliver to.",
+          "question": "Which places do you serve?"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ]
     }
   ]
 }

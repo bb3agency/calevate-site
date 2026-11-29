@@ -59,7 +59,8 @@ SORT_MAX_TOKENS: Final = 2000
 SYSTEM_PROMPT: Final = (
     f"You split what the owner of {BUSINESS_FRAME} tells their AI phone agent into "
     "FACTS: things true about the business that a caller might ask about, such as "
-    "products, stock, prices, hours, address, delivery areas, offers and policies. Split "
+    "what it offers and what that costs, hours, where it is, how to order, book or join, "
+    "discounts and policies. Split "
     "the owner's words into short facts that each make sense alone. Keep the owner's "
     "language and the English words they use. Never add anything the owner did not say, "
     "never change a number, price, name or time, and drop greetings and filler. Write each "

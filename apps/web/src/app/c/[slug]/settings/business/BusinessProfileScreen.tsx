@@ -13,6 +13,7 @@ import { SegmentedControl, type SegmentedOption } from "@/components/interior/se
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
+  FACTS_SECTION,
   STEPS_MODE,
   draftFromProfile,
   setupHref,
@@ -205,7 +206,7 @@ function Profile({
         </SettingRows>
       </Section>
 
-      {stepsFor(profile.wording).map((step) => (
+      {[...stepsFor(profile.wording), FACTS_SECTION].map((step) => (
         <ProfileSection
           key={step.id}
           step={step}

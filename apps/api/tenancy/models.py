@@ -579,6 +579,7 @@ class BusinessProfile(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             "jsonb_typeof(setup_steps) = 'object'", name="ck_business_profiles_setup_steps"
         ),
+        CheckConstraint("jsonb_typeof(facts) = 'array'", name="ck_business_profiles_facts"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -602,6 +603,11 @@ class BusinessProfile(PKMixin, TimestampMixin, Base):
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
     booking_rules: Mapped[str | None] = mapped_column(Text)
+    #: The business's other facts, `[{slot, label, value}]` (`business_profile.BusinessFact`):
+    #: the ones its business type asks for (`verticals.json` `facts`) and any the owner names.
+    facts: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     #: Every language the business serves, primaries included: the reply languages an agent
     #: CREATED from now on starts with (D-815). An existing agent keeps its own list.
     languages: Mapped[list[str]] = mapped_column(

@@ -44,12 +44,14 @@ from apps.api.tenancy.business_profile import (
     DAYS,
     MAX_BRANCHES,
     MAX_CONTACTS,
+    MAX_FACTS,
     MAX_FAQS,
     MAX_LANGUAGES,
     MAX_SERVICES,
     MAX_STAFF,
     Branch,
     BusinessContactIn,
+    BusinessFact,
     DayHours,
     Faq,
     Profile,
@@ -58,16 +60,19 @@ from apps.api.tenancy.business_profile import (
     StepId,
     load_profile,
 )
+from apps.api.tenancy.models import PROFILE_STEPS
 from apps.api.tenancy.onboarding import complete_onboarding_if_finished
 
 log = get_logger(__name__)
 
 #: Sections whose answers are compiled into [T0 FACTS].
-FACT_STEPS: Final = frozenset({"hours", "branches", "services", "faqs", "staff", "booking"})
+FACT_STEPS: Final = frozenset(
+    {"hours", "branches", "services", "faqs", "staff", "booking", "facts"}
+)
 #: Sections that are also agent configuration, so a live agent is re-published for them.
 CONFIG_STEPS: Final = frozenset({"hours", "contacts"})
 #: Sections the company training is written from (`lead_fields_draft.business_context`).
-TRAINING_STEPS: Final = frozenset({"branches", "services", "faqs", "staff", "booking"})
+TRAINING_STEPS: Final = frozenset({"branches", "services", "faqs", "staff", "booking", "facts"})
 
 
 def _whole_week(rows: list[DayHours]) -> list[DayHours]:
@@ -78,6 +83,27 @@ def _whole_week(rows: list[DayHours]) -> list[DayHours]:
         seen.add(row.day)
         if not row.closed and not (row.opens and row.closes):
             raise ValueError(f"Give {row.day} an opening and a closing time, or mark it closed.")
+    return rows
+
+
+def _distinct_facts(rows: list[BusinessFact]) -> list[BusinessFact]:
+    """Each slot answered once and each name used once: two "Delivery areas" lines would
+    give an agent two answers to one question."""
+    slots: set[str] = set()
+    labels: set[str] = set()
+    for row in rows:
+        label = " ".join(row.label.split()).casefold()
+        if not label:
+            raise ValueError("Give each fact a name.")
+        if not row.value.strip():
+            raise ValueError(f"Write what callers are told about {row.label.strip()}.")
+        if row.slot is not None and row.slot in slots:
+            raise ValueError(f"{row.label} appears twice.")
+        if label in labels:
+            raise ValueError(f"{row.label} appears twice. Give each fact its own name.")
+        if row.slot is not None:
+            slots.add(row.slot)
+        labels.add(label)
     return rows
 
 
@@ -95,11 +121,15 @@ class ProfilePatch(BaseModel):
     faqs: list[Faq] | None = Field(default=None, max_length=MAX_FAQS)
     staff: list[StaffMember] | None = Field(default=None, max_length=MAX_STAFF)
     booking_rules: str | None = Field(default=None, max_length=2000)
+    facts: Annotated[list[BusinessFact], AfterValidator(_distinct_facts)] | None = Field(
+        default=None, max_length=MAX_FACTS
+    )
     contacts: list[BusinessContactIn] | None = Field(default=None, max_length=MAX_CONTACTS)
     languages: list[OfferedLanguage] | None = Field(default=None, max_length=MAX_LANGUAGES)
 
     def sections(self) -> set[str]:
-        """The setup steps this patch answers."""
+        """The sections this patch answers: setup steps, and `facts`, which is not a step
+        of the wizard (every business answers the steps; its facts are its own)."""
         sent = self.model_fields_set
         names = {
             "hours": "hours",
@@ -108,6 +138,7 @@ class ProfilePatch(BaseModel):
             "faqs": "faqs",
             "staff": "staff",
             "booking_rules": "booking",
+            "facts": "facts",
             "contacts": "contacts",
             "languages": "languages",
         }
@@ -137,6 +168,15 @@ def hours_map(rows: list[DayHours]) -> dict[str, dict[str, str] | None]:
     return out
 
 
+def _tidied_facts(rows: list[BusinessFact]) -> list[BusinessFact]:
+    """Each fact as one trimmed line of name and a trimmed value, so a re-save of the same
+    words compares equal and mints nothing."""
+    return [
+        row.model_copy(update={"label": " ".join(row.label.split()), "value": row.value.strip()})
+        for row in rows
+    ]
+
+
 def _dump(items: list[Any]) -> str:
     return json.dumps([item.model_dump(mode="json") for item in items])
 
@@ -149,6 +189,7 @@ _SET_SQL: Final[dict[str, str]] = {
     "faqs": "UPDATE business_profiles SET faqs = CAST(:v AS jsonb) WHERE tenant_id = :tid",
     "staff": "UPDATE business_profiles SET staff = CAST(:v AS jsonb) WHERE tenant_id = :tid",
     "booking_rules": "UPDATE business_profiles SET booking_rules = :v WHERE tenant_id = :tid",
+    "facts": "UPDATE business_profiles SET facts = CAST(:v AS jsonb) WHERE tenant_id = :tid",
     "languages": "UPDATE business_profiles SET languages = :v WHERE tenant_id = :tid",
 }
 
@@ -251,6 +292,7 @@ def _fingerprint(profile: Profile) -> dict[str, Any]:
         "faqs": [f.model_dump() for f in profile.faqs],
         "staff": [s.model_dump() for s in profile.staff],
         "booking": profile.booking_rules,
+        "facts": [f.model_dump() for f in profile.facts],
         "contacts": [(c.id, c.label, c.phone_e164, c.note) for c in profile.contacts],
         "languages": profile.languages,
     }
@@ -282,6 +324,8 @@ async def save_profile(
     if "booking_rules" in sent:
         rules = (patch.booking_rules or "").strip() or None
         await _set(session, tenant_id, "booking_rules", rules)
+    if "facts" in sent:
+        await _set(session, tenant_id, "facts", _dump(_tidied_facts(patch.facts or [])))
     if "languages" in sent:
         languages: list[str] = []
         for tag in patch.languages or []:
@@ -297,7 +341,11 @@ async def save_profile(
             "setup_started_at = coalesce(setup_started_at, now()), "
             "updated_by = :uid, updated_at = now() WHERE tenant_id = :tid"
         ),
-        {"steps": json.dumps(dict.fromkeys(steps, "done")), "uid": user_id, "tid": tenant_id},
+        {
+            "steps": json.dumps(dict.fromkeys(steps & set(PROFILE_STEPS), "done")),
+            "uid": user_id,
+            "tid": tenant_id,
+        },
     )
     after = _fingerprint(await load_profile(session, tenant_id=tenant_id))
     # Only what actually changed reaches the agents: re-saving a step unchanged mints no

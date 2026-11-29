@@ -25,6 +25,9 @@ from apps.api.kb.gloss import (
     GLOSS_PENDING,
     GLOSS_READY,
     GLOSS_STATES,
+    GLOSSED_SCRIPTS,
+    SCRIPT_LATIN,
+    SCRIPT_TELUGU,
     dominant_script,
     gloss_applies,
     needs_gloss,
@@ -43,6 +46,16 @@ TELUGU_BODY = (
     "రిపోర్టులు అదే రోజు సాయంత్రం వాట్సాప్‌లో పంపుతారు, WhatsApp నంబర్ ఒకటే."
 )
 ENGLISH_BODY = "The consultation fee for a first visit is 500 rupees, payable at reception."
+#: A Hindi and a Tamil passage, written as escapes: the letters live in json data files only.
+DEVANAGARI_BODY = (
+    "\u0926\u0941\u0915\u093e\u0928 \u0938\u0941\u092c\u0939 9 "
+    "\u092c\u091c\u0947 \u0916\u0941\u0932\u0924\u0940 \u0939\u0948\u0964"
+)
+TAMIL_BODY = (
+    "\u0b95\u0b9f\u0bc8 \u0b95\u0bbe\u0bb2\u0bc8 "
+    "9 \u0bae\u0ba3\u0bbf\u0b95\u0bcd\u0b95\u0bc1 "
+    "\u0ba4\u0bbf\u0bb1\u0b95\u0bcd\u0b95\u0bc1\u0bae\u0bcd."
+)
 
 
 @dataclass
@@ -167,19 +180,24 @@ def test_the_script_of_a_string_is_decided_by_its_letters_not_by_a_language_gues
     """Telugu with English borrowings is still Telugu; romanised Telugu is not.
 
     THE SECOND HALF IS THE WHOLE PRODUCT PROBLEM. "Sunday roju clinic enni gantalu" is a
-    Telugu sentence and this function must call it `latin`, because that is the string
+    Telugu sentence and this function must call it Latin, because that is the string
     Saaras hands us and Latin is the script it cannot match a Telugu passage with.
     """
-    assert dominant_script(TELUGU_BODY) == "telugu"
-    assert dominant_script(ENGLISH_BODY) == "latin"
-    assert dominant_script("Sunday roju clinic enni gantala varaku open untundi?") == "latin"
+    assert dominant_script(TELUGU_BODY) == SCRIPT_TELUGU == "Telu"
+    assert dominant_script(ENGLISH_BODY) == SCRIPT_LATIN == "Latn"
+    assert dominant_script("Sunday roju clinic enni gantala varaku open untundi?") == "Latn"
+    assert dominant_script(DEVANAGARI_BODY) == "Deva"
     # Nothing that carries script at all: neither, and therefore left alone.
     assert dominant_script("8000 // 500 :: 9") == "other"
     assert dominant_script("") == "other"
 
 
-def test_only_telugu_script_chunks_earn_a_gloss() -> None:
+def test_a_chunk_in_any_script_an_agent_speaks_earns_a_gloss() -> None:
+    """Telugu is not the only language a business writes its knowledge in: a Hindi passage
+    is missed by a romanised Hindi question exactly as a Telugu one is."""
     assert needs_gloss(TELUGU_BODY) is True
+    assert needs_gloss(DEVANAGARI_BODY) is True
+    assert needs_gloss(TAMIL_BODY) is True
     assert needs_gloss(ENGLISH_BODY) is False
     assert needs_gloss("Sunday roju clinic open untundi") is False
     assert needs_gloss("8000") is False
@@ -195,6 +213,17 @@ def test_the_gate_opens_only_across_scripts() -> None:
     assert gloss_applies(question="What is the fee?", passage=ENGLISH_BODY) is False
     # A question with no script of its own does not open the arm on every passage at once.
     assert gloss_applies(question="8000?", passage=TELUGU_BODY) is False
+    # Romanised Hindi against a Devanagari passage is the same case as Tenglish.
+    assert gloss_applies(question="dukaan kab khulti hai?", passage=DEVANAGARI_BODY) is True
+
+
+def test_every_script_an_agent_speaks_is_glossed() -> None:
+    """Derived from the built languages, so staging a language glosses its script."""
+    from calevate_shared.languages import built_languages
+
+    spoken = {row.script.iso15924 for row in built_languages()} - {SCRIPT_LATIN}
+    assert spoken == set(GLOSSED_SCRIPTS)
+    assert {"Telu", "Deva"} <= GLOSSED_SCRIPTS
 
 
 def test_the_states_the_column_accepts_are_the_states_the_module_names() -> None:

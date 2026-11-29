@@ -1239,6 +1239,20 @@
             "title": "Contacts",
             "type": "array"
           },
+          "fact_slots": {
+            "items": {
+              "$ref": "#/components/schemas/FactSlotOut"
+            },
+            "title": "Fact Slots",
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
           "faqs": {
             "items": {
               "$ref": "#/components/schemas/Faq"
@@ -1348,6 +1362,8 @@
           "faqs",
           "staff",
           "booking_rules",
+          "facts",
+          "fact_slots",
           "contacts",
           "languages",
           "setup",
@@ -9032,6 +9048,42 @@
         "title": "BusinessDetailsStateOut",
         "type": "object"
       },
+      "BusinessFact": {
+        "additionalProperties": false,
+        "description": "One fact the agents tell callers that the common sections do not hold: delivery\nareas, batch timings, an app link. `slot` is the business type's fact it answers\n(`calevate_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's\nhint; None for a fact the owner named themselves. The label is stored with the value,\nso a fact keeps its name when the business type changes.",
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "value": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "BusinessFact",
+        "type": "object"
+      },
       "BusinessOutcomeCountOut": {
         "additionalProperties": false,
         "properties": {
@@ -9104,6 +9156,20 @@
               "$ref": "#/components/schemas/BusinessContactOut"
             },
             "title": "Contacts",
+            "type": "array"
+          },
+          "fact_slots": {
+            "items": {
+              "$ref": "#/components/schemas/FactSlotOut"
+            },
+            "title": "Fact Slots",
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessFact"
+            },
+            "title": "Facts",
             "type": "array"
           },
           "faqs": {
@@ -9207,6 +9273,8 @@
           "faqs",
           "staff",
           "booking_rules",
+          "facts",
+          "fact_slots",
           "contacts",
           "languages",
           "setup",
@@ -29935,6 +30003,31 @@
           }
         },
         "title": "FactPatch",
+        "type": "object"
+      },
+      "FactSlotOut": {
+        "additionalProperties": false,
+        "description": "A fact this business's type asks for: shown on Business details beside its answer,\nor empty until it is answered.",
+        "properties": {
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint"
+        ],
+        "title": "FactSlotOut",
         "type": "object"
       },
       "FallbackPhoneIn": {
@@ -51650,6 +51743,21 @@
             ],
             "title": "Contacts"
           },
+          "facts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BusinessFact"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts"
+          },
           "faqs": {
             "anyOf": [
               {
@@ -64009,7 +64117,7 @@
       },
       "StaffMember": {
         "additionalProperties": false,
-        "description": "`pronunciation` is how the agent should SAY the name (PROMPT-GUIDE \u00a73): a\nmispronounced doctor's name is the first thing a caller notices.",
+        "description": "`pronunciation` is how the agent should SAY the name (PROMPT-GUIDE \u00a73): a\nmispronounced name is the first thing a caller notices.",
         "properties": {
           "name": {
             "maxLength": 120,
@@ -103035,7 +103143,7 @@
     },
     "/v1/campaigns/{campaign_id}/script-draft/stream": {
       "get": {
-        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\"}`, once, after the lines.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
+        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\", \"left_out\": [{\"part\", \"label\", \"rule\",\n  \"added\", \"unfixed\"}]}`, once, after the lines. `left_out` is the draft's warnings, the\n  proposal's own `left_out`, shown before Keep.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
         "operationId": "stream_script_draft_v1_campaigns__campaign_id__script_draft_stream_get",
         "parameters": [
           {

@@ -13,8 +13,8 @@ import {
   toPatch,
   useSaveBusinessProfile,
   type ProfileDraft,
-  type StepCopy,
-  type StepId,
+  type SectionCopy,
+  type SectionId,
 } from "@/lib/api/businessProfile";
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -30,7 +30,7 @@ export function ProfileSection({
   problem,
   render,
 }: {
-  step: StepCopy;
+  step: SectionCopy;
   draft: ProfileDraft;
   saved: ProfileDraft;
   canWrite: boolean;
@@ -97,7 +97,7 @@ export function ProfileSection({
   );
 }
 
-function sectionKey(step: StepId): keyof ProfileDraft {
+function sectionKey(step: SectionId): keyof ProfileDraft {
   switch (step) {
     case "hours":
       return "business_hours";
