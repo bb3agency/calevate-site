@@ -30,7 +30,8 @@ import hashlib
 import json
 import unicodedata
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, Final
+from dataclasses import dataclass
+from typing import Any, Final, cast
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
@@ -68,12 +69,35 @@ def once_key(call_ref: str, action: str, args: Mapping[str, Any]) -> str:
     return f"incall:once:{hashlib.sha256(material.encode()).hexdigest()}"
 
 
+@dataclass(frozen=True, slots=True)
+class Family:
+    """Requests of one call that act on one piece of state, such as its call-back.
+
+    A kept answer describes the state as that request left it, so once another request of
+    the family has changed the state, the earlier answers are no longer true: "booked for
+    four" kept after the caller moved it to five and back to four would answer the third
+    request without booking anything. `changed(answer)` says whether a fresh answer changed
+    the state; when it did, every other kept answer of the family is forgotten, so asking
+    for one of them again runs it again. A repeat of the request that changed it still
+    answers from what was kept.
+    """
+
+    name: str
+    changed: Callable[[Mapping[str, Any]], bool]
+
+
+def _family_key(call_ref: str, family: str) -> str:
+    material = json.dumps([call_ref, family], ensure_ascii=False)
+    return f"incall:family:{hashlib.sha256(material.encode()).hexdigest()}"
+
+
 async def once_per_call(
     *,
     call_ref: str,
     action: str,
     args: Mapping[str, Any],
     run: Callable[[], Awaitable[dict[str, Any]]],
+    family: Family | None = None,
 ) -> dict[str, Any]:
     """`run()`'s answer, run once for this call, action and arguments."""
     key = once_key(call_ref, action, args)
@@ -87,7 +111,37 @@ async def once_per_call(
         return await run()
     if not claimed:
         return await _answer_of_first(key, action, run)
-    return await _run_claimed(key, action, run)
+    if family is None:
+        return await _run_claimed(key, action, run)
+    members = _family_key(call_ref, family.name)
+    try:
+        await cast("Awaitable[int]", redis.sadd(members, key))
+        await redis.expire(members, TTL_S)
+    except Exception as exc:
+        log.warning("in_call_once_unjoined", extra={"action": action, "error": type(exc).__name__})
+
+    async def _run_in_family() -> dict[str, Any]:
+        answer = await run()
+        if family.changed(answer):
+            await _supersede(members, key, action)
+        return answer
+
+    return await _run_claimed(key, action, _run_in_family)
+
+
+async def _supersede(members: str, kept: str, action: str) -> None:
+    """Forget every kept answer of the family but `kept`'s."""
+    try:
+        redis = get_redis()
+        held = await cast("Awaitable[set[str]]", redis.smembers(members))
+        others = [member for member in held if member != kept]
+        if others:
+            await redis.delete(*others)
+            await cast("Awaitable[int]", redis.srem(members, *others))
+    except Exception as exc:
+        log.warning(
+            "in_call_once_unsuperseded", extra={"action": action, "error": type(exc).__name__}
+        )
 
 
 async def _run_claimed(
@@ -153,4 +207,12 @@ async def _forget(key: str) -> None:
         log.warning("in_call_once_unforgotten", extra={"error": type(exc).__name__})
 
 
-__all__ = ["IN_HAND_SAY", "NOT_DONE", "TTL_S", "WAIT_S", "once_key", "once_per_call"]
+__all__ = [
+    "IN_HAND_SAY",
+    "NOT_DONE",
+    "TTL_S",
+    "WAIT_S",
+    "Family",
+    "once_key",
+    "once_per_call",
+]

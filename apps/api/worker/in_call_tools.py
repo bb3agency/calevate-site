@@ -372,6 +372,9 @@ async def book_callback_for(
             booked_at=datetime.now(UTC),
             note=request.note,
             language=request.language,
+            # "Don't ring me back" then "actually, call me at five" on one call: the later
+            # word wins, as it does between two bookings.
+            reopen_cancelled_reason=CANCELLED_BY_CALLER_REASON,
         )
         # The request is the caller's consent to that call, in the same transaction as the
         # promise, so a gate that would otherwise refuse it on the day cannot.

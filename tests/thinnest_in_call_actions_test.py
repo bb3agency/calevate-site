@@ -929,6 +929,88 @@ async def test_cancel_with_nothing_booked_says_so(vendor: FakeThinnest) -> None:
     assert answer.json()["status"] == "cancelled"
 
 
+async def _callback_rows(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> list[tuple[str, str]]:
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT status, to_char(requested_at AT TIME ZONE 'Asia/Kolkata', "
+                    "'HH24:MI') FROM scheduled_callbacks WHERE agent_id = :a"
+                ),
+                {"a": agent_id},
+            )
+        ).all()
+    return [(str(r[0]), str(r[1])) for r in rows]
+
+
+async def _book(ref: str, secret: str, call_id: str, day: str, at: str) -> dict[str, Any]:
+    ask = {"callback_date": day, "callback_time": at}
+    await _post("callback", ref, secret, {**ask, "confirmed": "no"}, call_id=call_id)
+    booked = await _post("callback", ref, secret, {**ask, "confirmed": "yes"}, call_id=call_id)
+    return dict(booked.json())
+
+
+async def test_a_time_changed_and_changed_back_on_one_call_is_booked_as_last_said(
+    vendor: FakeThinnest,
+) -> None:
+    """Four, then five, then four again: the promise is four. FAILS IF: the third booking
+    answers from the first one's kept answer and the row stays at five."""
+    tenant_id, agent_id, ref, secret = await _published(vendor)
+    call_id, row = _live(ref, phone="919876511141")
+    vendor.live.append(row)
+    day = (datetime.now(UTC).astimezone(IST) + timedelta(days=2)).date().isoformat()
+    assert (await _book(ref, secret, call_id, day, "16:00"))["status"] == "booked"
+    assert (await _book(ref, secret, call_id, day, "17:00"))["status"] == "booked"
+    assert (await _book(ref, secret, call_id, day, "16:00"))["status"] == "booked"
+    assert await _callback_rows(tenant_id, agent_id) == [("scheduled", "16:00")]
+
+
+async def test_a_cancel_after_a_later_booking_cancels_it(vendor: FakeThinnest) -> None:
+    """No call-back yet, "don't ring me back"; then a booking; then "don't ring me back"
+    again. FAILS IF: the second cancel answers from the first one's kept answer and the
+    booking is still dialled."""
+    tenant_id, agent_id, ref, secret = await _published(vendor)
+    call_id, row = _live(ref, phone="919876511142")
+    vendor.live.append(row)
+    day = (datetime.now(UTC).astimezone(IST) + timedelta(days=2)).date().isoformat()
+    await _post("callback-cancel", ref, secret, {}, call_id=call_id)
+    assert (await _book(ref, secret, call_id, day, "11:00"))["status"] == "booked"
+    await _post("callback-cancel", ref, secret, {}, call_id=call_id)
+    assert await _callback_rows(tenant_id, agent_id) == [("cancelled", "11:00")]
+
+
+async def test_a_booking_after_the_callers_own_cancel_on_the_call_is_kept(
+    vendor: FakeThinnest,
+) -> None:
+    """Booked, "actually, don't ring me back", then "no, call me at five": the later word
+    wins. FAILS IF: the booking is refused as not saved because the row was cancelled."""
+    tenant_id, agent_id, ref, secret = await _published(vendor)
+    call_id, row = _live(ref, phone="919876511143")
+    vendor.live.append(row)
+    day = (datetime.now(UTC).astimezone(IST) + timedelta(days=2)).date().isoformat()
+    assert (await _book(ref, secret, call_id, day, "11:00"))["status"] == "booked"
+    await _post("callback-cancel", ref, secret, {}, call_id=call_id)
+    assert await _callback_rows(tenant_id, agent_id) == [("cancelled", "11:00")]
+    assert (await _book(ref, secret, call_id, day, "17:00"))["status"] == "booked"
+    assert await _callback_rows(tenant_id, agent_id) == [("scheduled", "17:00")]
+
+
+async def test_a_clients_cancel_is_not_undone_by_a_late_booking(vendor: FakeThinnest) -> None:
+    """Only the caller's own cancel re-opens a promise; a cancel for any other reason stays.
+    FAILS IF: a booking re-opens a call-back the business called off."""
+    tenant_id, agent_id, ref, secret = await _published(vendor)
+    call_id, row = _live(ref, phone="919876511144")
+    vendor.live.append(row)
+    day = (datetime.now(UTC).astimezone(IST) + timedelta(days=2)).date().isoformat()
+    assert (await _book(ref, secret, call_id, day, "11:00"))["status"] == "booked"
+    async with tenant_session(tenant_id) as session:
+        await callbacks_service.cancel_for_phones(
+            session, phones=["+919876511144"], reason="Called off by the business."
+        )
+    assert (await _book(ref, secret, call_id, day, "17:00"))["status"] == "not_booked"
+    assert await _callback_rows(tenant_id, agent_id) == [("cancelled", "11:00")]
+
+
 async def test_handoff_tells_the_truth_without_asking_for_the_number(
     vendor: FakeThinnest,
 ) -> None:

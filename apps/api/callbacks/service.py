@@ -265,7 +265,11 @@ _UPSERT = text(
     #
     # A row that has already been claimed, cancelled or settled is NOT re-opened: a
     # `status = 'scheduled'` predicate keeps a late duplicate from resurrecting a callback
-    # the client cancelled or the gate refused.
+    # the client cancelled or the gate refused. The one exception is the caller's own
+    # cancel on this conversation followed by a booking they asked for AFTER it
+    # ("don't ring me back" ... "actually, call me at five"): only a booking that names the
+    # cancel's reason (`:reopen`) and was asked after it settled re-opens the row, so a
+    # client's cancel, a DNC entry or a refusal is never undone by it.
     "INSERT INTO scheduled_callbacks ("
     "  id, tenant_id, agent_id, source_call_id, source_execution_id, lead_id, phone_e164, "
     "  requested_at, booked_at, status, note, language, created_at, updated_at) "
@@ -276,9 +280,14 @@ _UPSERT = text(
     "  note = EXCLUDED.note, language = EXCLUDED.language, agent_id = EXCLUDED.agent_id, "
     "  source_call_id = coalesce(EXCLUDED.source_call_id, scheduled_callbacks.source_call_id), "
     "  lead_id = coalesce(EXCLUDED.lead_id, scheduled_callbacks.lead_id), "
-    "  updated_at = now() "
-    "WHERE scheduled_callbacks.status = 'scheduled' "
-    "  AND scheduled_callbacks.booked_at < EXCLUDED.booked_at "
+    "  last_refusal_reason = CASE WHEN scheduled_callbacks.status = 'cancelled' THEN NULL "
+    "    ELSE scheduled_callbacks.last_refusal_reason END, "
+    "  status = 'scheduled', settled_at = NULL, updated_at = now() "
+    "WHERE scheduled_callbacks.booked_at < EXCLUDED.booked_at "
+    "  AND (scheduled_callbacks.status = 'scheduled' "
+    "    OR (scheduled_callbacks.status = 'cancelled' "
+    "      AND scheduled_callbacks.last_refusal_reason = CAST(:reopen AS text) "
+    "      AND scheduled_callbacks.settled_at < EXCLUDED.booked_at)) "
     "RETURNING id, requested_at"
 )
 
@@ -297,12 +306,16 @@ async def book(
     booked_at: datetime,
     note: str | None,
     language: str | None,
+    reopen_cancelled_reason: str | None = None,
 ) -> tuple[UUID, datetime] | None:
     """Write (or move) the promise. None when an older duplicate lost to what is on file.
 
     Returns the row's id and the time it is now booked for — which is NOT necessarily
     `requested_at`: a job that arrives after a later booking has already landed changes
     nothing and is told so, rather than being allowed to drag the promise backwards.
+
+    `reopen_cancelled_reason` is the reason the caller's own cancel writes: a row this
+    conversation cancelled with it before `booked_at` is booked again (`_UPSERT`).
     """
     row = (
         await session.execute(
@@ -319,6 +332,7 @@ async def book(
                 "booked_at": booked_at,
                 "note": (note or None) and note[:MAX_NOTE],
                 "language": (language or None) and language[:8],
+                "reopen": reopen_cancelled_reason,
             },
         )
     ).first()

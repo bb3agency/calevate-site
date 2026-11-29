@@ -14,7 +14,7 @@ import pytest
 from apps.api.actions import in_call
 from apps.api.actions.execution import CallFacts, ExecutionResult
 from apps.api.reliability import in_call_once
-from apps.api.reliability.in_call_once import IN_HAND_SAY, once_key, once_per_call
+from apps.api.reliability.in_call_once import IN_HAND_SAY, Family, once_key, once_per_call
 
 
 def _ref() -> str:
@@ -33,6 +33,54 @@ async def test_a_repeat_answers_with_the_first_answer_and_runs_nothing() -> None
     again = await once_per_call(call_ref=call, action="callback", args={"t": "11:00"}, run=run)
     assert first == again == {"status": "booked", "say": "Booked.", "at": "1"}
     assert ran == [1]
+
+
+async def test_a_change_by_another_request_of_the_family_forgets_the_kept_answers() -> None:
+    """Booked for four, moved to five, then four again: the third request books four rather
+    than answering from the first one's kept "booked". A repeat of the request that made the
+    latest change still answers from what was kept.
+
+    FAILS IF: the third request answers from the first request's kept answer."""
+    family = Family(name="callback", changed=lambda answer: answer.get("status") == "booked")
+    ran: list[str] = []
+
+    def run_for(at: str) -> Any:
+        async def run() -> dict[str, Any]:
+            ran.append(at)
+            return {"status": "booked", "say": f"Booked for {at}."}
+
+        return run
+
+    call = _ref()
+
+    async def ask(at: str) -> dict[str, Any]:
+        return await once_per_call(
+            call_ref=call, action="callback", args={"t": at}, run=run_for(at), family=family
+        )
+
+    await ask("16:00")
+    await ask("17:00")
+    assert (await ask("16:00"))["say"] == "Booked for 16:00."
+    await ask("16:00")
+    assert ran == ["16:00", "17:00", "16:00"]
+
+
+async def test_an_answer_that_changed_nothing_keeps_the_others() -> None:
+    family = Family(name="callback", changed=lambda answer: answer.get("status") == "booked")
+    ran: list[str] = []
+
+    async def booked() -> dict[str, Any]:
+        ran.append("book")
+        return {"status": "booked", "say": "Booked."}
+
+    async def read_back() -> dict[str, Any]:
+        ran.append("read")
+        return {"status": "needs_confirmation", "say": "Read it back."}
+
+    call = _ref()
+    for args, run in (({"c": "yes"}, booked), ({"c": "no"}, read_back), ({"c": "yes"}, booked)):
+        await once_per_call(call_ref=call, action="callback", args=args, run=run, family=family)
+    assert ran == ["book", "read"]
 
 
 def test_wording_case_and_spacing_do_not_make_a_new_request() -> None:
