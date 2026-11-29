@@ -28,7 +28,7 @@ from calevate_shared.calling_window import (
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.dial_through import dial_through
+from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.alerting import record_compliance_block
@@ -164,6 +164,12 @@ async def place_lead_call(
     )
     from apps.api.campaigns.contact_details import lead_details
 
+    try:
+        # An ended campaign that produced the lead is held for this call (D-1019 step e).
+        through = await hold_for_dial(through, tenant_id=tenant_id)
+    except Exception:
+        await _release_undialled_claim(tenant_id, claim)
+        raise
     # Committed before the phone can ring: from here the key is never re-run, even past the
     # lease, unless a failure proves no line was seized.
     async with tenant_session(tenant_id) as doubt_session:
@@ -366,6 +372,12 @@ async def place_call_back(
 
     from apps.api.agents.service import DialUnconfirmedError, dial_was_not_placed, dispatch_call
 
+    try:
+        # An ended campaign that produced the call is held for this one (D-1019 step e).
+        through = await hold_for_dial(through, tenant_id=tenant_id)
+    except Exception:
+        await _release_undialled_claim(tenant_id, claim)
+        raise
     async with tenant_session(tenant_id) as doubt_session:
         await mark_idempotency_in_doubt(doubt_session, claim=claim)
     reserved = _PersonPlacedCall()

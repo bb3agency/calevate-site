@@ -25,6 +25,7 @@ from uuid import UUID
 import pytest
 from apps.api.agents import service as agents_service
 from apps.api.agents.workspace_slots import SlotHolder, allowance_remediation
+from apps.api.campaigns.engine_agent import _UNNEEDED_SQL
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -32,7 +33,6 @@ from apps.api.inbound import lines
 from apps.workers import engine_workspaces as jobs
 from apps.workers.campaign_engine_agents import (
     _IDLE_LINE_HOLDERS_SQL,
-    _TO_RETIRE_SQL,
     TEST_HOLDER_IDLE,
     _retire_unneeded,
 )
@@ -237,7 +237,7 @@ async def test_a_start_between_the_sweeps_read_and_its_retire_keeps_the_campaign
         candidates = list(
             (
                 await session.execute(
-                    text(_TO_RETIRE_SQL),
+                    text(_UNNEEDED_SQL),
                     {"holding": list(agents_service.CAMPAIGN_HOLDING_STATUSES), "idle": IDLE},
                 )
             ).scalars()

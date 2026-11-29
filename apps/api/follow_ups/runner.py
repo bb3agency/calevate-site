@@ -791,9 +791,10 @@ async def book_next_try(
 
 async def _calling_agent(session: AsyncSession, step: d.CallStep, run: Run) -> UUID | None:
     """The step's agent if a call of it has something to ring through (its own engine agent,
-    or a live line in its voice while it is ready, D-1019), else the lead's own agent if that
-    one has. Which assignment the call takes is decided when the call-back tick places it."""
-    from apps.api.agents.dial_through import holder_resolves_sql
+    a live line in its voice while it is ready, or the campaign of its that produced the lead,
+    held again for the call if it has ended, D-1019), else the lead's own agent if that one
+    has. Which assignment the call takes is decided when the call-back tick places it."""
+    from apps.api.agents.dial_through import holder_resolves_sql, lead_campaign_resolves_sql
 
     candidates: list[UUID] = [step.agent_id] if step.agent_id is not None else []
     if run.lead_id is not None:
@@ -809,9 +810,10 @@ async def _calling_agent(session: AsyncSession, step: d.CallStep, run: Run) -> U
             await session.execute(
                 text(
                     "SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL "
-                    f"AND archived_at IS NULL AND {holder_resolves_sql('agents')}"
+                    f"AND archived_at IS NULL AND ({holder_resolves_sql('agents')} "
+                    f"OR {lead_campaign_resolves_sql('agents')})"
                 ),
-                {"aid": candidate},
+                {"aid": candidate, "lid": run.lead_id},
             )
         ).scalar()
         if callable_now:

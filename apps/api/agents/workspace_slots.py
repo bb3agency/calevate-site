@@ -203,6 +203,13 @@ _LEADS: Final[dict[AllowanceContext, str]] = {
     "line_live": "Putting a line live needs a free calling setup.",
 }
 
+#: The lead of the refusal a call to one person gets when it would ring through a campaign
+#: that has ended and there is no free setup to hold for it
+#: (`campaigns/engine_agent.hold_for_direct_call`). Not an `AllowanceContext`: that Literal is
+#: a wire value of `EngineAgentAllowanceFull`, and this refusal reaches the owner as a
+#: sentence on the call-back or the call, never as the typed extension.
+DIRECT_CALL_LEAD: Final = "Calling this person needs a free calling setup."
+
 _KIND_WORDS: Final[dict[SlotHolderKind, tuple[str, str]]] = {
     "agent": ("agent", "agents"),
     "inbound_line": ("inbound line", "inbound lines"),
@@ -226,9 +233,14 @@ def _held_by(holders: list[SlotHolder]) -> str:
 
 def allowance_reason(limit: int, holders: list[SlotHolder], context: AllowanceContext) -> str:
     """The refusal's sentence: what was attempted, the cap, and what holds the setups by kind."""
+    return allowance_sentence(_LEADS[context], limit, holders)
+
+
+def allowance_sentence(lead: str, limit: int, holders: list[SlotHolder]) -> str:
+    """`lead`, then the cap and what holds the setups by kind."""
     in_use = "it is" if limit == 1 else "both are" if limit == 2 else "all are"
     held = _held_by(holders)
-    return f"{_LEADS[context]} Your account can have {limit}, and {in_use} in use" + (
+    return f"{lead} Your account can have {limit}, and {in_use} in use" + (
         f": {held}." if held else "."
     )
 
@@ -270,6 +282,7 @@ def allowance_remediation(holders: list[SlotHolder]) -> str:
 
 __all__ = [
     "CAMPAIGN_HOLDING_STATUSES",
+    "DIRECT_CALL_LEAD",
     "ENGINE_AGENT_ALLOWANCE_FULL_RULE",
     "ENGINE_AGENT_ALLOWANCE_USED_CODE",
     "SLOTS_FULL_CODES",
@@ -280,6 +293,7 @@ __all__ = [
     "SlotHolderKind",
     "allowance_reason",
     "allowance_remediation",
+    "allowance_sentence",
     "slot_holders",
     "workspace_agent_allowance",
     "workspace_agent_override",

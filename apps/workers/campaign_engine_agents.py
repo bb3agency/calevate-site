@@ -4,9 +4,11 @@ Four jobs, one walk over the accounts that have an engine agent routed:
 
 * **Retire what a campaign no longer needs.** Stop, completion, Unschedule and Archive give a
   campaign's engine agent back as they happen (`campaigns/engine_agent.end_campaign_agent`);
-  this catches any status change that did not pass through them, and the test holder of a
-  campaign that never started once it has sat unused for `TEST_HOLDER_IDLE`. Each one held
-  is one of the workspace's few agents (`thinnest_agents_per_workspace`). A scheduled
+  this catches any status change that did not pass through them, the test holder of a
+  campaign that never started once it has sat unused for `TEST_HOLDER_IDLE`, and an ended
+  campaign's engine agent held for one direct call once no call is on it
+  (`campaigns/engine_agent.give_back_unneeded`, which the call-back tick runs too). Each one
+  held is one of the workspace's few agents (`thinnest_agents_per_workspace`). A scheduled
   campaign holds none (D-1010): one published when its start was set, before D-1010, or a
   test holder made while it waits, is retired on the same idle rule, and the start makes
   it again when it fires. `TEST_HOLDER_IDLE` is also what keeps this off a start firing
@@ -46,13 +48,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.opening_notices import WEAVE_NOTE
 from apps.api.agents.prompts import rollback_prompt
 from apps.api.agents.service import (
-    CAMPAIGN_AGENT_UNNEEDED_WHERE,
     CAMPAIGN_HOLDING_STATUSES,
     LINE_HOLDER_IDLE_WHERE,
-    retire_campaign_agent,
     retire_idle_client_test_copies,
     retire_line_test_holder,
 )
+from apps.api.campaigns.engine_agent import give_back_unneeded
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -84,10 +85,7 @@ _TENANTS_SQL: Final = (
 )
 
 #: Candidates only, read without a lock: each is asked again under its row lock by the
-#: retire call (`idle_seconds`), so a Start or a test call in between keeps its engine agent.
-_TO_RETIRE_SQL: Final = (
-    f"SELECT id FROM campaigns WHERE {CAMPAIGN_AGENT_UNNEEDED_WHERE} ORDER BY id"
-)
+#: retire call (`idle_seconds`), so a test call in between keeps its engine agent.
 _IDLE_LINE_HOLDERS_SQL: Final = (
     f"SELECT id FROM inbound_lines WHERE {LINE_HOLDER_IDLE_WHERE} ORDER BY id"
 )
@@ -134,17 +132,7 @@ def own_script_version(versions: list[tuple[int, str]]) -> int | None:
 
 async def _retire_unneeded(session: AsyncSession, *, tenant_id: UUID) -> int:
     idle = TEST_HOLDER_IDLE.total_seconds()
-    rows = (
-        await session.execute(
-            text(_TO_RETIRE_SQL), {"holding": list(CAMPAIGN_HOLDING_STATUSES), "idle": idle}
-        )
-    ).scalars()
-    retired = 0
-    for campaign_id in list(rows):
-        if await retire_campaign_agent(
-            session, tenant_id=tenant_id, campaign_id=UUID(str(campaign_id)), idle_seconds=idle
-        ):
-            retired += 1
+    retired = await give_back_unneeded(session, tenant_id=tenant_id, idle=TEST_HOLDER_IDLE)
     lines = (await session.execute(text(_IDLE_LINE_HOLDERS_SQL), {"idle": idle})).scalars()
     for line_id in list(lines):
         if await retire_line_test_holder(

@@ -17,16 +17,19 @@ from uuid import UUID
 
 from calevate_shared.calling_window import ist_wall_clock
 
-from apps.api.agents.dial_through import dial_through
+from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
+from apps.api.agents.workspace_slots import SLOTS_FULL_CODES
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
+from apps.api.campaigns.engine_agent import give_back_unneeded
 from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_REASON,
     CALLING_HOURS_RULE,
+    NO_ASSIGNMENT_RULE,
     PERSON_LEVEL_REFUSALS,
     DispatchDecision,
     check_dispatch,
@@ -46,6 +49,7 @@ from apps.api.ingest.lead_policy import (
     new_lead_attempt,
     retry_still_wanted,
 )
+from apps.workers.campaign_engine_agents import TEST_HOLDER_IDLE
 from apps.workers.engine_delivery import FindsPlacedCalls
 
 log = get_logger(__name__)
@@ -98,6 +102,16 @@ ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly
 
 #: What the caller hears about, in the ledger sense, when they call their own callback off.
 CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
+
+#: Refusals about how the ACCOUNT is set up, which no wait inside the grace window lifts and
+#: only the owner can change: the agent works nowhere a call can be placed through (D-1019).
+#: Ended at the promised time with the gate's own sentence, which names the fix, rather than
+#: retried for two hours and shown as run out of time.
+_SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE})
+
+#: Said after a full workspace's refusal (`campaigns/engine_agent.hold_for_direct_call`): the
+#: call-back is over, and this is how the owner still reaches the person.
+CALL_BACK_NOW_STEP = "Once one is free, press Call back now on the call they asked on."
 
 
 async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
@@ -200,8 +214,8 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             # their row of a campaign's list, and the campaign, which counts this call too. A
             # campaign still going rings it back through its own engine agent (D-1003), so the
             # person hears the campaign that promised it; else the line the call came in on, a
-            # live line in the agent's voice, or the agent's own (D-1019). The gate asks that
-            # holder.
+            # live line in the agent's voice, the agent's own (D-1019), or the campaign again
+            # if it has ended, held for this call below. The gate asks that holder.
             origin = await call_origin(
                 session,
                 source_call_id=callback.source_call_id,
@@ -248,6 +262,16 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     )
                     if step_call is not None:
                         await follow_up_runner.call_refused(session, step_call, rule=rule)
+                elif rule in _SETUP_REFUSALS:
+                    await callbacks.settle(
+                        session,
+                        callback.id,
+                        status="refused",
+                        rule=rule,
+                        reason=decision.reason,
+                    )
+                    if step_call is not None:
+                        await follow_up_runner.call_refused(session, step_call, rule=rule)
                 elif rule in TRIAL_DIAL_REFUSALS:
                     # A fact about the ACCOUNT that no wait inside the grace window lifts:
                     # a trial account places no call backs. Ended now, in words that say
@@ -277,6 +301,41 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                         "promised_for": promised_for(callback.requested_at),
                     },
                 )
+                continue
+
+            # A campaign that ended since it promised this holds no engine agent now: it is
+            # given one for this call (`dial_through` step e), after the gate so a refused
+            # call takes no setup, and the tick gives it back once the call is over.
+            try:
+                via = await hold_for_dial(via, tenant_id=tenant_id)
+            except Exception as exc:
+                code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+                blocked += 1
+                log.warning("callback_hold_failed", extra={"code": code})
+                if isinstance(exc, ProblemError) and code in SLOTS_FULL_CODES:
+                    # Freeing a setup is the owner's decision, so the promise ends now in
+                    # words naming what to free, not two hours later as run out of time.
+                    record_compliance_block(rule=code)
+                    await callbacks.settle(
+                        session,
+                        callback.id,
+                        status="refused",
+                        rule=code,
+                        reason=" ".join(
+                            part
+                            for part in (exc.detail, exc.remediation, CALL_BACK_NOW_STEP)
+                            if part
+                        ),
+                    )
+                    if step_call is not None:
+                        await follow_up_runner.call_refused(session, step_call, rule=code)
+                else:
+                    await callbacks.defer(
+                        session,
+                        callback.id,
+                        rule=code,
+                        reason=_WAIT_REFUSALS.get(code, DIAL_FAILED_REASON),
+                    )
                 continue
 
             link = callbacks.link_callback_to_call(
@@ -393,7 +452,26 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     root=attempt[1],
                 )
             dialled += 1
+    await _give_back_after_calls(tenant_id)
     return {"dialled": dialled, "blocked": blocked, "settled": settled}
+
+
+async def _give_back_after_calls(tenant_id: UUID) -> None:
+    """An ended campaign's engine agent held for a call-back is given back once no call is on
+    it, on this visit rather than at the hourly sweep: each one held is one of the client's
+    few setups. Last, so one just held for a dial above is kept for its call. Its own
+    transaction, and a failure only logged: the sweep retries what this misses, and the
+    call-backs above are already settled and dialled."""
+    try:
+        async with tenant_session(tenant_id) as session:
+            await give_back_unneeded(
+                session, tenant_id=tenant_id, idle=TEST_HOLDER_IDLE, ended_only=True
+            )
+    except Exception as exc:
+        log.warning(
+            "callback_engine_agent_give_back_failed",
+            extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+        )
 
 
 def promised_for(requested_at: datetime) -> str:
