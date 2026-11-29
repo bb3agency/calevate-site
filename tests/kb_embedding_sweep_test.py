@@ -197,6 +197,26 @@ async def test_knowledge_waits_for_the_owner_to_turn_pip_on(
     assert calls == [1]
 
 
+async def test_a_tripped_platform_brake_buys_no_vector(
+    monkeypatch: pytest.MonkeyPatch, priced: Any
+) -> None:
+    """FAILS IF: the sweep keeps spending on our key after the platform AI brake paused
+    dashboard AI for every account. The chunk stays `pending` for the tick after."""
+    tenant_id, _ = await _tenant_with_pending_chunk("A consultation costs 500 rupees.")
+    await _settle_gloss(tenant_id)
+    await _only_tenant(monkeypatch, tenant_id)
+    calls: list[int] = []
+    monkeypatch.setattr(gemini_native, "embed", _counting_embed(calls))
+
+    async def _tripped(_session: Any, **_kw: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(kb_embeddings, "platform_brake_tripped", _tripped)
+    assert await kb_embeddings.embed_knowledge_chunks({}) == "brake_tripped"
+    assert calls == []
+    assert await _states(tenant_id) == [("pending", False)]
+
+
 async def test_knowledge_is_embedded_as_a_document_at_the_column_width(
     monkeypatch: pytest.MonkeyPatch, priced: Any
 ) -> None:

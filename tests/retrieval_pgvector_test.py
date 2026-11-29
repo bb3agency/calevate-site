@@ -218,6 +218,34 @@ async def test_a_question_is_not_embedded_before_the_owner_turns_pip_on(
     assert asked == [1]
 
 
+async def test_a_question_is_not_embedded_while_the_platform_brake_is_tripped(
+    monkeypatch: pytest.MonkeyPatch, attested_embedding_price: Any
+) -> None:
+    """FAILS IF: a search keeps buying question vectors on our key after the platform AI
+    brake paused dashboard AI for every account. The keyword arm still answers."""
+    tenant_id, _ = await _corpus()
+    asked: list[int] = []
+    fake = _fake_embed(_unit_vector(0))
+
+    async def _recording(leg: ChatLeg, inputs: Sequence[str], **kwargs: Any) -> EmbeddingOutcome:
+        asked.append(len(inputs))
+        return await fake(leg, inputs, **kwargs)
+
+    async def _tripped(_session: Any, **_kw: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(gemini_native, "embed", _recording)
+    monkeypatch.setattr(embedding_module, "embedding_leg", lambda: _LEG)
+    monkeypatch.setattr(embedding_module, "platform_brake_tripped", _tripped)
+    request = RetrievalRequest(
+        tenant_id=tenant_id, question="what does a consultation cost", tier="t3"
+    )
+    async with tenant_session(tenant_id) as session:
+        result = await PgVectorRetriever(session).retrieve(request)
+    assert asked == []
+    assert "consultation" in result.passages[0].text
+
+
 async def test_a_vector_from_another_model_is_not_ranked_by_the_dense_arm(
     monkeypatch: pytest.MonkeyPatch, attested_embedding_price: Any
 ) -> None:

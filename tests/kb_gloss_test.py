@@ -257,6 +257,22 @@ async def test_knowledge_is_not_glossed_until_the_owner_turns_pip_on(
     assert [s[0] for s in await _states(tenant_id)] == [GLOSS_READY]
 
 
+async def test_a_tripped_platform_brake_buys_no_gloss(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FAILS IF: the sweep keeps spending on our key after the platform AI brake paused
+    dashboard AI for every account. The chunk stays `pending` for the tick after."""
+    tenant_id, _, _ = await _tenant_with_pending_chunks(TELUGU_BODY)
+    provider = _RecordingProvider()
+
+    async def _tripped(_session: Any, **_kw: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(kb_gloss, "platform_brake_tripped", _tripped)
+    await _run_sweep(monkeypatch, provider, only=tenant_id)
+
+    assert provider.seen == []
+    assert [s[0] for s in await _states(tenant_id)] == [GLOSS_PENDING]
+
+
 async def test_re_running_the_sweep_neither_duplicates_nor_re_pays(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

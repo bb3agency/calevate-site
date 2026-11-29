@@ -95,7 +95,11 @@ from calevate_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
+from apps.api.billing.ai_quota import (
+    new_assist_ref,
+    platform_brake_tripped,
+    record_ai_assist_usage,
+)
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core import provider_health
 from apps.api.core.alerting import alert
@@ -411,7 +415,14 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
         )
         raise
 
-    budget = MAX_CHUNKS_PER_TICK
+    async with untenanted_session() as session:
+        brake = await platform_brake_tripped(session)
+    if brake:
+        # The platform brake pauses dashboard AI on our key for every account, and a gloss
+        # is bought on that key. No chunk is claimed until it clears; the re-key below
+        # still runs, since it calls no provider.
+        log.warning("kb_gloss_brake_tripped")
+    budget = 0 if brake else MAX_CHUNKS_PER_TICK
     translated = 0
     not_needed = 0
     rekeyed = 0
