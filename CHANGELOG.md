@@ -3,6 +3,42 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.8.0 — 29-Nov-2026
+
+Calevate is for every kind of business. Ten reviewers went through the whole product for
+anything written for one client, one trade, one language or one flow, and made each one
+follow the business instead. Today's behaviour stays the default everywhere.
+
+- **Agents only hear the rules they need.** Step-by-step rules (one action a turn, never
+  place a button, the speaker offer) go only to agents that walk callers through something
+  on a screen. Other agents' instructions are shorter and name no trade.
+- **Scripts follow your business.** The script writer is told your business type and what
+  you do with callers, and gives screen and button guidance only when your own words put
+  the caller on a screen.
+- **More business types:** restaurant, salon, farming or agri, app or online service,
+  hotel or travel, loans or finance, legal or accounts, and gym or fitness, each with its
+  own lead details.
+- **Your business facts follow your type.** Business details has "More about your
+  business": a shop is asked about delivery and returns, a coaching centre about batches
+  and fees, a gym about memberships and trials. Add your own too. Every agent knows them.
+- **Name your own lead stages.** Settings > Lead details > Stage names, for example
+  "App installed" instead of "Goal reached". Alerts, summaries and every screen use them.
+- **Campaigns keep to your business's hours and days off** unless a campaign sets its own.
+  How long a missed call-back keeps trying, and which day a call-back goes when the caller
+  named none, are now yours to set on Leads & hours.
+- **Contact files ask which column is which** and remember your answer.
+- **After-call notes follow the call.** A call your business placed is summed up as what
+  you rang about and what the person said.
+- **Languages are one list**, and a new agent starts in your business's language.
+- **Examples on every screen come from your business**, and home job cards hide jobs your
+  business does not do.
+- **Per-agent filler wait.** The quiet before a filler line can be set per agent or for
+  all your agents. The operator console now holds the call-handling defaults, the longest
+  call, the top-up band and the low-credit warning.
+- **Integrations:** an API key limited to some agents sees only their numbers and leads;
+  WhatsApp templates use your own name and number as examples; follow-ups fill each blank
+  by its label; webhooks can carry your captured details when you ask for them.
+
 ## 0.7.4 — 29-Nov-2026
 
 - **Call-backs a campaign promised are made after the campaign has finished.** A campaign

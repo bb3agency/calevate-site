@@ -1,7 +1,7 @@
 """agents/organizations: the quiet before a filler line, per agent and per account (D-1064)
 
 Revision ID: d4a8c2e6f1b3
-Revises: c2e8f4a6b9d1
+Revises: d4b7e2a9c3f6
 Create Date: 2026-11-29 22:00:00.000000
 
 `agents.thinking_delay_ms` and `organizations.default_thinking_delay_ms`: how long a slow reply
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d4a8c2e6f1b3"
-down_revision: str | None = "c2e8f4a6b9d1"
+down_revision: str | None = "d4b7e2a9c3f6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

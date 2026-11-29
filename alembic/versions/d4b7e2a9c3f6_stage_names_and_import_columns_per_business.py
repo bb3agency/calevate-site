@@ -1,7 +1,7 @@
 """organizations: each business's own stage names and its saved contact-file columns
 
 Revision ID: d4b7e2a9c3f6
-Revises: c2e8f4a6b9d1
+Revises: d6f2b8a4c1e7
 Create Date: 2026-11-29
 
 `lead_stage_labels` maps a lead stage key (`crm.schemas.LeadStatus`: new, contacted,
@@ -26,7 +26,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "d4b7e2a9c3f6"
-down_revision: str | None = "c2e8f4a6b9d1"
+down_revision: str | None = "d6f2b8a4c1e7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
