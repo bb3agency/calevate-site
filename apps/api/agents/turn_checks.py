@@ -419,9 +419,13 @@ def word_checks_note(language: str) -> str | None:
 #: The agent talking ABOUT the person it is talking TO: an action's answer read out as it
 #: stands ("The caller's number has been added ..."). "This customer" is how an owner's own
 #: script may describe a caller to the agent, so only "the caller" and "the customer's" count.
-#: The apostrophe is matched straight or curly (written as an escape: RUF001).
-_THIRD_PERSON: Final = re.compile(
-    r"\bthe caller(?:['\u2019]s)?\b|\bthe customer['\u2019]s\b", re.IGNORECASE
+#: The apostrophe is matched straight or curly (written as an escape: RUF001). English here;
+#: the other languages' words are founder-owned (`turn_checks._THIRD_PERSON`).
+_THIRD_PERSON: Final = _LivePattern(
+    lambda: _extend(
+        r"\bthe caller(?:['\u2019]s)?\b|\bthe customer['\u2019]s\b", "turn_checks._THIRD_PERSON"
+    ),
+    re.IGNORECASE,
 )
 
 
@@ -753,7 +757,11 @@ ENGLISH_SWITCH_LINES: Final = 2
 
 
 def english_run(run: int, caller_said: str, language: str) -> int:
-    """The caller's English lines running, this one included (`speaks_english`)."""
+    """The caller's English lines running, this one included (`speaks_english`). A line that
+    asks for English (`asks_for_english`) moves the call there at once, in whatever letters
+    it is written."""
+    if asks_for_english(caller_said):
+        return max(run + 1, ENGLISH_SWITCH_LINES)
     return run + 1 if speaks_english(caller_said, language) else 0
 
 
@@ -795,7 +803,9 @@ def _language_problems(
     """
     found: list[TurnProblem] = []
     script = _SCRIPT_OF.get(language.split("-")[0].lower())
-    in_english = answers_in_english(reply, language) is not None
+    in_english = answers_in_english(reply, language) is not None and not asks_for_english(
+        caller_said
+    )
     if script is not None and in_english and len(script[1].findall(caller_said)) >= 3:
         found.append(
             TurnProblem(
@@ -2636,6 +2646,26 @@ def changed_choice(said: str, said_before: str) -> frozenset[str] | None:
     return None
 
 
+#: English negations `_NOT_THAT` leaves to the founder's words or does not need for a choice:
+#: "I don't know English" asks for nothing.
+_EN_NEGATION: Final = re.compile(r"n['\u2019]?t\b|\bcannot\b|\bno\b|\bnever\b", re.IGNORECASE)
+
+
+def asks_for_english(said: str) -> bool:
+    """Whether the caller asks for English, or says they follow it: a clause naming English,
+    in any letters ("in English please", the word said in Telugu or Hindi letters, matched by
+    its sound), that turns nothing down. The in-call rule keeps the greeting's language "until
+    asked" (`calevate_shared.engine._SWITCH_RULE`), so a reply in English to it is right."""
+    english = sound_key("English")
+    for sentence in sentences(said):
+        for part in _CHOICE_CLAUSE.split(sentence):
+            if _NOT_THAT.search(part) or _EN_NEGATION.search(part):
+                continue
+            if any(sound_key(word).startswith(english) for word in _words(part)):
+                return True
+    return False
+
+
 _THANKS: Final = _LivePattern(lambda: _extend(r"\bthank", "turn_checks._THANKS"), re.IGNORECASE)
 
 
@@ -3096,6 +3126,7 @@ __all__ = [
     "answers_in_english",
     "asked_again",
     "asked_opening_again",
+    "asks_for_english",
     "asks_name",
     "asks_question",
     "asks_to_repeat",
