@@ -65,12 +65,22 @@ from apps.api.db.result import rowcount_of
 log = get_logger(__name__)
 
 
-async def _agent_state(session: AsyncSession, agent_id: UUID) -> str:
+async def _agent_state(session: AsyncSession, agent_id: UUID, *, for_update: bool = False) -> str:
     """The agent's status — and the existence check, so a bad agent id is a
-    clean 404 rather than an FK IntegrityError from the version insert."""
+    clean 404 rather than an FK IntegrityError from the version insert.
+
+    A write passes `for_update`: it decides stage-or-apply from this status, so the row is
+    held until it commits. Unlocked, a go-live committed between this read and the pointer
+    write left the new version applied on a live agent the engine was never sent, and the
+    next republish put it on calls unreviewed. `t0.recompile_t0` and the script builder
+    lock the same row for the same reason."""
     row = (
         await session.execute(
-            text("SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL"),
+            text(
+                "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                if for_update
+                else "SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL"
+            ),
             {"aid": agent_id},
         )
     ).first()
@@ -209,7 +219,7 @@ async def write_prompt_version(
     (`agents/script_builder.py`), or None for a freeform (raw) write — stamped at INSERT
     beside the body so the builder can reload the exact structure the author last saw.
     """
-    status = await _agent_state(session, agent_id)
+    status = await _agent_state(session, agent_id, for_update=True)
     live = status == "live"
     version = await insert_prompt_version(
         session,
@@ -290,7 +300,7 @@ async def rollback_prompt(
     than silent by construction — `prompt_routes.rollback_prompt` writes an audit row
     naming both versions.
     """
-    status = await _agent_state(session, agent_id)
+    status = await _agent_state(session, agent_id, for_update=True)
     target = (
         await session.execute(
             text(
