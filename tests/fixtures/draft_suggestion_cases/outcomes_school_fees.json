@@ -1,0 +1,19 @@
+{
+  "id": "outcomes_school_fees",
+  "kind": "outcomes",
+  "source": "stand-in",
+  "notes": "A school's fee-reminder campaign. 'Missed the due date' is this business's own outcome and must survive the system-outcome check, which matches a missed CALL, not every use of the word.",
+  "business": "Business name: Green Valley School\nBusiness type: Education\nSells or offers: Term fees",
+  "answer": {
+    "outcomes": [
+      {"label": "Fee paid", "meaning": "The parent says the fee is paid.", "counts_when": "They say they paid.", "not_when": "They only promise to pay.", "lead_status": "hot"},
+      {"label": "Promised to pay", "meaning": "The parent gives a day they will pay.", "counts_when": "They name a day.", "not_when": "They say it is already paid.", "lead_status": "interested"},
+      {"label": "Missed the due date", "meaning": "The parent has not paid and the date passed.", "counts_when": "They say they could not pay in time.", "not_when": "They paid.", "lead_status": "contacted"},
+      {"label": "Wants a fee waiver", "meaning": "The parent asks to reduce the fee.", "counts_when": "They ask for a waiver.", "not_when": "They ask for more time only.", "lead_status": "contacted"}
+    ]
+  },
+  "expect": {
+    "kept": ["Fee paid", "Promised to pay", "Missed the due date", "Wants a fee waiver"],
+    "dropped": []
+  }
+}

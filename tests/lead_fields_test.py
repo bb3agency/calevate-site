@@ -151,7 +151,10 @@ def test_a_model_answer_is_cleaned_into_fields_the_editor_accepts() -> None:
             {"label": "", "type": "text"},
             {"label": "Weird", "type": "json"},
             "not an object",
-            *({"label": f"Extra {n}", "type": "text"} for n in range(10)),
+            *(
+                {"label": label, "type": "text"}
+                for label in ("Crop", "Acreage", "Village", "Season", "Soil", "Water source")
+            ),
         ]
     }
     fields = lead_fields_draft.fields_from_model(raw)

@@ -1,0 +1,19 @@
+{
+  "id": "teach_answers_clinic_hours",
+  "kind": "teach_answers",
+  "source": "stand-in",
+  "notes": "Drafted answers to 'Questions to answer'. A figure the cited source does not hold is refused and sent back for a repair; a grounded answer and an honest null are kept.",
+  "sources": [
+    {"kind": "profile", "label": "Your business profile", "text": "Hours: Mon to Sat 09:00-18:00. Consultation fee 300 rupees."},
+    {"kind": "fact", "label": "Quick fact", "text": "Parking is free in the basement."}
+  ],
+  "answers": [
+    {"answer": {"answer": "We are open Monday to Saturday from 09:00 to 18:00.", "source": 1}, "verdict": "kept"},
+    {"answer": {"answer": "A consultation costs 300 rupees.", "source": 1}, "verdict": "kept"},
+    {"answer": {"answer": "A consultation costs 500 rupees.", "source": 1}, "verdict": "refused"},
+    {"answer": {"answer": "We open at 8 on Sundays.", "source": 1}, "verdict": "refused"},
+    {"answer": {"answer": "Parking is free.", "source": 3}, "verdict": "refused"},
+    {"answer": {"answer": "Parking is free in the basement.", "source": 2}, "verdict": "kept"},
+    {"answer": {"answer": null, "source": null}, "verdict": "none"}
+  ]
+}

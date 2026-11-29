@@ -226,7 +226,17 @@ def test_a_dismissed_suggestion_is_not_offered_again_in_any_spelling() -> None:
 
 def test_at_most_six_suggestions() -> None:
     items = [_item("add_choices", values=[f"{n}BHK"]) for n in range(6, 14)]
-    assert len(_clean(*items)) == 6
+    sold = dataclasses.replace(INPUTS, context="Sells " + ", ".join(f"{n}BHK" for n in range(14)))
+    assert len(_clean(*items, inputs=sold)) == 6
+
+
+def test_a_choice_no_caller_asked_for_must_be_named_by_the_business() -> None:
+    """An added choice nobody asked for is the model's guess at what such a business sells
+    unless the business's own words name it."""
+    sells = dataclasses.replace(INPUTS, context="Sells or offers: 4 BHK villas")
+    (kept,) = _clean(_item("add_choices", values=["4 BHK villa"], source="business"), inputs=sells)
+    assert kept.values == ["4 BHK villa"] and kept.callers == 0
+    assert _clean(_item("add_choices", values=["Farmhouse"], source="business"), inputs=sells) == []
 
 
 def test_a_second_caller_changes_the_inputs_and_a_third_does_not() -> None:
@@ -476,6 +486,14 @@ def _setup(monkeypatch: pytest.MonkeyPatch, *, trial: bool, model: _Model) -> No
     monkeypatch.setattr(field_suggestion_routes, "trial_billing_active", _active)
     monkeypatch.setattr(passer, "ask_json", model)
     monkeypatch.setattr(passer, "google_assist_leg", _Leg)
+    real_context = passer.business_context
+
+    async def _sells_6bhk(tenant_id: UUID, **kw: Any) -> tuple[str, str | None]:
+        # The stand-in answer adds 6BHK with no caller asking, so the business must name it.
+        description, vertical = await real_context(tenant_id, **kw)
+        return f"{description}\nSells or offers: 6BHK flats", vertical
+
+    monkeypatch.setattr(passer, "business_context", _sells_6bhk)
 
 
 async def _bhk_line() -> tuple[UUID, str, str, UUID]:
@@ -648,7 +666,7 @@ async def _http(method: str, path: str, token: str, slug: str | None = None) -> 
 
 
 async def _seed(tenant_id: UUID, line_id: UUID, *items: dict[str, Any]) -> list[Suggestion]:
-    inputs = dataclasses.replace(INPUTS, fields=[BHK], captured={})
+    inputs = dataclasses.replace(INPUTS, fields=[BHK], captured={}, context="Sells 7BHK flats")
     made = passer.suggestions_from_model({"suggestions": list(items)}, inputs)
     async with tenant_session(tenant_id) as session:
         await session.execute(

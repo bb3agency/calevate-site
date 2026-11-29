@@ -23,7 +23,7 @@ from apps.api.main import app
 from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
-from apps.workers.script_assist import JsonAnswer
+from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
 from calevate_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -308,7 +308,8 @@ def test_a_draft_is_kept_only_with_a_source_that_exists() -> None:
     grounded = draft_worker.parse_draft({"answer": " We open at 9. ", "source": 1}, sources)
     assert grounded is not None and grounded.answer == "We open at 9."
     assert grounded.source is sources[0]
-    assert draft_worker.parse_draft({"answer": "We open at 9.", "source": 7}, sources) is None
+    with pytest.raises(UnusableAnswerError):
+        draft_worker.parse_draft({"answer": "We open at 9.", "source": 7}, sources)
     unsourced = draft_worker.parse_draft({"answer": "We open at 9.", "source": None}, sources)
     assert unsourced is not None and unsourced.answer is None
     empty = draft_worker.parse_draft({"answer": None, "source": None}, sources)
@@ -318,8 +319,11 @@ def test_a_draft_is_kept_only_with_a_source_that_exists() -> None:
 def test_a_draft_with_a_figure_its_source_does_not_hold_is_not_used() -> None:
     """A-21: the cited source is checked, not only named."""
     sources = [questions.Source("profile", "Your business profile", "Hours: Mon 09:00-18:00")]
-    assert draft_worker.parse_draft({"answer": "We open at 8.", "source": 1}, sources) is None
-    assert draft_worker.parse_draft({"answer": "It costs ₹500.", "source": 1}, sources) is None
+    for invented in ("We open at 8.", "It costs ₹500."):
+        with pytest.raises(UnusableAnswerError) as refused:
+            draft_worker.parse_draft({"answer": invented, "source": 1}, sources)
+        # The rule goes back to the model for its one repair, never the answer's words.
+        assert invented not in refused.value.problems
     kept = draft_worker.parse_draft({"answer": "We are open 9 to 18.", "source": 1}, sources)
     assert kept is not None and kept.answer == "We are open 9 to 18."
 

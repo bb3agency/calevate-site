@@ -43,6 +43,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import google_assist_leg
+from apps.api.agents.draft_checks import (
+    asks_sensitive,
+    carries_personal_data,
+    clip_words,
+    content_words,
+    is_filler,
+    restates,
+    too_wordy,
+)
 from apps.api.agents.extraction_routes import validate_fields
 from apps.api.agents.field_suggestions import (
     CHOICE_MAX,
@@ -83,7 +92,7 @@ from apps.api.db.session import tenant_session
 from apps.api.teach.pinned import list_pinned
 from apps.workers.lead_fields_draft import _key_for, business_context
 from apps.workers.redaction import redact
-from apps.workers.script_assist import JsonAnswer, ask_json
+from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
 log = get_logger(__name__)
 
@@ -251,18 +260,11 @@ class Inputs:
         return hashlib.sha256(body.encode()).hexdigest()
 
 
-def _clip(value: Any, limit: int) -> str:
-    words = " ".join(str(value or "").split())
-    if len(words) <= limit:
-        return words
-    return words[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-")
-
-
 def _choices(raw: Any) -> list[str]:
     out: list[str] = []
     seen: set[str] = set()
     for item in raw if isinstance(raw, list) else []:
-        choice = _clip(item, CHOICE_MAX)
+        choice = clip_words(item, CHOICE_MAX)
         if choice and normalise(choice) and normalise(choice) not in seen:
             seen.add(normalise(choice))
             out.append(choice)
@@ -309,48 +311,6 @@ def suggestions_from_model(raw: dict[str, Any], inputs: Inputs) -> list[Suggesti
     return out
 
 
-#: Words a detail's label shares with many unrelated details ("Phone Type", "Call Type";
-#: "Installation Status", "Payment Status"), so sharing one says nothing about overlap.
-_GENERIC_WORDS: Final = frozenset(
-    {
-        "the", "of", "and", "for", "to", "a", "an", "their", "is", "by", "in", "on",
-        "call", "calls", "caller", "callers", "lead", "leads", "person", "customer",
-        "type", "kind", "level", "status", "detail", "details", "info", "information",
-        "needed", "required", "preferred", "primary", "main", "current",
-    }
-)  # fmt: skip
-
-
-def _words(text: str) -> set[str]:
-    spaced = "".join(ch if ch.isalnum() else " " for ch in text.lower())
-    return {w for w in spaced.split() if len(w) > 2 and w not in _GENERIC_WORDS}
-
-
-def restates(candidate: ExtractionField, fields: list[ExtractionField]) -> bool:
-    """Whether a new detail records what one already there records, in other words.
-
-    Owners read the suggestions as a list of things they are not recording yet; on 25 Nov 2026
-    a campaign that had "Interaction Outcome", "Installation Status" and "Setup Progress" was
-    offered "Call Outcome" (its choices those three details again) and "Follow Up Needed"
-    (one of that outcome's own choices). The model is told not to, and this holds it to that:
-    a new detail is the same as one that exists when their labels share a word that names what
-    is recorded ("Call Outcome" / "Interaction Outcome"), when half its choices are choices of
-    one detail already there, or when its label is itself a choice of one ("Follow Up Needed"
-    beside a "Follow-up required" choice), since that answer is read off the other detail.
-    """
-    label = _words(candidate.label)
-    mine = {normalise(v) for v in candidate.enum_values or []}
-    for other in fields:
-        if label & _words(other.label):
-            return True
-        theirs = [normalise(v) for v in other.enum_values or []]
-        if mine and len(mine & set(theirs)) * 2 >= len(mine):
-            return True
-        if label and any(label <= _words(choice) for choice in other.enum_values or []):
-            return True
-    return False
-
-
 def _one(
     item: dict[str, Any],
     inputs: Inputs,
@@ -359,10 +319,14 @@ def _one(
 ) -> Suggestion | None:
     kind = item.get("kind")
     source = item.get("source")
-    reason = _clip(item.get("reason"), REASON_MAX)
+    reason = clip_words(item.get("reason"), REASON_MAX)
     if source not in ("purpose", "script", "business", "facts", "calls") or not reason:
         return None
     values = _choices(item.get("values"))
+    # Offered to an owner and, accepted, written into every later call's notes: a value
+    # that is or holds a phone number, an id or a copied mask has no place in either.
+    if carries_personal_data(reason, item.get("label"), item.get("hint"), *values):
+        return None
     if kind == "new_field":
         # A new detail is a question the agent will ask every caller, so it must serve this
         # job: what it is for, something its script asks, or what callers keep telling it. The
@@ -381,6 +345,12 @@ def _one(
         if not values or len(have) + len(values) > MAX_CHOICES:
             return None
         callers = _callers_for(values, inputs.unlisted.get(target.key, []))
+        # No caller asked for it, so the business's own words must name it: a choice for
+        # something they never mention is the model's guess at what such a business sells.
+        if not callers:
+            values = [v for v in values if mentioned(v, inputs.context)]
+            if not values:
+                return None
     else:
         recorded = inputs.captured.get(target.key, {})
         # The stored spelling, and never one the agent captured recently: removing a choice
@@ -403,6 +373,17 @@ def _one(
         source=source,
         callers=callers,
     )
+
+
+def _stems(text: str) -> set[str]:
+    return {word.removesuffix("s") for word in content_words(text)}
+
+
+def mentioned(choice: str, text: str) -> bool:
+    """Whether every word that names something in `choice` is in `text`, a plural read as
+    its singular ("Paddy seeds" in a description that sells "paddy seed"). A choice of no
+    such word ("Yes", "Other", "6") names no product and passes."""
+    return _stems(choice) <= _stems(text)
 
 
 #: The shortest evidence that can tie a detail to the text: a few letters match by chance.
@@ -617,13 +598,16 @@ def _new_field(
     inputs: Inputs,
     taken: set[str],
 ) -> Suggestion | None:
-    label = _clip(item.get("label"), LABEL_MAX)
+    label = clip_words(item.get("label"), LABEL_MAX)
     key = _key_for(label, set()) if label else None
     # A label that spells a detail the agent or every lead already has ("Name", "BHK" a
     # second time) is that detail again, not a new one; a numbered "name_2" would be a
     # second column for the same answer.
     labels = {normalise(f.label) for f in inputs.fields} | {normalise(f.label) for f in CORE_FIELDS}
     if key is None or key in taken or normalise(label) in labels or core_meaning(label):
+        return None
+    # A heading the owner reads at a glance, naming something only this business records.
+    if is_filler(label) or too_wordy(label) or asks_sensitive(label):
         return None
     # A judgement of the call restates the step reading and the outcome, and disagreed with
     # them on the Rytu Khata call of 28 Nov 2026 (`lead_fields_draft.fields_from_model`).
@@ -640,7 +624,7 @@ def _new_field(
         label=label,
         type=kind,
         enum_values=choices or None,
-        reason=_clip(item.get("hint"), HINT_MAX),
+        reason=clip_words(item.get("hint"), HINT_MAX),
         required=False,
     )
     try:
@@ -845,26 +829,50 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
     captured: dict[str, dict[str, int]] = {}
     for key, value, count in captured_rows:
         captured.setdefault(str(key), {})[str(value)] = int(count)
-    purpose = _purpose_text(aims, script)
-    noun = "campaign" if kind == "campaign" else "line"
-    parts = [f"What this {noun} is for:\n{purpose or 'Not written yet.'}", description]
-    body = script_text(script)
-    if body:
-        parts.append("The agent's script:\n" + body[:SCRIPT_CHARS])
-    if facts:
-        quick = "\n".join(f"{f.question}: {f.answer}" if f.question else f.answer for f in facts)
-        parts.append("Quick facts:\n" + quick[:FACTS_CHARS])
-    parts.append("The agent's lead details now:\n" + _fields_text(fields))
+    quick = "\n".join(f"{f.question}: {f.answer}" if f.question else f.answer for f in facts)
+    context, body, purpose = model_view(
+        kind,
+        purpose=_purpose_text(aims, script),
+        description=description,
+        script=script_text(script),
+        facts=quick,
+        fields=fields,
+    )
     # The unlisted answers are appended by `Inputs.description`; `_aggregate` redacted them.
     return Inputs(
-        context=redact("\n\n".join(parts)).text,
-        script=redact(body[:SCRIPT_CHARS]).text if body else "",
-        purpose=redact(purpose).text,
+        context=context,
+        script=body,
+        purpose=purpose,
         fields=fields,
         unlisted=unlisted,
         captured=captured,
         dismissed=frozenset(dismissed),
     )
+
+
+def model_view(
+    kind: JobKind,
+    *,
+    purpose: str,
+    description: str,
+    script: str,
+    facts: str,
+    fields: list[ExtractionField],
+) -> tuple[str, str, str]:
+    """What the model reads, the script and the purpose, each redacted WHOLE and only then
+    cut to its share. Cut first, a phone number across the cut keeps eight of its ten
+    digits, too few for `redact` to know it as a phone, and those reach the model unmasked
+    (the defect `copilot_memory._facts_of` had, 0.7.3)."""
+    purpose = redact(purpose).text
+    script = redact(script).text[:SCRIPT_CHARS] if script else ""
+    noun = "campaign" if kind == "campaign" else "line"
+    parts = [f"What this {noun} is for:\n{purpose or 'Not written yet.'}", description]
+    if script:
+        parts.append("The agent's script:\n" + script)
+    if facts:
+        parts.append("Quick facts:\n" + redact(facts).text[:FACTS_CHARS])
+    parts.append("The agent's lead details now:\n" + _fields_text(fields))
+    return redact("\n\n".join(parts)).text, script, purpose
 
 
 def _aggregate(rows: Any, choice_keys: list[str]) -> dict[str, list[tuple[str, int]]]:
@@ -994,12 +1002,19 @@ async def _store(
             )
 
 
+#: Sent back for one repair when the answer had no list of suggestions.
+SUGGESTIONS_SHAPE_PROBLEM: Final = (
+    "the answer must be an object whose `suggestions` is a list; an empty list when the "
+    "details already fit"
+)
+
+
 def _parser(inputs: Inputs) -> Any:
     def parse(raw: dict[str, Any]) -> list[Suggestion] | None:
         # An empty list is a real answer ("the details already fit"); only a malformed one is
         # no answer, so the ladder's repair gets its chance.
         if not isinstance(raw.get("suggestions"), list):
-            return None
+            raise UnusableAnswerError(SUGGESTIONS_SHAPE_PROBLEM)
         return suggestions_from_model(raw, inputs)
 
     return parse
@@ -1136,6 +1151,8 @@ __all__ = [
     "SYSTEM_PROMPT",
     "Inputs",
     "gather",
+    "mentioned",
+    "model_view",
     "offer_request_details",
     "rebuild_collect",
     "script_text",

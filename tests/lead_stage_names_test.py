@@ -253,6 +253,34 @@ async def test_suggestions_come_from_the_businesss_own_outcomes_and_goals() -> N
     }
 
 
+async def test_a_name_already_read_or_already_offered_is_not_offered() -> None:
+    """A platform name or the business's own name for any stage would be refused on save
+    (`clean_stage_labels`) or give two stages one name; a name offered under two stages
+    leaves the owner to guess which it is for."""
+    tenant_id, token = await _tenant("custom", "Salon Eleven")
+    agent_id = await _agent_id(tenant_id)
+    outcomes = [
+        {"key": "contacted_once", "label": "Contacted", "lead_status": "interested"},
+        {"key": "booked", "label": "Booked a slot", "lead_status": "hot"},
+        {"key": "booked_again", "label": "booked-a-slot", "lead_status": "interested"},
+        {"key": "regular", "label": "Regular client", "lead_status": "interested"},
+        {"key": "ring", "label": "Ring 9876543210", "lead_status": "interested"},
+    ]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
+            {"o": json.dumps(outcomes), "aid": agent_id},
+        )
+        await session.execute(
+            text("UPDATE organizations SET lead_stage_labels = CAST(:l AS jsonb) WHERE id = :tid"),
+            {"l": json.dumps({"won": "Regular client"}), "tid": tenant_id},
+        )
+    code, body = await _call("GET", "/v1/lead-stages/suggestions", token)
+    assert code == 200, body
+    offered = {s["key"]: s["names"] for s in body["suggestions"]}
+    assert offered == {"hot": ["Booked a slot"]}
+
+
 @pytest.mark.rls
 async def test_a_files_columns_are_saved_for_the_next_file() -> None:
     _, token = await _tenant("custom")

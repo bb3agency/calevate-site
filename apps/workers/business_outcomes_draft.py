@@ -46,6 +46,12 @@ from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.call_outcomes import dump_outcomes
+from apps.api.agents.draft_checks import (
+    carries_personal_data,
+    clip_words,
+    normalise,
+    too_wordy,
+)
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_BUSINESS_OUTCOMES,
@@ -60,7 +66,7 @@ from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.workers.lead_fields_draft import business_context
 from apps.workers.pipeline import load_moments_brief
 from apps.workers.redaction import redact
-from apps.workers.script_assist import JsonAnswer, ask_json
+from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
 log = get_logger(__name__)
 
@@ -71,6 +77,21 @@ DRAFT_TIMEOUT_S: Final = 45.0
 DRAFT_MAX_TOKENS: Final = 1200
 #: The description handed to the model, in characters.
 MAX_CONTEXT_CHARS: Final = 7000
+#: The prompt asks for at least this many; fewer standing after the checks, with some
+#: dropped, and the model is told which and why, once.
+MIN_DRAFTED_OUTCOMES: Final = 3
+
+#: An outcome the system already records on its own, whatever the business calls it: a
+#: missed or dropped call, an early hang-up, a booked call back, a hand-over to a person,
+#: or a caller who needs one. Matched on the label in plain English words, because the
+#: model is told to write labels in English for the owner.
+_SYSTEM_MEANING: Final = re.compile(
+    r"\b(?:call ?backs?|missed calls?|calls? (?:was )?(?:missed|dropped|disconnected)|"
+    r"dropped calls?|no answer|not answered|unanswered|hung up|hang up|voicemail|"
+    r"transferred to|handed (?:over|to)|needs? (?:a |the )?(?:person|human|staff|owner|"
+    r"manager)|wrong number)\b",
+    re.IGNORECASE,
+)
 
 _SYSTEM_OUTCOMES: Final = (
     f"You name the ways a phone call can end for one {BUSINESS_KIND}, as its owner "
@@ -179,32 +200,45 @@ _DRAFT_SCHEMA: Final = {
 
 
 def outcomes_from_model(raw: dict[str, Any]) -> list[BusinessOutcome]:
-    """The model's answer as outcomes the extractor accepts, or fewer.
+    """The model's answer as outcomes the extractor accepts, or fewer
+    (`draft_outcomes` without the reasons)."""
+    return draft_outcomes(raw)[0]
 
-    Tolerant by design, as `lead_fields_draft.fields_from_model` is: a malformed item, a
-    repeated name, an unknown lead move or a name that spells a system outcome is dropped
-    rather than failing the draft. Text over its limit is cut at a word.
+
+def draft_outcomes(raw: dict[str, Any]) -> tuple[list[BusinessOutcome], list[str]]:
+    """The outcomes that can stand, and why each dropped item was dropped, by position and
+    rule, never its text.
+
+    Tolerant by design, as `lead_fields_draft.draft_fields` is: a malformed item, a
+    repeated name in any spelling, an unknown lead move, a name that is a system outcome
+    (by key or by meaning, `_SYSTEM_MEANING`), a name that reads as a sentence, or anything
+    holding personal data is dropped rather than failing the draft. Text over its limit is
+    cut at a word.
     """
     items = raw.get("outcomes")
     if not isinstance(items, list):
-        return []
+        return [], ["`outcomes` must be a list"]
     taken: set[str] = set()
     labels: set[str] = set()
     out: list[BusinessOutcome] = []
-    for item in items:
-        if not isinstance(item, dict) or len(out) >= MAX_BUSINESS_OUTCOMES:
+    problems: list[str] = []
+    for n, item in enumerate(items):
+        if len(out) >= MAX_BUSINESS_OUTCOMES:
+            break
+        if not isinstance(item, dict):
+            problems.append(f"outcomes[{n}]: not an object")
             continue
-        label = _clip(str(item.get("label", "")), LABEL_MAX)
-        meaning = _clip(str(item.get("meaning", "")), MEANING_MAX)
-        counts_when = _clip(str(item.get("counts_when") or ""), CONDITION_MAX)
-        not_when = _clip(str(item.get("not_when") or ""), CONDITION_MAX)
+        label = clip_words(item.get("label", ""), LABEL_MAX)
+        meaning = clip_words(item.get("meaning", ""), MEANING_MAX)
+        counts_when = clip_words(item.get("counts_when") or "", CONDITION_MAX)
+        not_when = clip_words(item.get("not_when") or "", CONDITION_MAX)
         move = str(item.get("lead_status", ""))
-        if not label or label.casefold() in labels or move not in LEAD_MOVES:
-            continue
-        if re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_") in RESERVED_KEYS:
-            continue
-        key = outcome_key(label, taken)
-        if key is None:
+        why = _dropped_because(label, move, labels, (meaning, counts_when, not_when))
+        key = outcome_key(label, taken) if why is None else None
+        if why is None and key is None:
+            why = "the label needs letters"
+        if why is not None:
+            problems.append(f"outcomes[{n}]: {why}")
             continue
         try:
             outcome = BusinessOutcome.model_validate(
@@ -218,22 +252,43 @@ def outcomes_from_model(raw: dict[str, Any]) -> list[BusinessOutcome]:
                 }
             )
         except ValidationError:
+            problems.append(f"outcomes[{n}]: not a valid outcome")
             continue
-        taken.add(key)
-        labels.add(label.casefold())
+        taken.add(outcome.key)
+        labels.add(normalise(label))
         out.append(outcome)
-    return out
+    return out, problems
 
 
-def _clip(value: str, limit: int) -> str:
-    words = " ".join(value.split())
-    if len(words) <= limit:
-        return words
-    return words[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-")
+def _dropped_because(label: str, move: str, labels: set[str], lines: tuple[str, ...]) -> str | None:
+    if not label:
+        return "the label is empty"
+    if move not in LEAD_MOVES:
+        return f"lead_status must be one of {', '.join(LEAD_MOVES)}"
+    if normalise(label) in labels:
+        return "the same name as an earlier outcome"
+    if re.sub(r"[^a-z0-9]+", "_", label.lower()).strip(
+        "_"
+    ) in RESERVED_KEYS or _SYSTEM_MEANING.search(label):
+        return "an outcome the system records on its own; never propose those"
+    if too_wordy(label):
+        return "the label is longer than 2 to 4 words"
+    if carries_personal_data(label, *lines):
+        return "holds a phone number, email or other personal data"
+    return None
 
 
 def _drafted(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
-    """`outcomes_from_model`, or None so the ladder's next leg gets its chance."""
+    """The outcomes, or None so the ladder's next leg gets its chance. When the checks
+    dropped some and fewer than `MIN_DRAFTED_OUTCOMES` stand, the model is told which and
+    why, once (`ask_json`'s repair); after that `_salvaged` keeps whatever stood."""
+    kept, problems = draft_outcomes(raw)
+    if problems and len(kept) < MIN_DRAFTED_OUTCOMES:
+        raise UnusableAnswerError("; ".join(problems))
+    return kept or None
+
+
+def _salvaged(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
     return outcomes_from_model(raw) or None
 
 
@@ -333,6 +388,7 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) ->
             description,
             system_prompt(caps),
             parse=_drafted,
+            salvage=_salvaged,
             azure_format={
                 "type": "json_schema",
                 "json_schema": {
@@ -407,6 +463,7 @@ __all__ = [
     "SYSTEM_PROMPT",
     "agent_context",
     "draft_business_outcomes",
+    "draft_outcomes",
     "outcomes_from_model",
     "system_prompt",
 ]

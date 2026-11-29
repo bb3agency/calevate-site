@@ -1,0 +1,25 @@
+{
+  "id": "outcomes_restaurant",
+  "kind": "outcomes",
+  "source": "stand-in",
+  "notes": "A restaurant's inbound agent. The system's own outcomes (a call back, a missed call, a hand-over) are dropped in any wording, a repeated name in another spelling is dropped, and a sentence is not a label.",
+  "business": "Business name: Spice Route Kitchen\nBusiness type: Restaurant\nSells or offers: Table booking\nSells or offers: Party orders",
+  "answer": {
+    "outcomes": [
+      {"label": "Table booked", "meaning": "The caller booked a table.", "counts_when": "They agree a day, time and party size.", "not_when": "They only ask if tables are free.", "lead_status": "hot"},
+      {"label": "Asked about the menu", "meaning": "The caller asked what is served.", "counts_when": "They ask about dishes or prices.", "not_when": "They go on to book.", "lead_status": "contacted"},
+      {"label": "Party order enquiry", "meaning": "The caller asked about food for an event.", "counts_when": "They ask about a party order.", "not_when": "They only book a table.", "lead_status": "interested"},
+      {"label": "Not interested", "meaning": "The caller does not want anything.", "counts_when": "They say no.", "not_when": "They ask to be called later.", "lead_status": "contacted"},
+      {"label": "Call back requested", "meaning": "They want a call later.", "counts_when": "They ask for a call back.", "not_when": "They book.", "lead_status": "contacted"},
+      {"label": "Missed call", "meaning": "Nobody answered.", "counts_when": "No answer.", "not_when": "Answered.", "lead_status": "contacted"},
+      {"label": "Transferred to manager", "meaning": "Handed to the manager.", "counts_when": "The agent handed over.", "not_when": "It did not.", "lead_status": "contacted"},
+      {"label": "Table-Booked", "meaning": "A repeat in another spelling.", "counts_when": "They book.", "not_when": "They do not.", "lead_status": "hot"},
+      {"label": "Wants to order food for a big party next week", "meaning": "A sentence.", "counts_when": "They ask.", "not_when": "They do not.", "lead_status": "interested"},
+      {"label": "Ready to pay", "meaning": "Pays now.", "counts_when": "They pay.", "not_when": "They do not.", "lead_status": "won"}
+    ]
+  },
+  "expect": {
+    "kept": ["Table booked", "Asked about the menu", "Party order enquiry", "Not interested"],
+    "dropped": ["Call back requested", "Missed call", "Transferred to manager", "Table-Booked", "Wants to order food for a big party next week", "Ready to pay"]
+  }
+}
