@@ -252,3 +252,36 @@ def test_app_startup_registers_the_draft_canceller_stop_calls() -> None:
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip().splitlines()[-1] == "apps.api.campaigns.script_draft cancel_draft"
+
+
+async def test_a_ready_draft_streams_its_warnings_with_the_diff() -> None:
+    """FAILS IF: the live view's Keep, which puts the draft live, is offered without the
+    parts the draft kept as the owner had them and the warnings its repairs could not
+    clear, which the part-by-part review shows."""
+    tenant_id, campaign_id, _token = await _campaign()
+    await _request(tenant_id, campaign_id)
+    left = [
+        {"part": "stages.s0", "name": "S0", "rule": "Asks two things at once.", "unfixed": True},
+        {"part": "opening_line", "name": "", "rule": "Names a price.", "added": False},
+    ]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET script_proposal = script_proposal || jsonb_build_object("
+                "'status', 'ready', 'script', CAST(:s AS jsonb), 'left_out', CAST(:l AS jsonb)) "
+                "WHERE id = :c"
+            ),
+            {"s": NEW.model_dump_json(), "l": json.dumps(left), "c": campaign_id},
+        )
+    diffs = [
+        event.data.model_dump(mode="json")
+        async for event in script_draft.draft_events(tenant_id, "campaign", campaign_id)
+        if event.event == "diff"
+    ]
+    [diff] = diffs
+    assert [(p["part"], p["unfixed"]) for p in diff["left_out"]] == [
+        ("stages.s0", True),
+        ("opening_line", False),
+    ]
+    assert diff["left_out"][0]["label"] == "Step “S0”"
+    assert diff["left_out"][1]["rule"] == "Names a price."

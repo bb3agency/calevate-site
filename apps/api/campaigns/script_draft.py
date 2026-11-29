@@ -25,7 +25,7 @@ the draft may not keep, so they are sent once the draft is stored, in script ord
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
@@ -33,7 +33,7 @@ from uuid import UUID
 
 from calevate_shared.call_script import CallScript
 from fastapi.sse import ServerSentEvent
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,12 +41,14 @@ from apps.api.agents.script_proposals import (
     WORKING_PHASES,
     DraftPhase,
     LineOp,
+    part_label,
     script_diff,
 )
 from apps.api.campaigns.workspace import CampaignProposal, read_call_script, read_script_proposal
 from apps.api.copilot import run_control
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.workers.script_assist import LeftOut
 
 HolderKind = Literal["campaign", "inbound_line"]
 
@@ -87,9 +89,22 @@ class DraftChange(_Event):
     after: str | None
 
 
+class DraftLeftOut(_Event):
+    """A part the draft kept as the owner had it, or a warning its repairs could not clear:
+    the page's `CampaignLeftOutOut`, so the live view names them before Keep as the
+    part-by-part review does."""
+
+    part: str
+    label: str
+    rule: str
+    added: bool
+    unfixed: bool
+
+
 class DraftDiffEvent(_Event):
     changes: list[DraftChange]
     proposal_id: UUID
+    left_out: list[DraftLeftOut] = Field(default_factory=list)
 
 
 class DraftCancelOut(_Event):
@@ -152,10 +167,14 @@ def phase_of(snapshot: DraftSnapshot) -> DraftPhaseEvent | None:
 
 
 def ready_events(
-    proposal_id: UUID, base: CallScript | None, script: CallScript
+    proposal_id: UUID,
+    base: CallScript | None,
+    script: CallScript,
+    left_out: Sequence[LeftOut] = (),
 ) -> list[ServerSentEvent]:
     """A written draft's lines in script order, then its diff against the script it was
-    written from."""
+    written from, with what it left out (`left_out`): Keep in the live view puts the draft
+    live, so its warnings must be on screen before it."""
     changes = script_diff(base, script)
     events = [
         ServerSentEvent(
@@ -173,6 +192,16 @@ def ready_events(
                 changes=[
                     DraftChange(path=c.path, label=c.label, op=c.op, before=c.before, after=c.after)
                     for c in changes
+                ],
+                left_out=[
+                    DraftLeftOut(
+                        part=p.part,
+                        label=part_label(p),
+                        rule=p.rule,
+                        added=p.added,
+                        unfixed=p.unfixed,
+                    )
+                    for p in left_out
                 ],
             ),
         )
@@ -221,7 +250,8 @@ async def draft_events(
             yield ServerSentEvent(event="phase", data=now, retry=RETRY_MS if sent is None else None)
             sent = now
             if now.phase == "ready" and proposal.script is not None:
-                for event in ready_events(proposal_id, base, proposal.script):
+                events = ready_events(proposal_id, base, proposal.script, proposal.left_out)
+                for event in events:
                     yield event
             if now.phase in TERMINAL_PHASES:
                 return
