@@ -17,7 +17,7 @@ the owner's own words. English, because the owner's request is; nothing here nam
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from calevate_shared.device_paths import platforms
@@ -316,11 +316,16 @@ def noted_details(text: str) -> tuple[NotedDetail, ...]:
     return tuple(out.values())
 
 
-#: Headings whose part holds rules for every step ("NEVER: ...", "RULES: ...", "TONE: ...").
+#: Headings whose part holds rules for every step ("NEVER: ...", "RULES: ...", "TONE: ...",
+#: "IF THEY GET STUCK OR STOP: ..."). A stuck rule binds every step the person acts in: on
+#: 29 Nov 2026 the owner's "can't find a button -> never guess where it is" reached no step,
+#: and the agent named two places for one button.
 _EVERY_STEP: Final = re.compile(
-    r"^(?:never|always|rules?|tone|style|do\s+not|don'?t|general|throughout|for\s+every)\b",
+    r"^(?:never|always|rules?|tone|style|do\s+not|don'?t|general|throughout|for\s+every|"
+    r"(?:if|when)\s+(?:they|the\s+\w+)\s+(?:get\s+|are\s+|is\s+)?stuck|stuck)\b",
     re.IGNORECASE,
 )
+_STUCK_HEADING: Final = re.compile(r"\bstuck\b", re.IGNORECASE)
 #: Headings whose part holds the answers to callers' questions ("ANSWERS: free -> ...").
 _ANSWERS: Final = re.compile(
     r"^(?:answers?|questions?|faqs?|if\s+(?:they|asked)|common\s+questions)\b", re.IGNORECASE
@@ -330,6 +335,18 @@ _ANSWERS: Final = re.compile(
 def every_step_rules(sections: tuple[OwnerSection, ...]) -> str:
     """The parts of the request that bind every step, each under its heading."""
     return " ".join(f"{s.name}: {s.body}" for s in sections if _EVERY_STEP.search(s.name))
+
+
+def stuck_rules(text: str) -> tuple[tuple[str, str], ...]:
+    """The owner's cases for a person stuck on what to do ("Can't find a button -> never
+    guess where it is ..."), from a "stuck" part of the request, as (when, what to do)."""
+    return tuple(
+        case
+        for s in owner_sections(text)
+        if _STUCK_HEADING.search(s.name)
+        for case in owner_cases(s.body)
+        if not routes_only(case[1])
+    )
 
 
 def owner_answers(text: str) -> tuple[tuple[str, str], ...]:
@@ -342,19 +359,307 @@ def owner_answers(text: str) -> tuple[tuple[str, str], ...]:
     )
 
 
+# --- the actions one part asks for ---------------------------------------------------------
+
+#: A numbered item ("3. Add a farm: tap ..."), at a line start or after a space.
+_ITEM_MARK: Final = re.compile(r"(?:^|(?<=\s))(\d{1,2})[.)]\s+")
+#: The name an owner gives a sub-step: short, with no sentence end or quote in it.
+_ITEM_LABEL: Final = re.compile(r"^(?P<label>[A-Za-z][^:.!?\"\n“]{0,40}?)\s*:\s+")
+_ITEM_LABEL_WORDS: Final = 5
+
+
+def _items(body: str) -> list[str]:
+    """The numbered list 1, 2, 3 ... in `body`, each item's text on one line."""
+    run: list[re.Match[str]] = []
+    for mark in _ITEM_MARK.finditer(body or ""):
+        number = int(mark.group(1))
+        if number == 1 and len(run) <= 1:
+            run = [mark]
+        elif number == len(run) + 1:
+            run.append(mark)
+    return [
+        " ".join(body[m.end() : run[n + 1].start() if n + 1 < len(run) else len(body)].split())
+        for n, m in enumerate(run)
+    ]
+
+
+def labelled_items(body: str) -> tuple[OwnerSection, ...]:
+    """The named sub-steps of one part ("1. Sign in: tap the icon ..."), each as its name and
+    what follows it; () unless the part has two or more and every one is named."""
+    out = []
+    for item in _items(body):
+        found = _ITEM_LABEL.match(item)
+        if found is None or len(found.group("label").split()) > _ITEM_LABEL_WORDS:
+            return ()
+        out.append(OwnerSection(found.group("label").strip(), item[found.end() :].strip()))
+    return tuple(out) if len(out) >= 2 else ()
+
+
+def _named_score(name: str, heading: str) -> float:
+    """How much of `heading` (its "(...)" aside and "STEP n" left out) the name `name` says."""
+    words = _words(re.sub(r"^step\s*\d+|\([^)]*\)", "", heading, flags=re.IGNORECASE))
+    return len(_words(name) & words) / len(words) if words else 0.0
+
+
+def part_for(
+    sections: tuple[OwnerSection, ...],
+    name: str,
+    intent: str = "",
+    *,
+    number: int | None = None,
+    device: str | None = None,
+) -> str:
+    """The owner's own words about the plan step `name`: its part (`section_for`), or, where
+    a part lays named sub-steps ("SET-UP STEPS: 1. Sign in: ... 2. Language: ..."), the
+    sub-step whose name the step's name says more of than of any heading; for one device's
+    side step (`device`, a platform id), that device's path in its part. "" when none
+    matches. A "STEP n" heading for the step's own number is never passed over.
+
+    Before the sub-steps were read, a step called "Sign in" matched no heading, so its
+    writer never saw the owner's "type the OTP" and the call dropped it (29 Nov 2026)."""
+    found = section_for(sections, name, intent, number=number)
+    if found is not None and number is not None and found.number == number:
+        return found.body
+    best_score = _named_score(name, found.name) if found is not None else 0.0
+    best_item = ""
+    whole: list[str] = []
+    for section in sections:
+        for item in labelled_items(section.body):
+            score = _named_score(name, item.name)
+            if score >= 1.0:
+                whole.append(item.body)
+            if score > best_score:
+                best_score, best_item = score, item.body
+    # A step named for two sub-steps ("First expense and sale", where the outline had no room
+    # for both) does both, each action of each its own entry.
+    if len(whole) > 1:
+        return "\n".join(whole)
+    if best_item:
+        return best_item
+    if found is None:
+        return ""
+    if device is not None:
+        return device_ways(found.body).get(device, found.body)
+    return found.body
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerAction:
+    """One thing the owner has the person do, in their words, and, where the owner set a
+    checkpoint on it, what the person must describe before the call goes on ("": none)."""
+
+    action: str
+    check: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerSteps:
+    """What one part of the request has the person do: its actions in order, and the
+    owner's other sentences in it ("If they later want the other language, take them back
+    ..."), which say how the step goes rather than what to tap."""
+
+    actions: tuple[OwnerAction, ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+_DOES_VERBS: Final = (
+    r"tap|press|click|type|enter|open|choose|pick|select|save|add|install|download|scroll|"
+    r"swipe|search|fill\s+in|go\s+to|log\s+in|sign\s+in|allow|accept|switch|turn\s+on"
+)
+#: What starts one thing to do on the phone, at a clause's start only, so "the Add button"
+#: never reads as one. "Save their reason in ..." is the agent noting a detail, not a tap.
+_DOES: Final = re.compile(
+    rf"^(?:{_DOES_VERBS})\b(?!\s+(?:their|his|her|the\s+person's)\s+(?:reason|answer|details?))",
+    re.IGNORECASE,
+)
+#: A question that is its own turn inside a list of actions ("ask whether they want the app
+#: in Telugu or English"): the person chooses, and the actions after it follow the choice.
+_ASKS_CHOICE: Final = re.compile(
+    r"^ask\s+(?:them\s+)?(?:whether|which|if)\s+(?!they\s+(?:can\s+)?see\b)", re.IGNORECASE
+)
+#: "go on only when they say ...": what the "ask what they see" before it listens for.
+_REFINES: Final = re.compile(
+    r"^go\s+on\s+only\s+(?:when|once|after)\s+they\s+(?:say|describe|tell\s+you)\s+"
+    r"(?:that\s+)?(?P<what>.+)$",
+    re.IGNORECASE,
+)
+#: A checkpoint the owner sets after an action, each with what the person must describe.
+_CHECKS: Final = (
+    _REFINES,
+    re.compile(r"^ask\s+(?:them\s+)?(?:whether|if)\s+(?P<what>they\s+(?:can\s+)?see\b.+)$", re.I),
+    re.compile(r"^ask\s+(?:them\s+)?(?P<what>what\s+they\s+(?:can\s+)?see\b.*)$", re.IGNORECASE),
+    re.compile(
+        r"^ask\s+(?:them\s+)?to\s+(?:tell|say|read)\s+(?:you\s+)?(?:when\s+|whether\s+|if\s+)?"
+        r"(?P<what>.+)$",
+        re.IGNORECASE,
+    ),
+)
+#: "they see the icon on their home screen" is said as what they describe: "the icon ...".
+_SEES: Final = re.compile(
+    r"^they\s+(?:can\s+)?(?:see|say)\s+(?:that\s+)?(?=the\b|their\b|a\b)", re.I
+)
+#: An owner's note on the list itself, not a thing to do ("Each is its own turn.").
+_LIST_NOTE: Final = re.compile(
+    r"^(?:each\s+(?:one\s+)?is\s+(?:its|a)\s+own\s+turn|one\s+(?:action|thing)\s+(?:per|a)\s+turn)",
+    re.IGNORECASE,
+)
+_SENTENCE: Final = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"“])")
+#: Where one action ends and the next begins inside a sentence: ";", ", then", " then", a
+#: comma before an action's verb, and "and ask" before a checkpoint. A plain "and" is kept:
+#: "Type rytukhata.com and open it" is one action as the owner numbered it.
+_JOIN: Final = re.compile(
+    rf"\s*;\s*|,?\s+(?:and\s+)?then\b,?\s*|,\s*(?=(?:{_DOES_VERBS})\b)|\s+and\s+(?=ask\b)",
+    re.IGNORECASE,
+)
+_LEAD: Final = re.compile(
+    r"^(?:(?:and|then|now|next|first|finally)\b[,\s]*|as\s+a\s+separate\s+turn\b[,\s]*)+",
+    re.IGNORECASE,
+)
+
+
+def _clauses(text: str) -> list[str]:
+    out = []
+    # A line holding a case ("forgot -> remind them") is an answer or a way out, read by
+    # `owner_cases`, never an action or a note.
+    lines = [
+        " ".join(line.split()) for line in (text or "").splitlines() if not _ARROW.search(line)
+    ]
+    for item in (i for line in lines if line for i in (_items(line) or [line])):
+        for sentence in _SENTENCE.split(item):
+            for clause in _JOIN.split(sentence):
+                said = _LEAD.sub("", clause.strip()).strip(" .,:")
+                if said:
+                    out.append(said)
+    return out
+
+
+def _capitalised(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def owner_steps(text: str) -> OwnerSteps:
+    """The actions `text` (one part of the request, or one device's path) has the person do,
+    each its own entry in the owner's order and words, with the checkpoints the owner set on
+    them, and its other sentences. No actions when it names nothing to do on the phone (a
+    part that only asks or explains).
+
+    Read by code so none is lost: the 29 Nov 2026 call dropped the owner's "type the OTP",
+    their "Expenses" and "Add Expense" taps and "choose the farm", and said a whole sale in
+    one turn, because the writer listed the actions itself."""
+    actions: list[OwnerAction] = []
+    notes: list[str] = []
+    said: list[str] = []
+    for clause in _clauses(text):
+        if _LIST_NOTE.match(clause):
+            continue
+        sentence = _capitalised(clause) + ("" if clause[-1] in "?!" else ".")
+        check = next((m for c in _CHECKS if (m := c.match(clause))), None)
+        if check is not None and actions:
+            last = actions[-1]
+            # "Ask what they see; go on only when they say the page is open": the second
+            # says what the first listens for.
+            if check.re is _REFINES or not last.check:
+                what = _SEES.sub("", check.group("what").strip(" ."))
+                actions[-1] = OwnerAction(last.action, what)
+            continue
+        said.append(sentence)
+        if _DOES.match(clause) or _ASKS_CHOICE.match(clause):
+            actions.append(OwnerAction(_capitalised(clause)))
+        else:
+            notes.append(sentence)
+    # A part laying one path per device is split into side steps, each of which reads its
+    # own path (`part_for`); the step that asks which device has none of its actions.
+    if not any(_DOES.match(a.action) for a in actions) or len(device_ways(text)) > 1:
+        return OwnerSteps(notes=tuple(said))
+    return OwnerSteps(tuple(actions), tuple(notes))
+
+
+#: "At these five points ask what they see ...: the page opened, the icon is on the home
+#: screen, ...": the owner's checkpoints named once for a part's sub-steps.
+_POINTS: Final = re.compile(
+    r"\bat\s+(?:these|the\s+following|those)\s+(?:\w+\s+)?(?:points?|places?|moments?)\b"
+    r"[^\n]*:\s*(?P<listed>[^:\n]+?)\s*\.?$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def checkpoint_points(text: str) -> tuple[str, ...]:
+    """The checkpoints an owner lists once for several sub-steps (`_POINTS`), in order."""
+    found = _POINTS.search(text or "")
+    if found is None:
+        return ()
+    return tuple(p.strip(" .") for p in found.group("listed").split(",") if p.strip(" ."))
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:4] for w in _words(text) if len(w) >= 4}
+
+
+def with_points(name: str, steps: OwnerSteps, points: tuple[str, ...]) -> OwnerSteps:
+    """`steps` (the sub-step called `name`) with the owner's listed checkpoint for it on its
+    last action, when none of its actions has one and a point shares a word with its name:
+    "they are signed in" for "Sign in", "the dashboard total" for "Dashboard"."""
+    if not steps.actions or any(a.check for a in steps.actions):
+        return steps
+    point = next((p for p in points if _stems(p) & _stems(name)), None)
+    if point is None:
+        return steps
+    last = steps.actions[-1]
+    return replace(steps, actions=(*steps.actions[:-1], OwnerAction(last.action, point)))
+
+
+#: "Then ask whether the icon is already on their home screen." before its cases.
+_ASKS_WHETHER: Final = re.compile(r"\bask\s+(?:them\s+)?whether\s+(?P<what>[^.?;\n]{4,160})", re.I)
+#: A case that is only a yes or a no, which needs its question to read on its own.
+_BARE_ANSWER: Final = re.compile(r"^(?:yes|no|not\s+sure|maybe)\b", re.IGNORECASE)
+_GO_TO_PART: Final = re.compile(
+    r"\bgo(?:es)?\s+(?:on\s+|back\s+)?to\s+[\"“]?(?P<name>[^\"”.;,]+)", re.IGNORECASE
+)
+
+
+def owner_routes(body: str) -> tuple[tuple[str, str], ...]:
+    """The ways one part of the request sends the call to another part by name ("Yes -> go
+    to "First entry""), as (when, the part's name), in order. A bare yes or no carries the
+    question it answers ("No, or not sure (asked whether the icon is on their home
+    screen)"), so the way out reads on its own."""
+    out: list[tuple[str, str]] = []
+    seen = 0
+    for line in (body or "").splitlines():
+        at = body.find(line, seen)
+        seen = at + len(line)
+        for when, said in owner_cases(line):
+            target = _GO_TO_PART.search(said)
+            if target is None:
+                continue
+            asked = [m.group("what") for m in _ASKS_WHETHER.finditer(body[:at])]
+            if _BARE_ANSWER.match(when) and asked:
+                when = f"{when} (asked whether {asked[-1].strip()})"
+            out.append((when, target.group("name").strip()))
+    return tuple(dict.fromkeys(out))
+
+
 __all__ = [
     "SECTION_BUDGET",
     "NotedDetail",
+    "OwnerAction",
     "OwnerSection",
+    "OwnerSteps",
+    "checkpoint_points",
     "device_ways",
     "every_step_rules",
+    "labelled_items",
     "laid_out",
     "noted_details",
     "owner_answers",
     "owner_cases",
     "owner_head",
+    "owner_routes",
     "owner_sections",
+    "owner_steps",
+    "part_for",
     "routes_only",
     "says_first",
     "section_for",
+    "stuck_rules",
+    "with_points",
 ]

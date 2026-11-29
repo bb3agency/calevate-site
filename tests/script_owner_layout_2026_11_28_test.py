@@ -344,7 +344,7 @@ def test_the_reason_detail_offers_the_owners_reasons() -> None:
         "Forgot",
         "Don't understand",
         "Didn't know how to start",
-        "Looked in the Play Store or App Store",
+        "Looked in the Play Store",
         "Other",
     ]
 

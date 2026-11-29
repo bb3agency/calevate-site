@@ -42,12 +42,19 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.call_script import (
+    MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
     MAX_SCRIPT_STAGES,
+    PROCEDURE_STEP_MAX,
+    STAGE_DETAIL_MAX,
+    STAGE_TITLE_MAX,
     CallScript,
     ConversationStage,
+    ProcedureStep,
     ScenarioQa,
     ScriptPolicies,
+    actions_in_step,
+    check_wait,
     is_example_led,
 )
 from calevate_shared.device_paths import named_platforms
@@ -74,17 +81,21 @@ from apps.api.agents.owner_plan_shapes import (
     owner_reason_answers,
     owner_reasons,
     with_noted_details,
+    with_owner_routes,
 )
 from apps.api.agents.owner_plan_text import (
     SECTION_BUDGET,
-    device_ways,
+    checkpoint_points,
     every_step_rules,
     owner_answers,
     owner_cases,
     owner_head,
     owner_sections,
+    owner_steps,
+    part_for,
     routes_only,
-    section_for,
+    stuck_rules,
+    with_points,
 )
 from apps.api.agents.owner_words import owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
@@ -680,6 +691,17 @@ ADOPTION_OUTLINE_NOTE: Final = (
 )
 
 
+#: What the outline is told when the owner's request is laid out under headings: each step's
+#: own part is found by its name (`owner_plan_text.part_for`).
+OWNER_PARTS_OUTLINE_NOTE: Final = (
+    "The owner's request is laid out in named parts, some with named sub-steps. Give each "
+    "part or sub-step the call goes through its own step, named as the owner names it, in "
+    "their order, with the ways out they write; where there is no room, join neighbouring "
+    "sub-steps into one step named for both. A part of rules, answers or details to note is "
+    "not a step."
+)
+
+
 def adopting(context: ScriptContext) -> bool:
     """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
     the agent places whose job is getting people to start or keep using something."""
@@ -717,6 +739,8 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
             adoption_framed(plan, reason_label=reason, reasons=reasons, answers=answers)
         )
     text = " ".join((context.main_task, context.instruction, *context.brief.facts))
+    if plan.source != "script":
+        plan = with_owner_routes(plan, context.owners_words)
     plan = device_split(plan, text, owner_text=context.owners_words)
     return with_noted_details(plan, collect)
 
@@ -732,6 +756,8 @@ def outline_request(
         lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
     if adopting(context):
         lines.append(ADOPTION_OUTLINE_NOTE)
+    if owner_sections(context.owners_words):
+        lines.append(OWNER_PARTS_OUTLINE_NOTE)
     if tasks:
         lines.append(
             "The owner's tasks for the person, in their order (each its own step):\n"
@@ -947,23 +973,153 @@ def _ask(
         current=current,
         problems=tuple(problems),
         owner_words=section[:SECTION_BUDGET],
+        owner_actions=with_points(
+            step.name, owner_steps(section), checkpoint_points(context.owners_words)
+        ).actions,
     )
 
 
 def owner_section(context: ScriptContext, step: PlanStep) -> str:
-    """The part of the owner's laid-out request about `step` (`owner_plan_text.section_for`:
-    a "STEP n" heading for a numbered step, else the heading naming it), or ""."""
+    """The part of the owner's laid-out request about `step` (`owner_plan_text.part_for`: a
+    "STEP n" heading for a numbered step, else the heading or named sub-step naming it; one
+    device's side step gets that device's path alone), or ""."""
     sections = owner_sections(context.owners_words)
     if not sections:
         return ""
-    found = section_for(sections, step.name, step.intent, number=None if step.side else step.number)
-    if found is None:
-        return ""
-    # One device's path is written from that device's part alone.
-    device = named_platforms(step.name)
-    if step.side and device:
-        return device_ways(found.body).get(device[0].id, found.body)
-    return found.body
+    device = named_platforms(step.name) if step.side else ()
+    return part_for(
+        sections,
+        step.name,
+        step.intent,
+        number=None if step.side else step.number,
+        device=device[0].id if device else None,
+    )
+
+
+#: Added to the instruction of a step whose owner lists cases with an answer each, when the
+#: owner's own words for it do not already say so: on the 29 Nov 2026 call the person said
+#: "I forgot", and the agent moved on without the reminder the owner wrote for it.
+ANSWER_FIRST: Final = "Say the answer for what they say before moving on; never skip it."
+_SAYS_ANSWER_FIRST: Final = re.compile(r"\bbefore\s+(?:moving|going)\s+on\b", re.IGNORECASE)
+#: A stuck rule about finding something on the screen, which every step the person acts in
+#: carries ("Can't find a button -> never guess where it is").
+_FINDING: Final = re.compile(r"\b(?:find|found|see|locate|where)\b", re.IGNORECASE)
+_SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+")
+
+
+@dataclass(frozen=True, slots=True)
+class OwnersPart:
+    """What code lays on a step from the owner's laid-out request: the part about it, the
+    checkpoints the owner lists once for several sub-steps, and the stuck rules that bind
+    every step the person acts in."""
+
+    text: str
+    points: tuple[str, ...] = ()
+    stuck: tuple[tuple[str, str], ...] = ()
+
+
+def owners_part(context: ScriptContext, step: PlanStep) -> OwnersPart:
+    words = context.owners_words
+    return OwnersPart(
+        text=owner_section(context, step),
+        points=checkpoint_points(words),
+        stuck=tuple(c for c in stuck_rules(words) if _FINDING.search(c[0])),
+    )
+
+
+def _fits_with_actions(step: PlanStep, words: StepWords) -> bool:
+    """Whether `words` on `step` leave its engine step room for its own actions."""
+    try:
+        stage = ConversationStage(
+            id=step.key,
+            name=step.name[:STAGE_TITLE_MAX],
+            instruction=words.instruction,
+            procedure=list(words.procedure),
+            examples=words.examples,
+            qa=list(words.qa),
+        )
+    except ValueError:
+        return False
+    return actions_in_step(stage)
+
+
+def owner_actions_kept(step: PlanStep, part: OwnersPart, words: StepWords) -> StepWords:
+    """`words` with the actions of a step the owner laid out (`owner_plan_text.owner_steps`)
+    as its procedure, each its own entry in the owner's order and words, a checkpoint the
+    owner set on one as its `wait_for` (`call_script.check_wait`), and the owner's other
+    sentences for the step ("If they later want the other language, take them back ...")
+    and their stuck rule in its instruction. Laid by code because the writer's own list
+    dropped the owner's "type the OTP", two taps and "choose the farm", and chose "Telugu"
+    for a person the owner said to ask (29 Nov 2026).
+
+    The instruction is kept short enough for the engine step to hold the actions and their
+    checkpoints, which is what the model reads while the person acts: where they do not all
+    fit, the stuck rule is cut to its first sentence, then the writer's own aim goes, and
+    last the rule moves to the step's answers. The owner's sentences always stay."""
+    steps = with_points(step.name, owner_steps(part.text), part.points)
+    if not steps.actions:
+        return words
+    theirs = {p.action.casefold(): p.wait_for for p in words.procedure}
+    procedure = tuple(
+        ProcedureStep(
+            action=a.action[:PROCEDURE_STEP_MAX],
+            wait_for=check_wait(a.check) if a.check else theirs.get(a.action.casefold(), ""),
+        )
+        for a in steps.actions[:MAX_PROCEDURE_STEPS]
+    )
+    laid_words = replace(words, procedure=procedure)
+    notes = " ".join(steps.notes)
+    aim = words.instruction
+    asked = {q.question.casefold() for q in words.qa}
+    as_answers = tuple(
+        [
+            *(
+                ScenarioQa(question=when[:300], answer=said[:1000])
+                for when, said in part.stuck
+                if when.casefold() not in asked
+            ),
+            *words.qa,
+        ][:MAX_SCENARIO_QA]
+    )
+    whole = " ".join(f"{when}: {said.rstrip('.')}." for when, said in part.stuck)
+    # The rule's first sentence ("Can't find a button: never guess where it is."), when the
+    # whole of it leaves the step no room for its actions; the rest is in its answers.
+    short = " ".join(
+        f"{when}: {_SENTENCE_END.split(said)[0].rstrip('.')}." for when, said in part.stuck
+    )
+    tries: list[tuple[str, tuple[ScenarioQa, ...]]] = [
+        (" ".join(p for p in (aim, notes, whole) if p), words.qa),
+        (" ".join(p for p in (aim, notes, short) if p), words.qa),
+        (" ".join(p for p in (notes or aim, short) if p), words.qa),
+        (" ".join(p for p in (aim, notes) if p), as_answers),
+        (notes or aim, as_answers),
+    ]
+    chosen = next(
+        (
+            (text, qa)
+            for text, qa in tries
+            if text and _fits_with_actions(step, replace(laid_words, instruction=text, qa=qa))
+        ),
+        tries[3] if part.stuck else tries[0],
+    )
+    return replace(laid_words, instruction=chosen[0], qa=chosen[1])
+
+
+def owner_lead_kept(part: str, words: StepWords) -> StepWords:
+    """`words` with the instruction of a step whose owner lists cases with an answer each
+    ("WHY NOT YET: Ask one open question only ... Do not suggest a reason. ... - They forgot
+    -> remind them ...") as the owner's own sentences around those cases, with
+    `ANSWER_FIRST` where they do not say it already. The cases are its answers
+    (`owner_cases_kept`)."""
+    if not any(not routes_only(said) for _when, said in owner_cases(part)):
+        return words
+    steps = owner_steps(part)
+    if steps.actions or not steps.notes:
+        return words
+    lead = " ".join(steps.notes)
+    if not _SAYS_ANSWER_FIRST.search(lead):
+        lead = f"{lead} {ANSWER_FIRST}"
+    return replace(words, instruction=lead[:STAGE_DETAIL_MAX])
 
 
 def owner_cases_kept(section: str, words: StepWords) -> StepWords:
@@ -1043,7 +1199,12 @@ async def _written(
             continue
         kept = owners_words_kept(plan, key, result.value)
         step = plan.step(key)
-        out.words[key] = owner_cases_kept(owner_section(context, step), kept) if step else kept
+        if step is None:
+            out.words[key] = kept
+            continue
+        part = owners_part(context, step)
+        kept = owner_lead_kept(part.text, owner_cases_kept(part.text, kept))
+        out.words[key] = owner_actions_kept(step, part, kept)
     return out
 
 

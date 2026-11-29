@@ -52,7 +52,7 @@ from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
-from apps.api.agents.owner_plan_text import says_first
+from apps.api.agents.owner_plan_text import OwnerAction, says_first
 from apps.api.agents.script_lint import PLACED_LATER_RULE, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
@@ -142,6 +142,27 @@ SAY_FIRST_NOTE: Final = (
     "The instruction and every language's first turn first say {said}, then ask; no turn "
     "asks before saying it."
 )
+#: Introduces the owner's actions as code read them (`StepAsk.owner_actions`).
+OWNER_ACTIONS_NOTE: Final = (
+    "The owner's actions for this step, in order; the procedure is exactly these, one entry "
+    "each, in their words, and the turns give the first. Where an action leaves a choice to "
+    "the person, never make it for them:"
+)
+
+
+def owner_actions_listed(actions: Sequence[OwnerAction]) -> str:
+    """The owner's actions numbered, each checkpoint said after its action."""
+    return " ".join(
+        f"{n}. {a.action.rstrip('.')}"
+        + (
+            f" (then ask what they see; go on only when they describe {a.check})."
+            if a.check
+            else "."
+        )
+        for n, a in enumerate(actions, 1)
+    )
+
+
 OWNERS_NOTE: Final = (
     "The owner wrote what this step does; their words are its instruction, kept word for "
     "word. Write the actions and turns that carry out every case and detail they name."
@@ -261,6 +282,9 @@ class StepAsk:
     #: The part of the owner's laid-out request about this step, in their words
     #: (`script_writer.owner_section`).
     owner_words: str = ""
+    #: The actions code read from that part (`owner_plan_text.owner_steps`), which become
+    #: the step's procedure as they are; the turns are written for them.
+    owner_actions: tuple[OwnerAction, ...] = ()
 
 
 def _after(plan: ScriptPlan, step: PlanStep) -> PlanStep | None:
@@ -316,6 +340,8 @@ def step_request(ask: StepAsk) -> str:
     lines.append(f"What it does: {step.intent}")
     if ask.owner_words.strip():
         lines.append(f"{OWNER_PART_NOTE} {' '.join(ask.owner_words.split())}")
+    if ask.owner_actions:
+        lines.append(OWNER_ACTIONS_NOTE + " " + owner_actions_listed(ask.owner_actions))
     if step.outcome:
         lines.append(f"Done when: {step.outcome}")
     if step.collect:

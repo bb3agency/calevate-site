@@ -48,7 +48,9 @@ from apps.api.agents.owner_plan import numbered_items
 from apps.api.agents.owner_plan_text import (
     device_ways,
     owner_cases,
+    owner_routes,
     owner_sections,
+    part_for,
     routes_only,
     says_first,
     section_for,
@@ -239,11 +241,51 @@ def reason_answer(reason: str) -> str:
     return next((said for words, said in _REASON_ANSWERS if words.search(reason)), _REASON_OTHER)
 
 
+#: Who the owner's reason is about, which a choice leaves out ("They forgot" is "Forgot").
+_REASON_SUBJECT: Final = re.compile(
+    r"^(?:they|he|she|i|we|the\s+(?:person|customer|caller|farmer|user)s?)\s+", re.IGNORECASE
+)
+#: "looked for it in the store and could not find it": the clause after the join says the
+#: reason when it is the one with the "not" in it, or follows a "but".
+_REASON_JOIN: Final = re.compile(r"\s+(and|but)\s+", re.IGNORECASE)
+_NEGATION: Final = re.compile(r"\b(?:not|never|no)\b|n't\b|\bcannot\b", re.IGNORECASE)
+_CONTRACTIONS: Final = (
+    (re.compile(r"\bcould not\b", re.I), "couldn't"),
+    (re.compile(r"\bdid not\b", re.I), "didn't"),
+    (re.compile(r"\bdo not\b", re.I), "don't"),
+    (re.compile(r"\bdoes not\b", re.I), "doesn't"),
+    (re.compile(r"\bcannot\b", re.I), "can't"),
+)
+#: The most words a choice keeps: a label a results table shows, not the owner's sentence,
+#: which the step carries with its answer (`why_intent`, `owner_reason_answers`).
+REASON_CHOICE_WORDS: Final = 5
+_CHOICE_TAIL: Final = re.compile(
+    r"(?:\s+(?:the|a|an|to|of|in|on|for|or|and|what|how|which|where|why|about\s+it))+$",
+    re.IGNORECASE,
+)
+
+
 def reason_choice(reason: str) -> str:
-    """The owner's reason as a choice of the typed detail: its main clause, capitalised, at
-    most `REASON_CHOICE_MAX` characters cut at a word."""
+    """The owner's reason as a choice of the typed detail: a short label from its main
+    clause, without its subject, aside or object ("They looked for it in the Play Store and
+    could not find it" is "Couldn't find it"; "They forgot about it" is "Forgot"),
+    capitalised, at most `REASON_CHOICE_WORDS` words. A whole sentence as a choice read as
+    one on the 29 Nov 2026 results page."""
     main = re.split(r",|;|\s+because\b|\s+as\s+it\b", reason.strip(), maxsplit=1)[0]
-    main = " ".join(main.rstrip(".").split())
+    main = _REASON_SUBJECT.sub("", " ".join(main.rstrip(".").split()))
+    parts = _REASON_JOIN.split(main)
+    if len(parts) == 3:
+        first, join, then = parts
+        if join.casefold() == "but" or (_NEGATION.search(then) and not _NEGATION.search(first)):
+            main = then
+        else:
+            main = first
+    main = _REASON_SUBJECT.sub("", main)
+    for written, said in _CONTRACTIONS:
+        main = written.sub(said, main)
+    words = main.split()
+    short = " ".join(words[:REASON_CHOICE_WORDS])
+    main = _CHOICE_TAIL.sub("", short).strip() or short
     if len(main) > REASON_CHOICE_MAX:
         main = main[:REASON_CHOICE_MAX].rsplit(" ", 1)[0]
     return main[:1].upper() + main[1:]
@@ -567,6 +609,55 @@ def with_noted_details(plan: ScriptPlan, labels: tuple[str, ...]) -> ScriptPlan:
     return replace(plan, steps=tuple(steps))
 
 
+def _step_named(plan: ScriptPlan, name: str, besides: str) -> PlanStep | None:
+    """The plan's step the owner's part name `name` means: the one whose name says the most
+    of it, at least half its words; never `besides` (the step the way leaves)."""
+    wanted = {w for w in re.findall(r"[a-z0-9]+", name.casefold()) if len(w) > 2}
+    wanted -= {"the", "and", "for", "its", "their", "them", "this", "that", "with"}
+    if not wanted:
+        return None
+    best: tuple[float, PlanStep | None] = (0.0, None)
+    for step in plan.steps:
+        if step.key == besides:
+            continue
+        said = set(re.findall(r"[a-z0-9]+", step.name.casefold()))
+        score = len(wanted & said) / len(wanted)
+        if step.name.casefold() == name.casefold():
+            score = 2.0
+        if score >= 0.5 and score > best[0]:
+            best = (score, step)
+    return best[1]
+
+
+def with_owner_routes(plan: ScriptPlan, owner_text: str) -> ScriptPlan:
+    """`plan` with each way on the owner's laid-out request writes from one part to another
+    by name (`owner_plan_text.owner_routes`: "Then ask whether the icon is already on their
+    home screen. Yes -> go to "First entry"; No, or not sure -> go to "Add it to the phone"")
+    on the step that part is about, to the step that part names, where the step has no way
+    to it yet and room for one. The 29 Nov 2026 call never asked about the icon: the outline
+    kept the owner's first two ways and dropped these. The owner's own steps are theirs."""
+    sections = owner_sections(owner_text)
+    if not sections or plan.source == "owner":
+        return plan
+    close = plan.close
+    steps = list(plan.steps)
+    for at, step in enumerate(steps):
+        if step.side or (close is not None and step.key == close.key):
+            continue
+        part = part_for(sections, step.name, step.intent, number=step.number)
+        ways = list(step.ways_out)
+        for when, name in owner_routes(part):
+            target = _step_named(plan, name, step.key)
+            if target is None or any(w.to == target.key for w in ways):
+                continue
+            if len(ways) >= MAX_STAGE_BRANCHES:
+                break
+            ways.append(WayOut(when[:300], target.key))
+        if len(ways) != len(step.ways_out):
+            steps[at] = replace(step, ways_out=tuple(ways))
+    return replace(plan, steps=tuple(steps))
+
+
 def _article(label: str) -> str:
     return "an" if label[:1].casefold() in "aeiou" else "a"
 
@@ -593,7 +684,17 @@ def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPla
     added = 0
     taken = {s.key for s in steps}
     numbered = [s for s in steps if not s.side]
+    # Where the owner lays one path per device in a part of their request, those parts are
+    # the steps that differ by device, and no other: on 29 Nov 2026 the owner's "Add it to the
+    # phone" stayed one step for both phones (its outline text named no install) while "Sign
+    # in", which the owner wrote once for both, was split.
+    laid_paths = any(len(device_ways(s.body)) > 1 for s in sections)
+
+    def part(step: PlanStep) -> str:
+        return part_for(sections, step.name, step.intent, number=step.number)
+
     for step in steps:
+        own_paths = laid_paths and len(device_ways(part(step))) > 1
         if (
             step.side
             # The owner's own steps only: every step read from a task list or an outline is
@@ -601,14 +702,16 @@ def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPla
             # left every Pip-planned set-up step one path for both phones (28 Nov 2026).
             or (step.owners and plan.source == "owner")
             or step.key in ADOPTION_KEYS
-            or not acts_on_device(step)
+            or not (own_paths if laid_paths else acts_on_device(step))
             or len(step.ways_out) + len(devices) > MAX_STAGE_BRANCHES
             or len(steps) + added + len(devices) > MAX_SCRIPT_STAGES
         ):
             out.append(step)
             continue
-        section = section_for(sections, step.name, step.intent) if sections else None
-        ways = device_ways(section.body if section is not None else owner_text)
+        ways = device_ways(part(step) if own_paths else owner_text)
+        if not own_paths and sections:
+            found = section_for(sections, step.name, step.intent)
+            ways = device_ways(found.body if found is not None else owner_text)
         after = next((s for s in numbered if s.number > step.number), None)
         sides = [
             _device_step(step, device, taken, after, ways.get(device.id, "")) for device in devices
@@ -763,4 +866,5 @@ __all__ = [
     "reason_choice",
     "why_intent",
     "with_noted_details",
+    "with_owner_routes",
 ]

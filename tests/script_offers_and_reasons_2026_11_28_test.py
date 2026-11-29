@@ -300,10 +300,10 @@ def test_a_clinics_reasons_are_read_the_same_way_and_steps_are_not_reasons() -> 
 def test_the_reason_field_offers_the_owners_reasons() -> None:
     field = adoption_reason_field(RYTU_TASK)
     assert field.enum_values == [
-        "They registered but forgot",
-        "They don't fully understand what the app does",
-        "They have a starting problem",
-        "They look for it in the Android/Apple app stores and cannot find it",
+        "Forgot",
+        "Don't fully understand",
+        "Have a starting problem",
+        "Can't find it",
         "Other",
     ]
     offered = shape_suggestions("campaign", Inputs(context="", fields=[], purpose=RYTU_TASK))
