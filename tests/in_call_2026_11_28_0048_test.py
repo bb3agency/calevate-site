@@ -161,7 +161,7 @@ def test_the_compile_rule_moves_the_platform_revision(monkeypatch: pytest.Monkey
 
 #: The turn shape the call repeated ("the name and the size"), with the textbook "and".
 FORMAL = "మీ పొలం పేరు మరియు సైజు ఎంటర్ చేయండి."
-PLAIN = "మీ పొలం పేరు ఎంటర్ చేయండి."
+PLAIN = "మీ పొలం పేరు ఎంటర్ చెయ్యండి."
 
 
 def _with_turns(*turns: str, confused: str = "") -> CallScript:
