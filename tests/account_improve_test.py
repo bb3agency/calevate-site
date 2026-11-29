@@ -444,6 +444,40 @@ async def test_the_summary_waits_for_pip_to_be_turned_on(
     assert model.prompts == []
 
 
+async def test_accounts_past_the_per_run_cap_are_reached_the_next_week(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: every weekly run starts from the same first account, so the accounts past
+    `MAX_TENANTS_PER_RUN` (or past the run's time budget) never get a summary at all."""
+    from apps.api.core.redis import get_redis
+
+    accounts = sorted(uuid.uuid4() for _ in range(3))
+    reached: list[uuid.UUID] = []
+
+    async def live(_session: Any) -> list[uuid.UUID]:
+        return list(accounts)
+
+    async def summarise(tenant_id: uuid.UUID, **_: Any) -> str:
+        reached.append(tenant_id)
+        return "written"
+
+    async def no_brake(_session: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(worker, "background_leg", lambda *_a, **_k: object())
+    monkeypatch.setattr(worker, "live_tenants", live)
+    monkeypatch.setattr(worker, "platform_brake_tripped", no_brake)
+    monkeypatch.setattr(worker, "summarise_tenant", summarise)
+    monkeypatch.setattr(worker, "MAX_TENANTS_PER_RUN", 2)
+    await get_redis().delete(worker.WALK_CURSOR_KEY)
+
+    await worker.write_weekly_summaries({})
+    await worker.write_weekly_summaries({})
+
+    assert reached[:2] == accounts[:2]
+    assert reached[2] == accounts[2]
+
+
 def test_the_closed_week_is_the_ist_week_before_the_firing_instant() -> None:
     # Monday 23 Nov 2026 02:20 UTC is 07:50 IST: the week that closed began Monday 16 Nov,
     # at IST midnight, which is 18:30 UTC the day before.
