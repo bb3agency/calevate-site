@@ -1,0 +1,289 @@
+{
+  "_note": "Golden set for what an owner reads about a call (docs/evidence/ai-accuracy-2026-11-29/call-reading.md). `reading`: an English summary, headline or next step as a model wrote it, the facts the platform holds about the call, and what the stored text must be. `changed: false` cases pin precision: a true sentence must come back byte for byte. `translation`: a redacted call line, a candidate English rendering, and the numbers or placeholders it lost (empty means faithful). Neutral trades on purpose; no client's data.",
+  "reading": [
+    {
+      "id": "site_visit_booked_without_any_booking",
+      "field": "summary",
+      "text": "The caller wants a two-bedroom flat near the ring road. The agent booked a site visit for Saturday at 5 pm.",
+      "facts": {},
+      "changed": true,
+      "kept": ["two-bedroom flat", "Saturday at 5 pm", "site visit"],
+      "gone": ["booked"]
+    },
+    {
+      "id": "site_visit_booked_with_a_calendar_booking",
+      "field": "summary",
+      "text": "The caller wants a two-bedroom flat near the ring road. The agent booked a site visit for Saturday at 5 pm.",
+      "facts": {"acted": true},
+      "changed": false
+    },
+    {
+      "id": "salon_appointment_confirmed_passive",
+      "field": "summary",
+      "text": "The caller asked about a haircut and colour. An appointment was scheduled for tomorrow at 11 am.",
+      "facts": {},
+      "changed": true,
+      "kept": ["tomorrow at 11 am", "haircut and colour"],
+      "gone": ["scheduled"]
+    },
+    {
+      "id": "table_reserved_without_a_booking",
+      "field": "summary",
+      "text": "The caller reserved a table for four on Friday night.",
+      "facts": {},
+      "changed": true,
+      "kept": ["table for four", "Friday night"],
+      "gone": ["reserved"]
+    },
+    {
+      "id": "order_placed_without_an_order_saved",
+      "field": "summary",
+      "text": "The caller placed an order for 20 bags of cement, delivery on Monday.",
+      "facts": {},
+      "changed": true,
+      "kept": ["20 bags of cement", "Monday"],
+      "gone": ["placed"]
+    },
+    {
+      "id": "order_placed_and_saved_to_the_sheet",
+      "field": "summary",
+      "text": "The caller placed an order for 20 bags of cement, delivery on Monday.",
+      "facts": {"acted": true},
+      "changed": false
+    },
+    {
+      "id": "demo_class_fixed_without_a_booking",
+      "field": "summary",
+      "text": "The caller asked about the evening batch for class 10 and the agent fixed a demo class for Wednesday.",
+      "facts": {},
+      "changed": true,
+      "kept": ["class 10", "Wednesday", "evening batch"],
+      "gone": ["fixed"]
+    },
+    {
+      "id": "call_back_scheduled_with_none_booked",
+      "field": "summary",
+      "text": "The caller was driving and could not talk. A call back was scheduled for 6 pm.",
+      "facts": {},
+      "changed": true,
+      "kept": ["6 pm", "driving"],
+      "gone": ["scheduled"]
+    },
+    {
+      "id": "call_back_scheduled_and_booked",
+      "field": "summary",
+      "text": "The caller was driving and could not talk. A call back was scheduled for 6 pm.",
+      "facts": {"callback_at": "2026-11-30T12:30:00+00:00"},
+      "changed": false
+    },
+    {
+      "id": "transferred_with_no_hand_over",
+      "field": "summary",
+      "text": "The caller asked about a refund. The call was transferred to the accounts team and the agent noted the order number.",
+      "facts": {},
+      "changed": true,
+      "kept": ["refund", "noted the order number"],
+      "gone": ["transferred"]
+    },
+    {
+      "id": "transferred_and_a_person_answered",
+      "field": "summary",
+      "text": "The caller asked about a refund. The call was transferred to the accounts team and the agent noted the order number.",
+      "facts": {"handed_over": true},
+      "changed": false
+    },
+    {
+      "id": "asked_for_a_call_back_is_true",
+      "field": "summary",
+      "text": "The caller asked to be called back tomorrow evening about the price.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "a_promise_still_to_come_is_true",
+      "field": "summary",
+      "text": "The agent will book a test drive once the caller confirms the day.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "a_denial_is_true",
+      "field": "summary",
+      "text": "No appointment was booked because the caller had not decided.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "an_offer_is_true",
+      "field": "summary",
+      "text": "The agent offered a slot on Thursday and the caller wanted to check first.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "a_plain_answer_is_untouched",
+      "field": "summary",
+      "text": "The caller asked for the shop's opening hours and the agent said 9 am to 8 pm.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "headline_claims_a_booking",
+      "field": "headline",
+      "text": "Asked about a home loan; consultation booked for Tuesday",
+      "facts": {},
+      "changed": true,
+      "kept": ["home loan", "Tuesday"],
+      "gone": ["booked"]
+    },
+    {
+      "id": "headline_with_the_booking_held",
+      "field": "headline",
+      "text": "Asked about a home loan; consultation booked for Tuesday",
+      "facts": {"acted": true},
+      "changed": false
+    },
+    {
+      "id": "headline_claims_a_hand_over",
+      "field": "headline",
+      "text": "Wanted a manager; transferred to the store manager",
+      "facts": {},
+      "changed": true,
+      "kept": ["Wanted a manager"],
+      "gone": ["transferred"]
+    },
+    {
+      "id": "next_step_becomes_the_booked_call_back",
+      "field": "next_step",
+      "text": "Call them back tomorrow evening.",
+      "facts": {"callback_at": "2026-11-30T12:30:00+00:00"},
+      "changed": true,
+      "equals": "Call back booked for Mon 30 Nov, 6:00 pm."
+    },
+    {
+      "id": "next_step_keeps_the_call_back_purpose",
+      "field": "next_step",
+      "text": "Call the caller back on Monday about the visit.",
+      "facts": {"callback_at": "2026-11-30T12:30:00+00:00"},
+      "changed": true,
+      "equals": "Call back booked for Mon 30 Nov, 6:00 pm, about the visit."
+    },
+    {
+      "id": "next_step_with_a_different_time_is_the_booked_time",
+      "field": "next_step",
+      "text": "Call them back at 4 pm to share the price list.",
+      "facts": {"callback_at": "2026-11-30T12:30:00+00:00"},
+      "changed": true,
+      "equals": "Call back booked for Mon 30 Nov, 6:00 pm, to share the price list."
+    },
+    {
+      "id": "next_step_with_no_call_back_booked_is_the_model_s",
+      "field": "next_step",
+      "text": "Call them back tomorrow evening.",
+      "facts": {},
+      "changed": false
+    },
+    {
+      "id": "next_step_that_is_not_a_call_back_stands",
+      "field": "next_step",
+      "text": "Send them the brochure on WhatsApp.",
+      "facts": {"callback_at": "2026-11-30T12:30:00+00:00"},
+      "changed": false
+    },
+    {
+      "id": "next_step_naming_a_booked_visit_that_is_not",
+      "field": "next_step",
+      "text": "Confirm the booked visit with the site team.",
+      "facts": {},
+      "changed": true,
+      "kept": ["visit with the site team"],
+      "gone": ["booked"]
+    }
+  ],
+  "translation": [
+    {
+      "id": "te_amount_kept_as_digits",
+      "source": "ఫీజు 1,500 రూపాయలు అండి",
+      "english": "The fee is 1500 rupees, sir.",
+      "lost": []
+    },
+    {
+      "id": "te_amount_turned_into_words",
+      "source": "ఫీజు 1,500 రూపాయలు అండి",
+      "english": "The fee is fifteen hundred rupees, sir.",
+      "lost": ["1,500"]
+    },
+    {
+      "id": "te_amount_changed",
+      "source": "ఫీజు 1,500 రూపాయలు అండి",
+      "english": "The fee is 1,800 rupees, sir.",
+      "lost": ["1,500"]
+    },
+    {
+      "id": "te_telugu_digits_read_as_ascii",
+      "source": "౫౦౦ రూపాయలు ఇవ్వాలి",
+      "english": "You need to pay 500 rupees.",
+      "lost": []
+    },
+    {
+      "id": "te_time_written_another_way",
+      "source": "రేపు 10.30 కి రండి",
+      "english": "Please come tomorrow at 10:30.",
+      "lost": []
+    },
+    {
+      "id": "te_time_dropped",
+      "source": "రేపు 10.30 కి రండి",
+      "english": "Please come tomorrow morning.",
+      "lost": ["10.30"]
+    },
+    {
+      "id": "te_lakh_kept",
+      "source": "బడ్జెట్ 45 లక్షలు",
+      "english": "The budget is 45 lakh.",
+      "lost": []
+    },
+    {
+      "id": "te_lakh_converted",
+      "source": "బడ్జెట్ 45 లక్షలు",
+      "english": "The budget is 4,500,000.",
+      "lost": ["45"]
+    },
+    {
+      "id": "te_phone_placeholder_kept",
+      "source": "నా నంబర్ [phone ••12] కి పంపండి",
+      "english": "Send it to my number [phone ••12].",
+      "lost": []
+    },
+    {
+      "id": "te_redacted_placeholder_dropped",
+      "source": "[redacted] గారు మాట్లాడుతున్నారు",
+      "english": "Sir is speaking.",
+      "lost": ["[redacted]"]
+    },
+    {
+      "id": "hi_date_kept",
+      "source": "15 तारीख को आइए",
+      "english": "Please come on the 15th.",
+      "lost": []
+    },
+    {
+      "id": "hi_count_changed",
+      "source": "मुझे 3 कमरे चाहिए",
+      "english": "I need 2 rooms.",
+      "lost": ["3"]
+    },
+    {
+      "id": "number_said_in_words_is_not_checked",
+      "source": "ఐదు వందలు అండి",
+      "english": "Five hundred, sir.",
+      "lost": []
+    },
+    {
+      "id": "number_added_from_words_is_not_refused",
+      "source": "ఐదు వందలు అండి",
+      "english": "500, sir.",
+      "lost": []
+    }
+  ]
+}

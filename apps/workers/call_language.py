@@ -18,9 +18,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from typing import Final
+from typing import Any, Final
 
 import httpx
 from calevate_shared.engine import SARVAM_DEFAULT_LLM
@@ -36,7 +37,7 @@ from apps.workers.extraction import (
     SARVAM_CHAT_URL,
     _first_json_object,
 )
-from apps.workers.redaction import redact
+from apps.workers.redaction import MASK, PHONE_MASK, redact
 
 log = get_logger(__name__)
 
@@ -132,6 +133,52 @@ class LanguagePass:
     summary_local: str = ""
     usage: TokenUsage | None = None
     failed: bool = False
+    #: Lines and summaries left without English because their English changed or dropped a
+    #: number or a placeholder, even after the one repair round (`unfaithful`).
+    unfaithful: int = 0
+
+
+#: The placeholders `redaction.redact` writes, which a translation must carry unchanged:
+#: "[redacted]" and "[phone ••12]".
+_PLACEHOLDER: Final = re.compile(
+    re.escape(MASK) + "|" + r"\d{2}".join(re.escape(part) for part in PHONE_MASK.split("{last2}"))
+)
+#: A number as written: digits of any script (`\d` is Unicode-aware on `str`), with the
+#: separators a count, an amount, a time or a date uses inside it.
+_NUMBER: Final = re.compile(r"\d+(?:[.,:/]\d+)*")
+
+
+def _number_key(token: str) -> tuple[str, ...]:
+    """One number as a comparable key: Indic digits as ASCII ("౫౦౦" is "500"), the
+    thousands commas gone ("1,50,000" is "150000"), leading zeros gone, and the parts a
+    time or a date splits into kept apart ("10.30" and "10:30" are one time)."""
+    ascii_digits = "".join(str(int(c)) if c.isdecimal() else c for c in token)
+    parts = re.split(r"[.:/]", ascii_digits.replace(",", ""))
+    return tuple(part.lstrip("0") or "0" for part in parts)
+
+
+def must_keep(source: str) -> dict[tuple[str, ...], str]:
+    """What an English rendering of `source` must carry: every placeholder, and every
+    number written in digits, each keyed for comparison with how it is written."""
+    keep: dict[tuple[str, ...], str] = {}
+    for placeholder in _PLACEHOLDER.findall(source):
+        keep[("placeholder", placeholder)] = placeholder
+    for token in _NUMBER.findall(_PLACEHOLDER.sub(" ", source)):
+        keep.setdefault(_number_key(token), token)
+    return keep
+
+
+def unfaithful(source: str, english: str) -> list[str]:
+    """What `english` dropped or changed of `source`'s numbers and placeholders, as written
+    in `source`; empty when it carries all of them.
+
+    A number said in words in the source ("five hundred") is not checked: only digits can be
+    compared without a model, and the prompt asks for digits wherever the line has them. A
+    number the English adds is not checked either, because a translation rightly writes as
+    digits what the line said in words. So this never refuses a faithful line for the form of
+    a number it was given; it refuses one that lost or altered a figure the line had."""
+    kept = must_keep(english)
+    return [shown for key, shown in must_keep(source).items() if key not in kept]
 
 
 def _script_words(language: str, tag: str) -> str:
@@ -158,9 +205,13 @@ def _prompt(
     )
     asks = [
         '"turns": a list of {"i": <the same i>, "en": "<the line in natural English>"} for '
-        "every line below. Translate meaning, not word by word. Keep names as they are. "
-        "Keep every bracketed placeholder exactly as written. If a "
-        "line is already entirely English, return it unchanged."
+        "every line below. Translate meaning, not word by word. Write the names of people "
+        "and places in English letters as they sound, never translated into a meaning. "
+        "Write every number, amount, date and time with the same digits as the line, and "
+        "keep units such as rupees, lakh or crore as said. Keep how each person speaks: "
+        "polite or casual, and words of respect such as sir or madam. Keep every bracketed "
+        "placeholder exactly as written. If a line is already entirely English, return it "
+        "unchanged."
     ]
     # A romanised summary is the source only when neither real one exists, and then both
     # are written from it.
@@ -169,12 +220,14 @@ def _prompt(
         asks.append(
             f'"summary_local": the summary below, written in natural spoken {language} the '
             "way a person in India would say it, mixing in English words people actually "
-            f"use, {_script_words(language, tag)}. Same facts, nothing added."
+            f"use, {_script_words(language, tag)}. Same facts, nothing added: every name, "
+            "number, amount, date and time unchanged."
         )
     if want_summaries and (summary_local or romanised) and not summary_en:
         asks.append(
             '"summary_en": the summary below, in plain English: English words and English '
-            'grammar. Same facts, nothing added. Call the person "the caller" or "they", '
+            "grammar. Same facts, nothing added: every name, number, amount, date and time "
+            'unchanged. Call the person "the caller" or "they", '
             'never "he" or "she": a verb ending or a name does not say how they want to be '
             "referred to."
         )
@@ -213,6 +266,67 @@ def _clean(value: object) -> str:
     return redact(value.strip()).text[:SUMMARY_MAX]
 
 
+def _repair_prompt(
+    *,
+    language: str,
+    tag: str,
+    lines: Sequence[tuple[int, str, Sequence[str]]],
+    summaries: dict[str, list[str]],
+    summary_source: str,
+    business_name: str,
+) -> str:
+    """The one repair round's request: only the items whose English lost or changed a number
+    or a placeholder, each with what it must keep."""
+    asks = [
+        '"turns": a list of {"i": <the same i>, "en": "<the line in natural English>"} for '
+        "every line below."
+    ]
+    for key, keep in summaries.items():
+        form = (
+            "in plain English: English words and English grammar"
+            if key == "summary_en"
+            else f"in natural spoken {language}, {_script_words(language, tag)}"
+        )
+        asks.append(
+            f'"{key}": the summary below, {form}, keeping exactly: '
+            + json.dumps(list(keep), ensure_ascii=False)
+            + "."
+        )
+    rows = "\n".join(
+        json.dumps({"i": idx, "text": text, "keep": list(keep)}, ensure_ascii=False)
+        for idx, text, keep in lines
+    )
+    summary_block = f"\nSummary:\n{summary_source}\n" if summaries else ""
+    return (
+        f"You are correcting a translation of a phone call from {language} into English for a "
+        f"business owner.{_name_line(business_name)}"
+        "\nAn earlier translation of each item below lost or changed a number or a placeholder. "
+        'Write it again, keeping every value listed under "keep" exactly as written there: the '
+        "same digits, and each bracketed placeholder unchanged. Translate meaning, not word by "
+        "word. Same facts, nothing added."
+        "\nReturn ONLY a JSON object with these keys:\n- "
+        + "\n- ".join(asks)
+        + f"\n{summary_block}\nLines (one JSON object per line):\n{rows}\n"
+    )
+
+
+async def _ask(leg: chat.ChatLeg, prompt: str) -> chat.ChatOutcome:
+    """One request of the pass: temperature 0, a JSON answer, reasoning off."""
+    return await chat.complete(
+        leg,
+        [{"role": "user", "content": prompt}],
+        timeout_s=EXTRACTION_TIMEOUT_S,
+        temperature=0,
+        response_format={"type": "json_object"},
+        max_tokens=MAX_TOKENS,
+        reasoning_effort=REASONING_EFFORT,
+    )
+
+
+_PROVIDER_ERRORS: Final = (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError)
+_SUMMARY_KEYS: Final = ("summary_local", "summary_en")
+
+
 async def run_language_pass(
     *,
     api_key: str,
@@ -230,7 +344,13 @@ async def run_language_pass(
     wrong form is dropped rather than stored as the other: an English one that
     `reads_as_romanised`, or a call-language one in Latin letters where the language has its
     own script. A provider failure returns `failed=True` with whatever earlier chunks
-    produced; it never raises, because nothing here may cost the call its pipeline."""
+    produced; it never raises, because nothing here may cost the call its pipeline.
+
+    FAITHFUL OR NOT AT ALL. A line or a summary whose English lost or changed a number or a
+    placeholder of its source (`unfaithful`) is asked for once more, alone, naming what it
+    must keep; still wrong, it is left without English (`LanguagePass.unfaithful` counts
+    it). A wrong amount or day in the English an owner acts on is worse than a line they
+    read in the call's own language, which the screen shows when there is no English."""
     result = LanguagePass()
     leg = chat.ChatLeg(
         url=SARVAM_CHAT_URL, api_key=api_key, wire_model=SARVAM_DEFAULT_LLM, dialect="sarvam"
@@ -239,8 +359,54 @@ async def run_language_pass(
     chunks = [turns[i : i + TURNS_PER_REQUEST] for i in range(0, len(turns), TURNS_PER_REQUEST)]
     if not chunks:
         chunks = [[]]
-    wanted = {idx for idx, _ in turns}
+    originals = dict(turns)
     answered: list[TokenUsage | None] = []
+    # What the repair round owes: lines by index and summaries by key, with what each lost.
+    owed_lines: dict[int, list[str]] = {}
+    owed_summaries: dict[str, list[str]] = {}
+    romanised_source = summary_romanised if not (summary_en or summary_local) else ""
+    summary_source = summary_en or summary_local or romanised_source
+    own_script = _script_tag_of_language(language) is not None
+
+    def take(
+        body: dict[str, Any],
+        *,
+        summaries: Collection[str],
+        lines: Collection[int] | None = None,
+    ) -> None:
+        """Keep what is faithful in one answer among the `lines` (all, when None) and
+        `summaries` it was asked for; note in `owed_*` what is not."""
+        asked = originals if lines is None else lines
+        rows = body.get("turns")
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            idx = row.get("i")
+            english = _clean(row.get("en"))
+            if not (isinstance(idx, int) and idx in asked and english):
+                continue
+            lost = unfaithful(originals[idx], english)
+            if lost:
+                owed_lines[idx] = lost
+                continue
+            owed_lines.pop(idx, None)
+            result.turns_en[idx] = english
+        local = _clean(body.get("summary_local"))
+        english = _clean(body.get("summary_en"))
+        written = {
+            "summary_local": local if not own_script or has_indic_script(local) else "",
+            "summary_en": "" if reads_as_romanised(english) else english,
+        }
+        for key, value in written.items():
+            if key not in summaries:
+                continue
+            lost = unfaithful(summary_source, value) if value else []
+            if lost:
+                owed_summaries[key] = lost
+            elif value:
+                owed_summaries.pop(key, None)
+                setattr(result, key, value)
+
     # (chunk, asks for the summaries), consumed from the front. A chunk cut off at
     # `MAX_TOKENS` is split in half and both halves go back to the front, in order: 4096 is
     # the highest cap Sarvam's lowest tier accepts, so raising the cap is not an option
@@ -265,16 +431,8 @@ async def run_language_pass(
                     business_name=business_name,
                 )
                 try:
-                    outcome = await chat.complete(
-                        leg,
-                        [{"role": "user", "content": prompt}],
-                        timeout_s=EXTRACTION_TIMEOUT_S,
-                        temperature=0,
-                        response_format={"type": "json_object"},
-                        max_tokens=MAX_TOKENS,
-                        reasoning_effort=REASONING_EFFORT,
-                    )
-                except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+                    outcome = await _ask(leg, prompt)
+                except _PROVIDER_ERRORS as exc:
                     log.warning("call_language_pass_failed", extra={"error": type(exc).__name__})
                     result.failed = True
                     return result
@@ -293,32 +451,48 @@ async def run_language_pass(
                         continue
                     result.failed = True
                 body = _first_json_object(outcome.content)
-                rows = body.get("turns")
-                if chunk and not isinstance(rows, list):
+                if chunk and not isinstance(body.get("turns"), list):
                     # An answer with no readable lines is a failed chunk, not a call whose
                     # lines were all English already: `ready` here would hide the gap.
                     log.warning("call_language_pass_unreadable", extra={"turns": len(chunk)})
                     result.failed = True
-                for row in rows if isinstance(rows, list) else []:
-                    if not isinstance(row, dict):
-                        continue
-                    idx = row.get("i")
-                    english = _clean(row.get("en"))
-                    if isinstance(idx, int) and idx in wanted and english:
-                        result.turns_en[idx] = english
-                if want_summaries:
-                    local = _clean(body.get("summary_local"))
-                    english = _clean(body.get("summary_en"))
-                    own_script = _script_tag_of_language(language) is not None
-                    result.summary_local = (
-                        local if not own_script or has_indic_script(local) else ""
+                take(body, summaries=_SUMMARY_KEYS if want_summaries else ())
+            if owed_lines or owed_summaries:
+                # ONE repair round: what is still wrong after it is left without English
+                # rather than asked for again.
+                prompt = _repair_prompt(
+                    language=name,
+                    tag=language,
+                    lines=[(idx, originals[idx], lost) for idx, lost in sorted(owed_lines.items())],
+                    summaries=dict(owed_summaries),
+                    summary_source=summary_source,
+                    business_name=business_name,
+                )
+                try:
+                    outcome = await _ask(leg, prompt)
+                except _PROVIDER_ERRORS as exc:
+                    log.warning("call_language_repair_failed", extra={"error": type(exc).__name__})
+                    result.failed = True
+                else:
+                    answered.append(outcome.usage)
+                    result.usage = chat.sum_usage(answered)
+                    take(
+                        _first_json_object(outcome.content),
+                        summaries=set(owed_summaries),
+                        lines=set(owed_lines),
                     )
-                    result.summary_en = "" if reads_as_romanised(english) else english
     except TimeoutError:
         # Over budget: what the answered chunks gave is kept, and the call is left `failed`
         # for `call_translation`'s retry sweep rather than costing the rest of the pipeline.
         log.warning("call_language_pass_over_budget", extra={"turns": len(turns)})
         result.failed = True
+    result.unfaithful = len(owed_lines) + len(owed_summaries)
+    if result.unfaithful:
+        # Counts only (hard rule 6): never the line, the number or the summary.
+        log.warning(
+            "call_language_unfaithful_dropped",
+            extra={"lines": len(owed_lines), "summaries": len(owed_summaries)},
+        )
     return result
 
 
@@ -404,8 +578,10 @@ __all__ = [
     "headline_from_summary",
     "is_english",
     "language_name",
+    "must_keep",
     "reads_as_romanised",
     "romanised_local",
     "run_language_pass",
+    "unfaithful",
     "untranslated_turns",
 ]

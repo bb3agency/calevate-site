@@ -33,6 +33,7 @@ dies without settling its call is turned `failed` by the backfill tick
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -41,6 +42,7 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.engine import SARVAM_DEFAULT_LLM
+from calevate_shared.events import TranscriptTurn
 from calevate_shared.extraction import (
     spell_business_name,
     without_feelings,
@@ -60,11 +62,12 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.step_progress import holder_script, stored_progress
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import service as integrations
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
-from apps.workers import call_language
+from apps.workers import call_language, reading_truth, step_truth
 from apps.workers.chat import TokenUsage, sum_usage
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.redaction import redact
@@ -282,6 +285,27 @@ async def _announce_summary(session: AsyncSession, tenant_id: UUID, call_id: UUI
     )
 
 
+async def _summary_facts(
+    tenant_id: UUID, call_id: UUID, turn_rows: Sequence[Any]
+) -> tuple[reading_truth.BookedFacts, step_truth.StepFacts | None]:
+    """What an English summary written here is checked against: what the call booked, and
+    where it got to against its script's steps (the stored step reading, else the words
+    alone), as the pipeline checks its own. `turn_rows` are `(idx, redacted text, english,
+    speaker)`."""
+    async with tenant_session(tenant_id) as session:
+        booked = await reading_truth.load_booked_facts(session, tenant_id, call_id)
+        script = await holder_script(session, call_id)
+        progress = await stored_progress(session, call_id) if script is not None else None
+    if script is None:
+        return booked, None
+    turns = [
+        TranscriptTurn(call_id=str(call_id), idx=int(t[0]), speaker=t[3], text=str(t[1]))
+        for t in turn_rows
+        if t[3] in ("agent", "caller")
+    ]
+    return booked, step_truth.facts_of(script, progress, turns)
+
+
 async def translate_call(
     tenant_id: UUID,
     call_id: UUID,
@@ -376,7 +400,10 @@ async def translate_call(
         }
         new_local = done.summary_local if want_local else ""
         new_english = done.summary_en if want_english else ""
-        # The same feeling check `pipeline._settle_summaries` makes on the English it keeps.
+        # The checks `pipeline._settle_summaries` makes on the English it keeps: no feeling
+        # the caller did not name, nothing booked that the platform does not hold, no step
+        # the call did not reach. An English summary written here comes from the engine's
+        # call-language one, which none of those checks could read.
         cleaned = without_feelings(
             new_english,
             said=call_language.caller_english(
@@ -384,8 +411,18 @@ async def translate_call(
                 language=language,
             ),
         )
-        if cleaned != new_english:
-            new_english = cleaned
+        steps: step_truth.StepFacts | None = None
+        if new_english:
+            booked, steps = await _summary_facts(tenant_id, call_id, turn_rows)
+            cleaned = reading_truth.checked(cleaned, booked)
+            if steps is not None:
+                cleaned = step_truth.without_unreached(cleaned, steps)
+        restate = cleaned != new_english
+        if steps is not None:
+            # The code-built half (W3.5): where the call got to, from its steps.
+            cleaned = step_truth.with_where_it_got_to(cleaned, steps)
+        new_english = cleaned
+        if restate:
             # The call-language summary came from the same source that carried the claim and
             # no check of ours reads it, so it is written again from the cleaned English.
             again = await call_language.run_language_pass(

@@ -205,7 +205,14 @@ from apps.api.team_alerts import service as team_alerts
 from apps.api.tenancy.business_copy import capabilities_for
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
 from apps.api.tenancy.engine_workspace import engine_has_workspaces, workspace_for_tenant
-from apps.workers import call_language, call_timeline, step_progress, step_truth, storage
+from apps.workers import (
+    call_language,
+    call_timeline,
+    reading_truth,
+    step_progress,
+    step_truth,
+    storage,
+)
 from apps.workers import extraction as extraction_module
 from apps.workers.after_call_callbacks import book_requested_callback, callback_number
 from apps.workers.caller_evidence import brief_texts, without_borrowed
@@ -2871,11 +2878,7 @@ async def _agent_languages(tenant_id: UUID, agent_id: UUID) -> tuple[str, ...]:
     return (str(row[0]), *(str(code) for code in row[1] or ()))
 
 
-#: `action_invocations.status` values that mean the action did what it is for
-#: (`actions/execution.py`); a 2xx `http_…` status is a custom request that succeeded.
-COMPLETED_ACTION_STATUSES: Final = frozenset(
-    {"delivered", "booked", "link_sent", "crm_saved", "row_added", "row_updated"}
-)
+COMPLETED_ACTION_STATUSES: Final = reading_truth.COMPLETED_ACTION_STATUSES
 
 
 async def _claim_without_action(
@@ -3197,6 +3200,7 @@ def _settle_summaries(
     language: str,
     caller_said: str = "",
     facts: step_truth.StepFacts | None = None,
+    booked: reading_truth.BookedFacts | None = None,
 ) -> tuple[str, str, str | None, str]:
     """`(english, local, source, romanised)` before any translation.
 
@@ -3232,12 +3236,19 @@ def _settle_summaries(
     got here, takes the engine's place; whatever English is kept has the false clause taken
     out and ends with where the call got to, built from the steps
     (`step_truth.with_where_it_got_to`).
+
+    And for a summary that says something was booked, or the caller handed to a person,
+    which the platform does not hold (`booked`, `workers/reading_truth`): ours takes the
+    engine's place when it makes no such claim, and whatever English is kept reads
+    "agreed" where it said "booked", with a hand-over that never connected taken out.
     """
     english, local, source = "", stored_local, None
     romanised: tuple[str, str] | None = None
 
     def overstates(summary: str) -> bool:
-        return facts is not None and step_truth.overstates(summary, facts)
+        return (facts is not None and step_truth.overstates(summary, facts)) or (
+            booked is not None and bool(reading_truth.unsupported(summary, booked))
+        )
 
     neutral_model = (
         bool(model_summary)
@@ -3265,6 +3276,8 @@ def _settle_summaries(
     cleaned = without_feelings(english, said=caller_said)
     if facts is not None:
         cleaned = step_truth.without_unreached(cleaned, facts)
+    if booked is not None:
+        cleaned = reading_truth.checked(cleaned, booked)
     # An engine summary in the call's language is one no check of ours reads, so on a call
     # that stopped short it is written again from the checked English, whose code-built
     # clause says where it stopped.
@@ -3348,6 +3361,7 @@ async def _record_reading(
                 {"cid": call_id, "tid": tenant_id},
             )
         ).all()
+        booked = await reading_truth.load_booked_facts(session, tenant_id, call_id)
     if row is None:
         raise RuntimeError(f"call {call_id} not found for the call reading")
     agent_language = str(row[0] or platform_default_language(tenant_id))
@@ -3363,6 +3377,7 @@ async def _record_reading(
             [(str(t[3]), str(t[1]), t[2]) for t in turns], language=language
         ),
         facts=facts,
+        booked=booked,
     )
 
     stored_english = str(row[3] or "")
@@ -3374,7 +3389,7 @@ async def _record_reading(
     ):
         # The language pass's English from an earlier run (it records no `summary_source`):
         # kept, or a re-drive would blank it and owe the same pass again.
-        english = stored_english
+        english = reading_truth.checked(stored_english, booked)
     if romanised and not local and not english:
         # The call's language in Latin letters stands as its call-language summary until the
         # language pass writes the two real ones from it (D-931): the screen shows the
@@ -3422,13 +3437,18 @@ async def _record_reading(
     model_headline = extraction.headline if extraction is not None and answered else ""
     if call_language.reads_as_romanised(model_headline):
         model_headline = ""
+    # The headline and the next step are held to what the call booked like the summary
+    # (`reading_truth`); a headline left with nothing is drawn from the checked summary.
+    model_headline = reading_truth.checked_headline(model_headline, booked) or ""
     headline = (
         clip_headline(redact(model_headline).text)
         if model_headline
         else call_language.headline_from_summary(english)
     )
     next_step_text = extraction.next_step if extraction is not None and answered else ""
-    next_step = owner_step(redact(next_step_text).text)[:300] if next_step_text else None
+    next_step = reading_truth.checked_next_step(
+        owner_step(redact(next_step_text).text)[:300] if next_step_text else None, booked
+    )
     # The engine's summary is outside any prompt of ours and the name is transliterated by
     # ear, so the business's own spelling is restored on every English line we store.
     business_name = str(row[5]) if row[5] else None

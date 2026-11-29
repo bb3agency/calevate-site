@@ -274,10 +274,22 @@ def without_unreached(text: str, facts: StepFacts) -> str:
     left with nothing is dropped. Unchanged when nothing claims one."""
     if not facts.missed or not text.strip():
         return text
-    return _without_clauses(text, lambda clause: _claims(clause, facts))
+    return without_clauses(text, lambda clause: _claims(clause, facts))
 
 
-def _without_clauses(text: str, claims: Callable[[str], bool]) -> str:
+def clauses(text: str) -> list[str]:
+    """`text` cut into the clauses every prose check here reads: sentences, then the parts a
+    comma, a semicolon, "and", "but" or "then" join, each without its closing mark."""
+    out: list[str] = []
+    for sentence in _SENTENCE.split(text.strip()):
+        body = sentence[:-1] if sentence[-1:] in (".", "!", "?") else sentence
+        out.extend(c for c in _CLAUSE.split(body) if c)
+    return out
+
+
+def without_clauses(text: str, claims: Callable[[str], bool]) -> str:
+    """`text` with each clause `claims` picks taken out; a sentence left with nothing is
+    dropped. Unchanged, byte for byte, when no clause is picked."""
     if not text.strip():
         return text
     kept_sentences: list[str] = []
@@ -353,7 +365,7 @@ def _true_prose(text: str, facts: StepFacts) -> str:
     or whose last main step is not shown reached, a clause calling the job done."""
     prose = without_unreached(text, facts)
     if facts.incomplete or _end_unshown(facts):
-        prose = _without_clauses(prose, lambda c: _says_done(c, facts) and not _NOT_DONE.search(c))
+        prose = without_clauses(prose, lambda c: _says_done(c, facts) and not _NOT_DONE.search(c))
     return prose
 
 
@@ -522,11 +534,13 @@ __all__ = [
     "NOTES_KEY",
     "StepFacts",
     "claims_unreached",
+    "clauses",
     "facts_of",
     "overstates",
     "prompt_note",
     "settle",
     "step_terms",
     "transcript_bound",
+    "without_clauses",
     "without_unreached",
 ]
