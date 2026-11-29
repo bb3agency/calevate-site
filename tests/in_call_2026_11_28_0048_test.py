@@ -102,7 +102,7 @@ def test_a_criterion_that_asks_for_a_confirmation_says_what_is_true_instead() ->
 
 def test_a_bare_ok_to_an_action_is_not_done_in_every_place_an_action_list_is_read() -> None:
     assert 'A bare "OK" to it is not done: ask what they see.' in PROCEDURE_LEAD
-    assert 'A bare "OK" is not done.' in VOICE_STYLE_GUIDANCE
+    assert 'never "OK", "done" or "next".' in VOICE_STYLE_GUIDANCE
 
 
 # --- 4. one ending ordered for every sentence ---

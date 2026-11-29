@@ -3126,6 +3126,25 @@ _REGISTER_BULLET: Final = (
 #: same call opened every reply with a stock reaction from the register's filler list, which
 #: is no longer quoted in the prompt (`spoken_style.register_guidance`); "no two replies start
 #: or end alike" already says the rest and is unchanged.
+#: The Rytu Khata campaign call of 29 Nov 2026 (rules for every agent, none about one
+#: business):
+#: - "Why haven't you started? Was it difficult?" put a guess in the caller's mouth, and the
+#:   reason they gave ("I forgot I registered") was never answered. An open question is asked
+#:   alone ("Avoid leading questions", the common survey rule; OpenAI's realtime guide asks
+#:   "one question at a time"), and the reason is answered before the next step.
+#: - Told "actually I want the app in English", the agent said "as you like" and went on in
+#:   Telugu. A changed choice sends the call back to the step that made it.
+#: - A bare "next" after "type the address" was taken as the page being open. Only a step
+#:   that waits for what they see needs their description; elsewhere "OK" or "done" moves on,
+#:   so the agent does not ask after every tap (founder, 29 Nov 2026). This replaces the
+#:   blanket 'A bare "OK" is not done', which asked after every tap.
+#: - "Anything else?" four times, though the script said to offer nothing else: "once" was
+#:   read per topic, and a platform permission beside a script's prohibition read as leave to
+#:   ask. Now once a call, and never against the script.
+_ADAPT_BULLET: Final = (
+    "- An open question alone, no guess; answer their reason first. A changed earlier choice? "
+    "Redo it.\n"
+)
 _WRITTEN_FORM_BULLET: Final = f"- {WRITTEN_FORM_RULE}\n"
 #: The language `VOICE_STYLE_GUIDANCE`'s amounts bullet is written for, and the default of
 #: an `AgentConfig` built without one (every app path passes the agent's own). Not what a
@@ -3164,18 +3183,20 @@ _UNCLEAR_BULLET: Final = (
     '"what?" to a step? Say it shorter. '
     "Never narrate a search or a wait.\n"
 )
+_ANYTHING_ELSE: Final = (
+    '"Anything else?" once a call, at the end, if the script allows; "that is all"? Close.\n'
+)
 _STEPS_BULLET: Final = (
-    '- Steps? One action a turn, then stop; never "say when done", never '
-    '"done?" or "understood?". To check, ask what they see. A bare "OK" is not done. '
-    '"Anything else?" once, when the task is done; "that is all"? Close.\n'
+    '- Steps? One action a turn, then stop; never "say when done", "done?" or "understood?". '
+    'Waiting on what they see? Only their description moves on, never "OK", "done" or "next". '
+    f"{_ANYTHING_ELSE}"
 )
 #: `_STEPS_BULLET` for a script whose own [STEP BY STEP] lead says how a step is walked
 #: (`call_script.PROCEDURE_LEAD`: one action a turn, never "say when done", a bare "OK" is not
 #: done). Said once, there, beside the steps it governs; this keeps only what the lead
-#: does not say.
+#: does not say, so the waits-for-what-they-see sentence is the lead's here too.
 _SCRIPT_STEPS_BULLET: Final = (
-    '- Steps: never "done?" or "understood?"; to check, ask what they see. '
-    '"Anything else?" once, when the task is done; "that is all"? Close.\n'
+    f'- Steps: never "done?" or "understood?"; to check, ask what they see. {_ANYTHING_ELSE}'
 )
 #: The script section that says how the call ends (`call_script._compile_v2`).
 _ENDING_SECTION: Final = "[ENDING]"
@@ -3202,6 +3223,7 @@ VOICE_STYLE_GUIDANCE: Final = (
     '- One question a turn, on one thing, last; choices for times ("morning or evening?"), '
     "never for counts or amounts, not even as examples. Never re-ask what they said or repeat a "
     "sentence. Adapt to the answer.\n"
+    f"{_ADAPT_BULLET}"
     "- Say only your own part, never the caller's. Half an answer? Offer your reading as a "
     "question with a way out; never finish it for them.\n"
     "- Hesitant or not interested? Offer once, then close politely. Unsure of an "
@@ -3232,6 +3254,7 @@ EXAMPLE_LED_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
     "- One action or one question a turn, last. Asked something? Answer just that, then go "
     "back to the step. No reaction to open; no two replies start or end alike.\n"
+    f"{_ADAPT_BULLET}"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
     f"{_REGISTER_BULLET}"
@@ -3274,6 +3297,16 @@ _SCREEN_NO_REPEAT: Final = (
     "shorter."
 )
 _SCREEN_ANCHOR: Final = "never say the time now.\n"
+#: Where a button sits is a fact like any other: on the Rytu Khata call of 29 Nov 2026 the
+#: agent said a plus button was at the top, then, when it was not, at the bottom. What the
+#: caller describes is the only map the agent has, so it guides from that. Platform text, so it
+#: holds for an owner who wrote no such rule; a step whose owner did write one carries it too.
+#: Composed wherever a caller is walked through a screen: every screen agent, and any script
+#: with step-by-step lists (`_how_to_speak`). Elsewhere our call rules forbid naming buttons.
+SCREEN_PLACE_RULE: Final = (
+    "Never name or place a button or screen your script or knowledge does not give; not "
+    "found? Ask what they see, guide from that."
+)
 
 
 def screen_steps_bullet(language: str | None) -> str:
@@ -3285,7 +3318,8 @@ def screen_steps_bullet(language: str | None) -> str:
         "label word for word, never again in brackets or other letters. Say a web address "
         "once, as it reads, no www: a word as a word, initials each by its English letter "
         f'name in the call\'s letters, a comma between, "dot" as a word{spelled}. Spell a word '
-        "by letters only if they cannot find it, or send the link if a tool can.\n"
+        "by letters only if they cannot find it, or send the link if a tool can. "
+        f"{SCREEN_PLACE_RULE}\n"
     )
 
 
@@ -3309,6 +3343,11 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
     script = (cfg.system_prompt or "") if cfg is not None else ""
     if f"{PROCEDURE_HEADER} {PROCEDURE_LEAD}" in script:
         guidance = guidance.replace(_STEPS_BULLET, _SCRIPT_STEPS_BULLET)
+    if PROCEDURE_HEADER in script and not (cfg is not None and cfg.caller_has_screen):
+        # A walk-through with the screen switch off still names buttons from its steps; the
+        # screen bullet, which carries this rule, is not there to say it.
+        for bullet in (_STEPS_BULLET, _SCRIPT_STEPS_BULLET):
+            guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}\n")
     if any(line.strip() == _ENDING_SECTION for line in script.splitlines()):
         guidance = guidance.replace(_CLOSE_BULLET, _SCRIPT_CLOSE_BULLET)
     return guidance
@@ -3563,8 +3602,11 @@ NAME_RULE: Final = (
 #: common practice (callyzer.co/blog/how-to-handle-call-me-later-in-telecalling and
 #: developer.regal.ai/docs/schedule-callback, both read 5 Nov 2026). Composed only for an
 #: account that keeps call backs: a trial agent says the business will get back to them.
+#: "Book just what they say" (29 Nov 2026): told "call me back in two days", an
+#: agent booked ten in the morning, a time nobody said. Saying it back once is the tool's
+#: answer (`worker/in_call_tools`), read at the moment it applies.
 CALL_BACK_TIME_RULE: Final = (
-    "- Later, or they will call? Ask what day and time, say it back, book the call back."
+    "- Later, a call back, or they will call? Ask the day and time; book just what they say."
 )
 
 #: The business's own questions are ASKED, not only listened for (D-969). On the Rytu Khata
@@ -3581,10 +3623,10 @@ COLLECT_RULE: Final = (
 #: Reads `TODAY_LINE` (D-888). On 25 Oct 2026, a Sunday evening, an agent offered "this
 #: weekend, Saturday or Sunday" and repeated a caller's "tomorrow, Thursday" when tomorrow
 #: was Monday. After the client script, because the real-estate starter's own example line
-#: offered the weekend first.
+#: offered the weekend first. It no longer says "offer the soonest": beside the call-back
+#: rule that reads as leave to pick a day the caller did not say.
 DAYS_RULE: Final = (
-    "- Take dates from THIS CALL's days; offer the soonest, never a past one. A day "
-    "not matching its date? Ask which."
+    "- Take dates from THIS CALL's days, never a past one. A day not matching its date? Ask which."
 )
 
 

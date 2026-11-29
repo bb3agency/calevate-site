@@ -697,7 +697,11 @@ async def test_a_test_chat_call_back_answers_as_the_real_tool_would_and_writes_n
     confirmed = (await _post_test_chat("callback", ref, secret, {**ask, "confirmed": "yes"})).json()
     assert confirmed == {
         "status": TEST_CHAT_CALLBACK_STATUS,
-        "say": f"Tell the caller that is booked: {unconfirmed['booked_for']}.",
+        "say": (
+            f"Booked for {unconfirmed['booked_for']}. They heard that time already: say once "
+            "that it is booked, then go on, or if the call is done, one goodbye and nothing "
+            "more."
+        ),
         "booked_for": unconfirmed["booked_for"],
     }
 

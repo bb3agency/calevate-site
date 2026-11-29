@@ -272,6 +272,28 @@ same rule in `SCRIPT_FLOW_RULE`. English is read by words; Telugu and Hindi by t
 done-word and yes/no-ending lists in `call_words.json`, with any statement before such a
 question taken as the instruction.
 
+**What the 29 Nov call showed (rules for every agent).** A placed Rytu Khata walk-through: an
+open "why not yet?" with a guessed answer stacked on it and the reason given ("I forgot") never
+answered; "next" after "type the address" taken as the page being open; "as you like" when the
+caller switched the app language, and the call went on in the old one; a plus button placed at
+the top, then the bottom; "anything else?" four times against a script that said to offer
+nothing else; a call back booked at ten in the morning when the caller said only "in two days";
+and the booked time and goodbye said three times in the last reply. HOW TO SPEAK now says an
+open question goes alone with no guess and its reason is answered first, a changed earlier
+choice is taken back and redone, and only where a step waits for what they see is "OK", "done"
+or "next" not enough (so the agent does not ask after every tap; a script with its own
+step-by-step lead says this in the lead); '"Anything else?" once a call, at the end, if the
+script allows'. Every screen agent and every script with step-by-step lists, whatever its owner
+wrote, never names or places a button or screen its script or knowledge does not give, and
+guides from what the caller describes (`SCREEN_PLACE_RULE`). `CALL_BACK_TIME_RULE` books the
+caller's own day and time, never one the agent chose, and `DAYS_RULE` no longer says "offer the
+soonest". The call-back tool's description asks for the missing half of a day and time, and its
+answers say the time back once and, once booked, say only that it is booked with one goodbye if
+the call is done (`worker/in_call_tools.callback_booked_say`). Telugu's word list gains
+లాభనష్టాలు → "profit, loss" and అమ్మకాలు → "sales" for the writers and checks (not quoted in the
+call prompt, for budget), both needing native review. Per call: 7,611 / 6,837 characters
+(`tests/agent_prompt_budget_test.py`).
+
 **Two opening lines (D-920).** An agent that both answers and places calls (`both`) has two
 openings: its greeting for calls it answers and `CallScript.outbound_opening_line`, compiled
 under `[OPENING ON CALLS YOU PLACE]` and read back by `call_script.outbound_opening_of`. Every

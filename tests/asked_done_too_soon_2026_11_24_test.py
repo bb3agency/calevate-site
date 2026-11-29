@@ -243,7 +243,7 @@ async def test_the_repair_pass_rewrites_the_line_into_the_action_alone(
 def test_every_agent_is_told_never_to_ask_if_done() -> None:
     """The invitation this test once pinned went too (Varsha call of 26 Nov 2026): a step's turn
     ends on the action."""
-    assert 'never "say when done", never "done?"' in VOICE_STYLE_GUIDANCE
+    assert 'never "say when done", "done?" or "understood?"' in VOICE_STYLE_GUIDANCE
     assert "then stop. Never ask them to tell you when it is done" in PROCEDURE_LEAD
     cfg = AgentConfig(
         tenant_id="t",
@@ -255,7 +255,7 @@ def test_every_agent_is_told_never_to_ask_if_done() -> None:
         opening_line="",
         call_is_recorded=True,
     )
-    assert 'never "done?"' in compose_engine_prompt(cfg)
+    assert '"say when done", "done?"' in compose_engine_prompt(cfg)
 
 
 def test_the_script_writer_is_told_the_same() -> None:
