@@ -535,12 +535,14 @@ def test_a_managed_trial_is_absorbed_at_the_plan_rungs_and_not_at_a_list_rate() 
     it when the month is billed."""
     assert absorbed_calling_inr(
         plan_tier="managed",
-        minutes=Decimal("120"),
+        minutes_by_voice={"clear": Decimal("120")},
         overage_cost_inr=Decimal("240.00"),
         llm_surcharge_inr=Decimal("18.00"),
-        # NOT READ on this branch: a number nothing else here uses, so an answer that ever
-        # moved with it would be unmistakable.
-        self_serve_rate_inr_per_min=Decimal("999.00"),
+        # NOT READ on this branch: rates nothing else here uses, so an answer that ever
+        # moved with them would be unmistakable.
+        list_rates=LotRates(
+            clear_inr_per_min=Decimal("999.00"), studio_inr_per_min=Decimal("999.00")
+        ),
     ) == Decimal("258.00")
 
 

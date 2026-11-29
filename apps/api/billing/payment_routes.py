@@ -399,7 +399,7 @@ class WorkedMonthVoiceOut(Strict):
     #: The pack whose frozen rate prices the month: the smallest pack whose credits cover
     #: it on this voice, else the largest (a bigger month is bought as several packs).
     pack_id: str
-    #: That pack's rate for this voice, to the paisa.
+    #: That pack's rate for this voice, at rate precision (`NUMERIC(12,4)`).
     inr_per_min: Decimal
     #: `minutes x inr_per_min`, to the paisa.
     talk_inr: Decimal
@@ -663,7 +663,8 @@ def worked_month_out(
             WorkedMonthVoiceOut(
                 voice=voice,
                 pack_id=pack.pack_id,
-                inr_per_min=to_paise(rate),
+                # A rate, at the card's own precision, as `_pack_out` publishes it.
+                inr_per_min=rate.quantize(MONEY_Q, rounding=ROUNDING),
                 talk_inr=talk,
                 total_inr=total,
                 all_in_inr_per_min=None if total is None else to_paise(total / minutes),
