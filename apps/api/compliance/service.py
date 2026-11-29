@@ -1176,7 +1176,7 @@ async def check_dispatch(
     `number_id` is the number the dial will present when the caller chose one (a campaign's
     calling number), so the declaration is asked of that number rather than of the agent's.
 
-    `line` and `unassigned` are what `agents/dial_through.resolve_dial_holder` found for a
+    `line` and `unassigned` are what `agents/dial_through.dial_through` found for a
     direct call (D-1019). `line` is a live inbound line the call is placed through: the line's
     engine agent may place calls (D2), so an agent that only answers is not refused, the
     truthful-answer verdict read is that engine agent's, and the declaration is asked of the

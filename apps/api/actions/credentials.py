@@ -1,9 +1,10 @@
 """Saved, reusable, envelope-encrypted TENANT credentials for integrations (DATA-MODEL §11).
 
 The plaintext of an integration secret exists in exactly two places: the `secret` argument
-to `create_credential`/`rotate_credential`, and the return of `resolve_secret`. Hard rule 6
-governs both — never logged, never in a response body — and the shapes here make obeying it
-the default: `CredentialRecord` has NO value field, and `resolve_secret` is reachable only
+to `create_credential`/`rotate_credential`, and the `secret` of what `resolve_credential`
+returns. Hard rule 6 governs both — never logged, never in a response body — and the shapes
+here make obeying it
+the default: `CredentialRecord` has NO value field, and `resolve_credential` is reachable only
 from the execution layer, never from a route.
 
 WHY IN-ROW ENVELOPE AND NOT THE PLATFORM SECRET STORE. `ops/secret_service.py` keys on a
@@ -273,31 +274,6 @@ async def delete_credential(session: AsyncSession, *, credential_id: UUID) -> bo
     return rowcount_of(result) == 1
 
 
-async def resolve_secret(
-    session: AsyncSession, *, tenant_id: UUID, credential_id: UUID
-) -> str | None:
-    """The plaintext of one credential, for the EXECUTION layer only. Never a route.
-
-    Returns None when the row is absent (including RLS-invisible), which the caller turns
-    into a `no_credential` refusal. The returned value is a hard-rule-6 string: in memory,
-    for this call, never logged.
-    """
-    row = (
-        await session.execute(
-            text(
-                "SELECT ciphertext, nonce, dek_wrapped, dek_nonce, kek_version "
-                "FROM integration_credentials WHERE id = :id"
-            ),
-            {"id": credential_id},
-        )
-    ).first()
-    if row is None:
-        return None
-    env = envelope_from_row(tuple(row))
-    assert env is not None  # the five columns are NOT NULL
-    return unseal(env, context=credential_context(tenant_id, credential_id))
-
-
 @dataclass(frozen=True, slots=True)
 class ResolvedCredential:
     """A credential opened for ONE execution: the plaintext, the non-secret settings that
@@ -361,6 +337,5 @@ __all__ = [
     "delete_credential",
     "list_credentials",
     "resolve_credential",
-    "resolve_secret",
     "rotate_credential",
 ]

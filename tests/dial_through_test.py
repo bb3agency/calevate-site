@@ -21,7 +21,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import service as agents_service
-from apps.api.agents.dial_through import dial_through, resolve_dial_holder
+from apps.api.agents.dial_through import dial_through
 from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
 from apps.api.agents.service import CampaignDial, LineDial
 from apps.api.campaigns import engine_agent, engine_numbers
@@ -30,7 +30,6 @@ from apps.api.compliance.service import (
     TRUTHFUL_ANSWER_DRIFT_RULE,
     check_dispatch,
 )
-from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound.publish import put_line_live
@@ -199,11 +198,8 @@ async def test_with_no_holder_the_agents_own_engine_agent_is_rung() -> None:
     tenant_id, agent_id = await _live_agent()
 
     found = await _through(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        held = await resolve_dial_holder(session, agent_id=agent_id)
 
     assert found.own and found.holder is None and not found.unassigned
-    assert held is None
 
 
 async def test_with_nothing_to_ring_through_the_call_is_refused_naming_the_fix() -> None:
@@ -213,14 +209,12 @@ async def test_with_nothing_to_ring_through_the_call_is_refused_naming_the_fix()
     await _forget_own_ref(tenant_id, agent_id)
 
     found = await _through(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        with pytest.raises(ProblemError) as refused:
-            await resolve_dial_holder(session, agent_id=agent_id)
+    decision = await _gate(tenant_id, agent_id, unassigned=found.unassigned)
 
     assert found.unassigned
-    assert refused.value.code == NO_ASSIGNMENT_RULE
-    assert "campaign" in (refused.value.remediation or "")
-    assert "inbound line live" in (refused.value.remediation or "")
+    assert not decision.allowed and decision.rule == NO_ASSIGNMENT_RULE
+    assert "campaign" in (decision.reason or "")
+    assert "inbound line live" in (decision.reason or "")
 
 
 # --- 2. the dial -------------------------------------------------------------------------

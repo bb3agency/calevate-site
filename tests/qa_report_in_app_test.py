@@ -44,7 +44,7 @@ import scripts.qa_report as qa
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from apps.api.quality.service import latest_report, store_report
+from apps.api.quality.service import list_reports, store_report
 from calevate_shared.extraction import ExtractionSchemaSpec
 from calevate_shared.qa_report import QaReport
 from httpx import ASGITransport, AsyncClient
@@ -238,7 +238,7 @@ async def test_a_tenant_with_no_run_gets_no_report_not_a_zeroed_one() -> None:
     assert response.status_code == 200
     assert response.json() == []
     async with tenant_session(tenant_id) as session:
-        assert await latest_report(session) is None
+        assert await list_reports(session) == []
 
 
 async def test_a_regeneration_replaces_the_month_rather_than_duplicating_it() -> None:

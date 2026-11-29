@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 import pytest
-from apps.api.actions import calendar
+from apps.api.actions import oauth
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -117,7 +117,9 @@ async def test_a_state_minted_for_another_account_is_refused(google: list[str]) 
     session, it names the wrong account and the wrong person."""
     victim_tenant, _, victim_headers = await _owner()
     attacker_tenant, attacker_user, _ = await _owner()
-    attacker_state = calendar.mint_oauth_state(tenant_id=attacker_tenant, user_id=attacker_user)
+    attacker_state = oauth.mint_state(
+        "google_calendar", tenant_id=attacker_tenant, user_id=attacker_user
+    )
     async with _client() as client:
         response = await client.post(
             CALLBACK,
@@ -145,10 +147,11 @@ async def test_a_bare_tenant_id_is_not_a_state(google: list[str]) -> None:
 @pytest.mark.asyncio
 async def test_an_expired_state_is_refused(google: list[str]) -> None:
     tenant_id, user_id, headers = await _owner()
-    stale = calendar.mint_oauth_state(
+    stale = oauth.mint_state(
+        "google_calendar",
         tenant_id=tenant_id,
         user_id=user_id,
-        now=datetime.now(UTC) - calendar.OAUTH_STATE_TTL - timedelta(minutes=1),
+        now=datetime.now(UTC) - oauth.STATE_TTL - timedelta(minutes=1),
     )
     async with _client() as client:
         response = await client.post(

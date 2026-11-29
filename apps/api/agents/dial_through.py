@@ -36,15 +36,9 @@ from apps.api.agents.service import (
     CampaignDial,
     LineDial,
 )
-from apps.api.compliance.service import NO_ASSIGNMENT_REASON, NO_ASSIGNMENT_RULE
-from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 
 log = get_logger(__name__)
-
-#: What the client does about `NO_ASSIGNMENT_RULE`, as a remediation line.
-NO_ASSIGNMENT_REMEDIATION: Final = "Start a campaign or put an inbound line live for this agent."
-
 
 #: `PUBLISHED_STATUSES` as SQL, typed out so only our own text reaches the string
 #: (`scripts/check_raw_sql`); the assertion keeps the two spellings one fact.
@@ -224,42 +218,10 @@ async def dial_through(
     return DialThrough()
 
 
-def no_assignment_error() -> ProblemError:
-    """Step e as an error, for a path that raises rather than renders a decision."""
-    return ProblemError.business_rule(
-        NO_ASSIGNMENT_RULE, NO_ASSIGNMENT_REASON, remediation=NO_ASSIGNMENT_REMEDIATION
-    )
-
-
-async def resolve_dial_holder(
-    session: AsyncSession,
-    *,
-    agent_id: UUID,
-    lead_id: UUID | None = None,
-    origin_call_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> CampaignDial | LineDial | None:
-    """`dial_through` as the holder to ring: a campaign's or a line's engine agent, or None
-    for the agent's own. Raises `NO_ASSIGNMENT_RULE` when there is nothing to ring through."""
-    found = await dial_through(
-        session,
-        agent_id=agent_id,
-        lead_id=lead_id,
-        origin_call_id=origin_call_id,
-        campaign_id=campaign_id,
-    )
-    if found.unassigned:
-        raise no_assignment_error()
-    return found.holder
-
-
 __all__ = [
-    "NO_ASSIGNMENT_REMEDIATION",
     "DialThrough",
     "campaign_holder",
     "dial_through",
     "holder_resolves_sql",
     "live_line_sql",
-    "no_assignment_error",
-    "resolve_dial_holder",
 ]

@@ -44,8 +44,8 @@ async def test_credential_envelope_round_trips_and_is_tenant_bound() -> None:
             s, tenant_id=tenant, kind="aisensy", label="Main key", secret="super-secret-value"
         )
         assert rec.last_four  # a fragment, not the value
-        got = await creds.resolve_secret(s, tenant_id=tenant, credential_id=rec.id)
-        assert got == "super-secret-value"
+        got = await creds.resolve_credential(s, tenant_id=tenant, credential_id=rec.id)
+        assert got is not None and got.secret == "super-secret-value"
 
 
 @pytest.mark.asyncio
