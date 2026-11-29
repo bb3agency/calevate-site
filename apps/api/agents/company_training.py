@@ -510,7 +510,11 @@ async def save_overview(session: AsyncSession, tenant_id: UUID, value: str) -> s
         {"o": overview or None, "t": tenant_id},
     )
     if overview != (row.overview or "").strip():
+        from apps.api.tenancy.business_copy import queue_on_change
+
         await schedule_write(session, tenant_id, reason="owner_words")
+        # The business copy reads the overview too (`apps/workers/business_copy`).
+        await queue_on_change(session, tenant_id=tenant_id)
     return overview
 
 

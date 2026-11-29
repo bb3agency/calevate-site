@@ -843,13 +843,15 @@ BUSINESS_COPY_STOP_REASONS: tuple[str, ...] = (
     "account_closed",
 )
 #: What asked for a run: account creation, the owner through Pip, the 15-day check, an
-#: operator, or the owner's first brief in "Meet your agent" (D-855).
+#: operator, the owner's first brief in "Meet your agent" (D-855), or a change to what the
+#: copy is written from (`tenancy/business_copy.queue_on_change`).
 BUSINESS_COPY_TRIGGERS: tuple[str, ...] = (
     "signup",
     "refresh",
     "scheduled",
     "operator",
     "first_run",
+    "changed",
 )
 
 

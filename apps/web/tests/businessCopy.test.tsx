@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BusinessCopySection, REFRESH_REQUEST, lastRefreshed, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
+import { BusinessCopySection, NEEDS_DETAILS, REFRESH_REQUEST, lastRefreshed, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
 import { TeachBox, exampleSentences } from "@/app/c/[slug]/knowledge/TeachBox";
 import {
   capabilityLine,
@@ -210,9 +210,16 @@ describe("the Business profile's examples row", () => {
     expect((await screen.findByRole("button", { name: /^Refresh now: / }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("points the owner at the details once a copy is written and nothing is shown yet", async () => {
+    // Each judgement must quote the owner's words, so asking again would read the same details.
+    await renderClientPage(<Section />, { "/v1/business-copy": LANDED });
+    expect(await screen.findByText(NEEDS_DETAILS)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Retry: / })).toBeNull();
+  });
+
   it("says it is still learning the business, with a Retry that asks Pip again", async () => {
     const asked = listenToPip();
-    await renderClientPage(<Section />, { "/v1/business-copy": LANDED });
+    await renderClientPage(<Section />, { "/v1/business-copy": { ...LANDED, generated_at: null } });
     expect(await screen.findByText("Still learning what your business does")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Retry: / }));
@@ -289,12 +296,14 @@ describe("the operator's lines", () => {
   it("says why it is still learning after a refused run", () => {
     expect(learningLine({ ...admin, stop_reason: "answer_unusable" })).toMatch(/did not pass our checks/);
     expect(learningLine({ ...admin, stop_reason: "provider_unavailable" })).toMatch(/did not finish/);
-    expect(learningLine(admin)).toBe("Screens use neutral wording until it is worked out.");
+    expect(learningLine({ ...admin, generated_at: null })).toBe("Screens use neutral wording until it is worked out.");
+    expect(learningLine(admin)).toMatch(/^Nothing in its details shows what it does with callers yet/);
   });
 
   it("shows each capability as judged, and says when it is not judged yet", () => {
     expect(capabilityLine({ applies: true, reason: "Callers order oil." })).toBe("Yes: Callers order oil.");
     expect(capabilityLine({ applies: false, reason: "The app is free." })).toBe("No: The app is free.");
     expect(capabilityLine(admin.capabilities.sells)).toBe("Not judged yet");
+    expect(capabilityLine(admin.capabilities.sells, true)).toBe("Unknown: nothing in its details shows it");
   });
 });

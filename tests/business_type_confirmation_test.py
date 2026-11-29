@@ -25,6 +25,7 @@ from apps.api.agents.script_builder import load_agent_script, save_agent_script,
 from apps.api.agents.starters import StarterJob, apply_starter, starter_vertical_of
 from apps.api.campaigns.notes import starting_fields
 from apps.api.crm import assist as crm_assist
+from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.main import app
 from apps.api.tenancy.signup_routes import SignupIn
@@ -96,7 +97,8 @@ async def _tenant(vertical: str, name: str = "Raghava Organics") -> uuid.UUID:
 
 
 async def _given_clinic_by_default(tenant_id: uuid.UUID) -> None:
-    """What migration d7a3c91e5b20 does to an account that had clinic."""
+    """What migration d7a3c91e5b20 does to an account that had clinic, on a business that says
+    what it does (one with a name alone is never asked about: `has_material`)."""
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
@@ -104,6 +106,13 @@ async def _given_clinic_by_default(tenant_id: uuid.UUID) -> None:
                 "vertical_template = NULL WHERE id = :tid"
             ),
             {"tid": tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO company_trainings (id, tenant_id, overview) VALUES (:id, :tid, :o) "
+                "ON CONFLICT (tenant_id) DO UPDATE SET overview = EXCLUDED.overview"
+            ),
+            {"id": uuid7(), "tid": tenant_id, "o": "We sell organic rice and millets."},
         )
 
 

@@ -819,15 +819,19 @@ def _edits_after(
 async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] | None:
     """(business, documents, the account's leg, quota spent), or None with nothing to write
     the training from."""
-    business, _vertical = await business_context(tenant_id, include_type=False)
+    # The business type is a person's choice since D-722 (a defaulted account's type is held
+    # apart as unconfirmed, `vertical_template` empty), so it is the owner's word on what the
+    # business is. The agents' names are left out: on such an account they were written from
+    # the default.
+    business, _vertical = await business_context(tenant_id, include_agents=False)
     async with tenant_session(tenant_id) as session:
         words = await knowledge_words(session)
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)
-    # The name alone is no material; the business type on file is left out above, because
-    # an account given one by default would have Pip write about a business it is not.
-    if not (claim.overview.strip() or documents or len(business.splitlines()) > 1):
+    # The name and type alone are no material: a training written from them would be a
+    # guess about what such a business does.
+    if not (claim.overview.strip() or documents or len(business.splitlines()) > 2):
         return None
     return business, documents, tenant_leg, quota.at_ceiling or quota.platform_paused
 

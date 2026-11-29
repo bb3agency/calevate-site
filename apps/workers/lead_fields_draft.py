@@ -211,14 +211,20 @@ def fields_from_model(raw: dict[str, Any]) -> list[ExtractionField]:
     return out
 
 
-async def business_context(tenant_id: UUID, *, include_type: bool = True) -> tuple[str, str | None]:
+async def business_context(
+    tenant_id: UUID, *, include_type: bool = True, include_agents: bool | None = None
+) -> tuple[str, str | None]:
     """Everything known about the business, as one redacted description, and its type.
 
     `include_type=False` is the business-type suggestion's view (`workers/business_type`):
     it leaves out the type on file and the agents' names, because on an account given a
     type by default both were written from that default (a "Clinic receptionist") and would
-    hand the model the answer being questioned.
+    hand the model the answer being questioned. `include_agents` (default: as
+    `include_type`) keeps the type, which is now always a person's choice (D-722), while
+    leaving out the agents' names, for the company training.
     """
+    if include_agents is None:
+        include_agents = include_type
     async with tenant_session(tenant_id) as session:
         org = (
             await session.execute(
@@ -273,7 +279,7 @@ async def business_context(tenant_id: UUID, *, include_type: bool = True) -> tup
         lines.append(f"{fact.label}: {fact.value}")
     for title in titles:
         lines.append(f"Knowledge on file: {title}")
-    for agent_name, direction in agents if include_type else []:
+    for agent_name, direction in agents if include_agents else []:
         job = "answers calls" if direction == "inbound" else "calls leads"
         lines.append(f"Phone agent '{agent_name}' {job}")
     description = redact("\n".join(" ".join(line.split()) for line in lines)).text

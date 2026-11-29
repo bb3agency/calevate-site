@@ -139,7 +139,8 @@ async def confirm(session: AsyncSession, *, tenant_id: UUID, business_type: str)
                 "suggested_business_type_reason = NULL, business_type_suggested_at = NULL, "
                 "updated_at = now() FROM organizations old "
                 "WHERE o.id = old.id AND o.id = :tid AND o.deleted_at IS NULL "
-                "RETURNING COALESCE(old.unconfirmed_business_type, old.vertical_template)"
+                "RETURNING COALESCE(old.unconfirmed_business_type, old.vertical_template), "
+                "old.vertical_template"
             ),
             {"bt": business_type, "tid": tenant_id},
         )
@@ -147,7 +148,20 @@ async def confirm(session: AsyncSession, *, tenant_id: UUID, business_type: str)
     if row is None:
         raise ProblemError.not_found("Client")
     await queue_apply(session, tenant_id=tenant_id)
+    if row[1] != business_type:
+        await _follow_new_type(session, tenant_id=tenant_id)
     return None if row[0] is None else str(row[0])
+
+
+async def _follow_new_type(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """The type on file changed: the business copy (examples and capability profile) and the
+    company training are both written from it, so each is written again."""
+    # Deferred: both modules reach the agents service, which imports this package.
+    from apps.api.agents.company_training import schedule_write
+    from apps.api.tenancy.business_copy import queue_on_change
+
+    await queue_on_change(session, tenant_id=tenant_id)
+    await schedule_write(session, tenant_id, reason="profile_changed")
 
 
 async def record_suggestion(

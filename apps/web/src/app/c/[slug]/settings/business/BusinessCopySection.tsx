@@ -12,6 +12,13 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 export const REFRESH_REQUEST = "Refresh my examples from my current business details.";
 
 /**
+ * Examples were written, but nothing the owner said shows what the business does with its
+ * callers (each judgement must quote the owner's words): asking again would read the same
+ * details, so the owner is pointed at the details instead. A save rewrites them by itself.
+ */
+export const NEEDS_DETAILS = "Add what your business offers below. Your examples follow it.";
+
+/**
  * YOUR EXAMPLES (D-827). The examples shown in empty fields across the dashboard, the
  * suggested script steps and the questions are written for this business from its details
  * and calls. This row says when they were last written and lets the owner ask Pip to write
@@ -37,10 +44,14 @@ export function BusinessCopySection({ session, canWrite }: { session: Session; c
         />
       </SettingRows>
       {copy.data && notJudged(copy.data) ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-body text-ink">Still learning what your business does</p>
-          <AskAssistant label="Retry" prompt={REFRESH_REQUEST} disabled={!canWrite} />
-        </div>
+        copy.data.generated_at ? (
+          <p className="mt-2 text-body text-ink">{NEEDS_DETAILS}</p>
+        ) : (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-body text-ink">Still learning what your business does</p>
+            <AskAssistant label="Retry" prompt={REFRESH_REQUEST} disabled={!canWrite} />
+          </div>
+        )
       ) : null}
       {copy.data?.stop_message ? (
         <p className="mt-2 text-meta text-ink-muted">{copy.data.stop_message}</p>

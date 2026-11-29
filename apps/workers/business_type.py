@@ -16,11 +16,13 @@ Raghava Organics). Three steps, each idempotent, so a redelivery repeats nothing
    (`script_builder.recompile_collect`). One transaction per agent, so one agent the voice
    platform refuses does not hold back the others.
 3. **Suggestion.** For an account still unconfirmed with no suggestion on file, the
-   dashboard AI chain (`workers/script_assist.ask_json`: Azure, then the disclosed Sarvam
-   fallback) reads the business's own description of itself, redacted (D-127 G-1/G-2),
-   and suggests ONE type with a short reason. It is stored for the operator's "Business
-   type not confirmed" prompt and changes nothing by itself. Metered as
-   `ASSIST_FEATURE_BUSINESS_TYPE`, absorbed.
+   dashboard AI chain (`workers/script_assist.ask_json`: our Gemini, Azure only where it is
+   configured, then the disclosed Sarvam fallback, D-899) reads the business's own
+   description of itself and its owner's overview, redacted (D-127 G-1/G-2), and suggests
+   ONE type with a short reason. A business that says nothing beyond its name is not asked
+   about (`has_material`). It is stored for the operator's "Business type not confirmed"
+   prompt and changes nothing by itself. Metered as `ASSIST_FEATURE_BUSINESS_TYPE`,
+   absorbed.
 
 `suggest_only` (the operator's "Suggest again", `admin/business_type.queue_suggestion`)
 runs step 3 alone and asks even when a suggestion is on file. Every run logs
@@ -48,6 +50,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.workers.lead_fields_draft import business_context
+from apps.workers.redaction import redact
 from apps.workers.script_assist import JsonAnswer, ask_json
 
 log = get_logger(__name__)
@@ -86,6 +89,17 @@ _SUGGEST_SCHEMA: Final[dict[str, object]] = {
 }
 
 
+#: The owner's overview, capped as the business copy caps it.
+MAX_OVERVIEW_CHARS: Final = 1500
+
+
+def has_material(description: str) -> bool:
+    """Whether the business says anything about itself beyond its name."""
+    return any(
+        line.strip() and not line.startswith("Business name:") for line in description.splitlines()
+    )
+
+
 def suggestion_from_model(raw: dict[str, Any]) -> tuple[str, str] | None:
     """The model's answer as (type, reason), or None when it named no type we offer."""
     business_type = str(raw.get("business_type", "")).strip()
@@ -98,6 +112,7 @@ def suggestion_from_model(raw: dict[str, Any]) -> tuple[str, str] | None:
 #: Why step 3 did not ask, or what came of asking. Logged as `outcome`.
 SKIP_CONFIRMED: Final = "skipped_confirmed"
 SKIP_ALREADY_SUGGESTED: Final = "skipped_already_suggested"
+SKIP_TOO_LITTLE: Final = "skipped_too_little_said"
 OUTCOME_STORED: Final = "stored"
 OUTCOME_NOT_STORED: Final = "not_stored_confirmed_meanwhile"
 OUTCOME_UNAVAILABLE: Final = "unavailable"
@@ -192,6 +207,19 @@ async def _suggest(tenant_id: UUID, *, again: bool = False) -> str:
     # standby.
     async with tenant_session(tenant_id) as session:
         tenant_leg = await account_assist_leg(session)
+        overview = (
+            await session.execute(
+                text("SELECT overview FROM company_trainings WHERE tenant_id = :tid"),
+                {"tid": tenant_id},
+            )
+        ).scalar()
+    if overview and str(overview).strip():
+        said = redact(" ".join(str(overview).split())[:MAX_OVERVIEW_CHARS]).text
+        description = f"{description}\nAbout the business, in the owner's words: {said}"
+    if not has_material(description):
+        # A name is all there is: the model could only guess from it, which the instruction
+        # forbids, so nothing is asked and nothing is spent.
+        return _log_suggestion(tenant_id, asked=False, outcome=SKIP_TOO_LITTLE)
     try:
         answer: JsonAnswer[tuple[str, str]] = await ask_json(
             description,
@@ -273,5 +301,6 @@ __all__ = [
     "JOB_NAME",
     "SUGGEST_INSTRUCTION",
     "apply_business_type",
+    "has_material",
     "suggestion_from_model",
 ]

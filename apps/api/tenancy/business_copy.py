@@ -56,7 +56,7 @@ REFRESH_EVERY: Final = timedelta(days=15)
 #: 300 s `job_timeout`), so a live run is never taken over; a crashed one frees the row.
 CLAIM_TTL: Final = timedelta(minutes=10)
 
-Trigger = Literal["signup", "refresh", "scheduled", "operator", "first_run"]
+Trigger = Literal["signup", "refresh", "scheduled", "operator", "first_run", "changed"]
 StopReason = Literal[
     "allowance_used_up",
     "ai_paused",
@@ -241,11 +241,13 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=LINE
 class Capability(_Strict):
     """One yes/no judgement about what the business does with its callers.
 
-    `applies` is None only in the UNKNOWN profile (`Capabilities.unknown`): no run has judged
-    this account yet. A judged answer is always True or False with a reason
-    (`capability_problems`). `reason` comes before `applies` so the model writes its grounds
-    before its verdict: in JSON generated left to right, a reason written after the verdict
-    cannot inform it.
+    `applies` is None when nothing the business says shows it: no run has judged the account
+    yet (`Capabilities.unknown`), or the run found no words of the owner's that settle it, or
+    gave a verdict whose quoted evidence the code could not find in the owner's details
+    (`apps/workers/business_copy.ground_capabilities`). A verdict of True or False always
+    carries a reason (`capability_problems`). `reason` comes before `applies` so the model
+    writes its grounds before its verdict: in JSON generated left to right, a reason written
+    after the verdict cannot inform it.
     """
 
     reason: Reason
@@ -526,18 +528,16 @@ def screen_guide_problems(copy: GeneratedCopy) -> list[str]:
 
 
 def capability_problems(copy: GeneratedCopy) -> list[str]:
-    """A new answer must judge every capability true or false, each with its reason."""
+    """A new answer must carry the profile, and every verdict (True or False) its reason.
+    Null is an answer: nothing the business says shows it, and unknown stays unknown."""
     caps = copy.capabilities
     if caps is None:
         return ["capabilities: missing"]
-    problems: list[str] = []
-    for key in CAPABILITY_KEYS:
-        judged = getattr(caps, key)
-        if judged.applies is None:
-            problems.append(f"capabilities.{key}.applies: true or false")
-        if not judged.reason:
-            problems.append(f"capabilities.{key}.reason: one short line")
-    return problems
+    return [
+        f"capabilities.{key}.reason: one short line"
+        for key in CAPABILITY_KEYS
+        if getattr(caps, key).applies is not None and not getattr(caps, key).reason
+    ]
 
 
 def booking_job_problems(copy: GeneratedCopy) -> list[str]:
@@ -769,6 +769,8 @@ def explain_problem(problem: str) -> str:
         where = _SET_NAMES.get(parts[1], parts[1])
         if len(parts) > 2 and parts[2].isdigit():
             where += f", line {int(parts[2]) + 1}"
+    elif head == "capabilities" and len(parts) > 1:
+        where = f"{_PART_NAMES[head]}, {parts[1].replace('_', ' ')}"
     elif len(parts) > 1 and parts[1].isdigit():
         where = f"{_PART_NAMES.get(head, head)} {int(parts[1]) + 1}"
         if len(parts) > 2:
@@ -837,6 +839,56 @@ async def queue_generation(session: AsyncSession, *, tenant_id: UUID, trigger: T
     )
 
 
+#: A change waits this long before its run, so a burst of edits (a profile saved step by step,
+#: several documents published) is written from once. Changes are bucketed by this width: one
+#: queued run per bucket, due just after the bucket closes, so a change made after a run read
+#: the inputs always lands in a later bucket and is never lost. A run whose inputs match the
+#: copy in use stops without asking the model (`inputs_unchanged`).
+CHANGE_SETTLE: Final = timedelta(minutes=2)
+#: After the bucket closes, so a save committed at its last instant is read.
+CHANGE_GRACE: Final = timedelta(seconds=30)
+
+
+def change_bucket(at: datetime) -> tuple[int, datetime]:
+    """The bucket `at` falls in, and when its run is due."""
+    width = int(CHANGE_SETTLE.total_seconds())
+    index = int(at.timestamp()) // width
+    return index, datetime.fromtimestamp((index + 1) * width, UTC) + CHANGE_GRACE
+
+
+async def queue_on_change(
+    session: AsyncSession, *, tenant_id: UUID, now: datetime | None = None
+) -> bool:
+    """What the copy is written from changed (the business type, its profile and facts, the
+    owner's overview, its knowledge): queue a run in the caller's transaction, so the examples
+    and the capability profile follow the business rather than its details of 15 days ago.
+    Returns whether a run was queued.
+
+    Nothing is queued for an account that never had a run (its signup run reads the change),
+    nor while its owner has not turned Pip on: the run reads callers' questions too, and work
+    nobody asked for waits for that consent (`copilot/consent`); the daily check catches up.
+    The run is the client's like a refresh (`apps/workers/business_copy._absorbed`), and it
+    stops with `inputs_unchanged` when nothing it reads changed."""
+    from apps.api.copilot.consent import account_content_may_reach_models
+    from apps.api.reliability.service import enqueue_outbox_once
+
+    exists = (
+        await session.execute(
+            text("SELECT 1 FROM business_copies WHERE tenant_id = :tid"), {"tid": tenant_id}
+        )
+    ).first()
+    if exists is None or not await account_content_may_reach_models(session, tenant_id=tenant_id):
+        return False
+    index, due = change_bucket(now or datetime.now(UTC))
+    queued = await enqueue_outbox_once(
+        session,
+        job=JOB,
+        payload={"tenant_id": str(tenant_id), "trigger": "changed", "due_at": due.isoformat()},
+        dedupe_key=f"business-copy-changed:{tenant_id}:{index}",
+    )
+    return queued is not None
+
+
 #: What a person reads about the last run that wrote nothing. Plain words, no provider.
 STOP_MESSAGES: Final[dict[str, str]] = {
     "allowance_used_up": (
@@ -862,6 +914,8 @@ STOP_MESSAGES: Final[dict[str, str]] = {
 __all__ = [
     "BOOKING_JOB_KEYS",
     "CAPABILITY_KEYS",
+    "CHANGE_GRACE",
+    "CHANGE_SETTLE",
     "CLAIM_TTL",
     "CLINIC_WORDS",
     "CLINIC_WORD_LIST",
@@ -896,6 +950,7 @@ __all__ = [
     "booking_job_problems",
     "capabilities_for",
     "capability_problems",
+    "change_bucket",
     "claim_is_live",
     "claims_earlier_contact",
     "copy_for",
@@ -911,6 +966,7 @@ __all__ = [
     "provider_problem",
     "provider_words",
     "queue_generation",
+    "queue_on_change",
     "read_state",
     "screen_guide_problems",
     "screen_text_problems",

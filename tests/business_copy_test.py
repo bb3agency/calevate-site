@@ -195,14 +195,48 @@ def _inputs(*, owner_words: str = "Business name: Green Oils") -> worker.Inputs:
         )
         for job in starters.LINE_SETS
     }
+    description = f"Business name: Green Oils\n{OWNER_SAYS}"
     return worker.Inputs(
-        description="Business name: Green Oils",
+        description=description,
         language="te-IN",
         vertical="retail",
         owner_words=owner_words,
         starter_steps=steps,
         inputs_hash="0" * 64,
+        evidence=worker.evidence_of(description),
     )
+
+
+#: What the test business says about itself, which a model's verdicts quote.
+OWNER_SAYS = (
+    "In the owner's words: we sell cold-pressed oils from our shop in Kukatpally and take "
+    "orders for pickup or delivery"
+)
+#: The words of `OWNER_SAYS` `answer_dict` quotes for every verdict.
+QUOTE = "cold-pressed oils"
+
+
+async def owner_says(tenant_id: uuid.UUID, overview: str = OWNER_SAYS) -> None:
+    """Give a test account the owner's overview `answer_dict`'s verdicts quote, so a run with
+    a faked model stores them rather than keeping them unknown."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO company_trainings (id, tenant_id, overview) VALUES (:id, :tid, :o) "
+                "ON CONFLICT (tenant_id) DO UPDATE SET overview = EXCLUDED.overview"
+            ),
+            {"id": uuid7(), "tid": tenant_id, "o": overview},
+        )
+
+
+def answer_dict(raw: dict[str, Any] | None = None, *, quote: str = QUOTE) -> dict[str, Any]:
+    """`raw` (else `copy_dict()`) as the model answers it: every capability quoting the
+    owner's words (prompt version 9). `copy_dict` is the stored shape, which has no quote."""
+    answer = copylib.deepcopy(raw if raw is not None else copy_dict())
+    answer["capabilities"] = {
+        key: {"evidence": quote, **judged} for key, judged in answer["capabilities"].items()
+    }
+    return answer
 
 
 # --- 1. the shape and its rules -----------------------------------------------------------
@@ -303,8 +337,11 @@ def test_a_spoken_line_says_numbers_in_words() -> None:
 def test_a_pharmacy_filed_under_retail_may_say_doctor() -> None:
     """FAILS IF: medical words are still decided by the type on file rather than by what the
     business is (a pharmacy filed under retail was refused "doctor")."""
-    raw = copy_dict()
-    raw["capabilities"]["health_business"] = _capability(True, "It is a pharmacy.")
+    raw = answer_dict()
+    raw["capabilities"]["health_business"] = {
+        "evidence": QUOTE,
+        **_capability(True, "It is a pharmacy."),
+    }
     raw["placeholders"]["lead_search"] = "Doctor's slip for cough syrup"
     parsed = worker.parse_answer(raw, inputs=_inputs())
     assert parsed.placeholders.lead_search == "Doctor's slip for cough syrup"
@@ -397,28 +434,31 @@ def test_a_new_answer_must_judge_whether_callers_use_a_screen() -> None:
 
 
 def test_each_capability_is_judged_with_a_reason() -> None:
-    """FAILS IF: a new answer may leave out the profile, a verdict or a reason."""
-    parsed = worker.parse_answer(copy_dict(), inputs=_inputs())
+    """FAILS IF: a new answer may leave out the profile or a verdict's reason, or a null
+    (nothing the owner says shows it) is refused instead of kept as unknown."""
+    parsed = worker.parse_answer(answer_dict(), inputs=_inputs())
     assert parsed.capabilities is not None and parsed.capabilities.judged
     assert parsed.capabilities.takes_orders.applies is True
     assert parsed.capabilities.takes_bookings.applies is False
-    raw = copy_dict()
+    raw = answer_dict()
     del raw["capabilities"]
     with pytest.raises(script_assist.UnusableAnswerError) as unusable:
         worker.parse_answer(raw, inputs=_inputs())
     assert "capabilities: missing" in unusable.value.problems
-    raw = copy_dict()
-    raw["capabilities"]["sells"] = {"reason": "", "applies": True}
-    raw["capabilities"]["quotes_prices"]["applies"] = None
+    raw = answer_dict()
+    raw["capabilities"]["sells"] = {"evidence": QUOTE, "reason": "", "applies": True}
     with pytest.raises(script_assist.UnusableAnswerError) as unusable:
         worker.parse_answer(raw, inputs=_inputs())
     assert "capabilities.sells.reason: one short line" in unusable.value.problems
-    assert "capabilities.quotes_prices.applies: true or false" in unusable.value.problems
-    raw = copy_dict()
+    raw = answer_dict()
+    raw["capabilities"]["quotes_prices"] = {"evidence": "", "reason": "", "applies": None}
+    unknown = worker.parse_answer(raw, inputs=_inputs()).capabilities
+    assert unknown is not None and unknown.quotes_prices.applies is None
+    raw = answer_dict()
     raw["capabilities"]["sells"]["applies"] = "yes"
     with pytest.raises(script_assist.UnusableAnswerError):
         worker.parse_answer(raw, inputs=_inputs())
-    raw = copy_dict()
+    raw = answer_dict()
     raw["capabilities"]["sells"]["reason"] = "x" * (business_copy.LINE_MAX + 1)
     with pytest.raises(script_assist.UnusableAnswerError):
         worker.parse_answer(raw, inputs=_inputs())
@@ -467,19 +507,19 @@ def test_an_objection_is_spoken_with_numbers_in_words() -> None:
 def test_the_booking_job_is_optional_and_agrees_with_the_capabilities() -> None:
     """FAILS IF: a business that neither books nor takes orders must still be given a
     booking job, or one that does may be left without it, or an empty one is stored as text."""
-    parsed = worker.parse_answer(_not_selling(), inputs=_inputs())
+    parsed = worker.parse_answer(answer_dict(_not_selling()), inputs=_inputs())
     assert parsed.placeholders.booking_job_title is None
     assert parsed.placeholders.booking_job_line is None
     assert parsed.caller_noun == "farmer"
     assert "booking_job_title" not in business_copy.missing_placeholders(parsed.placeholders)
 
-    given = _not_selling()
+    given = answer_dict(_not_selling())
     given["placeholders"]["booking_job_title"] = "Take bookings"
     with pytest.raises(script_assist.UnusableAnswerError) as unusable:
         worker.parse_answer(given, inputs=_inputs())
     assert "placeholders.booking_job_title: empty string" in unusable.value.problems
 
-    needed = copy_dict()
+    needed = answer_dict()
     needed["placeholders"]["booking_job_line"] = ""
     with pytest.raises(script_assist.UnusableAnswerError) as unusable:
         worker.parse_answer(needed, inputs=_inputs())
@@ -497,7 +537,8 @@ def test_the_instruction_and_schema_ask_for_the_profile_reason_first() -> None:
     props = schema["json_schema"]["schema"]["properties"]  # type: ignore[index]
     caps = props["capabilities"]
     assert caps["required"] == list(business_copy.CAPABILITY_KEYS)
-    assert list(caps["properties"]["sells"]["properties"]) == ["reason", "applies"]
+    assert list(caps["properties"]["sells"]["properties"]) == ["evidence", "reason", "applies"]
+    assert caps["properties"]["sells"]["properties"]["applies"]["type"] == ["boolean", "null"]
     assert props["objections"]["maxItems"] == business_copy.MAX_OBJECTIONS
     assert props["pip_questions"]["maxItems"] == business_copy.MAX_PIP_QUESTIONS
     said = worker.instruction_for(_inputs())

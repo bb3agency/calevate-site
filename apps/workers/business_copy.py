@@ -4,16 +4,19 @@ Queued through the outbox (`tenancy/business_copy.queue_generation`) when an acc
 created, when the owner asks Pip to refresh them, when an operator asks, and by the daily
 check (`sweep_business_copies`) for an account whose last look is 15 days old or whose copy
 was written under an older `PROMPT_VERSION` (also walked once at worker start after a
-version change, `upgrade_business_copies`). One run:
+version change, `upgrade_business_copies`), and when what the copy is written from changes
+(`tenancy/business_copy.queue_on_change`: the business type, profile, facts, overview or
+knowledge), after a short settle. One run:
 
 1. **Claim** the account's row (`running_since`, compare-and-swap), so two runs never
    overlap; a claim older than `CLAIM_TTL` belongs to a run that died.
 2. **Read the inputs**: everything `lead_fields_draft.business_context` knows about the
-   business (profile, type, knowledge titles, agents), plus its pinned facts, its lead
-   details, its open knowledge gaps and its callers' recent unanswered questions. All of it
-   passes through `redact()` (D-127 G-1/G-2); the gap quotes are stored redacted already and
-   are redacted again here. Their fingerprint is `inputs_hash`; the scheduled check stops
-   with `inputs_unchanged` when it matches the copy in use.
+   business (profile, facts, type, knowledge titles, agents), the owner's overview, its
+   pinned facts, its lead details, its open knowledge gaps and its callers' recent
+   unanswered questions. All of it passes through `redact()` (D-127 G-1/G-2); the gap quotes
+   are stored redacted already and are redacted again here. Their fingerprint is
+   `inputs_hash`; the scheduled check and a change's run stop with `inputs_unchanged` when it
+   matches the copy in use.
 3. **May it spend?** A trial account's first generation at signup and an operator's refresh
    are ours (`ASSIST_FEATURE_BUSINESS_COPY_ABSORBED`); they stop only on the platform AI
    brake. Everything else is the client's AI allowance (`require_ai_assist`): used up, the
@@ -22,7 +25,9 @@ version change, `upgrade_business_copies`). One run:
    include callers' questions, and the Sarvam standby's terms permit training on inputs
    (Sarvam ToS s.17.5). The answer must parse as `GeneratedCopy` and pass `copy_problems`;
    one repair; then the parts the repair still gets wrong are left out where the copy can
-   do without them (`salvage`), else an honest stop (`answer_unusable`). A stop keeps the
+   do without them (`salvage`), else an honest stop (`answer_unusable`). Every capability
+   verdict must quote the owner's own words; one whose quote the code cannot find in them is
+   kept as unknown (`ground_capabilities`). A stop keeps the
    copy in use, records its problems on the row for the admin panel (`last_problems`,
    paths and rules only) and raises `business_copy_unavailable` for an operator.
 5. **Meter and store together**: the answer's tokens (with the cached-input split the
@@ -69,6 +74,7 @@ from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.crm import assist as crm_assist
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -109,6 +115,7 @@ from apps.api.tenancy.business_copy import (
     screen_guide_problems,
 )
 from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
+from apps.workers.campaign_script_ask import copied_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.lead_fields_draft import business_context
 from apps.workers.model_tiers import FlexAllowance
@@ -136,10 +143,16 @@ JOB_NAME: Final = "generate_business_copy"
 #: small (`calevate_shared.business_frame.BUSINESS_FRAME`).
 #: Version 8: what a caller may ask that the agent must never advise on or must route
 #: (`sensitive`, W3.8).
-PROMPT_VERSION: Final = 8
+#: Version 9: each capability quotes the owner's words that show it, or is null when none
+#: do; "what a business of this kind usually does" is no longer a ground. The owner's
+#: overview is read. Every stored profile is judged again once (ours, `_absorbed`).
+PROMPT_VERSION: Final = 9
 
 #: The description handed to the model, in characters.
 MAX_INPUT_CHARS: Final = 9000
+#: The owner's overview ("About the business") is their richest words; capped so one long
+#: overview cannot crowd out the rest of the description.
+MAX_OVERVIEW_CHARS: Final = 1500
 MAX_PINNED_FACTS: Final = 20
 MAX_GAPS: Final = 15
 MAX_RECENT_QUESTIONS: Final = 15
@@ -244,11 +257,20 @@ def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
                     "caller_details": _strings(MIN_CHIPS, MAX_CHIPS),
                     "example_questions": _strings(MIN_QUESTIONS, MAX_QUESTIONS),
                     "screen_guide": _object({"suggested": {"type": "boolean"}, "reason": _STR}),
-                    # Each reason before its verdict: JSON is generated left to right.
+                    # The quote, then the reason, then the verdict: JSON is generated left
+                    # to right, so the grounds are written before the verdict they decide.
+                    # Null is an answer: Gemini's and Azure's strict schemas both take a
+                    # type union with null (cited in the map, ai-accuracy-2026-11-29).
                     "capabilities": _object(
                         dict.fromkeys(
                             CAPABILITY_KEYS,
-                            _object({"reason": _STR, "applies": {"type": "boolean"}}),
+                            _object(
+                                {
+                                    "evidence": _STR,
+                                    "reason": _STR,
+                                    "applies": {"type": ["boolean", "null"]},
+                                }
+                            ),
                         )
                     ),
                     "objections": {
@@ -286,6 +308,9 @@ class Inputs:
     #: Each starter job's steps as (title, instruction), for the account's business type.
     starter_steps: dict[str, tuple[tuple[str, str], ...]]
     inputs_hash: str
+    #: The lines of `description` that are the owner's own word on what the business does
+    #: (`evidence_of`): what a capability verdict must quote.
+    evidence: str = ""
 
     @property
     def starter_counts(self) -> dict[str, int]:
@@ -354,21 +379,27 @@ def instruction_for(inputs: Inputs) -> str:
         "time, and false when its callers just talk, ask or book; reason is one short "
         "sentence to the owner saying what their callers do on screen when suggested, and an "
         "empty string when not. "
-        "capabilities: judge what THIS business does with the people who call it, from the "
-        "description only, each with a reason first (one short sentence to the owner naming "
-        "what in the description shows it) and then applies, true or false: takes_bookings, "
+        "capabilities: judge what THIS business does with the people who call it, only from "
+        "what the description says. For each, evidence first: the words from the description "
+        "that show it, copied exactly, never from the business name, its phone agents' names, "
+        "the details its agents write down or what callers asked; then reason, one short "
+        "sentence to the owner naming what shows it; then applies, true or false when the "
+        "evidence shows it, and null with an empty evidence and reason when nothing in the "
+        "description shows it. Never judge from what businesses of this kind usually do: the "
+        "business type line is evidence for health_business alone, never for bookings, "
+        "orders, prices, premises or selling. takes_bookings, "
         "callers book a time, slot, visit or meeting; takes_orders, callers order goods for "
         "pickup or delivery; quotes_prices, the business tells callers its prices; "
         "has_premises, callers come to a place such as a shop, office or site; sells, the "
         "business sells products or services to its callers at all, false for a free app "
         "helping its registered users, a helpline or a charity; health_business, it gives "
         "health or medical care, such as a pharmacy, a diagnostic lab, physiotherapy, "
-        "veterinary care or a medical practice. When the description does not settle one, "
-        "judge what a business of exactly this kind usually does and say so in the reason. "
+        "veterinary care or a medical practice. "
         "Every other field must agree with these judgements: when callers neither book nor "
         "order, booking_job_title and booking_job_line are empty strings; when the business "
         "quotes no prices, no example names a price; when it sells nothing, no example "
-        "speaks of buying, orders or sales. "
+        "speaks of buying, orders or sales; while one is null, no example takes it for "
+        "granted. "
         + MEDICAL_WORDS_RULE
         + f"objections: 0 to {MAX_OBJECTIONS} push-backs this business's callers really raise, "
         "only ones that fit what it does, none rather than a made-up one; caller_says is how "
@@ -410,10 +441,87 @@ def instruction_for(inputs: Inputs) -> str:
 def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
     """The model's answer as `GeneratedCopy`, or `UnusableAnswerError` naming what to fix,
     which `ask_json` sends back once. Paths and rules only, never the answer's text."""
-    copy, problems = answer_problems(raw, inputs=inputs)
+    grounded, _unsupported = ground_capabilities(raw, inputs.evidence)
+    copy, problems = answer_problems(grounded, inputs=inputs)
     if copy is None or problems:
         raise _unusable(problems)
     return copy
+
+
+# --- grounding the capability profile -----------------------------------------------------
+
+#: Lines of the description that are not the owner's word on what the business does. The
+#: name: "Sri Sai Hospital" may be a shop, and the business-type suggestion refuses a name
+#: alone for the same reason. The agents' names: on an account once given a type by default
+#: they were written from that default. The lead details: a type's standard set seeds them.
+#: Callers' questions: a caller asking for delivery does not mean the business delivers.
+_NOT_EVIDENCE: Final = (
+    "Business name:",
+    "Phone agent ",
+    "Details its agents write down:",
+    "Callers asked and the agent could not answer",
+    "A caller recently asked:",
+)
+#: A quote shorter than this proves nothing ("a", "we").
+MIN_EVIDENCE_CHARS: Final = 4
+#: `lead_fields_draft.business_context`'s line for the type on file.
+_TYPE_LINE: Final = "Business type:"
+#: The only capabilities the type line may ground (`ground_capabilities`).
+_TYPE_GROUNDS: Final = frozenset({"health_business"})
+#: Why a verdict was kept as unknown, for the admin panel (`tenancy.explain_problem`).
+UNGROUNDED_RULE: Final = "no words of the owner's show it, so it stays unknown"
+
+
+def evidence_of(description: str) -> str:
+    """The lines of the description a capability verdict may quote."""
+    return "\n".join(
+        line for line in description.splitlines() if not line.startswith(_NOT_EVIDENCE)
+    )
+
+
+def _grounded(quote: object, evidence: str) -> bool:
+    return (
+        isinstance(quote, str)
+        and len(quote.strip()) >= MIN_EVIDENCE_CHARS
+        and copied_in(quote, evidence)
+    )
+
+
+def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, Any], list[str]]:
+    """The answer with each capability verdict the owner's words do not show turned back into
+    unknown, and the `path: rule` of each one turned back.
+
+    A model told to judge from a thin description fills the gap with what such businesses
+    usually do: a guessed True puts a booking or a price in an agent's mouth, a guessed False
+    hides a switch the owner may need. So a verdict stands only when its quoted evidence is a
+    passage of the owner's details, checked by code (`copied_in`) rather than on the model's
+    say-so (platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/
+    reduce-hallucinations, "Verify with citations", read 29 Nov 2026). The quote is not
+    stored; the reason is. An unknown carries no reason, so every unknown reads the same."""
+    caps = raw.get("capabilities")
+    if not isinstance(caps, dict):
+        return raw, []
+    # The type a person chose says what every business of that type does, which is health
+    # care for a health type and nothing about bookings, orders, prices, premises or selling
+    # (a restaurant may take no phone orders; a salon may quote no prices).
+    without_type = "\n".join(
+        line for line in evidence.splitlines() if not line.startswith(_TYPE_LINE)
+    )
+    grounded: dict[str, Any] = {}
+    unsupported: list[str] = []
+    for key, judged in caps.items():
+        if not isinstance(judged, dict):
+            grounded[key] = judged
+            continue
+        pool = evidence if key in _TYPE_GROUNDS else without_type
+        kept = {k: v for k, v in judged.items() if k != "evidence"}
+        if kept.get("applies") is None:
+            kept["reason"] = ""
+        elif not _grounded(judged.get("evidence"), pool):
+            kept = {"reason": "", "applies": None}
+            unsupported.append(f"capabilities.{key}.applies: {UNGROUNDED_RULE}")
+        grounded[key] = kept
+    return {**raw, "capabilities": grounded}, unsupported
 
 
 def answer_problems(
@@ -586,12 +694,17 @@ class Attempts:
     problems: list[str] = field(default_factory=list)
     #: The problems that took parts out of a stored copy (`salvage`).
     left_out: list[str] = field(default_factory=list)
+    #: The last answer's verdicts kept as unknown for want of the owner's words
+    #: (`ground_capabilities`).
+    unsupported: list[str] = field(default_factory=list)
 
-    def record(self) -> list[str]:
-        """The problems to keep on the row: what was left out of the stored copy, or why the
-        run stopped, naming a repair that came back with nothing (only one answer parsed)."""
-        if self.left_out:
-            return [f"{LEFT_OUT}{p}" for p in self.left_out][:MAX_PROBLEMS]
+    def record(self, *, stored: bool = True) -> list[str]:
+        """The problems to keep on the row: what was left out of the stored copy (verdicts
+        kept unknown among it), or why the run stopped, naming a repair that came back with
+        nothing (only one answer parsed)."""
+        if stored and (self.left_out or self.unsupported):
+            kept_out = (*self.unsupported, *self.left_out)
+            return [f"{LEFT_OUT}{p}" for p in kept_out][:MAX_PROBLEMS]
         if self.answers == 1 and self.problems:
             return [EMPTY_REPAIR, *self.problems][:MAX_PROBLEMS]
         return self.problems[:MAX_PROBLEMS]
@@ -602,8 +715,9 @@ def _parser(inputs: Inputs, attempts: Attempts) -> Any:
     model; the repair is the last answer there will be, so the parts it still gets wrong are
     left out where the copy can do without them (`salvage`) rather than losing it whole."""
 
-    def parse(raw: dict[str, Any]) -> GeneratedCopy:
+    def parse(answer: dict[str, Any]) -> GeneratedCopy:
         attempts.answers += 1
+        raw, attempts.unsupported = ground_capabilities(answer, inputs.evidence)
         copy, problems = answer_problems(raw, inputs=inputs)
         if copy is not None and not problems:
             attempts.problems = []
@@ -630,6 +744,7 @@ _MAIN_LANGUAGE: Final = (
 )
 #: Before any agent exists, the business's own first language rather than the platform's.
 _PROFILE_LANGUAGE: Final = "SELECT languages[1] FROM business_profiles WHERE tenant_id = :tid"
+_OVERVIEW: Final = "SELECT overview FROM company_trainings WHERE tenant_id = :tid"
 _PINNED: Final = (
     "SELECT question, text FROM kb_facts WHERE pinned AND removed_at IS NULL "
     "ORDER BY position NULLS LAST, created_at, id LIMIT :limit"
@@ -669,6 +784,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
             or (await session.execute(text(_PROFILE_LANGUAGE), {"tid": tenant_id})).scalar()
             or platform_default_language(tenant_id)
         )
+        overview = (await session.execute(text(_OVERVIEW), {"tid": tenant_id})).scalar()
         pinned = (await session.execute(text(_PINNED), {"limit": MAX_PINNED_FACTS})).all()
         noted = await account_fields(session)
         gaps = (await session.execute(text(_OPEN_GAPS), {"limit": MAX_GAPS})).all()
@@ -683,6 +799,11 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
             .all()
         )
     lines: list[str] = []
+    if overview and str(overview).strip():
+        # The owner's "About the business" in their own words: evidence, and owner's words.
+        said = redact(" ".join(str(overview).split())[:MAX_OVERVIEW_CHARS]).text
+        lines.append(f"About the business, in the owner's words: {said}")
+        owner_words = f"{owner_words}\n{lines[-1]}"
     for question, fact in pinned:
         lines.append(f"Pinned fact: {question} {fact}" if question else f"Pinned fact: {fact}")
     labels = sorted({f.label for f in noted})
@@ -708,6 +829,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         owner_words=owner_words,
         starter_steps=starter_steps,
         inputs_hash=inputs_hash(description=description, language=str(language), vertical=vertical),
+        evidence=evidence_of(description),
     )
 
 
@@ -923,7 +1045,7 @@ async def _store(
 
 async def _run(tenant_id: UUID, trigger: Trigger, held: Claim) -> str:
     inputs = await gather_inputs(tenant_id)
-    if trigger == "scheduled" and inputs.inputs_hash == held.previous_hash:
+    if trigger in ("scheduled", "changed") and inputs.inputs_hash == held.previous_hash:
         return await _stop(tenant_id, held, "inputs_unchanged")
     absorbed = await _absorbed(tenant_id, trigger, behind=held.behind)
     blocked = await _may_spend(tenant_id, absorbed=absorbed)
@@ -959,7 +1081,10 @@ async def _run(tenant_id: UUID, trigger: Trigger, held: Claim) -> str:
         )
         _alarm(tenant_id, reason)
         return await _stop(
-            tenant_id, held, reason, attempts.record() if reason == "answer_unusable" else None
+            tenant_id,
+            held,
+            reason,
+            attempts.record(stored=False) if reason == "answer_unusable" else None,
         )
     if not await _store(
         tenant_id,
@@ -976,17 +1101,52 @@ async def _run(tenant_id: UUID, trigger: Trigger, held: Claim) -> str:
     return "stored"
 
 
+#: How often a change's run waits again for a run that holds the row, before leaving the
+#: change to the daily check.
+MAX_CHANGE_WAITS: Final = 3
+
+
+async def _wait_until(payload: dict[str, Any], due: datetime) -> None:
+    """Deliver this change's run again at `due`. Keyed by the instant, so a repeated delivery
+    is one job."""
+    await enqueue(
+        JOB_NAME,
+        {**payload, "due_at": due.isoformat()},
+        job_id=job_id_for(JOB_NAME, str(payload["tenant_id"]), due.isoformat()),
+        _defer_until=due,
+    )
+
+
+def _due_at(payload: dict[str, Any]) -> datetime | None:
+    raw = payload.get("due_at")
+    try:
+        return None if raw is None else datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+
+
 async def generate_business_copy(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """One run for one account; returns the outcome it logged."""
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     raw_trigger = str(payload.get("trigger", "refresh"))
     trigger = cast(Trigger, raw_trigger if raw_trigger in BUSINESS_COPY_TRIGGERS else "refresh")
-    if not await _account_open(tenant_id):
+    now = datetime.now(UTC)
+    due = _due_at(payload) if trigger == "changed" else None
+    if due is not None and due > now:
+        # The outbox delivers at once; a change's run waits out its settle here.
+        await _wait_until(payload, due)
+        outcome = "waiting"
+    elif not await _account_open(tenant_id):
         outcome = "account_closed"
     else:
         held = await claim(tenant_id, trigger)
-        if held is None:
+        waits = int(payload.get("waits", 0) or 0)
+        if held is None and trigger == "changed" and waits < MAX_CHANGE_WAITS:
+            # The run holding the row may have read the inputs before this change.
+            await _wait_until({**payload, "waits": waits + 1}, now + CLAIM_TTL)
+            outcome = "busy_waiting"
+        elif held is None:
             outcome = "busy"
         else:
             try:
@@ -1128,14 +1288,17 @@ __all__ = [
     "MEDICAL_WORDS_RULE",
     "PLACEHOLDER_MEANINGS",
     "PROMPT_VERSION",
+    "UNGROUNDED_RULE",
     "UPGRADE_JOB",
     "Attempts",
     "Inputs",
     "answer_problems",
     "answer_schema",
     "claim",
+    "evidence_of",
     "gather_inputs",
     "generate_business_copy",
+    "ground_capabilities",
     "inputs_hash",
     "instruction_for",
     "parse_answer",
