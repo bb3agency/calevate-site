@@ -250,8 +250,8 @@ async def ensure_studio_workspace(
     tenant's session (joining the caller's transaction, so a publish that fails later rolls
     it back; the vendor's own state is the truth and is re-read next time).
 
-    A failure is recorded and refused: to a client (`audience="client"`) with a sentence
-    naming no vendor, to an operator with the cause."""
+    A failure is refused: to a client (`audience="client"`) with a sentence naming no
+    vendor, to an operator with the cause."""
     async with joined_tenant_session(tenant_id) as session:
         return await ensure_studio_in(
             session,
@@ -303,7 +303,9 @@ async def ensure_studio_in(
                 "keys on the voice platform.",
             )
     except ProblemError as exc:
-        await record_studio_check(session, tenant_id, error_code=exc.code)
+        # Not recorded here: this session is the caller's, and the raise below rolls it
+        # back. The hourly check records a failure in a session of its own
+        # (`workers/studio_voice_key._check_workspace`).
         log.warning(
             "studio_workspace_enable_failed",
             extra={"tenant_id": str(tenant_id), "reason": exc.code},

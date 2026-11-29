@@ -229,6 +229,10 @@ async def _check_workspace(engine: HostsVoices, tenant_id: UUID, workspace: str)
             "studio_workspace_repair_failed",
             extra={"tenant_id": str(tenant_id), "reason": exc.code},
         )
+        # In a session of its own: the repair's session rolled back with the raise, and the
+        # Studio offer (`studio_on_in_workspace`) and the admin page read this record.
+        async with tenant_session(tenant_id) as session:
+            await record_studio_check(session, tenant_id, error_code=exc.code)
         return "failed"
 
 
