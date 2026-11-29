@@ -13,6 +13,8 @@ from apps.api.retrieval import cache
 from apps.api.retrieval.compiled_facts import CompiledFactsRetriever
 from apps.api.retrieval.service import look_up
 from calevate_shared.retrieval import RetrievalRequest
+from sqlalchemy import text
+from tests.conftest import add_receptionist_for_tests, create_org_with_receptionist
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 
@@ -125,6 +127,54 @@ async def test_the_epoch_moves_when_knowledge_is_published_and_not_otherwise() -
     async with tenant_session(tenant_id) as session:
         after = await CompiledFactsRetriever(session).knowledge_epoch(request)
     assert after != first
+
+
+async def _point_at_new_block(tenant_id: uuid.UUID, agent_id: uuid.UUID, block: str) -> None:
+    """A new prompt version for this agent carrying `block`, made its live pointer."""
+    async with tenant_session(tenant_id) as session:
+        version_id = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO prompt_versions (id, tenant_id, agent_id, version, body, "
+                "compiled_t0_context, created_at, updated_at) "
+                "SELECT :p, :t, :a, coalesce(max(version), 0) + 1, 'Body.', :block, now(), "
+                "now() FROM prompt_versions WHERE agent_id = :a"
+            ),
+            {"p": version_id, "t": tenant_id, "a": agent_id, "block": block},
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'live', system_prompt_id = :p WHERE id = :a"),
+            {"p": version_id, "a": agent_id},
+        )
+
+
+async def test_the_epoch_moves_when_an_agent_below_the_highest_version_changes() -> None:
+    """FAILS IF: the stamp only sees the highest version number. Versions count per agent,
+    so the second agent's new block (version 2) sits under the first agent's version 4 and
+    a maximum never moves, leaving the old answer cached."""
+    created = await create_org_with_receptionist(
+        name="Epoch Clinic",
+        slug=f"epoch-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        created_by=None,
+    )
+    tenant_id = uuid.UUID(str(created["id"]))
+    first_agent = uuid.UUID(str(created["agent_id"]))
+    second_agent, _ = await add_receptionist_for_tests(
+        tenant_id, name="Epoch Clinic two", vertical_template="clinic"
+    )
+    for n in range(4):
+        await _point_at_new_block(tenant_id, first_agent, f"Hours are 9 to {n + 5}.")
+    await _point_at_new_block(tenant_id, second_agent, "A consultation costs 500 rupees.")
+    request = RetrievalRequest(tenant_id=tenant_id, question="what does it cost")
+    async with tenant_session(tenant_id) as session:
+        before = await CompiledFactsRetriever(session).knowledge_epoch(request)
+
+    await _point_at_new_block(tenant_id, second_agent, "A consultation costs 900 rupees.")
+    async with tenant_session(tenant_id) as session:
+        after = await CompiledFactsRetriever(session).knowledge_epoch(request)
+    assert after != before
 
 
 async def test_an_open_ended_question_is_answered_degraded_and_says_so() -> None:

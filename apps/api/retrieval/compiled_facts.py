@@ -376,41 +376,43 @@ class CompiledFactsRetriever:
         )
 
     async def knowledge_epoch(self, request: RetrievalRequest) -> str:
-        """`<live agent count>:<highest live prompt version>` for this tenant and scope.
+        """`<live agent count>:<digest of every live agent's pointer and name>` for this
+        tenant and scope.
 
         WHY THIS IS THE RIGHT STAMP, and why the cache needs no publish hook. Publishing
         knowledge does not edit the live prompt version — `agents/t0.py::recompile_t0`
         INSERTS a new `prompt_versions` row and moves the agent's pointer at it (FLOWS §7's
-        rollback depends on that immutability). So the version behind a live agent strictly
-        identifies the block's content, and the moment an owner corrects their hours the
-        stamp changes and every cached answer under the old stamp is unreachable.
+        rollback depends on that immutability). So the version row a live agent points at
+        identifies its block's content, and the moment any agent's pointer moves the stamp
+        changes and every cached answer under the old stamp is unreachable. The agent's
+        name is in the digest because it is the passage's provenance label.
 
-        The count is in it because a version alone cannot see an agent going live, being
-        paused, or being archived — each of which changes what a tenant-wide question
-        should return while every surviving agent keeps its version.
+        A digest over the POINTERS rather than `max(pv.version)`: `version` counts per agent
+        (`UNIQUE (agent_id, version)`), so one agent's new or rolled-back version below
+        another agent's higher number left the maximum, and the stamp, unchanged while the
+        answer had changed. The count stays beside the digest only as a readable part.
 
-        A rollback moves the pointer BACKWARDS to an earlier version, which lowers the max
-        and can re-expose entries cached before the rollforward. That is CORRECT: the block
-        is byte-identical to the one those entries were computed from, so the cached answer
-        is the true answer again. The stamp identifies content, not time.
+        A rollback moves a pointer back to an earlier row and can re-expose entries cached
+        before the rollforward. That is CORRECT: the block is byte-identical to the one
+        those entries were computed from. The stamp identifies content, not time.
         """
         row = (
             await self._session.execute(
                 text(
-                    "SELECT count(*), coalesce(max(pv.version), 0) "
+                    "SELECT count(*), coalesce(md5(string_agg("
+                    "  CAST(a.id AS text) || '=' || CAST(a.system_prompt_id AS text) "
+                    "  || '=' || a.name, ',' ORDER BY a.id)), '') "
                     "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
                     "WHERE a.tenant_id = :tid AND a.status = 'live' "
-                    # Cast for `_live_blocks`' reason — the two predicates must stay the
-                    # same predicate, or the epoch would stamp a scope the answer did not
-                    # come from.
+                    # `_live_blocks`' predicate exactly, casts included: the epoch must
+                    # stamp the scope the answer came from.
+                    "AND pv.compiled_t0_context IS NOT NULL "
                     "AND (CAST(:aid AS uuid) IS NULL OR a.id = CAST(:aid AS uuid))"
                 ),
                 {"tid": request.tenant_id, "aid": request.agent_id},
             )
-        ).first()
-        if row is None:  # pragma: no cover - an aggregate always returns one row
-            return "0:0"
-        return f"{int(row[0])}:{int(row[1])}"
+        ).one()
+        return f"{int(row[0])}:{row[1]}"
 
 
 __all__ = [

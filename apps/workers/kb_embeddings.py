@@ -42,6 +42,8 @@ no:
   embedding` is as wide as the vectors this deployment buys, because if it is not, every
   purchase in the tick is paid for and then thrown away by a `DataError` that rolls back
   the ledger row beside it — spend for ever, recorded never.
+* **The platform brake** (`billing/ai_quota.platform_brake_tripped`): once this month's
+  spend on our key crosses it, the tick buys nothing.
 * `MAX_CHUNKS_PER_TICK` — the fleet-wide ceiling on embedded chunks per tick.
 * `MAX_CHUNKS_PER_TENANT` — so one account pasting a book cannot consume the whole tick and
   starve the rest (`retention.py`'s `TENANT_ROW_BUDGET` argument, on calls).
@@ -83,7 +85,11 @@ from calevate_shared.backoff import jittered_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
+from apps.api.billing.ai_quota import (
+    new_assist_ref,
+    platform_brake_tripped,
+    record_ai_assist_usage,
+)
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core import provider_health
 from apps.api.core.alerting import alert
@@ -430,6 +436,15 @@ async def embed_knowledge_chunks(ctx: dict[str, Any]) -> str:
         return "no_provider"
     if not await _column_can_hold_our_vectors():
         return "width_mismatch"
+    async with untenanted_session() as session:
+        brake = await platform_brake_tripped(session)
+    if brake:
+        # The platform brake pauses dashboard AI on our key for every account, and every
+        # vector here is bought on that key. Read rather than raised (`caller_embeddings`'
+        # reason): a tripped brake is a ceiling working. Chunks stay `pending` and are
+        # embedded after the IST month rolls over or the brake is raised.
+        log.warning("kb_embed_brake_tripped")
+        return "brake_tripped"
 
     try:
         tenants = await tenants_holding_knowledge()

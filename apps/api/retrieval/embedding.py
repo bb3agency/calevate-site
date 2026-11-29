@@ -42,7 +42,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.llm_models import client_content_data_use_reason
-from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
+from apps.api.billing.ai_quota import (
+    new_assist_ref,
+    platform_brake_tripped,
+    record_ai_assist_usage,
+)
 from apps.api.billing.rates import llm_price_is_billable
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core import provider_health
@@ -222,6 +226,11 @@ async def embed_query_vector(
         return None
     if not await account_content_may_reach_models(session, tenant_id=tenant_id):
         log.info("query_embedding_no_consent", extra={"feature": feature})
+        return None
+    if await platform_brake_tripped(session):
+        # The platform brake pauses dashboard AI on our key for every account, and this
+        # vector is bought on that key: the sparse arm answers alone until it clears.
+        log.info("query_embedding_brake_tripped", extra={"feature": feature})
         return None
     try:
         async with provider_health.watch("embeddings", chat.provider_of(leg), model=leg.wire_model):
