@@ -193,6 +193,12 @@ class Check:
     #: False for a check whose repair needs knowledge the healer does not hold (the owner's
     #: own prices): the owner sees it, the healer never rewrites the line for it.
     heals: bool = True
+    #: True for a `heals=False` check the WRITER still rewrites its own new line for: it
+    #: writes holding the facts, the sources and the owner's rules, so "leave out the figure
+    #: no fact gives" or "keep the owner's rule" is a repair it can make. Without it a step
+    #: Pip had just written with an invented price was neither rewritten nor warned on the
+    #: draft (`script_writer.checked` reads only `writer_findings`).
+    writer_repairs: bool = False
     #: Part of the call's shape (`script_lint.flow_problems`), which the writer refuses on
     #: its own and `script_mistakes` leaves to that refusal.
     flow: bool = False
@@ -1083,6 +1089,7 @@ CHECKS: Final[tuple[Check, ...]] = (
         "code (English: script_lint.owner_prohibitions)",
         _owner_rules,
         heals=False,
+        writer_repairs=True,
     ),
     Check(
         "unknown_figure",
@@ -1094,6 +1101,7 @@ CHECKS: Final[tuple[Check, ...]] = (
         "digits",
         _spoken(figure_problem),
         heals=False,
+        writer_repairs=True,
     ),
     Check(
         "several_questions",
@@ -1442,12 +1450,15 @@ def repairs(
 ) -> list[str]:
     """What a line repair is asked to clear, by the writer's repair rounds and the healer
     alike: `run`'s findings a repair can reach (`repairable`), without the checks whose fix
-    needs knowledge a repair does not hold (`Check.heals`). One function, so the writer, the
-    heal pass and the healer's VERIFY never judge one script two ways."""
+    needs knowledge a repair does not hold (`Check.heals`), which the writer alone, holding
+    the facts as it writes, still clears where `Check.writer_repairs` says so (`writing`).
+    One function, so the writer, the heal pass and the healer's VERIFY never judge one script
+    two ways."""
     return [
         f.text
         for f in run(script, context, ids=ids)
-        if BY_ID[f.check].heals and repairable(script, f.text, writing=writing)
+        if (BY_ID[f.check].heals or (writing and BY_ID[f.check].writer_repairs))
+        and repairable(script, f.text, writing=writing)
     ]
 
 

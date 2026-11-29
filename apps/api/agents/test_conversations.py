@@ -121,6 +121,7 @@ from apps.api.reliability.engine_actions import (
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import pinned as pinned_store
 from apps.api.teach import struggles as struggle_store
+from apps.api.tenancy.business_profile import profile_fact_lines
 
 #: The worker jobs (`apps/workers/agent_test_conversations`).
 RUN_JOB: Final = "run_agent_test_conversations"
@@ -1139,6 +1140,12 @@ class AgentBrief:
     presumed: tuple[str, ...] = ()
     #: The script's small steps that wait for something (`turn_checks.procedure_waits`).
     waits: tuple[tuple[str, str], ...] = ()
+    #: The business profile's lines the agent's instructions carry as facts
+    #: (`business_profile.profile_fact_lines`, the [T0 FACTS] block): hours, branches,
+    #: offers, booking rules and the business's own facts. The judge reads them beside the
+    #: pinned facts, so an agent that says its hours right is not judged to have invented
+    #: them.
+    business_facts: tuple[str, ...] = ()
 
     def rules(self, *, agreements_waiting: bool = False) -> RuleContext:
         return RuleContext(
@@ -1165,6 +1172,7 @@ class AgentBrief:
                     *(f"{name} {instruction}" for _id, name, instruction in self.steps),
                     *(f"{objection} {response}" for objection, response in self.objections),
                     *(f"{question} {answer}" for _id, question, answer in self.pinned_facts),
+                    *self.business_facts,
                     *self.knowledge_titles,
                 )
             ),
@@ -1343,6 +1351,7 @@ async def load_brief(session: AsyncSession, agent_id: UUID) -> AgentBrief:
         hand_over_reason=duty.reason,
         real_calls=await count_real_calls(session, agent_id),
         caller_has_screen=bool(row[8]),
+        business_facts=tuple(await profile_fact_lines(session, tenant_id=row[4])),
         fit=(await business_fit(session, row[4])).for_agent(live.policies),
         presumed=presumed_lines(live),
         waits=procedure_waits(live),

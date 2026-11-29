@@ -104,7 +104,12 @@ from apps.api.agents.owner_plan_text import (
 )
 from apps.api.agents.owner_words import owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
-from apps.api.agents.script_lint import LintContext, instruction_fields, offers_call_back
+from apps.api.agents.script_lint import (
+    LintContext,
+    instruction_fields,
+    offers_call_back,
+    unsupported_answer_problems,
+)
 from apps.api.agents.script_plan import (
     PlanStep,
     ScriptPlan,
@@ -418,13 +423,18 @@ def checked(
 ) -> list[str]:
     """What a written script's steps are rewritten for, as "<path>: <rule>" findings: the one
     check registry's repairable findings (`script_checks.writer_findings`, with the holder's
-    lint context and the owner's plan), an instruction written in a call language's letters,
+    lint context and the owner's plan), a step answer no fact or source ties to
+    (`script_lint.unsupported_answer_problems`), an instruction written in a call language's
+    letters,
     the ways out every placed call needs, and the example turns' own (`example_problems`).
     With `before` (a change), a finding the script already had is the owner's, not the
     writer's. What no step rewrite can mend is warned by `_off_step_warnings`."""
     registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
     found = [
         *script_checks.writer_findings(script, registry),
+        # Read here, not in the registry: a saved script is checked against the owner's
+        # facts without the sources its answers may rest on.
+        *unsupported_answer_problems(script, registry.lint),
         *(
             problem
             for path, text in instruction_fields(script)

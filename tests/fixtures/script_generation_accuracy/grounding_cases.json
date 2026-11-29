@@ -1,0 +1,193 @@
+{
+  "_doc": "Golden cases for the script writer's deterministic grounding guards (docs/evidence/ai-accuracy-2026-11-29/script-generation.md). `answers`: a step answer the writer returned, the facts and sources it was written from, and whether the answer is tied to them (`supported`) or claims what nothing gives (`unsupported`). `figures`: a spoken line and the facts, and the figure the check must name (null when every figure is the business's). `facts_selection`: the facts a business has in the order the brief lists them, what one step is about, and the facts its request must carry whole. Businesses of different kinds, none named after a client; every text but the Indian digits is English.",
+  "answers": [
+    {
+      "id": "salon_hours_from_fact",
+      "question": "When are you open?",
+      "answer": "We are open from 10am to 8pm, Tuesday to Sunday.",
+      "grounding": "Open: 10am to 8pm, Tuesday to Sunday. Service: Haircut. Service: Hair colouring. Service: Bridal makeup. Booking: Walk-ins welcome; bridal makeup needs a booking two days ahead. Address (Main): Shop 4, Lake Road.",
+      "expect": "supported"
+    },
+    {
+      "id": "salon_invented_home_visits",
+      "question": "Can someone come to my house?",
+      "answer": "Yes, our stylists do home visits on weekends.",
+      "grounding": "Open: 10am to 8pm, Tuesday to Sunday. Service: Haircut. Service: Hair colouring. Service: Bridal makeup. Booking: Walk-ins welcome; bridal makeup needs a booking two days ahead. Address (Main): Shop 4, Lake Road.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "hardware_delivery_from_source",
+      "question": "Do you deliver cement?",
+      "answer": "Yes, cement is delivered within the city on orders of ten bags or more.",
+      "grounding": "Service: Cement. Service: Steel rods. Service: Paint. Delivery within the city on orders of ten bags or more. Open: 9am to 7pm, Monday to Saturday. Booking: Orders by phone are confirmed by the counter staff.",
+      "expect": "supported"
+    },
+    {
+      "id": "hardware_invented_warranty",
+      "question": "Is there a warranty on the paint?",
+      "answer": "Every tin carries a five year guarantee against peeling.",
+      "grounding": "Service: Cement. Service: Steel rods. Service: Paint. Delivery within the city on orders of ten bags or more. Open: 9am to 7pm, Monday to Saturday. Booking: Orders by phone are confirmed by the counter staff.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "hardware_bare_yes_without_fact",
+      "question": "Do you sell plumbing fittings?",
+      "answer": "Yes, we do.",
+      "grounding": "Service: Cement. Service: Steel rods. Service: Paint. Delivery within the city on orders of ten bags or more. Open: 9am to 7pm, Monday to Saturday. Booking: Orders by phone are confirmed by the counter staff.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "tuition_left_to_team",
+      "question": "What is the fee for the weekend batch?",
+      "answer": "I do not have that detail; the team will confirm it when they call you.",
+      "grounding": "Service: Maths coaching for classes 8 to 10. Service: Science coaching for classes 8 to 10. Batches: weekday evenings and Saturday mornings. Demo class: one free demo class before joining. Address (Centre): Second floor, Park Street.",
+      "expect": "supported"
+    },
+    {
+      "id": "tuition_demo_from_fact",
+      "question": "Can my son try a class first?",
+      "answer": "Yes, he can attend one free demo class before joining.",
+      "grounding": "Service: Maths coaching for classes 8 to 10. Service: Science coaching for classes 8 to 10. Batches: weekday evenings and Saturday mornings. Demo class: one free demo class before joining. Address (Centre): Second floor, Park Street.",
+      "expect": "supported"
+    },
+    {
+      "id": "tuition_invented_online",
+      "question": "Do you teach online?",
+      "answer": "Yes, live online sessions run on Zoom every Sunday.",
+      "grounding": "Service: Maths coaching for classes 8 to 10. Service: Science coaching for classes 8 to 10. Batches: weekday evenings and Saturday mornings. Demo class: one free demo class before joining. Address (Centre): Second floor, Park Street.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "car_service_pickup_from_owner_words",
+      "question": "Will you pick up my car?",
+      "answer": "Yes, pickup and drop are arranged for a full service.",
+      "grounding": "Remind customers whose car is due for its periodic service. Pickup and drop is free with a full service. Service: Full service. Service: Oil change. Service: Wheel alignment. Open: 8am to 6pm, all days.",
+      "expect": "supported"
+    },
+    {
+      "id": "car_service_invented_loaner",
+      "question": "Will I get a car while mine is in the workshop?",
+      "answer": "We lend a replacement vehicle for the whole day.",
+      "grounding": "Remind customers whose car is due for its periodic service. Pickup and drop is free with a full service. Service: Full service. Service: Oil change. Service: Wheel alignment. Open: 8am to 6pm, all days.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "bakery_custom_cake_from_fact",
+      "question": "Can you make a cake with a photo on it?",
+      "answer": "Photo cakes are made to order with a day's notice.",
+      "grounding": "Service: Birthday cakes. Service: Photo cakes, made to order with a day's notice. Service: Cookies. Open: 7am to 10pm. Branch: Station Road. Booking: Cake orders are taken by phone and confirmed by the shop.",
+      "expect": "supported"
+    },
+    {
+      "id": "bakery_invented_vegan",
+      "question": "Do you have eggless options?",
+      "answer": "All our sponges come in a vegan range made without dairy.",
+      "grounding": "Service: Birthday cakes. Service: Photo cakes, made to order with a day's notice. Service: Cookies. Open: 7am to 10pm. Branch: Station Road. Booking: Cake orders are taken by phone and confirmed by the shop.",
+      "expect": "unsupported"
+    },
+    {
+      "id": "thin_grounding_not_judged",
+      "question": "Do you deliver?",
+      "answer": "Yes, delivery is free across the city.",
+      "grounding": "Open: 9am to 9pm.",
+      "expect": "supported"
+    }
+  ],
+  "figures": [
+    {
+      "id": "fee_from_fact",
+      "line": "The consultation is 500 rupees.",
+      "facts": "Consultation fee: Rs 500.",
+      "expect": null
+    },
+    {
+      "id": "invented_discount",
+      "line": "You get 20% off this week.",
+      "facts": "Consultation fee: Rs 500.",
+      "expect": "20%"
+    },
+    {
+      "id": "devanagari_digits_same_fee",
+      "line": "फीस ५०० रुपये है।",
+      "facts": "Consultation fee: Rs 500.",
+      "expect": null
+    },
+    {
+      "id": "telugu_digits_same_fee",
+      "line": "ఫీజు ౫౦౦ రూపాయలు.",
+      "facts": "Consultation fee: Rs 500.",
+      "expect": null
+    },
+    {
+      "id": "devanagari_digits_wrong_fee",
+      "line": "फीस ५० रुपये है।",
+      "facts": "Consultation fee: Rs 500.",
+      "expect": "५०"
+    },
+    {
+      "id": "fact_in_indian_digits_line_in_ascii",
+      "line": "The fee is 300 rupees.",
+      "facts": "फीस: ३०० रुपये",
+      "expect": null
+    },
+    {
+      "id": "indian_grouping_same_figure",
+      "line": "The plot is priced at 15,00,000.",
+      "facts": "Plot price: Rs 1500000.",
+      "expect": null
+    }
+  ],
+  "facts_selection": [
+    {
+      "id": "business_fact_after_long_profile",
+      "facts": [
+        "Open: Mon-Sat 9am-7pm",
+        "Address (Main): Plot 12, Industrial Estate, Ring Road",
+        "Product: Solar water heater 100 litre - Rs 18500",
+        "Product: Solar water heater 200 litre - Rs 27500",
+        "Product: Rooftop solar panel 1 kW - Rs 62000",
+        "Product: Rooftop solar panel 3 kW - Rs 168000",
+        "Product: Inverter battery 150 Ah - Rs 14200",
+        "Product: Solar street light 30 W - Rs 9800",
+        "Product: Solar pump controller 2 HP - Rs 21000",
+        "Product: Lithium battery 2.5 kWh - Rs 98000",
+        "FAQ: Is there a warranty? - Panels 25 years, inverters 5 years",
+        "FAQ: Do you sell on EMI? - Through partner banks",
+        "Branch (North): Shop 3, Market Yard, Station Road",
+        "FAQ: Do you install? - Installation is done by our own technicians",
+        "Staff: Meera, sales",
+        "Booking: Site visits are booked by the sales desk",
+        "Subsidy: Government subsidy paperwork is handled for rooftop panels"
+      ],
+      "about": "Subsidy question. Explain who handles the subsidy paperwork for rooftop panels.",
+      "must_include": [
+        "Subsidy: Government subsidy paperwork is handled for rooftop panels"
+      ]
+    },
+    {
+      "id": "price_fact_kept_whole",
+      "facts": [
+        "Open: 24 hours",
+        "Address (City): Opposite the bus stand, Main Bazaar, near the clock tower",
+        "Service: New lift installation, passenger 6 person - price on request",
+        "Service: New lift installation, goods 1 tonne - price on request",
+        "Service: Lift modernisation of controller and doors - price on request",
+        "Service: Escalator maintenance contract - price on request",
+        "Service: Dumbwaiter installation for restaurants - price on request",
+        "Service: Home elevator installation for villas - price on request",
+        "Service: Safety audit with certificate - price on request",
+        "Service: Annual maintenance contract for lifts - Rs 45000",
+        "Service: Breakdown visit - Rs 2500",
+        "FAQ: How fast do you come? - Within four hours in the city",
+        "Booking: Breakdown visits are taken by phone",
+        "Staff: Arjun, service manager",
+        "Coverage: Serves the city and the industrial belt"
+      ],
+      "about": "Breakdown visit. Tell them the breakdown visit charge and how fast a technician comes.",
+      "must_include": [
+        "Service: Breakdown visit - Rs 2500",
+        "FAQ: How fast do you come? - Within four hours in the city"
+      ]
+    }
+  ]
+}

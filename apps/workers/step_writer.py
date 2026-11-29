@@ -306,6 +306,37 @@ def passages(text: str, about: str, *, budget: int = PASSAGES_BUDGET) -> str:
     return "\n".join(f"- {parts[i][:600]}" for i in sorted(chosen))
 
 
+#: Words that tie no fact to a step: every fact and step says them.
+_COMMON: Final = frozenset(
+    {"the", "and", "for", "you", "your", "our", "are", "with", "this", "that", "from", "has"}
+)
+
+
+def facts_for(facts: Sequence[str], about: str, *, budget: int = FACTS_BUDGET) -> tuple[str, ...]:
+    """The owner's facts one request carries, each whole: those sharing the most words with
+    `about` (the step, or the call and its steps) first, then the rest in the owner's order,
+    as many as fit in `budget` characters, given back in the owner's order.
+
+    Whole facts, picked for the step, rather than the first `budget` characters of them
+    all: the profile's hours, branches and offers come first, so a cut there left the
+    business's own facts (D-1071) out of every step, and a fact cut mid-figure ("Fee: Rs 5"
+    of "Rs 500") handed the writer a figure the business never gave."""
+    wanted = _words(about) - _COMMON
+    lines = [" ".join(f.split()) for f in facts if f.strip()]
+    ranked = sorted(
+        range(len(lines)), key=lambda i: (-len((_words(lines[i]) - _COMMON) & wanted), i)
+    )
+    chosen: list[int] = []
+    used = 0
+    for i in ranked:
+        size = len(lines[i]) + (2 if chosen else 0)
+        if used + size > budget:
+            continue
+        chosen.append(i)
+        used += size
+    return tuple(lines[i] for i in sorted(chosen))
+
+
 def register_note(language: str) -> str:
     """How the call language is spoken, in a few sentences (the reviewed style file's own
     register text, never edited here)."""
@@ -355,6 +386,7 @@ def step_request(ask: StepAsk) -> str:
     first = plan.first is not None and step.key == plan.first.key
     close = plan.close is not None and step.key == plan.close.key
     about = " ".join((step.name, step.intent, step.outcome, *step.collect))
+    shown = facts_for(brief.facts, f"{about} {ask.owner_words}")
     lines = [
         f"Business: {brief.business_name or 'not given'}",
         *([kind] if (kind := brief.business_type_line()) else []),
@@ -372,9 +404,10 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"What the call is for: {' '.join(ask.main_task.split())[:TASK_BUDGET]}")
     if ask.instruction.strip():
         lines.append(f"The owner asks: {' '.join(ask.instruction.split())[:TASK_BUDGET]}")
-    facts = "; ".join(brief.facts)[:FACTS_BUDGET]
-    if facts:
-        lines.append(f"The owner's facts: {facts}")
+    if shown:
+        lines.append(f"The owner's facts: {'; '.join(shown)}")
+        if labels := fact_labels_rule(shown):
+            lines.append(labels)
     found = passages(ask.sources, about)
     if found:
         lines.append(f"From the business's sources:\n{found}")
@@ -650,7 +683,7 @@ def frame_request(
 ) -> str:
     steps = "\n".join(f"{i}. {s.name}: {s.intent}" for i, s in enumerate(plan.steps, 1))
     owners = "; ".join(f'"{asked}": {said}' for asked, said in answers)
-    facts = "; ".join(brief.facts)[:FACTS_BUDGET]
+    shown = facts_for(brief.facts, f"{main_task} {steps} {owners}")
     found = passages(sources, f"{main_task} {steps}")
     return "\n".join(
         line
@@ -663,8 +696,8 @@ def frame_request(
             f"What the call is for: {' '.join(main_task.split())[:TASK_BUDGET]}"
             if main_task.strip()
             else "",
-            f"The owner's facts: {facts}" if facts else "",
-            fact_labels_rule(brief.facts),
+            f"The owner's facts: {'; '.join(shown)}" if shown else "",
+            fact_labels_rule(shown),
             f"From the business's sources:\n{found}" if found else "",
             f"The steps:\n{steps}",
             f"The owner's answers to callers' questions, each an objection: {owners}"
@@ -809,6 +842,7 @@ __all__ = [
     "StepAsk",
     "StepWords",
     "doubled_particles",
+    "facts_for",
     "parsed_frame",
     "parsed_parts",
     "parsed_step",

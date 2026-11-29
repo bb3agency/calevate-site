@@ -36,6 +36,7 @@ The checks:
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -317,12 +318,20 @@ _FIGURE: Final = re.compile(r"₹\s*[\d,]+|\d[\d,.]*\s*%|\d[\d,.]*")
 _NON_DIGITS: Final = re.compile(r"[^\d]")
 
 
+def _figure_digits(figure: str) -> str:
+    """A figure's digits as ASCII. `\\d` matches every script's digits, so five hundred in
+    Devanagari digits and the fact "500" are the same figure, compared by value rather than
+    by letter; otherwise the correct fee in a Devanagari or Telugu-digit line read as
+    invented and its repair was told to leave it out."""
+    return "".join(str(unicodedata.digit(c)) for c in _NON_DIGITS.sub("", figure))
+
+
 def unknown_figure(text: str, facts: str) -> str | None:
-    """The first figure in `text` (digits, a rupee amount, a percentage) whose digits appear
-    in no fact, or None."""
-    known = {_NON_DIGITS.sub("", m.group(0)) for m in _FIGURE.finditer(facts)}
+    """The first figure in `text` (digits in any script, a rupee amount, a percentage) whose
+    digits appear in no fact, or None."""
+    known = {_figure_digits(m.group(0)) for m in _FIGURE.finditer(facts)}
     for match in _FIGURE.finditer(text):
-        digits = _NON_DIGITS.sub("", match.group(0))
+        digits = _figure_digits(match.group(0))
         if digits and digits not in known:
             return match.group(0).strip()
     return None
@@ -1057,6 +1066,157 @@ def ignored_fact(objection: str, response: str, facts: str) -> str | None:
         ):
             return fact.strip()
     return None
+
+
+#: An answer that leaves the detail to the business rather than stating it: as honest as
+#: "I do not have that detail" (`call_rules` "facts": "says the team will confirm").
+_LEFT_TO_TEAM: Final = re.compile(
+    r"\b(?:team|someone|staff|owner)\s+will\s+(?:confirm|check|tell|let\s+you\s+know|call)\b",
+    re.IGNORECASE,
+)
+#: Words any answer uses whatever it claims, so they tie no claim to a fact.
+_ANSWER_FILLER: Final = _STOP | frozenset(
+    {
+        "yes",
+        "our",
+        "ours",
+        "they",
+        "them",
+        "there",
+        "here",
+        "sure",
+        "also",
+        "just",
+        "any",
+        "all",
+        "about",
+        "from",
+        "into",
+        "get",
+        "give",
+        "help",
+        "offer",
+        "offers",
+        "provide",
+        "provides",
+        "available",
+        "please",
+        "call",
+        "calls",
+        "business",
+        "team",
+        "able",
+        "need",
+        "want",
+        "like",
+        "know",
+        "one",
+        "not",
+        "but",
+        "its",
+        "it's",
+        "we're",
+        "you're",
+        "very",
+        "much",
+        "many",
+        "more",
+        "some",
+        "only",
+        "when",
+        "which",
+        "then",
+        "there's",
+        "would",
+        "could",
+        "should",
+        "may",
+        "might",
+        "has",
+        "had",
+        "was",
+        "were",
+        "been",
+        "being",
+        "per",
+        "each",
+        "every",
+        "out",
+        "make",
+        "makes",
+        "made",
+        "come",
+        "comes",
+        "take",
+        "takes",
+        "taken",
+        "done",
+        "going",
+        "used",
+    }
+)
+#: Below this many distinct English words, the facts and sources are mostly in another
+#: script or too thin to read an English answer against, and nothing is judged.
+_MIN_GROUNDING_WORDS: Final = 12
+#: Letters two forms of one word share ("guarantee", "guaranteed").
+_ANSWER_STEM: Final = 5
+
+
+def _answer_words(text: str, names: Iterable[str] = ()) -> set[str]:
+    named = {w.casefold() for name in names for w in re.findall(r"[A-Za-z']{3,}", name)}
+    return {w.casefold() for w in re.findall(r"[A-Za-z']{3,}", text)} - _ANSWER_FILLER - named
+
+
+def _supported(word: str, known: set[str]) -> bool:
+    """`word` or a form of it ("deliver" for "delivery", "serve" for "serves") is known."""
+    if word in known:
+        return True
+    return any(
+        (len(word) >= 4 and len(k) >= 4 and (k.startswith(word) or word.startswith(k)))
+        or (len(word) >= _ANSWER_STEM and k[:_ANSWER_STEM] == word[:_ANSWER_STEM])
+        for k in known
+    )
+
+
+def unsupported_answer(
+    question: str, answer: str, grounding: str, *, names: Iterable[str] = ()
+) -> str | None:
+    """The question an English answer answers with a claim no fact or source ties to, or
+    None. A deterministic floor under the writer's "only where a fact answers it": an answer
+    is supported when one of its own words (or, for a bare "Yes, we do", one of the
+    question's) is a word of the facts, the owner's words or the sources, in some form. An
+    answer that says it does not have the detail, or leaves it to the team, claims nothing.
+
+    It reads word overlap, so it catches what has no tie at all (a delivery service, a
+    weekend opening, a warranty no fact mentions) and passes a wrong claim that shares a
+    word with a fact ("open on Sunday" beside "Open: Mon-Sat"); figures have their own check
+    (`unknown_figure`). Grounding mostly in another script is not judged
+    (`_MIN_GROUNDING_WORDS`)."""
+    if _NO_DETAIL.search(answer) or _LEFT_TO_TEAM.search(answer):
+        return None
+    known = _answer_words(grounding)
+    if len(known) < _MIN_GROUNDING_WORDS:
+        return None
+    claimed = _answer_words(answer, names) or _answer_words(question, names)
+    if not claimed or any(_supported(word, known) for word in claimed):
+        return None
+    return " ".join(question.split())[:120]
+
+
+def unsupported_answer_problems(script: CallScript, context: LintContext) -> list[str]:
+    """Each step answer (`stages.N.qa.M.answer`, English by the writer's parse) that claims
+    what no fact, owner's word or source gives (`unsupported_answer`). The writer's check,
+    run on the lines it writes with everything it wrote them from: a saved script is checked
+    against the owner's facts alone, without the sources, so it is not run there."""
+    grounding = f"{context.facts} {context.owner_text}"
+    names = (context.business_name, context.agent_name)
+    return [
+        f'stages.{i}.qa.{j}.answer: answers "{asked}" with what no fact or source gives; '
+        "answer only from a fact, or say the team will confirm."
+        for i, stage in enumerate(script.stages)
+        for j, qa in enumerate(stage.qa)
+        if (asked := unsupported_answer(qa.question, qa.answer, grounding, names=names))
+    ]
 
 
 #: A label quoted as the person sees it on their screen ("Add to Home screen"): it is read in
@@ -3025,6 +3185,8 @@ __all__ = [
     "unpronounced_spellings",
     "unreachable_problems",
     "unreached_steps",
+    "unsupported_answer",
+    "unsupported_answer_problems",
     "untaken_time_problems",
     "unwired_way_out_problems",
 ]

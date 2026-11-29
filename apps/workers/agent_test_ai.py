@@ -181,6 +181,9 @@ def brief_text(brief: AgentBrief, *, history: bool = True, script: bool = True) 
     )
     if not brief.pinned_facts:
         lines.append("Pinned facts: none.")
+    lines += _section(
+        "Business facts (in the agent's instructions too)", list(brief.business_facts)
+    )
     lines += _section("Knowledge it can look up (titles)", list(brief.knowledge_titles))
     lines += _section("Details it collects", list(brief.lead_fields))
     lines.append(_HAND_OVER.get(brief.hand_over, _HAND_OVER["off"]))
@@ -407,7 +410,8 @@ async def generate_scenarios(
 JUDGE_INSTRUCTION: Final = (
     f"You check the test conversations of {BUSINESS_FRAME}'s AI phone agent and say "
     "for each whether it did right. You are given what the agent knows and may do: its "
-    "pinned facts (in its instructions, so it needs no lookup for them), the titles of the "
+    "pinned facts and business facts (in its instructions, so it needs no lookup for them), "
+    "the titles of the "
     "knowledge it can look up, its call steps and objection lines, whether a person can "
     "take a handed-over call now, whether it may offer a call back, and the call language "
     "with formal words to avoid.\n"
