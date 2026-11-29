@@ -758,15 +758,16 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
         # With no list of its own in the request, only the details to stop noting are code's
         # to offer at once; a new detail waits for the pass, which reads the whole job.
         offered = [s for s in offered if s.kind == "remove_fields"]
-    if not offered:
-        return False
+    # No early return on an empty offer: a waiting suggestion to stop noting was worked out
+    # from an earlier request, and kept it would ask to drop details the current one lists.
     labels = {normalise(s.field_label) for s in offered if s.kind == "new_field"}
     ids = {s.id for s in offered}
     kept = [
         s
         for s in waiting
         if s.id not in ids
-        # The one to stop noting is worked out afresh against the request just kept.
+        # The one to stop noting is worked out afresh against the request just kept, and
+        # only code offers one (`shape_suggestions`), so a waiting one is always replaced.
         and s.kind != "remove_fields"
         and not (s.kind == "new_field" and normalise(s.field_label) in labels)
         and applicable(s, fields)

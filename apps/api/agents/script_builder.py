@@ -310,6 +310,32 @@ async def line_collect_fields(session: AsyncSession, line_id: UUID) -> list[Coll
     return list((await line_details(session, line_id)).asked)
 
 
+def asking_only_noted(script: CallScript, collect: Sequence[CollectField]) -> CallScript:
+    """`script` with each step's details cut to the ones the job's calls note (`collect`,
+    from `campaign_collect_fields` / `line_collect_fields`), for the job's compile.
+
+    A saved step keeps a detail the job has since stopped noting (an accepted "Stop noting",
+    an editor removal) until the script is saved again, and the owner's own steps are never
+    mended (`script_structure.collected`): compiled as stored, the engine would ask it on
+    every call while nothing writes the answer down. Cut here rather than in the stored
+    script, so the owner's script and an editor holding its digest are untouched."""
+    if script.raw_override is not None or not script.stages:
+        return script
+    from apps.api.agents.script_lint import collected_label
+
+    noted = {field.label.casefold() for field in collect}
+    stages = [
+        stage.model_copy(update={"collect": kept})
+        if (kept := [c for c in stage.collect if collected_label(c).casefold() in noted])
+        != stage.collect
+        else stage
+        for stage in script.stages
+    ]
+    if all(new is old for new, old in zip(stages, script.stages, strict=True)):
+        return script
+    return script.model_copy(update={"stages": stages})
+
+
 async def call_backs_available(session: AsyncSession, tenant_id: UUID) -> bool:
     """Can this account keep a call back right now? Not while it is a restricted trial."""
     return await restricting_trial(session, tenant_id=tenant_id) is None
@@ -1101,6 +1127,7 @@ __all__ = [
     "ReplacedOpening",
     "SavedScript",
     "VersionEntry",
+    "asking_only_noted",
     "assert_agent_visible",
     "call_backs_available",
     "campaign_collect_fields",
