@@ -1,5 +1,5 @@
 /**
- * The eight business types signup offers, for `/business-types` (master plan W11.3, D-1056).
+ * The business types signup offers, for `/business-types` (master plan W11.3, D-1056).
  *
  * `key`, `label` and `fields` are `calevate_shared/verticals.json` VERBATIM and in its order;
  * `tests/estatePages.test.tsx` reads that file and diffs. The value of the field list to a
@@ -7,11 +7,11 @@
  * small lie that shows on the day they sign in. `calls` is an illustration of what such a
  * business's callers ring about, and the page says so.
  *
- * ONE PAGE FOR ALL EIGHT, NOT EIGHT PAGES. Google's spam policies name "substantially
+ * ONE PAGE FOR ALL OF THEM, NOT A PAGE EACH. Google's spam policies name "substantially
  * similar pages that are closer to search results than a clearly defined, browseable
  * hierarchy" as doorway abuse and "many pages ... without adding value" as scaled content
  * abuse (developers.google.com/search/docs/essentials/spam-policies, read 28 Nov 2026).
- * Eight pages that differ by a five-item field list would be exactly that, so the types are
+ * A page per type that differs by a five-item field list would be exactly that, so the types are
  * sections of one page and only the five jobs, which differ in what the product does, get
  * pages of their own.
  */
@@ -43,10 +43,22 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     calls: "Whether an item is in, how much of it, and whether it can be sent to their area.",
   },
   {
+    key: "restaurant",
+    label: "Restaurant, cafe or caterer",
+    fields: ["Booking or order", "People", "Dishes asked about", "Occasion", "Delivery area"],
+    calls: "A table for tonight, food to collect or deliver, or catering for an event.",
+  },
+  {
     key: "local_services",
-    label: "Salon or local service",
+    label: "Home or local service",
     fields: ["Service wanted", "Where", "Area", "Preferred staff", "Slot agreed"],
-    calls: "A service at the shop or at home, a favourite person to do it, and a time.",
+    calls: "A repair or a service at home or at the shop, a favourite person to do it, and a time.",
+  },
+  {
+    key: "salon",
+    label: "Salon, spa or beauty",
+    fields: ["Service", "Preferred stylist", "Where", "People", "Slot agreed"],
+    calls: "A service, a favourite stylist, at the salon or at home, and a time.",
   },
   {
     key: "automobile",
@@ -79,6 +91,18 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     label: "Education or coaching",
     fields: ["Course", "Class / year", "Fee concern", "Demo booked"],
     calls: "Which course, for which class, what it costs, and a demo class.",
+  },
+  {
+    key: "agriculture",
+    label: "Farming or agri business",
+    fields: ["Crop", "Need", "Land (acres)", "Village / district"],
+    calls: "Seeds, inputs or advice for a crop, selling produce, or help with the service.",
+  },
+  {
+    key: "app_support",
+    label: "App or online service",
+    fields: ["Help with", "Issue", "Device", "Solved on the call"],
+    calls: "Signing up, a feature they cannot find, a payment, or something not working.",
   },
   {
     key: "custom",

@@ -115,7 +115,7 @@ const READING: readonly { href: string; title: string; body: string }[] = [
   },
   {
     href: "/business-types",
-    title: "The eight kinds of business",
+    title: "The kinds of business",
     body: "What an agent writes down for each kind of business you can choose at signup.",
   },
 ];

@@ -72,16 +72,87 @@
       }
     },
     {
+      "key": "restaurant",
+      "label": "Restaurant, cafe or caterer",
+      "hint": "Table booking, takeaway or delivery, party size, occasion",
+      "health": false,
+      "fields": [
+        {
+          "key": "order_type",
+          "label": "Booking or order",
+          "type": "enum",
+          "enum_values": [
+            "Table booking",
+            "Takeaway",
+            "Home delivery",
+            "Catering"
+          ],
+          "reason": "What the caller wants: a table, food to collect, food delivered, or catering for an event. Only what the caller chose.",
+          "required": true
+        },
+        {
+          "key": "party_size",
+          "label": "People",
+          "type": "number",
+          "reason": "How many people the table or the catering is for, as the caller said it.",
+          "required": false
+        },
+        {
+          "key": "dishes",
+          "label": "Dishes asked about",
+          "type": "text",
+          "reason": "The dishes or menu items the caller asked about or ordered, in their words.",
+          "required": false
+        },
+        {
+          "key": "occasion",
+          "label": "Occasion",
+          "type": "text",
+          "reason": "A birthday, anniversary, office lunch or other occasion, only when the caller mentioned one.",
+          "required": false
+        },
+        {
+          "key": "delivery_area",
+          "label": "Delivery area",
+          "type": "text",
+          "reason": "The locality to deliver to, only when the caller wants delivery or catering.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Reservations desk",
+        "caller_name": "Order follow-up",
+        "topics": "the menu, timings, table bookings, takeaway or delivery",
+        "booking": "a table",
+        "capture": "whether they want a table, takeaway, delivery or catering, how many people, the dishes they asked about, any occasion, and the area to deliver to",
+        "caution": "Never confirm a table, a dish or a delivery time you have not been told; take the details for the restaurant to confirm."
+      },
+      "examples": {
+        "org_name": "Spice Route Kitchen",
+        "org_slug": "spice-route-kitchen",
+        "knowledge_title": "Menu and timings",
+        "knowledge_answer": "We are open 12 noon to 11 pm, and we take table bookings for up to 20 people.",
+        "extraction_reason": "so the kitchen can prepare for the table before the guests arrive",
+        "script_brief": "We are a family restaurant in Vijayawada. Callers book tables, ask about the menu and order takeaway or delivery. Take the booking or order and a call-back time.",
+        "extraction_label": "Booking or order",
+        "extraction_options": "Table booking, Takeaway, Home delivery",
+        "end_call_rules": "Never confirm a table that is not free.\nAlways offer a call-back if unsure.",
+        "lead_search": "table for 8 on Sunday",
+        "booking_job_title": "Book tables",
+        "booking_job_line": "Your agent can check your Google Calendar and book tables for callers."
+      }
+    },
+    {
       "key": "local_services",
-      "label": "Salon or local service",
-      "hint": "Service wanted, at the shop or at home, preferred staff",
+      "label": "Home or local service",
+      "hint": "Service wanted, at your place or theirs, area, preferred staff",
       "health": false,
       "fields": [
         {
           "key": "service_wanted",
           "label": "Service wanted",
           "type": "text",
-          "reason": "The service the caller asked for, in their words ('haircut', 'bridal makeup', 'AC repair', 'pest control').",
+          "reason": "The service the caller asked for, in their words ('AC repair', 'plumbing', 'pest control', 'tuition at home').",
           "required": true
         },
         {
@@ -126,14 +197,83 @@
         "caution": "Never promise a slot or a person's availability without checking; take the details for the team to confirm."
       },
       "examples": {
+        "org_name": "CoolCare Services",
+        "org_slug": "coolcare-services",
+        "knowledge_title": "Service charges",
+        "knowledge_answer": "An AC service visit is ₹599, and parts are charged separately.",
+        "extraction_reason": "so we can send the right technician",
+        "script_brief": "We repair and service ACs, fridges and washing machines across Hyderabad. Callers describe the problem and book a technician visit. Book a slot and take a call-back time.",
+        "extraction_label": "Service wanted",
+        "extraction_options": "At the shop, At home",
+        "end_call_rules": "Never promise a technician or a slot without checking.\nAlways offer a call-back if unsure.",
+        "lead_search": "AC not cooling",
+        "booking_job_title": "Book visits",
+        "booking_job_line": "Your agent can check your Google Calendar and book callers into a free slot."
+      }
+    },
+    {
+      "key": "salon",
+      "label": "Salon, spa or beauty",
+      "hint": "Service, preferred stylist, at the salon or at home, slot",
+      "health": false,
+      "fields": [
+        {
+          "key": "beauty_service",
+          "label": "Service",
+          "type": "text",
+          "reason": "The service the caller asked for, in their words ('haircut', 'facial', 'bridal makeup', 'massage').",
+          "required": true
+        },
+        {
+          "key": "preferred_stylist",
+          "label": "Preferred stylist",
+          "type": "text",
+          "reason": "A stylist or therapist the caller asked for by name.",
+          "required": false
+        },
+        {
+          "key": "visit_place",
+          "label": "Where",
+          "type": "enum",
+          "enum_values": [
+            "At the salon",
+            "At home"
+          ],
+          "reason": "Whether the caller will come in or wants someone to come to them.",
+          "required": false
+        },
+        {
+          "key": "group_size",
+          "label": "People",
+          "type": "number",
+          "reason": "How many people the booking is for, only when more than one.",
+          "required": false
+        },
+        {
+          "key": "slot_agreed",
+          "label": "Slot agreed",
+          "type": "bool",
+          "reason": "true ONLY if the caller agreed to a specific day and time.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Front desk",
+        "caller_name": "Customer follow-up",
+        "topics": "the services, prices, timings or location",
+        "booking": "a slot",
+        "capture": "the service they want, anyone they ask for by name, whether they will come in or want someone to come to them, how many people, and the day and time they prefer",
+        "caution": "Never promise a slot or a person's availability without checking; take the details for the team to confirm."
+      },
+      "examples": {
         "org_name": "Glow Studio",
         "org_slug": "glow-studio",
         "knowledge_title": "Service menu",
         "knowledge_answer": "Bridal packages start at ₹8,000, including a trial session.",
         "extraction_reason": "so we can send the right stylist",
         "script_brief": "We are a salon in Madhapur. Callers ask about prices and book haircuts, facials and bridal makeup, at the studio or at home. Book a slot and take a call-back time.",
-        "extraction_label": "Service wanted",
-        "extraction_options": "At the shop, At home",
+        "extraction_label": "Service",
+        "extraction_options": "At the salon, At home",
         "end_call_rules": "Never promise a stylist or a slot without checking.\nAlways offer a call-back if unsure.",
         "lead_search": "bridal makeup in December",
         "booking_job_title": "Book slots",
@@ -471,6 +611,143 @@
         "lead_search": "NEET weekend batch",
         "booking_job_title": "Book counselling sessions",
         "booking_job_line": "Your agent can check your Google Calendar and book counselling sessions for callers."
+      }
+    },
+    {
+      "key": "agriculture",
+      "label": "Farming or agri business",
+      "hint": "Crop, land, village or district, what the farmer needs",
+      "health": false,
+      "fields": [
+        {
+          "key": "crop",
+          "label": "Crop",
+          "type": "text",
+          "reason": "The crop or produce the caller grows or asked about, in their words ('cotton', 'paddy', 'chilli', 'mango').",
+          "required": false
+        },
+        {
+          "key": "agri_need",
+          "label": "Need",
+          "type": "enum",
+          "enum_values": [
+            "Seeds or inputs",
+            "Advice",
+            "Sell produce",
+            "Equipment or service",
+            "App or account help"
+          ],
+          "reason": "What the caller wants from the business. Only what the caller said.",
+          "required": true
+        },
+        {
+          "key": "land_acres",
+          "label": "Land (acres)",
+          "type": "number",
+          "reason": "How many acres the caller farms or the need is for, only when they said it.",
+          "required": false
+        },
+        {
+          "key": "village_district",
+          "label": "Village / district",
+          "type": "text",
+          "reason": "The village, mandal or district the caller is in.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Farmer help desk",
+        "caller_name": "Farmer follow-up",
+        "topics": "products, prices, crop advice or using the service",
+        "booking": "a call with an expert",
+        "capture": "the crop they grow, what they need, how much land, and their village or district",
+        "caution": "Never give a dose, a price or a yield you have not been told; take the details for an expert to answer."
+      },
+      "examples": {
+        "org_name": "Green Field Agri Services",
+        "org_slug": "green-field-agri",
+        "knowledge_title": "Products and prices",
+        "knowledge_answer": "Soil testing is free for members, and results are sent within 7 days.",
+        "extraction_reason": "so an expert can call the farmers whose crop needs attention first",
+        "script_brief": "We help farmers in Guntur district with seeds, inputs and crop advice. Callers ask about products, prices and problems with their crop. Take the crop, the need and a call-back time.",
+        "extraction_label": "Need",
+        "extraction_options": "Seeds or inputs, Advice, Sell produce",
+        "end_call_rules": "Never recommend a dose or a product without an expert.\nAlways offer a call-back if unsure.",
+        "lead_search": "cotton pest problem",
+        "booking_job_title": "Book expert calls",
+        "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an expert."
+      }
+    },
+    {
+      "key": "app_support",
+      "label": "App or online service",
+      "hint": "What they need help with, their account, the device, solved or not",
+      "health": false,
+      "fields": [
+        {
+          "key": "help_topic",
+          "label": "Help with",
+          "type": "enum",
+          "enum_values": [
+            "Signing up",
+            "Logging in",
+            "Payment or plan",
+            "Using a feature",
+            "Something not working",
+            "Other"
+          ],
+          "reason": "What the caller needs help with. Only what the caller said.",
+          "required": true
+        },
+        {
+          "key": "issue_details",
+          "label": "Issue",
+          "type": "text",
+          "reason": "The problem or question in the caller's words, with any error they read out.",
+          "required": false
+        },
+        {
+          "key": "device",
+          "label": "Device",
+          "type": "enum",
+          "enum_values": [
+            "Android phone",
+            "iPhone",
+            "Computer",
+            "Other"
+          ],
+          "reason": "The device the caller uses the service on, only when they said it.",
+          "required": false
+        },
+        {
+          "key": "resolved_on_call",
+          "label": "Solved on the call",
+          "type": "bool",
+          "reason": "true ONLY if the caller said the problem is solved.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Help desk",
+        "caller_name": "Customer follow-up",
+        "topics": "signing up, using the service, plans and payments, or a problem",
+        "booking": "a call with the support team",
+        "capture": "what they need help with, the problem in their words, the device they use, and whether it was solved on the call",
+        "caution": "Never ask for a password or a one-time code, and never promise a refund or a fix date; take the details for the team to follow up."
+      },
+      "examples": {
+        "org_name": "Easy Accounts App",
+        "org_slug": "easy-accounts-app",
+        "knowledge_title": "How to sign up",
+        "knowledge_answer": "Download the app, enter your mobile number, and type the code we send you.",
+        "extraction_reason": "so the team can call back the people whose problem was not solved",
+        "script_brief": "We run a mobile app for small businesses to keep their accounts. Callers ask how to sign up, how a feature works, or report a problem. Help where the knowledge covers it and take the details otherwise.",
+        "extraction_label": "Help with",
+        "extraction_options": "Signing up, Logging in, Something not working",
+        "end_call_rules": "Never ask for a password or a code.\nAlways offer a call-back if unsure.",
+        "lead_search": "cannot log in",
+        "booking_job_title": "Book support calls",
+        "booking_job_line": "Your agent can check your Google Calendar and book callers a call with your team."
       }
     },
     {
