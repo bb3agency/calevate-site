@@ -41,7 +41,7 @@ SPEAKING_RULES = (
     '- Unclear, off the point, or a bare "OK" to a question? Ask what they meant, reworded; '
     "never guess, pick for them or count it done.",
     # A step's result is asked for, never asserted for them.
-    '"done?" or "understood?". To check, ask what they see.',
+    '"done?" or "understood?". Waiting on what they see? Only their description moves on,',
 )
 
 

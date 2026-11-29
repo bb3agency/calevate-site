@@ -156,8 +156,10 @@ def test_a_long_realistic_script_fits_with_margin() -> None:
 #: until F-5, 5 Nov 2026, whose written-form rule is 75 characters of new HOW TO SPEAK text;
 #: 2,400 until D-979, 10 Nov 2026, whose placed-call wording is 21 characters longer; 2,379
 #: until D-1022, 19 Nov 2026, whose conversation rules are 114; 2,265 until D-1026, 22 Nov
-#: 2026, whose "Said first" line and rule are 77).
-GUIDED_MARGIN = MAX_PINNED_CHARS + 2_185
+#: 2026, whose "Said first" line and rule are 77; 2,185 until 29 Nov 2026, whose conversation
+#: rules outgrew the step-list lead's share by 13 and whose never-place-a-button rule, said on
+#: every walk-through and not only on a screen agent, is 120).
+GUIDED_MARGIN = MAX_PINNED_CHARS + 2_052
 
 
 def _guided(job: str) -> CallScript:
@@ -301,8 +303,15 @@ def test_an_inbound_lines_engine_agent_that_places_calls_fits_the_same_margins()
 #: another.
 #: 27 Nov 2026 (said-once pass) CUT both to the measured sizes (7,484/6,710): the caps had
 #: drifted above what the layers needed, and "you have their number" says only what to ask.
-PER_CALL_MAX = 7_484
-PER_CALL_ONE_LANGUAGE_MAX = 6_710
+#: The Rytu Khata campaign call of 29 Nov 2026 RAISED both by 127 (7,611/6,837): an open
+#: question asked alone and its reason answered, a changed choice taken back to its step,
+#: "OK"/"done"/"next" not taken as what they see, "anything else?" once a call and never
+#: against the script, and a call back booked at the caller's own day and time. Paid in part
+#: by "offer the soonest" (which read as leave to pick a call-back day), the call back's
+#: "say it back" (now the tool's answer) and the blanket bare-"OK" sentence; none of the five
+#: was said anywhere before.
+PER_CALL_MAX = 7_611
+PER_CALL_ONE_LANGUAGE_MAX = 6_837
 
 
 def _platform_only(languages_extra: list[str]) -> AgentConfig:

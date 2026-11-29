@@ -110,13 +110,16 @@ _OPT_OUT_DESCRIPTION = (
     "cancel_return_call for that. Read the answer's 'say' before you speak: it tells you "
     "whether they were really removed."
 )
+#: "Book exactly what they said": told "call back in two days", an agent booked ten in the
+#: morning on its own (Rytu Khata call of 29 Nov 2026), reading "resolve it yourself" as leave
+#: to choose. Resolving is only turning their words into a date and a clock time.
 _CALLBACK_DESCRIPTION = (
-    "Book a call back for this caller. Ask for the day and time and resolve it yourself "
-    "into a calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never "
-    "pass their words. Call it FIRST with confirmed set to no, read the time in the "
-    "answer back to them exactly, and only when they agree call it again with confirmed "
-    "set to yes. If the answer refuses the time, offer what it suggests instead. Do what "
-    "the answer's 'say' tells you."
+    "Book a call back for this caller. Ask which day and time suit them; given only one, ask "
+    "for the other. Book exactly what they said, never a day or time they did not say, as a "
+    "calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never pass their "
+    "words. Call it FIRST with confirmed set to no, read the time in the answer back to them "
+    "once, and only when they agree call it again with confirmed set to yes. If the answer "
+    "refuses the time, offer what it suggests instead. Do what the answer's 'say' tells you."
 )
 _CALLBACK_CANCEL_DESCRIPTION = (
     "Call this when the caller no longer wants a call back they were promised: "

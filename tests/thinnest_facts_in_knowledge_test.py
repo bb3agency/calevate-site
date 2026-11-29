@@ -98,9 +98,11 @@ SCRIPT = f"[IDENTITY] Sunrise Clinic receptionist\n{FACTS}\n[TASK FLOW]\nGreet, 
 #: ask; a script's own [ENDING], step lead and business line replace the platform's copies.
 #: 27 Nov 2026 (21:35): what THIS CALL says is our list, never records the agent checked.
 #: 28 Nov 2026 (00:48): a bare "OK" is not done, in place of "only their done moves you on".
+#: 29 Nov 2026: an open question alone, a changed choice redone, "OK" not what they see,
+#: "anything else?" once a call, a call back at the caller's own day and time.
 PINNED = (
-    "9ac39929a5e718b5aab37746706f99b64c5ae1a8f6176a57acc25d9444e50969",
-    "72eefa8743ccb1569b607547b9a0418061c021ec89a7e957edee3794ca4cba90",
+    "ce335db9571643c51e72fd3d60b3cce194f4a98adae81a6c7292c90ce6360dc7",
+    "e43f60aa1ea952811945e98cfd2c84c19a4ab3eae6d842421dad0cd9bf255479",
 )
 
 

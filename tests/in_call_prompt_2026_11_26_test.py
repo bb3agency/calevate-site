@@ -113,7 +113,7 @@ def test_the_example_call_is_never_framed_as_lines_to_copy() -> None:
 
 def test_how_to_speak_says_one_action_then_stop_and_the_same_step_on_what() -> None:
     assert '- Steps? One action a turn, then stop; never "say when done"' in (VOICE_STYLE_GUIDANCE)
-    assert 'A bare "OK" is not done.' in VOICE_STYLE_GUIDANCE
+    assert "Waiting on what they see? Only their description moves on" in (VOICE_STYLE_GUIDANCE)
     assert 'Asked to repeat, or "what?" to a step? Say it shorter.' in (VOICE_STYLE_GUIDANCE)
     assert "inviting them in new words to say when done" not in VOICE_STYLE_GUIDANCE
 
