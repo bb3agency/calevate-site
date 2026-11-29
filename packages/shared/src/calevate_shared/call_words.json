@@ -847,6 +847,44 @@
     "script_lint._OFFERS_HELP": "సపోర్ట్\\s*టీమ్|సపోర్ట్|సహాయ\\s*బృందం|హెల్ప్\\s*లైన్|హెల్ప్‌లైన్|కస్టమర్\\s*కేర్|ఫ్రీ\\s*(?:సర్వీస్|హెల్ప్)|హెల్ప్\\s*(?:డెస్క్|టీమ్)|सपोर्ट\\s*टीम|सपोर्ट|सहायता\\s*टीम|हेल्प\\s*लाइन|हेल्पलाइन|कस्टमर\\s*केयर|फ्री\\s*(?:सर्विस|हेल्प)|फ़्री\\s*(?:सर्विस|हेल्प)|हेल्प\\s*(?:डेस्क|टीम)",
     "script_lint._OFFERS_FREE": "ఉచిత|मुफ़्त|मुफ्त|निःशुल्क",
     "script_lint._INVITES_CONTACT": "మాకు[^.?!]{0,30}(?:కాల్|ఫోన్)\\s*(?:చే(?:యండి|యవచ్చు|యొచ్చు)|చెయ్య(?:ండి|వచ్చు|ొచ్చు))|మమ్మల్ని\\s*సంప్రదించ(?:ండి|వచ్చు)|हमें[^.?!]{0,30}(?:कॉल|फ़ोन|फोन)\\s*(?:करें|कीजिए|कर\\s*सकते)|हमसे\\s*संपर्क\\s*(?:करें|कीजिए|कर\\s*सकते)",
+    "script_lint._GROUNDED_THINGS": {
+      "a password": {
+        "said": ["\\bpass\\s?words?\\b", "\\bpass\\s?codes?\\b", "పాస్[\\s‌]?వర్డ్", "पास[\\s‌]?वर्ड"],
+        "backed_by": []
+      },
+      "a PIN": {
+        "said": ["\\b(?:m-?|upi\\s)?pin\\b(?!\\s*code)", "పిన్(?![\\s‌]*కోడ్)", "पिन(?![\\s‌]*कोड)"],
+        "backed_by": []
+      },
+      "a user name or user ID": {
+        "said": ["\\buser\\s?(?:name|id)s?\\b", "\\blog\\s?in\\s?id\\b", "యూజర్[\\s‌]?(?:నేమ్|ఐడి|ఐడీ)", "यू(?:ज़|ज)र[\\s‌]?(?:नेम|आईडी)"],
+        "backed_by": []
+      },
+      "an email address": {
+        "said": ["\\be-?mails?\\b", "ఈ[-\\s‌]?మెయిల్", "ई[-\\s‌]?मेल"],
+        "backed_by": []
+      },
+      "an OTP": {
+        "said": ["\\botps?\\b", "\\bone[-\\s]time\\s+(?:password|code)s?\\b", "\\bverification\\s+codes?\\b", "ఓటీపీ", "ఓటిపి", "ओटीपी"],
+        "backed_by": ["\\bcodes?\\s+(?:is\\s+|will\\s+be\\s+)?sent\\b", "\\bsms\\s+codes?\\b"]
+      },
+      "a fee or charge": {
+        "said": ["\\bfees?\\b", "\\bsubscriptions?\\b", "\\bcharges\\b", "\\bcharged\\b", "ఫీజు", "ఛార్జ్", "చార్జ్", "ఛార్జీ", "చార్జీ", "రుసుము", "फ़ीस", "फीस", "शुल्क", "चार्ज"],
+        "backed_by": ["\\bfree\\b", "\\bpaid\\b", "\\bprices?\\b", "\\bcosts?\\b", "\\brupees\\b", "\\brs\\.?\\s*\\d", "₹", "ఉచిత", "फ्री", "मुफ़्त", "मुफ्त"]
+      },
+      "a branch or outlet": {
+        "said": ["\\bbranch(?:es)?\\b", "\\boutlets?\\b", "బ్రాంచ్", "బ్రాంచి", "ब्रांच", "शाखा"],
+        "backed_by": []
+      },
+      "an identity document": {
+        "said": ["\\baadh?aa?r\\b", "\\bpan\\s+card\\b", "\\bid\\s+proof\\b", "\\bkyc\\b", "ఆధార్", "పాన్[\\s‌]?కార్డ్", "आधार", "पैन[\\s‌]?कार्ड"],
+        "backed_by": []
+      },
+      "a fingerprint or face scan": {
+        "said": ["\\bfinger\\s?prints?\\b", "\\bface\\s?id\\b", "\\bface\\s+unlock\\b", "\\bbiometrics?\\b", "వేలిముద్ర", "ఫింగర్[\\s‌]?ప్రింట్", "फिंगर[\\s‌]?प्रिंट"],
+        "backed_by": []
+      }
+    },
     "teach_questions._HOURS_PATTERN": "గంటల|సమయం|बजे|खुल",
     "teach_questions._ADDRESS_PATTERN": "చిరునామా|पता",
     "test_conversations.PRICE_PATTERN": "రూపాయ|ధర|रुपय|रुपए|रुपये|कीमत|दाम",
@@ -1029,6 +1067,7 @@
     "script_lint._MIXED_PERSON": "A first-person future verb (Telugu -ుంటాను/-తాను 'I will', Hindi -ूँगा/-ूँगी) followed straight away by a polite imperative (-ండి, -िए/-ें) in one clause: 'I will note it, do it' of one action (Rytu Khata, 28 Nov 2026). Added 28 Nov 2026 (D-1059 second pass); NEEDS NATIVE REVIEW.",
     "script_lint._STATES_REASON": "Words that say why the call is made ('to find out', 'to check', 'I called', 'I am calling'), which a check-in call's first turn says before it asks. Added 28 Nov 2026 (D-1059 second pass); NEEDS NATIVE REVIEW.",
     "script_lint._OFFERS_HELP": "An offer of support, a help line or a support team that one of the owner's facts must state before a line may say it (the invented 'free support from our Hyderabad team', 28 Nov 2026, D-1059). Team alone is not listed: 'I will pass your details to our team' offers nothing. NEEDS NATIVE REVIEW. 28 Nov 2026 second pass: the English loans 'free service', 'free help', 'help desk' and 'help team' in Telugu and Hindi letters (a Telugu answer called the product a free support service); 'free' alone is not listed, since in Telugu it also means having time. NEEDS NATIVE REVIEW.",
+    "script_lint._GROUNDED_THINGS": "Things a line Pip writes may name only where the owner's facts, request or knowledge name them too (apps/api/agents/script_lint.py unbacked_thing): a sign-in credential, a fee, a branch, an identity document. Each row: 'said', how a line names it, in English, Telugu and Hindi letters; 'backed_by', other words in the owner's text that already cover it (a price or 'free' covers a line about charges). Added 30 Nov 2026 after a draft told a farmer to 'enter the password' for an app that signs in by OTP. NEEDS NATIVE REVIEW.",
     "script_lint._OFFERS_FREE": "The word for free (no charge) that a fact must state before a line may say it. The borrowed 'free' is not listed: it also means 'when you are free'. NEEDS NATIVE REVIEW.",
     "script_lint._INVITES_CONTACT": "Asking the person to call or contact the business ('call us any time'), which a placed call may say only where a fact gives a way to reach it. Up to 30 characters may sit between 'us' and 'call', for 'any time' and the like. NEEDS NATIVE REVIEW.",
     "script_lint._AFTER_CLAUSE": "'After it opens', 'once that is done': a line that says it before an action gives the next step before the person has done this one. Added after the English kept in code.",

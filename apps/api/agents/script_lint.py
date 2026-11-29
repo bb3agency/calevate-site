@@ -53,12 +53,16 @@ from calevate_shared.call_script import (
     says_instruction,
     stage_steps,
 )
+from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
+from calevate_shared.call_words import table
+from calevate_shared.device_paths import named_platforms
 from calevate_shared.engine import NAME_VARIABLE
 from calevate_shared.spoken_guard import (
     empty_title,
     has_indic_letters,
+    markdown_problem,
     own_script_problem,
     reads_as_romanised,
 )
@@ -966,17 +970,23 @@ def place_conflict_problem(script: CallScript, context: LintContext) -> str | No
     )
 
 
-#: Two platforms' apps named in one action ("open Google Chrome or Safari"): each device has
-#: its own path (`owner_plan_shapes.device_split`), and one line for both is two actions.
-_PLATFORM_THINGS: Final = re.compile(
-    r"\b(?:chrome|safari|play\s*store|app\s*store|android|iphone|ios)\b", re.IGNORECASE
-)
+#: Each device has its own path (`owner_plan_shapes.device_split`), so one action naming two
+#: devices' apps is two actions. Chrome runs on every platform, so a browser counts on its
+#: own: "open Chrome or Safari" is two devices' ways, "on Android, open Chrome" one.
+_BROWSERS: Final = re.compile(r"\b(?:chrome|safari)\b", re.IGNORECASE)
 
 
 def two_devices_problem(where: str, text: str) -> str | None:
+    """One action for two devices' apps: two platforms (`device_paths.named_platforms`:
+    Android or the Play Store, an iPhone or the App Store, a computer) or two browsers in one
+    clause. A platform and its own browser are one device's way; read as two names they
+    faulted the step that already was the Android path ("on your Android phone, open
+    Chrome")."""
     for clause in re.split(r"(?<=[.?!।])\s+|;", text):
-        named = {m.group(0).casefold().replace(" ", "") for m in _PLATFORM_THINGS.finditer(clause)}
-        if len(named) >= 2 and names_caller_action(clause) and question_count(clause) == 0:
+        platforms = {p.id for p in named_platforms(clause)}
+        browsers = {m.group(0).casefold() for m in _BROWSERS.finditer(clause)}
+        two = len(platforms) >= 2 or len(browsers) >= 2
+        if two and names_caller_action(clause) and question_count(clause) == 0:
             return (
                 f"{where}: tells them to act on two devices' apps at once; give only the way "
                 "for the device they named, one action a turn."
@@ -1216,6 +1226,108 @@ def unsupported_answer_problems(script: CallScript, context: LintContext) -> lis
         for i, stage in enumerate(script.stages)
         for j, qa in enumerate(stage.qa)
         if (asked := unsupported_answer(qa.question, qa.answer, grounding, names=names))
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class _Thing:
+    """A thing a line may name only where the owner's text does (`unbacked_thing`): how a line
+    names it, and the other words in the owner's text that already cover it."""
+
+    name: str
+    said: re.Pattern[str]
+    backed_by: re.Pattern[str]
+
+
+def _things() -> tuple[_Thing, ...]:
+    def joined(words: Sequence[str]) -> re.Pattern[str]:
+        return re.compile("|".join(words) or _NEVER_MATCH, re.IGNORECASE)
+
+    return tuple(
+        _Thing(name, joined(row["said"]), joined([*row["said"], *row["backed_by"]]))
+        for name, row in table("script_lint._GROUNDED_THINGS").items()
+    )
+
+
+_NEVER_MATCH: Final = "(?!)"
+#: The founder's rows (`call_words.json`): words of every language, none in code.
+_GROUNDED_THINGS: Final = _Live(_things)
+
+
+def unbacked_thing(
+    text: str, grounding: str, *, names: Iterable[str] = ()
+) -> tuple[str, str] | None:
+    """(what, the words naming it) for the first thing `text` names that nothing in
+    `grounding` covers, or None. A sign-in credential, a fee, a branch or a document is a fact
+    about the business that a writer fills in from habit: a Telugu app-onboarding draft of 29
+    Nov 2026 told the farmer to "enter the password on the screen" for an app whose facts,
+    request and previous script all sign in by mobile number and OTP. Word overlap with
+    `unsupported_answer` could not see it: "screen" and "enter" were in the facts. The
+    business's and agent's names are read out first, so a business called "Pin Point" names
+    no PIN, and a sentence that says no to the thing (`_NEGATED`) is a guard, not a claim."""
+    said = text
+    for name in names:
+        if name.strip():
+            said = re.sub(re.escape(name.strip()), " ", said, flags=re.IGNORECASE)
+    for sentence in _THING_SENTENCE.split(said):
+        # "Never ask for a PIN or password" claims nothing about the business: it guards.
+        if _NEGATED.search(sentence):
+            continue
+        for thing in _GROUNDED_THINGS():
+            found = thing.said.search(sentence)
+            if found is not None and thing.backed_by.search(grounding) is None:
+                return thing.name, found.group(0)
+    return None
+
+
+#: Where one claim ends and the next begins, for reading each one's negation apart.
+_THING_SENTENCE: Final = re.compile(r"[.?!;\n।]+")
+
+
+def unbacked_thing_problems(script: CallScript, context: LintContext) -> list[str]:
+    """Each step instruction, action, line or answer, push-back answer or quick fact that names
+    a thing (`unbacked_thing`) no fact, owner's word or source names. The writer's check, run
+    with everything it wrote from, as `unsupported_answer_problems` is: a saved script is
+    checked against the owner's facts without the sources. The openings are their own
+    writer's, and a way out's condition is the person's words."""
+    grounding = f"{context.facts} {context.owner_text}"
+    names = (context.business_name, context.agent_name)
+    fields = dict(
+        (
+            *instruction_fields(script),
+            *agent_lines(script),
+            *((f"faqs.{i}.answer", f.answer) for i, f in enumerate(script.faqs)),
+        )
+    )
+    found = []
+    for path, text in fields.items():
+        if path in OPENING_FIELDS or path.endswith(".when") or path.startswith("style."):
+            continue
+        if (thing := unbacked_thing(text, grounding, names=names)) is not None:
+            what, words = thing
+            found.append(
+                f'{path}: names {what} ("{words}"), which no fact, owner\'s word or source '
+                "gives; take it out and say only what the facts give."
+            )
+    return found
+
+
+def markdown_problems(script: CallScript) -> list[str]:
+    """Each line the agent says or copies, each small step and each push-back answer holding
+    markdown or a web address written with "https://" or "www." (`spoken_guard.
+    markdown_problem`): the voice reads the marks out. The instructions too, which the in-call
+    model copies into what it says."""
+    fields = dict(
+        (
+            *agent_lines(script),
+            *instruction_fields(script),
+            *((f"faqs.{i}.answer", f.answer) for i, f in enumerate(script.faqs)),
+        )
+    )
+    return [
+        problem
+        for path, text in fields.items()
+        if not path.startswith("style.") and (problem := markdown_problem(path, text)) is not None
     ]
 
 
@@ -1477,6 +1589,12 @@ def _labels_dropped(text: str) -> str:
     return _SAID_LABEL.sub(" ", text) if has_indic_letters(text) else text
 
 
+#: A short name before a colon that opens a line ("Sign in: tap the Rytu Khata icon"): what
+#: the action is for, as an owner heads a sub-step, not a second action. Read as one, the
+#: owner's sign-in action was "two things to do" that no repair could split.
+_ACTION_NAME: Final = re.compile(r"^\s*[A-Za-z][\w'-]*(?:\s+[\w'-]+){0,2}\s*:\s+(?=\S)")
+
+
 def stacked_line(text: str) -> bool:
     """Whether a line the agent says gives the person more than one thing to do in one turn,
     in any language: two actions, or one said after "once it opens" (the step before it, not
@@ -1493,7 +1611,7 @@ def stacked_line(text: str) -> bool:
         # request in one sentence ("ఓపెన్ చేసి సెర్చ్ చేయండి, అయ్యాక నాకు చెప్తారా?", 26 Nov 2026).
         asked = _ASKS_WHEN_DONE.search(tail)
         text = text[: text.rfind(tail) + (asked.start() if asked else 0)]
-    text = _labels_dropped(text)
+    text = _ACTION_NAME.sub("", _labels_dropped(text), count=1)
     if stacked_actions(text) or english_steps(text) >= 2 or _TWO_FIELDS_SPOKEN.search(text):
         return True
     actions = list(_SPOKEN_ACTION.finditer(text))
@@ -2492,29 +2610,54 @@ def same_ending_problems(script: CallScript) -> list[str]:
     for n, group in enumerate(groups):
         small_steps = n == len(groups) - 1
         size = _SMALL_STEP_ENDING_WORDS if small_steps else _ENDING_WORDS
-        endings: dict[str, list[str]] = {}
+        endings: dict[str, list[tuple[int, str]]] = {}
         seen: set[str] = set()
-        for _i, path, text in group:
+        for i, path, text in group:
             # A line said again word for word is `repeated_line_problems`' finding, not a tag.
             flat = " ".join(text.casefold().split())
-            if flat in seen:
+            if flat in seen or ends_on_action(text):
                 continue
             seen.add(flat)
             ending = line_ending(text, size, plain=True)
             if ending is not None:
-                endings.setdefault(ending, []).append(path)
-        for paths in endings.values():
-            if small_steps and (
-                len(paths) < _SMALL_STEP_ENDING_REPEATS or 2 * len(paths) < len(group)
-            ):
-                continue
-            if len(paths) >= _ENDING_REPEATS:
-                problems += [
-                    f"{path}: ends with the same words as another step's line; the agent "
-                    "copies them into every reply. End it where its point ends."
-                    for path in paths[1:]
-                ]
+                endings.setdefault(ending, []).append((i, path))
+        for held in endings.values():
+            if small_steps:
+                # Each small step is a turn of its own, so one step's actions count apart.
+                if len(held) < _SMALL_STEP_ENDING_REPEATS or 2 * len(held) < len(group):
+                    continue
+                named = [path for _i, path in held[1:]]
+            else:
+                # One step's own lines that end alike say its one action in other words (a
+                # stuck line repeats the turn's action, smaller): only another step's is a tag.
+                if len({i for i, _path in held}) < _ENDING_REPEATS:
+                    continue
+                named = [path for i, path in held if i != held[0][0]]
+            problems += [
+                f"{path}: ends with the same words as another step's line; the agent copies "
+                "them into every reply. End it where its point ends."
+                for path in named
+            ]
     return problems
+
+
+#: The last words of a line read for its action (`ends_on_action`): a Telugu or Hindi verb
+#: phrase of an action is at most two words (the English loan "open" and the verb "do"), and
+#: an English line's verb before a one-word label ("now tap Save") is too.
+_ACTION_TAIL_WORDS: Final = 2
+
+
+def ends_on_action(text: str) -> bool:
+    """Whether a line ends on the thing it tells the person to do, which is its point, not a
+    tag. A Telugu or Hindi request puts its verb last, so two steps that end "<button name>
+    button on press" differ in the button and share only the grammar of pressing, and no
+    rewrite can end both lines differently while each still says its action. A tag comes
+    after the point ("..., then tell me"), so its last words name no action
+    (`names_caller_action`)."""
+    said = [
+        token for token in re.sub(r"\{\{[^}]*\}\}", " ", text).split() if token.strip(_TOKEN_EDGE)
+    ]
+    return names_caller_action(" ".join(said[-_ACTION_TAIL_WORDS:]))
 
 
 #: The parts of a step's examples in one language (`StepExamples`), in the order shown.
@@ -3118,6 +3261,7 @@ __all__ = [
     "contact_channels",
     "contact_problem",
     "empty_title_problems",
+    "ends_on_action",
     "fake_branch_problems",
     "flow_problems",
     "ignored_fact",
@@ -3130,6 +3274,7 @@ __all__ = [
     "line_ending",
     "line_opener",
     "listed_asks",
+    "markdown_problems",
     "multi_action_line_problems",
     "multi_question_line_problems",
     "name_segment_problem",
@@ -3180,6 +3325,8 @@ __all__ = [
     "unbacked_assurance",
     "unbacked_offer",
     "unbacked_promise",
+    "unbacked_thing",
+    "unbacked_thing_problems",
     "unknown_figure",
     "unknown_label",
     "unpronounced_spellings",

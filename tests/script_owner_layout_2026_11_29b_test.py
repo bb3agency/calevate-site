@@ -210,8 +210,9 @@ def test_a_point_listed_once_lands_on_its_sub_steps_last_action() -> None:
 def test_the_engine_step_says_ask_what_they_see_only_on_its_checkpoints() -> None:
     step, words = _laid("Add it to the phone on Android", device="android")
     wait = [p.wait_for for p in words.procedure]
-    assert wait[1] == f"{CHECK_WAIT_LEAD}the Rytu Khata page is open"
-    assert [bool(checked_for(w)) for w in wait] == [False, True, False, False, True]
+    # "Type rytukhata.com and open it" is laid as two turns; the checkpoint is the second's.
+    assert wait[2] == f"{CHECK_WAIT_LEAD}the Rytu Khata page is open"
+    assert [bool(checked_for(w)) for w in wait] == [False, False, True, False, False, True]
     script = CallScript(schema_version=2, stages=[_stage(step, words)])
     [native] = native_steps(script, languages=(TE,))
     assert len(native.detail) <= STAGE_DETAIL_MAX
@@ -621,7 +622,8 @@ async def test_the_whole_request_is_written_and_compiled_to_the_owners_layout(
     # 4 and 1: the code-laid lists, each action its own entry, checkpoints only where set.
     android = by_id.get("add-it-to-the-phone-android")
     assert android is not None
-    assert len(android.procedure) == 5
+    # Five owner actions, "type the address and open it" laid as two turns.
+    assert len(android.procedure) == 6
     sign_in = by_id["sign-in"]
     assert [p.action for p in sign_in.procedure][-1] == "Type the OTP from the message"
     both = by_id["first-expense-and-sale"]

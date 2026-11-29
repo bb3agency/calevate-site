@@ -66,6 +66,7 @@ from calevate_shared.spoken_guard import (
     english_problem,
     has_indic_letters,
     own_script_problem,
+    said_as_read,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -109,6 +110,8 @@ from apps.api.agents.script_lint import (
     LintContext,
     instruction_fields,
     offers_call_back,
+    split_actions,
+    unbacked_thing_problems,
     unsupported_answer_problems,
 )
 from apps.api.agents.script_plan import (
@@ -435,7 +438,8 @@ def checked(
     """What a written script's steps are rewritten for, as "<path>: <rule>" findings: the one
     check registry's repairable findings (`script_checks.writer_findings`, with the holder's
     lint context and the owner's plan), a step answer no fact or source ties to
-    (`script_lint.unsupported_answer_problems`), an instruction written in a call language's
+    (`script_lint.unsupported_answer_problems`), a password, fee, branch or document no fact
+    names (`script_lint.unbacked_thing_problems`), an instruction written in a call language's
     letters, the ways out every placed call needs, the example turns' own
     (`example_problems`), and a step that does an earlier step again or stops before what it,
     or the call's goal, must reach (`script_shape`). Those last are read here rather than in
@@ -449,6 +453,9 @@ def checked(
         # Read here, not in the registry: a saved script is checked against the owner's
         # facts without the sources its answers may rest on.
         *unsupported_answer_problems(script, registry.lint),
+        # A password, fee, branch or document no fact names, in any line or action: read
+        # here for the same reason.
+        *unbacked_thing_problems(script, registry.lint),
         *(
             problem
             for path, text in instruction_fields(script)
@@ -1161,11 +1168,20 @@ def owner_actions_kept(step: PlanStep, part: OwnersPart, words: StepWords) -> St
     theirs = {p.action.casefold(): p.wait_for for p in words.procedure}
     procedure = tuple(
         ProcedureStep(
-            action=a.action[:PROCEDURE_STEP_MAX],
-            wait_for=check_wait(a.check) if a.check else theirs.get(a.action.casefold(), ""),
+            action=part[:PROCEDURE_STEP_MAX],
+            wait_for=(check_wait(a.check) if a.check else theirs.get(a.action.casefold(), ""))
+            if n == len(parts) - 1
+            else "",
         )
-        for a in steps.actions[:MAX_PROCEDURE_STEPS]
-    )
+        for a in steps.actions
+        # One entry of the owner's that joins two taps ('Tap "Add to Home screen", then tap
+        # "Add"') is split by code, in the owner's words, as the writer's own list is
+        # (`step_writer.parsed_step`): kept joined, the agent gave both in one turn and the
+        # "several actions" warning came back after every repair, which put it back. The
+        # agent says each action, so it is said as read (`said_as_read`), words unchanged.
+        for parts in [split_actions(said_as_read(a.action))]
+        for n, part in enumerate(parts)
+    )[:MAX_PROCEDURE_STEPS]
     laid_words = replace(words, procedure=procedure)
     notes = " ".join(steps.notes)
     aim = words.instruction
@@ -1246,7 +1262,8 @@ def owners_words_kept(plan: ScriptPlan, key: str, words: StepWords) -> StepWords
     step = plan.step(key)
     if plan.source != "owner" or step is None or not step.owners or not step.intent.strip():
         return words
-    return replace(words, instruction=" ".join(step.intent.split()))
+    # Said as read: the in-call model copies an instruction's link or asterisks into speech.
+    return replace(words, instruction=" ".join(said_as_read(step.intent).split()))
 
 
 #: What the owner is told of their laid-out request where code could not lay all of it.
@@ -1308,9 +1325,11 @@ def owner_parts_left(context: ScriptContext, plan: ScriptPlan) -> list[LeftOut]:
             left.append(LeftOut(f"stages.{step.key}", step.name, rule, unfixed=True))
 
         actions = owner_steps(text).actions
-        if len(actions) > MAX_PROCEDURE_STEPS:
-            first = actions[MAX_PROCEDURE_STEPS].action
-            count = len(actions) - MAX_PROCEDURE_STEPS
+        # Counted as `owner_actions_kept` lays them: a joined entry is two.
+        laid_actions = [part for a in actions for part in split_actions(a.action)]
+        if len(laid_actions) > MAX_PROCEDURE_STEPS:
+            first = laid_actions[MAX_PROCEDURE_STEPS]
+            count = len(laid_actions) - MAX_PROCEDURE_STEPS
             warn(ACTIONS_LEFT_RULE.format(limit=MAX_PROCEDURE_STEPS, count=count, first=first))
         long = next((a.action for a in actions if len(a.action) > PROCEDURE_STEP_MAX), "")
         if long:

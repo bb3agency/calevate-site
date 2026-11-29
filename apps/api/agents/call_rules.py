@@ -33,6 +33,7 @@ from calevate_shared.spoken_guard import (
     HONORIFICS_PER_LINE,
     honorific_count,
     honorific_said_twice,
+    markdown_problem,
     names_used,
     without_greeting,
 )
@@ -619,6 +620,8 @@ def said_line_problem(
     writer produced cannot teach the agent what the tests then fail. `close`: the call's last
     step, where thanks before the goodbye is the whole point of the line. `placed`: an
     opening on a call the agent places, with room for its name and reason (`opening_most`)."""
+    if (marked := markdown_problem(where, text)) is not None:
+        return marked
     if claims_done(text):
         return (
             f"{where}: says an order or details are noted or done; say the team will confirm "
