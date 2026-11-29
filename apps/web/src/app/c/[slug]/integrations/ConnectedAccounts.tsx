@@ -51,6 +51,7 @@ import {
   type OAuthKind,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
+import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
 
 import type { KeyKind } from "../agents/actions/params";
@@ -228,15 +229,17 @@ export function ConnectedAccounts({
         <p className={`${FIELD_HINT} mt-3`}>We open only the sheets you pick.</p>
       </Section>
 
-      <WhatsAppSection
-        session={session}
-        canWrite={canConnect}
-        onPasteKey={(kind) => {
-          setAddKind(kind);
-          setAdding(true);
-          requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-        }}
-      />
+      <div id={WHATSAPP_ANCHOR} className="scroll-mt-24">
+        <WhatsAppSection
+          session={session}
+          canWrite={canConnect}
+          onPasteKey={(kind) => {
+            setAddKind(kind);
+            setAdding(true);
+            requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }}
+        />
+      </div>
 
       <div ref={keysRef}>
       <Section

@@ -33,6 +33,14 @@ export type SignupChoice = Schemas["WhatsAppSignupIn"]["choice"];
 
 export const WHATSAPP_PATH = "/v1/whatsapp";
 
+/** The WhatsApp section's id on the Integrations screen, which is where WhatsApp is connected. */
+export const WHATSAPP_ANCHOR = "whatsapp";
+
+/** Where a "Connect WhatsApp" link goes: the Integrations screen, at its WhatsApp section. */
+export function whatsappConnectPath(slug: string): string {
+  return `/c/${slug}/integrations#${WHATSAPP_ANCHOR}`;
+}
+
 export const whatsappKeys = {
   overview: (org: string) => ["whatsapp", org] as const,
   templates: (org: string) => ["whatsapp", org, "templates"] as const,

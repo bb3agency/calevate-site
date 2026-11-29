@@ -55,6 +55,7 @@ import { useActAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 import { useTestRingsFrom } from "@/lib/api/trialCalls";
+import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
 import { FirstWordsPlayer } from "../agents/first/FirstWordsPlayer";
 import { FallbackNote, RingsFromNote } from "../TestCallStatus";
@@ -410,7 +411,7 @@ export function WhatsAppFollowUp({ slug, campaignId, canWrite, refusal }: Omit<C
   const card = useCampaignWhatsApp(session, campaignId);
   const setUp = useSetUpCampaignWhatsApp(session, campaignId);
   const setUpFeedback = useActionFeedback(setUp, { errorDisplay: "inline" });
-  const connectHref = href(`/c/${slug}/integrations/whatsapp`);
+  const connectHref = href(whatsappConnectPath(slug));
   // Writing the message sends a WhatsApp template for review, which the WhatsApp screen keeps
   // to the owner (founder, 25 Nov 2026); turning a made one on or off stays with `canWrite`.
   const templates = useActAccess(
