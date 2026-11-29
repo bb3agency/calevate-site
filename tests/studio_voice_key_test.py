@@ -232,6 +232,56 @@ async def test_a_workspace_that_cannot_be_repaired_pages(
     assert [code for code, _ in alarms] == ["studio_workspace_drift"]
 
 
+async def test_a_failed_repair_is_recorded_on_the_workspace(
+    alarms: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: the hourly check's failure record rides the transaction the failure rolls
+    back, so the workspace still reads as on (`studio_on_in_workspace`) and the admin page the
+    alarm points at shows no error code."""
+    from apps.api.core.settings import get_settings
+    from apps.api.db.session import tenant_session
+    from apps.api.tenancy.engine_workspace import studio_on_in_workspace
+    from tests.conftest import create_org_with_receptionist
+    from tests.workspace_support import give_own_workspace
+
+    created = await create_org_with_receptionist(
+        name="Drift Homes",
+        slug=f"drift-{uuid.uuid4().hex[:8]}",
+        vertical_template="real_estate",
+        billing_email=None,
+        created_by=None,
+    )
+    tenant_id = uuid.UUID(str(created["id"]))
+    workspace = await give_own_workspace(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE tenant_engine_workspaces SET studio_enabled_at = now() "
+                "WHERE tenant_id = :tid"
+            ),
+            {"tid": tenant_id},
+        )
+    monkeypatch.delenv("CARTESIA_API_KEY", raising=False)
+    get_settings.cache_clear()
+    engine = HostingEngine(key_state=OFF_KEY)
+    engine.workspace_keys[workspace] = OFF_KEY
+    try:
+        with selected(engine):
+            outcome = await studio_voice_key.check_studio_workspace(engine, tenant_id, workspace)
+    finally:
+        get_settings.cache_clear()
+    assert outcome == "failed"
+    async with tenant_session(tenant_id) as session:
+        code = (
+            await session.execute(
+                text("SELECT studio_error_code FROM tenant_engine_workspaces WHERE tenant_id = :t"),
+                {"t": tenant_id},
+            )
+        ).scalar()
+        assert code is not None
+        assert not await studio_on_in_workspace(session, tenant_id)
+
+
 async def test_one_workspace_crashing_does_not_skip_the_rest(
     alarms: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -26,6 +26,7 @@ import httpx
 from arq import Retry
 from calevate_shared.backoff import jittered_delay_s
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped, record_ai_assist_usage
 from apps.api.billing.models import ASSIST_FEATURE_WEEKLY_SUMMARY
@@ -39,7 +40,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
 from apps.workers.extraction import azure_credentials
-from apps.workers.fleet_walk import WalkBudget
+from apps.workers.fleet_walk import FLEET_CURSOR_KEY, WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -49,16 +50,18 @@ SUMMARY_WEEKDAY: Final = 0
 SUMMARY_HOUR: Final = 7
 SUMMARY_MINUTE: Final = 50
 
-#: Accounts written per run; the rest are reached the next Monday.
+#: Accounts written per run; the rest are reached the next Monday, because the walk resumes
+#: after the last account a run reached (`fleet_walk.resumed_walk`).
 MAX_TENANTS_PER_RUN: Final = 500
 SUMMARY_TIMEOUT_S: Final = 60.0
 #: About 80 words of English, with room: the paragraph is cut to the column's limit anyway.
 SUMMARY_MAX_TOKENS: Final = 300
 
-_TENANTS_SQL: Final = (
-    "SELECT DISTINCT tenant_id FROM engine_agent_routes WHERE active "
-    "ORDER BY tenant_id LIMIT :limit"
-)
+#: The walk's name for its resume cursor.
+WALK: Final = "weekly_summary"
+WALK_CURSOR_KEY: Final = FLEET_CURSOR_KEY.format(walk=WALK)
+
+_TENANTS_SQL: Final = "SELECT DISTINCT tenant_id FROM engine_agent_routes WHERE active"
 _LOCK_SQL: Final = "SELECT pg_try_advisory_xact_lock(hashtext(:key))"
 
 
@@ -124,6 +127,11 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
         return "written" if summary else "empty"
 
 
+async def live_tenants(session: AsyncSession) -> list[UUID]:
+    """Every account with a live agent, from the global route table."""
+    return [UUID(str(row)) for row in (await session.execute(text(_TENANTS_SQL))).scalars()]
+
+
 async def write_weekly_summaries(ctx: dict[str, Any]) -> str:
     """Weekly. Each account with a live agent gets one paragraph about the week that closed."""
     leg = background_leg(azure_credentials(), call="weekly_summary")
@@ -132,14 +140,7 @@ async def write_weekly_summaries(ctx: dict[str, Any]) -> str:
         return "no_provider"
     try:
         async with untenanted_session() as session:
-            tenants = [
-                UUID(str(row))
-                for row in (
-                    await session.execute(text(_TENANTS_SQL), {"limit": MAX_TENANTS_PER_RUN})
-                )
-                .scalars()
-                .all()
-            ]
+            tenants = await live_tenants(session)
             brake = await platform_brake_tripped(session)
     except Exception as failure:
         attempt = job_try(ctx)
@@ -159,10 +160,13 @@ async def write_weekly_summaries(ctx: dict[str, Any]) -> str:
     moment = datetime.now(UTC)
     clock = WalkBudget()
     tally: dict[str, int] = {}
-    failed = 0
-    for tenant_id in tenants:
-        if clock.spent():
+    failed = reached = 0
+    # Resumed after the last account the previous run reached: a fixed order cut by the cap
+    # or the time budget would leave the same accounts without a summary every week.
+    async for tenant_id in resumed_walk(WALK, tenants, clock):
+        if reached >= MAX_TENANTS_PER_RUN:
             break
+        reached += 1
         try:
             result = await summarise_tenant(tenant_id, leg=leg, moment=moment)
         except (httpx.HTTPError, TimeoutError) as failure:
