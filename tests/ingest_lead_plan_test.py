@@ -40,6 +40,24 @@ async def _with_plan(plan: LeadCallPlan, **call: Any) -> tuple[uuid.UUID, Any]:
     return uuid.UUID(str(tenant_id)), webhook_id
 
 
+def test_a_business_with_no_plan_starts_from_its_own_opening_hours() -> None:
+    """FAILS IF: a business that never opened Leads & hours has new leads rung every day
+    09:00-21:00 whatever its profile says, so a shop shut on Sunday is called on Sunday."""
+    hours = {
+        "mon": {"opens": "10:00", "closes": "19:00"},
+        "tue": {"opens": "10:00", "closes": "20:30"},
+        "sun": None,
+    }
+    plan = lead_policy.plan_from_hours(hours)
+    assert "sun" not in plan.days and "wed" in plan.days
+    assert (plan.hours_start, plan.hours_end) == (time(10, 0), time(20, 30))
+    late = lead_policy.plan_from_hours({"fri": {"opens": "08:00", "closes": "23:00"}})
+    assert (late.hours_start, late.hours_end) == lead_policy.DEFAULT_WINDOW
+    assert lead_policy.plan_from_hours(None) == lead_policy.DEFAULT_PLAN
+    every_day_shut = dict.fromkeys(("mon", "tue", "wed", "thu", "fri", "sat", "sun"))
+    assert lead_policy.plan_from_hours(every_day_shut) == lead_policy.DEFAULT_PLAN
+
+
 async def _held(tenant_id: uuid.UUID) -> int:
     async with tenant_session(tenant_id) as session:
         return int(

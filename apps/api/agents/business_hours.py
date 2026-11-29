@@ -174,4 +174,7 @@ async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> 
     return sum(1 for (started_at,) in rows if is_after_hours(hours, started_at) is True)
 
 
-__all__ = ["DAYS", "count_after_hours_calls", "is_after_hours"]
+#: One day's stored window, for a reader outside this module (`ingest.lead_policy`).
+day_window = _window
+
+__all__ = ["DAYS", "count_after_hours_calls", "day_window", "is_after_hours"]
