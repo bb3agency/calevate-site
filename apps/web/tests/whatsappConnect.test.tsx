@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 import { blankAtEdge, blanksInOrder, halfBlank } from "@/app/c/[slug]/integrations/whatsapp/Templates";
-import { fillTemplate, templateNameFrom } from "@/lib/api/whatsapp";
+import { WHATSAPP_ANCHOR, fillTemplate, templateNameFrom, whatsappConnectPath } from "@/lib/api/whatsapp";
 import { isMetaOrigin, readSessionMessage } from "@/lib/facebookSignup";
 
 import {
@@ -108,6 +108,13 @@ describe("template rules the owner can fix before Meta sees them", () => {
 });
 
 describe("Integrations > WhatsApp", () => {
+  it("is the place a Connect WhatsApp link elsewhere lands on", async () => {
+    await renderClientPage(<IntegrationsPage />, routes());
+    const section = await screen.findByRole("heading", { name: "WhatsApp from your own number" });
+    expect(section.closest(`#${WHATSAPP_ANCHOR}`)).not.toBeNull();
+    expect(whatsappConnectPath("acme")).toBe(`/c/acme/integrations#${WHATSAPP_ANCHOR}`);
+  });
+
   it("shows the provider guides, not a dead button, until Meta is set up", async () => {
     await renderClientPage(<IntegrationsPage />, routes());
     expect(await screen.findByText("Connecting through Meta is not switched on yet.")).toBeTruthy();
