@@ -60,6 +60,21 @@ const AFTER_HOURS: { value: AfterHours; label: string; hint: string }[] = [
   { value: "hold", label: "Hold them for me", hint: "They wait for you to choose." },
 ];
 
+/** How long a call-back that could not go out at its time is still tried, in minutes. */
+const GRACE_CHOICES = [30, 60, 90, 120, 180, 240, 360] as const;
+/** How many days later a caller who named no time is rung back. */
+const DEFAULT_DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7] as const;
+
+function graceWords(minutes: number): string {
+  if (minutes < 60) return `${minutes} minutes`;
+  const hours = minutes / 60;
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+function laterWords(days: number): string {
+  return days === 1 ? "The next day" : `${days} days later`;
+}
+
 /** `09:00:00` (the API) as `09:00` (the time input), and back. */
 const hhmm = (value: string | undefined) => (value ?? "").slice(0, 5);
 
@@ -71,6 +86,8 @@ function toInput(plan: LeadCalling): Plan {
     holidays: plan.holidays,
     after_hours: plan.after_hours,
     detect_machines: plan.detect_machines,
+    callback_grace_minutes: plan.callback_grace_minutes,
+    callback_default_days: plan.callback_default_days,
   };
 }
 
@@ -120,9 +137,10 @@ function Group({
 }
 
 /**
- * The account's calling hours, for the whole business (founder decision 10, D-716).
+ * The account's calling hours, for the whole business (founder decision 10, D-716). New
+ * leads and every campaign that sets none of its own call inside them.
  *
- * When to call, what happens after hours, and machines. Which agent calls a new lead, the
+ * When to call, what happens after hours, call-backs, and machines. Which agent calls a new lead, the
  * wait and the retries are the "Call new leads" Follow-up's (D-940). The rules nobody can
  * switch off close the card in the server's own words.
  */
@@ -218,7 +236,7 @@ export function CallingPlan({
         <Group
           title="When to call"
           status={clockRange(draft.hours_start ?? "", draft.hours_end ?? "")}
-          hint="Which agent calls, the wait and the tries are in Follow-ups."
+          hint="Campaigns use these too, unless one sets its own. Which agent calls new leads, the wait and the tries are in Follow-ups."
           open={problem !== null}
         >
           <div>
@@ -351,6 +369,44 @@ export function CallingPlan({
               if (choice) set({ after_hours: choice.value });
             }}
           />
+        </Group>
+
+        <Group
+          title="Call-backs"
+          status={`${laterWords(draft.callback_default_days ?? 1)} · ${graceWords(draft.callback_grace_minutes ?? 120)}`}
+        >
+          <label className="block">
+            <span className={FIELD_LABEL}>When someone asks to talk again but names no time</span>
+            <select
+              className={`${FIELD_INLINE} mt-1 block`}
+              value={draft.callback_default_days ?? 1}
+              disabled={!canWrite}
+              onChange={(event) => set({ callback_default_days: Number(event.target.value) })}
+            >
+              {DEFAULT_DAY_CHOICES.map((days) => (
+                <option key={days} value={days}>
+                  {laterWords(days)}
+                </option>
+              ))}
+            </select>
+            <span className={FIELD_HINT}>At the hour they answered, inside your hours.</span>
+          </label>
+          <label className="block">
+            <span className={FIELD_LABEL}>If a call-back can&rsquo;t go out on time, keep trying for</span>
+            <select
+              className={`${FIELD_INLINE} mt-1 block`}
+              value={draft.callback_grace_minutes ?? 120}
+              disabled={!canWrite}
+              onChange={(event) => set({ callback_grace_minutes: Number(event.target.value) })}
+            >
+              {GRACE_CHOICES.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {graceWords(minutes)}
+                </option>
+              ))}
+            </select>
+            <span className={FIELD_HINT}>After that it shows as missed, with the reason.</span>
+          </label>
         </Group>
 
         <Group title="Answering machines" status={draft.detect_machines ? "Hang up" : "Keep talking"}>

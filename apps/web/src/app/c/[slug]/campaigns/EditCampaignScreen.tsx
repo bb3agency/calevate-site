@@ -70,9 +70,11 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
     form.setNumberId(data.number_id ?? "");
     form.setConcurrency(data.concurrency);
     form.setRestrictHours(Boolean(data.calling_hours));
-    if (data.calling_hours) {
-      form.setWindowStart(data.calling_hours.start);
-      form.setWindowEnd(data.calling_hours.end);
+    // "Set hours" starts from the campaign's own, else the business's.
+    const hours = data.calling_hours ?? data.business_hours;
+    if (hours) {
+      form.setWindowStart(hours.start);
+      form.setWindowEnd(hours.end);
     }
     form.setRetry({ max_attempts: data.retry_policy.max_attempts, gaps_minutes: data.retry_policy.gaps_minutes });
     setLoaded(true);

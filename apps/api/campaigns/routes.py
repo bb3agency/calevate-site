@@ -71,6 +71,20 @@ class CallingHoursIn(Strict):
     end: str = Field(pattern=_HHMM)
 
 
+Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+#: A campaign's own calling days; null follows the business's (`campaigns/business_window`).
+CallingDaysIn = Annotated[list[Weekday], Field(min_length=1, max_length=7)]
+
+
+class BusinessHoursOut(Strict):
+    """The business's calling hours (IST) and days from Leads & hours: what a campaign that
+    set none of its own calls inside."""
+
+    start: str
+    end: str
+    days: list[Weekday]
+
+
 class ConsentProvenanceIn(Strict):
     """Where this list's consent came from, and when (SEC-COMP §3).
 
@@ -159,8 +173,10 @@ class CreateCampaignIn(Strict):
     dlt_template_id: UUID | None = None
     #: Held to the console's `campaign_max_concurrency` (`service.validated_concurrency`).
     concurrency: int = Field(default=3, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
-    # None = "the platform window" — clients narrow it, never widen it.
+    # None = the business's calling hours (Leads & hours), inside the platform window.
     calling_hours: CallingHoursIn | None = None
+    #: None = the business's calling days.
+    calling_days: CallingDaysIn | None = None
     # Optional to CREATE, mandatory to LAUNCH. An older frontend can still draft a
     # campaign; nothing it drafts can dial until the provenance question is answered,
     # because the gate — not this schema — is where the requirement is enforced.
@@ -195,6 +211,8 @@ class UpdateCampaignIn(Strict):
     classification: ClientClassification | None = None
     concurrency: int | None = Field(default=None, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
     calling_hours: CallingHoursIn | None = None
+    #: Null goes back to the business's calling days.
+    calling_days: CallingDaysIn | None = None
     retry_policy: RetryPolicyIn | None = None
     #: Null or blank clears them.
     purpose: PurposeIn = None
@@ -648,7 +666,8 @@ class ProgressOut(Strict):
     #: Why a RUNNING campaign is ringing nobody, by the gate's rule names
     #: (`service.not_calling_reasons`). Empty when it can call, and for every other status.
     not_calling: list[BlockerOut]
-    #: A running campaign outside the platform's or its own calling hours.
+    #: A running campaign outside the platform's hours or its own (else its business's) hours
+    #: and days.
     waiting_for_calling_hours: bool
     #: The most calls at once this campaign can have now: its setting, under the plan's
     #: ceiling and the shared line pool (`service.effective_concurrency`).
@@ -694,6 +713,10 @@ class ProgressOut(Strict):
     # unconditionally. `number_e164` is null when the campaign has no number, which the
     # screen says rather than rendering blank.
     calling_hours: CallingHoursIn | None = None
+    #: The campaign's own calling days; None when it follows the business's.
+    calling_days: list[Weekday] | None = None
+    #: The business's hours and days, which a campaign without its own follows.
+    business_hours: BusinessHoursOut | None = None
     number_e164: str | None = None
     #: Skip people another campaign or call reached in this many days (D-1046); None is off.
     skip_recent_days: int | None = None
@@ -1043,6 +1066,7 @@ async def create_campaign(
         dlt_template_id=payload.dlt_template_id,
         concurrency=service.validated_concurrency(payload.concurrency),
         calling_hours=payload.calling_hours.model_dump() if payload.calling_hours else None,
+        calling_days=list(payload.calling_days) if payload.calling_days else None,
         consent_source=payload.consent_provenance.source if payload.consent_provenance else None,
         consent_collected_at=(
             payload.consent_provenance.collected_at if payload.consent_provenance else None
@@ -1588,6 +1612,8 @@ async def update_campaign(
         value = getattr(payload, field)
         if field == "calling_hours":
             changes[field] = value.model_dump() if value is not None else None
+        elif field == "calling_days":
+            changes[field] = list(value) if value is not None else None
         elif field == "retry_policy":
             changes[field] = _retry_policy(value)
         else:

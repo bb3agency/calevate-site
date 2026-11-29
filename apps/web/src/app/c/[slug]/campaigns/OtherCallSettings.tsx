@@ -4,7 +4,9 @@
  * OTHER CALL SETTINGS (founder, 15 Nov 2026: "the only important information is the timings
  * for calls, failed calls - repeat at the same time next day till successfully called"):
  *
- * - When to call: the hours of the day it may call (inside the platform's 09:00-21:00 IST), and
+ * - When to call: the hours of the day and the days of the week it may call (inside the
+ *   platform's 09:00-21:00 IST). Until the owner changes them they are the business's own from
+ *   Leads & hours, and saving them unchanged keeps following those (null on the wire); and
  *   optionally a day and time to start (the existing Start later).
  * - If nobody answers: try again at the same time the next day until they are reached, on up to
  *   as many days as the console's most tries (`GET /v1/campaigns/limits`), while a day's gap is
@@ -20,6 +22,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, ProblemNotice, formatPhone } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -41,7 +44,16 @@ import { FoldSection } from "./FoldSection";
 import { CALL_SETTINGS_SECTION } from "./campaignSections";
 import { holidaysWords } from "./campaignSummary";
 
-import { PLATFORM_WINDOW, windowRefusal, windowWords } from "./callingWindow";
+import {
+  CALLING_DAYS,
+  PLATFORM_WINDOW,
+  inWeekOrder,
+  resolvedWindow,
+  sameDays,
+  windowRefusal,
+  windowWords,
+  type Weekday,
+} from "./callingWindow";
 
 const DAY_MINUTES = 1440;
 
@@ -78,8 +90,16 @@ export function OtherCallSettings({
   const { session } = useClientRealm();
   const update = useUpdateCampaign(session, campaignId);
   const feedback = useActionFeedback(update, { errorDisplay: "inline" });
-  const [start, setStart] = useState(callingHours?.start ?? PLATFORM_WINDOW.start);
-  const [end, setEnd] = useState(callingHours?.end ?? PLATFORM_WINDOW.end);
+  // The business's hours and days, which a campaign without its own follows.
+  const business = resolvedWindow({ business_hours: progress.business_hours });
+  const own = resolvedWindow({
+    calling_hours: callingHours,
+    calling_days: progress.calling_days,
+    business_hours: progress.business_hours,
+  });
+  const [start, setStart] = useState(own.start);
+  const [end, setEnd] = useState(own.end);
+  const [callDays, setCallDays] = useState<Weekday[]>(own.days);
   const limits = useCampaignLimits(session);
   // A try a day needs a day's gap on the menu; without one only a single try is offered.
   const maxDays = limits.retry_gap_choices.includes(DAY_MINUTES) ? limits.max_retry_attempts : 1;
@@ -95,17 +115,29 @@ export function OtherCallSettings({
   const callingNumbers = campaignNumbers(numbers.data);
 
   useEffect(() => {
-    setStart(callingHours?.start ?? PLATFORM_WINDOW.start);
-    setEnd(callingHours?.end ?? PLATFORM_WINDOW.end);
-  }, [callingHours?.start, callingHours?.end]);
+    setStart(own.start);
+    setEnd(own.end);
+    setCallDays(own.days);
+    // `own` is rebuilt every render; these are the values it is built from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [own.start, own.end, own.days.join()]);
 
   // Said before the save rather than learned from the server's refusal.
   const hoursProblem = windowRefusal(start, end);
+  const followsHours = start === business.start && end === business.end;
+  const followsDays = sameDays(callDays, business.days);
+  const useBusiness = () => {
+    setStart(business.start);
+    setEnd(business.end);
+    setCallDays(business.days);
+  };
   const save = () => {
     if (hoursProblem) return;
-    const platform = start === PLATFORM_WINDOW.start && end === PLATFORM_WINDOW.end;
     feedback.run({
-      calling_hours: platform ? null : { start, end },
+      // The business's own hours and days are sent as null, so the campaign keeps
+      // following them when the business changes them.
+      calling_hours: followsHours ? null : { start, end },
+      calling_days: followsDays ? null : inWeekOrder(callDays),
       retry_policy: { max_attempts: days, gaps_minutes: Array(days - 1).fill(DAY_MINUTES) },
       concurrency: clampConcurrency(atOnce, cap, limits.max_concurrency),
       ...(numberEditable ? { number_id: numberId || null } : {}),
@@ -155,6 +187,40 @@ export function OtherCallSettings({
               {hoursProblem}
             </p>
           )}
+          <fieldset className="mt-3">
+            <legend className="text-meta font-medium text-ink">Days</legend>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {CALLING_DAYS.map((day) => {
+                const on = callDays.includes(day.key);
+                return (
+                  <label
+                    key={day.key}
+                    className={`${CHOICE_CARD} px-3 py-1.5 touch:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:disabled]:cursor-not-allowed ${on ? CHOICE_ON : CHOICE_OFF}`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={on}
+                      disabled={disabled || (on && callDays.length === 1)}
+                      onChange={() =>
+                        setCallDays(on ? callDays.filter((d) => d !== day.key) : inWeekOrder([...callDays, day.key]))
+                      }
+                    />
+                    {/* The short name on screen, the full one spoken, as the repeat's days. */}
+                    <span aria-hidden className="text-body text-ink">
+                      {day.short}
+                    </span>
+                    <span className="sr-only">{day.long}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <BusinessHoursLine
+            follows={followsHours && followsDays}
+            disabled={disabled}
+            onUseBusiness={useBusiness}
+          />
         </div>
 
         <div>
@@ -265,6 +331,40 @@ export function OtherCallSettings({
 
       {startLater && <div className="mt-6 border-t border-line pt-5">{startLater}</div>}
     </FoldSection>
+  );
+}
+
+/**
+ * Whether these are the business's own hours and days (Leads & hours) and, when they are
+ * not, one button back to them.
+ */
+function BusinessHoursLine({
+  follows,
+  disabled,
+  onUseBusiness,
+}: {
+  follows: boolean;
+  disabled: boolean;
+  onUseBusiness: () => void;
+}) {
+  const { session, href } = useClientRealm();
+  if (follows) {
+    return (
+      <p className="mt-2 text-meta text-ink-muted">
+        Your business hours.{" "}
+        <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={TEXT_ACTION}>
+          Change them
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <p className="mt-2 text-meta text-ink-muted">
+      Only for this campaign.{" "}
+      <button type="button" className={TEXT_ACTION} disabled={disabled} onClick={onUseBusiness}>
+        Use business hours
+      </button>
+    </p>
   );
 }
 

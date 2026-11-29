@@ -9084,6 +9084,43 @@
         "title": "BusinessFact",
         "type": "object"
       },
+      "BusinessHoursOut": {
+        "additionalProperties": false,
+        "description": "The business's calling hours (IST) and days from Leads & hours: what a campaign that\nset none of its own calls inside.",
+        "properties": {
+          "days": {
+            "items": {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "days"
+        ],
+        "title": "BusinessHoursOut",
+        "type": "object"
+      },
       "BusinessOutcomeCountOut": {
         "additionalProperties": false,
         "properties": {
@@ -23608,6 +23645,31 @@
             "format": "uuid",
             "title": "Agent Id",
             "type": "string"
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -39751,6 +39813,32 @@
             "title": "After Hours",
             "type": "string"
           },
+          "callback_default_days": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Default Days"
+          },
+          "callback_grace_minutes": {
+            "anyOf": [
+              {
+                "maximum": 360.0,
+                "minimum": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callback Grace Minutes"
+          },
           "days": {
             "items": {
               "enum": [
@@ -39823,6 +39911,14 @@
             },
             "title": "Always Applied",
             "type": "array"
+          },
+          "callback_default_days": {
+            "title": "Callback Default Days",
+            "type": "integer"
+          },
+          "callback_grace_minutes": {
+            "title": "Callback Grace Minutes",
+            "type": "integer"
           },
           "days": {
             "items": {
@@ -39917,6 +40013,8 @@
           "holidays",
           "after_hours",
           "detect_machines",
+          "callback_grace_minutes",
+          "callback_default_days",
           "new_leads_follow_up",
           "updated_at",
           "window_start",
@@ -52104,6 +52202,39 @@
               }
             ],
             "title": "Archived By Realm"
+          },
+          "business_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHoursOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -73364,6 +73495,31 @@
               }
             ],
             "title": "Agent Id"
+          },
+          "calling_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calling Days"
           },
           "calling_hours": {
             "anyOf": [
@@ -114953,7 +115109,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The account's calling hours, days, holidays and after-hours handling",
+        "summary": "The account's calling hours, days, holidays, after-hours and call-back handling",
         "tags": [
           "lead-ingest"
         ],

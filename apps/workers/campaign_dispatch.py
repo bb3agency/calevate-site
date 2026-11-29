@@ -105,6 +105,7 @@ from apps.api.agents.service import (
 )
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.campaigns.brief import campaign_call_reason
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
 from apps.api.campaigns.complaint_spike import check_complaint_spike
 from apps.api.campaigns.contact_details import contact_details_of
@@ -450,7 +451,9 @@ _TENANT_BUDGET_SQL = text(
     # aggregate keeps the oldest-campaign-first rule the tenant budget depends on.
     "  (SELECT coalesce(json_agg(json_build_object("
     "       'id', c.id, 'concurrency', c.concurrency, "
-    "       'retry_policy', c.retry_policy, 'calling_hours', c.calling_hours"
+    "       'retry_policy', c.retry_policy, "
+    # Its own hours and days, else the business's (`business_window`).
+    f"       'calling_hours', {effective_hours_sql('c')}"
     "     ) ORDER BY c.created_at, c.id), '[]'::json) "
     # F-10: an archived campaign is never dialled, whatever its status says.
     "   FROM campaigns c WHERE c.status = 'running' AND c.archived_at IS NULL)"
@@ -2299,8 +2302,9 @@ async def _spread_retry(session: Any, contact_id: UUID, minutes: int) -> None:
     row = (
         await session.execute(
             text(
-                "SELECT now(), cc.last_attempt_at, c.calling_hours FROM campaign_contacts cc "
-                "JOIN campaigns c ON c.id = cc.campaign_id WHERE cc.id = :id"
+                f"SELECT now(), cc.last_attempt_at, {effective_hours_sql('c')} "
+                "FROM campaign_contacts cc JOIN campaigns c ON c.id = cc.campaign_id "
+                "WHERE cc.id = :id"
             ),
             {"id": contact_id},
         )

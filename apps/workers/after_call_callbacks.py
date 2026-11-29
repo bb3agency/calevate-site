@@ -11,11 +11,12 @@ WHEN, in this order:
 1. the time the caller named, as the reading resolved it against the call's date and
    `calling_window.resolve_slot` accepts it; a named time outside the calling window moves to
    the next lawful one, as the in-call action offers it;
-2. otherwise the next day at the hour of this call, because they answered at that hour,
-   clamped to `DEFAULT_EARLIEST`..`DEFAULT_LATEST` so the dispatcher's two-hour grace
-   (`callbacks.service.GRACE`) still falls inside the 21:00 close.
+2. otherwise the business's call-back day (`CallbackPolicy.default_days`, the next day
+   unless it set another) at the hour of this call, because they answered at that hour,
+   clamped into the business's calling hours (`default_bounds`) so the call-back's grace
+   still falls inside them, and moved past the business's days off and holidays.
 
-Dialers configure this per disposition rather than share one default: JustCall's "Callback
+Dialers configure this rather than share one fixed default: JustCall's "Callback
 Requested" disposition sets a reminder call two days out
 (https://justcall.io/product/call-disposition/), and Genesys schedules callbacks per
 disposition with a configured delay, none by default
@@ -38,7 +39,7 @@ What it does NOT do:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -54,17 +55,46 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks import service as callbacks
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
+from apps.api.ingest.lead_policy import (
+    DEFAULT_CALLBACK_POLICY,
+    DEFAULT_PLAN,
+    CallbackPolicy,
+    LeadCallPlan,
+    load_callback_policy,
+    load_plan,
+    open_day,
+)
 
 log = get_logger(__name__)
 
 
-#: The default slot's bounds, IST. The latest leaves the two-hour grace inside 21:00.
-DEFAULT_EARLIEST: Final = time(10, 0)
-DEFAULT_LATEST: Final = time(19, 0)
+#: A default call-back is not placed in the business's first hour after it opens. With the
+#: default hours (09:00-21:00) and grace (two hours) the bounds are 10:00 to 19:00.
+OPENING_HOUR: Final = timedelta(hours=1)
+#: How far ahead an open day is looked for; the CHECKs keep at least one calling day.
+_SEARCH_DAYS: Final = 400
+
+
+def _shift(clock: time, by: timedelta) -> time:
+    minutes = clock.hour * 60 + clock.minute + int(by.total_seconds() // 60)
+    minutes = max(0, min(minutes, 23 * 60 + 59))
+    return time(minutes // 60, minutes % 60)
+
+
+def default_bounds(plan: LeadCallPlan, policy: CallbackPolicy) -> tuple[time, time]:
+    """The earliest and latest IST clock a call-back nobody named a time for is booked at:
+    an hour after the business opens, and its grace before it closes. A day too short for
+    both keeps the opening as the earliest."""
+    earliest = _shift(plan.hours_start, OPENING_HOUR)
+    latest = _shift(plan.hours_end, -timedelta(minutes=policy.grace_minutes))
+    latest = max(latest, plan.hours_start)
+    return min(earliest, latest), latest
+
 
 #: What the agent is told the call back is about when it rings. No caller words: the reading
 #: holds no note of its own, and a note goes into the agent's instructions.
@@ -80,38 +110,62 @@ class Booked:
     time_from: TimeFrom
 
 
-def default_slot(call_at: datetime, *, now: datetime) -> datetime:
-    """The next day at the hour of the call, inside `DEFAULT_EARLIEST`..`DEFAULT_LATEST` IST.
+def _first_open_day(plan: LeadCallPlan, day: date) -> date:
+    for offset in range(_SEARCH_DAYS):
+        candidate = day + timedelta(days=offset)
+        if open_day(plan, candidate):
+            return candidate
+    return day
+
+
+def default_slot(
+    call_at: datetime,
+    *,
+    now: datetime,
+    plan: LeadCallPlan = DEFAULT_PLAN,
+    policy: CallbackPolicy = DEFAULT_CALLBACK_POLICY,
+) -> datetime:
+    """`policy.default_days` after the call, at the hour of the call inside `default_bounds`,
+    on the business's first open day from then.
 
     Never earlier than `now + MIN_LEAD`, for a call re-read long after it ended.
     """
+    earliest, latest = default_bounds(plan, policy)
     at_ist = call_at.astimezone(IST)
-    clock = min(
-        max(at_ist.time().replace(second=0, microsecond=0), DEFAULT_EARLIEST), DEFAULT_LATEST
-    )
-    slot = datetime.combine(at_ist.date() + timedelta(days=1), clock, tzinfo=IST)
+    clock = min(max(at_ist.time().replace(second=0, microsecond=0), earliest), latest)
+    after = timedelta(days=policy.default_days)
+    day = _first_open_day(plan, at_ist.date() + after)
+    slot = datetime.combine(day, clock, tzinfo=IST)
     floor = now + MIN_LEAD
     if slot < floor:
-        floor_ist = floor.astimezone(IST)
-        slot = datetime.combine(floor_ist.date() + timedelta(days=1), clock, tzinfo=IST)
+        day = _first_open_day(plan, floor.astimezone(IST).date() + after)
+        slot = datetime.combine(day, clock, tzinfo=IST)
     return slot.astimezone(UTC)
 
 
 def caller_slot(
-    extraction: ExtractionOutput, call_at: datetime, *, now: datetime
+    extraction: ExtractionOutput,
+    call_at: datetime,
+    *,
+    now: datetime,
+    plan: LeadCallPlan = DEFAULT_PLAN,
+    policy: CallbackPolicy = DEFAULT_CALLBACK_POLICY,
 ) -> datetime | None:
     """The time the caller named, as a bookable instant; None when they named none or it
     cannot be booked (gone by, more than 30 days out, unreadable).
 
     A time with no day is the next such time after the call; a day with no time is that day
-    at the call's own hour, inside the default bounds.
+    at the call's own hour, inside the business's default bounds. A day and time the
+    caller named are kept as they named them: the business's days off do not move a
+    promise the caller asked for.
     """
     day, clock = extraction.requested_callback_date, extraction.requested_callback_time
     if day is None and clock is None:
         return None
     call_ist = call_at.astimezone(IST)
     if clock is None:
-        hour = min(max(call_ist.time(), DEFAULT_EARLIEST), DEFAULT_LATEST)
+        earliest, latest = default_bounds(plan, policy)
+        hour = min(max(call_ist.time(), earliest), latest)
         clock = f"{hour.hour:02d}:{hour.minute:02d}"
     if day is None:
         candidate = datetime.combine(call_ist.date(), time.fromisoformat(clock), tzinfo=IST)
@@ -183,8 +237,8 @@ async def _campaign_hours(session: AsyncSession, call_id: UUID) -> dict[str, obj
     hours = (
         await session.execute(
             text(
-                "SELECT g.calling_hours FROM calls c JOIN campaigns g ON g.id = c.campaign_id "
-                "WHERE c.id = :cid"
+                f"SELECT {effective_hours_sql('g')} FROM calls c "
+                "JOIN campaigns g ON g.id = c.campaign_id WHERE c.id = :cid"
             ),
             {"cid": call_id},
         )
@@ -221,8 +275,10 @@ async def book_requested_callback(
     if await _already_has_one(session, call_id, engine_call_id):
         return None
     moment = now or datetime.now(UTC)
-    named = caller_slot(extraction, call_at, now=moment)
-    at = named if named is not None else default_slot(call_at, now=moment)
+    plan = await load_plan(session)
+    policy = await load_callback_policy(session)
+    named = caller_slot(extraction, call_at, now=moment, plan=plan, policy=policy)
+    at = named if named is not None else default_slot(call_at, now=moment, plan=plan, policy=policy)
     # A campaign's own hours may be narrower than the platform's window.
     at = first_dial_not_before(at, await _campaign_hours(session, call_id))
     time_from: TimeFrom = "caller" if named is not None else "default"
@@ -259,12 +315,11 @@ async def book_requested_callback(
 
 __all__ = [
     "AFTER_CALL_NOTE",
-    "DEFAULT_EARLIEST",
-    "DEFAULT_LATEST",
     "Booked",
     "book_requested_callback",
     "callback_number",
     "caller_slot",
+    "default_bounds",
     "default_slot",
     "number_to_ring",
 ]

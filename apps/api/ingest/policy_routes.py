@@ -57,6 +57,16 @@ class LeadCallingIn(Strict):
     holidays: list[date] = Field(default_factory=list, max_length=60)
     after_hours: AfterHours = "next_open"
     detect_machines: bool = False
+    #: How long past its promised time a call-back is still tried, in minutes; null keeps
+    #: the stored value.
+    callback_grace_minutes: int | None = Field(
+        default=None, ge=lead_policy.CALLBACK_GRACE_MIN, le=lead_policy.CALLBACK_GRACE_MAX
+    )
+    #: How many days later a caller who asked to talk again without naming a time is rung;
+    #: null keeps the stored value.
+    callback_default_days: int | None = Field(
+        default=None, ge=1, le=lead_policy.CALLBACK_DEFAULT_DAYS_MAX
+    )
 
 
 class NewLeadsFollowUpOut(Strict):
@@ -75,6 +85,8 @@ class LeadCallingOut(Strict):
     holidays: list[date]
     after_hours: AfterHours
     detect_machines: bool
+    callback_grace_minutes: int
+    callback_default_days: int
     #: "Call new leads", or null when the account has none. When it is not `live`, new
     #: leads are stored and not called.
     new_leads_follow_up: NewLeadsFollowUpOut | None
@@ -115,6 +127,7 @@ async def _out(
     session: AsyncSession, tenant_id: UUID, plan: LeadCallPlan, agents_updated: int = 0
 ) -> LeadCallingOut:
     trial = await restricting_trial(session, tenant_id=tenant_id)
+    callbacks = await lead_policy.load_callback_policy(session)
     follow_up = (
         await session.execute(
             text("SELECT id, name, status FROM follow_ups WHERE starter = 'call_new_leads' LIMIT 1")
@@ -127,6 +140,8 @@ async def _out(
         holidays=list(plan.holidays),
         after_hours=plan.after_hours,  # type: ignore[arg-type]
         detect_machines=plan.detect_machines,
+        callback_grace_minutes=callbacks.grace_minutes,
+        callback_default_days=callbacks.default_days,
         new_leads_follow_up=(
             NewLeadsFollowUpOut(id=follow_up[0], name=follow_up[1], status=follow_up[2])
             if follow_up is not None
@@ -146,7 +161,7 @@ async def _out(
     "",
     response_model=LeadCallingOut,
     openapi_extra=permission_meta("org:read"),
-    summary="The account's calling hours, days, holidays and after-hours handling",
+    summary="The account's calling hours, days, holidays, after-hours and call-back handling",
 )
 async def get_lead_calling(session: SessionDep, principal: Reader) -> LeadCallingOut:
     assert principal.tenant_id is not None
@@ -182,6 +197,17 @@ async def put_lead_calling(
             ),
             user_id=principal.user_id,
         )
+        if payload.callback_grace_minutes is not None or payload.callback_default_days is not None:
+            stored = await lead_policy.load_callback_policy(session)
+            await lead_policy.save_callback_policy(
+                session,
+                tenant_id=tenant_id,
+                policy=lead_policy.CallbackPolicy(
+                    grace_minutes=payload.callback_grace_minutes or stored.grace_minutes,
+                    default_days=payload.callback_default_days or stored.default_days,
+                ),
+                user_id=principal.user_id,
+            )
         await write_audit(
             session,
             action="lead_calling.saved",
@@ -193,6 +219,8 @@ async def put_lead_calling(
             summary={
                 "after_hours": plan.after_hours,
                 "detect_machines": plan.detect_machines,
+                "callback_grace_minutes": payload.callback_grace_minutes,
+                "callback_default_days": payload.callback_default_days,
             },
         )
         return await _out(session, tenant_id, plan, agents_updated=updating)

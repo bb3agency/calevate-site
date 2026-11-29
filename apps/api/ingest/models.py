@@ -51,6 +51,8 @@ class LeadCallPolicy(PKMixin, TimestampMixin, Base):
         CheckConstraint(f"after_hours IN {AFTER_HOURS_CHOICES!r}", name="after_hours"),
         CheckConstraint("retry_attempts BETWEEN 0 AND 3", name="retry_attempts"),
         CheckConstraint("retry_interval_minutes BETWEEN 10 AND 1440", name="retry_interval"),
+        CheckConstraint("callback_grace_minutes BETWEEN 30 AND 360", name="callback_grace"),
+        CheckConstraint("callback_default_days BETWEEN 1 AND 7", name="callback_default_days"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -80,6 +82,15 @@ class LeadCallPolicy(PKMixin, TimestampMixin, Base):
     )
     detect_machines: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
+    )
+    #: How long past its promised time a call-back is still tried before it is settled
+    #: missed (`callbacks.service.expire_stale`), and how many days later a caller who asked
+    #: to talk again without naming a time is rung (`workers/after_call_callbacks`).
+    callback_grace_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="120"
+    )
+    callback_default_days: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default="1"
     )
     updated_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
 
