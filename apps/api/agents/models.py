@@ -2312,6 +2312,11 @@ class InboundLine(PKMixin, TimestampMixin, Base):
     extraction_fields: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    #: The details that list no longer has, as `campaigns.retired_fields` (migration
+    #: e4c7a2f9d1b3, which holds the CHECK).
+    retired_fields: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     #: Suggested changes to that list and their pass, as on `campaigns` (D-1029, migration
     #: f3b8d2a6c1e4, which holds their CHECKs).
     field_suggestions: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)

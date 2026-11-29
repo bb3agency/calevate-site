@@ -64,6 +64,29 @@ def _fields(raw: Any) -> tuple[ExtractionField, ...]:
     return tuple(business_only([ExtractionField.model_validate(f) for f in (raw or [])]))
 
 
+#: How many removed definitions a job keeps, the most recently removed first.
+RETIRED_FIELDS_MAX: Final = 100
+
+
+def retired_after(before: Any, after: list[dict[str, Any]], retired: Any) -> list[dict[str, Any]]:
+    """The job's `retired_fields` once its list goes from `before` to `after`: each detail
+    the save removed, then the ones removed earlier, one per key, none the list holds again.
+
+    A removed detail is never asked or noted again, but the calls and leads that noted it
+    keep its value under its key, and only a definition names that value and lists its
+    choices (`crm/captured`); a list that simply dropped it left the value under its key."""
+    kept = {str(f.get("key")) for f in after}
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for field in [*(before or []), *(retired or [])]:
+        key = str(field.get("key")) if isinstance(field, dict) else ""
+        if not key or key in kept or key in seen:
+            continue
+        seen.add(key)
+        out.append(field)
+    return out[:RETIRED_FIELDS_MAX]
+
+
 async def read_notes(session: AsyncSession, kind: JobKind, job_id: UUID) -> JobNotes:
     table, noun = job_table(kind), _noun(kind)
     row = (
@@ -103,7 +126,7 @@ async def save_notes(
     current = (
         await session.execute(
             text(
-                f"SELECT extraction_fields, tenant_id FROM {table} WHERE id = :jid "
+                f"SELECT extraction_fields, tenant_id, retired_fields FROM {table} WHERE id = :jid "
                 "AND archived_at IS NULL FOR UPDATE"
             ),
             {"jid": job_id},
@@ -125,10 +148,14 @@ async def save_notes(
         )
     await session.execute(
         text(
-            f"UPDATE {table} SET extraction_fields = CAST(:f AS jsonb), updated_at = now() "
-            "WHERE id = :jid"
+            f"UPDATE {table} SET extraction_fields = CAST(:f AS jsonb), "
+            "retired_fields = CAST(:r AS jsonb), updated_at = now() WHERE id = :jid"
         ),
-        {"f": json.dumps(stored), "jid": job_id},
+        {
+            "f": json.dumps(stored),
+            "r": json.dumps(retired_after(current[0], stored, current[2])),
+            "jid": job_id,
+        },
     )
     # The notes are compiled into the job's script, so more of them can push a saved script
     # past the engine's box. Measured after the write, on the job as its publish would build
@@ -194,6 +221,14 @@ _ACCOUNT_LISTS_SQL: Final = (
     "AND (CAST(:archived AS boolean) OR NOT archived) "
     "ORDER BY archived, at DESC LIMIT 500"
 )
+#: The details those lists stopped noting (`retired_fields`), newest edit first: their leads
+#: keep the values, so the Leads columns keep them after every current detail.
+_ACCOUNT_RETIRED_SQL: Final = (
+    "SELECT fields FROM (SELECT retired_fields AS fields, updated_at AS at, agent_id "
+    "FROM campaigns UNION ALL SELECT retired_fields, updated_at, agent_id FROM inbound_lines) "
+    "lists WHERE jsonb_array_length(fields) > 0 "
+    "AND (CAST(:aid AS uuid) IS NULL OR agent_id = :aid) ORDER BY at DESC LIMIT 500"
+)
 
 
 #: The campaign a call was made for: its own `campaign_id`, else the campaign whose Test call
@@ -226,13 +261,14 @@ async def account_fields(
     """Every detail the account's open campaigns and lines note, one per key, the most
     recently edited job's wording first: alerts, actions and filters across jobs.
     `agent_id` narrows it to the jobs in that agent's voice. `archived` adds what archived
-    jobs noted, after the open ones: their leads keep those details (the Leads columns)."""
-    rows = (
-        await session.execute(
-            text(_ACCOUNT_LISTS_SQL),
-            {"aid": str(agent_id) if agent_id else None, "archived": archived},
-        )
-    ).all()
+    jobs noted, after the open ones, and then what any job stopped noting: their leads keep
+    those details (the Leads columns)."""
+    aid = str(agent_id) if agent_id else None
+    rows = list(
+        (await session.execute(text(_ACCOUNT_LISTS_SQL), {"aid": aid, "archived": archived})).all()
+    )
+    if archived:
+        rows += (await session.execute(text(_ACCOUNT_RETIRED_SQL), {"aid": aid})).all()
     out: list[ExtractionField] = []
     seen: set[str] = set()
     for (raw,) in rows:

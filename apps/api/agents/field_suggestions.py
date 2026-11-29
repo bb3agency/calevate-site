@@ -12,11 +12,12 @@ business sells and what its callers ask for, for every kind of business. Three t
 
 Since D-1029 a pass belongs to one job, a campaign or an inbound line, because the list it
 suggests changes to is that job's "What it notes" (D-1028). It reads them and writes at most
-`MAX_FIELD_SUGGESTIONS` suggestions onto the job: add choices, remove choices, or a new detail
-to capture. Nothing changes the job's list until the owner accepts one, and accepting saves
-the list through the editor's own write (`campaigns/notes.save_notes`); leads captured earlier
-keep what they noted. Removing a choice the job's calls captured in the last `RECENT_DAYS` is
-never suggested.
+`MAX_FIELD_SUGGESTIONS` suggestions onto the job: add choices, remove choices, a new detail
+to capture, or details to stop noting (ones the owner's request leaves out, or that restate
+the call's own reading). Nothing changes the job's list until the owner accepts one, and
+accepting saves the list through the editor's own write (`campaigns/notes.save_notes`);
+leads captured earlier keep what they noted. Removing a choice the job's calls captured in
+the last `RECENT_DAYS` is never suggested.
 
 **When a pass is queued.** On a script save (for every job in that voice), a business-details
 save, a quick-facts change, the first publish, the second caller on a job to ask for the same
@@ -68,7 +69,11 @@ HINT_MAX: Final = 300
 #: Choices a suggested list may end with. Long lists are read on every call and steer badly.
 MAX_CHOICES: Final = 20
 
-Kind = Literal["add_choices", "remove_choices", "new_field"]
+#: `remove_fields` stops noting whole details (its `values` are their labels): offered when
+#: the owner's request lists the details to note and these are not among them. The removed
+#: definitions are kept on the job (`campaigns/notes.save_notes`), so what earlier calls
+#: noted under them keeps its name.
+Kind = Literal["add_choices", "remove_choices", "new_field", "remove_fields"]
 #: `campaigns.notes.JobKind`, restated: that module imports this one's neighbours.
 JobKind = Literal["campaign", "line"]
 #: `agents.models.FIELD_SUGGESTION_STATES`, plus `none` for a job no pass has run for.
@@ -121,6 +126,9 @@ def applicable(suggestion: Suggestion, fields: list[ExtractionField]) -> bool:
     by_key = {f.key: f for f in fields}
     if suggestion.kind == "new_field":
         return suggestion.field is not None and suggestion.field.key not in by_key
+    if suggestion.kind == "remove_fields":
+        labels = {normalise(f.label) for f in fields}
+        return bool(suggestion.values) and all(normalise(v) in labels for v in suggestion.values)
     field = by_key.get(suggestion.field_key)
     if field is None or field.type != "enum":
         return False
@@ -137,6 +145,9 @@ def apply(suggestion: Suggestion, fields: list[ExtractionField]) -> list[Extract
     if suggestion.kind == "new_field":
         assert suggestion.field is not None
         return [*fields, suggestion.field]
+    if suggestion.kind == "remove_fields":
+        gone = {normalise(v) for v in suggestion.values}
+        return [f for f in fields if normalise(f.label) not in gone]
     out: list[ExtractionField] = []
     for field in fields:
         if field.key != suggestion.field_key:
@@ -226,7 +237,8 @@ async def queue_pass(
 
 async def queue_job(session: AsyncSession, kind: JobKind, job_id: UUID) -> bool:
     """`queue_pass` for one job whose aim or script just changed, or that was just made: an
-    empty list gets its starting set suggested, a full one is checked against the new aim."""
+    empty list gets its starting set suggested, a full one is checked against the new aim.
+    The details the job's request names are offered at once (`offer_request_details`)."""
     sql = (
         "SELECT tenant_id FROM campaigns WHERE id = :jid"
         if kind == "campaign"
@@ -236,6 +248,11 @@ async def queue_job(session: AsyncSession, kind: JobKind, job_id: UUID) -> bool:
     if tenant_id is None:
         return False
     tenant = UUID(str(tenant_id))
+    # The details the owner's own request names are offered by code, ahead of the pass and
+    # whatever gates it. Imported here: the worker module imports this one.
+    from apps.workers.field_suggestions import offer_request_details
+
+    await offer_request_details(session, kind, job_id)
     # Nobody pressed a button for this pass, so the account's content waits for Pip to be
     # turned on (`account_content_may_reach_models`); "Check again" is the way without it.
     if not await account_content_may_reach_models(session, tenant_id=tenant):

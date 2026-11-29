@@ -31896,7 +31896,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "add_choices" | "remove_choices" | "new_field";
+            kind: "add_choices" | "remove_choices" | "new_field" | "remove_fields";
             /** Reason */
             reason: string;
             /**

@@ -731,6 +731,7 @@ _KIND_WORDS: Final[dict[str, str]] = {
     "add_choices": "add the choices",
     "remove_choices": "remove the choices",
     "new_field": "add a new detail",
+    "remove_fields": "stop noting",
 }
 
 

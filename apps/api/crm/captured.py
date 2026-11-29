@@ -35,14 +35,19 @@ _VERSIONS_SQL: Final = (
 
 
 #: Every agent's schema versions in the account, newest first, then the campaigns' and the
-#: lines' own lists (D-1003), so a value one of them noted is labelled as it named it. RLS
-#: scopes every branch to the tenant.
+#: lines' own lists (D-1003), then the details those lists stopped noting (`retired_fields`),
+#: so a value one of them noted is labelled as it named it. RLS scopes every branch to the
+#: tenant.
 _ACCOUNT_VERSIONS_SQL: Final = (
     "SELECT fields FROM (SELECT fields, created_at AS at, 0 AS holder FROM extraction_schemas "
     "UNION ALL SELECT extraction_fields, updated_at, 1 FROM campaigns "
     "WHERE jsonb_array_length(extraction_fields) > 0 "
     "UNION ALL SELECT extraction_fields, updated_at, 2 FROM inbound_lines "
-    "WHERE jsonb_array_length(extraction_fields) > 0) lists "
+    "WHERE jsonb_array_length(extraction_fields) > 0 "
+    "UNION ALL SELECT retired_fields, updated_at, 3 FROM campaigns "
+    "WHERE jsonb_array_length(retired_fields) > 0 "
+    "UNION ALL SELECT retired_fields, updated_at, 4 FROM inbound_lines "
+    "WHERE jsonb_array_length(retired_fields) > 0) lists "
     "ORDER BY holder, at DESC LIMIT 500"
 )
 

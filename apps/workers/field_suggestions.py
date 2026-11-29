@@ -36,9 +36,10 @@ from uuid import UUID
 from calevate_shared.business_frame import BUSINESS_KIND
 from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import ExtractionField, FieldType, call_level_detail
-from calevate_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS
+from calevate_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_meaning
 from calevate_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import google_assist_leg
@@ -60,6 +61,7 @@ from apps.api.agents.field_suggestions import (
     current_fields,
     job_of_payload,
     normalise,
+    stored,
     suggestion_fingerprint,
 )
 from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
@@ -457,7 +459,7 @@ def _noted_field(
     ("which phone (Android / iPhone)"), or of the devices the text names for a detail about
     the device, else free text. None for a detail already noted under its label."""
     labels = {normalise(f.label) for f in [*taken, *CORE_FIELDS]}
-    if normalise(detail.label) in labels:
+    if normalise(detail.label) in labels or core_meaning(detail.label) is not None:
         return None
     key = _key_for(detail.label, {f.key for f in taken})
     if key is None:
@@ -473,8 +475,76 @@ def _noted_field(
         label=detail.label,
         type="enum" if choices else "text",
         enum_values=choices or None,
-        reason=f"What the person said about it: {detail.label.casefold()}.",
+        reason=_noted_reason(detail.label),
     )
+
+
+#: A detail about a language: the core notes the language the call was spoken in, so a
+#: language detail the owner names is about something else, and says so to the extractor.
+_LANGUAGE_DETAIL: Final = re.compile(r"\blanguages?\b", re.IGNORECASE)
+
+
+def _noted_reason(label: str) -> str:
+    """What the extractor reads for a detail the owner's request names. An "App language"
+    the farmer chose in the app was filled with the language the call was spoken in until
+    the two were told apart."""
+    said = label.casefold()
+    if _LANGUAGE_DETAIL.search(label):
+        return (
+            f"The {said} the person chose or asked for, as they said it. Not the language they "
+            "spoke on this call."
+        )
+    return f"What the person said about it: {said}."
+
+
+#: The name and reason of the suggestion to stop noting what the owner's request leaves out.
+LEFT_OUT_LABEL: Final = "Not in your request's details"
+LEFT_OUT_WHY: Final = (
+    "Your request lists the details these calls note, and these are not among them. Calls "
+    "already made keep what they noted."
+)
+
+
+#: The name and reason of the suggestion to stop noting details that restate the call's own
+#: reading: where it got to (the step reading) and whether it met its goal (`calls.goal_reached`).
+RESTATING_LABEL: Final = "Already on every call"
+RESTATING_WHY: Final = (
+    "Every call already records where it got to and whether it met its goal; these repeat "
+    "that, and can disagree with it. Calls already made keep what they noted."
+)
+
+
+def _stop_noting(gone: list[str], label: str, reason: str) -> Suggestion | None:
+    if not gone:
+        return None
+    gone = gone[:MAX_CHOICES]
+    return Suggestion(
+        id=suggestion_fingerprint("remove_fields", "", gone),
+        kind="remove_fields",
+        field_key="",
+        field_label=label,
+        values=gone,
+        reason=reason,
+        source="purpose",
+    )
+
+
+def _left_out(fields: list[ExtractionField], wanted: list[ExtractionField]) -> Suggestion | None:
+    """Stop noting each of the job's details that the owner's request does not list
+    (`wanted`: the details it names, as the job notes them or as offered)."""
+    keys = {f.key for f in wanted}
+    labels = {normalise(f.label) for f in wanted}
+    gone = [f.label for f in fields if f.key not in keys and normalise(f.label) not in labels]
+    return _stop_noting(gone, LEFT_OUT_LABEL, LEFT_OUT_WHY)
+
+
+def _restating(fields: list[ExtractionField]) -> Suggestion | None:
+    """Stop noting the job's judgements of the call itself ("Campaign Goal Met", "Setup
+    Progress", "Interaction Outcome"): new lists never get one (`lead_fields_draft.
+    fields_from_model`), and a list made before keeps asking the extractor to restate the
+    goal verdict and the step reading beside them."""
+    gone = [f.label for f in fields if call_level_detail(f.key, f.label)]
+    return _stop_noting(gone, RESTATING_LABEL, RESTATING_WHY)
 
 
 def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
@@ -488,12 +558,20 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
     * each detail the owner's request or task lists to note ("DETAILS TO NOTE: why not using
       yet; which phone (Android / iPhone); how far they got", `owner_plan_text.
       noted_details`), typed as a choice where they list options (28 Nov 2026: all three
-      were ignored).
+      were ignored); one that means a core detail ("Call back", "Preferred language") is
+      not, because every call notes the core already (`lead_fields.core_meaning`);
+    * when the request lists its details, one suggestion to stop noting the job's details it
+      leaves out (`_left_out`). Without it, accepting every detail the request named still
+      left the ten the job started with being asked and noted beside them (29 Nov 2026);
+      with no such list, one to stop noting the job's judgements of the call itself
+      (`_restating`), which repeat its goal verdict and step reading.
 
     Offered, never added: the job's list changes only when the owner accepts (D-715). A
-    detail the job already notes under its key or label is not offered again."""
+    detail the job already notes under its key or label is not offered again. At most
+    `MAX_FIELD_SUGGESTIONS`, the first place kept for the one to stop noting."""
     out: list[Suggestion] = []
     taken = list(inputs.fields)
+    named: list[ExtractionField] = []
 
     def fits(field: ExtractionField) -> bool:
         if any(f.key == field.key or normalise(f.label) == normalise(field.label) for f in taken):
@@ -510,12 +588,25 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
             out.append(_offered(wanted, ADOPTION_REASON_WHY))
         # Noted already, or offered just now: the owner's "why not using yet" is this detail.
         taken.append(wanted)
-    for detail in noted_details(inputs.purpose):
+        named.append(wanted)
+    details = noted_details(inputs.purpose)
+    for detail in details:
+        same = next((f for f in taken if normalise(f.label) == normalise(detail.label)), None)
+        if same is not None:
+            named.append(same)
+            continue
         field = _noted_field(detail, inputs.purpose, taken)
         if field is not None and fits(field):
             out.append(_offered(field, NOTED_DETAIL_WHY))
             taken.append(field)
-    return out
+            named.append(field)
+    fields = list(inputs.fields)
+    left_out = _left_out(fields, named) if details else _restating(fields)
+    if left_out is None:
+        return out[:MAX_FIELD_SUGGESTIONS]
+    # First, so "Accept all" takes the old details away before it adds the new ones: the
+    # list is measured against the engine's box at every save (`notes.save_notes`).
+    return [left_out, *out[: MAX_FIELD_SUGGESTIONS - 1]]
 
 
 def _new_field(
@@ -532,7 +623,7 @@ def _new_field(
     # second time) is that detail again, not a new one; a numbered "name_2" would be a
     # second column for the same answer.
     labels = {normalise(f.label) for f in inputs.fields} | {normalise(f.label) for f in CORE_FIELDS}
-    if key is None or key in taken or normalise(label) in labels:
+    if key is None or key in taken or normalise(label) in labels or core_meaning(label):
         return None
     # A judgement of the call restates the step reading and the outcome, and disagreed with
     # them on the Rytu Khata call of 28 Nov 2026 (`lead_fields_draft.fields_from_model`).
@@ -623,6 +714,76 @@ def _calls_of(kind: JobKind) -> str:
     return "c.campaign_id = :jid" if kind == "campaign" else "c.inbound_line_id = :jid"
 
 
+def _purpose_text(aims: list[str], script: Any) -> str:
+    """What the job is for, one aim per line: its `_aims`, then its script's goal and why it
+    calls."""
+    if isinstance(script, dict):
+        aims = [
+            *aims,
+            *(str(script[key]) for key in ("goal", "outbound_purpose") if script.get(key)),
+        ]
+    return "\n".join(" ".join(aim.split()) for aim in aims)
+
+
+async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UUID) -> bool:
+    """Put the details the job's request names on offer now, in the caller's transaction:
+    `shape_suggestions` before whatever is already waiting (with no details listed, only the
+    ones to stop noting). True when the offer changed.
+
+    The owner's own request is read by code and nothing reaches a model, so neither the AI
+    allowance nor Pip's consent stands in front of it: on the Rytu Khata campaign of 29 Nov
+    2026 a kept request listed five details, and the calls went on noting the ten the
+    campaign started with. The model's pass (`suggest_lead_details`) offers the same ones
+    again with its own when it runs."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT j.script, "
+                f"{_aims(kind)}, j.extraction_fields, j.field_suggestions, "
+                f"j.field_suggestions_dismissed FROM {_table(kind)} j "
+                "WHERE j.id = :jid AND j.archived_at IS NULL FOR UPDATE"
+            ),
+            {"jid": job_id},
+        )
+    ).first()
+    if row is None:
+        return False
+    aims = [str(aim) for aim in row[1:5] if aim]
+    fields = business_only(row[5] or [])
+    waiting = stored(row[6])
+    turned_down = {str(d) for d in row[7] or []}
+    inputs = Inputs(context="", fields=fields, purpose=redact(_purpose_text(aims, row[0])).text)
+    offered = [s for s in shape_suggestions(kind, inputs) if s.id not in turned_down]
+    if not noted_details(inputs.purpose):
+        # With no list of its own in the request, only the details to stop noting are code's
+        # to offer at once; a new detail waits for the pass, which reads the whole job.
+        offered = [s for s in offered if s.kind == "remove_fields"]
+    if not offered:
+        return False
+    labels = {normalise(s.field_label) for s in offered if s.kind == "new_field"}
+    ids = {s.id for s in offered}
+    kept = [
+        s
+        for s in waiting
+        if s.id not in ids
+        # The one to stop noting is worked out afresh against the request just kept.
+        and s.kind != "remove_fields"
+        and not (s.kind == "new_field" and normalise(s.field_label) in labels)
+        and applicable(s, fields)
+    ]
+    suggestions = [*offered, *kept][:MAX_FIELD_SUGGESTIONS]
+    if [s.id for s in suggestions] == [s.id for s in waiting]:
+        return False
+    await session.execute(
+        text(
+            f"UPDATE {_table(kind)} SET field_suggestions = CAST(:s AS jsonb), "
+            "updated_at = now() WHERE id = :jid"
+        ),
+        {"jid": job_id, "s": json.dumps([s.model_dump(mode="json") for s in suggestions])},
+    )
+    return True
+
+
 async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: list[str]) -> Inputs:
     description, _vertical = await business_context(tenant_id)
     async with tenant_session(tenant_id) as session:
@@ -683,9 +844,7 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
     captured: dict[str, dict[str, int]] = {}
     for key, value, count in captured_rows:
         captured.setdefault(str(key), {})[str(value)] = int(count)
-    if isinstance(script, dict):
-        aims += [str(script[key]) for key in ("goal", "outbound_purpose") if script.get(key)]
-    purpose = "\n".join(" ".join(aim.split()) for aim in aims)
+    purpose = _purpose_text(aims, script)
     noun = "campaign" if kind == "campaign" else "line"
     parts = [f"What this {noun} is for:\n{purpose or 'Not written yet.'}", description]
     body = script_text(script)
@@ -976,6 +1135,7 @@ __all__ = [
     "SYSTEM_PROMPT",
     "Inputs",
     "gather",
+    "offer_request_details",
     "rebuild_collect",
     "script_text",
     "shape_suggestions",
