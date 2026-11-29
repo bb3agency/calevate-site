@@ -139,6 +139,57 @@ async def test_a_key_bound_to_one_agent_cannot_dial_through_another() -> None:
     assert [a["id"] for a in listed.json()["data"]] == [str(agent_id)]
 
 
+async def test_a_bound_key_sees_only_its_agents_numbers_and_calls_only_their_leads() -> None:
+    """FAILS IF: `GET /api/v1/numbers` lists another agent's number to a bound key, or
+    `POST /api/v1/calls` with a `lead_id` dials another agent's lead through the key's own
+    agent (the gaps the 0.7.3 sweep found)."""
+    from apps.api.db.base import uuid7
+    from tests.lead_dial_routes_test import _lead
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="retail"
+    )
+    numbers = {}
+    async with tenant_session(tenant_id) as session:
+        for owner in (agent_id, other):
+            numbers[owner] = uuid7()
+            await session.execute(
+                text(
+                    "INSERT INTO phone_numbers (id, tenant_id, agent_id, e164, series, "
+                    "created_at, updated_at) VALUES (:id, :t, :a, :e, '160', now(), now())"
+                ),
+                {
+                    "id": numbers[owner],
+                    "t": tenant_id,
+                    "a": owner,
+                    "e": f"+91160{uuid.uuid4().int % 10_000_000:07d}",
+                },
+            )
+    their_lead, _phone = await _lead(tenant_id, other)
+    bound = bearer(await make_key(headers, slug, agent_ids=[str(agent_id)]))
+    everyone = bearer(await make_key(headers, slug))
+    async with _client() as http:
+        seen = await http.get("/api/v1/numbers", headers=bound)
+        all_seen = await http.get("/api/v1/numbers", headers=everyone)
+        dialled = await http.post(
+            "/api/v1/calls",
+            json={"lead_id": str(their_lead), "agent_id": str(agent_id), "reason": "Hello"},
+            headers={**bound, "Idempotency-Key": f"k-{uuid.uuid4()}"},
+        )
+    assert seen.status_code == 200, seen.text
+    assert {n["agent_id"] for n in seen.json()["data"]} == {str(agent_id)}
+    assert str(numbers[agent_id]) in {n["id"] for n in seen.json()["data"]}
+    assert {str(n) for n in numbers.values()} <= {n["id"] for n in all_seen.json()["data"]}
+    assert dialled.status_code == 404, dialled.text
+    async with tenant_session(tenant_id) as session:
+        assert (
+            await session.execute(
+                text("SELECT count(*) FROM calls WHERE lead_id = :l"), {"l": their_lead}
+            )
+        ).scalar_one() == 0
+
+
 async def test_a_revoked_or_expired_key_is_refused_on_its_next_request() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
     revoked = await make_key(headers, slug)

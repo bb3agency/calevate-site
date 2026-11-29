@@ -228,6 +228,15 @@ async def get_agent(
     return (await _agents(session, [row]))[0]
 
 
+#: A number belongs to a key's agents when one of them calls from it or answers it through
+#: an inbound line. A number on neither is no bound agent's, so a bound key does not see it.
+_NUMBER_AGENTS: Final = (
+    "CAST(:agents AS uuid[]) IS NULL OR agent_id = ANY(CAST(:agents AS uuid[])) "
+    "OR inbound_line_id IN (SELECT id FROM inbound_lines "
+    "WHERE agent_id = ANY(CAST(:agents AS uuid[])))"
+)
+
+
 @router.get(
     "/numbers",
     response_model=s.PublicNumberList,
@@ -245,9 +254,10 @@ async def list_numbers(
         await session.execute(
             text(
                 "SELECT id, e164, direction, agent_id, inbound_line_id, released_at, created_at "
-                f"FROM phone_numbers WHERE ({_AFTER}) ORDER BY id DESC LIMIT :n"
+                f"FROM phone_numbers WHERE ({_AFTER}) AND ({_NUMBER_AGENTS}) "
+                "ORDER BY id DESC LIMIT :n"
             ),
-            {"after": after, "n": limit + 1},
+            {"after": after, "agents": bound_agents(call), "n": limit + 1},
         )
     ).all()
     page, more = paged(rows, limit)
@@ -477,6 +487,10 @@ async def place_call(
     if payload.follow_up_of is not None and call.key.agent_ids is not None:
         earlier = await _read_call(call.key.tenant_id, call, payload.follow_up_of)
         require_agent(call, earlier[3])
+    if payload.lead_id is not None and call.key.agent_ids is not None:
+        # The visibility `GET /leads/{id}` gives this key: another agent's lead is not
+        # found, so a bound key can neither call nor probe that person.
+        await _bound_lead(session, call, payload.lead_id)
     spent = (
         await spend_daily_call(request, session, call.key.tenant_id) if payload.at is None else None
     )
@@ -571,6 +585,22 @@ async def list_leads(
     return s.PublicLeadList(data=data, **_meta(call, data, more))
 
 
+async def _bound_lead(session: AsyncSession, call: KeyCall, lead_id: UUID) -> Any:
+    """The lead as this key may see it: another agent's lead is not found for a bound key."""
+    row = (
+        await session.execute(
+            text(
+                f"SELECT {_LEAD_COLUMNS}, data, schema_version FROM leads "
+                f"WHERE id = :id AND deleted_at IS NULL AND ({_AGENTS})"
+            ),
+            {"id": lead_id, "agents": bound_agents(call)},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Lead")
+    return row
+
+
 @router.get(
     "/leads/{lead_id}",
     response_model=s.PublicLeadDetailOut,
@@ -583,17 +613,7 @@ async def get_lead(
     session: KeyDb,
     _: Principal = Depends(requires_key("leads:read")),
 ) -> s.PublicLeadDetailOut:
-    row = (
-        await session.execute(
-            text(
-                f"SELECT {_LEAD_COLUMNS}, data, schema_version FROM leads "
-                f"WHERE id = :id AND deleted_at IS NULL AND ({_AGENTS})"
-            ),
-            {"id": lead_id, "agents": bound_agents(call)},
-        )
-    ).first()
-    if row is None:
-        raise ProblemError.not_found("Lead")
+    row = await _bound_lead(session, call, lead_id)
     captured = await captured_fields(
         session, agent_id=row[5], schema_version=row[11], data=dict(row[10] or {})
     )
