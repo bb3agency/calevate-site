@@ -206,8 +206,8 @@ def _name_line(business_name: str) -> str:
         return ""
     return (
         f'\nThe business is called "{name}". Wherever a line or a summary names the business, '
-        "or its app or product of that name, write the name in English exactly as given here, "
-        "never a spelling of how it sounds, and never with accents or marks such as ā or ṭ."
+        "or a product or service of that name, write the name in English exactly as given "
+        "here, never a spelling of how it sounds, and never with accents or marks such as ā or ṭ."
     )
 
 

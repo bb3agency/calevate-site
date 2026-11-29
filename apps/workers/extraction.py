@@ -107,7 +107,9 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 import httpx
 from calevate_shared.business_outcomes import BusinessOutcome, match_outcome
 from calevate_shared.call_words import LivePattern as _LivePattern
+from calevate_shared.call_words import extend as _extend
 from calevate_shared.call_words import say as _say
+from calevate_shared.call_words import words as _words
 from calevate_shared.engine import (
     AZURE_LOCATION,
     AZURE_OPENAI_DEFAULT_MODEL,
@@ -142,6 +144,7 @@ from calevate_shared.extraction import (
     settled_next_step,
     validate_extraction,
 )
+from calevate_shared.lead_fields import core_meaning
 
 from apps.api.core import provider_health
 from apps.api.core.alerting import record_extraction_failure
@@ -1214,9 +1217,12 @@ class OfflineExtractor:
     # `naa peru` / `my name is` only. The bare `peru` alternative this used to carry
     # matched the AGENT asking "Mee peru cheppandi?" and filed "Cheppandi" as the
     # caller's name — a fabricated CRM row from a question nobody answered.
-    _NAME_RE = re.compile(
-        r"(?:naa peru|naa pearu|my name is)\s+([A-Za-z][A-Za-z\s]{1,30}?)"
-        r"(?:\s+(?:andi|garu|ji)\b|[,.]|$)",
+    _NAME_RE = _LivePattern(
+        lambda: (
+            r"(?:" + _extend("my name is", "offline_extractor.name_intro") + r")"
+            r"\s+([A-Za-z][A-Za-z\s]{1,30}?)"
+            r"(?:\s+(?:" + _say("offline_extractor.name_honorifics") + r")\b|[,.]|$)"
+        ),
         re.IGNORECASE,
     )
     _NEGATIVE = ("complaint", "angry", "worst", "refund", "cheating", "bad")
@@ -1225,32 +1231,14 @@ class OfflineExtractor:
     # "call back" are the same request (first-call review F-4: the Telugu one was missed
     # and the call read "resolved"). A STOPGAP list, not comprehension; the model reads
     # meaning.
-    _CALLBACK = (
-        "call me back",
-        "call back",
-        "callback",
-        "call cheyyandi",
-        "call cheyandi",
-        "malli call",
-        "tarvata call",
-        "taruvata call",
-        "baad mein call",
-        "baad me call",
-        "wapas call",
-        "vapas call",
-        "\u0c15\u0c3e\u0c32\u0c4d \u0c2c\u0c4d\u0c2f\u0c3e\u0c15\u0c4d",
-        "\u0c15\u0c3e\u0c32\u0c4d \u0c1a\u0c47\u0c2f\u0c02\u0c21\u0c3f",
-        "\u0c15\u0c3e\u0c32\u0c4d \u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c02\u0c21\u0c3f",
-        "\u0c15\u0c3e\u0c32\u0c4d \u0c1a\u0c47\u0c2a\u0c3f\u0c02\u0c1a\u0c02\u0c21\u0c3f",
-        "\u0c2e\u0c33\u0c4d\u0c33\u0c40 \u0c15\u0c3e\u0c32\u0c4d",
-        "\u0c2e\u0c33\u0c4d\u0c32\u0c40 \u0c15\u0c3e\u0c32\u0c4d",
-        "\u0c24\u0c30\u0c4d\u0c35\u0c3e\u0c24 \u0c15\u0c3e\u0c32\u0c4d",
-        "\u0915\u0949\u0932 \u092c\u0948\u0915",
-        "\u0935\u093e\u092a\u0938 \u0915\u0949\u0932",
-        "\u092c\u093e\u0926 \u092e\u0947\u0902 \u0915\u0949\u0932",
-        "\u092b\u093f\u0930 \u0938\u0947 \u0915\u0949\u0932",
-        "\u0915\u0949\u0932 \u0915\u0940\u091c\u093f\u090f",
-    )
+    # English in code; the Indian-language forms are founder-owned words in
+    # `call_words.json` (`offline_extractor.callback`), read per call.
+    _CALLBACK_EN: Final = ("call me back", "call back", "callback")
+
+    @classmethod
+    def _callback_words(cls) -> tuple[str, ...]:
+        return (*cls._CALLBACK_EN, *_words("offline_extractor.callback"))
+
     # Negation triggers, Telugu · Hindi · English, word-bounded. A candidate value named
     # inside a clause that carries one of these is a caller REFUSING or RETRACTING the
     # thing, which is the opposite of the fact we would otherwise record.
@@ -1482,13 +1470,15 @@ class OfflineExtractor:
                 if self._settled(self._mentions(caller_turns, probe, _always("affirmed"))):
                     data[field.key] = True
                 continue
-            if field.key in ("name", "caller_name", "patient_name"):
+            if field.key == "name" or core_meaning(field.label) == "name":
+                # A business field that only means the caller's name ("Caller name") reads
+                # the same way as the core one; any other "<thing> name" is not theirs.
                 # Each spoken name is its own candidate value, so a caller who corrects
                 # themselves ("naa peru Ravi, kaadu kaadu — naa peru Raviteja") is filed
                 # under the correction rather than against it.
                 name = self._settled(
                     self._mentions(
-                        caller_turns, self._NAME_RE, lambda m: m.group(1).strip().title()
+                        caller_turns, self._NAME_RE.compiled, lambda m: m.group(1).strip().title()
                     )
                 )
                 if name:
@@ -1506,7 +1496,7 @@ class OfflineExtractor:
                 if value:
                     data[field.key] = value
 
-        callback = any(w in lowered for w in self._CALLBACK)
+        callback = any(w in lowered for w in self._callback_words())
         return {
             **data,
             # NO SUMMARY, NO HEADLINE. This runner cannot write prose about a call, and the

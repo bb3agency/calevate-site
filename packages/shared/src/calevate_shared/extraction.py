@@ -20,6 +20,7 @@ from typing import Any, Final, Literal, cast
 
 from pydantic import BaseModel, Field, field_validator
 
+from calevate_shared import call_words
 from calevate_shared.business_outcomes import BusinessOutcome
 from calevate_shared.calling_window import today_in_india
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
@@ -744,8 +745,18 @@ DEFAULT_EXTRACTION_LANGUAGE: Final = "te-IN"
 
 #: What a call in each language is commonly mixed with. Telugu keeps the wording the
 #: golden set was scored on; the others say only what is true of an Indian call in that
-#: language. A language not listed here gets "English".
-_CODE_MIX: Final[dict[str, str]] = {"telugu": "English or Hindi", "hindi": "English"}
+#: language. A language not listed here gets English. Tags, so the spoken examples below
+#: can follow the languages this names.
+_CODE_MIX: Final[dict[str, tuple[str, ...]]] = {
+    "telugu": ("en-IN", "hi-IN"),
+    "hindi": ("en-IN",),
+}
+_ENGLISH_TAG: Final = "en-IN"
+
+
+def _mixed_with(primary: Language) -> list[Language]:
+    """The languages a call in `primary` is commonly mixed with (`_CODE_MIX`)."""
+    return _known_languages(_CODE_MIX.get(primary.id, (_ENGLISH_TAG,)))
 
 
 def _language_context(languages: Sequence[str]) -> str:
@@ -763,7 +774,7 @@ def _language_context(languages: Sequence[str]) -> str:
             "an Indian language."
         )
     else:
-        mix = _CODE_MIX.get(primary.id, "English")
+        mix = " or ".join(map(_plain_name, _mixed_with(primary))) or "English"
         sentence = (
             f"The call is in {_plain_name(primary)}, often code-mixed with {mix}, and it may "
             f"arrive in\nnative {primary.script.english_name} script."
@@ -786,6 +797,31 @@ def _known_languages(codes: Sequence[str]) -> list[Language]:
 def _plain_name(language: Language) -> str:
     """The language without its locale ("English (India)" is "English")."""
     return language.english_name.split(" (")[0]
+
+
+#: The English examples of each kind of spoken value, which stay in code; the Indian-language
+#: ones are founder-owned words in `call_words.json` (`extraction.spoken_examples`).
+_ENGLISH_EXAMPLES: Final[dict[str, str]] = {
+    "relative_time": "tomorrow morning",
+    "spoken_digits": "nine eight seven",
+}
+
+
+def _spoken_examples(languages: Sequence[str], kind: str) -> str:
+    """How a caller says a value of `kind`, quoted, in the languages this call may be in:
+    the agent's own, then what its primary is commonly mixed with (`_language_context`).
+
+    Read per call rather than written into the prompt, so a Tamil agent's prompt is not
+    taught on Telugu and Hindi words alone. Digits always end with English, which every
+    call may mix in; a relative time falls back to English when no language has one."""
+    rows = _known_languages(languages) or _known_languages([DEFAULT_EXTRACTION_LANGUAGE])
+    table = call_words.table("extraction.spoken_examples")
+    codes = dict.fromkeys(row.bcp47.split("-")[0] for row in [*rows, *_mixed_with(rows[0])])
+    said = [str(table[code][kind]) for code in codes if code in table and table[code].get(kind)]
+    if kind == "spoken_digits" or not said:
+        said.append(_ENGLISH_EXAMPLES[kind])
+    tail = " ..." if kind == "spoken_digits" else ""
+    return ", ".join(f'"{word}{tail}"' for word in said)
 
 
 #: The core lead field that names the caller's language (`lead_fields.CORE_LEAD_FIELDS`).
@@ -917,7 +953,7 @@ Return ONLY a JSON object with these keys:
 {chr(10).join(lines)}
 
 Also include:
-{evidence}- "summary": two sentences, in English, of what the caller wanted and what happened.
+{evidence}- "summary": {_summary_ask(direction)}
   Written in your own words: never copy a transcript line into it.
   Say only what was said and done. Never say how the caller felt (satisfied, happy,
   pleased, frustrated, interested) or that the call ended well, unless the caller said
@@ -925,8 +961,7 @@ Also include:
   no more about how it ended. The summary agrees with your answer above: a detail you
   left null is not stated in it. When the caller stopped before the end ("I'll do the
   rest later"), say they stopped and what was left undone.
-- "headline": at most 90 characters, in English: what the caller wanted and how it ended,
-  shaped like "Asked <what they asked>; wants <what they want next>".
+- "headline": {_headline_ask(direction)}
 - "next_step_why": why something is left to do after this call, decided before next_step.
   One of:
     caller_asked  the caller asked the business for something, or said what they will do;
@@ -945,8 +980,8 @@ Also include:
 - "next_step_by": who must act on next_step. One of:
     business  the business or its team must do something: call the caller back, send
               what was promised, answer a question the agent could not, confirm what was agreed;
-    caller    only the caller has something to do (try the app, send a photo, reach out
-              if they get stuck); the business just waits;
+    caller    only the caller has something to do (decide, send something, reach out
+              if they need more); the business just waits;
     nobody    nothing is left to do, and next_step is "".
 - summary, headline and next_step are English words in English grammar whatever language
   the call was in. The call's language written in Latin letters is not English: translate
@@ -1052,9 +1087,9 @@ WHOSE IS IT.
 
 VALUES, EXACTLY.
 - Quote the caller. Keep a name in the script it was spoken in, and keep a relative
-  time in the caller's own words ("kal subah", "repu udayam"). Do not resolve it into
-  a date or a timestamp.
-- A number read aloud as words — "tommidi tommidi ...", "nine eight seven ..." — is
+  time in the caller's own words ({_spoken_examples(languages, "relative_time")}). Do not
+  resolve it into a date or a timestamp.
+- A number read aloud as words — {_spoken_examples(languages, "spoken_digits")} — is
   written as digits in the order spoken, nothing added and nothing dropped. If even one
   digit is unclear, use null: a phone number one digit wrong is the worst output this
   system can produce.
@@ -1068,9 +1103,9 @@ VALUES, EXACTLY.
   early reads as if the rest did not happen.
 - A status, progress or outcome value names the furthest step the caller CONFIRMED on the
   call, never a later or complete state the call did not reach: a call that ended before
-  the last step is not "complete", "fully working" or "done". When unsure, give the lower
-  state. The agent saying a step or the whole task is done ("you have finished the
-  setup") is the agent's claim, not evidence: judge it, and the summary, only from what
+  the last step is not "complete", "all done" or "finished". When unsure, give the lower
+  state. The agent saying a step or the whole task is done ("that is everything
+  done") is the agent's claim, not evidence: judge it, and the summary, only from what
   the caller said and did.
 - Numbers are bare numbers, true/false fields are true, false or null, dates are YYYY-MM-DD.
 - Do not include any key that is not listed above, and return only the JSON object.
@@ -1112,8 +1147,8 @@ def _business_line(business_name: str | None, agent_name: str | None = None) -> 
         said.append(f'Its agent on the call is called "{agent}".')
     return (
         " ".join(said) + "\n"
-        "Whenever summary, headline, next_step or a reason names the business, its app or\n"
-        "product of that name, or the agent, write the name exactly as given here, never a\n"
+        "Whenever summary, headline, next_step or a reason names the business, a product or\n"
+        "service of that name, or the agent, write the name exactly as given here, never a\n"
         "spelling of how it sounded on the call. Write every name in plain letters, never\n"
         "with accents or marks such as ā, ṭ or ś.\n"
     )
@@ -1132,6 +1167,31 @@ def _outbound_line(direction: str | None) -> str:
         "The business placed this call: the `caller:` lines are the person it rang, who did\n"
         "not ring to ask for anything. What the agent rang about, and the steps it walked them\n"
         "through, are the business's purpose for the call, not something the person asked for.\n"
+    )
+
+
+def _summary_ask(direction: str | None) -> str:
+    """What the summary covers. On a call the business placed the person wanted nothing to
+    begin with, so "what the caller wanted" made the model restate the business's reason for
+    ringing as the person's own wish; that call's summary says what it was about instead."""
+    if direction != "outbound":
+        return "two sentences, in English, of what the caller wanted and what happened."
+    return (
+        "two sentences, in English, of what the business rang about, what the\n"
+        "  person said to it and what happened."
+    )
+
+
+def _headline_ask(direction: str | None) -> str:
+    """The headline's shape, by who rang whom (`_summary_ask`)."""
+    if direction != "outbound":
+        return (
+            "at most 90 characters, in English: what the caller wanted and how it ended,\n"
+            '  shaped like "Asked <what they asked>; wants <what they want next>".'
+        )
+    return (
+        "at most 90 characters, in English: what the call was about and how the person\n"
+        '  answered, shaped like "<what the call was about>: <what they said or want next>".'
     )
 
 
@@ -1200,8 +1260,9 @@ def _business_outcome_section(
     return (
         '- "business_outcome": the key of the ONE line below that best says what the call came\n'
         "  to for the business, judged from what the CALLER said; null when none fits. Choose\n"
-        "  it whatever outcome_tag says: a caller who agreed to a visit is still one even when\n"
-        "  the business has to confirm it. Choose one only when the caller's own words show\n"
+        "  it whatever outcome_tag says: a caller who agreed to what was offered is still one\n"
+        "  even when the business has to confirm it. Choose one only when the caller's own "
+        "words show\n"
         "  it. A caller who gave no clear answer (who only repeated a word, went quiet, or\n"
         "  went round in circles with the agent) is null, never the nearest line. A line\n"
         "  saying the caller declined, is not interested, is the wrong person or has the\n"
@@ -1693,8 +1754,8 @@ Kinds:
   rests on. A field read from how the whole call went (a status, progress, an outcome, a
   result, a disposition or a sentiment) gets no field_captured moment: no one line says
   it. The agent asking for a detail is not a moment.
-- A label says WHAT happened, never the detail itself: "Gave a delivery address", not the
-  address. Never put a name, phone number, address, date or amount in a label.
+- A label says WHAT happened, never the detail itself: "Gave a preferred time", not the
+  time. Never put a name, phone number, address, date or amount in a label.
 - Do not mark greetings, small talk, the AI notice or the recording notice.
 {signal_rule}- A kind must match its label: a label about calling back is callback_agreed.
 - One moment per thing that happened. A call where nothing stands out has "moments": [].

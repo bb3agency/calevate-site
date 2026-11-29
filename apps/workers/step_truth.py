@@ -77,10 +77,12 @@ _PENDING: Final = re.compile(
 )
 #: A value that says the whole job is done. `complet\w*`, not `complete\w*`: "confirmed
 #: completion of all steps" kept a summary false on a call that stopped at step 9 of 11
-#: (28 Nov 2026).
+#: (28 Nov 2026). "Working" counts only beside "now": bare, it is as often the person's own
+#: day ("they are working until six") as a finished job, and a clause about that is true.
 _DONE: Final = re.compile(
     r"\b(?:success\w*|complet\w*|fully|finish\w*|done|all\s+set|set\s*up|operational|"
-    r"working|(?:all|each|every)\s+(?:of\s+)?(?:the\s+)?steps?|everything)\b",
+    r"now\s+working|working\s+now|(?:all|each|every)\s+(?:of\s+)?(?:the\s+)?steps?|"
+    r"everything)\b",
     re.I,
 )
 #: What keeps a completion word from claiming completion in the summary's prose: a denial,
