@@ -23,12 +23,16 @@ someone remembers to mount it:
 
 from __future__ import annotations
 
+import json
 import uuid
+from datetime import UTC, datetime, timedelta
 
+import pytest
 from apps.api.agents import publishing
 from apps.api.agents.publishing_routes import router as publishing_router
 from apps.api.agents.routes import router as agents_router
-from apps.api.core.errors import install_error_handlers
+from apps.api.agents.service import publish_agent
+from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
     assert_policy_registry_complete,
@@ -307,3 +311,46 @@ async def test_setting_a_cap_over_http_reaches_the_engine_and_quotes_the_cost() 
     assert engine._agents[ref].max_call_duration_s == 120
     # The fast lane did not drag the staged script live.
     assert engine._agents[ref].system_prompt.startswith("Applied script")
+
+
+async def test_a_refusal_is_no_longer_held_back_once_a_later_publish_went_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A live update refused, then a later publish that went through but could not be read
+    back (`unreachable`): the agent took the later update, so the screen must not keep
+    saying it is on its previous settings for the old refusal."""
+    tenant_id, agent_id, _ref, engine = await _live_agent_with_a_staged_draft()
+    failure = {
+        "tenant_id": str(tenant_id),
+        "agent_id": str(agent_id),
+        "code": "agreements_not_accepted",
+        "at": (datetime.now(UTC) - timedelta(minutes=5)).isoformat(),
+    }
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO live_apply_runs (id, scope, reasons, status, finished_at, "
+                "failed, failures) VALUES (:id, 'platform', '[\"platform_prompt:x\"]', "
+                "'done', now(), 1, CAST(:f AS jsonb))"
+            ),
+            {"id": uuid.uuid4(), "f": json.dumps([failure])},
+        )
+
+    async def no_answer(ref: str) -> object:
+        raise ProblemError(kind="dependency", code="engine_unreachable", title="t", detail="d")
+
+    monkeypatch.setattr(engine, "get_agent", no_answer)
+    async with tenant_session(tenant_id) as session:
+        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    token, slug = await _member(tenant_id), await _slug(tenant_id)
+
+    async with _client(_app()) as client:
+        response = await client.get(
+            f"/v1/agents/{agent_id}/pending",
+            headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+        )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["engine_verification"]["state"] == "unreachable"
+    assert body["held_back"] is None
