@@ -8747,7 +8747,9 @@ export interface paths {
          *     * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
          *       every line of the written draft in script order, sent at `ready`.
          *     * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-         *       "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+         *       "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+         *       "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+         *       proposal's own `left_out`, shown before Keep.
          *
          *     The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
          *     current state; with no draft it answers 404, which stops the browser reconnecting.
@@ -25413,7 +25415,7 @@ export interface components {
             events: ("lead.created" | "lead.updated" | "call.completed" | "call.updated")[];
             /** Fields */
             fields?: {
-                [key: string]: "name" | "source" | "status" | "outcome" | "summary" | "duration_s" | "sentiment" | "business_outcome_label";
+                [key: string]: string;
             };
             /** Secret Key */
             secret_key: string;

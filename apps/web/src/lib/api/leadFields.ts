@@ -72,6 +72,22 @@ function refreshJobs(client: ReturnType<typeof useQueryClient>, org: string): Pr
   );
 }
 
+/**
+ * Every detail this business's agents capture, once each by key, in the order a reader meets
+ * them: the core, the starting set, then each campaign's and line's own. What a lead source
+ * maps a form answer to and what a destination sends come from here, never a fixed list.
+ */
+export function capturedDetails(fields: LeadFields | undefined): LeadField[] {
+  const seen = new Map<string, LeadField>();
+  const lists = [fields?.core_fields, fields?.starting_fields, ...(fields?.jobs ?? []).map((j) => j.fields)];
+  for (const list of lists) {
+    for (const field of list ?? []) {
+      if (!seen.has(field.key)) seen.set(field.key, field);
+    }
+  }
+  return [...seen.values()];
+}
+
 // ------------------------------------------------------------------------------- client
 
 export function useLeadFields(session: Session): UseQueryResult<LeadFields> {

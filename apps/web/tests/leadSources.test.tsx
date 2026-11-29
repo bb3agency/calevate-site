@@ -146,6 +146,21 @@ function sourceList(...items: LeadSource[]) {
   return { items, secret_header: "X-Ingest-Secret" };
 }
 
+/** The business's own lead details, which the field-name drawer suggests. */
+const LEAD_FIELDS = {
+  business_type: "restaurant",
+  business_type_label: "Restaurant, cafe or caterer",
+  core_fields: [{ key: "name", label: "Name", type: "text", required: false }],
+  core_default_labels: { name: "Name" },
+  need_key: "need",
+  standard_fields: [],
+  has_standard_set: true,
+  starting_fields: [{ key: "party_size", label: "People", type: "number", required: false }],
+  draft: null,
+  can_draft: false,
+  jobs: [],
+};
+
 async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
   const rendered = await renderClientPage(<LeadSourcesPage />, {
     "/v1/me": me,
@@ -155,6 +170,7 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
       leadSource({ id: FORM_SOURCE_ID, source: "website_form" }),
     ),
     [AGENTS_PATH]: [],
+    "/v1/lead-fields": LEAD_FIELDS,
     ...LEAD_CALLING_ROUTES,
     ...routes,
   });
@@ -1103,6 +1119,11 @@ describe("the fields a lead source reads", () => {
     expect(
       (screen.getByLabelText("Detail 1: your form's name") as HTMLInputElement).value,
     ).toBe("Budget (Rs)");
+    // Our name is suggested from the business's own lead details.
+    const ours = screen.getByLabelText("Detail 1: our name") as HTMLInputElement;
+    await vi.waitFor(() =>
+      expect(ours.list?.querySelector('option[value="party_size"]')?.textContent).toBe("People"),
+    );
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "full_name" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
 
@@ -1122,6 +1143,7 @@ describe("the fields a lead source reads", () => {
       [ACTIVITY_PATH]: { items: [] },
       [SOURCES_PATH]: sourceList(leadSource({ id: FORM_SOURCE_ID, source: "website_form", mapping: { phone: "mobile" } })),
       [AGENTS_PATH]: [],
+      "/v1/lead-fields": LEAD_FIELDS,
       ...LEAD_CALLING_ROUTES,
       [MAPPING_PATH]: { id: FORM_SOURCE_ID, mapping: {} },
     });

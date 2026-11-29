@@ -700,9 +700,14 @@ async def test_the_leadsquared_destination_is_created_sealed_and_validated() -> 
         "access_key": "u$access-key",
         "secret_key": "secret-key-value",
         "events": ["lead.created", "call.completed"],
-        "fields": {"mx_Call_Outcome": "outcome"},
+        "fields": {"mx_Call_Outcome": "outcome", "mx_Crop": "fields.crop"},
     }
     async with _client() as http:
+        bad_detail = await http.post(
+            "/v1/integrations/endpoints/leadsquared",
+            json={**body, "fields": {"mx_Crop": "fields.Crop Name"}},
+            headers=headers,
+        )
         bad_host = await http.post(
             "/v1/integrations/endpoints/leadsquared",
             json={**body, "api_host": "crm.example.com"},
@@ -717,6 +722,7 @@ async def test_the_leadsquared_destination_is_created_sealed_and_validated() -> 
             "/v1/integrations/endpoints/leadsquared", json=body, headers=headers
         )
         listed = await http.get("/v1/integrations/credentials", headers=headers)
+    assert bad_detail.status_code == 422, bad_detail.text
     assert bad_host.status_code == 422, bad_host.text
     assert bad_host.json()["type"].rsplit("/", 1)[-1] == "leadsquared_host_unknown"
     assert no_field.json()["type"].rsplit("/", 1)[-1] == "leadsquared_call_needs_a_field"

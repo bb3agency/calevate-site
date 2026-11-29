@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import { capturedDetails, useLeadFields } from "@/lib/api/leadFields";
 import {
   useSetLeadSourceConsentBasis,
   useSetLeadSourceMapping,
@@ -37,6 +38,8 @@ interface Extra {
  * every lead would be refused — and it says so before the click rather than after.
  *
  * Leads already received keep what they were saved with; only new ones are read this way.
+ * Our name for a detail is suggested from the business's own lead details, so a form's answer
+ * lands under the key its agents already capture.
  */
 export function FieldsDrawer({
   source,
@@ -58,6 +61,7 @@ export function FieldsDrawer({
   const [phone, setPhone] = useState(current.phone ?? current.phone_number ?? "");
   const [name, setName] = useState(current.name ?? "");
   const [consent, setConsent] = useState(current.consent_field ?? "");
+  const details = capturedDetails(useLeadFields(session).data);
   const [extras, setExtras] = useState<Extra[]>(() =>
     Object.entries(current)
       .filter(([key]) => !(NAMED as readonly string[]).includes(key) && key !== "phone_number")
@@ -199,6 +203,13 @@ export function FieldsDrawer({
           {extras.length === 0 && (
             <p className="text-meta text-ink-muted">None yet. Add one to keep another answer from the form.</p>
           )}
+          <datalist id={`${ids}-details`}>
+            {details.map((detail) => (
+              <option key={detail.key} value={detail.key}>
+                {detail.label}
+              </option>
+            ))}
+          </datalist>
           <ul className="space-y-2">
             {extras.map((extra, index) => (
               <li key={extra.id} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
@@ -209,7 +220,8 @@ export function FieldsDrawer({
                     onChange={(e) =>
                       setExtras(extras.map((x) => (x.id === extra.id ? { ...x, ours: e.target.value } : x)))
                     }
-                    placeholder="our name, e.g. budget"
+                    placeholder="our name"
+                    list={`${ids}-details`}
                     maxLength={128}
                     autoComplete="off"
                     spellCheck={false}
