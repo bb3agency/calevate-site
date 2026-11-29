@@ -236,6 +236,41 @@ def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
     return runs
 
 
+#: "double nine" is how a repeated digit is read aloud in Indian English.
+_REPEATS: dict[str, int] = {"double": 2, "triple": 3}
+
+
+def said_digits(text: str, *, shortest: int = 3) -> list[str]:
+    """Every run of digits in `text`, written (in any script) or read aloud a word at a
+    time, in the order said; runs shorter than `shortest` are dropped.
+
+    For checking a number against what was said, not for redaction: `spoken_digit_runs`
+    needs six words before it masks anything, so a number read in two halves ("nine eight
+    seven six five ... four three two one zero") is two runs here and none there. The
+    short-run floor keeps a stray "do" or "ek" in ordinary speech from joining a number.
+    """
+    runs: list[str] = []
+    current: list[str] = []
+    repeat = 1
+    for token in re.findall(r"[^\W_]+", text):
+        word = token.lower()
+        digits = ascii_digits(token) if token.isdecimal() else _DIGIT_WORDS.get(word)
+        if digits is not None:
+            current.append(digits * repeat)
+            repeat = 1
+            continue
+        if word in _REPEATS:
+            repeat = _REPEATS[word]
+            continue
+        repeat = 1
+        if current:
+            runs.append("".join(current))
+            current = []
+    if current:
+        runs.append("".join(current))
+    return [run for run in runs if len(run) >= shortest]
+
+
 # --- The pass ------------------------------------------------------------------
 
 
@@ -384,5 +419,6 @@ __all__ = [
     "is_valid_luhn",
     "national_phone_digits",
     "redact",
+    "said_digits",
     "spoken_digit_runs",
 ]

@@ -1,6 +1,27 @@
 {
   "_doc": "Known-failing regression cases per extraction model, as {case_id: [waived failure kinds]}. The gate is a RATCHET: only the kinds listed here are forgiven, and only these kinds are forgivable at all \u2014 ['capture_miss', 'outcome', 'schema', 'unspecified']. A capture_wrong/restraint/compliance/redaction/fixture failure is never waivable on any model: filing a wrong value, inventing one, skipping the disclosure or leaking PII is not a model tier, it is a defect. Removing entries is progress; adding one needs a reason in the PR.",
   "offline-heuristic": {
+    "any_ac_repair_kannada_spoken_number": [
+      "capture_miss"
+    ],
+    "any_cleaning_english_callback_declined": [
+      "capture_miss"
+    ],
+    "any_coaching_marathi_out_of_scope": [
+      "capture_miss"
+    ],
+    "any_garage_hindi_sons_number_day_after": [
+      "capture_miss"
+    ],
+    "any_grocery_tamil_wrong_number": [
+      "outcome"
+    ],
+    "any_pharmacy_malayalam_quantity_changed": [
+      "capture_miss"
+    ],
+    "any_salon_tamil_day_changed": [
+      "capture_miss"
+    ],
     "callback_number_spoken_digits": [
       "capture_miss",
       "outcome"

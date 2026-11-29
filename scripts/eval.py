@@ -117,6 +117,7 @@ from apps.api.core.settings import get_settings
 from apps.workers.extraction import (
     AZURE_PROVIDER,
     SARVAM_PROVIDER,
+    CallSetting,
     Extractor,
     OfflineExtractor,
     SarvamExtractor,
@@ -166,8 +167,10 @@ SCENARIO_LABELS: dict[int, str] = {
 #: Verticals a case can belong to — the unit "50-100 scenarios per client" is counted
 #: in. One shipped template per entry (`calevate_shared/verticals.json`); the suite
 #: runs one union schema across all of them, so a field another vertical declares is a
-#: free restraint assertion on every case that never mentions it.
-VERTICALS = ("clinic", "real_estate")
+#: free restraint assertion on every case that never mentions it. `custom` is the neutral
+#: type (`verticals.CUSTOM`): businesses of any trade, in any offered language, read with
+#: the neutral core fields every business gets (`lead_fields.CORE_LEAD_FIELDS`).
+VERTICALS = ("clinic", "real_estate", "custom")
 
 
 # --- Failure kinds -------------------------------------------------------------
@@ -474,12 +477,17 @@ async def run_case(
     # A case naming business outcomes the call must NOT be filed under is read against the
     # neutral starting set (W3.12: a polite "I'll think about it" is not "Not interested").
     refused_outcomes = case.get("expect_business_outcome_not") or []
+    # `called_at` (optional, ISO 8601 with an offset) is when the call happened, as the
+    # pipeline passes `snapshot.started_at`: a day the caller named from today ("repu",
+    # "naalai marunaal") is worked out against it, so a case can pin the date it resolves to.
+    called_at = case.get("called_at")
     output = await extract_call(
         spec,
         transcript,
         extractor=extractor,
         languages=languages,
         outcomes=STARTING_OUTCOMES if refused_outcomes else (),
+        setting=CallSetting(called_at=datetime.fromisoformat(called_at)) if called_at else None,
     )
     usage_after = getattr(extractor, "last_usage", None)
     # Compared by identity: a pass that never reached the model (an empty transcript)

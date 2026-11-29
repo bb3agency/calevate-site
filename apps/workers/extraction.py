@@ -125,6 +125,7 @@ from calevate_shared.extraction import (
     NEXT_STEP_BY,
     NEXT_STEP_WHY,
     OUTCOME_HINTS,
+    PHONE_UNHEARD_REVIEW,
     REFUSAL_REASONS,
     ExtractionField,
     ExtractionOutput,
@@ -136,10 +137,12 @@ from calevate_shared.extraction import (
     clean_moment_candidates,
     clean_unlisted,
     clip_headline,
+    consistent_goal,
     goal_verdict,
     grounded,
     line_speakers,
     next_step_owner,
+    numbered_lines,
     refusal_reason_of,
     settled_next_step,
     validate_extraction,
@@ -153,6 +156,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.crm.outcomes import hint_of
 from apps.workers import chat
+from apps.workers.caller_evidence import unheard_numbers
 from apps.workers.chat import TokenUsage, usage_from_body
 from apps.workers.redaction import redact
 
@@ -557,12 +561,12 @@ class SarvamExtractor:
 #: publishes: strict mode rejects the request outright if the schema uses a keyword it does
 #: not support, which is why nothing here reaches for `format`, `minLength` or `pattern`.
 #:
-#: `date` is `string` and not `format: "date"` for the reason it was under Vertex, and now
-#: for a second one. The prompt tells the model to keep a relative time in the caller's own
-#: words ("repu udayam") and `coerce_value` parses ISO where it can; a schema-level date
-#: format would make the model INVENT a calendar date for "tomorrow morning" to satisfy the
-#: type, which is the one thing this whole path is built not to do. Strict mode does not
-#: support `format` anyway — the product argument and the vendor constraint agree.
+#: `date` is `string` and not `format: "date"`. A date field resolves a day the caller named
+#: from today only when the prompt carries the call's date, and is null otherwise
+#: (`calevate_shared.extraction._date_field_rule`); `coerce_value` turns anything that is not
+#: ISO into null. A schema-level date format would force a calendar date out of the model
+#: where null is the right answer. Strict mode does not support `format` anyway (Microsoft
+#: Learn, "How to use structured outputs", unsupported string keywords, read 29 Nov 2026).
 _SCHEMA_TYPES: Final[dict[str, str]] = {
     "text": "string",
     "number": "number",
@@ -728,20 +732,33 @@ def build_response_schema(
             "additionalProperties": False,
         }
     cited = [f.key for f in spec.fields if f.key not in fixed and f.key != "evidence"]
-    if moments and cited:
-        # First among the fixed keys: written right after the values it cites, and before
-        # the summary, which must not state a value the evidence did not hold.
-        fixed = {
+    # The evidence comes FIRST in the answer, before the values it cites: generation follows
+    # property order, so the model names the lines and then fills only the keys they state,
+    # rather than writing a value and finding lines for it afterwards. The same reasoning
+    # puts `goal_reason` before `goal_reached`; Anthropic's hallucination guidance makes the
+    # same point for grounding ("extract word-for-word quotes first", platform.claude.com
+    # .../reduce-hallucinations, read 29 Nov 2026). Line numbers rather than quotes: a quote
+    # per field would spend the `EXTRACTION_MAX_TOKENS` budget Sarvam's reasoning already
+    # shares, and `grounded` checks a number exactly where a quote would need fuzzy matching.
+    evidence: dict[str, Any] = (
+        {
             "evidence": {
                 "type": "object",
                 "properties": {k: {"type": "array", "items": {"type": "integer"}} for k in cited},
                 "required": cited,
                 "additionalProperties": False,
-            },
-            **fixed,
+            }
         }
+        if moments and cited
+        else {}
+    )
     properties: dict[str, Any] = {
-        field.key: _schema_property(field) for field in spec.fields if field.key not in fixed
+        **evidence,
+        **{
+            field.key: _schema_property(field)
+            for field in spec.fields
+            if field.key not in fixed and field.key not in evidence
+        },
     }
     properties.update(fixed)
     return {
@@ -2463,6 +2480,17 @@ def _prose(value: object, *, limit: int) -> str:
     return text[:limit]
 
 
+def _caller_lines(transcript: str) -> list[str]:
+    """What the caller said, one entry per `caller:` line, label removed. A transcript with
+    no speaker labels gives nothing: words nobody can be credited with are no evidence."""
+    speakers = line_speakers(transcript)
+    return [
+        line.split(":", 1)[1]
+        for n, line in enumerate(numbered_lines(transcript), 1)
+        if speakers[n] == "caller"
+    ]
+
+
 def _provider_of(runner: Extractor) -> str | None:
     """Which provider a runner calls, for `provider_health`; None for one that calls none.
 
@@ -2703,10 +2731,27 @@ async def extract_call(
                     },
                 }
             )
+    unheard = unheard_numbers(outcome.data, spec, caller_lines=_caller_lines(transcript))
+    if unheard:
+        log.info(
+            "extraction_number_not_heard",
+            extra={"model": runner.model_name, "fields": sorted(unheard)},
+        )
+        flagged = dict.fromkeys(unheard, PHONE_UNHEARD_REVIEW)
+        outcome = outcome.model_copy(update={"needs_review": outcome.needs_review | flagged})
 
     sentiment = raw.get("sentiment")
     out_of_scope = bool(raw.get("out_of_scope"))
     callback_requested = bool(raw.get("callback_requested"))
+    outcome_tag = hint_of(raw.get("outcome_tag"))
+    refusal_reason = refusal_reason_of(raw.get("refusal_reason"))
+    asked_goal = bool(goal) and getattr(runner, "reads_goal", False)
+    goal_reached, goal_reason = consistent_goal(
+        goal_verdict(raw.get("goal_reached")) if asked_goal else None,
+        _prose(raw.get("goal_reason"), limit=GOAL_REASON_MAX) if asked_goal else "",
+        refusal=refusal_reason,
+        outcome=outcome_tag,
+    )
     next_step, next_step_by = settled_next_step(
         _prose(raw.get("next_step"), limit=300),
         next_step_owner(raw.get("next_step_by")),
@@ -2722,22 +2767,17 @@ async def extract_call(
         next_step_by=next_step_by,
         sentiment=sentiment if sentiment in ("positive", "neutral", "negative") else "neutral",
         # Unknown is None, never a verdict (first-call review F-4).
-        outcome_tag=hint_of(raw.get("outcome_tag")),
-        refusal_reason=refusal_reason_of(raw.get("refusal_reason")),
+        outcome_tag=outcome_tag,
+        refusal_reason=refusal_reason,
         business_outcome=_chosen_key(raw.get("business_outcome"), outcomes),
-        goal_reached=(
-            goal_verdict(raw.get("goal_reached"))
-            if goal and getattr(runner, "reads_goal", False)
-            else None
-        ),
-        goal_reason=(
-            _prose(raw.get("goal_reason"), limit=GOAL_REASON_MAX)
-            if goal and getattr(runner, "reads_goal", False)
-            else ""
-        ),
+        goal_reached=goal_reached,
+        goal_reason=goal_reason,
         out_of_scope=out_of_scope,
         callback_requested=callback_requested,
-        requested_callback_date=callback_day(raw.get("requested_callback_date")),
+        requested_callback_date=callback_day(
+            raw.get("requested_callback_date"),
+            called_at=setting.called_at if setting is not None else None,
+        ),
         requested_callback_time=callback_clock(raw.get("requested_callback_time")),
         valid=outcome.valid,
         errors=outcome.errors,

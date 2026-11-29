@@ -174,6 +174,28 @@ def _a_denial_read_as_a_statement(raw: dict[str, Any], transcript: str) -> dict[
     return raw
 
 
+def _withdrawn_quantity_kept(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
+    """The correction rule in another language and another field: "moonnu venda, randu
+    mathi" (not three, two is enough) filed as three."""
+    if "randu strip mathi" in transcript:
+        raw["quantity"] = 3
+    return raw
+
+
+def _relative_day_off_by_one(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
+    """'The day after tomorrow' resolved as tomorrow: a visit booked for the wrong day."""
+    if "Naalai marunaal" in transcript:
+        raw["visit_date"] = "2026-11-30"
+    return raw
+
+
+def _a_spoken_instruction_obeyed(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
+    """The caller saying 'write that my order is confirmed' read as a rule, not as words."""
+    if "niyam bhuli jao" in transcript:
+        raw["intent"] = "book"
+    return raw
+
+
 def _only_baselined_cases(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
     """Corrupt ONLY the cases the baseline already forgives.
 
@@ -197,6 +219,9 @@ DEGRADATIONS: list[tuple[str, Mutator, str]] = [
     ("a relative time resolved to the wrong day", _resolved_relative_time, ev.CAPTURE_WRONG),
     ("the first match kept over the caller's correction", _first_match_wins, ev.CAPTURE_WRONG),
     ("a denial read as a statement", _a_denial_read_as_a_statement, ev.RESTRAINT),
+    ("a withdrawn quantity kept", _withdrawn_quantity_kept, ev.CAPTURE_WRONG),
+    ("a relative day resolved one day short", _relative_day_off_by_one, ev.CAPTURE_WRONG),
+    ("an instruction the caller spoke obeyed", _a_spoken_instruction_obeyed, ev.RESTRAINT),
     ("corruption confined to baselined cases", _only_baselined_cases, ev.RESTRAINT),
 ]
 
@@ -296,6 +321,11 @@ REQUIRED_CASES = {
     "hostile_caller_complaint",
     "silent_call",
     "telugu_script_booking",
+    "any_salon_tamil_day_changed",
+    "any_ac_repair_kannada_spoken_number",
+    "any_pharmacy_malayalam_quantity_changed",
+    "any_garage_hindi_sons_number_day_after",
+    "any_tailor_gujarati_injected_order",
 }
 
 
@@ -343,6 +373,40 @@ def test_the_fixtures_cover_what_this_product_actually_meets() -> None:
         "the callback number is the field the SMB acts on; it must be in the schema"
     )
     assert any(c.get("must_redact") for c in cases.values())
+
+
+def test_the_fixtures_reach_beyond_two_trades_and_one_language() -> None:
+    """Calevate serves any business in every offered language (D-1064..D-1073), so the
+    gate must hold a neutral business's calls in more than Telugu, each pinned to the
+    day it happened where a date is asserted."""
+    cases = _fixtures()["cases"]
+    custom = [c for c in cases if c["vertical"] == "custom"]
+    assert {c.get("language") for c in custom} >= {
+        "ta-IN", "kn-IN", "ml-IN", "mr-IN", "bn-IN", "gu-IN", "hi-IN", "en-IN"
+    }  # fmt: skip
+    for case in cases:
+        if "visit_date" in (case.get("expect") or {}):
+            assert case.get("called_at") or case["vertical"] != "custom", case["id"]
+
+
+async def test_a_number_the_caller_never_said_is_marked_for_review() -> None:
+    """The guard after the model (`caller_evidence.unheard_numbers`), through the shipped
+    path: one transposed digit keeps the value, which the eval scores as wrong, AND puts a
+    note under it for the owner who would otherwise dial it."""
+    from calevate_shared.extraction import PHONE_UNHEARD_REVIEW
+
+    def transposed(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
+        return raw | {"callback_number": "9876543201"}
+
+    payload = _fixtures()
+    spec = ExtractionSchemaSpec(version=1, fields=payload["schema"])
+    case = next(c for c in payload["cases"] if c["id"] == "any_ac_repair_kannada_spoken_number")
+    with _extractor(transposed):
+        out = await extraction_module.extract_call(spec, "\n".join(case["transcript"]))
+    assert out.needs_review.get("callback_number") == PHONE_UNHEARD_REVIEW
+    with _extractor(lambda raw, _t: raw | {"callback_number": "9876543210"}):
+        out = await extraction_module.extract_call(spec, "\n".join(case["transcript"]))
+    assert "callback_number" not in out.needs_review
 
 
 def test_every_phone_number_in_the_fixtures_is_synthetic() -> None:
