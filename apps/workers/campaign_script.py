@@ -404,7 +404,7 @@ def write_request(context: ScriptContext, started: float) -> WriteRequest:
         return _part_request(context, base, started)
     if context.rewrite or base is None:
         return WriteRequest("whole", context, started)
-    if context.instruction.strip() and not context.replans:
+    if context.request.strip() and not context.replans:
         return WriteRequest("edit", context, started, base=base)
     return WriteRequest("whole", context, started, base=base)
 

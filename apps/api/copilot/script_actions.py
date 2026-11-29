@@ -291,6 +291,9 @@ class _DraftArgs(BaseModel):
     tone: Tone | None = None
     #: Not in the schema: signed in by the planner beside `holder_id`.
     holder_kind: HolderKind | None = None
+    #: Not in the schema: the person's own message, signed in by the planner
+    #: (`_with_owners_words`), so the approval's re-plan carries the same words.
+    owner_words: str | None = None
 
 
 class _DraftHolder(BaseModel):
@@ -434,6 +437,8 @@ def _ask(parsed: _DraftArgs) -> dict[str, str]:
     said = laid_out(strip_invisible(parsed.instruction or ""))
     if said:
         ask["instruction"] = said
+    if parsed.owner_words:
+        ask["owner_words"] = parsed.owner_words
     return ask
 
 
@@ -464,6 +469,43 @@ def _with_owners_steps(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
     return ask
 
 
+#: The longest message of the person's carried to the writer word for word; a longer one
+#: reaches it only as Pip's wording of it.
+OWNER_WORDS_MAX: Final = 2 * INSTRUCTION_MAX
+
+
+def _with_owners_words(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, str]:
+    """`ask` with the person's own message as `owner_words`: their latest message, or the one
+    before a short go-ahead, word for word beside the model's wording of it.
+
+    Pip passes a request on in its own words, and those drop what the person named: on 29
+    Nov 2026 "Keep every part of the main task: the install steps for Android and for
+    iPhone, choosing the language, signing in, adding the farm, and recording the first
+    expense" reached the writer without the language step, and the draft had none. So the
+    writer reads both, theirs first (`script_context.ScriptContext.request`), and holds the
+    plan to every part they named (`owner_words.named_items`). Nothing is added when the
+    instruction already is their message (`_with_owners_steps`). Off a conversation (an
+    approval's re-plan) the words already signed into the arguments stay."""
+    recent = _their_request(said)
+    if recent is None:
+        return ask
+    kept = laid_out(strip_invisible(recent)).strip()
+    instruction = " ".join(ask.get("instruction", "").split())
+    if not kept or len(kept) > OWNER_WORDS_MAX or " ".join(kept.split()) == instruction:
+        return {k: v for k, v in ask.items() if k != "owner_words"}
+    return {**ask, "owner_words": kept}
+
+
+def _their_request(said: tuple[str, ...]) -> str | None:
+    """The person's message that asked for this draft: their latest, or the one before a
+    short go-ahead ("yes, do it"); None off a conversation."""
+    if not said:
+        return None
+    if len(said) >= 2 and len(said[-1]) <= _GO_AHEAD_MAX:
+        return said[-2]
+    return said[-1]
+
+
 def _laid_out_by_them(text: str | None) -> bool:
     """Whether `text` lays the call out: a numbered list of named steps (`owner_plan`), or
     parts under headings (`owner_plan_text.owner_sections`)."""
@@ -474,7 +516,7 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
     """READ ONLY. Where the draft goes, whether it may be asked for there, then the
     allowance."""
     parsed = parse_args(_DraftArgs, args)
-    ask = _with_owners_steps(_ask(parsed), actor.said)
+    ask = _with_owners_words(_with_owners_steps(_ask(parsed), actor.said), actor.said)
     if len(ask.get("instruction", "")) > INSTRUCTION_MAX:
         raise WriteRefusedError(
             f"`instruction` holds at most {INSTRUCTION_MAX} characters. Put every change the "
@@ -528,6 +570,7 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
             "holder_kind": holder.kind,
             "instruction": ask.get("instruction"),
             "tone": parsed.tone,
+            "owner_words": ask.get("owner_words"),
         },
     )
 

@@ -78,6 +78,7 @@ from apps.api.agents.owner_plan_shapes import (
     adoption_call,
     adoption_framed,
     adoption_in_place,
+    device_grouped,
     fitted_split,
     owner_reason_answers,
     owner_reasons,
@@ -102,7 +103,7 @@ from apps.api.agents.owner_plan_text import (
     stuck_rules,
     with_points,
 )
-from apps.api.agents.owner_words import owner_tasks
+from apps.api.agents.owner_words import named_items, owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
 from apps.api.agents.script_lint import (
     LintContext,
@@ -122,7 +123,13 @@ from apps.api.agents.script_plan import (
     with_base_ids,
     with_required_ways,
 )
-from apps.api.agents.script_shape import structure_problems
+from apps.api.agents.script_shape import (
+    covers,
+    goal_unreached_problems,
+    repeated_action_problems,
+    structure_problems,
+    unfinished_step_problems,
+)
 from apps.api.agents.script_structure import policies_for_job, settled
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.core.errors import ProblemError
@@ -168,6 +175,10 @@ Mode = Literal["whole", "steps", "lines", "outcomes", "opening", "edit"]
 
 #: A step that fails its checks is written again at most this often (DESIGN §3.2).
 REWRITE_ROUNDS: Final = 2
+#: Repairs of an outline that drops or bundles the owner's tasks. The structure is fixed here,
+#: in one small request, before any step's words are written: a step written to a plan that
+#: lacks a task is rewritten in vain, since only a new plan adds the step.
+OUTLINE_REPAIR_ROUNDS: Final = 2
 #: Steps written at once: parallel, without one account's model seeing a burst of twelve.
 STEP_CONCURRENCY: Final = 6
 #: One request's budget, at most: a step answer is short, so this is room, not a target.
@@ -425,8 +436,11 @@ def checked(
     check registry's repairable findings (`script_checks.writer_findings`, with the holder's
     lint context and the owner's plan), a step answer no fact or source ties to
     (`script_lint.unsupported_answer_problems`), an instruction written in a call language's
-    letters,
-    the ways out every placed call needs, and the example turns' own (`example_problems`).
+    letters, the ways out every placed call needs, the example turns' own
+    (`example_problems`), and a step that does an earlier step again or stops before what it,
+    or the call's goal, must reach (`script_shape`). Those last are read here rather than in
+    the registry, which the healer of kept scripts also runs: they are fixed while Pip writes,
+    never by rewriting a script the owner kept.
     With `before` (a change), a finding the script already had is the owner's, not the
     writer's. What no step rewrite can mend is warned by `_off_step_warnings`."""
     registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
@@ -445,6 +459,9 @@ def checked(
         ),
         *(way_out_problems(script) if context.placed else ()),
         *example_problems(script, context),
+        *repeated_action_problems(script),
+        *unfinished_step_problems(script),
+        *goal_unreached_problems(script, context.goal or script.goal),
     ]
     found = list(dict.fromkeys(found))
     if before is None:
@@ -661,10 +678,20 @@ _ALL_DONE: Final = re.compile(
 )
 
 
+#: A step that has the person do something on a screen; at the close, after the owner's last
+#: task, it is a task nobody asked for (the 29 Nov 2026 draft's "Show Dashboard", after the
+#: goal step, ended the call).
+_HAS_THEM_DO: Final = re.compile(
+    r"\b(?:tap|type|open|show|enter|add|install|choose|select|press|go\s+to|look\s+at)\b",
+    re.IGNORECASE,
+)
+
+
 def outline_task_problems(raw: dict[str, Any], tasks: Sequence[str]) -> list[str]:
-    """What an outline answer gets wrong of the owner's tasks (`owner_words.owner_tasks`):
-    a step doing two, a task with no step, one in two steps or out of order; and a close
-    that declares or asks that everything is done. Sent back as the repair's problems."""
+    """What an outline answer gets wrong of the owner's tasks (`outline_tasks`): a step doing
+    two, a task with no step, one in two steps or out of order; a step with no outcome; and a
+    close that declares or asks that everything is done, or has them do a task none of the
+    owner's. Sent back as the repair's problems."""
     steps = raw.get("steps")
     if not isinstance(steps, list) or not steps:
         return []
@@ -677,6 +704,8 @@ def outline_task_problems(raw: dict[str, Any], tasks: Sequence[str]) -> list[str
         if len(done) > 1:
             listed = " and ".join(f'{n} ("{tasks[n - 1]}")' for n in done)
             problems.append(f"steps.{index}: does tasks {listed}; give each its own step")
+        if not str(step.get("outcome") or "").strip():
+            problems.append(f"steps.{index}: has no outcome; say what is true once it is done")
         placed += done
     for number, task in enumerate(tasks, 1):
         count = placed.count(number)
@@ -693,6 +722,18 @@ def outline_task_problems(raw: dict[str, Any], tasks: Sequence[str]) -> list[str
         problems.append(
             f"steps.{len(steps) - 1}: has them confirm, or says, that everything is done; "
             "close by thanking them and saying the one next thing"
+        )
+    elif (
+        isinstance(last, dict)
+        and tasks
+        and len(steps) > 1
+        and not last.get("tasks")
+        and _HAS_THEM_DO.search(str(last.get("name") or ""))
+    ):
+        problems.append(
+            f'steps.{len(steps) - 1}: the close has them do "{last.get("name", "")}", which is '
+            "none of the owner's tasks; close by thanking them, with no task after the last of "
+            "the owner's"
         )
     return problems
 
@@ -731,7 +772,7 @@ def outline_room(context: ScriptContext) -> str:
     """`OUTLINE_ROOM_NOTE` for a request that lays a part per phone and names two phones or
     more, "" otherwise: told nothing, the outline kept every part and left the split no room
     (`owner_plan_shapes.fitted_split` still makes it, by joining two parts in code)."""
-    text = " ".join((context.main_task, context.instruction, *context.brief.facts))
+    text = " ".join((context.main_task, context.request, *context.brief.facts))
     devices = named_platforms(text)
     per_phone = [
         s.name for s in owner_sections(context.owners_words) if len(device_ways(s.body)) > 1
@@ -747,7 +788,7 @@ def outline_room(context: ScriptContext) -> str:
 def adopting(context: ScriptContext) -> bool:
     """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
     the agent places whose job is getting people to start or keep using something."""
-    return context.placed and adoption_call(f"{context.main_task} {context.instruction}")
+    return context.placed and adoption_call(f"{context.main_task} {context.request}")
 
 
 def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
@@ -771,10 +812,8 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
             plan = adoption_in_place(plan, reason_label=reason)
         return with_noted_details(plan, collect)
     if plan.source != "script" and adopting(context):
-        answers = owner_reason_answers(context.instruction) or owner_reason_answers(
-            context.main_task
-        )
-        reasons = owner_reasons(context.main_task) or owner_reasons(context.instruction)
+        answers = owner_reason_answers(context.request) or owner_reason_answers(context.main_task)
+        reasons = owner_reasons(context.main_task) or owner_reasons(context.request)
         if answers:
             reasons = tuple(r for r, _a in answers)
         plan = with_required_ways(
@@ -786,10 +825,10 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
                 owners_parts=bool(owner_sections(context.owners_words)),
             )
         )
-    text = " ".join((context.main_task, context.instruction, *context.brief.facts))
+    text = " ".join((context.main_task, context.request, *context.brief.facts))
     if plan.source != "script":
         plan = with_owner_routes(plan, context.owners_words)
-    plan = fitted_split(plan, text, owner_text=context.owners_words)
+    plan = fitted_split(device_grouped(plan), text, owner_text=context.owners_words)
     return with_noted_details(plan, collect)
 
 
@@ -813,8 +852,8 @@ def outline_request(
             "The owner's tasks for the person, in their order (each its own step):\n"
             + "\n".join(f"{n}. {task}" for n, task in enumerate(tasks, 1))
         )
-    if context.instruction.strip():
-        lines.append(f"The owner asks: {' '.join(context.instruction.split())}")
+    if context.request.strip():
+        lines.append(f"The owner asks: {' '.join(context.request.split())}")
     if base is not None and base.stages:
         lines.append(
             "The steps the script has now:\n"
@@ -903,7 +942,23 @@ async def _ask_steps(
         max_tokens=TASK_STEPS_MAX_TOKENS,
         task="script_plan",
         timeout_s=timeout_s,
+        repair_rounds=OUTLINE_REPAIR_ROUNDS,
     )
+
+
+def outline_tasks(context: ScriptContext) -> list[str]:
+    """The owner's tasks an outline must give a step each, in order: the main task's
+    (`owner_words.owner_tasks`), then each part the owner named in their request
+    (`owner_words.named_items`) that none of those already carries. Past the step limit (with
+    a first and a last step around them) they cannot each have a step: the parts the owner
+    named are kept alone if they fit, else the outline plans as it judges."""
+    tasks = owner_tasks(context.main_task)
+    named = named_items(context.request)
+    tasks += [item for item in named if not covers(tasks, item)]
+    room = MAX_SCRIPT_STAGES - 2
+    if len(tasks) <= room:
+        return tasks
+    return named if len(named) <= room else []
 
 
 async def plan_for(
@@ -937,17 +992,13 @@ async def plan_for(
         spends += [spent] if spent is not None else []
         if read is not None:
             return plan_from_owner(read, source="task", placed=placed), spends, read
-    if base is not None and base.stages and not outline and not context.instruction.strip():
+    if base is not None and base.stages and not outline and not context.request.strip():
         return plan_from_script(base), spends, None
     playbook = plan_from_playbook(
         brief.business_type, placed=placed, plans=dict(brief.step_plans), fit=brief.fit
     )
-    if context.main_task.strip() or context.instruction.strip():
-        tasks = owner_tasks(context.main_task)
-        # Past the step limit (with a first and a last step around them) they cannot each
-        # have a step; the outline then plans them as it judges.
-        if len(tasks) > MAX_SCRIPT_STAGES - 2:
-            tasks = []
+    if context.main_task.strip() or context.request.strip():
+        tasks = outline_tasks(context)
         read, spent = await _read_plan(
             context,
             outline_request(context, base, playbook, tasks),
@@ -999,16 +1050,14 @@ def _ask(
         )
     # A request that lays out the steps reaches each step as its plan entry; only what the
     # owner said around the steps (tone, "Rules: ...") is the owner's ask for every step.
-    asked = owner_notes(context.instruction) if context.replans else context.instruction
+    asked = owner_notes(context.instruction) if context.replans else context.request
     section = owner_section(context, step)
     sections = owner_sections(context.owners_words)
     if sections:
         # A request laid out under headings reaches each step as its own part of it, and
         # every step gets what binds them all: cut at a fixed length instead, every step saw
         # the first 1,200 characters and none of the cases written under the later headings.
-        asked = " ".join(
-            p for p in (owner_head(context.instruction), every_step_rules(sections)) if p
-        )
+        asked = " ".join(p for p in (owner_head(context.request), every_step_rules(sections)) if p)
     instruction = " ".join(p for p in (asked, note) if p.strip())
     return StepAsk(
         brief=context.written_brief(),
@@ -1746,7 +1795,9 @@ def _off_step_warnings(context: ScriptContext, script: CallScript) -> list[LeftO
             # The main task's items are not read where the owner laid out the steps.
             main_task="" if context.owner_plan is not None else context.main_task,
             call_back=registry.lint.call_back,
+            named=() if context.replans else named_items(context.request),
         ),
+        *goal_unreached_problems(script, context.goal or script.goal),
     ]
     return _warnings([p for p in dict.fromkeys(found) if not by_step([p], script)], script)
 
@@ -2020,7 +2071,7 @@ async def edit_map(
 ) -> JsonAnswer[EditMap]:
     """Where the owner's change goes, in one small request."""
     return await ask_json(
-        edit_map_request(context.instruction, script, context.language),
+        edit_map_request(context.request, script, context.language),
         EDIT_MAP_INSTRUCTION,
         parse=lambda raw: parsed_edit_map(raw, script),
         azure_format=_EDIT_MAP_FORMAT,
@@ -2059,7 +2110,7 @@ def _only_where_mapped(base: CallScript, script: CallScript, mapped: EditMap) ->
 async def _edit(request: WriteRequest) -> WriteResult:
     context, started = request.context, request.started
     base = request.base
-    if base is None or not context.instruction.strip():
+    if base is None or not context.request.strip():
         return await _whole(replace(request, mode="whole"))
     spends: list[Spent] = []
     timeout_s = request_timeout(started)

@@ -7,11 +7,15 @@ a step after the close, two of the six numbered tasks of the main task were drop
 line had the agent "note" what the caller enters in the app. Each check here names one of
 those shapes for any business and any call language:
 
-* STRUCTURE (`structure_problems`), which only a rewrite of the whole script can mend: more
-  than one detail asked in one step, a step after the close or reached only from it, and a
-  numbered task of the main task that no step covers. The writer gets one whole-script pass
-  naming them (`workers/campaign_script._restructured`); what is left is a warning the owner
-  reads.
+* STRUCTURE (`structure_problems`), which only a new plan can mend: more than one detail
+  asked in one step, a step after the close or reached only from it, a numbered task of the
+  main task or a part the owner named in their request that no step covers, and a call that
+  differs by device laid out wrong. The writer holds its plan to these before a word is
+  written (`workers/script_writer.plan_for`, `owner_plan_shapes.device_grouped`); what is
+  still there on the written script is a warning the owner reads.
+* STEPS THAT STOP SHORT, which the writer's own rounds rewrite (`workers/script_writer.
+  checked`): a step whose actions do again what an earlier step did, and a step, or the step
+  doing the call's goal, whose outcome names a finished state its actions never reach.
 * LINES, registered in `script_checks` and repaired like any other finding: a line in which
   the agent says it will note or record something in a step that notes nothing
   (`caller_action_claimed_problems`), and an instruction or line that asks a detail judged
@@ -29,6 +33,7 @@ from itertools import pairwise
 from typing import Final
 
 from calevate_shared.call_script import CallScript, ConversationStage, fixed_ending, stage_steps
+from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import whole_call_detail
 from calevate_shared.spoken_guard import has_indic_letters
 
@@ -262,9 +267,18 @@ _PLAIN_WORDS: Final = frozenset(
 _STEM: Final = 5
 
 
+def _stem(word: str) -> str:
+    """A word's first `_STEM` letters, an "-ing" ending taken off first, so "signing in"
+    meets "Sign in" and "choosing" meets "Choose"."""
+    folded = word.casefold()
+    if len(folded) > _STEM and folded.endswith("ing"):
+        folded = folded[:-3]
+    return folded[:_STEM]
+
+
 def _stems(text: str) -> set[str]:
     return {
-        word.casefold()[:_STEM]
+        _stem(word)
         for word in _WORD.findall(text)
         if len(word) >= 3 and word.casefold() not in _PLAIN_WORDS
     }
@@ -313,36 +327,65 @@ def _stage_words(stage: ConversationStage) -> str:
     )
 
 
-def uncovered_items(script: CallScript, main_task: str) -> list[str]:
-    """The main task's items (`main_task_items`) that no step carries: none of the call's
-    steps has at least half of the item's words (three at most), by their first five letters.
-    An item with no English-letter word cannot be compared with English instructions and is
-    left to the review pass."""
-    steps = [_stems(text) for text in _step_texts(script)]
-    missing: list[str] = []
-    for item in main_task_items(main_task):
-        wanted = _stems(item)
-        if not wanted:
-            continue
-        need = min(3, (len(wanted) + 1) // 2)
-        if not any(len(wanted & said) >= need for said in steps):
-            missing.append(item)
-    return missing
+#: The verb an item of the owner's often opens with ("choosing the language", "add the farm"):
+#: alone it says nothing about which item it is, since "chooses" and "add" are in any step.
+_ITEM_VERBS: Final = frozenset(
+    {
+        "install", "download", "open", "sign", "log", "register", "set", "change", "choose",
+        "select", "pick", "add", "enter", "record", "fill", "upload", "create", "book", "pay",
+        "verify", "update", "save", "submit", "confirm", "give", "take", "check", "place",
+        "type", "tap", "use", "get", "show",
+    }
+)  # fmt: skip
 
 
-def coverage_problems(script: CallScript, main_task: str) -> list[str]:
+def covers(texts: Sequence[str], item: str) -> bool:
+    """Whether one of `texts` (each one step's words) carries `item`: at least half of the
+    item's words (three at most), by their first five letters, one of them a word past its
+    opening verb ("language" of "choosing the language"). An item with no English-letter word
+    cannot be compared with English instructions and counts as carried."""
+    wanted = _stems(item)
+    if not wanted:
+        return True
+    words = _WORD.findall(item)
+    lead = words[0].casefold() if len(words) > 1 else ""
+    verb = lead.endswith("ing") or lead in _ITEM_VERBS
+    told = wanted - {_stem(lead)} if verb else wanted
+    need = min(3, (len(wanted) + 1) // 2)
+    for text in texts:
+        said = _stems(text)
+        if len(wanted & said) >= need and (not told or told & said):
+            return True
+    return False
+
+
+def uncovered_items(script: CallScript, main_task: str, named: Sequence[str] = ()) -> list[str]:
+    """The main task's items (`main_task_items`) and the parts the owner named in their
+    request (`owner_words.named_items`) that no step carries (`covers`)."""
+    texts = _step_texts(script)
+    items = list(dict.fromkeys((*main_task_items(main_task), *named)))
+    return [item for item in items if not covers(texts, item)]
+
+
+def coverage_problems(script: CallScript, main_task: str, named: Sequence[str] = ()) -> list[str]:
     if not script.stages:
         return []
+    asked = set(named) - set(main_task_items(main_task))
     return [
-        f'script: the main task asks "{item}", and no step covers it; give it a step with its '
-        "outcome, or a scenario of the step it belongs to (a path for one device or plan is a "
-        "scenario of the same step), walking the person through it one action at a time."
-        for item in uncovered_items(script, main_task)
+        f"script: {'the owner asked to keep' if item in asked else 'the main task asks'} "
+        f'"{item}", and no step covers it; give it a step with its outcome, or a scenario of '
+        "the step it belongs to (a path for one device or plan is a scenario of the same "
+        "step), walking the person through it one action at a time."
+        for item in uncovered_items(script, main_task, named)
     ]
 
 
 def structure_problems(
-    script: CallScript, *, main_task: str = "", call_back: Sequence[str] = ()
+    script: CallScript,
+    *,
+    main_task: str = "",
+    call_back: Sequence[str] = (),
+    named: Sequence[str] = (),
 ) -> list[str]:
     """What only a rewrite of the whole script mends (see the module). [] for a hand-written
     script, which has no steps to read."""
@@ -352,7 +395,216 @@ def structure_problems(
         *piled_problems(script, call_back),
         *trailing_problems(script),
         *named_way_problems(script),
-        *coverage_problems(script, main_task),
+        *coverage_problems(script, main_task, named),
+        *device_order_problems(script),
+    ]
+
+
+# --- devices, repeated actions and unfinished steps ---------------------------------------
+
+
+def _device_ways(stage: ConversationStage) -> set[str]:
+    """The devices `stage`'s ways out choose between ("They have an Android phone")."""
+    named = [named_platforms(b.when) for b in stage.branches]
+    return {found[0].id for found in named if len(found) == 1}
+
+
+#: An instruction that has the agent ask which device, rather than go by an earlier answer.
+_ASKS_DEVICE: Final = re.compile(r"\b(?:ask|asks|which|whether)\b", re.IGNORECASE)
+
+
+def _device_question(stage: ConversationStage) -> bool:
+    return len(_device_ways(stage)) > 1 and bool(_ASKS_DEVICE.search(stage.instruction))
+
+
+def device_order_problems(script: CallScript) -> list[str]:
+    """How a call that differs by device is laid out wrong (the one-device rule): a step every
+    caller walks through that is one device's path (an outline's "Install on Android" then
+    "Install on iPhone" as steps 3 and 4, 29 Nov 2026), the question which device asked after
+    a device's own steps, and the question asked twice. The device is asked once, before the
+    first step that differs by it, each device's path a scenario of that step, and every later
+    step goes by that answer. Code lays a plan this way (`owner_plan_shapes.device_grouped`,
+    `device_split`); this names a script that is not."""
+    steps = stage_steps(script.stages)
+    first_of = {n: i for i, n in reversed(list(enumerate(steps)))}
+    found = [
+        f'script: step {steps[i]} ("{stage.name}") is one device\'s path, yet every caller goes '
+        "through it; ask which device once, in the step before the first one that differs by "
+        "device, and make each device's path a scenario of that step."
+        for i, stage in enumerate(script.stages)
+        if first_of[steps[i]] == i and len(named_platforms(stage.name)) == 1
+    ]
+    asked = [i for i, stage in enumerate(script.stages) if _device_question(stage)]
+    if asked:
+        first = asked[0]
+        earlier = [i for i in range(first) if len(named_platforms(script.stages[i].name)) == 1]
+        if earlier:
+            found.append(
+                f'script: step {steps[first]} ("{script.stages[first].name}") asks which device '
+                f'after "{script.stages[earlier[0]].name}" already gave one device\'s steps; ask '
+                "it before any device's own steps."
+            )
+    found += [
+        f'script: step {steps[i]} ("{script.stages[i].name}") asks which device again, after '
+        f"step {steps[asked[0]]} asked it; go by their first answer."
+        for i in asked[1:]
+    ]
+    return found
+
+
+#: An action that names where a device's set-up begins: a browser, a store or a web address.
+_SETUP_PLACE: Final = re.compile(
+    r"\b(?:chrome|safari|browser|play\s*store|app\s*store|[a-z0-9-]+\.(?:com|in|org|net|app|co))"
+    r"\b",
+    re.IGNORECASE,
+)
+
+
+def _action_key(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s.]", " ", text).casefold().split())
+
+
+def _other_device(one: ConversationStage, other: ConversationStage) -> bool:
+    """Whether the two stages are each one device's path, for different devices: parallel
+    paths share actions without either repeating the other."""
+    a, b = named_platforms(one.name), named_platforms(other.name)
+    return len(a) == 1 and len(b) == 1 and a[0].id != b[0].id
+
+
+def repeated_action_problems(script: CallScript) -> list[str]:
+    """A step whose actions do again what an earlier step did: the 29 Nov 2026 draft's "Sign
+    In on Android phone" opened Chrome and typed the website again after the install had put
+    the icon on the home screen. Two paths of one step (one per device) may share actions; a
+    later step starts where the earlier one ended. Flagged on a shared action that opens a
+    browser, a store or a web address, or on two shared actions of any kind."""
+    steps = stage_steps(script.stages)
+    found: list[str] = []
+    for j, later in enumerate(script.stages):
+        mine = [_action_key(p.action) for p in later.procedure]
+        for i in range(j):
+            if not mine or steps[i] == steps[j] or _other_device(script.stages[i], later):
+                continue
+            theirs = {_action_key(p.action) for p in script.stages[i].procedure}
+            shared = [a for a in mine if a in theirs]
+            if any(_SETUP_PLACE.search(a) for a in shared) or len(shared) >= 2:
+                found.append(
+                    f"stages.{j}.procedure: does again what step {steps[i]} "
+                    f'("{script.stages[i].name}") already did ("{shared[0]}"); start from '
+                    "where that step ended and give only this step's own actions."
+                )
+                break
+    return found
+
+
+#: The quote marks a button name is written in, the typographic ones from their code points.
+_QUOTE_MARKS: Final = "\"'" + "".join(map(chr, (0x201C, 0x201D, 0x2018, 0x2019)))
+#: A finished state a step's outcome may name, and what the step's last action must say to
+#: reach it. English, as step outcomes and actions are written in this writer. A quoted "Add"
+#: alone is a confirming button; "Add Farm" is a button that opens a form, so it is not.
+_STATES: Final[tuple[tuple[re.Pattern[str], re.Pattern[str]], ...]] = (
+    (
+        re.compile(
+            r"\b(?:recorded|saved|added|entered|created|submitted|uploaded|updated|filled\s+in)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:save|saved|submit|done|confirm|finish|post|send|upload|record)\b|"
+            rf"[{_QUOTE_MARKS}]add[{_QUOTE_MARKS}]",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        re.compile(r"\binstalled\b|\bon\s+(?:the|their)\s+home\s*screen\b", re.IGNORECASE),
+        re.compile(r"\b(?:install\w*|add|home\s*screen|icon)\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\b(?:signed|logged)\s+in\b|\bregistered\b|\bverified\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:otp|code|password|pin|verify|sign\s*in|log\s*in|login|continue|submit)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        re.compile(r"\b(?:booked|scheduled|reserved)\b", re.IGNORECASE),
+        re.compile(r"\b(?:book|schedul|confirm|reserv)\w*\b", re.IGNORECASE),
+    ),
+    (
+        re.compile(r"\bpaid\b|\border\b[^.]{0,20}\bplaced\b", re.IGNORECASE),
+        re.compile(r"\b(?:pay|place|confirm|submit)\w*\b", re.IGNORECASE),
+    ),
+)
+#: A state the text only says they spoke about ("said whether it is installed").
+_ONLY_SAID: Final = re.compile(r"\b(?:whether|if|why|how)\b[^.]{0,40}$", re.IGNORECASE)
+
+
+def finishes(state_text: str, action: str) -> bool | None:
+    """Whether `action` does what `state_text` says is finished; None when the text names no
+    finished state (`_STATES`) or only says they spoke about one."""
+    for state, done in _STATES:
+        hit = state.search(state_text)
+        if hit is None or _ONLY_SAID.search(state_text[: hit.start()]):
+            continue
+        return bool(done.search(action))
+    return None
+
+
+def _acting_stages(script: CallScript, step: int) -> list[int]:
+    """The stages of `step` the person acts in: the step itself and each device's path, when
+    they have actions. A side case of the step ("how it is going") has an aim of its own."""
+    steps = stage_steps(script.stages)
+    first = steps.index(step) if step in steps else None
+    return [
+        i
+        for i, stage in enumerate(script.stages)
+        if steps[i] == step
+        and stage.procedure
+        and (i == first or len(named_platforms(stage.name)) == 1)
+    ]
+
+
+def unfinished_step_problems(script: CallScript) -> list[str]:
+    """A step whose outcome names a finished state ("The farm is saved", "The first expense
+    is recorded") and whose actions stop before it: the 29 Nov 2026 draft's "Add Farm" ended
+    at opening the Add Farm screen, and its expense step at the form appearing."""
+    found: list[str] = []
+    for outcome in script.step_outcomes:
+        for i in _acting_stages(script, outcome.step):
+            last = script.stages[i].procedure[-1].action
+            if finishes(outcome.outcome, last) is False:
+                found.append(
+                    f'stages.{i}.procedure: the step must reach "{outcome.outcome}", but its '
+                    f'actions stop at "{last}"; carry them on to the action that does it: the '
+                    "last entry, then the button that saves or confirms it."
+                )
+    return found
+
+
+def goal_unreached_problems(script: CallScript, goal: str) -> list[str]:
+    """The call's goal names a finished state ("first expense recorded") and the step that
+    works on it stops before it, though the goal is met only once the person has done it. The
+    step is the last one whose words share the goal's; with none, the whole script is told. A
+    stage `unfinished_step_problems` already names is left to it."""
+    goal = " ".join(goal.split())
+    if not goal or not script.stages or finishes(goal, "") is None:
+        return []
+    wanted = _stems(goal)
+    numbers = sorted(set(stage_steps(script.stages)))
+    working = [
+        n for n, text in zip(numbers, _step_texts(script), strict=True) if wanted & _stems(text)
+    ]
+    if not working:
+        return [
+            f'script: the call\'s goal is "{goal}", and no step works on it; give it the step '
+            "that does it, its actions ending with the one that completes it."
+        ]
+    flagged = {p.partition(": ")[0] for p in unfinished_step_problems(script)}
+    return [
+        f'stages.{i}.procedure: the call\'s goal is "{goal}", and this step stops at '
+        f'"{script.stages[i].procedure[-1].action}"; carry its actions on to the one that '
+        "completes it."
+        for i in _acting_stages(script, working[-1])
+        if f"stages.{i}.procedure" not in flagged
+        and not finishes(goal, script.stages[i].procedure[-1].action)
     ]
 
 
@@ -533,16 +785,22 @@ __all__ = [
     "channel_contradiction_problems",
     "closing_index",
     "coverage_problems",
+    "covers",
+    "device_order_problems",
     "duplicate_instruction_problems",
     "echo_branches",
     "echo_problems",
+    "finishes",
     "fixed_ending_problems",
+    "goal_unreached_problems",
     "judged_ask_problems",
     "main_task_items",
     "named_way_problems",
     "piled_problems",
     "records_claim_problems",
+    "repeated_action_problems",
     "structure_problems",
     "trailing_problems",
     "uncovered_items",
+    "unfinished_step_problems",
 ]
