@@ -1693,6 +1693,10 @@ _SETTING_KEYS: Final[dict[str, tuple[str, ...]]] = {
     "reask_wait": ("voice.reaskAfterSeconds",),
     "reply_length": ("maxReplyTokens",),
     "call_instructions": (f"voice.{CALL_INSTRUCTIONS_FIELD}",),
+    # The instructions leave the [BUSINESS] line out (`engine.fenced_script`), so the
+    # publish read-back of the script never sees it; Get Agent returns it as a string, empty
+    # for none (snapshots/2026-10-29/pages/api-reference/agents/get-agent.md:622, 654-656).
+    "business_line": ("businessDescription",),
 }
 _LANGUAGE_KEYS: Final = frozenset({"language", "voice.language"})
 #: Word lists where the vendor reads `null` and `[]` alike as none (`AgentVoiceInput`,
@@ -3332,7 +3336,7 @@ class ThinnestEngine:
         from what a publish of `cfg` sends (`apps/api/agents/engine_settings.py`), and for a
         Studio voice the settings `GET /agents/{id}/byok-voice` holds.
 
-        Not compared: the script and greeting (`verify_publish` scores them), `byok` (the
+        Not compared: the instructions and greeting (`verify_publish` scores them), `byok` (the
         sweep's own-voice-key leg repairs it), and `answersCalls` / `unavailableMessage`,
         which a pause sets on purpose. A voice or model we leave on the vendor's default is
         not compared either: the default comes back as its own id, which we do not hold."""
