@@ -337,12 +337,10 @@ async def business_context(
         lines.append(f"How orders or bookings are taken: {profile.booking_rules}")
     # The business's own facts under their own names (D-1071): what a step's outcome or a
     # starter's steps may quote as the business's.
-    for fact in profile.facts:
+    for fact in profile.facts[:20]:
         lines.append(f"{fact.label.lstrip('[') or 'Fact'}: {fact.value}")
     for branch in profile.branches[:5]:
         lines.append(f"Branch: {branch.label}")
-    for fact in profile.facts[:20]:
-        lines.append(f"{fact.label}: {fact.value}")
     for title in titles:
         lines.append(f"Knowledge on file: {title}")
     for agent_name, direction in agents if include_agents else []:
