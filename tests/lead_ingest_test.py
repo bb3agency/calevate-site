@@ -112,6 +112,19 @@ def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
 
 
+def test_the_name_is_read_however_the_form_splits_it() -> None:
+    """FAILS IF: only a field called `name` gives a lead its name, so a Meta form
+    (`full_name`) or a CRM that sends first and last names apart stores no name or half."""
+    from apps.api.ingest.service import lead_name
+
+    assert lead_name({"name": " Ravi  Kumar "}) == "Ravi Kumar"
+    assert lead_name({"full_name": "Asha Rao"}) == "Asha Rao"
+    assert lead_name({"first_name": "Asha", "last_name": "Rao"}) == "Asha Rao"
+    assert lead_name({"name": "Asha", "last_name": "Rao"}) == "Asha Rao"
+    assert lead_name({"name": "Asha Rao", "last_name": "Rao"}) == "Asha Rao"
+    assert lead_name({"phone": "9876543210"}) is None
+
+
 def test_phone_normalization_never_guesses_a_country() -> None:
     assert normalize_phone("9876543210") == "+919876543210"
     assert normalize_phone("+91 98765 43210") == "+919876543210"

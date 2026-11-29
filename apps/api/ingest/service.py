@@ -128,7 +128,9 @@ _E164 = re.compile(r"^\+[1-9][0-9]{7,14}$")
 # The field names we read a number and a name out of when a source has no mapping
 # (docs/WEBHOOKS.md §2.2). They are consumed into their own columns, so they must not
 # also be copied into the free-form `data` blob.
-_CONSUMED_KEYS = frozenset({"phone", "phone_number", "name", "submitted_at"})
+_CONSUMED_KEYS = frozenset(
+    {"phone", "phone_number", "name", "full_name", "first_name", "last_name", "submitted_at"}
+)
 
 # The blocked-rule name for a source that requires form consent and names no consent
 # field. Distinct from `no_form_consent` (the question WAS asked and was not affirmed)
@@ -346,6 +348,21 @@ def lead_data(mapped: dict[str, Any], *, phone_e164: str) -> dict[str, Any]:
             continue
         kept[key] = value
     return kept
+
+
+def lead_name(mapped: dict[str, Any]) -> str | None:
+    """The person's name from a form's fields: `name`, else `full_name` (Meta's own field
+    and many web forms'), else a first name; a separate last name is joined on. Forms split
+    the name differently, so no single key is the name for every source."""
+
+    def text_of(key: str) -> str:
+        return " ".join(str(mapped.get(key) or "").split())
+
+    name = text_of("name") or text_of("full_name") or text_of("first_name")
+    last = text_of("last_name")
+    if last and last.casefold() not in name.casefold():
+        name = f"{name} {last}".strip()
+    return name or None
 
 
 def apply_mapping(mapping: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
@@ -595,7 +612,7 @@ async def ingest_lead(
             detail="The request did not contain a phone number we could dial.",
             fields=[{"field": "phone", "rule": "required", "message": "missing or malformed"}],
         )
-    name = str(mapped.get("name") or "").strip() or None
+    name = lead_name(mapped)
 
     # Which agent calls is `new_lead_caller`'s order; the wait and retries are the Follow-up's
     # call step (D-940); the calling hours, days, holidays and after-hours choice stay the
