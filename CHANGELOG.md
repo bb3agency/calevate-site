@@ -3,6 +3,34 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.8 — 29-Nov-2026
+
+- **Your steps are written exactly as you laid them out.** Each action you list is its own
+  turn (sign in, then the mobile number, then the OTP), button names stay as you wrote them,
+  and your "Yes → … / No → …" branches become the step's ways on.
+- **Checkpoints only where you ask for them.** Where you write "ask what they see; go on only
+  when …", the agent waits for them to describe the screen; a plain "ok" is not enough there.
+  Other taps are not questioned.
+- The "why not yet" step carries every reason with your answer for it, and says the answer
+  before moving on. Its choices are short ("Forgot", "Couldn't find it").
+- A choice the caller makes (the app's language) is asked, never picked for them, and if they
+  change their mind the agent takes them back to change it.
+- Step names are kept whole ("Add it to the phone").
+- **On calls:** the agent asks an open question on its own, with no guess added; never says
+  where a button is unless your script or Knowledge says so; asks "anything else?" once, at
+  the end; and for a call back asks the day and time and books exactly that, then says one
+  goodbye.
+- Telugu: no separate అండి after a word that already ends in it ("చెయ్యండి", not "చేయండి
+  అండి"), and the spoken చెయ్యండి instead of the written చేయండి. "కాల్ చెయ్యకండి" is now heard
+  as an opt-out.
+- **Details to note become what the calls capture.** Saving a script that lists details to note
+  offers them at once, with "Stop noting" for the old ones your request does not name. Nothing
+  already captured is lost.
+- A call that reached its goal and booked a call back now leads with the goal.
+- "What went wrong" also catches a guessed answer added to a question, a guessed or changed
+  place on the screen, a call-back time picked for the caller, moving on at a checkpoint on a
+  bare "ok", ignoring a changed choice, "anything else?" asked again, and goodbye said twice.
+
 ## 0.6.7 — 29-Nov-2026
 
 - **Pip passes on your own request, whole.** A request laid out under headings now reaches
