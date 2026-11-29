@@ -67,6 +67,7 @@ from calevate_shared.extraction import (
     goal_verdict,
     next_step_owner,
     owner_step,
+    refusal_reason_of,
     spell_business_name,
     withheld_moment_kinds,
     without_feelings,
@@ -1816,18 +1817,6 @@ async def _run_post_call_stages(
             stage, summary_state=reading.state, translation_state=reading.translation_state
         )
 
-    # STEP 3d' — the call back the caller asked for and the call did not book. Before the
-    # outcome, so a booked one reads "Call back booked" rather than "Needs you".
-    await book_asked_callback(
-        tenant_id,
-        agent_id,
-        call_id,
-        snapshot,
-        extraction,
-        direction=direction,
-        opted_out=opt_out_signal is not None,
-    )
-
     # STEP 3e — the outcome, DERIVED from facts (founder decision 6, `crm/outcomes`). After
     # the hand-over settle (1d) and extraction (3), before the lead (4) whose status rules
     # read it and the CRM fan-out (8) that publishes it.
@@ -2179,6 +2168,20 @@ async def _extract_stage(
                 "extraction_self_name_dropped",
                 extra={"tenant_id": str(tenant_id), "call_id": str(call_id)},
             )
+        # STEP 3d' — the call back the caller asked for and the call did not book. Before the
+        # moments, whose "claimed but not done" check counts a call back booked on this call:
+        # booked after them, the first run marked a claim the same run made good, and only a
+        # re-run took the marker away. Before the outcome too, so a booked one reads "Call
+        # back booked" rather than "Needs you".
+        await book_asked_callback(
+            tenant_id,
+            agent_id,
+            call_id,
+            snapshot,
+            extraction,
+            direction=direction or snapshot.direction,
+            opted_out=opt_out_signal is not None,
+        )
         # STEP 3b — the key moments a client jumps to instead of replaying the call
         # (D-156). The derived half is a string match over the turns just persisted; the
         # model half came back with the extraction above. On a reuse the model's earlier
@@ -2258,11 +2261,12 @@ async def book_asked_callback(
     direction: str,
     opted_out: bool,
 ) -> None:
-    """STEP 3d', shared with the failed-reading re-read (`workers/extraction_reread`): when
-    the first reading failed at the provider, the caller's "call me later" is known only from
-    the second. `book_requested_callback` books once per call, so a re-run books nothing
-    more. Only on a model's reading (`next_step_by` is set only by one): the offline runner's
-    keyword match over the whole call, agent lines included, is too weak to ring somebody on.
+    """STEP 3d', run by `_extract_stage` and so by the failed-reading re-read too
+    (`workers/extraction_reread`): when the first reading failed at the provider, the
+    caller's "call me later" is known only from the second. `book_requested_callback` books
+    once per call, so a re-run books nothing more. Only on a model's reading (`next_step_by`
+    is set only by one): the offline runner's keyword match over the whole call, agent lines
+    included, is too weak to ring somebody on.
     """
     if not (
         extraction is not None
@@ -2940,14 +2944,12 @@ async def _settled_extraction(
     could silently rewrite `data` and `calls.summary` under a lead the client had already
     read, which is drift nobody asked for.
 
-    RECONSTRUCTED FAITHFULLY, and the field list is why that is possible: everything the
-    pipeline consumes downstream of `extract_call` — `data` (moments, the lead upsert,
-    the hot-lead alert), `valid`/`errors`/`needs_review` (the re-persist), `summary`/
-    `sentiment`/`outcome_tag` (the CRM fan-out, via `calls`) — is durable in
-    `call_extractions` and `calls`. The two fields that are NOT stored (`out_of_scope`,
-    `callback_requested`) are read by nothing in this pipeline; their defaults are what a
-    reader of the reconstructed object gets, exactly as a reader of the stored row gets
-    nothing.
+    RECONSTRUCTED FAITHFULLY: every field `_persist_extraction` writes is read back here,
+    because the re-run persists this object again and a field left at its default would
+    overwrite what the first run stored (`refusal_reason` was, and the Improve tab lost the
+    reason). The fields that are NOT stored are the moment candidates (the stored moments
+    are read back instead) and `requested_callback_date`/`requested_callback_time`, read
+    only by the after-call booking, which books once per call.
 
     FIVE CONDITIONS REFUSE THE REUSE, each because a re-run is then the repair:
 
@@ -2976,7 +2978,7 @@ async def _settled_extraction(
                     "       c.summary, c.sentiment, ce.outcome_hint, ce.out_of_scope, "
                     "       c.callback_requested, c.headline, c.next_step, ce.business_outcome, "
                     "       c.goal_reached, "
-                    "       ce.unlisted, c.next_step_by, c.goal_reason "
+                    "       ce.unlisted, c.next_step_by, c.goal_reason, c.refusal_reason "
                     "FROM call_extractions ce "
                     "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
                     "WHERE ce.call_id = :cid AND ce.tenant_id = :tid "
@@ -3011,6 +3013,7 @@ async def _settled_extraction(
         unlisted,
         next_step_by,
         goal_reason,
+        refusal_reason,
     ) = row
     errors = errors if isinstance(errors, dict) else {}
     if MODEL_FAILURE in errors:
@@ -3028,6 +3031,7 @@ async def _settled_extraction(
         business_outcome=str(business_outcome) if business_outcome else None,
         goal_reached=goal_verdict(goal_reached),
         goal_reason=str(goal_reason or ""),
+        refusal_reason=refusal_reason_of(refusal_reason),
         out_of_scope=bool(out_of_scope),
         callback_requested=bool(callback_requested),
         valid=bool(valid),
@@ -3927,6 +3931,21 @@ async def _record_recording_notice(
     if not caller:
         return False
     async with tenant_session(tenant_id) as session:
+        if direction == "inbound":
+            # A forwarded call that showed the business's own number, or our own forwarding
+            # test arriving (STEP 1e, D-746): the number names the business or us, never the
+            # person who heard the notice, so there is nobody to file it about.
+            unattributable = (
+                await session.execute(
+                    text(
+                        "SELECT caller_id_hidden OR forwarding_test_id IS NOT NULL FROM calls "
+                        "WHERE id = :cid AND tenant_id = :tid"
+                    ),
+                    {"cid": call_id, "tid": tenant_id},
+                )
+            ).scalar()
+            if unattributable:
+                return False
         return await record_recording_notice(
             session,
             tenant_id=tenant_id,
