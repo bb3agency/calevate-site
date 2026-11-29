@@ -73,6 +73,11 @@ TRADE_ALLOWED: dict[str, tuple[int, str]] = {
         4,
         "retired lines kept only to find and remove them on live agents (D-962)",
     ),
+    "apps/workers/insight_check.py": (
+        1,
+        "a detector: numbers written as words in a generated weekly summary, matched to "
+        "refuse them; never said",
+    ),
     "apps/api/agents/turn_checks.py": (
         1,
         "practice-run reply check of units written in digits: matched, never said",
@@ -104,15 +109,6 @@ INDIC_ALLOWED: dict[str, tuple[int, str]] = {
         "a detector: each Telugu letter and the Latin letter it reads as, so Find matches a "
         "Telugu name typed in English letters (W7.4, D-1052); never spoken",
     ),
-    "apps/workers/step_writer.py": (
-        1,
-        "a detector: the particle seen doubled in a production draft, collapsed to one (27 Nov "
-        "2026); never spoken, needs native review",
-    ),
-    "packages/shared/src/calevate_shared/languages.py": (
-        17,
-        "each language's name in its own script (endonyms), reference data",
-    ),
     "apps/api/agents/retired_lines.py": (
         117,
         "retired lines kept only to find and remove them on live agents (D-962)",
@@ -124,14 +120,6 @@ INDIC_ALLOWED: dict[str, tuple[int, str]] = {
     "apps/workers/caller_name.py": (
         1,
         "a Unicode range naming the Indic blocks, not words",
-    ),
-    "apps/workers/extraction.py": (
-        12,
-        "the offline extractor used only locally and in CI (`get_extractor`); lane C",
-    ),
-    "apps/api/agents/turn_checks.py": (
-        13,
-        "Unicode ranges naming each Indian script's block, not words",
     ),
 }
 

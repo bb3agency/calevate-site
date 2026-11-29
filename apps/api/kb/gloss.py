@@ -61,18 +61,18 @@ GLOSS_STATES: Final[tuple[str, ...]] = (GLOSS_PENDING, GLOSS_READY, GLOSS_NOT_NE
 #: the form speech-to-text returns and the form a native-script passage cannot match.
 _BLOCKS: Final[dict[str, str]] = {
     "Latn": "A-Za-zÀ-ɏ",
-    "Deva": "ऀ-ॿ꣠-ꣿ",
-    "Beng": "ঀ-৿",
-    "Guru": "਀-੿",
-    "Gujr": "઀-૿",
-    "Orya": "଀-୿",
-    "Taml": "஀-௿",
-    "Telu": "ఀ-౿",
-    "Knda": "ಀ-೿",
-    "Mlym": "ഀ-ൿ",
-    "Arab": "؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿",
-    "Olck": "᱐-᱿",
-    "Mtei": "ꯀ-꯿",
+    "Deva": "\u0900-\u097f\ua8e0-\ua8ff",
+    "Beng": "\u0980-\u09ff",
+    "Guru": "\u0a00-\u0a7f",
+    "Gujr": "\u0a80-\u0aff",
+    "Orya": "\u0b00-\u0b7f",
+    "Taml": "\u0b80-\u0bff",
+    "Telu": "\u0c00-\u0c7f",
+    "Knda": "\u0c80-\u0cff",
+    "Mlym": "\u0d00-\u0d7f",
+    "Arab": "\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff",
+    "Olck": "\u1c50-\u1c7f",
+    "Mtei": "\uabc0-\uabff",
 }
 _SCRIPT_RE: Final[dict[str, re.Pattern[str]]] = {
     code: re.compile(f"[{chars}]") for code, chars in _BLOCKS.items()
