@@ -637,6 +637,7 @@ CHECKS: Final[dict[str, tuple[Check | None, Callable[[Case], bool]]]] = {
     "agent_claims_caller_action": (None, lambda c: True),
     "outcome_tailored": (outcome_tailored, lambda c: True),
     "owner_plan_kept": (owner_plan_kept, lambda c: owner_plan(c.instruction) is not None),
+    "unsupported_answer": (None, lambda c: True),
 }
 
 #: Checks the writer's lint of the same name makes only in part, because the lint reads the
@@ -668,6 +669,7 @@ READS: Final[dict[str, str]] = {
     "agent_claims_caller_action": "English lines only",
     "outcome_tailored": "step outcomes, by their English words",
     "owner_plan_kept": "step names, step numbers, outcomes and ways out (structure)",
+    "unsupported_answer": "step answers (English), against the main task and knowledge",
 }
 
 

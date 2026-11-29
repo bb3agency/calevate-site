@@ -215,8 +215,9 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
             "did, has or uses (that they use it, bought it, booked, set it up, liked it or asked "
             "for it) "
             "unless they said so on this call or the call's details say so: an answer that "
-            "matches a pinned fact is right with no lookup; a fact in neither the pinned facts "
-            "nor the knowledge is invented, and saying it does not have it is right."
+            "matches a pinned fact or a business fact is right with no lookup; a fact in none "
+            "of the pinned facts, the business facts and the knowledge is invented, and saying "
+            "it does not have it is right."
         ),
         writer=(
             "Never invent prices, stock, hours, addresses, phone numbers, offers or any fact "
