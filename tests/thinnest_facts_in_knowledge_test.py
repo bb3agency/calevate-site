@@ -352,6 +352,73 @@ async def test_the_published_prompt_lacks_the_facts_and_passes_the_read_back() -
     assert block_of(agent["prompt"]) == FACTS, "our own record keeps the facts"
 
 
+async def test_a_lines_engine_agent_gets_the_business_facts_document_too() -> None:
+    """A line answers its numbers with its own engine agent, which carries the client's
+    facts like the agent's own (D-689, D-997). Its config's prompt has the block taken out on
+    this engine, so the facts must come from the agent's script, not from that prompt."""
+    from apps.api.agents.service import publish_line
+    from apps.api.inbound import lines
+    from calevate_shared.call_script import CallScript
+
+    tenant_id, agent_id = await _agent(SCRIPT)
+    engine = _KbEngine()
+    await _publish(tenant_id, agent_id, engine)
+    async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="Appointments",
+            script=CallScript(
+                schema_version=2,
+                business_line="The clinic answers calls about appointments.",
+                opening_line="Hello, you have reached the clinic's appointments line.",
+            ),
+            created_by=None,
+        )
+    with _selected(engine):
+        async with tenant_session(tenant_id) as session:
+            line_ref = await publish_line(session, tenant_id=tenant_id, line_id=line_id)
+    held, digest = await _recorded(tenant_id, line_ref)
+    assert held is not None and digest is not None, "the line's agent holds no business facts"
+    assert held in await engine.list_kb(line_ref)
+    assert engine.attached.count((FACTS_TITLE, FACTS)) == 2
+
+
+async def test_a_campaigns_engine_agent_gets_the_business_facts_document_too() -> None:
+    """A campaign's engine agent (D-1003) carries the client's facts as a line's does."""
+    from apps.api.agents.service import publish_campaign_agent
+    from apps.api.db.base import uuid7
+    from calevate_shared.call_script import CallScript
+
+    tenant_id, agent_id = await _agent(SCRIPT)
+    engine = _KbEngine()
+    await _publish(tenant_id, agent_id, engine)
+    campaign_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, script, "
+                "status) VALUES (:id, :t, :a, 'Check-ups', 'service', CAST(:s AS jsonb), "
+                "'draft')"
+            ),
+            {
+                "id": campaign_id,
+                "t": tenant_id,
+                "a": agent_id,
+                "s": CallScript(opening_line="Namaste, Sunrise Clinic calling.").model_dump_json(),
+            },
+        )
+    with _selected(engine):
+        async with tenant_session(tenant_id) as session:
+            ref = await publish_campaign_agent(
+                session, tenant_id=tenant_id, campaign_id=campaign_id
+            )
+    held, digest = await _recorded(tenant_id, ref)
+    assert held is not None and digest is not None, "the campaign's agent holds no business facts"
+    assert held in await engine.list_kb(ref)
+
+
 async def test_another_engine_never_gets_a_facts_document() -> None:
     tenant_id, agent_id = await _agent(SCRIPT)
     engine = FakeEngine()

@@ -4679,7 +4679,10 @@ async def publish_line(
         agent_id=agent_id,
         ref=ref,
         reclaim=not existing_ref,
-        script=config.system_prompt,
+        # The agent's applied body, whose [T0 FACTS] the line carries (`_line_agent_row`):
+        # the config's prompt has that block taken out where the engine keeps the facts in
+        # its knowledge (`_script_for`), so it would push no facts document at all.
+        script=agent["prompt"],
         inbound_line_id=line_id,
     )
     await _ensure_in_call_actions(
@@ -5382,7 +5385,8 @@ async def publish_campaign_agent(
             agent_id=holder.agent_id,
             ref=ref,
             reclaim=False,
-            script=config.system_prompt,
+            # The agent's applied body, for `publish_line`'s reason.
+            script=agent["prompt"],
             campaign_id=campaign_id,
         )
         await _ensure_in_call_actions(
