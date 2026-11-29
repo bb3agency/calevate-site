@@ -3568,7 +3568,7 @@ SCREEN_STEP_REMINDER: Final = (
     " When they say a step is done, give the next one straight away, and never ask them to "
     "tell you when it is done. You cannot touch their phone: say what they tap, never that "
     "you are doing it. Before the first step on their screen, say once that they can put the "
-    "call on speaker to see it while you talk. A \"no\" or \"why\" that does not fit the step "
+    'call on speaker to see it while you talk. A "no" or "why" that does not fit the step '
     "you just gave may be misheard: ask once if it is done, and honour a clear no."
 )
 SCREEN_CALL_INSTRUCTIONS: Final = (
