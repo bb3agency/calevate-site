@@ -41,6 +41,7 @@ from calevate_shared.business_outcomes import (
     BusinessOutcome,
     outcome_key,
 )
+from calevate_shared.call_words import LivePattern, say
 from pydantic import ValidationError
 from sqlalchemy import text
 
@@ -85,12 +86,8 @@ MIN_DRAFTED_OUTCOMES: Final = 3
 #: missed or dropped call, an early hang-up, a booked call back, a hand-over to a person,
 #: or a caller who needs one. Matched on the label in plain English words, because the
 #: model is told to write labels in English for the owner.
-_SYSTEM_MEANING: Final = re.compile(
-    r"\b(?:call ?backs?|missed calls?|calls? (?:was )?(?:missed|dropped|disconnected)|"
-    r"dropped calls?|no answer|not answered|unanswered|hung up|hang up|voicemail|"
-    r"transferred to|handed (?:over|to)|needs? (?:a |the )?(?:person|human|staff|owner|"
-    r"manager)|wrong number)\b",
-    re.IGNORECASE,
+_SYSTEM_MEANING: Final = LivePattern(
+    lambda: say("business_outcomes_draft._SYSTEM_MEANING"), re.IGNORECASE
 )
 
 _SYSTEM_OUTCOMES: Final = (

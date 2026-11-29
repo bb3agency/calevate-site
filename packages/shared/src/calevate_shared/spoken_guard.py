@@ -466,7 +466,7 @@ def english_problem(where: str, text: str) -> str | None:
 # prompting-voice-agents and assemblyai.com/docs/voice-agents/voice-agent-api/prompting-guide,
 # both read 30 Nov 2026: no markdown; a web address without its protocol). A writer model
 # still returns chat formatting (29 Nov 2026: an action line held
-# "[www.rytukhata.com](https://www.rytukhata.com)"), so a written line is cleaned by code
+# "[www.example.com](https://www.example.com)"), so a written line is cleaned by code
 # (`said_as_read`) and a line nobody cleaned is named (`markdown_in`).
 
 #: A markdown link, its label and its target.
@@ -502,7 +502,7 @@ def _emphasis_said(found: re.Match[str]) -> str:
 def said_as_read(text: str) -> str:
     """`text` as the voice should be handed it: a markdown link as its label, bold, italic
     and code marks, heading marks and bullets dropped, and a web address without "https://"
-    or "www." ("www.rytukhata.com/" is said "rytukhata.com"). Words are never changed, only
+    or "www." ("www.example.com/" is said "example.com"). Words are never changed, only
     the marks around them, so a line with none comes back as it was."""
     out = _MD_LINK.sub(_link_said, text)
     out = _MD_CODE.sub(r"\1", out)

@@ -451,10 +451,11 @@ def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
 # --- grounding the capability profile -----------------------------------------------------
 
 #: Lines of the description that are not the owner's word on what the business does. The
-#: name: "Sri Sai Hospital" may be a shop, and the business-type suggestion refuses a name
-#: alone for the same reason. The agents' names: on an account once given a type by default
-#: they were written from that default. The lead details: a type's standard set seeds them.
-#: Callers' questions: a caller asking for delivery does not mean the business delivers.
+#: name: a business named like a hospital may be a shop, and the business-type suggestion
+#: refuses a name alone for the same reason. The agents' names: on an account once given a
+#: type by default they were written from that default. The lead details: a type's standard
+#: set seeds them. Callers' questions: a caller asking for delivery does not mean the business
+#: delivers.
 _NOT_EVIDENCE: Final = (
     "Business name:",
     "Phone agent ",

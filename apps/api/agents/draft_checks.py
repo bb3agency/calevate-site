@@ -19,6 +19,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Final
 
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.extraction import ExtractionField
 
 from apps.api.kb.figures import figures
@@ -30,18 +31,9 @@ MAX_LABEL_WORDS: Final = 5
 
 #: Words many unrelated labels share ("Phone Type" / "Call Type", "Payment Status" /
 #: "Installation Status"), so sharing one says nothing about two details overlapping, and a
-#: label made only of them names nothing ("Customer Details", "Additional Notes").
-GENERIC_WORDS: Final = frozenset(
-    {
-        "the", "of", "and", "for", "to", "a", "an", "their", "is", "by", "in", "on", "any",
-        "call", "calls", "caller", "callers", "lead", "leads", "person", "customer",
-        "customers", "client", "user", "type", "kind", "level", "status", "detail",
-        "details", "info", "information", "needed", "required", "preferred", "primary",
-        "main", "current", "other", "others", "additional", "extra", "more", "general",
-        "misc", "miscellaneous", "notes", "note", "comments", "comment", "remarks",
-        "feedback", "data", "input", "response", "answer", "answers", "specific", "basic",
-    }
-)  # fmt: skip
+#: label made only of them names nothing ("Customer Details", "Additional Notes"). The
+#: founder's list (`call_words.json`), editable on Ops > Call words.
+_GENERIC_WORDS: Final = Live(lambda: frozenset(words("draft_checks.GENERIC_WORDS")))
 
 #: What the redaction pass writes in place of a phone number (`redaction.PHONE_MASK`).
 _PHONE_MASK_START: Final = "[phone "
@@ -54,9 +46,10 @@ def normalise(value: str) -> str:
 
 def content_words(text: str) -> set[str]:
     """The words of a label that say what it records: longer than two letters and not one
-    of `GENERIC_WORDS`. Any script's letters count as letters."""
+    of the generic words (`_GENERIC_WORDS`). Any script's letters count as letters."""
     spaced = "".join(ch if ch.isalnum() else " " for ch in text.casefold())
-    return {w for w in spaced.split() if len(w) > 2 and w not in GENERIC_WORDS}
+    generic = _GENERIC_WORDS()
+    return {w for w in spaced.split() if len(w) > 2 and w not in generic}
 
 
 def is_filler(label: str) -> bool:
@@ -83,13 +76,8 @@ def carries_personal_data(*texts: str | None) -> bool:
 #: A detail no lead list may ask a caller for: identity documents, money credentials and
 #: sensitive personal traits (SECURITY-COMPLIANCE §4's redaction classes, and what the
 #: drafting prompts already forbid). English words: labels are written in English for the
-#: owner. Health is not here; a health business legitimately notes a visit's reason.
-_SENSITIVE_ASK: Final = re.compile(
-    r"\b(?:e-?mail|aadhaa?r|pan(?: card| number| no)?|bank|ifsc|account (?:number|no)|"
-    r"card (?:number|no|details)|credit card|debit card|cvv|password|"
-    r"otp|upi(?: id)?|caste|religion|passport)\b",
-    re.IGNORECASE,
-)
+#: owner. Health is not listed; a health business legitimately notes a visit's reason.
+_SENSITIVE_ASK: Final = LivePattern(lambda: say("draft_checks._SENSITIVE_ASK"), re.IGNORECASE)
 
 
 def asks_sensitive(label: str) -> bool:
@@ -159,7 +147,6 @@ def clip_words(value: object, limit: int) -> str:
 
 
 __all__ = [
-    "GENERIC_WORDS",
     "MAX_LABEL_WORDS",
     "asks_sensitive",
     "carries_personal_data",

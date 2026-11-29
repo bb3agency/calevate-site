@@ -171,7 +171,7 @@ def gloss_key(source: str, rendered: str, *, max_chars: int) -> str:
     every number of `source` the English dropped appended in ASCII digits.
 
     The instruction says keep every number, and a model sometimes does not: a Telugu price
-    list glossed without its prices is found by "biryani" and never by "950". The numbers are
+    list glossed without its prices is found by the dish's name and never by "950". The numbers are
     the client's own (the gloss is a retrieval key, never said), so restoring them cannot
     widen what an agent says; it only lets a question carrying the figure find the passage.
     A Telugu-digit price is also only findable by an ASCII question through this tail."""

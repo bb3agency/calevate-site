@@ -56,8 +56,10 @@ from calevate_shared.call_script import (
 from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
+from calevate_shared.call_words import say as _say_entry
 from calevate_shared.call_words import table
-from calevate_shared.device_paths import named_platforms
+from calevate_shared.call_words import words as _word_list
+from calevate_shared.device_paths import named_browsers, named_platforms
 from calevate_shared.engine import NAME_VARIABLE
 from calevate_shared.spoken_guard import (
     empty_title,
@@ -970,21 +972,17 @@ def place_conflict_problem(script: CallScript, context: LintContext) -> str | No
     )
 
 
-#: Each device has its own path (`owner_plan_shapes.device_split`), so one action naming two
-#: devices' apps is two actions. Chrome runs on every platform, so a browser counts on its
-#: own: "open Chrome or Safari" is two devices' ways, "on Android, open Chrome" one.
-_BROWSERS: Final = re.compile(r"\b(?:chrome|safari)\b", re.IGNORECASE)
-
-
 def two_devices_problem(where: str, text: str) -> str | None:
     """One action for two devices' apps: two platforms (`device_paths.named_platforms`:
     Android or the Play Store, an iPhone or the App Store, a computer) or two browsers in one
-    clause. A platform and its own browser are one device's way; read as two names they
-    faulted the step that already was the Android path ("on your Android phone, open
-    Chrome")."""
+    clause (`device_paths.named_browsers`). Each device has its own path
+    (`owner_plan_shapes.device_split`), so one action naming two devices' apps is two
+    actions. A browser counts apart from the platforms because one browser runs on every
+    platform; a platform and its own browser are one device's way, and read as two names they
+    faulted the step that already was the Android path."""
     for clause in re.split(r"(?<=[.?!।])\s+|;", text):
         platforms = {p.id for p in named_platforms(clause)}
-        browsers = {m.group(0).casefold() for m in _BROWSERS.finditer(clause)}
+        browsers = named_browsers(clause)
         two = len(platforms) >= 2 or len(browsers) >= 2
         if two and names_caller_action(clause) and question_count(clause) == 0:
             return (
@@ -1080,91 +1078,10 @@ def ignored_fact(objection: str, response: str, facts: str) -> str | None:
 
 #: An answer that leaves the detail to the business rather than stating it: as honest as
 #: "I do not have that detail" (`call_rules` "facts": "says the team will confirm").
-_LEFT_TO_TEAM: Final = re.compile(
-    r"\b(?:team|someone|staff|owner)\s+will\s+(?:confirm|check|tell|let\s+you\s+know|call)\b",
-    re.IGNORECASE,
-)
-#: Words any answer uses whatever it claims, so they tie no claim to a fact.
-_ANSWER_FILLER: Final = _STOP | frozenset(
-    {
-        "yes",
-        "our",
-        "ours",
-        "they",
-        "them",
-        "there",
-        "here",
-        "sure",
-        "also",
-        "just",
-        "any",
-        "all",
-        "about",
-        "from",
-        "into",
-        "get",
-        "give",
-        "help",
-        "offer",
-        "offers",
-        "provide",
-        "provides",
-        "available",
-        "please",
-        "call",
-        "calls",
-        "business",
-        "team",
-        "able",
-        "need",
-        "want",
-        "like",
-        "know",
-        "one",
-        "not",
-        "but",
-        "its",
-        "it's",
-        "we're",
-        "you're",
-        "very",
-        "much",
-        "many",
-        "more",
-        "some",
-        "only",
-        "when",
-        "which",
-        "then",
-        "there's",
-        "would",
-        "could",
-        "should",
-        "may",
-        "might",
-        "has",
-        "had",
-        "was",
-        "were",
-        "been",
-        "being",
-        "per",
-        "each",
-        "every",
-        "out",
-        "make",
-        "makes",
-        "made",
-        "come",
-        "comes",
-        "take",
-        "takes",
-        "taken",
-        "done",
-        "going",
-        "used",
-    }
-)
+_LEFT_TO_TEAM: Final = _LivePattern(lambda: _say_entry("script_lint._LEFT_TO_TEAM"), re.IGNORECASE)
+#: Words any answer uses whatever it claims, so they tie no claim to a fact: the founder's
+#: list (`call_words.json`) on top of `_STOP`.
+_ANSWER_FILLER: Final = _Live(lambda: _STOP | frozenset(_word_list("script_lint._ANSWER_FILLER")))
 #: Below this many distinct English words, the facts and sources are mostly in another
 #: script or too thin to read an English answer against, and nothing is judged.
 _MIN_GROUNDING_WORDS: Final = 12
@@ -1174,7 +1091,8 @@ _ANSWER_STEM: Final = 5
 
 def _answer_words(text: str, names: Iterable[str] = ()) -> set[str]:
     named = {w.casefold() for name in names for w in re.findall(r"[A-Za-z']{3,}", name)}
-    return {w.casefold() for w in re.findall(r"[A-Za-z']{3,}", text)} - _ANSWER_FILLER - named
+    filler = _ANSWER_FILLER()
+    return {w.casefold() for w in re.findall(r"[A-Za-z']{3,}", text)} - filler - named
 
 
 def _supported(word: str, known: set[str]) -> bool:
@@ -1260,7 +1178,7 @@ def unbacked_thing(
     """(what, the words naming it) for the first thing `text` names that nothing in
     `grounding` covers, or None. A sign-in credential, a fee, a branch or a document is a fact
     about the business that a writer fills in from habit: a Telugu app-onboarding draft of 29
-    Nov 2026 told the farmer to "enter the password on the screen" for an app whose facts,
+    Nov 2026 told the caller to "enter the password on the screen" for an app whose facts,
     request and previous script all sign in by mobile number and OTP. Word overlap with
     `unsupported_answer` could not see it: "screen" and "enter" were in the facts. The
     business's and agent's names are read out first, so a business called "Pin Point" names
@@ -1589,7 +1507,7 @@ def _labels_dropped(text: str) -> str:
     return _SAID_LABEL.sub(" ", text) if has_indic_letters(text) else text
 
 
-#: A short name before a colon that opens a line ("Sign in: tap the Rytu Khata icon"): what
+#: A short name before a colon that opens a line ("Sign in: tap the app's icon"): what
 #: the action is for, as an owner heads a sub-step, not a second action. Read as one, the
 #: owner's sign-in action was "two things to do" that no repair could split.
 _ACTION_NAME: Final = re.compile(r"^\s*[A-Za-z][\w'-]*(?:\s+[\w'-]+){0,2}\s*:\s+(?=\S)")

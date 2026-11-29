@@ -2,7 +2,11 @@
   "about": "The devices a step's actions can depend on, and how common on-screen tasks are done on each. Read by the script writer: a step whose actions differ by device is split into one path per device the owner's facts or the call's task name (apps/api/agents/owner_plan_shapes.device_split), and each path's writer is told the platform's own way where the owner's facts give none. Platform facts, never one business's: a business's own screens and buttons come from its facts.",
   "depends": "\\b(?:install\\w*|download\\w*|home\\s*screen|browser|chrome|safari|open\\s+(?:the\\s+|our\\s+|your\\s+)?(?:app|website|site|portal|link|page)|log\\s*(?:s\\s+)?in|sign\\s*(?:s\\s+)?in|settings|notifications?|permissions?|bookmark\\w*|shortcut)\\b",
   "depends_about": "An action done on the person's own device: where the call names two or more devices, such a step gets one path per device.",
-  "is_phone_about": "Whether the platform is a phone, so the screen may be the phone the call is on: the in-call screen rules say tap and offer the speaker only then (calevate_shared.engine.screen_on_phone).",
+  "browsers": "\\b(?:chrome|safari)\\b",
+  "browsers_about": "The web browsers a line can name. Two different ones in one action are two devices' ways, so the script check says split it (apps/api/agents/script_lint.py two_devices_problem); a browser counts apart from the platforms because one browser runs on every platform. Matched ignoring case; each match is one browser by its words. Emptying it leaves only two platforms named in one action to fault.",
+  "setup_place": "\\b(?:chrome|safari|browser|play\\s*store|app\\s*store|[a-z0-9-]+\\.(?:com|in|org|net|app|co))\\b",
+  "setup_place_about": "Where a device's set-up begins: a browser, an app store or a web address. A later step that repeats an action naming one does again what an earlier step did (apps/api/agents/script_shape.py repeated_action_problems); without one, two shared actions are needed. Matched ignoring case.",
+  "is_phone_about":"Whether the platform is a phone, so the screen may be the phone the call is on: the in-call screen rules say tap and offer the speaker only then (calevate_shared.engine.screen_on_phone).",
   "platforms": [
     {
       "id": "android",

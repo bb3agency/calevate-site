@@ -78,11 +78,6 @@ TRADE_ALLOWED: dict[str, tuple[int, str]] = {
         "the translation prompt keeps Indian number units (lakh, crore) as said; "
         "not one trade's word",
     ),
-    "apps/workers/insight_check.py": (
-        1,
-        "a detector: numbers written as words in a generated weekly summary, matched to "
-        "refuse them; never said",
-    ),
     "apps/api/agents/turn_checks.py": (
         1,
         "practice-run reply check of units written in digits: matched, never said",

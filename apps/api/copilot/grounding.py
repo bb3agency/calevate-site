@@ -20,12 +20,13 @@ WHAT IT FORGIVES, because each is a reformatting rather than a new figure: digit
 (1,20,000 and 120000), trailing decimal zeros (Rs 1250.00 and Rs 1250), Indian-script
 digits, a date's parts read separately (2026-11-29 and "29 November"), a clock time read as
 12-hour or 24-hour (23:00 and "11 pm"), list numbering at the start of a line, and numbers
-below `SMALLEST_CHECKED`, which are mostly ordinals and counts a person can see in a short
-list and appear somewhere in almost any corpus anyway.
+below the console's `copilot_number_check_floor`, which are mostly ordinals and counts a
+person can see in a short list and appear somewhere in almost any corpus anyway.
 
 WHAT HAPPENS ON A MISS is the loop's business (`service._run_tool_loop`): the answer is held,
-the model is told which figures it could not trace and asked once to answer again; a second
-miss is shown with `UNCHECKED_NUMBERS_LINE` under it, because withholding an answer that
+the model is told which figures it could not trace and asked to answer again, as often as
+the console's `copilot_number_check_retries` allows (once as shipped); the miss after that
+is shown with `UNCHECKED_NUMBERS_LINE` under it, because withholding an answer that
 may be right over a reformatting this module does not know would be worse than saying
 plainly that one figure was not checked.
 """
@@ -38,9 +39,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
-#: Numbers below this are not checked: single digits are list positions, ordinals and the
-#: count of a list the person is looking at, and they occur in nearly every corpus.
-SMALLEST_CHECKED: Final = 10
+from apps.api.core.settings import get_settings
 
 #: A numeral: digits with optional thousands or lakh grouping, then an optional decimal
 #: part. Not preceded by a letter, digit or point, so an id fragment such as `K12` or the
@@ -125,9 +124,10 @@ def ungrounded_numbers(answer: str, keys: frozenset[str]) -> tuple[str, ...]:
 
     A clock time needs nothing extra here: `grounding_keys` already put both readings of
     every corpus time into `keys`, so "11 pm" against "23:00" (or the reverse) matches."""
+    floor = get_settings().copilot_number_check_floor
     missing: dict[str, None] = {}
     for number in numbers_in(answer):
-        if abs(number) < SMALLEST_CHECKED:
+        if abs(number) < floor:
             continue
         key = _key(number)
         if key not in keys:
@@ -181,7 +181,6 @@ def number_check_note(missing: Sequence[str]) -> str:
 
 
 __all__ = [
-    "SMALLEST_CHECKED",
     "UNCHECKED_NUMBERS_LINE",
     "corpus_of",
     "grounding_keys",

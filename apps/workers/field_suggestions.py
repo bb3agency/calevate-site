@@ -381,7 +381,7 @@ def _stems(text: str) -> set[str]:
 
 def mentioned(choice: str, text: str) -> bool:
     """Whether every word that names something in `choice` is in `text`, a plural read as
-    its singular ("Paddy seeds" in a description that sells "paddy seed"). A choice of no
+    its singular ("Blue pens" in a description that sells "blue pen"). A choice of no
     such word ("Yes", "Other", "6") names no product and passes."""
     return _stems(choice) <= _stems(text)
 

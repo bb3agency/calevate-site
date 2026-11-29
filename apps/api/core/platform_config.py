@@ -383,6 +383,15 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "script_mistake_repair_passes": AppliesRule(LIVE),
     "script_edit_repair_rounds": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),
+    # D-1086: each read through `get_settings()` where it is used, on every request or run.
+    "script_outline_repair_rounds": AppliesRule(LIVE),
+    "copilot_number_check_retries": AppliesRule(LIVE),
+    "copilot_number_check_floor": AppliesRule(LIVE),
+    "weekly_summary_repairs": AppliesRule(LIVE),
+    "campaign_best_false_chance": AppliesRule(LIVE),
+    "business_copy_change_settle_seconds": AppliesRule(
+        LIVE, "changes made after the save wait this long; a run already queued keeps its time"
+    ),
     # D-987: the voice fallback, paging, call checks, objective, safety and publish watch,
     # each read through `get_settings()` on every healer tick or scored window.
     "healer_voice_probe_max_chars": AppliesRule(LIVE),

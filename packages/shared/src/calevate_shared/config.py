@@ -1606,6 +1606,26 @@ class Settings(BaseSettings):
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)
+    # Repairs of a script's outline that drops or bundles the owner's tasks, asked before any
+    # step's words are written (`workers/script_writer.OUTLINE_REPAIR_ROUNDS`, D-1086).
+    script_outline_repair_rounds: int = Field(default=2, ge=1, le=5)
+    # Times Pip is sent back when its answer gives a figure nothing in the conversation
+    # shows; past them the answer is shown with a line saying a number was not checked
+    # (`copilot/service._run_tool_loop`, `copilot/grounding`, D-1075, D-1086). 0 shows it at once.
+    copilot_number_check_retries: int = Field(default=1, ge=0, le=3)
+    # Figures below this in a Pip answer are not checked against the conversation: list
+    # positions, ordinals and the count of a short list (`copilot/grounding`).
+    copilot_number_check_floor: int = Field(default=10, ge=1, le=1000)
+    # Repairs a weekly summary gets when it breaks `insight_check`; past them our own
+    # paragraph is used (`workers/weekly_summary`). 0 uses ours at once.
+    weekly_summary_repairs: int = Field(default=1, ge=0, le=3)
+    # The chance of naming a best campaign or line that is not really ahead, shared among
+    # the measured ones (Bonferroni; `campaigns/account_improve.best_verdict`): with 0.05,
+    # two need 97.5% and five 99%. Lower names a best less often.
+    campaign_best_false_chance: float = Field(default=0.05, gt=0.0, lt=0.5)
+    # Seconds a change to what the business copy is written from waits, so a burst of edits
+    # is written from once (`tenancy/business_copy.change_bucket`).
+    business_copy_change_settle_seconds: int = Field(default=120, ge=30, le=3600)
     # Moving an agent off a voice callers cannot hear (D-987, playbook `voice_fallback`).
     # Every one is read per healer tick or per scored window.
     # Longest probe line, in characters: a Studio probe is spoken on our key and billed per
@@ -2244,6 +2264,13 @@ NO_RESEND_API_KEY_REASON = "no_resend_api_key"
 NO_SMTP_HOST_REASON = "no_smtp_host"
 
 
+def setting_default(name: str) -> Any:
+    """The shipped default of setting `name`, for a module that names the value as a
+    constant (a test's expectation, a derived window) without writing the number again.
+    The live value is `get_settings().<name>`; this is never a substitute for it."""
+    return Settings.model_fields[name].default
+
+
 def email_transport_reason(settings: Settings) -> str | None:
     """Why this deployment can deliver no email, or None when it can. ONE resolver.
 
@@ -2343,4 +2370,5 @@ __all__ = [
     "email_transport_reason",
     "retired_env_key_message",
     "retired_env_keys_in",
+    "setting_default",
 ]

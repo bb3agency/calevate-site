@@ -22,6 +22,8 @@ import re
 from datetime import time
 from typing import Final
 
+from calevate_shared.call_words import LivePattern, say
+
 from apps.api.agents.owner_plan import numbered_items
 
 #: A sentence ends at a full stop, question or exclamation mark followed by a space (so a
@@ -127,40 +129,26 @@ def owner_tasks(text: str) -> list[str]:
     return out
 
 
+def _listed(name: str) -> LivePattern:
+    """The founder's pattern `owner_words.<name>` (`call_words.json`), ignoring case."""
+    return LivePattern(lambda: say(f"owner_words.{name}"), re.I)
+
+
 #: What opens a list of parts the owner wants the script to keep: "Keep every part of the main
 #: task:", "Make sure it covers", "Include", "Do not drop".
-_KEEP_LEAD: Final = re.compile(
-    r"\b(?:keep|include|cover(?:s|ing)?|(?:do\s+not|don'?t|never)\s+(?:drop|skip|leave\s+out|"
-    r"lose)|must\s+(?:have|cover|include)|make\s+sure\s+it\s+(?:has|covers|includes))\b",
-    re.I,
-)
+_KEEP_LEAD: Final = _listed("_KEEP_LEAD")
 #: The same task verbs as `_TASK_VERB`, as the "-ing" form a list of parts is often written in
-#: ("choosing the language, signing in, adding the farm").
-_TASK_GERUND: Final = re.compile(
-    r"^(?:installing|downloading|opening|logging\s*in|signing\s+(?:in|up)|registering|"
-    r"setting(?:\s+up)?|changing|choosing|selecting|picking|adding|entering|recording|"
-    r"filling(?:\s+in)?|uploading|creating|booking|paying|verifying|updating|saving|"
-    r"submitting|connecting|linking|activating|scanning|turning\s+on|switching\s+on|allowing|"
-    r"typing|tapping|placing|ordering|confirming|scheduling)\b",
-    re.I,
-)
+#: ("choosing the language, signing in, adding the first item").
+_TASK_GERUND: Final = _listed("_TASK_GERUND")
 #: A part that is not a step of the call: the opening and its notices are kept by code, and
 #: tone and style bind every step.
-_NOT_A_STEP: Final = re.compile(
-    r"\b(?:opening|greeting|notices?|disclosures?|tone|style|voice|language\s+of\s+the\s+call|"
-    r"rules?)\b",
-    re.I,
-)
+_NOT_A_STEP: Final = _listed("_NOT_A_STEP")
 #: "and" that joins two parts, not two words of one ("for Android and for iPhone").
-_PART_AND: Final = re.compile(r"\s+and\s+(?!(?:for|to|of|in|on|at|by|with|from|then)\b)", re.I)
-_TRAILING_KEEP: Final = re.compile(
-    r"\s+(?:exactly\s+)?(?:as\s+(?:they|it)\s+(?:are|is)|word\s+for\s+word|unchanged)\s*$", re.I
-)
-_LIST_JOINER: Final = re.compile(r"^(?:and|or|also|plus)\s+", re.I)
+_PART_AND: Final = _listed("_PART_AND")
+_TRAILING_KEEP: Final = _listed("_TRAILING_KEEP")
+_LIST_JOINER: Final = _listed("_LIST_JOINER")
 #: A listed part that is a rule for the agent rather than a part of the call.
-_RULE_PART: Final = re.compile(
-    r"^(?:never|do not|don't|dont|avoid|always|only|must|one|each|every|no)\b", re.I
-)
+_RULE_PART: Final = _listed("_RULE_PART")
 
 
 def _listed_parts(text: str) -> list[str]:
@@ -197,7 +185,7 @@ def _kept_list(sentence: str) -> list[str]:
 
 def _task_item(item: str) -> bool:
     """Whether a numbered item asks the person to do something ("Install the app", "Adding
-    the farm"), rather than set the agent a rule ("Ask before assuming")."""
+    the first item"), rather than set the agent a rule ("Ask before assuming")."""
     said = _TASK_LEAD.sub("", item.strip(), count=1)
     return not _RULE_START.match(said) and bool(_TASK_VERB.match(said) or _TASK_GERUND.match(said))
 

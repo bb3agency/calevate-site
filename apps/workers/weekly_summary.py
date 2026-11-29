@@ -18,9 +18,10 @@ only ever names the week that has ended.
 
 THE CHECK. The answer is held to the facts it was given (`insight_check.problems`: no number
 the facts lack, none spelled out, the week's calls said, a rate never without its base, no
-provider named). A failing answer gets ONE repair, told only which digits and fact keys are
-wrong; one still failing is replaced by `weekly_summary.composed_summary`, written by our code
-from the same facts. A bad paragraph is never stored, and the owner still gets the week.
+provider named). A failing answer gets the console's `weekly_summary_repairs` (one as
+shipped), each told only which digits and fact keys are wrong; one still failing is
+replaced by `weekly_summary.composed_summary`, written by our code from the same facts. A
+bad paragraph is never stored, and the owner still gets the week.
 
 Temperature 0.2: the job is restating given facts, where a low temperature is the vendor's
 advice for "a more deterministic or less open-ended response" (Gemini prompting strategies,
@@ -39,6 +40,7 @@ from uuid import UUID
 import httpx
 from arq import Retry
 from calevate_shared.backoff import jittered_delay_s
+from calevate_shared.config import setting_default
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +52,7 @@ from apps.api.core import provider_health
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat, insight_check
 from apps.workers.background_leg import BackgroundLeg, background_leg
@@ -70,8 +73,9 @@ MAX_TENANTS_PER_RUN: Final = 500
 SUMMARY_TIMEOUT_S: Final = 60.0
 #: About 80 words of English, with room: the paragraph is cut to the column's limit anyway.
 SUMMARY_MAX_TOKENS: Final = 300
-#: Repairs after a first answer that fails `insight_check`; then our own paragraph is used.
-REPAIRS: Final = 1
+#: Repairs after a first answer that fails `insight_check`, then our own paragraph is used:
+#: the console's `weekly_summary_repairs`, whose shipped default this is.
+REPAIRS: Final[int] = setting_default("weekly_summary_repairs")
 REPAIR_ASK: Final = (
     "That paragraph does not keep to the facts. Write it again, keeping every rule, and fix "
     "these:\n"
@@ -107,7 +111,7 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
             {"role": "user", "content": weekly_summary.prompt_facts(figures)},
         ]
         summary, result, found = "", "composed", 0
-        for attempt in range(1 + REPAIRS):
+        for attempt in range(1 + get_settings().weekly_summary_repairs):
             async with provider_health.watch(
                 "weekly_summary", chat.provider_of(leg.leg), model=leg.leg.wire_model
             ):
