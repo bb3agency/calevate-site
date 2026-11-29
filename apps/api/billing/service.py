@@ -53,7 +53,7 @@ from apps.api.billing.caps import (
     read_spend_counters,
 )
 from apps.api.billing.credit_packs import PACK_CATALOGUE, CreditPack, pack_paid_for
-from apps.api.billing.list_rates import card_at, self_serve_rate_at
+from apps.api.billing.list_rates import card_at
 from apps.api.billing.models import (
     GRANTED_CREDIT_REASONS,
     LEDGER_KEY_SINCE_SQL,
@@ -2431,6 +2431,14 @@ class MonthSeconds:
     cost_by_rung: dict[str, Decimal]
     #: Per SURCHARGED language model, with everything else under `UNSURCHARGED_MODEL`.
     by_llm_model: dict[str, Decimal]
+    #: Per voice tier (`meta.voice_tier`, both tiers always present). A row with no tier,
+    #: or one this build cannot place, counts as Clear: a minute not proven to be Studio is
+    #: never priced at the Studio rate.
+    by_voice: dict[str, Decimal]
+
+
+#: The voice a row's minutes were spoken in, as the meter stamped it (`pipeline._meter`).
+_ROW_VOICE_SQL: Final = "COALESCE(meta->>'voice_tier', '')"
 
 
 async def rung_seconds(
@@ -2470,14 +2478,16 @@ async def rung_seconds(
             # NUMERIC end to end — a SUM of NUMERIC columns and a SUM of their products.
             # Nothing on this path becomes a float (hard rule 7).
             text(
-                "SELECT tier, llm_model, COALESCE(SUM(secs), 0), COALESCE(SUM(cost), 0) FROM ("
+                "SELECT tier, llm_model, voice, COALESCE(SUM(secs), 0), COALESCE(SUM(cost), 0) "
+                "FROM ("
                 f"  SELECT {_ROW_TIER_SQL} AS tier, "
                 f"   {_SURCHARGED_MODEL_SQL} AS llm_model, "
+                f"   {_ROW_VOICE_SQL} AS voice, "
                 f"    {_BILLED_SECS_SQL} AS secs, "
                 f"   {_ROW_COST_SQL} AS cost "
                 f"  FROM usage_events WHERE tenant_id = :tid AND {_IST_MONTH_WINDOW} "
                 f"  AND {_NOT_AI_UNITS}{_paid_rows(paid_only)}"
-                ") attributed GROUP BY tier, llm_model"
+                ") attributed GROUP BY tier, llm_model, voice"
             ),
             {"tid": tenant_id, **_month_bounds(month, since=since), **_surcharge_binds()},
         )
@@ -2486,7 +2496,8 @@ async def rung_seconds(
     seconds = dict.fromkeys(OVERAGE_RUNGS, Decimal("0"))
     cost = dict.fromkeys(OVERAGE_RUNGS, Decimal("0"))
     by_model: dict[str, Decimal] = {UNSURCHARGED_MODEL: Decimal("0")}
-    for label, model, secs, spent in rows:
+    by_voice: dict[str, Decimal] = dict.fromkeys(VOICE_TIER_LABELS, Decimal("0"))
+    for label, model, voice, secs, spent in rows:
         # An unrecognised label is treated as unattributed rather than trusted: a tier
         # this module does not know is not a tier it can price.
         key = str(label) if str(label) in _NAMED_RUNGS else UNATTRIBUTED_RUNG
@@ -2499,7 +2510,10 @@ async def rung_seconds(
         # surchargeable is precisely the twin this expression exists to avoid.
         bucket = str(model or UNSURCHARGED_MODEL)
         by_model[bucket] = by_model.get(bucket, Decimal("0")) + secs_d
-    return MonthSeconds(by_rung=seconds, cost_by_rung=cost, by_llm_model=by_model)
+        by_voice[stored_voice_tier(str(voice)) or VALUE_VOICE_TIER] += secs_d
+    return MonthSeconds(
+        by_rung=seconds, cost_by_rung=cost, by_llm_model=by_model, by_voice=by_voice
+    )
 
 
 def _minutes_from_seconds(
@@ -2554,6 +2568,8 @@ class MonthTotals:
     by_rung: dict[str, Decimal]
     cost_by_rung: dict[str, Decimal]
     by_llm_model: dict[str, Decimal]
+    #: The third allocation of the same total: minutes per voice tier.
+    by_voice: dict[str, Decimal]
 
 
 async def _tier_totals(
@@ -2616,6 +2632,7 @@ async def _tier_totals(
         by_rung=rung_minutes(read.by_rung),
         cost_by_rung=read.cost_by_rung,
         by_llm_model=llm_model_minutes(read.by_llm_model),
+        by_voice=_minutes_from_seconds(read.by_voice, tuple(VOICE_TIER_LABELS)),
     )
 
 
@@ -3072,7 +3089,8 @@ class _PricedPeriod:
     price one period two ways."""
 
     priced_at: datetime
-    list_rate: Decimal
+    #: The card's list rates in force at `priced_at`, one per voice.
+    list_rates: LotRates
     window: CountingWindow
     lot_charges: LotCharges
     totals: MonthTotals
@@ -3109,7 +3127,7 @@ async def _price_period(
     # The plan's terms were already resolved at `priced_at` for exactly this reason
     # (`billing/plans.py`), and the list price is the prepaid motion's equivalent of a plan
     # rate — the same fact about the same month, so it is asked at the same instant.
-    list_rate = await self_serve_rate_at(session, at=priced_at)
+    list_rates = (await rate_card_at(session, at=priced_at)).list_rates()
     # THE MINUTES AND THE RUNGS COME FROM ONE READ, and it is `_tier_totals`.
     #
     # This function used to sum `telephony_s` itself, in its own query, and then read the
@@ -3203,7 +3221,7 @@ async def _price_period(
 
     return _PricedPeriod(
         priced_at=priced_at,
-        list_rate=list_rate,
+        list_rates=list_rates,
         window=window,
         lot_charges=lot_charges,
         totals=totals,
@@ -3266,7 +3284,7 @@ async def usage_summary(
     # "active, 0 days left" beside charges that were computed as if it had ended.
     at = datetime.now(UTC)
     p = await _price_period(session, tenant_id=tenant_id, period=period, today=today, at=at)
-    list_rate, window, lot_charges, totals = p.list_rate, p.window, p.lot_charges, p.totals
+    window, lot_charges, totals = p.window, p.lot_charges, p.totals
     trial, trial_active = window.trial, window.trial_active
     period_on_us = window.period_on_us
     voices = lot_charges.by_voice
@@ -3379,10 +3397,10 @@ async def usage_summary(
     calling = (
         absorbed_calling_inr(
             plan_tier=tier,
-            minutes=minutes,
+            minutes_by_voice=totals.by_voice,
             overage_cost_inr=overage_cost,
             llm_surcharge_inr=surcharge.total_inr,
-            self_serve_rate_inr_per_min=list_rate,
+            list_rates=p.list_rates,
         )
         if period_on_us
         else calling_revenue_inr(
@@ -3950,10 +3968,10 @@ def calling_revenue_inr(
 def absorbed_calling_inr(
     *,
     plan_tier: str | None,
-    minutes: Decimal,
+    minutes_by_voice: Mapping[str, Decimal],
     overage_cost_inr: Decimal,
     llm_surcharge_inr: Decimal,
-    self_serve_rate_inr_per_min: Decimal,
+    list_rates: LotRates,
 ) -> Decimal:
     """WHAT A PERIOD ON US *WOULD* HAVE COST — the counterfactual, and only that (D-536).
 
@@ -3964,17 +3982,24 @@ def absorbed_calling_inr(
     which is why it is a second function rather than a flag on the first. Two names for two
     quantities: one is what the ledger took, the other is what it deliberately did not.
 
-    **THE ARITHMETIC IS THE PIPELINE'S OWN.** The meter accrues exactly
-    `prepaid_billed_inr(minutes, list_rate) + surcharge` into `spend_state.billed_inr` for a
-    call that was on us, so this is the same rule stated once more at period scale rather
-    than a second estimate of the same thing.
+    A prepaid period is priced PER VOICE at the card's list rates (`RateCard.list_rates`),
+    which is what the meter debits a minute at on a wallet with no lot
+    (`lots.CallDemand.fallback_rates`). One list rate for both voices priced a Studio minute
+    at the Clear rate, understating what a Studio trial gave away.
 
     A MANAGED tenant on a trial is absorbed at the overage its plan would have charged,
     which is `calling_revenue_inr`'s managed branch unchanged — there is no wallet in that
     motion and nothing about it is counterfactual except that it is not invoiced.
     """
     if plan_tier in PREPAID_TIERS:
-        return self_serve_rate_inr_per_min * minutes + llm_surcharge_inr
+        talk = sum(
+            (
+                minutes_by_voice.get(tier, Decimal("0")) * list_rates.rate_for(tier)
+                for tier in VOICE_TIER_LABELS
+            ),
+            Decimal("0"),
+        )
+        return talk + llm_surcharge_inr
     return overage_cost_inr + llm_surcharge_inr
 
 
