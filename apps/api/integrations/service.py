@@ -827,7 +827,7 @@ def expand_events(
             code="auto_subscribe_needs_all_events",
             title="New events need every event",
             detail="Receiving events we add later is offered only with every event (`*`).",
-            remediation='Send `events: ["*"]`, or turn off auto_subscribe_new_events.',
+            remediation="Choose every event (`*`), or stop asking for events added later.",
             fields=[
                 {
                     "field": "auto_subscribe_new_events",

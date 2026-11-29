@@ -20,31 +20,31 @@ from typing import Final
 from apps.api.core.console_links import DOMAIN as _DOMAIN
 
 #: Mirrors `--brand` — the resting green.
-BRAND: Final = "#16a05d"
+BRAND: Final = "#1f8a4c"
 #: Mirrors `--brand-strong` — the primary button.
-BRAND_STRONG: Final = "#0f6b3d"
+BRAND_STRONG: Final = "#14683a"
 #: Mirrors `--brand-soft` — the tint behind icon medallions and callouts.
-BRAND_SOFT: Final = "#eaf8f0"
+BRAND_SOFT: Final = "#e5f1e0"
 #: Mirrors `--app` — the page behind the cards.
-APP: Final = "#fafafa"
+APP: Final = "#f9f3e4"
 #: Mirrors `--surface` — the card itself.
-SURFACE: Final = "#ffffff"
+SURFACE: Final = "#fffcf4"
 #: Mirrors `--line` — hairline borders.
-LINE: Final = "#e2e8f0"
+LINE: Final = "#e6dbc2"
 #: Mirrors `--text`, `--text-muted`, `--text-faint`. All three carry small text on the
 #: web and are held to WCAG 1.4.3 AA against `--surface`; the same holds in mail, where
-#: the background is the same white.
-TEXT: Final = "#171a1c"
-TEXT_MUTED: Final = "#475569"
-TEXT_FAINT: Final = "#5d6b80"
+#: the card behind it is the same `SURFACE`.
+TEXT: Final = "#1e2b3c"
+TEXT_MUTED: Final = "#4d4a45"
+TEXT_FAINT: Final = "#655f56"
 #: Mirror `--danger`, `--danger-soft`, `--danger-line`: the state that needs action now.
-DANGER: Final = "#be123c"
-DANGER_SOFT: Final = "#fff1f2"
-DANGER_LINE: Final = "#fecdd3"
+DANGER: Final = "#a81e32"
+DANGER_SOFT: Final = "#fbe9e6"
+DANGER_LINE: Final = "#f0c3bd"
 #: Mirror `--warn`, `--warn-soft`, `--warn-line`: a caution worth reading, not an outage.
-WARN: Final = "#92400e"
-WARN_SOFT: Final = "#fffbeb"
-WARN_LINE: Final = "#fde68a"
+WARN: Final = "#86500a"
+WARN_SOFT: Final = "#fbf0d4"
+WARN_LINE: Final = "#ecd59c"
 
 #: The body stack. `-apple-system` and `BlinkMacSystemFont` resolve to SF/Segoe on the
 #: two clients that render most of our mail; `Helvetica Neue` and `Arial` cover the rest

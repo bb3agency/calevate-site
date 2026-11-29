@@ -1207,9 +1207,9 @@ def _refuse_browser(request: Request) -> None:
             kind="permission",
             code="api_key_browser_refused",
             title="API keys work from servers only",
-            detail="This request came from a web page, and API keys are not accepted there.",
+            detail="API keys are not accepted from a web page, and this came from one.",
             remediation=(
-                "Call the API from your own server or automation tool, where the key stays "
+                "Use the key from your own server or automation tool, where it stays "
                 "secret. Never put a key in a web page or an app people download."
             ),
         )
@@ -1247,7 +1247,7 @@ async def current_api_key(request: Request) -> ApiKeyCall:
             kind="permission",
             code="api_key_address_refused",
             title="Not from this address",
-            detail="This key is limited to certain addresses, and this request came from another.",
+            detail="This key is limited to certain addresses, and this came from another.",
             remediation="Call from an allowed address, or change the key's allowed addresses.",
         )
     version = effective_version(request.headers.get(VERSION_HEADER), pinned=key.api_version)
@@ -1303,7 +1303,7 @@ def requires_key(permission: Permission) -> PermissionDependency:
                 kind="permission",
                 code="scope_missing",
                 title="This key lacks a permission",
-                detail=f"This request needs `{permission}`, and this key does not carry it.",
+                detail=f"This needs `{permission}`, and this key does not carry it.",
                 remediation=(
                     "Make a key with that permission in Integrations → Developers. A key "
                     "never carries more than the person who made it holds."

@@ -187,6 +187,8 @@ BORN_IST_SLOTS: dict[str, tuple[int, int, str]] = {
     "cron:send_morning_digests": (8, 2, "D-1048"),
     "cron:distil_copilot_memories": (3, 25, "D-982"),
     "cron:write_weekly_summaries": (7, 50, "D-1044"),
+    "cron:sweep_integration_events": (3, 57, "D-1049"),
+    "cron:sweep_api_requests": (4, 34, "D-1047"),
 }
 
 #: Crons that run every hour of an IST working window rather than once a day.

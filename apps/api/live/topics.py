@@ -280,6 +280,12 @@ _PERSONAL = (
 #: Tables whose writes announce nothing, with the reason. A new table goes in one map or
 #: the other; the test refuses a table in neither.
 QUIET_TABLES: Final[dict[str, str]] = {
+    "api_keys": "an account's API keys, changed only from their own screen, which refetches",
+    "api_requests": "the API key request log; its screen refreshes it on a timer",
+    "integration_events": (
+        "the public events feed (D-1049), read by the client's own server, never a screen"
+    ),
+    "integration_event_cursors": "each feed reader's read position, moved only by its own ack",
     "audit_log": "the tamper-evident ledger; read on demand, and every write would echo",
     "first_run_recordings": "a brief clip kept only until it is text; its one screen polls it",
     "first_runs": "one owner's first-run state; the first-run screen polls it while a job runs",

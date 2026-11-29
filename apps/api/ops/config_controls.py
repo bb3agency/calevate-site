@@ -78,6 +78,10 @@ FREE_TEXT: Final[dict[str, str]] = {
     "razorpay_key_id": "a key id issued in the Razorpay dashboard",
     "gst_supplier_legal_name": "our legal name, printed verbatim",
     "gst_supplier_address": "our registered address, printed verbatim",
+    "support_contact_hours": 'our support hours as clients read them, e.g. "Mon-Sat, 9am-7pm IST"',
+    "vapid_subject": (
+        "a mailto: or https: address the push services can reach us at, checked by its pattern"
+    ),
     "gst_supplier_gstin": "a registration number issued by the GST portal",
     "gst_supply_sac": "a code the accountant chooses",
     "kyc_verification_client_id": "an id issued in the KYC provider's dashboard",

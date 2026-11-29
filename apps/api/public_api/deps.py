@@ -58,7 +58,7 @@ def require_agent(call: ApiKeyCall, agent_id: UUID | None) -> None:
         kind="permission",
         code="api_key_agent_refused",
         title="Not with this agent",
-        detail="This key is limited to certain agents, and this request names another.",
+        detail="This key is limited to certain agents, and this names another.",
         remediation="Use one of the key's agents, or make a key for this agent.",
     )
 
@@ -137,9 +137,9 @@ async def spend_daily_call(
             kind="transient",
             code="api_daily_call_budget",
             title="Today's API calls are used up",
-            detail=f"This account may place {budget} calls a day through the API.",
+            detail=f"This account may place {budget} calls a day with its API keys.",
             status=429,
-            remediation="Calls through the API start again at midnight India time.",
+            remediation="API key calls start again at midnight India time.",
             headers={"Retry-After": str(resets)},
         )
     return key

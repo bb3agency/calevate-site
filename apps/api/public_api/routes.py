@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.rates import PREPAID_TIERS
+from apps.api.billing.rates import PREPAID_TIERS, ROUNDING
 from apps.api.billing.service import get_balance, plan_tier_of
 from apps.api.billing.trials import read_trial
 from apps.api.campaigns import routes as campaign_routes
@@ -134,7 +134,7 @@ async def balance(
     trial = await read_trial(session, tenant_id=tenant_id)
     amount = (await get_balance(session, tenant_id=tenant_id)).amount_inr
     return s.PublicBalanceOut(
-        balance_inr=str(amount.quantize(Decimal("0.01"))),
+        balance_inr=str(amount.quantize(Decimal("0.01"), rounding=ROUNDING)),
         prepaid=(await plan_tier_of(session, tenant_id)) in PREPAID_TIERS,
         outbound_stopped=await credits_exhausted(session, tenant_id=tenant_id),
         on_trial=trial is not None and trial.is_active(at=now),

@@ -1319,12 +1319,20 @@ def _english_question(clause: str) -> bool:
 _QUESTION_STEM: Final = _LivePattern(lambda: _say("turn_checks._QUESTION_STEMS"), re.IGNORECASE)
 
 
+#: An indefinite ending turns a Telugu question word into a statement: ఎలాగైనా "somehow",
+#: ఎక్కడో "somewhere", ఎప్పుడైనా "any time". A stem followed by one asks nothing.
+_INDEFINITE_ENDING: Final = re.compile(r"(?:ైనా|ైన|ో|aina|ainaa|o)$", re.IGNORECASE)
+
+
 def _asks_by_word(said: str) -> bool:
     """A "?" or a Telugu or Hindi question word, bare or with an ending joined on."""
     if "?" in said or _WIDE_QUESTION in said:
         return True
     words = [w.lower() for w in _TOKEN.findall(said)]
-    return any(w in _QUESTION_WORDS() or _QUESTION_STEM.match(w) for w in words)
+    return any(
+        w in _QUESTION_WORDS() or (_QUESTION_STEM.match(w) and not _INDEFINITE_ENDING.search(w))
+        for w in words
+    )
 
 
 def asks_question(said: str) -> bool:

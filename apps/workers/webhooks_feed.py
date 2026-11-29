@@ -21,8 +21,9 @@ from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
-#: 03:27 IST, at a minute no other fleet-wide walk uses (`tests/job_registration_test.py`).
-FEED_SWEEP_HOUR_UTC: Final = 21
+#: 03:57 IST (`settings.CRON_TIMEZONE`, D-709), at a minute no other fleet-wide walk uses
+#: (`tests/job_registration_test.py`).
+FEED_SWEEP_HOUR: Final = 3
 FEED_SWEEP_MINUTE: Final = 57
 #: Rows one statement deletes; the loop stops at the first short batch.
 SWEEP_BATCH: Final = 5000
@@ -78,4 +79,4 @@ async def sweep_integration_events(ctx: dict[str, Any]) -> str:
     return f"removed={removed} failed={failed} probed={probed}"
 
 
-__all__ = ["FEED_SWEEP_HOUR_UTC", "FEED_SWEEP_MINUTE", "sweep_integration_events"]
+__all__ = ["FEED_SWEEP_HOUR", "FEED_SWEEP_MINUTE", "sweep_integration_events"]

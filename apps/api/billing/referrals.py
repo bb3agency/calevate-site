@@ -132,7 +132,7 @@ def _unknown(code: str) -> ProblemError:
                 "message": "Not recognised. Check the code, or leave it empty.",
             }
         ],
-        remediation="Copy the code from your partner's link again, or leave the field empty.",
+        remediation="Copy the code from your partner's link again, or leave it empty.",
     )
 
 

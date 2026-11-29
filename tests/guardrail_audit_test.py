@@ -1232,6 +1232,9 @@ class TestRedactionExposure:
             "SubjectExportLeadOut.data",
             # One call's own captured details in the same access document (E7-01).
             "SubjectExportCallOut.captured",
+            # An event's base body on the public events feed, phone masked by
+            # `feed.serialize` exactly as the webhook body is.
+            "FeedEventOut.data",
         }
 
 

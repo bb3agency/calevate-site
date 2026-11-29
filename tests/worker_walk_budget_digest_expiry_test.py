@@ -16,10 +16,17 @@ import pytest
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.workers import credit_expiry, owner_digest
 from apps.workers.fleet_walk import WalkBudget
+from sqlalchemy import text
 
 _TWO_TENANTS = (
     "SELECT CAST('00000000-0000-7000-8000-00000000a001' AS uuid) "
     "UNION ALL SELECT CAST('00000000-0000-7000-8000-00000000a002' AS uuid)"
+)
+#: `owner_digest._OPTED_IN` is bound per slot, so its stand-in takes the same `:slot`.
+_TWO_OPTED_IN = text(
+    "SELECT id FROM ("
+    + _TWO_TENANTS.replace("AS uuid) ", "AS uuid) AS id ", 1)
+    + ") t WHERE CAST(:slot AS text) IS NOT NULL"
 )
 
 
@@ -67,7 +74,7 @@ async def test_owner_digests_retry_when_the_budget_runs_out(
         return "sent"
 
     monkeypatch.setattr(owner_digest, "WalkBudget", lambda *a, **k: _spent())
-    monkeypatch.setattr(owner_digest, "_OPTED_IN", _TWO_TENANTS)
+    monkeypatch.setattr(owner_digest, "_OPTED_IN", _TWO_OPTED_IN)
     monkeypatch.setattr(owner_digest, "send_one", _send_one)
 
     with pytest.raises(owner_digest.Retry):
@@ -85,7 +92,7 @@ async def test_owner_digests_alert_when_the_last_try_is_still_cut_short(
 
     monkeypatch.setattr(owner_digest, "alert", alerts)
     monkeypatch.setattr(owner_digest, "WalkBudget", lambda *a, **k: _spent())
-    monkeypatch.setattr(owner_digest, "_OPTED_IN", _TWO_TENANTS)
+    monkeypatch.setattr(owner_digest, "_OPTED_IN", _TWO_OPTED_IN)
     monkeypatch.setattr(owner_digest, "send_one", _send_one)
 
     result = await owner_digest.send_owner_digests({"job_try": WORKER_MAX_TRIES})

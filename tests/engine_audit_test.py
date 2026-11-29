@@ -1701,6 +1701,9 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         "insights",
         "issues",
         "note",
+        # A test-chat tool use's `input` (`engine/thinnest`, test-chat.md:616-635): what the
+        # agent sent a tool. A plain English word we use everywhere for a value typed in.
+        "input",
         "objections",
         # `contact.opted_out` `data.reason` (D-767), the caller's words; `reason` is also our
         # own field across this tree (a live apply's reason, an offer's refusal reason).

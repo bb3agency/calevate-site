@@ -26,7 +26,7 @@ async def test_each_queued_job_is_put_live_and_a_refusal_does_not_stop_the_rest(
     tenant_id, campaign_id, line_id = uuid4(), uuid4(), uuid4()
     seen: list[tuple[UUID, str, UUID]] = []
 
-    async def _put_live(tenant: UUID, kind: str, job_id: UUID) -> None:
+    async def _put_live(tenant: UUID, kind: str, job_id: UUID, *, always: bool = False) -> None:
         seen.append((tenant, kind, job_id))
         if kind == "campaign":
             raise ProblemError.business_rule("not_ready", "Not ready.")

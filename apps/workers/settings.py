@@ -410,7 +410,7 @@ from apps.workers.webhooks_breaker import (
     pause_failing_endpoints,
 )
 from apps.workers.webhooks_feed import (
-    FEED_SWEEP_HOUR_UTC,
+    FEED_SWEEP_HOUR,
     FEED_SWEEP_MINUTE,
     sweep_integration_events,
 )
@@ -1509,7 +1509,7 @@ CRON_JOBS = [
     _cron(
         traced_job(sweep_integration_events),
         walk=fleet_wide("one tenant_session per organization, bounded deletes"),
-        hour={FEED_SWEEP_HOUR_UTC},
+        hour={FEED_SWEEP_HOUR},
         minute={FEED_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),

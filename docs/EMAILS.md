@@ -53,6 +53,7 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 | N13 | Campaign finished (D-1048) | a campaign completes, unless the owner switched its email off in Alerts; held by quiet hours and folded by the daily limit | billing address + active owners | Your campaign finished | `workers/notifications.notify_campaign_finished` |
 | N14 | Alerts that waited (D-1048) | quiet hours end, or the day ends after the daily limit was reached, with alerts held | billing address + active owners | While you were away: {n} alerts · {n} more alerts from today | `workers/notifications.release_held_alerts` |
 | N15 | Sample alert (D-1048) | a person presses Send me a sample email in Alerts | that person's own address | Sample alert from your AI agent | `workers/notifications.send_alert_sample` |
+| N16 | Event destination paused | your server kept refusing the events we sent, so we stopped sending to it | billing address + active owners | We paused sending to {destination} | `workers/webhooks_breaker.py` |
 
 ### Billing (`BIL`)
 
