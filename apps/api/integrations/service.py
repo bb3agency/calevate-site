@@ -103,12 +103,12 @@ from apps.api.crm.turn_times import TimedLine, line_times, stored_timeline
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.integrations import leadsquared
-from apps.api.integrations.payload import FIELDS_KEY, event_value
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
     assert_public_http_url,
     egress_client,
 )
+from apps.api.integrations.payload import FIELDS_KEY, event_value
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
 log = get_logger(__name__)

@@ -196,8 +196,7 @@ def test_a_starters_whatsapp_fills_each_blank_from_what_it_is_labelled() -> None
         {"source": "text", "text": ""},
     )
     found = {
-        s.key: s
-        for s in starters.build(_account(date_fields=(visit,), template_values=values[:1]))
+        s.key: s for s in starters.build(_account(date_fields=(visit,), template_values=values[:1]))
     }
     sent = next(s for s in found["qualify_new_leads"].steps if s.kind == "whatsapp")
     assert [v.source for v in sent.values] == ["business_name"]

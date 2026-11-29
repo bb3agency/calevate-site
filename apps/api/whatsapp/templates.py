@@ -4,8 +4,8 @@ client's own (D-784).
 Every in-call WhatsApp is a template, because we cannot see the client's 24-hour window
 (`actions/whatsapp.py`). On connect, Calevate submits up to four UTILITY templates (those the
 business needs, `standard_for`) to the client's account, in each language it may use that
-has the founder's wording (`standard_languages`); the client may add their own. Meta reviews each one
-("can take up to 24 hours", templates/template-review.md, read 15 Oct 2026) and reports the
+has the founder's wording (`standard_languages`); the client may add their own. Meta
+reviews each one ("can take up to 24 hours", templates/template-review.md, read 15 Oct 2026) and reports the
 outcome on the `message_template_status_update` webhook, which `apply_status_update` records.
 
 Template rules checked here before Meta sees them, each from Meta's pages read 15 Oct 2026:
