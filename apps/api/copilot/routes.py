@@ -457,7 +457,7 @@ async def ask_copilot(
                     *payload.facts,
                     CopilotFact(
                         key="remembered",
-                        label="What you have told the assistant before",
+                        label=memory.REMEMBERED_LABEL,
                         value=memory.render_for_prompt(remembered),
                     ),
                 ]
