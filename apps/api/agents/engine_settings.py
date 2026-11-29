@@ -12,25 +12,30 @@ which ones moved.
 
 The config compared against is the one a publish RIGHT NOW would send, built by the same
 `service._to_config` and `handoff.spec_for` the publish uses, for `engine_drift_for`'s reason:
-a second rendering would drift on the field nobody looks at. An experiment arm differs from
-its agent only in its script, so the agent's own config is the arm's settings too.
+a second rendering would drift on the field nobody looks at. An experiment arm is compared
+with its own config (`service._variant_config`): it differs from its agent in its script, and
+so in the step list and business line the script carries.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 from uuid import UUID
 
 from calevate_shared.engine import AgentConfig, EngineAgentRef
 from calevate_shared.engine_scope import is_customer_workspace, scope_of
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+
+if TYPE_CHECKING:
+    from apps.api.agents.service import AgentRow
 
 log = get_logger(__name__)
 
@@ -108,6 +113,9 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
         "own_rules",
         # Our call rules in place of the engine's defaults, or the defaults (D-850).
         "call_instructions",
+        # The script's [BUSINESS] line, carried outside the instructions, so the script's
+        # read-back does not cover it.
+        "business_line",
     }
 )
 
@@ -178,6 +186,39 @@ async def _voice_as_workspace_holds(
         return config.model_copy(update={"engine_voice_id": None})
 
 
+async def _arm_config(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent: AgentRow,
+    engine_agent_ref: str,
+) -> AgentConfig | None:
+    """The config a running arm's publish sends, as the script drift sweep builds it
+    (`publishing.engine_drift_for`); None when no running arm names the ref any more."""
+    from apps.api.agents.handoff import spec_for
+    from apps.api.agents.publishing import _ARM_BY_ENGINE_REF_SQL
+    from apps.api.agents.service import _variant_config
+
+    arm = (
+        await session.execute(
+            text(_ARM_BY_ENGINE_REF_SQL), {"aid": agent["id"], "ref": engine_agent_ref}
+        )
+    ).first()
+    if arm is None:
+        return None
+    handoff, _duty = await spec_for(session, dict(agent))
+    return _variant_config(
+        tenant_id,
+        agent,
+        UUID(str(arm[0])),
+        str(arm[1]),
+        str(arm[3]),
+        str(arm[2]),
+        engine=get_engine(),
+        handoff=handoff,
+    )
+
+
 async def check_agent_settings(
     *, tenant_id: UUID, agent_id: UUID, engine_agent_ref: str
 ) -> SettingsCheck | None:
@@ -224,9 +265,20 @@ async def check_agent_settings(
                 config = await campaign_config(
                     session, tenant_id=tenant_id, campaign_id=holder.holder_id, agent=row
                 )
+            elif holder.kind == "arm":
+                # An arm holds its own script, so no steps and its own [BUSINESS] line
+                # (`service._variant_config`); compared with the agent's, both read as drift
+                # and the repair wrote the agent's steps onto the arm under test.
+                arm = await _arm_config(
+                    session, tenant_id=tenant_id, agent=row, engine_agent_ref=engine_agent_ref
+                )
+                if arm is None:
+                    log.info("engine_settings_check_not_held", extra={"agent_id": str(agent_id)})
+                    return None
+                config = arm
             else:
-                # The agent, an arm (only its script differs) or its test copy, which holds
-                # "Just the business" when it was last published as that.
+                # The agent or its test copy, which holds "Just the business" when it was
+                # last published as that.
                 held = (
                     await business_row(session, tenant_id=tenant_id, agent=row)
                     if holder.business_only

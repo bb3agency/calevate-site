@@ -197,6 +197,7 @@ def platform_prompt_revision() -> str:
     """
     from calevate_shared.call_script import (
         COLLECT_HEADER,
+        ENDING_HEADER,
         OPENING_HEADER,
         PRONOUNCE_LEAD,
         CallScript,
@@ -348,6 +349,11 @@ def platform_prompt_revision() -> str:
                 )
             )
         )
+    # A script with its own [ENDING] gets the shorter close bullet (`engine._how_to_speak`),
+    # which no reference above composes.
+    parts.append(
+        compose_engine_prompt(cfg.model_copy(update={"system_prompt": f"S\n{ENDING_HEADER}\nE"}))
+    )
     # How the greeting field orders the opening line and the notices (D-861), and the
     # introduction with its salutation in each language that has one (D-865), which the
     # reference agents above cannot show: their script has no opening line.

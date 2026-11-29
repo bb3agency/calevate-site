@@ -1622,14 +1622,22 @@ def shown_in_call(script: CallScript, languages: Sequence[str]) -> CallScript:
     if not languages:
         return script
     stages = [
-        stage.model_copy(
-            update={"examples": {t: stage.examples[t] for t in _example_tags(stage, languages)}}
-        )
-        if stage.examples
-        else stage
-        for stage in script.stages
+        _examples_shown(stage, languages) if stage.examples else stage for stage in script.stages
     ]
     return script.model_copy(update={"stages": stages})
+
+
+def _examples_shown(stage: ConversationStage, languages: Sequence[str]) -> ConversationStage:
+    """`stage` with only the examples the call shows. A stage left with none speaks its
+    "sounds like" line again, which its save measured nowhere (the examples supersede it);
+    where that line would push the detail past the engine's 600 characters it is left out,
+    because the cut falls at the end, on the pointers to the step's actions and answers."""
+    shown = stage.model_copy(
+        update={"examples": {t: stage.examples[t] for t in _example_tags(stage, languages)}}
+    )
+    if not shown.examples and len(_stage_detail(shown)) > STAGE_DETAIL_MAX:
+        shown = shown.model_copy(update={"sounds_like": ""})
+    return shown
 
 
 def native_steps(
