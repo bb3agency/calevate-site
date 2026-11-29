@@ -39,9 +39,20 @@ function removes(s: LeadSuggestion): boolean {
   return s.kind === "remove_choices" || s.kind === "remove_fields";
 }
 
+/**
+ * Where the change came from. A "Stop noting" row says which of the server's two reasons it is
+ * ("Not in your request's details", "Already on every call"): both can be offered at once, and
+ * with only "What it's for" under them the two rows read the same.
+ */
 function evidence(s: LeadSuggestion): string {
   if (s.callers > 0) return `${s.callers} ${s.callers === 1 ? "caller" : "callers"} asked`;
+  if (s.kind === "remove_fields" && s.field_label.trim()) return s.field_label.trim();
   return SOURCE[s.source];
+}
+
+/** The row's name for its buttons: a "Stop noting" title alone is not unique on the list. */
+function rowName(s: LeadSuggestion): string {
+  return s.kind === "remove_fields" ? `${title(s)}, ${evidence(s)}` : title(s);
 }
 
 export function LeadSuggestions({
@@ -63,7 +74,21 @@ export function LeadSuggestions({
 }) {
   const { query, accept, acceptAll, dismiss, check } = api;
   const data = query.data;
-  if (!data) return null;
+  if (!data) {
+    // Still loading: nothing, so the editor below does not jump. A failed read says so with a
+    // retry; hidden, it took "Check now" and every waiting change with it.
+    if (!query.isError) return null;
+    return (
+      <section aria-labelledby="lead-suggestions-heading" className="rounded-card border border-line p-4">
+        <h3 id="lead-suggestions-heading" className="text-body font-semibold text-ink">
+          Suggested changes
+        </h3>
+        <div className="mt-2">
+          <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+        </div>
+      </section>
+    );
+  }
   const busy = acceptAll.isPending || accept.isPending || dismiss.isPending;
   const reading = data.state === "queued" || data.state === "running";
   const suggestions = data.suggestions;
@@ -224,7 +249,7 @@ function Row({
             <button
               type="button"
               className={QUIET_ICON_BUTTON}
-              aria-label={`Not now: ${title(s)}`}
+              aria-label={`Not now: ${rowName(s)}`}
               title="Not now"
               disabled={dismissDisabled}
               onClick={onDismiss}

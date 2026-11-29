@@ -546,6 +546,67 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     const details = screen.getByRole("list", { name: "Details" });
     expect(details.textContent).toContain("Setup Progress");
     expect(screen.getByText("Phone Type").className).toContain("line-through");
+    // Under it, which of the server's reasons it is, not the source's general "What it's for".
+    expect(screen.getByText(/^Not in your request's details/)).toBeTruthy();
+    expect(screen.queryByText(/^What it's for/)).toBeNull();
+  });
+
+  it("tells two Stop noting rows apart, on screen and on their buttons", async () => {
+    const stop = (id: string, label: string, values: string[]) => ({
+      id,
+      kind: "remove_fields" as const,
+      field_key: "",
+      field_label: label,
+      values,
+      field_type: null,
+      reason: "",
+      source: "purpose" as const,
+      callers: 0,
+    });
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": withBhk(),
+      "/v1/inbound-lines/l1/notes": BHK_NOTES,
+      [BASE]: suggestions({
+        suggestions: [
+          stop("00112233445566aa", "Not in your request's details", ["Phone Type"]),
+          stop("00112233445566bb", "Already on every call", ["Setup Progress"]),
+        ],
+      }),
+    });
+    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    expect(screen.getAllByText("Stop noting 1 detail")).toHaveLength(2);
+    expect(screen.getByText(/^Already on every call/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Not now: Stop noting 1 detail, Not in your request's details" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Not now: Stop noting 1 detail, Already on every call" })).toBeTruthy();
+  });
+
+  it("says when the suggestions could not be read, and reads them again on Retry", async () => {
+    let failed = false;
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": withBhk(),
+      "/v1/inbound-lines/l1/notes": BHK_NOTES,
+      [BASE]: () => {
+        if (failed) return suggestions();
+        failed = true;
+        return problem(503, {
+          type: "https://calevate.tech/problems/unavailable",
+          title: "Not available",
+          status: 503,
+          kind: "transient",
+          retryable: true,
+          detail: "The suggestions could not be read.",
+        });
+      },
+    });
+    await screen.findByText("The suggestions could not be read.");
+    expect(screen.getByRole("heading", { name: "Suggested changes" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    expect(calls.filter((c) => c.method === "GET" && c.path === BASE).length).toBeGreaterThan(1);
   });
 
   it("accepts all of them in one request", async () => {
