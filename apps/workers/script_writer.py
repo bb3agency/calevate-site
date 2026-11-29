@@ -77,7 +77,7 @@ from apps.api.agents.owner_plan_shapes import (
     adoption_call,
     adoption_framed,
     adoption_in_place,
-    device_split,
+    fitted_split,
     owner_reason_answers,
     owner_reasons,
     with_noted_details,
@@ -86,6 +86,7 @@ from apps.api.agents.owner_plan_shapes import (
 from apps.api.agents.owner_plan_text import (
     SECTION_BUDGET,
     checkpoint_points,
+    device_ways,
     every_step_rules,
     owner_answers,
     owner_cases,
@@ -702,6 +703,33 @@ OWNER_PARTS_OUTLINE_NOTE: Final = (
 )
 
 
+#: The outline's room where code adds a step per phone to the owner's parts laid per phone.
+#: Joining a part that has the person do nothing first keeps every action its own turn.
+OUTLINE_ROOM_NOTE: Final = (
+    "Code gives {parts} one more step for each phone, so plan at most {room} steps. Where "
+    "the owner's parts are more, first join a part that only has them open it and sends the "
+    "call on with the part after it, and only then two neighbouring sub-steps; name a joined "
+    'step for both, "<first part> and <second part>", and keep each action its own turn.'
+)
+
+
+def outline_room(context: ScriptContext) -> str:
+    """`OUTLINE_ROOM_NOTE` for a request that lays a part per phone and names two phones or
+    more, "" otherwise: told nothing, the outline kept every part and left the split no room
+    (`owner_plan_shapes.fitted_split` still makes it, by joining two parts in code)."""
+    text = " ".join((context.main_task, context.instruction, *context.brief.facts))
+    devices = named_platforms(text)
+    per_phone = [
+        s.name for s in owner_sections(context.owners_words) if len(device_ways(s.body)) > 1
+    ]
+    if len(devices) < 2 or not per_phone:
+        return ""
+    return OUTLINE_ROOM_NOTE.format(
+        parts=", ".join(f'"{name}"' for name in per_phone),
+        room=MAX_SCRIPT_STAGES - len(per_phone) * len(devices),
+    )
+
+
 def adopting(context: ScriptContext) -> bool:
     """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
     the agent places whose job is getting people to start or keep using something."""
@@ -741,7 +769,7 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     text = " ".join((context.main_task, context.instruction, *context.brief.facts))
     if plan.source != "script":
         plan = with_owner_routes(plan, context.owners_words)
-    plan = device_split(plan, text, owner_text=context.owners_words)
+    plan = fitted_split(plan, text, owner_text=context.owners_words)
     return with_noted_details(plan, collect)
 
 
@@ -758,6 +786,8 @@ def outline_request(
         lines.append(ADOPTION_OUTLINE_NOTE)
     if owner_sections(context.owners_words):
         lines.append(OWNER_PARTS_OUTLINE_NOTE)
+        if room := outline_room(context):
+            lines.append(room)
     if tasks:
         lines.append(
             "The owner's tasks for the person, in their order (each its own step):\n"

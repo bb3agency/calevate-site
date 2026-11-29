@@ -26,10 +26,13 @@ theirs (`owner_plan.with_owner_plan`).
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import replace
+from itertools import pairwise
 from typing import Final
 
 from calevate_shared.call_script import (
+    MAX_PROCEDURE_STEPS,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,
     SPECIAL_TARGETS,
@@ -46,14 +49,18 @@ from calevate_shared.extraction import ExtractionField
 
 from apps.api.agents.owner_plan import numbered_items
 from apps.api.agents.owner_plan_text import (
+    PART_JOIN,
+    OwnerSection,
     device_ways,
     owner_cases,
     owner_routes,
     owner_sections,
+    owner_steps,
     part_for,
     routes_only,
     says_first,
     section_for,
+    whole_part,
 )
 from apps.api.agents.script_plan import (
     BUSY_WAY_OUT,
@@ -662,7 +669,9 @@ def _article(label: str) -> str:
     return "an" if label[:1].casefold() in "aeiou" else "a"
 
 
-def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPlan:
+def device_split(
+    plan: ScriptPlan, text: str, owner_text: str = "", *, room: int = MAX_SCRIPT_STAGES
+) -> ScriptPlan:
     """`plan` with each step that acts on the person's device given one side step per device,
     for each device `text` (the call's task, the owner's request and facts) names, when it
     names two or more (see the module). The step itself asks which they use and goes by the
@@ -674,7 +683,7 @@ def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPla
     never split: the split belongs to the step that has them act (28 Nov 2026: the usage
     check was split into "Check usage on Android" before the reason was asked). The owner's
     own steps and the adoption steps are left as they are, and a split that would not fit the
-    step or branch limits is not made."""
+    step or branch limits (`room`: the steps the script holds) is not made."""
     devices = named_platforms(text)
     if len(devices) < 2:
         return plan
@@ -704,7 +713,7 @@ def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPla
             or step.key in ADOPTION_KEYS
             or not (own_paths if laid_paths else acts_on_device(step))
             or len(step.ways_out) + len(devices) > MAX_STAGE_BRANCHES
-            or len(steps) + added + len(devices) > MAX_SCRIPT_STAGES
+            or len(steps) + added + len(devices) > room
         ):
             out.append(step)
             continue
@@ -734,6 +743,113 @@ def device_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPla
         out += [asked, *sides]
         added += len(sides)
     return replace(plan, steps=tuple(out))
+
+
+#: What a step id may not hold (`call_script.SECTION_ID_PATTERN`).
+_KEY_CHARS: Final = re.compile(r"[^a-z0-9]+")
+
+
+def join_name(first: str, second: str) -> str:
+    """The name of one step that does two of the owner's parts, which `part_for` reads back
+    as both parts."""
+    return f"{first}{PART_JOIN}{second}"
+
+
+def _joined(plan: ScriptPlan, first: PlanStep, second: PlanStep) -> ScriptPlan:
+    """`plan` with the neighbouring steps `first` and `second` as one step doing both in
+    order; every way to either goes to it."""
+    name = join_name(first.name, second.name)
+    taken = {s.key for s in plan.steps} - {first.key, second.key}
+    base = _KEY_CHARS.sub("-", name.casefold()).strip("-")[:32]
+    key, n = base, 2
+    while key in taken:
+        key = f"{base[:29]}-{n}"
+        n += 1
+    gone = {first.key, second.key}
+    ways = [w for w in (*first.ways_out, *second.ways_out) if w.to not in gone]
+    intent = f"{first.intent.rstrip(' .')}; then {second.intent[:1].lower()}{second.intent[1:]}"
+    one = replace(
+        second,
+        key=key,
+        name=name,
+        intent=intent,
+        number=first.number,
+        ways_out=tuple(dict.fromkeys(ways)),
+        collect=tuple(dict.fromkeys((*first.collect, *second.collect))),
+        owners=first.owners and second.owners,
+    )
+
+    def moved(step: PlanStep) -> PlanStep:
+        return replace(
+            step,
+            number=step.number - 1 if step.number > second.number else step.number,
+            ways_out=tuple(replace(w, to=key if w.to in gone else w.to) for w in step.ways_out),
+            otherwise=key if step.otherwise in gone else step.otherwise,
+        )
+
+    steps: list[PlanStep] = []
+    for step in plan.steps:
+        if step.key == first.key:
+            steps.append(one)
+        elif step.key != second.key:
+            steps.append(moved(step))
+    return replace(plan, steps=tuple(steps))
+
+
+def _lightest_join(
+    plan: ScriptPlan, sections: tuple[OwnerSection, ...], split: frozenset[str]
+) -> ScriptPlan | None:
+    """`plan` with the two neighbouring steps joined whose owner's parts have the fewest
+    actions between them, or None when no two may be joined. Only two steps that each do one
+    whole part of the owner's request are joined, so the joined step still gets every action
+    of both; never the first or the last step, an adoption step, a step the phone split gives
+    its own paths, or a step that a way from another step goes to, since that way would land
+    on the first part's actions. A part that only opens and sends the call on has no actions,
+    so it is joined first and nothing the person does shares a turn."""
+    numbered = [s for s in plan.steps if not s.side]
+    best: tuple[int, int, PlanStep, PlanStep] | None = None
+    for first, second in pairwise(numbered[1:-1]):
+        if {first.key, second.key} & (ADOPTION_KEYS | split) or any(
+            s.side and s.number in (first.number, second.number) for s in plan.steps
+        ):
+            continue
+        parts = [whole_part(sections, s.name) for s in (first, second)]
+        if not all(parts):
+            continue
+        if any(w.to == second.key for s in plan.steps if s.key != first.key for w in s.ways_out):
+            continue
+        counts = [len(owner_steps(p).actions) for p in parts]
+        ways = {w for w in (*first.ways_out, *second.ways_out) if w.to != second.key}
+        if sum(counts) > MAX_PROCEDURE_STEPS or len(ways) > MAX_STAGE_BRANCHES:
+            continue
+        if best is None or (sum(counts), counts[0]) < best[:2]:
+            best = (sum(counts), counts[0], first, second)
+    return None if best is None else _joined(plan, best[2], best[3])
+
+
+def fitted_split(plan: ScriptPlan, text: str, owner_text: str = "") -> ScriptPlan:
+    """`device_split`, made room for: where the owner's parts and the phone paths together
+    pass the step limit, two neighbouring parts are joined first (`_lightest_join`) until the
+    split fits. Without it an outline that kept every part left no room, and the step the
+    owner wrote per phone stayed one step with no actions for either (29 Nov 2026)."""
+    sections = owner_sections(owner_text)
+    for _ in range(MAX_SCRIPT_STAGES):
+        whole = device_split(plan, text, owner_text, room=sys.maxsize)
+        if len(whole.steps) <= MAX_SCRIPT_STAGES or not sections:
+            break
+        joined = _lightest_join(plan, sections, _split_keys(plan, whole))
+        if joined is None:
+            break
+        plan = joined
+    return device_split(plan, text, owner_text)
+
+
+def _split_keys(plan: ScriptPlan, whole: ScriptPlan) -> frozenset[str]:
+    """The steps of `plan` that the split `whole` gave a path per device."""
+    sides = {s.key for s in whole.steps} - {s.key for s in plan.steps}
+    return frozenset(
+        s.key for s in whole.steps if s.key not in sides and any(w.to in sides for w in s.ways_out)
+    )
 
 
 #: A step that only asks: whether they have it or use it, why not, which they have.
@@ -860,6 +976,8 @@ __all__ = [
     "adoption_in_place",
     "adoption_reason_field",
     "device_split",
+    "fitted_split",
+    "join_name",
     "owner_reason_answers",
     "owner_reasons",
     "reason_answer",

@@ -3,6 +3,15 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.9 — 29-Nov-2026
+
+- **A long request now fits ThinnestAI's 12 steps without losing anything.** When your parts
+  and the per-phone paths come to more than 12, the step you wrote per phone still gets one
+  path for Android and one for iPhone, each with every action. To make room, a part where the
+  person does nothing (such as "First entry": open it and go on) joins the step after it.
+  Your other steps stay separate, and every action is still its own turn. Before, that
+  per-phone step could end up as a single step with no actions.
+
 ## 0.6.8 — 29-Nov-2026
 
 - **Your steps are written exactly as you laid them out.** Each action you list is its own

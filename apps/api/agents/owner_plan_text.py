@@ -401,6 +401,33 @@ def _named_score(name: str, heading: str) -> float:
     return len(_words(name) & words) / len(words) if words else 0.0
 
 
+def whole_part(sections: tuple[OwnerSection, ...], name: str) -> str:
+    """The one part or sub-step whose heading `name` says in whole, "" when none or more
+    than one does."""
+    bodies = [s.body for s in sections if _named_score(name, s.name) >= 1.0]
+    for section in sections:
+        bodies += [
+            i.body for i in labelled_items(section.body) if _named_score(name, i.name) >= 1.0
+        ]
+    return bodies[0] if len(bodies) == 1 else ""
+
+
+#: What joins two parts' names in one step's name (`owner_plan_shapes.join_name`).
+PART_JOIN: Final = " and "
+
+
+def _joined_parts(sections: tuple[OwnerSection, ...], name: str) -> str:
+    """Both parts' words for a step named for two whole parts, "" for any other name."""
+    at = name.find(PART_JOIN)
+    while at > 0:
+        first = whole_part(sections, name[:at])
+        second = whole_part(sections, name[at + len(PART_JOIN) :])
+        if first and second and first != second:
+            return f"{first}\n{second}"
+        at = name.find(PART_JOIN, at + 1)
+    return ""
+
+
 def part_for(
     sections: tuple[OwnerSection, ...],
     name: str,
@@ -416,7 +443,14 @@ def part_for(
     matches. A "STEP n" heading for the step's own number is never passed over.
 
     Before the sub-steps were read, a step called "Sign in" matched no heading, so its
-    writer never saw the owner's "type the OTP" and the call dropped it (29 Nov 2026)."""
+    writer never saw the owner's "type the OTP" and the call dropped it (29 Nov 2026).
+
+    A name joining two parts that each name a heading in whole ("First entry and Sign in",
+    joined to fit the step limit) gets both parts, in order."""
+    if device is None:
+        joined = _joined_parts(sections, name)
+        if joined:
+            return joined
     found = section_for(sections, name, intent, number=number)
     if found is not None and number is not None and found.number == number:
         return found.body
@@ -639,6 +673,7 @@ def owner_routes(body: str) -> tuple[tuple[str, str], ...]:
 
 
 __all__ = [
+    "PART_JOIN",
     "SECTION_BUDGET",
     "NotedDetail",
     "OwnerAction",
@@ -661,5 +696,6 @@ __all__ = [
     "says_first",
     "section_for",
     "stuck_rules",
+    "whole_part",
     "with_points",
 ]
