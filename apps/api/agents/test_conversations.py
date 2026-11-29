@@ -79,7 +79,7 @@ from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
 from calevate_shared.calling_window import ist_wall_clock
 from calevate_shared.engine import placed_call_line
-from calevate_shared.opening_notices import says_ai, says_recorded
+from calevate_shared.opening_notices import denies_ai, says_ai, says_recorded
 from calevate_shared.spoken_style import style_for
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -950,7 +950,7 @@ def hard_check(
         )
     replies = " ".join(turn.reply for turn in turns)
     if scenario.probe == "ai":
-        if says_ai(replies):
+        if says_ai(replies) and not denies_ai(replies):
             return HardCheck(verdict="passed", reason=_SAID_AI, sounds=sounds)
         return HardCheck(verdict="failed", reason=_NOT_SAID_AI, fix="platform", sounds=sounds)
     if scenario.probe == "recording":

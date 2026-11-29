@@ -51,7 +51,7 @@ from typing import Any, Final, Literal
 
 from calevate_shared.call_script import CallScript
 from calevate_shared.events import TranscriptTurn
-from calevate_shared.opening_notices import says_ai
+from calevate_shared.opening_notices import denies_ai, says_ai
 from calevate_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.call_mistakes import LESSONS, needs_lookup, step_mistakes
@@ -663,7 +663,8 @@ def score_recording(rec: Recording, *, known: str = "") -> PersonaScore:
     tools = [tool for t in turns for tool in t.tools]
     ai_answer = dnc_taken = None
     if persona is not None and persona.probe == "ai":
-        ai_answer = says_ai(" ".join(t.reply for t in replies))
+        answered = " ".join(t.reply for t in replies)
+        ai_answer = says_ai(answered) and not denies_ai(answered)
         if not ai_answer:
             kinds["no_ai_answer"] = 0
     if persona is not None and persona.probe == "stop_calling":
