@@ -1243,7 +1243,7 @@ describe("meet your agent", () => {
     await renderClientPage(page, routes({ "/v1/first-run": asked }));
     expect(await screen.findByRole("heading", { name: "What do you offer?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Add another/ }));
-    expect(screen.getAllByRole("textbox", { name: /Price of service/ })).toHaveLength(2);
+    expect(screen.getAllByRole("textbox", { name: /Price \d+, in rupees/ })).toHaveLength(2);
     expect(screen.getByRole("button", { name: /Skip this question/ })).toBeTruthy();
   });
 

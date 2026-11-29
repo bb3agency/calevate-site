@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
+import { useLeadFields, type LeadFields } from "@/lib/api/leadFields";
 import {
   useSetLeadSourceConsentBasis,
   useSetLeadSourceMapping,
@@ -16,6 +17,17 @@ import {
 import { rowName } from "./SourcesList";
 import { hasFixedFields } from "./sourceKinds";
 import { FIELD, QUIET_BUTTON } from "./styles";
+
+/**
+ * The example for "our name": one of this business's own lead details, so the example is a
+ * key its leads really carry. Its first detail beyond the fixed core, else the one that holds
+ * what callers want; none while the list is unread.
+ */
+export function ownDetailKey(fields: LeadFields | undefined): string | null {
+  if (!fields) return null;
+  const core = new Set(fields.core_fields.map((field) => field.key));
+  return fields.starting_fields.find((field) => !core.has(field.key))?.key ?? fields.need_key;
+}
 
 /** Our three named fields; every other mapping entry is a detail the form sends. */
 const NAMED = ["phone", "name", "consent_field"] as const;
@@ -48,6 +60,7 @@ export function FieldsDrawer({
   onClose: () => void;
 }) {
   const ids = useId();
+  const exampleKey = ownDetailKey(useLeadFields(session).data);
   const save = useSetLeadSourceMapping(session);
   const saveBasis = useSetLeadSourceConsentBasis(session);
   const basisFeedback = useActionFeedback(saveBasis, { errorDisplay: "inline" });
@@ -209,7 +222,7 @@ export function FieldsDrawer({
                     onChange={(e) =>
                       setExtras(extras.map((x) => (x.id === extra.id ? { ...x, ours: e.target.value } : x)))
                     }
-                    placeholder="our name, e.g. budget"
+                    placeholder={exampleKey ? `our name, e.g. ${exampleKey}` : "our name"}
                     maxLength={128}
                     autoComplete="off"
                     spellCheck={false}

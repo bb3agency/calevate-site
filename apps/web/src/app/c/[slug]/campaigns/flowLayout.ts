@@ -51,10 +51,24 @@ export const OPENING_KEY = "@opening";
 export type Point = { x: number; y: number };
 export type Box = Point & { w: number; h: number };
 
+// Words any business's way out uses; never one trade's own verb (an app's "installed").
 const YES =
-  /\b(yes|agrees?|accepts?|interested|okay|ok|sure|confirms?|ready|happy|installed|remembers?|knows?)\b/i;
+  /\b(yes|agrees?|accepts?|interested|okay|ok|sure|confirms?|ready|happy|done|finished|completed?|remembers?|knows?)\b/i;
 const NO =
   /\b(no|not|don'?t|doesn'?t|refuses?|declines?|busy|later|can'?t|won'?t|never|wrong|forgot)\b/i;
+
+/**
+ * Whether a way out's words read as the person saying yes or no; one that says both ("says
+ * yes or no") or neither is null. The campaign flowchart and the agent's script canvas both
+ * colour their arrows by it.
+ */
+export function answerTone(when: string): "yes" | "no" | null {
+  const yes = YES.test(when);
+  const no = NO.test(when);
+  if (yes && !no) return "yes";
+  if (no && !yes) return "no";
+  return null;
+}
 
 export const YES_COLOR = "var(--series-1)";
 export const NO_COLOR = "var(--series-3)";
@@ -64,11 +78,8 @@ export const THEN_COLOR = "var(--text-muted)";
 
 /** The arrow's colour by the words of its way out: green yes, orange no, blue otherwise. */
 export function toneColor(when: string): string {
-  const yes = YES.test(when);
-  const no = NO.test(when);
-  if (yes && !no) return YES_COLOR;
-  if (no && !yes) return NO_COLOR;
-  return OTHER_COLOR;
+  const tone = answerTone(when);
+  return tone === "yes" ? YES_COLOR : tone === "no" ? NO_COLOR : OTHER_COLOR;
 }
 
 /** A curve from a dot on the right of one box to the left edge of a box in the next column. */

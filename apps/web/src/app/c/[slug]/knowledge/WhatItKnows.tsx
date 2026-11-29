@@ -24,6 +24,7 @@ import { useBusinessProfile, type BusinessProfile } from "@/lib/api/businessProf
 import { useKbUploads, type KbUpload, type useKbNotes } from "@/lib/api/kb";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { PRICES_QUESTION } from "@/lib/api/teachQuestions";
+import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import {
   useAddFact,
@@ -40,6 +41,7 @@ import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
 import { Group, NoMatch } from "./KnowledgeGroup";
 import { NotesList, noteTone } from "./NotesList";
 import { ProfileKnowledge, profileMatchCount } from "./ProfileKnowledge";
+import { factTopics } from "./TeachBox";
 import { UploadRow } from "./UploadList";
 import { uploadState } from "./uploadCopy";
 
@@ -361,6 +363,7 @@ function PinnedFacts({
   const { href } = useClientRealm();
   const [adding, setAdding] = useState(false);
   const reorder = useReorderPinned(session);
+  const topics = factTopics(useBusinessCapabilities()).join(", ");
   // The refusal is drawn above the list; the new order is the success.
   const reorderFeedback = useActionFeedback(reorder, { errorDisplay: "inline" });
   /** Which arrow was pressed, so only that one shows the move's state. */
@@ -383,7 +386,7 @@ function PinnedFacts({
       info={
         <p>
           Read by every agent on every call, and they win over anything else it finds. Keep
-          them short: prices, timings, delivery areas.
+          them short: {topics}.
         </p>
       }
       action={

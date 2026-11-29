@@ -190,7 +190,7 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
                 // The refusal was about the address before this one.
                 if (link.error != null) link.reset();
               }}
-              placeholder="https://your-website.in/prices"
+              placeholder="https://your-website.in/about"
               className={`${FIELD_INLINE} w-full pl-8`}
             />
           </div>

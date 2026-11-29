@@ -22,6 +22,7 @@ import { useCredentials, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { PURPOSE_LABELS, templateLanguageLabel, useWhatsApp, useWhatsAppTemplates } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 import { spreadsheetId, type DraftParam, type Kind, type Provider } from "./params";
 
@@ -232,6 +233,8 @@ export function KindFields({
   valid: FormValidation;
 }) {
   const creds = useCredentials(session);
+  // A column this business would keep: its own name for what callers want.
+  const sheetColumnExample = useVerticalExamples().extractionLabel;
   const set = (key: string) => (value: string) => onChange({ ...draft, [key]: value });
 
   const sheetFields = (
@@ -283,7 +286,7 @@ export function KindFields({
               value={draft.url}
               inputMode="url"
               onChange={(e) => set("url")(e.target.value)}
-              placeholder="https://api.yourbusiness.in/orders"
+              placeholder="https://api.yourbusiness.in/lookup"
               required
             />
           </label>
@@ -526,7 +529,7 @@ export function KindFields({
             label="Columns the agent may read"
             value={draft.return_headers}
             onChange={set("return_headers")}
-            hint="Column headings, comma-separated. E.g. Name, Last visit"
+            hint={`Column headings, comma-separated. E.g. Name, ${sheetColumnExample}`}
           />
         </div>
       </div>

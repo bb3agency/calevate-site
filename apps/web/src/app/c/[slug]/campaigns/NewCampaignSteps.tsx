@@ -13,6 +13,7 @@ import { LANGUAGE_NAMES, canDialOut } from "@/lib/agentState";
 import { lookup } from "@/lib/lookup";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useClientRealm } from "@/lib/api/session";
+import { useBusinessCapabilities, type BusinessCapabilities } from "@/lib/businessCapabilities";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import type { Agent } from "@/lib/api/agents";
 import {
@@ -43,9 +44,23 @@ export interface ListQuery<T> {
   isLoading: boolean;
 }
 
-/** The main task box's example: an instruction any business can read as its own. */
-export const MAIN_TASK_PLACEHOLDER =
-  "For example: call the people who asked about us last month, answer their questions, and book a time with those still interested.";
+/**
+ * The main task box's example, ending on what this business does with an interested person:
+ * a booking only for one judged to take bookings, an order only for one judged to take
+ * orders, and their details otherwise (the ASSUMED reading of `businessCapabilities`), so a
+ * business that books nothing is never shown a booking as its campaign's goal.
+ */
+export function mainTaskPlaceholder(caps: BusinessCapabilities): string {
+  const close =
+    caps.takesBookings === true && caps.takesOrders === true
+      ? "help those still interested to book or order"
+      : caps.takesBookings === true
+        ? "book a time with those still interested"
+        : caps.takesOrders === true
+          ? "take the order from those still interested"
+          : "note the details of those still interested";
+  return `For example: call the people who asked about us last month, answer their questions, and ${close}.`;
+}
 
 /**
  * The numbers a campaign can call from: the launch gate's own predicate (`places_calls`),
@@ -367,6 +382,7 @@ function ShortChoice<T extends string>({
  * campaign page picks next; the agent only speaks that script.
  */
 function MainTaskField({ form }: { form: CampaignFormState }) {
+  const placeholder = mainTaskPlaceholder(useBusinessCapabilities());
   const id = "new-campaign-main-task";
   return (
     <section>
@@ -382,7 +398,7 @@ function MainTaskField({ form }: { form: CampaignFormState }) {
         className={`${FIELD} mt-3 min-h-36 w-full resize-y bg-surface`}
         value={form.mainTask}
         maxLength={MAIN_TASK_MAX_CHARS}
-        placeholder={MAIN_TASK_PLACEHOLDER}
+        placeholder={placeholder}
         onChange={(e) => form.setMainTask(e.target.value)}
       />
       <p className="mt-1 text-right text-meta text-ink-faint">{charCount(form.mainTask.length, MAIN_TASK_MAX_CHARS)}</p>

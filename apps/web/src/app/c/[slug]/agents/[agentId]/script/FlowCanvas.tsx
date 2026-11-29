@@ -41,6 +41,8 @@ import {
   type Issue,
   type Section,
 } from "./scriptModel";
+import { answerTone } from "../../../campaigns/flowLayout";
+
 import { targetLabel } from "./sectionParts";
 import { POINTER_FINE, useMedia } from "./useMedia";
 
@@ -161,17 +163,10 @@ function curve(a: Point, b: Point): string {
 
 type Tone = "yes" | "no" | "branch" | "otherwise" | "next";
 
-const YES = /\b(yes|agrees?|accepts?|interested|okay|ok|sure|confirms?|ready|happy|installed)\b/i;
-const NO = /\b(no|not|don'?t|doesn'?t|refuses?|declines?|busy|later|can'?t|won'?t|never|wrong)\b/i;
-
-/** Yes or no by the condition's words; one that says both ("says yes or no") is neither. */
+/** Yes or no by the condition's words (`answerTone`); one that says both is neither. */
 function toneOf(kind: "branch" | "otherwise" | "next", label: string): Tone {
   if (kind !== "branch") return kind;
-  const yes = YES.test(label);
-  const no = NO.test(label);
-  if (yes && !no) return "yes";
-  if (no && !yes) return "no";
-  return "branch";
+  return answerTone(label) ?? "branch";
 }
 
 /** The arrow colours: the chart series tokens, so both palettes keep their contrast. */

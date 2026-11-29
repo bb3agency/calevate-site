@@ -102,6 +102,7 @@ import { SourcePicker, useChosenCount } from "../campaigns/SourcePicker";
 import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -125,7 +126,6 @@ const NAME_MAX = 80;
 
 export const VOICE_INFO = "The agent gives the line its voice. Changing it updates a live line at once.";
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
-const MAIN_TASK_PLACEHOLDER = "For example: answer questions about our services and book a visit.";
 export const SOURCES_INFO = "Pick from What your agents know. Pip reads them when it writes the script.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
 const SCRIPT_LOCKED = "You can't change this line's script.";
@@ -297,6 +297,8 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
 
 function MainTaskSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
+  // What a good call does for THIS business (its written copy), a neutral goal before.
+  const placeholder = `For example: ${useVerticalExamples().callGoal}`;
   const [editing, setEditing] = useState(line.main_task.trim() === "");
   const [text, setText] = useState(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
@@ -321,7 +323,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
             maxLength={MAIN_TASK_MAX_CHARS}
             disabled={!canWrite}
             title={refusal}
-            placeholder={MAIN_TASK_PLACEHOLDER}
+            placeholder={placeholder}
             onChange={(e) => setText(e.target.value)}
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">

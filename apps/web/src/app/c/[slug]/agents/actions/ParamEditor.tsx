@@ -63,7 +63,7 @@ export function ParamEditor({
                     <input
                       className={FIELD}
                       value={p.name}
-                      placeholder="order_id"
+                      placeholder="reference_number"
                       aria-label={`Parameter ${i + 1} name`}
                       onChange={(e) => patch(i, { name: e.target.value })}
                     />
@@ -127,7 +127,7 @@ export function ParamEditor({
                       <input
                         className={FIELD}
                         value={p.description}
-                        placeholder="The caller's order number"
+                        placeholder="The caller's reference number"
                         aria-label={`Parameter ${i + 1} — what the AI should collect`}
                         onChange={(e) => patch(i, { description: e.target.value })}
                       />

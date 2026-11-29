@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { OPENING_KEY, layoutFlow, thenOf, type Box, type FlowLayout, type Point } from "@/app/c/[slug]/campaigns/flowLayout";
+import {
+  OPENING_KEY,
+  answerTone,
+  layoutFlow,
+  thenOf,
+  type Box,
+  type FlowLayout,
+  type Point,
+} from "@/app/c/[slug]/campaigns/flowLayout";
 import { placed } from "@/app/c/[slug]/campaigns/scenarioModel";
 import { CALL_BACK, END, SPECIAL_TARGETS, sectionsOf } from "@/app/c/[slug]/agents/[agentId]/script/scriptModel";
 import { EMPTY_SCRIPT, type ConversationStage } from "@/lib/api/script";
@@ -240,5 +248,14 @@ describe("the call's own order", () => {
       { kind: "step", step: 3 },
       { kind: "end" },
     ]);
+  });
+});
+
+describe("a way out's colour", () => {
+  it("reads yes and no from words any business uses", () => {
+    expect(answerTone("They say it is done")).toBe("yes");
+    expect(answerTone("They have not started yet")).toBe("no");
+    expect(answerTone("They say yes or no")).toBeNull();
+    expect(answerTone("They ask about something else")).toBeNull();
   });
 });

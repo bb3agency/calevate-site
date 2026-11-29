@@ -45,13 +45,13 @@ import {
 } from "@/lib/api/companyTraining";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 
 export const TAB_LEAD = "Every agent learns this before any line or campaign script.";
 export const OVERVIEW_HINT = "What is your business, and how should agents talk?";
-export const OVERVIEW_PLACEHOLDER = "For example: we bake cakes to order in Kukatpally.";
 export const TRAINING_HINT = "What every agent is given.";
 /** The save refusal naming an Inbound line or campaign the training would push over the box. */
 export const TOO_LONG_CODE = "company_training_too_long";
@@ -92,6 +92,8 @@ function Overview({ data, canWrite, refusal }: Props) {
   const [text, setText] = useState(data.overview);
   const save = useSaveOverview(session);
   useActionFeedback(save, { errorDisplay: "inline" });
+  // This business's own one-line description once its copy is written, a neutral one before.
+  const placeholder = `For example: ${useVerticalExamples().businessLine}`;
   const dirty = text.trim() !== data.overview.trim();
 
   const cancel = () => {
@@ -116,7 +118,7 @@ function Overview({ data, canWrite, refusal }: Props) {
             maxLength={data.overview_max}
             disabled={!canWrite}
             title={refusal}
-            placeholder={OVERVIEW_PLACEHOLDER}
+            placeholder={placeholder}
             onChange={(e) => setText(e.target.value)}
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">

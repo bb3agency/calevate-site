@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { Actions } from "@/app/c/[slug]/agents/actions/Actions";
 import { costFigure } from "@/app/c/[slug]/CostPerLead";
-import { teachPrompts } from "@/app/c/[slug]/knowledge/TeachBox";
+import { mainTaskPlaceholder } from "@/app/c/[slug]/campaigns/NewCampaignSteps";
+import { factTopics, teachPrompts } from "@/app/c/[slug]/knowledge/TeachBox";
 import type { ActionsSettings } from "@/lib/api/actions";
 import type { BusinessCopy } from "@/lib/api/businessCopy";
 import type { CostWindow } from "@/lib/api/proof";
@@ -19,6 +20,7 @@ import {
   quotesPrices,
 } from "@/lib/businessCapabilities";
 import { suggestedQuestions } from "@/lib/copilot/suggestions";
+import { jobStarters } from "@/lib/jobStarters";
 
 import { NO_BUSINESS_COPY, renderClientPage } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
@@ -253,5 +255,38 @@ describe("the teach box's prompts (G6-7)", () => {
     const unknown = teachPrompts(capabilitiesOf(UNKNOWN));
     expect(unknown.starters).toContain("Our prices: ");
     expect(unknown.placeholder).toBe("Prices, timings, what never to promise…");
+  });
+});
+
+describe("the home screen's job cards", () => {
+  const keys = (copy: BusinessCopy) => jobStarters(copy.placeholders, capabilitiesOf(copy)).map((s) => s.key);
+
+  it("leave out booking reminders and order checks once the business is judged to do neither", () => {
+    expect(keys(HELPS_USERS)).not.toContain("appointment_reminder");
+    expect(keys(HELPS_USERS)).not.toContain("confirm_orders");
+    expect(keys(SHOP)).toEqual(expect.arrayContaining(["appointment_reminder", "confirm_orders"]));
+    expect(keys(UNKNOWN)).toHaveLength(6);
+  });
+
+  it("name old customers with the business's own word for its callers", () => {
+    const winBack = (copy: BusinessCopy) =>
+      jobStarters(copy.placeholders, capabilitiesOf(copy)).find((s) => s.key === "win_back")?.title;
+    expect(winBack(HELPS_USERS)).toBe("Win back old users");
+    expect(winBack(UNKNOWN)).toBe("Win back old customers");
+  });
+});
+
+describe("a campaign's main task example", () => {
+  it("ends on a booking only for a business judged to take bookings", () => {
+    expect(mainTaskPlaceholder(capabilitiesOf(SHOP))).toContain("book or order");
+    expect(mainTaskPlaceholder(capabilitiesOf(HELPS_USERS))).toContain("note the details of those still interested");
+    expect(mainTaskPlaceholder(capabilitiesOf(UNKNOWN))).not.toMatch(/\b(book|order)/);
+  });
+});
+
+describe("the pinned facts' topics", () => {
+  it("follow the same rules as the teach box", () => {
+    expect(factTopics(capabilitiesOf(SHOP))).toEqual(["prices", "timings", "where you deliver", "what never to promise"]);
+    expect(factTopics(capabilitiesOf(HELPS_USERS))).toEqual(["what you offer", "what never to promise"]);
   });
 });

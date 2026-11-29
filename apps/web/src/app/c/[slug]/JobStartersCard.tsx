@@ -3,8 +3,9 @@
 /**
  * THE BRIEF CARD ON HOME (W12.1, W12.2). While no agent is live it is the dashboard's
  * first block: the first card's question ("What should your agent do?", lane 1's
- * `BRIEF_TITLE`) and six jobs to pick from. Once one agent is live it folds to a single
- * "Give an agent a new job" row under the results, with the jobs behind a tap. Never drawn
+ * `BRIEF_TITLE`) and the jobs this business may give, up to six, to pick from. Once one
+ * agent is live it folds to a single "Give an agent a new job" row under the results, with
+ * the jobs behind a tap. Never drawn
  * for a role that cannot create agents (the dashboard decides).
  *
  * With no agent yet a job starts the first agent with that job picked; afterwards it opens
@@ -19,6 +20,7 @@ import { ChevronDown } from "lucide-react";
 import { Section } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
+import { capabilitiesOf } from "@/lib/businessCapabilities";
 import { holdCardPick } from "@/lib/firstAgent";
 import { jobStarters, type JobStarter } from "@/lib/jobStarters";
 
@@ -41,8 +43,8 @@ export function JobStartersCard({
   /** No agent yet: a job starts the first one. */
   firstAgent: boolean;
 }) {
-  const words = useBusinessCopy(session).data?.placeholders;
-  const starters = jobStarters(words);
+  const copy = useBusinessCopy(session).data;
+  const starters = jobStarters(copy?.placeholders, capabilitiesOf(copy));
   const [open, setOpen] = useState(false);
   const bodyId = useId();
 

@@ -1,5 +1,6 @@
 /**
- * THE SIX JOBS AN OWNER CAN GIVE AN AGENT, as cards on the home screen (W12.2).
+ * THE JOBS AN OWNER CAN GIVE AN AGENT, as cards on the home screen (W12.2): six, less any
+ * this business has been judged not to do (`businessCapabilities`, the OFFERED reading).
  *
  * Keyed with the ready-made Follow-ups' own keys where one exists (`call_new_leads`,
  * `appointment_reminder`, `payment_reminder`, `apps/api/follow_ups/starters.py`) and the
@@ -16,6 +17,7 @@
 import type { LucideIcon } from "lucide-react";
 import { CalendarClock, HandCoins, PackageCheck, PhoneIncoming, RotateCcw, Zap } from "lucide-react";
 
+import { UNKNOWN_CAPABILITIES, callersWord, type BusinessCapabilities } from "@/lib/businessCapabilities";
 import type { FirstWorkJob } from "@/lib/firstAgent";
 
 export type JobStarterKey =
@@ -37,11 +39,9 @@ export interface JobStarter {
   path: string;
 }
 
-/** The business-copy keys a card may take its title or line from. */
+/** The business-copy keys a card may take its line from. */
 export interface StarterWords {
   outbound_purpose?: string | null;
-  booking_job_title?: string | null;
-  booking_job_line?: string | null;
 }
 
 const BASE: readonly JobStarter[] = [
@@ -95,14 +95,26 @@ const BASE: readonly JobStarter[] = [
   },
 ];
 
-/** The six cards, in this business's words where its copy has them. */
-export function jobStarters(words: StarterWords | null | undefined): JobStarter[] {
-  return BASE.map((starter) => {
+/**
+ * The cards for this business, in its words where its copy has them. A reminder of bookings
+ * is left out once the business is judged to take none, and order confirmation once it is
+ * judged to take no orders; unjudged, both stay on offer. Old customers are named with the
+ * business's own word for the people it calls.
+ */
+export function jobStarters(
+  words: StarterWords | null | undefined,
+  caps: BusinessCapabilities = UNKNOWN_CAPABILITIES,
+): JobStarter[] {
+  return BASE.filter((starter) => {
+    if (starter.key === "appointment_reminder") return caps.takesBookings !== false;
+    if (starter.key === "confirm_orders") return caps.takesOrders !== false;
+    return true;
+  }).map((starter) => {
     if (starter.key === "call_new_leads" && words?.outbound_purpose) {
       return { ...starter, line: words.outbound_purpose };
     }
-    if (starter.key === "confirm_orders" && words?.booking_job_title && words.booking_job_line) {
-      return { ...starter, title: words.booking_job_title, line: words.booking_job_line };
+    if (starter.key === "win_back") {
+      return { ...starter, title: `Win back old ${callersWord(caps, "customers")}` };
     }
     return starter;
   });

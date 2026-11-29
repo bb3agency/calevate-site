@@ -43,26 +43,32 @@ export const READ_FILE_REQUEST = "Read the photo or file I attach and teach my a
 type ReviewItem = TeachItem & { key: number; keep: boolean };
 
 /**
+ * What is worth teaching this business's agents, lower case, by the same capability rules
+ * as the starters below. The teach box's placeholder and the pinned facts' help both read it.
+ */
+export function factTopics(caps: BusinessCapabilities): string[] {
+  return [
+    ...(quotesPrices(caps) ? ["prices"] : []),
+    caps.hasPremises !== false ? "timings" : "what you offer",
+    ...(caps.takesOrders === true ? ["where you deliver"] : []),
+    "what never to promise",
+  ];
+}
+
+/**
  * Sentence starters offered before the account's own example has been written, and the box's
  * placeholder: they name what is worth teaching without putting a made-up price in the owner's
  * box. Prices only for a business not judged to quote none, delivery only for one judged to
  * take orders, opening hours only for one not judged to have no premises (G6-7).
  */
 export function teachPrompts(caps: BusinessCapabilities): { starters: string[]; placeholder: string } {
-  const prices = quotesPrices(caps);
-  const open = caps.hasPremises !== false;
   const starters = [
-    ...(prices ? ["Our prices: "] : []),
-    ...(open ? ["We are open "] : []),
+    ...(quotesPrices(caps) ? ["Our prices: "] : []),
+    ...(caps.hasPremises !== false ? ["We are open "] : []),
     "We serve ",
     "Never promise ",
   ];
-  const topics = [
-    ...(prices ? ["Prices"] : []),
-    open ? "timings" : "what you offer",
-    ...(caps.takesOrders === true ? ["where you deliver"] : []),
-    "what never to promise",
-  ];
+  const topics = factTopics(caps);
   const first = topics[0];
   topics[0] = first.charAt(0).toUpperCase() + first.slice(1);
   return { starters, placeholder: `${topics.join(", ")}…` };

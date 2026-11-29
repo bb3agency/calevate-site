@@ -44,6 +44,7 @@ import type { AgentDirection } from "@/lib/api/agents";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
+import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
@@ -70,7 +71,7 @@ import { CampaignFlow, FLOW_PART } from "./CampaignFlow";
 import { restoredToast } from "./ScriptVersions";
 import { openingOf } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
-import { MAIN_TASK_PLACEHOLDER } from "./NewCampaignSteps";
+import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 
 // The review is drawn only while Pip's draft waits or the script is being edited, so it is
@@ -214,6 +215,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const [editing, setEditing] = useState(space.main_task.trim() === "");
   const [text, setText] = useState(space.main_task);
   const save = useSaveMainTask(session, campaignId);
+  const caps = useBusinessCapabilities();
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== space.main_task.trim();
 
@@ -243,7 +245,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
             maxLength={MAIN_TASK_MAX_CHARS}
             disabled={!canWrite}
             title={refusal}
-            placeholder={MAIN_TASK_PLACEHOLDER}
+            placeholder={mainTaskPlaceholder(caps)}
             onChange={(e) => setText(e.target.value)}
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">

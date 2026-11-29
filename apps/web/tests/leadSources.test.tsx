@@ -5,6 +5,7 @@ import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
 import { ToastProvider } from "@/components/arc/toast";
 
 import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
+import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import type { Me } from "@/lib/api/client";
 import type {
   IngestActivityItem,
@@ -155,6 +156,7 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
       leadSource({ id: FORM_SOURCE_ID, source: "website_form" }),
     ),
     [AGENTS_PATH]: [],
+    "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
     ...LEAD_CALLING_ROUTES,
     ...routes,
   });
@@ -1116,12 +1118,34 @@ describe("the fields a lead source reads", () => {
     });
   });
 
+  it("gives one of this business's own lead details as the example name", async () => {
+    const own = { type: "text" as const, required: false, reason: "", enum_values: null };
+    await renderPage({
+      [SOURCES_PATH]: sourceList(
+        leadSource({ id: FORM_SOURCE_ID, source: "website_form", mapping: { phone: "mobile", extra: "Extra" } }),
+      ),
+      "/v1/lead-fields": {
+        ...LEAD_FIELDS_CORE_ONLY,
+        core_fields: [{ ...own, key: "name", label: "Name" }],
+        starting_fields: [
+          { ...own, key: "name", label: "Name" },
+          { ...own, key: "preferred_time", label: "Preferred time" },
+        ],
+      },
+    });
+    await chooseRowAction(FORM_SOURCE_ID, "Change field names");
+    expect(
+      await screen.findByPlaceholderText("our name, e.g. preferred_time"),
+    ).toBeTruthy();
+  });
+
   it("says it saved once the drawer has closed", async () => {
     await renderClientPage(<ToastProvider><LeadSourcesPage /></ToastProvider>, {
       "/v1/me": ME,
       [ACTIVITY_PATH]: { items: [] },
       [SOURCES_PATH]: sourceList(leadSource({ id: FORM_SOURCE_ID, source: "website_form", mapping: { phone: "mobile" } })),
       [AGENTS_PATH]: [],
+      "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
       ...LEAD_CALLING_ROUTES,
       [MAPPING_PATH]: { id: FORM_SOURCE_ID, mapping: {} },
     });

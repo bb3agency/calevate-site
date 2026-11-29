@@ -438,6 +438,9 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
   const caps = useBusinessCapabilities();
   const priced = quotesPrices(caps, wording?.price_label) || rows.some((row) => row.price.trim() !== "");
   const offerExample = wording?.examples.offer_name?.trim();
+  // The rows' spoken names use the business's own word for what it offers ("Plan", "Course").
+  const offerLabel = wording?.offer_label ?? "What you offer";
+  const priceLabel = wording?.price_label ?? "Price";
   const columns = priced
     ? "grid-cols-[minmax(0,1fr)_7rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_9rem_2.75rem]"
     : "grid-cols-[minmax(0,1fr)_2.75rem]";
@@ -453,8 +456,8 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
           aria-hidden
           className={`grid ${columns} gap-2 border-b border-line bg-surface-muted px-3 py-1.5`}
         >
-          <span className={FIELD_LABEL}>{wording?.offer_label ?? "What you offer"}</span>
-          {priced ? <span className={FIELD_LABEL}>{wording?.price_label ?? "Price"}</span> : null}
+          <span className={FIELD_LABEL}>{offerLabel}</span>
+          {priced ? <span className={FIELD_LABEL}>{priceLabel}</span> : null}
         </div>
         <ul className="divide-y divide-line">
           {rows.map((row, index) => (
@@ -463,7 +466,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
               className={`grid ${columns} items-center gap-2 px-3 py-2`}
             >
               <label htmlFor={`${base}-name-${index}`} className="sr-only">
-                Service {index + 1}
+                {offerLabel} {index + 1}
               </label>
               <input
                 id={`${base}-name-${index}`}
@@ -476,7 +479,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
               {priced ? (
               <>
               <label htmlFor={`${base}-price-${index}`} className="sr-only">
-                Price of service {index + 1}, in rupees
+                {priceLabel} {index + 1}, in rupees
               </label>
               <span className={FIELD_GROUP}>
                 <span aria-hidden className={`${FIELD_GROUP_AFFIX} px-2.5`}>
@@ -497,7 +500,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
               {rows.length > 1 ? (
                 <button
                   type="button"
-                  aria-label={`Remove ${row.name || `service ${index + 1}`}`}
+                  aria-label={`Remove ${row.name || `${offerLabel} ${index + 1}`}`}
                   className={QUIET_ICON_BUTTON}
                   onClick={() =>
                     onChange({

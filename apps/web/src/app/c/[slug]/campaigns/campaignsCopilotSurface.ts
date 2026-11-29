@@ -6,6 +6,7 @@ import { canDialOut } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
 import { istDateStamp } from "@/components/ui";
 import { DEFAULT_CAMPAIGN_LIMITS, type CampaignNumber, type DltTemplate } from "@/lib/api/campaigns";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 import { STATUSES } from "../leads/StatusSelect";
 
@@ -51,6 +52,7 @@ export function useCampaignsCopilotSurface({
     consentSource, consentDate, restrictHours, windowStart, windowEnd, checked,
   } = form;
   const { startDate, startTime, repeatTime, repeatEnds, startMode, repeatDays } = scheduleForm;
+  const campaignExample = useVerticalExamples().campaignName;
 
   /*
    * THE CAMPAIGN BUILD FORM, DECLARED TO THE SCREEN ASSISTANT.
@@ -90,7 +92,7 @@ export function useCampaignsCopilotSurface({
         label: "Campaign name",
         type: "text",
         value: name,
-        help: "Only the client sees it. e.g. Diwali service reminder.",
+        help: `Only the client sees it. e.g. ${campaignExample}.`,
       },
       {
         id: "campaign-purpose",

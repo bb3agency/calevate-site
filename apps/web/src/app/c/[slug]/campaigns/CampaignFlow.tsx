@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * THE CALL AS A FLOWCHART, in the campaign's Script section (founder, 16 Nov 2026: "call ->
- * user recognises, user doesn't remember Rytu Khata etc as first layer and so on").
+ * THE CALL AS A FLOWCHART, in the campaign's Script section (founder, 16 Nov 2026): the call,
+ * then whether the person remembers the business as the first layer, and so on.
  *
  * It is the script's own sections drawn as steps (columns) of scenarios, not a second copy of
  * the call (`ScenarioFlow`, founder 17 Nov 2026), so what is drawn is what the agent follows. Changes stay here until Save, which writes the script the
