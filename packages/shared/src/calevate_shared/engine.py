@@ -117,6 +117,34 @@ def tenant_of_pipecat_ref(ref: str) -> UUID | None:
         return None
 
 
+#: The `calls.engine_call_id` of a dial WE have decided to place and the vendor has not
+#: yet named (`apps.api.agents.service.unconfirmed_engine_call_id`). `engine_call_id` is
+#: `NOT NULL UNIQUE` and it is the key every reconciliation path joins on, so the pre-dial
+#: intent row needs a value in it before the only party that can supply the real one has
+#: answered — this prefix is that value's namespace.
+#:
+#: A NAMESPACED LOCAL ID RATHER THAN A NULLABLE COLUMN, and the choice is deliberate.
+#: Making `engine_call_id` nullable would put "no id yet" and "we lost the id" into the
+#: same NULL, and every reader that joins on the column (the poller's `_upsert_call`, the
+#: drift sweep, `link_callback`) would need a NULL branch it has no way to resolve. A
+#: value that is unmistakably OURS keeps the column NOT NULL, keeps the unique index
+#: doing its job, and makes "the vendor never told us what it called this" a state you
+#: can SELECT for — which is what `_reap_stuck_dialing` does with it.
+#:
+#: Collision with a vendor id is what the prefix rules out: an engine id is an opaque
+#: vendor token, or on historical rows `pipecat:<tenant>:<call>`; neither carries this
+#: prefix. A dial the vendor refused, or whose answer was lost, keeps it for good, so the
+#: erasure path must not quote it as a vendor id (`names_vendor_execution`).
+UNCONFIRMED_ENGINE_CALL_PREFIX: Final = "local:"
+
+
+def names_vendor_execution(ref: str) -> bool:
+    """Whether a `calls.engine_call_id` names an execution a third-party engine holds: not a
+    call our former runtime ran and not the placeholder of a dial the vendor never named.
+    Neither is a vendor id, so neither may be quoted to a vendor or asked deleted there."""
+    return tenant_of_pipecat_ref(ref) is None and not ref.startswith(UNCONFIRMED_ENGINE_CALL_PREFIX)
+
+
 NumberSeries = Literal["140", "160", "standard"]
 
 
@@ -7282,6 +7310,7 @@ __all__ = [
     "THIS_CALL_HEADER",
     "TODAY_LINE",
     "TODAY_VARIABLE",
+    "UNCONFIRMED_ENGINE_CALL_PREFIX",
     "VOICE_STYLE_GUIDANCE",
     "WEBHOOK_AUTH_BY_ENGINE",
     "AccountKBListing",
@@ -7349,6 +7378,7 @@ __all__ = [
     "fenced_script",
     "mark_caller_name",
     "named_lead_opening",
+    "names_vendor_execution",
     "neutralise_markers",
     "phone_value",
     "places_calls",

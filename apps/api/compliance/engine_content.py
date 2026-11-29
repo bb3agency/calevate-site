@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine import tenant_of_pipecat_ref
+from calevate_shared.engine import names_vendor_execution
 from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,7 +90,8 @@ async def queue_engine_content_deletion(
     Returns how many calls are owed; 0 on an engine that cannot delete per call.
 
     Calls our own former runtime ran are left out: their refs name rows in this database,
-    which the caller has already reached (`processor_erasure.OWN_RUNTIME_ENGINES`).
+    which the caller has already reached (`processor_erasure.OWN_RUNTIME_ENGINES`). So are
+    dials the vendor never named, whose placeholder names nothing there to delete.
 
     A call whose recording we do not hold yet, inside the floor, is marked but not sent:
     deleting the platform's copy then would destroy the only copy of a recording the floor
@@ -107,7 +108,7 @@ async def queue_engine_content_deletion(
             return 0
         statement, params = _CANDIDATES_SQL, {"ids": list(call_ids), **floor}
     rows = (await session.execute(text(statement), params)).all()
-    owed = [row for row in rows if tenant_of_pipecat_ref(str(row[1])) is None]
+    owed = [row for row in rows if names_vendor_execution(str(row[1]))]
     if not owed:
         return 0
     await session.execute(text(_MARK_SQL), {"ids": [UUID(str(row[0])) for row in owed]})

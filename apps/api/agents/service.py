@@ -109,6 +109,7 @@ from calevate_shared.call_script import (
 from calevate_shared.calling_window import IST
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from calevate_shared.engine import (
+    UNCONFIRMED_ENGINE_CALL_PREFIX,
     AgentConfig,
     CallContext,
     DisclosurePosture,
@@ -232,7 +233,11 @@ from apps.api.compliance.autodialer import (
 )
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
-from apps.api.compliance.dnc_recall import RECALL_CAUSE_CONSENT, enqueue_dnc_recall
+from apps.api.compliance.dnc_recall import (
+    RECALL_CAUSE_CONSENT,
+    enqueue_dnc_recall,
+    enqueue_erasure_recall,
+)
 from apps.api.compliance.platform_dnc import PLATFORM_DNC_BLOCK_CODE, platform_dnc_refusal
 from apps.api.compliance.trial_access import (
     TRIAL_MIN_CALL_SECONDS,
@@ -309,25 +314,6 @@ from apps.api.tenancy.engine_workspace import engine_has_workspaces, resolve_wor
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
-
-#: The `calls.engine_call_id` of a dial WE have decided to place and the vendor has not
-#: yet named. `engine_call_id` is `NOT NULL UNIQUE` and it is the key every reconciliation
-#: path joins on, so the pre-dial intent row needs a value in it before the only party
-#: that can supply the real one has answered — this prefix is that value's namespace.
-#:
-#: A NAMESPACED LOCAL ID RATHER THAN A NULLABLE COLUMN, and the choice is deliberate.
-#: Making `engine_call_id` nullable would put "no id yet" and "we lost the id" into the
-#: same NULL, and every reader that joins on the column (the poller's `_upsert_call`, the
-#: drift sweep, `link_callback`) would need a NULL branch it has no way to resolve. A
-#: value that is unmistakably OURS keeps the column NOT NULL, keeps the unique index
-#: doing its job, and makes "the vendor never told us what it called this" a state you
-#: can SELECT for — which is what `_reap_stuck_dialing` does with it.
-#:
-#: Collision with a vendor id is what the prefix rules out: an engine id is an opaque
-#: vendor token, or on historical rows the former owned runtime's
-#: `pipecat:<tenant>:<call>`; neither carries
-#: this prefix, so nothing outside this module writes this shape.
-UNCONFIRMED_ENGINE_CALL_PREFIX = "local:"
 
 #: The refusal when a campaign's chosen number stopped being one its agent can call from
 #: between the tick's `dispatch_blockers` and the dial (`resolve_caller_id`).
@@ -7044,15 +7030,24 @@ async def dispatch_call(
 
 
 #: The person-level refusals a suppression written while a dial was in flight can raise:
-#: a do-not-call entry and a withdrawn or declined consent. The others (not India, erased,
-#: no consent record, expired consent) cannot appear between the gate and the dial.
+#: a do-not-call entry and a withdrawn or declined consent. The others (not India, no
+#: consent record, expired consent) cannot appear between the gate and the dial. An erasure
+#: can, but it shows on the call row rather than on the number this dial holds
+#: (`_ERASED_WHILE_DIALLING_SQL`).
 _RECALLED_PERSON_RULES: Final = {"dnc": None, "no_consent": RECALL_CAUSE_CONSENT}
+
+#: Whether a subject or tenant erasure emptied this dial's row while it was in flight: both
+#: clear `to_e164`, and a subject erasure also stamps `erased_subject_ref`.
+_ERASED_WHILE_DIALLING_SQL: Final = text(
+    "SELECT 1 FROM calls WHERE id = :id AND (to_e164 IS NULL OR erased_subject_ref IS NOT NULL)"
+)
 
 
 async def _recall_if_stopped_while_dialling(
     tenant_id: UUID, *, call_id: UUID, phone_e164: str
 ) -> None:
-    """Hand a dial accepted after the big red switch or a suppression to that recall.
+    """Hand a dial accepted after the big red switch, a suppression or an erasure to that
+    recall.
 
     Both recalls (`workers/dial_recall`, `workers/dnc_recall`) scan only dials that carry
     the vendor's handle, so one thrown between the gate and `_confirm_dial` (the pre-dial
@@ -7083,6 +7078,11 @@ async def _recall_if_stopped_while_dialling(
                     phones=[phone_e164],
                     cause=_RECALLED_PERSON_RULES[refusal.rule],
                 )
+            # An erasure's recall (`retention.execute_deletion_request`) skipped this dial
+            # while it was a placeholder, as the two above did. Asked by the call row's id,
+            # because the erasure keeps no number to ask by.
+            if (await recheck.execute(_ERASED_WHILE_DIALLING_SQL, {"id": call_id})).first():
+                await enqueue_erasure_recall(recheck, tenant_id=tenant_id, call_ids=[call_id])
     except Exception as exc:
         _alarm_unconfirmed_bookkeeping(call_id, step="stop_recheck", exc=exc)
 

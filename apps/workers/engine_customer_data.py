@@ -28,7 +28,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import jittered_delay_s, ladder_delay_s
-from calevate_shared.engine import tenant_of_pipecat_ref
+from calevate_shared.engine import names_vendor_execution
 from calevate_shared.engine_scope import raw_of, scope_of
 from sqlalchemy import text
 
@@ -384,7 +384,7 @@ async def delete_engine_call_content(ctx: dict[str, Any], payload: dict[str, Any
     failure: Exception | None = None
     for call_id, handle, deleted_at, pending in rows:
         ref = str(handle or "")
-        if not ref or tenant_of_pipecat_ref(ref) is not None:
+        if not ref or not names_vendor_execution(ref):
             tally["skipped"] += 1
             continue
         if deleted_at is not None and not pending:
