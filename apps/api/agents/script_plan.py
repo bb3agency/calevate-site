@@ -456,10 +456,13 @@ def skeleton(plan: ScriptPlan, base: CallScript | None = None) -> CallScript:
                 collect=list(step.collect),
             )
         )
+    # Every outcome the plan holds is laid, code's own (the adoption steps') included: left to
+    # the outcomes pass after the save, the draft the owner reviewed showed those steps with
+    # nothing to reach (29 Nov 2026).
     outcomes = [
         StepOutcome(step=s.number, outcome=s.outcome)
         for s in plan.steps
-        if not s.side and s.outcome.strip() and (s.owners or plan.source == "script")
+        if not s.side and s.outcome.strip()
     ]
     kept = base or CallScript(schema_version=2)
     return CallScript.model_validate(

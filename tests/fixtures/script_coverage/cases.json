@@ -1,0 +1,79 @@
+{
+  "about": "Owner requests to Pip and the drafts the writer returned for them, English stand-ins for three businesses: an app onboarding call shaped like the founder's 29 Nov 2026 request (the language step dropped, the device asked after the install, the install repeated inside sign-in, steps stopping before their outcome, a task after the goal), a clinic booking and a shop order. `message` is what the person typed; `pip_instruction` is the model's wording of it, which drops an item; `named` is what code must read from the message; `draft` is the defective draft; `fixed` replaces the named stages' actions with ones that reach their outcome.",
+  "onboarding": {
+    "main_task": "Call people who registered for Acme Ledger but have not started. Acme Ledger is a web app added to the phone's home screen from acmeledger.in. People use Android phones and iPhones. Help them add it to the phone, sign in, choose the app language, add their farm and record their first expense.",
+    "message": "Rewrite this campaign's whole script from its main task. Keep the opening line and its AI and recording notices exactly as they are. Keep every part of the main task: the install steps for Android and for iPhone, choosing the language, signing in, adding the farm, and recording the first expense.\n1. Ask before assuming anything about the person.\n2. Ask \"Android or iPhone?\" once, then follow only that phone's steps.\n3. Keep each action its own turn, one at a time, never two.\n4. A special case is a branch from the step where it comes up, never an extra step.\n5. The goal is reached only when the person has actually recorded their first expense.",
+    "pip_instruction": "Rewrite the whole script from the main task, keeping the opening. Cover installing on Android and iPhone, signing in, adding the farm and the first expense, one action per turn.",
+    "named": [
+      "the install steps for Android and for iPhone",
+      "choosing the language",
+      "signing in",
+      "adding the farm",
+      "recording the first expense"
+    ],
+    "dropped": "choosing the language",
+    "goal": "The person has recorded their first expense in Acme Ledger.",
+    "draft": [
+      {"id": "why", "name": "Why we called", "step": 1, "instruction": "Say we are checking whether they have started, then ask whether they use it.", "outcome": "They have said whether they use it."},
+      {"id": "install-android", "name": "Install on Android", "step": 2, "instruction": "Guide them to add the app on Android.", "procedure": ["Open Chrome", "Type acmeledger.in and open it", "Tap the three dots at the top right", "Tap 'Add to Home screen', then tap 'Add'"], "outcome": "The Acme Ledger icon is on their home screen."},
+      {"id": "install-iphone", "name": "Install on iPhone", "step": 3, "instruction": "Guide them to add the app on iPhone.", "procedure": ["Open Safari", "Type acmeledger.in and open it", "Tap the Share button", "Tap 'Add to Home Screen', then tap 'Add'"], "outcome": "The Acme Ledger icon is on their home screen."},
+      {"id": "sign-in", "name": "Sign In", "step": 4, "instruction": "Ask whether they have an Android phone or an iPhone; the way to sign in differs by device, and their answer chooses it.", "branches": [{"when": "They have an Android phone", "target": "sign-in-android"}, {"when": "They have an iPhone", "target": "sign-in-ios"}], "outcome": "They are signed in."},
+      {"id": "sign-in-android", "name": "Sign In on Android phone", "step": 4, "instruction": "On their Android phone only: sign in.", "procedure": ["Open Chrome", "Type acmeledger.in and open it", "Type their mobile number", "Type the OTP from the message"], "otherwise": "add-farm"},
+      {"id": "sign-in-ios", "name": "Sign In on iPhone", "step": 4, "instruction": "On their iPhone only: sign in.", "procedure": ["Tap the Acme Ledger icon", "Type their mobile number", "Type the OTP from the message"], "otherwise": "add-farm"},
+      {"id": "add-farm", "name": "Add Farm", "step": 5, "instruction": "Guide them to add their farm.", "procedure": ["Tap 'My Farms' at the bottom", "Tap 'Add Farm'"], "outcome": "Their farm is saved in the app."},
+      {"id": "first-expense", "name": "First Expense Entry", "step": 6, "instruction": "Guide them to record their first expense.", "procedure": ["Tap 'Expenses'", "Tap 'Add Expense'"], "outcome": "The first expense is recorded."},
+      {"id": "show-dashboard", "name": "Show Dashboard", "step": 7, "instruction": "Have them tap Dashboard, then thank them and end the call.", "otherwise": "end", "outcome": "They have seen the dashboard."}
+    ],
+    "fixed": {
+      "add-farm": ["Tap 'My Farms' at the bottom", "Tap 'Add Farm'", "Type the farm name", "Type the acres", "Tap 'Save'"],
+      "first-expense": ["Tap 'Expenses'", "Tap 'Add Expense'", "Type the amount", "Choose the farm", "Tap 'Save'"],
+      "sign-in-android": ["Tap the Acme Ledger icon", "Type their mobile number", "Type the OTP from the message"]
+    },
+    "unfinished": ["add-farm", "first-expense"],
+    "repeated": ["sign-in-android"]
+  },
+  "clinic": {
+    "main_task": "Call patients who asked for an appointment at Lotus Clinic and book it.",
+    "message": "Rewrite the booking call. Keep these parts: asking which doctor they want, choosing a slot, the patient's name, and confirming the booking. Never promise a doctor will be free.",
+    "pip_instruction": "Rewrite the booking call: ask which doctor, take the patient's name and confirm the booking. Never promise availability.",
+    "named": [
+      "asking which doctor they want",
+      "choosing a slot",
+      "the patient's name",
+      "confirming the booking"
+    ],
+    "dropped": "choosing a slot",
+    "goal": "The appointment is booked.",
+    "draft": [
+      {"id": "doctor", "name": "Which doctor", "step": 1, "instruction": "Ask which doctor they want to see.", "outcome": "They have named the doctor they want."},
+      {"id": "patient", "name": "Patient name", "step": 2, "instruction": "Ask the patient's full name.", "outcome": "They have given the patient's name."},
+      {"id": "book", "name": "Confirm the booking", "step": 3, "instruction": "Book the appointment and confirm it back to them.", "outcome": "The appointment is booked."},
+      {"id": "close", "name": "Close", "step": 4, "instruction": "Thank them and end the call.", "otherwise": "end", "outcome": "They have been thanked."}
+    ],
+    "fixed": {},
+    "unfinished": [],
+    "repeated": []
+  },
+  "shop": {
+    "main_task": "Call customers who left items in their Kirana Mart cart and help them finish the order in the app.",
+    "message": "Make sure it covers picking the items, giving the delivery address and confirming the order. Speak warmly.",
+    "pip_instruction": "Help them pick the items and confirm the order, warmly.",
+    "named": [
+      "picking the items",
+      "giving the delivery address",
+      "confirming the order"
+    ],
+    "dropped": "giving the delivery address",
+    "goal": "The order is placed.",
+    "draft": [
+      {"id": "items", "name": "Pick the items", "step": 1, "instruction": "Help them check the items in their cart.", "procedure": ["Open the Kirana Mart app", "Tap 'Cart'"], "outcome": "They have checked the items in their cart."},
+      {"id": "order", "name": "Confirm the order", "step": 2, "instruction": "Help them place the order.", "procedure": ["Tap 'Cart'", "Tap 'Checkout'"], "outcome": "Their order is placed."},
+      {"id": "close", "name": "Close", "step": 3, "instruction": "Thank them and end the call.", "otherwise": "end", "outcome": "They have been thanked."}
+    ],
+    "fixed": {
+      "order": ["Tap 'Checkout'", "Choose the delivery slot", "Tap 'Place order'"]
+    },
+    "unfinished": ["order"],
+    "repeated": []
+  }
+}

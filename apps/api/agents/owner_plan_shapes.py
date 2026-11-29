@@ -14,7 +14,9 @@ Two shapes, each chosen from what the call is for and never from one business's 
 * **One path per device.** A step whose actions differ by device (installing an app, adding a
   website to the home screen, opening a portal) asks which device they use and goes to a side
   step written for that device alone, for each device the call's task or the owner's facts
-  name (`calevate_shared.device_paths`).
+  name (`calevate_shared.device_paths`). The device is asked once: every later step goes by
+  that answer (`device_split`), and steps an outline laid out one per device are regrouped
+  under the one question (`device_grouped`).
 
 Why structure by code rather than a rule in the outline's prompt: the outline already plans
 the set-up steps well, and what it got wrong (a "check interest" first step that pitched the
@@ -724,7 +726,20 @@ def device_split(
     def part(step: PlanStep) -> str:
         return part_for(sections, step.name, step.intent, number=step.number)
 
+    labels = " or ".join(f"{_article(d.label)} {d.label}" for d in devices)
+    # The device is asked once (the one-device rule): once a step asks it, a later step that
+    # differs by device goes by that answer, and a step the owner did not lay out per device
+    # is the same on every device after it (signing in from the icon the install put on the
+    # home screen). Splitting each such step asked again and laid the install's path into the
+    # sign-in (29 Nov 2026).
+    known = False
     for step in steps:
+        if _chooses_device(step):
+            if known:
+                step = replace(step, intent=_went_by(step.name))
+            known = True
+            out.append(step)
+            continue
         own_paths = laid_paths and len(device_ways(part(step))) > 1
         if (
             step.side
@@ -734,25 +749,32 @@ def device_split(
             or (step.owners and plan.source == "owner")
             or step.key in ADOPTION_KEYS
             or not (own_paths if laid_paths else acts_on_device(step))
+            or (known and not own_paths)
             or len(step.ways_out) + len(devices) > MAX_STAGE_BRANCHES
             or len(steps) + added + len(devices) > room
         ):
             out.append(step)
             continue
-        ways = device_ways(part(step) if own_paths else owner_text)
-        if not own_paths and sections:
+        if own_paths:
+            ways = device_ways(part(step))
+        elif sections:
             found = section_for(sections, step.name, step.intent)
             ways = device_ways(found.body if found is not None else owner_text)
+        else:
+            # The owner's paths written anywhere in their words are the set-up's: given to a
+            # step that sets nothing up, they made it repeat the install.
+            ways = device_ways(owner_text) if _sets_up(step) else {}
         after = next((s for s in numbered if s.number > step.number), None)
         sides = [
             _device_step(step, device, taken, after, ways.get(device.id, "")) for device in devices
         ]
-        labels = " or ".join(f"{_article(d.label)} {d.label}" for d in devices)
         asked = replace(
             step,
             intent=(
-                f"Ask whether they have {labels}; the way to {step.name.casefold()} differs by "
-                "device, and their answer chooses it."
+                _went_by(step.name)
+                if known
+                else f"Ask whether they have {labels}; the way to {step.name.casefold()} "
+                "differs by device, and their answer chooses it."
             ),
             ways_out=(
                 *(
@@ -764,7 +786,107 @@ def device_split(
         )
         out += [asked, *sides]
         added += len(sides)
+        known = True
     return replace(plan, steps=tuple(out))
+
+
+def _went_by(name: str) -> str:
+    """The intent of a later step that differs by device: it goes by the device the person
+    named when the call asked, rather than asking again."""
+    return (
+        f"Go by the device they named earlier, without asking again; the way to "
+        f"{name.casefold()} differs by device, and that answer chooses it."
+    )
+
+
+def _chooses_device(step: PlanStep) -> bool:
+    """Whether `step`'s ways out choose between devices ("They have an Android phone")."""
+    named = [named_platforms(w.when) for w in step.ways_out]
+    return len({found[0].id for found in named if len(found) == 1}) > 1
+
+
+def _sets_up(step: PlanStep) -> bool:
+    """Whether `step`, by its name, puts the thing on the device (installs or adds it)."""
+    return bool(_SET_UP_NAME.search(step.name) or task_in(step.name))
+
+
+#: What is left of a one-device step's name once its device is taken off ("Install on").
+_DANGLING: Final = re.compile(r"(?:\s+(?:on|for|with|in|using|via|phone|steps?))+\s*$", re.I)
+
+
+def _without_device(name: str) -> str:
+    for platform in named_platforms(name):
+        name = platform.words.sub("", name)
+    name = _DANGLING.sub("", " ".join(name.replace("()", "").split())).strip(" -:,")
+    return name[:1].upper() + name[1:]
+
+
+def device_grouped(plan: ScriptPlan) -> ScriptPlan:
+    """`plan` with neighbouring numbered steps that are each one device's path ("Install on
+    Android", then "Install on iPhone") made the scenarios of one step that asks which device
+    they have and goes by the answer. As numbered steps every caller walked both, and no step
+    asked the device before them (29 Nov 2026). The owner's own steps keep their order."""
+    if plan.source == "owner":
+        return plan
+    numbered = [s for s in plan.steps if not s.side]
+    runs: list[list[PlanStep]] = []
+    for step in numbered:
+        found = named_platforms(step.name)
+        if len(found) != 1:
+            runs.append([])
+            continue
+        run = runs[-1] if runs else []
+        if run and found[0].id not in {named_platforms(s.name)[0].id for s in run}:
+            run.append(step)
+        else:
+            runs.append([step])
+    runs = [run for run in runs if len(run) > 1]
+    if not runs:
+        return plan
+    steps = list(plan.steps)
+    taken = {s.key for s in steps}
+    for run in runs:
+        if len(steps) >= MAX_SCRIPT_STAGES or len(run) > MAX_STAGE_BRANCHES:
+            break
+        first, gone = run[0], {s.number for s in run[1:]}
+        after = next((s for s in numbered if s.number > run[-1].number), None)
+        base = _without_device(first.name) or "Their phone"
+        stem = re.sub(r"[^a-z0-9]+", "-", base.casefold()).strip("-")[:30] or "device"
+        key, n = stem, 2
+        while key in taken:
+            key = f"{stem[:27]}-{n}"
+            n += 1
+        taken.add(key)
+        devices = [named_platforms(s.name)[0] for s in run]
+        labels = " or ".join(f"{_article(d.label)} {d.label}" for d in devices)
+        asking = PlanStep(
+            key=key,
+            name=base,
+            intent=(
+                f"Ask whether they have {labels}; the way to {base.casefold()} differs by "
+                "device, and their answer chooses it."
+            ),
+            number=first.number,
+            outcome=next((s.outcome for s in run if s.outcome), ""),
+            ways_out=tuple(
+                WayOut(f"They have {_article(d.label)} {d.label}", s.key)
+                for d, s in zip(devices, run, strict=True)
+            ),
+        )
+        regrouped: list[PlanStep] = []
+        for step in steps:
+            if step.key == first.key:
+                regrouped.append(asking)
+            if step in run or (step.side and step.number in gone):
+                step = replace(
+                    step,
+                    number=first.number,
+                    side=True,
+                    otherwise=step.otherwise or (after.key if after is not None else ""),
+                )
+            regrouped.append(step)
+        steps = regrouped
+    return replace(plan, steps=tuple(_numbers_compacted(steps)))
 
 
 #: What a step id may not hold (`call_script.SECTION_ID_PATTERN`).
@@ -1002,6 +1124,7 @@ __all__ = [
     "adoption_framed",
     "adoption_in_place",
     "adoption_reason_field",
+    "device_grouped",
     "device_split",
     "fitted_split",
     "join_name",

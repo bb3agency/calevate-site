@@ -72,6 +72,11 @@ class ScriptContext:
     #: The owner's tone (`campaign_script_ask.TONES` key) and typed request for this draft.
     tone: str | None = None
     instruction: str = ""
+    #: The person's own message to Pip that asked for this draft, word for word, beside Pip's
+    #: wording of it (`instruction`), which is known to drop what they named.
+    owner_said: str = ""
+    #: What the campaign's calls are for, as the owner set it ("" for a line).
+    goal: str = ""
     #: A request to rewrite every line under the current rules (`script_heal._ask_rewrite`).
     rewrite: bool = False
     #: The saved script is still the one Pip wrote (`script_history.pip_owns`): a line
@@ -136,7 +141,20 @@ class ScriptContext:
         (`owner_plan_text.laid_out`): it is saved as typed, and a first run's brief written
         under bare headings ("OPENING" on its own line) would otherwise reach every step's
         writer as one undivided paragraph."""
-        return "\n".join(p for p in (laid_out(self.main_task), self.instruction.strip()) if p)
+        return "\n".join(p for p in (laid_out(self.main_task), self.request) if p)
+
+    @property
+    def request(self) -> str:
+        """What the owner asked of this draft as the writer reads it: their own message first,
+        then Pip's wording of it where that says anything theirs does not. `instruction`
+        stays Pip's alone for what decides how the draft is written (an edit or a whole
+        script, a laid-out plan)."""
+        said, asked = self.owner_said.strip(), self.instruction.strip()
+        if not said or _folded(said) in _folded(asked):
+            return asked
+        if not asked or _folded(asked) in _folded(said):
+            return said
+        return f"{said}\n{asked}"
 
     @property
     def grounding(self) -> str:
@@ -193,6 +211,10 @@ class ScriptContext:
         )
 
 
+def _folded(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
 def collect_labels(fields: Sequence[CollectField]) -> tuple[str, ...]:
     """What the holder's calls ask as the writer reads them, each with why or when it is
     asked where that is known."""
@@ -201,16 +223,19 @@ def collect_labels(fields: Sequence[CollectField]) -> tuple[str, ...]:
     )
 
 
-def _asked(raw: Any) -> tuple[str | None, str, bool]:
-    """The tone, instruction and rewrite flag a request stored (`request_proposal`'s `ask`)."""
+def _asked(raw: Any) -> tuple[str | None, str, bool, str]:
+    """The tone, instruction, rewrite flag and the person's own words a request stored
+    (`request_proposal`'s `ask`)."""
     if not isinstance(raw, dict):
-        return None, "", False
+        return None, "", False, ""
     tone = raw.get("tone")
     instruction = raw.get("instruction")
+    said = raw.get("owner_words")
     return (
         tone if isinstance(tone, str) and tone in TONES else None,
         instruction if isinstance(instruction, str) else "",
         bool(raw.get("rewrite")),
+        said if isinstance(said, str) else "",
     )
 
 
@@ -263,6 +288,7 @@ async def holder_context(
         context,
         tone=None,
         instruction="",
+        owner_said="",
         rewrite=False,
         part=None,
         part_language=None,
@@ -309,7 +335,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
-    tone, instruction, rewrite = _asked(row.ask)
+    tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = space.proposal.base_script if space.proposal is not None else space.script
     return ScriptContext(
         tenant_id=tenant_id,
@@ -331,6 +357,8 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         details=details,
         tone=tone,
         instruction=instruction,
+        owner_said=said,
+        goal=str(row.goal or ""),
         rewrite=rewrite,
         pip_owned=owned,
         part=str(focus.get("part")) if focus is not None and part_language else None,
@@ -380,7 +408,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)
-    tone, instruction, rewrite = _asked(row.ask)
+    tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = line.proposal.base_script if line.proposal is not None else line.script
     return ScriptContext(
         tenant_id=tenant_id,
@@ -396,6 +424,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         details=details,
         tone=tone,
         instruction=instruction,
+        owner_said=said,
         rewrite=rewrite,
         pip_owned=owned,
         part=str(focus.get("part")) if focus is not None and part_language else None,

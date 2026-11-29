@@ -22,6 +22,8 @@ import re
 from datetime import time
 from typing import Final
 
+from apps.api.agents.owner_plan import numbered_items
+
 #: A sentence ends at a full stop, question or exclamation mark followed by a space (so a
 #: web address keeps its dots), or at a line break.
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+|\s*\n+\s*")
@@ -125,6 +127,104 @@ def owner_tasks(text: str) -> list[str]:
     return out
 
 
+#: What opens a list of parts the owner wants the script to keep: "Keep every part of the main
+#: task:", "Make sure it covers", "Include", "Do not drop".
+_KEEP_LEAD: Final = re.compile(
+    r"\b(?:keep|include|cover(?:s|ing)?|(?:do\s+not|don'?t|never)\s+(?:drop|skip|leave\s+out|"
+    r"lose)|must\s+(?:have|cover|include)|make\s+sure\s+it\s+(?:has|covers|includes))\b",
+    re.I,
+)
+#: The same task verbs as `_TASK_VERB`, as the "-ing" form a list of parts is often written in
+#: ("choosing the language, signing in, adding the farm").
+_TASK_GERUND: Final = re.compile(
+    r"^(?:installing|downloading|opening|logging\s*in|signing\s+(?:in|up)|registering|"
+    r"setting(?:\s+up)?|changing|choosing|selecting|picking|adding|entering|recording|"
+    r"filling(?:\s+in)?|uploading|creating|booking|paying|verifying|updating|saving|"
+    r"submitting|connecting|linking|activating|scanning|turning\s+on|switching\s+on|allowing|"
+    r"typing|tapping|placing|ordering|confirming|scheduling)\b",
+    re.I,
+)
+#: A part that is not a step of the call: the opening and its notices are kept by code, and
+#: tone and style bind every step.
+_NOT_A_STEP: Final = re.compile(
+    r"\b(?:opening|greeting|notices?|disclosures?|tone|style|voice|language\s+of\s+the\s+call|"
+    r"rules?)\b",
+    re.I,
+)
+#: "and" that joins two parts, not two words of one ("for Android and for iPhone").
+_PART_AND: Final = re.compile(r"\s+and\s+(?!(?:for|to|of|in|on|at|by|with|from|then)\b)", re.I)
+_TRAILING_KEEP: Final = re.compile(
+    r"\s+(?:exactly\s+)?(?:as\s+(?:they|it)\s+(?:are|is)|word\s+for\s+word|unchanged)\s*$", re.I
+)
+_LIST_JOINER: Final = re.compile(r"^(?:and|or|also|plus)\s+", re.I)
+#: A listed part that is a rule for the agent rather than a part of the call.
+_RULE_PART: Final = re.compile(
+    r"^(?:never|do not|don't|dont|avoid|always|only|must|one|each|every|no)\b", re.I
+)
+
+
+def _listed_parts(text: str) -> list[str]:
+    """The parts of one comma list: "A, B, C, and D" is four, "A for X and for Y" one."""
+    parts: list[str] = []
+    for chunk in re.split(r"\s*[,;]\s*", text):
+        for piece in _PART_AND.split(chunk):
+            item = _TRAILING_KEEP.sub("", _LIST_JOINER.sub("", piece.strip(" .!?:"))).strip()
+            if item:
+                parts.append(item)
+    return parts
+
+
+def _kept_list(sentence: str) -> list[str]:
+    """The parts a "keep ..." sentence lists: after a colon, or after the verb when it reads
+    "A, B and C". One part alone ("Keep the opening line as it is") is a rule, not a list, and
+    so is a sentence of rules ("Keep each action its own turn, one at a time, never two")."""
+    lead = _KEEP_LEAD.search(sentence)
+    if lead is None:
+        return []
+    rest = sentence[lead.end() :]
+    head, colon, after = rest.partition(":")
+    if colon and len(head) <= 60:
+        listed = after
+    elif "," in rest and _PART_AND.search(rest.rsplit(",", 1)[-1]):
+        listed = rest
+    else:
+        return []
+    parts = [
+        p for p in _listed_parts(listed) if not _NOT_A_STEP.search(p) and not _RULE_PART.match(p)
+    ]
+    return parts if len(parts) >= 2 else []
+
+
+def _task_item(item: str) -> bool:
+    """Whether a numbered item asks the person to do something ("Install the app", "Adding
+    the farm"), rather than set the agent a rule ("Ask before assuming")."""
+    said = _TASK_LEAD.sub("", item.strip(), count=1)
+    return not _RULE_START.match(said) and bool(_TASK_VERB.match(said) or _TASK_GERUND.match(said))
+
+
+def named_items(text: str) -> list[str]:
+    """Every part of the call the owner names in `text`, in their order, each once: the parts
+    of a "keep ..." list ("Keep every part of the main task: the install steps, choosing the
+    language, signing in"), the tasks a sentence lists (`owner_tasks`), and the numbered items
+    that ask the person to do something. A numbered rule for the agent ("1. Ask before
+    assuming") is not a part. These are what the script must cover with a step
+    (`script_shape.coverage_problems`), however a model paraphrased the request."""
+    out: list[str] = []
+    for sentence in sentences(text):
+        if not _CONDITIONAL.match(sentence):
+            out += _kept_list(sentence)
+    out += owner_tasks(text)
+    out += [item for item in numbered_items(text) if _task_item(item)]
+    seen: set[str] = set()
+    kept: list[str] = []
+    for item in out:
+        key = " ".join(item.casefold().split())
+        if key not in seen:
+            seen.add(key)
+            kept.append(item)
+    return kept
+
+
 def stated_rules(text: str) -> list[str]:
     """The sentences that set the agent a rule ("Never ...", "Do not ...", "Always ..."),
     word for word."""
@@ -210,6 +310,7 @@ def narrowed(window: tuple[time, time], within: tuple[time, time]) -> tuple[time
 
 __all__ = [
     "calling_window",
+    "named_items",
     "narrowed",
     "owner_tasks",
     "sentences",
