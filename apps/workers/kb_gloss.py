@@ -93,6 +93,7 @@ import httpx
 from arq import Retry
 from calevate_shared.backoff import jittered_delay_s
 from calevate_shared.business_frame import BUSINESS_FRAME
+from calevate_shared.engine import keeps_default_temperature
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -108,7 +109,13 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.crm.assist import ASSIST_FEATURE_KB_GLOSS
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.kb.gloss import GLOSS_NOT_NEEDED, GLOSS_PENDING, GLOSS_READY, needs_gloss
+from apps.api.kb.gloss import (
+    GLOSS_NOT_NEEDED,
+    GLOSS_PENDING,
+    GLOSS_READY,
+    gloss_key,
+    needs_gloss,
+)
 from apps.api.kb.service import refresh_projection_keys
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
@@ -253,7 +260,9 @@ async def _gloss_one(
                 {"role": "user", "content": content},
             ],
             timeout_s=GLOSS_TIMEOUT_S,
-            temperature=0,
+            # 0: a translation has one right answer. Left out on a model whose vendor warns
+            # a lowered temperature loops (`keeps_default_temperature`, D-786), as OCR does.
+            temperature=None if keeps_default_temperature(leg.wire_model) else 0,
             max_tokens=GLOSS_MAX_TOKENS,
         )
     if outcome.finish_reason == "length":
@@ -262,7 +271,8 @@ async def _gloss_one(
         # kept, and this line is what tells an operator the cap is mis-sized.
         log.warning("kb_gloss_truncated", extra={"chunk_id": str(chunk_id)})
 
-    gloss = (outcome.content or "").strip()[:MAX_GLOSS_CHARS]
+    rendered = (outcome.content or "").strip()
+    gloss = gloss_key(content, rendered, max_chars=MAX_GLOSS_CHARS) if rendered else ""
     if gloss:
         await session.execute(
             text(_MARK_SQL),

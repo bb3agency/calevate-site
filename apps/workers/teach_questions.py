@@ -22,7 +22,6 @@ Nothing is logged but ids and outcomes (hard rule 6).
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
@@ -36,6 +35,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
+from apps.api.kb.figures import figures
 from apps.api.teach import questions
 from apps.api.teach.models import MAX_FACT_CHARS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH
@@ -96,15 +96,6 @@ def parse_draft(raw: dict[str, Any], sources: list[questions.Source]) -> Drafted
         # business's (A-21): unusable, so the repair gets its chance and else no draft.
         return None
     return Drafted(cleaned, source)
-
-
-_DIGITS: Final = re.compile(r"\d+")
-
-
-def figures(text: str) -> set[int]:
-    """The numbers written in digits in `text`, by value, so "09:00" holds the 9 an answer's
-    "9 am" says. Any script's digits count."""
-    return {int(run) for run in _DIGITS.findall(text.replace(",", ""))}
 
 
 def prompt_for(question: questions.Question, sources: list[questions.Source]) -> str:

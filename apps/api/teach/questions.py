@@ -35,7 +35,6 @@ is reused until those inputs change.
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final, Literal
@@ -51,6 +50,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.insights.detection import withheld_topics
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.retrieval.query_terms import expanded
+from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach import facts as fact_store
 from apps.api.teach.models import MAX_DISMISS_REASON_CHARS, MAX_QUESTION_KEY_CHARS
 from apps.api.tenancy.business_copy import capabilities_for
@@ -590,10 +591,15 @@ def search_words(value: str) -> str:
     names any of them is a candidate, ranked by how many it names. Only letters and digits
     pass, so nothing in the question can be read as query syntax."""
     words: list[str] = []
-    for word in re.findall(r"\w{3,}", value.casefold()):
-        if word not in _STOPWORDS and word not in words:
+    for word in query_words(expanded(value)):
+        if len(word) >= 3 and word not in _STOPWORDS and word not in words:
             words.append(word)
     return " or ".join(words[:12])
+
+
+#: A file's words and its English gloss, so a question asked in English finds a passage the
+#: business wrote in its own script. The excerpt shown is always the business's own words.
+_DRAFT_TSV: Final = "to_tsvector('simple', d.content || ' ' || coalesce(d.gloss, ''))"
 
 
 async def draft_sources(
@@ -625,8 +631,8 @@ async def draft_sources(
             "SELECT s.name, left(d.content, :excerpt) AS excerpt FROM kb_documents d "
             "JOIN kb_sources s ON s.id = d.source_id "
             "WHERE s.is_active AND s.published_at IS NOT NULL AND s.name <> :facts "
-            "AND to_tsvector('simple', d.content) @@ websearch_to_tsquery('simple', :q) "
-            "ORDER BY ts_rank(to_tsvector('simple', d.content), "
+            f"AND {_DRAFT_TSV} @@ websearch_to_tsquery('simple', :q) "
+            f"ORDER BY ts_rank({_DRAFT_TSV}, "
             "websearch_to_tsquery('simple', :q)) DESC LIMIT :limit"
         ),
         {

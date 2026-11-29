@@ -119,7 +119,8 @@ def test_the_model_answer_is_cut_to_facts_and_nothing_else() -> None:
                 {"kind": "fact", "text": "red chilli powder is ₹120 for 250 g."},
                 "not an item",
             ]
-        }
+        },
+        words="Red chilli powder is ₹120 for 250 g. Delivery is next day.",
     )
     assert items == [
         {"kind": "fact", "text": "Red chilli powder is ₹120 for 250 g."},

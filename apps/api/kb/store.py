@@ -38,6 +38,8 @@ from apps.api.kb.service import (
     upload_reaches_agents,
     withdraw_source,
 )
+from apps.api.retrieval.query_terms import content as content_words
+from apps.api.retrieval.query_terms import expanded, words
 from apps.api.teach import facts as fact_store
 from apps.api.teach.facts import FACTS_SOURCE_NAME
 
@@ -577,16 +579,22 @@ async def _single_text(session: AsyncSession, kind: ItemKind, item_id: UUID) -> 
 #: index: the retrieval projection (`kb_chunks`) holds only what is published, by design.
 #: ANY of the question's words matches (`&` turned into `|`) and the rank orders by how many:
 #: an owner asks "thali price" of a menu that says "thali costs", and AND would find nothing.
-_TEXT_SEARCH_SQL = """
-SELECT d.source_id, s.name, d.content,
-       ts_rank_cd(to_tsvector('english', d.content), q) AS rank
+#: The chunk's English gloss is searched with its words, as the published projection's key
+#: is (`kb.service._TSV_SQL`), so a romanised question finds a native-script passage here too.
+_DOC_TSV = "to_tsvector('english', d.content || ' ' || coalesce(d.gloss, ''))"
+#: `qx` widens the question by the English its Indian-language words stand for, ranked after
+#: the question's own words, as `retrieval/pgvector._SEARCH_SQL` does.
+_TEXT_SEARCH_SQL = f"""
+SELECT d.source_id, s.name, d.content, coalesce(ts_rank_cd({_DOC_TSV}, q), 0) AS rank
 FROM kb_documents d JOIN kb_sources s ON s.id = d.source_id,
      CAST(NULLIF(replace(CAST(plainto_tsquery('english', :q) AS text), '&', '|'), '')
-          AS tsquery) q
+          AS tsquery) q,
+     CAST(NULLIF(replace(CAST(plainto_tsquery('english', :qx) AS text), '&', '|'), '')
+          AS tsquery) qx
 WHERE s.status NOT IN ('archived', 'rejected') AND s.name <> :facts
   AND (CAST(:all_current AS boolean) OR NOT s.is_active)
-  AND to_tsvector('english', d.content) @@ q
-ORDER BY rank DESC, d.id
+  AND {_DOC_TSV} @@ qx
+ORDER BY rank DESC, ts_rank_cd({_DOC_TSV}, qx) DESC, d.id
 LIMIT :k
 """
 
@@ -622,7 +630,7 @@ async def _source_items(
 
 
 def _words(value: str) -> set[str]:
-    return {w for w in re.findall(r"\w+", value.casefold()) if len(w) > 2}
+    return {w for w in words(value) if len(w) > 2}
 
 
 async def search_store(
@@ -669,7 +677,8 @@ async def search_store(
         await session.execute(
             text(_TEXT_SEARCH_SQL),
             {
-                "q": question,
+                "q": content_words(question),
+                "qx": expanded(question),
                 "facts": FACTS_SOURCE_NAME,
                 "all_current": not searched_live,
                 "k": limit,
@@ -685,7 +694,7 @@ async def search_store(
             StoreHit(ref=ref, kind=kind, name=str(name), agents_use=used, text=str(content))
         )
 
-    asked = _words(question)
+    asked = _words(expanded(question))
     if asked:
         for item in [*await _facts(session), *await _rules(session)]:
             item_id = parse_ref(item.ref)[1]

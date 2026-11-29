@@ -30,6 +30,7 @@ from apps.api.kb.gloss import (
     SCRIPT_TELUGU,
     dominant_script,
     gloss_applies,
+    gloss_key,
     needs_gloss,
 )
 from apps.workers import kb_gloss
@@ -251,7 +252,10 @@ async def test_a_telugu_chunk_is_glossed_and_an_english_chunk_costs_nothing(
     assert len(states) == 2
     telugu_row = next(s for s in states if s[0] == GLOSS_READY)
     english_row = next(s for s in states if s[0] == GLOSS_NOT_NEEDED)
-    assert telugu_row[1] == "The clinic is open on Sunday from 9 am to 12 noon."
+    # The model's English, plus the run of digits `_unique` added to the body that the
+    # stub's English leaves out (`gloss_key` restores every dropped number).
+    assert telugu_row[1] == gloss_key(telugu, provider.reply, max_chars=kb_gloss.MAX_GLOSS_CHARS)
+    assert telugu_row[1].startswith(provider.reply) and telugu_row[1] != provider.reply
     # The MODEL, not the deployment: `rates.llm_inr_per_ktok` publishes no price for a
     # deployment name, and this column is what a reviewer's screen labels the gloss with.
     assert telugu_row[2] and telugu_row[2] != "deployment-abc"
