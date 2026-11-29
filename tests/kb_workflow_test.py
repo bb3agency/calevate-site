@@ -126,6 +126,27 @@ def test_a_long_table_paragraph_never_splits_a_row() -> None:
         assert len(holders) == 1, f"row split or lost: {row!r}"
 
 
+def test_a_heading_stays_with_its_body() -> None:
+    """Packing in order put a heading at the END of the chunk that had room for it and its
+    body at the start of the next: the body was retrieved without the words a caller asks
+    with, and the heading alone answered nothing."""
+    first = "We are open from 10 am to 8 pm, Monday to Saturday. " * 11
+    body = "Home delivery is free within 5 km and costs Rs 30 beyond that. " * 4
+    text = f"Timings\n\n{first.strip()}\n\nDelivery\n\n{body.strip()}"
+    chunks = service.chunk_text(text)
+    assert len(chunks) == 2
+    assert chunks[0].startswith("Timings\n\n") and "Delivery" not in chunks[0]
+    assert chunks[1].startswith("Delivery\n\nHome delivery")
+
+
+def test_a_heading_over_a_long_body_rides_on_its_first_piece() -> None:
+    body = "\n".join(f"Item {n} | Price: Rs {100 + n}" for n in range(60))
+    chunks = service.chunk_text(f"Room tariff\n\n{body}")
+    assert chunks[0].startswith("Room tariff\n\nItem 0 |")
+    assert all(c.strip() != "Room tariff" for c in chunks)
+    assert all(len(c) <= service.MAX_CHUNK_CHARS + service.MIN_CHUNK_CHARS + 2 for c in chunks)
+
+
 def test_double_danda_and_pipe_end_sentences() -> None:
     body = "ధర వంద రూపాయలు॥ " * 60 + "సమయం పది గంటలు| " * 60
     chunks = service.chunk_text(body)
@@ -172,6 +193,13 @@ LOSSLESS_CASES: dict[str, str] = {
     # The empty chunk in the MIDDLE: an over-cap paragraph empties the buffer, then a
     # cap-sized paragraph arrives on it.
     "over_cap_then_at_cap": ("z" * 1000) + "\n\n" + ("w" * (service.MAX_CHUNK_CHARS - 1)),
+    # Headings kept with their bodies, one over a body past the cap, two headings in a row,
+    # and a heading with nothing after it.
+    "headings": (
+        "Menu\n\nBreakfast\n\n"
+        + ("Idli and vada are served till 11 am every day. " * 20)
+        + "\n\nDelivery\n\nFree within 5 km.\n\nNotes"
+    ),
     # Newline-joined rows past the cap, one row itself past the cap among them.
     "table_rows_with_one_huge_row": "\n".join(
         [f"Row {i} | price {i * 10}" for i in range(40)]

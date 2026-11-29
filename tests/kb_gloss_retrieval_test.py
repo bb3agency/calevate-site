@@ -48,13 +48,16 @@ _CORPUS = json.loads(
 #: The measured values at the commit that wrote this file:
 #:
 #:   corpus  question    baseline   with gloss (gated)
-#:   te      te          0.417      0.417   ← the gate is SHUT; identical by construction
+#:   te      te          0.875      0.875   ← the gate is SHUT; identical by construction
+#:                                          (0.417 while `\w` split Telugu words at vowel
+#:                                          signs; `query_terms.WORD` keeps them whole)
 #:   te      tenglish    0.000      0.542
 #:   te      en          0.000      0.875
 #:
 #: The Tenglish row is the product's real case and the reason the column exists.
 _TENGLISH_FLOOR = 0.50
 _ENGLISH_FLOOR = 0.83
+_TELUGU_FLOOR = 0.83
 
 
 def _rank(question: str, passages: list[tuple[str, str | None]], *, gated: bool) -> list[int]:
@@ -116,6 +119,11 @@ def test_without_a_gloss_a_tenglish_question_retrieves_absolutely_nothing() -> N
 def test_the_gloss_turns_that_silence_into_usable_retrieval() -> None:
     assert _recall_at_1("query_tenglish", glossed=True) >= _TENGLISH_FLOOR
     assert _recall_at_1("query_en", glossed=True) >= _ENGLISH_FLOOR
+
+
+def test_a_telugu_question_matches_whole_telugu_words() -> None:
+    """Same script, no gloss: the ranker's word split keeps a Telugu word whole."""
+    assert _recall_at_1("query_te", glossed=False) >= _TELUGU_FLOOR
 
 
 def test_the_gate_leaves_same_script_retrieval_exactly_where_it_was() -> None:
@@ -210,14 +218,21 @@ async def test_a_tenglish_question_finds_a_telugu_fact_only_because_of_the_gloss
     what a client's Telugu caller would experience, and exactly what nothing else in this
     suite would notice.
     """
-    with_gloss, _ = await _tenant_knowing_in_telugu("Hours", TELUGU_FACT, ENGLISH_GLOSS)
-    without_gloss, _ = await _tenant_knowing_in_telugu("Hours", TELUGU_FACT, None)
+    # A source name with no word the question could reach: the question's romanised time
+    # words are widened to "hours" (`query_terms`), which would find a source NAMED "Hours"
+    # by its name alone, gloss or not. For the same reason the assertions ask about the
+    # Telugu fact rather than "anything at all": the widening also reaches the business
+    # profile's English hours line.
+    with_gloss, _ = await _tenant_knowing_in_telugu("Sunrise", TELUGU_FACT, ENGLISH_GLOSS)
+    without_gloss, _ = await _tenant_knowing_in_telugu("Sunrise", TELUGU_FACT, None)
 
     found = await _ask(with_gloss, TENGLISH_QUESTION)
-    assert found, "a Tenglish question found nothing despite a gloss being on file"
+    assert any(TELUGU_FACT in p.text for p in found), (
+        "a Tenglish question missed the Telugu fact despite a gloss being on file"
+    )
 
-    assert not await _ask(without_gloss, TENGLISH_QUESTION), (
-        "the same question matched without a gloss — this test is not testing the gloss"
+    assert not any(TELUGU_FACT in p.text for p in await _ask(without_gloss, TENGLISH_QUESTION)), (
+        "the same question found the fact without a gloss — this test is not testing the gloss"
     )
 
 
@@ -234,9 +249,8 @@ async def test_what_comes_back_is_the_clients_approved_telugu_and_never_the_mach
     """
     tenant_id, _ = await _tenant_knowing_in_telugu("Hours", TELUGU_FACT, ENGLISH_GLOSS)
     passages = await _ask(tenant_id, TENGLISH_QUESTION)
-    assert passages
+    assert any(TELUGU_FACT in passage.text for passage in passages)
     for passage in passages:
-        assert TELUGU_FACT in passage.text
         assert ENGLISH_GLOSS not in passage.text
 
 

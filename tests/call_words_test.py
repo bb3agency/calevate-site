@@ -34,6 +34,7 @@ CHECKED = (
     "apps/api/compliance/call_purpose.py",
     "packages/shared/src/calevate_shared/spoken_guard.py",
     "apps/workers/step_writer.py",
+    "apps/api/retrieval/query_terms.py",
 )
 INDIC = re.compile("[ऀ-ॿఀ-౿]")
 #: Unicode block ends and the danda: how a script or a sentence end is recognised, not words.

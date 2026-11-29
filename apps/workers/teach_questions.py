@@ -36,6 +36,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
+from apps.api.kb.figures import figures
 from apps.api.teach import questions
 from apps.api.teach.models import MAX_FACT_CHARS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH

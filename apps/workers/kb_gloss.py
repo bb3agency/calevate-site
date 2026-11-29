@@ -108,7 +108,13 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.crm.assist import ASSIST_FEATURE_KB_GLOSS
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.kb.gloss import GLOSS_NOT_NEEDED, GLOSS_PENDING, GLOSS_READY, needs_gloss
+from apps.api.kb.gloss import (
+    GLOSS_NOT_NEEDED,
+    GLOSS_PENDING,
+    GLOSS_READY,
+    gloss_key,
+    needs_gloss,
+)
 from apps.api.kb.service import refresh_projection_keys
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
@@ -262,7 +268,8 @@ async def _gloss_one(
         # kept, and this line is what tells an operator the cap is mis-sized.
         log.warning("kb_gloss_truncated", extra={"chunk_id": str(chunk_id)})
 
-    gloss = (outcome.content or "").strip()[:MAX_GLOSS_CHARS]
+    rendered = (outcome.content or "").strip()
+    gloss = gloss_key(content, rendered, max_chars=MAX_GLOSS_CHARS) if rendered else ""
     if gloss:
         await session.execute(
             text(_MARK_SQL),

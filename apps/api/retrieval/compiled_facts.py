@@ -65,7 +65,6 @@ does not pre-empt it either, because it is our own stored text scored by our own
 
 from __future__ import annotations
 
-import re
 import time
 from typing import Final
 from uuid import UUID
@@ -84,6 +83,7 @@ from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER, knowledge_line_pr
 from apps.api.kb.gloss import SCRIPT_OTHER, dominant_script, gloss_applies
 from apps.api.kb.service import live_glosses
 from apps.api.retrieval.capabilities import require_tier
+from apps.api.retrieval.query_terms import WORD, content, expansion
 
 #: OUR name for this implementation. A metric label and a log field; never shown to a
 #: client (hard rule 2's reasoning applied to the store).
@@ -132,9 +132,10 @@ _STOPWORDS: Final[frozenset[str]] = frozenset(
     }
 )  # fmt: skip
 
-#: Unicode-aware word split: Telugu, Devanagari and Latin all tokenise, digits included
-#: (a question about "8000" should find the price line).
-_WORD = re.compile(r"\w+", re.UNICODE)
+
+#: What the widened question (`query_terms.expansion`) can add to a line's score: less than
+#: the smallest step of the question's own overlap (1/20 for a twenty-word question).
+_EXPANSION_WEIGHT: Final = 0.01
 
 
 def _singular(token: str) -> str:
@@ -175,7 +176,7 @@ def tokens(value: str) -> frozenset[str]:
     would then rank as a content word on every question containing "does".
     """
     content = (
-        frozenset(token for token in (w.casefold() for w in _WORD.findall(value)) if len(token) > 1)
+        frozenset(token for token in (w.casefold() for w in WORD.findall(value)) if len(token) > 1)
         - _STOPWORDS
     )
     return frozenset(_singular(token) for token in content)
@@ -333,7 +334,15 @@ class CompiledFactsRetriever:
         if missing is not None and not request.allow_degrade:
             require_tier(request.tier, provider=self)
 
-        question_tokens = tokens(request.question)
+        question_tokens = tokens(content(request.question))
+        # A TIE-BREAK, the question widened by the English its Indian-language words stand
+        # for (`query_terms`): "gadi entha" reaches an English line saying "room" and
+        # "price". Worth at most `_EXPANSION_WEIGHT`, so the question's own words always
+        # rank first ("zip entha" must find the zip line before every price line), and a
+        # line found by the widening alone stays below `tiered.WEAK_T0_SCORE`, so the store
+        # is asked too.
+        extra = expansion(request.question)
+        widened = question_tokens | tokens(" ".join(extra)) if extra else frozenset()
         glosses = await self._glosses(request)
         scored: list[tuple[float, Passage]] = []
         # ONE PASSAGE PER LINE. Every agent's block carries the tenant's knowledge half
@@ -359,7 +368,7 @@ class CompiledFactsRetriever:
                 score = max(
                     score_line(question_tokens, line),
                     self._gloss_score(question_tokens, request.question, line, glosses),
-                )
+                ) + _EXPANSION_WEIGHT * score_line(widened, line)
                 if score > 0.0:
                     passage = Passage(text=line[:4000], provenance=provenance, score=score)
                     scored.append((score, passage))

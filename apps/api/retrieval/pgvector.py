@@ -111,6 +111,7 @@ from apps.api.retrieval.embedding import (
     embed_query_vector,
     vector_literal,
 )
+from apps.api.retrieval.query_terms import content, expanded
 
 log = get_logger(__name__)
 
@@ -176,15 +177,24 @@ dense AS (
   LIMIT {_ARM_DEPTH}
 ),
 sparse AS (
-  SELECT id, row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC, id) AS rnk
+  SELECT id, row_number() OVER (
+           ORDER BY coalesce(ts_rank_cd(tsv, q), 0) DESC, ts_rank_cd(tsv, qx) DESC, id
+         ) AS rnk
   -- ANY of the question's lexemes matches (`&` turned into `|`, as `kb/store.py` does) and
   -- `ts_rank_cd` orders by how many and how close: AND found nothing for a natural
   -- question carrying one word the chunk does not.
+  --
+  -- `qx` is the question widened by the English its Indian-language words stand for
+  -- (`query_terms`). It decides what MAY match; the question's own words (`q`) rank first
+  -- and the widening only orders what they tie on, so "zip entha" finds the zip passage
+  -- before every chunk that merely mentions a price.
   FROM scope,
        CAST(NULLIF(replace(CAST(plainto_tsquery('{TS_CONFIG}', :question) AS text), '&', '|'),
-                   '') AS tsquery) q
-  WHERE tsv @@ q
-  ORDER BY ts_rank_cd(tsv, q) DESC, id
+                   '') AS tsquery) q,
+       CAST(NULLIF(replace(CAST(plainto_tsquery('{TS_CONFIG}', :expanded) AS text), '&', '|'),
+                   '') AS tsquery) qx
+  WHERE tsv @@ qx
+  ORDER BY coalesce(ts_rank_cd(tsv, q), 0) DESC, ts_rank_cd(tsv, qx) DESC, id
   LIMIT {_ARM_DEPTH}
 ),
 fused AS (
@@ -304,7 +314,11 @@ class PgVectorRetriever:
                 text(_SEARCH_SQL),
                 {
                     "tid": request.tenant_id,
-                    "question": request.question,
+                    # The dense arm embeds the question as asked. The sparse arm ranks on its
+                    # content words and may also match the English its Indian-language words
+                    # stand for (`query_terms`).
+                    "question": content(request.question),
+                    "expanded": expanded(request.question),
                     # The bracketed text form the `vector` type accepts —
                     # `embedding.vector_literal`, spelled once for every adapter that
                     # passes a question vector into a `text()` statement.

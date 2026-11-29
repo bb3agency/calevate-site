@@ -1,0 +1,95 @@
+{
+  "about": "Offline retrieval eval (tests/kb_retrieval_eval_test.py). Three neutral businesses, each with English knowledge and one passage in an Indian script, asked in English, romanised Telugu (te_roman), romanised Hindi (hi_roman), Telugu script (te) and Devanagari (hi). Each question names a substring only the passage that answers it holds. A gloss is the English the gloss worker would store for a native-script passage, written here so no model is called; it is stored through kb.gloss.gloss_key like the worker's. Engineer-written, not native-reviewed.",
+  "businesses": {
+    "tailor": {
+      "kind": "tailoring and alterations shop",
+      "vertical": "local_services",
+      "sources": {
+        "Stitching charges": "Blouse stitching: Rs 450\nBlouse with lining: Rs 600\nChudidar stitching: Rs 550\nSaree fall and pico: Rs 150\nKurta stitching: Rs 500\nTrouser alteration: Rs 120\nShirt stitching: Rs 400",
+        "Timings and ready time": "Shop timings\n\nWe are open from 10 am to 8 pm, Monday to Saturday. Sunday is a holiday.\n\nReady time\n\nA normal order is ready in 5 days. Urgent stitching in 2 days costs Rs 200 extra.",
+        "ఆల్టరేషన్ వివరాలు": "బ్లౌజ్ ఆల్టరేషన్ 150 రూపాయలు. ప్యాంట్ పొడవు తగ్గించడం 100 రూపాయలు. జిప్ మార్చడం 80 రూపాయలు.",
+        "Location": "Shop number 12, Gandhi Road, near the bus stand. Two-wheeler parking is available in front of the shop."
+      },
+      "glosses": {
+        "ఆల్టరేషన్ వివరాలు": "Blouse alteration rupees. Shortening trouser length rupees. Changing a zip 80 rupees."
+      },
+      "questions": [
+        {"q": "How much do you charge for blouse stitching?", "form": "en", "expect": "Blouse stitching: Rs 450"},
+        {"q": "What are your shop timings?", "form": "en", "expect": "10 am to 8 pm"},
+        {"q": "How many days does an order take to be ready?", "form": "en", "expect": "ready in 5 days"},
+        {"q": "Is there parking near the shop?", "form": "en", "expect": "parking is available"},
+        {"q": "blouse stitching entha", "form": "te_roman", "expect": "Blouse stitching: Rs 450"},
+        {"q": "chudidar stitching ki entha teesukuntaru", "form": "te_roman", "expect": "Chudidar stitching"},
+        {"q": "shop eppudu open untundi", "form": "te_roman", "expect": "10 am to 8 pm"},
+        {"q": "adivaram shop untunda", "form": "te_roman", "expect": "Sunday is a holiday"},
+        {"q": "zip marchadaniki entha", "form": "te_roman", "expect": "జిప్ మార్చడం"},
+        {"q": "urgent ga kavali ante extra entha", "form": "te_roman", "expect": "Urgent stitching"},
+        {"q": "shop ekkada undi", "form": "te_roman", "expect": "Gandhi Road"},
+        {"q": "blouse alteration 150 aa", "form": "te_roman", "expect": "బ్లౌజ్ ఆల్టరేషన్"},
+        {"q": "బ్లౌజ్ ఆల్టరేషన్ ధర", "form": "te", "expect": "బ్లౌజ్ ఆల్టరేషన్"},
+        {"q": "జిప్ మార్చడం", "form": "te", "expect": "జిప్ మార్చడం"},
+        {"q": "షాప్ ఎక్కడ ఉంది", "form": "te", "expect": "Gandhi Road"},
+        {"q": "ఆదివారం షాప్ ఉంటుందా", "form": "te", "expect": "Sunday is a holiday"}
+      ]
+    },
+    "bike_service": {
+      "kind": "two-wheeler service centre",
+      "vertical": "automobile",
+      "sources": {
+        "Service charges": "General service (scooter): Rs 650\nGeneral service (bike up to 150cc): Rs 750\nEngine oil change: Rs 350 plus oil\nBrake shoe replacement: Rs 250\nWater wash: Rs 100\nPuncture repair: Rs 60",
+        "Pick-up and drop": "Free pick-up and drop from your home within 3 km. Beyond 3 km we charge Rs 100. Book the pick-up one day before.",
+        "Working hours": "Open from 9 am to 7 pm. Closed on Tuesday.",
+        "सर्विस की जानकारी": "जनरल सर्विस में 4 घंटे लगते हैं। सर्विस के साथ 30 दिन की वारंटी मिलती है। पेमेंट UPI या नकद से कर सकते हैं।"
+      },
+      "glosses": {
+        "सर्विस की जानकारी": "A general service takes hours. The service comes with a 30 day warranty. Payment can be made by UPI or cash."
+      },
+      "questions": [
+        {"q": "How much is a general service for my scooter?", "form": "en", "expect": "General service (scooter): Rs 650"},
+        {"q": "Do you pick up the bike from my home?", "form": "en", "expect": "Free pick-up"},
+        {"q": "Can I pay by UPI?", "form": "en", "expect": "UPI"},
+        {"q": "scooter service kitne ka hai", "form": "hi_roman", "expect": "Rs 650"},
+        {"q": "oil change kitna lagega", "form": "hi_roman", "expect": "Engine oil change"},
+        {"q": "puncture ka kitna lete ho", "form": "hi_roman", "expect": "Puncture repair"},
+        {"q": "mangalvar ko khula hai kya", "form": "hi_roman", "expect": "Closed on Tuesday"},
+        {"q": "ghar se bike le jaoge kya", "form": "hi_roman", "expect": "Free pick-up"},
+        {"q": "service mein kitne ghante lagte hain", "form": "hi_roman", "expect": "4 घंटे"},
+        {"q": "warranty milti hai kya", "form": "hi_roman", "expect": "वारंटी"},
+        {"q": "service mein 4 ghante lagenge kya", "form": "hi_roman", "expect": "4 घंटे"},
+        {"q": "सर्विस में कितने घंटे लगते हैं", "form": "hi", "expect": "4 घंटे"},
+        {"q": "वारंटी कितने दिन की है", "form": "hi", "expect": "वारंटी"},
+        {"q": "मंगलवार को खुला है क्या", "form": "hi", "expect": "Closed on Tuesday"},
+        {"q": "घर से बाइक ले जाएंगे क्या", "form": "hi", "expect": "Free pick-up"}
+      ]
+    },
+    "yoga_studio": {
+      "kind": "yoga studio",
+      "vertical": "fitness",
+      "sources": {
+        "Classes and fees": "Morning batches\n\nMorning yoga runs from 6 am to 7 am and from 7:15 am to 8:15 am on weekdays. Each batch has at most 20 students so the teacher can correct every posture. Please come ten minutes early on your first day to fill a short health form.\n\nEvening batches\n\nEvening yoga runs from 6 pm to 7 pm on weekdays. A gentle batch for beginners and seniors runs from 5 pm to 6 pm on Monday, Wednesday and Friday. Mats are provided, but you may bring your own.\n\nMonthly fees\n\nThe monthly fee is Rs 1500 for one batch. A three month package costs Rs 4000 and can be paused once for up to two weeks if you travel. Students and seniors over 60 get a 10 percent discount on the monthly fee. Fees are paid in the first week of the month.\n\nWeekend workshop\n\nA meditation workshop is held on the first Sunday of every month from 9 am to 12 noon. It costs Rs 300 and includes tea.",
+        "Trial class": "Your first class is free. Book the trial class on WhatsApp a day before.",
+        "Class rules": "Do not eat a meal for two hours before class. Wear loose cotton clothes. Mobile phones stay outside the hall."
+      },
+      "glosses": {},
+      "questions": [
+        {"q": "What is the monthly fee?", "form": "en", "expect": "Rs 1500"},
+        {"q": "Is there a discount for senior citizens?", "form": "en", "expect": "10 percent discount"},
+        {"q": "When are the evening batches?", "form": "en", "expect": "Evening yoga runs"},
+        {"q": "Can I bring my own mat?", "form": "en", "expect": "Mats are provided"},
+        {"q": "meditation workshop", "form": "en", "expect": "meditation workshop"},
+        {"q": "monthly fee entha", "form": "te_roman", "expect": "Rs 1500"},
+        {"q": "trial class free aa", "form": "te_roman", "expect": "first class is free"},
+        {"q": "sayantram batch eppudu", "form": "te_roman", "expect": "Evening yoga runs"},
+        {"q": "udayam batch timings cheppandi", "form": "te_roman", "expect": "Morning yoga runs"},
+        {"q": "mahine ki fees kitni hai", "form": "hi_roman", "expect": "Rs 1500"},
+        {"q": "shaam ko class kab hai", "form": "hi_roman", "expect": "Evening yoga runs"},
+        {"q": "pehli class muft hai kya", "form": "hi_roman", "expect": "first class is free"},
+        {"q": "class se pehle khana kha sakte hain", "form": "hi_roman", "expect": "Do not eat"},
+        {"q": "నెలవారీ ఫీజు ఎంత", "form": "te", "expect": "Rs 1500"},
+        {"q": "సాయంత్రం బ్యాచ్ ఎప్పుడు", "form": "te", "expect": "Evening yoga runs"},
+        {"q": "शाम की क्लास कब है", "form": "hi", "expect": "Evening yoga runs"},
+        {"q": "पहली क्लास फ्री है क्या", "form": "hi", "expect": "first class is free"}
+      ]
+    }
+  }
+}

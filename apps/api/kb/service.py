@@ -237,12 +237,18 @@ def chunk_text(body: str) -> list[str]:
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
     chunks: list[str] = []
     buffer = ""
-    for paragraph in paragraphs:
+    for heading, own in _titled(paragraphs):
+        paragraph = f"{heading}\n\n{own}" if heading else own
         if len(paragraph) > MAX_CHUNK_CHARS:
             if buffer:
                 chunks.append(buffer)
                 buffer = ""
-            chunks.extend(_split_lines(paragraph))
+            pieces = _split_lines(own)
+            if heading and len(heading) + 2 + len(pieces[0]) <= _CHUNK_CEILING:
+                pieces[0] = f"{heading}\n\n{pieces[0]}"
+            elif heading:
+                chunks.append(heading)
+            chunks.extend(pieces)
             continue
         # The candidate carries its own joiner, so the two-character cost of `\n\n` is
         # counted when there IS a joiner and not when there is not. Charging for it
@@ -260,12 +266,61 @@ def chunk_text(body: str) -> list[str]:
             buffer = paragraph
     if buffer:
         chunks.append(buffer)
-    # Fold a stub tail into its predecessor: a two-word chunk retrieves noisily. This is
-    # the ONE place a chunk may exceed the cap, by at most MIN_CHUNK_CHARS + 2.
-    if len(chunks) > 1 and len(chunks[-1]) < MIN_CHUNK_CHARS:
+    # Fold a stub tail into its predecessor: a two-word chunk retrieves noisily. With a
+    # titled first piece (above) these are the only places a chunk may exceed the cap, and
+    # never past `_CHUNK_CEILING`.
+    if (
+        len(chunks) > 1
+        and len(chunks[-1]) < MIN_CHUNK_CHARS
+        and len(chunks[-2]) + 2 + len(chunks[-1]) <= _CHUNK_CEILING
+    ):
         chunks[-2] = f"{chunks[-2]}\n\n{chunks[-1]}"
         chunks.pop()
     return chunks
+
+
+#: The most a chunk may hold: the cap plus a stub tail folded onto it, or a heading kept on
+#: the first piece of a long paragraph.
+_CHUNK_CEILING: Final = MAX_CHUNK_CHARS + MIN_CHUNK_CHARS + 2
+
+#: A paragraph that titles the next one: a single short line with no digit and no sentence
+#: end ("Delivery", "Room tariff", "Batch timings:"). A digit makes it a fact ("Parking: 2
+#: cars"); a full stop makes it a sentence.
+_HEADING_MAX_CHARS: Final = 60
+_HEADING_MAX_WORDS: Final = 8
+_SENTENCE_OR_CLAUSE_END: Final = re.compile(r"[.!?।॥|,;]$")
+
+
+def _is_heading(paragraph: str) -> bool:
+    return (
+        "\n" not in paragraph
+        and len(paragraph) <= _HEADING_MAX_CHARS
+        and len(paragraph.split()) <= _HEADING_MAX_WORDS
+        and not any(c.isdigit() for c in paragraph)
+        and not _SENTENCE_OR_CLAUSE_END.search(paragraph)
+    )
+
+
+def _titled(paragraphs: list[str]) -> list[tuple[str | None, str]]:
+    """Each paragraph with the heading paragraphs just before it.
+
+    A HEADING TRAVELS WITH ITS BODY. Packing paragraphs in order put a heading on the END of
+    whichever chunk had room for it and its body at the start of the next, so the body was
+    retrieved without the words a caller asks with ("delivery", "tariff") and the heading
+    was retrieved alone, answering nothing. This is the heading-aware split `chunk_groups`
+    gives Markdown, for typed text and documents read as plain paragraphs (a Word file's
+    headings arrive as their own paragraphs). Headings with no body after them stay as
+    they are."""
+    out: list[tuple[str | None, str]] = []
+    pending: list[str] = []
+    for paragraph in paragraphs:
+        if _is_heading(paragraph):
+            pending.append(paragraph)
+            continue
+        out.append(("\n\n".join(pending) if pending else None, paragraph))
+        pending = []
+    out.extend((None, heading) for heading in pending)
+    return out
 
 
 def _split_lines(paragraph: str) -> list[str]:
@@ -1429,6 +1484,30 @@ async def _approved_chunks_of(
     ]
 
 
+def _document_of(chunks: list[ApprovedChunk], *, text_only: bool) -> tuple[bytes | None, str]:
+    """`(document, digest)` for typed or extracted knowledge.
+
+    ON A TEXT-ONLY KNOWLEDGE BASE THE FILE IS NEVER SENT (`EngineCapabilities.kb_text_only`:
+    the engine takes our words, `_Payload.text`), so a script the embedded font cannot draw
+    is no reason to refuse: a Hindi, Tamil or Bengali business's knowledge was refused at
+    publish only because a PDF nobody would read could not hold its letters. There the
+    words go alone and the digest is of the words. Every other script keeps the PDF and its
+    digest, so nothing already published re-uploads. An engine that ingests the file still
+    refuses, because there the missing glyphs would reach the agent as nothing."""
+    if text_only:
+        try:
+            rendered = render_knowledge_pdf(chunks)
+        except UnrenderableTextError:
+            words = "\n\n".join(chunk.content for chunk in chunks)
+            log.info("kb_render_skipped_text_only", extra={"chunks": len(chunks)})
+            return None, hashlib.sha256(f"text:{words}".encode()).hexdigest()
+        except KnowledgePdfError:
+            rendered = _render_document(chunks)
+        return rendered.content, rendered.sha256
+    rendered = _render_document(chunks)
+    return rendered.content, rendered.sha256
+
+
 def _render_document(chunks: list[ApprovedChunk]) -> RenderedKnowledgePdf:
     """The approved chunks as the document an engine will ingest.
 
@@ -2368,8 +2447,11 @@ async def _publish_payload(
     # ingests natively — a PDF (the client's own bytes, reviewed as the file itself) and a
     # link (the engine scrapes it).
     if upload is None or upload["source_kind"] not in ("pdf", "url"):
-        rendered = _render_document(await _approved_chunks_of(session, source_id, source_name=name))
-        return rendered.content, None, rendered.sha256
+        document, digest = _document_of(
+            await _approved_chunks_of(session, source_id, source_name=name),
+            text_only=get_engine().capabilities.kb_text_only,
+        )
+        return document, None, digest
 
     if upload["source_kind"] == "url":
         url = str(upload["source_url"])

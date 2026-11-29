@@ -28,13 +28,14 @@ from calevate_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
-from apps.api.agents.draft_checks import clip_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
+from apps.api.kb.figures import figures, missing_figures
+from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach.models import MAX_FACT_CHARS, MAX_TEACH_WORDS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH, TEACH_JOB
 from apps.workers.chat import TokenUsage
@@ -115,23 +116,65 @@ class Sorted:
     answered: bool = False
 
 
-def items_from_model(raw: dict[str, Any]) -> list[dict[str, str]]:
-    """The model's answer as review items, dropping anything malformed or empty."""
+def items_from_model(raw: dict[str, Any], *, words: str) -> list[dict[str, str]]:
+    """The model's answer as review items, checked against the owner's `words`.
+
+    The prompt says never change a number; this is what holds it to that, because a schema
+    can only make the answer well-formed, not true (the Gemini structured-output guide warns
+    of "schema-compliant but semantically incorrect outputs"). An item stating a number the
+    owner never said is dropped. A number the owner said that no kept item states brings its
+    line back as the owner wrote it, so a price is never lost to a summary; so does the line a
+    dropped item was written from (most of its words in the item). An item over the fact
+    limit is split on sentences and words rather than cut, so no fact loses its tail."""
+    said = figures(words)
     out: list[dict[str, str]] = []
     seen: set[str] = set()
+    dropped: list[set[str]] = []
+
+    def add(value: str) -> None:
+        if value.casefold() not in seen and len(out) < MAX_ITEMS:
+            seen.add(value.casefold())
+            out.append({"kind": "fact", "text": value})
+
     for item in raw.get("items") or []:
         if not isinstance(item, dict):
             continue
-        # Cut at a word: cut at a character, a price or a phone number loses its tail and
-        # the fact states a different number than the owner said.
-        value = clip_words(item.get("text"), MAX_FACT_CHARS)
-        if not value or value.casefold() in seen:
+        value = " ".join(str(item.get("text") or "").split())
+        if not value:
             continue
-        seen.add(value.casefold())
-        out.append({"kind": "fact", "text": value})
-        if len(out) >= MAX_ITEMS:
-            break
+        if not figures(value) <= said:
+            dropped.append(set(query_words(value)))
+            continue
+        for piece in fact_pieces(value):
+            add(piece)
+    lost = {int(n) for n in missing_figures(words, " ".join(i["text"] for i in out))}
+    if lost or dropped:
+        for line in (item["text"] for item in unsorted_items(words)):
+            own = set(query_words(line))
+            if figures(line) & lost or (own and any(len(own & d) * 2 >= len(own) for d in dropped)):
+                add(line)
     return out
+
+
+_SENTENCE_END: Final = re.compile(r"(?<=[.!?।])\s+")
+
+
+def fact_pieces(line: str) -> list[str]:
+    """`line` in pieces of at most `MAX_FACT_CHARS`: whole sentences, and a sentence past the
+    limit cut on its last space that fits, so no piece ends mid-word."""
+    if len(line) <= MAX_FACT_CHARS:
+        return [line]
+    pieces: list[str] = []
+    for sentence in _SENTENCE_END.split(line):
+        while len(sentence) > MAX_FACT_CHARS:
+            cut = sentence.rfind(" ", 0, MAX_FACT_CHARS + 1)
+            if cut < MAX_FACT_CHARS // 2:
+                cut = MAX_FACT_CHARS
+            pieces.append(sentence[:cut].rstrip())
+            sentence = sentence[cut:].lstrip()
+        if sentence:
+            pieces.append(sentence)
+    return pieces
 
 
 def unsorted_items(words: str) -> list[dict[str, str]]:
@@ -139,22 +182,15 @@ def unsorted_items(words: str) -> list[dict[str, str]]:
     pieces: list[str] = []
     for line in words.splitlines():
         line = " ".join(line.split())
-        if not line:
-            continue
-        if len(line) <= MAX_FACT_CHARS:
-            pieces.append(line)
-            continue
-        for sentence in re.split(r"(?<=[.!?।])\s+", line):
-            while sentence:
-                pieces.append(sentence[:MAX_FACT_CHARS])
-                sentence = sentence[MAX_FACT_CHARS:].strip()
+        if line:
+            pieces.extend(fact_pieces(line))
     return [{"kind": "fact", "text": piece} for piece in pieces[:MAX_ITEMS]]
 
 
-def _sorted_items(raw: dict[str, Any]) -> list[dict[str, str]] | None:
+def _sorted_items(raw: dict[str, Any], words: str) -> list[dict[str, str]] | None:
     """`items_from_model`, or None when nothing usable came back, so the ladder's next leg
     gets its chance."""
-    return items_from_model(raw) or None
+    return items_from_model(raw, words=words) or None
 
 
 async def sort_words(
@@ -170,7 +206,7 @@ async def sort_words(
         answer = await ask_json(
             words,
             SYSTEM_PROMPT,
-            parse=_sorted_items,
+            parse=lambda raw: _sorted_items(raw, words),
             azure_format={
                 "type": "json_schema",
                 "json_schema": {"name": "teach_sort", "strict": True, "schema": _SCHEMA},
