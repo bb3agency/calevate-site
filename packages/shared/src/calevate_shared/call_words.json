@@ -11,7 +11,8 @@
     "turn_checks._CLAIMS_HISTORY": "The Telugu and Hindi for an agent telling the person what they did before this call when nothing on the call says so: 'you gave your name in the app', 'you registered', 'it is in our records', 'you signed up'. On the 21 Nov 2026 call the agent said the first two in Telugu and the caller asked who was calling; today only an enquiry or an earlier conversation is heard.",
     "turn_checks._STUCK": "A caller saying they are stuck on a step, in Telugu letters and in Hindi letters: 'I am stuck', 'I cannot find it', 'it is not showing', 'the option is not there', 'it is not working', 'nothing happens', 'what do I press now'. Only English is heard today, so on a Telugu or Hindi call a stuck caller counts as needing a lookup only when they ask a question about the business or the agent says it does not know.",
     "turn_checks._THIRD_PERSON": "The agent talking about the person it is talking to as 'the caller' or 'the customer's', in Telugu letters and in Hindi letters. Only English is heard today, so on a Telugu or Hindi call the mistake 'Talked about the caller as the caller' is counted only when the agent says it in English.",
-    "detection.topic.*": "Each topic's trigger words in Telugu letters and Hindi letters (only English and a few romanised words are listed), so a question asked in Telugu letters falls to the caller's-own-words label instead of the topic."
+    "detection.topic.*": "Each topic's trigger words in Telugu letters and Hindi letters (only English and a few romanised words are listed), so a question asked in Telugu letters falls to the caller's-own-words label instead of the topic.",
+    "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits."
   },
   "entries": {
     "turn_checks.word_languages": [
@@ -762,6 +763,13 @@
     "offline_extractor.prohibitive_endings": "akandi|akande|avaddu|oddu",
     "offline_extractor.but": "kaani|kani",
     "offline_extractor.asking": "adag\\w*|adug\\w*|telusuko\\w*",
+    "offline_extractor.callback": ["call cheyyandi", "call cheyandi", "malli call", "tarvata call", "taruvata call", "baad mein call", "baad me call", "wapas call", "vapas call", "కాల్ బ్యాక్", "కాల్ చేయండి", "కాల్ చెయ్యండి", "కాల్ చేపించండి", "మళ్ళీ కాల్", "మళ్లీ కాల్", "తర్వాత కాల్", "कॉल बैक", "वापस कॉल", "बाद में कॉल", "फिर से कॉल", "कॉल कीजिए"],
+    "offline_extractor.name_intro": "naa peru|naa pearu",
+    "offline_extractor.name_honorifics": "andi|garu|ji",
+    "extraction.spoken_examples": {
+      "te": {"relative_time": "repu udayam", "spoken_digits": "tommidi tommidi"},
+      "hi": {"relative_time": "kal subah", "spoken_digits": ""}
+    },
     "optout.patterns": {
       "te": [
         [
@@ -976,6 +984,7 @@
     "turn_checks._INDEFINITE_ENDING": "Endings that turn a Telugu question word into a statement (somehow, somewhere, any time): a question stem followed by one asks nothing. 28 Nov 2026; NEEDS NATIVE REVIEW.",
     "turn_checks._OFFERS_TO_GO_ON": "The ending of a question that offers to go ahead ('shall we set it up?', 'do you want me to show you?'). When the opening asked one, a step's line or a reply that asks it again about the same thing is the opening asked twice. Added after the English kept in code.",
     "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written.",
-    "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off."
+    "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off.",
+    "extraction.spoken_examples": "How a caller says a relative time and a number read aloud, in Latin letters, by language: the after-call reader's prompt quotes the rows of the agent's own languages (and of the languages its primary is commonly mixed with) as examples of values to keep in the caller's words and of digits to write down. English is in code. A language with no row gets the English examples alone."
   }
 }

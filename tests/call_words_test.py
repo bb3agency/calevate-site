@@ -71,7 +71,11 @@ def test_every_key_the_code_reads_is_in_the_data() -> None:
     `extend` call's English pattern spans lines and holds quotes."""
     readers = {"_say", "_words", "_word_list", "_extend", "table"}
     wanted: set[str] = set()
-    for relative in (*CHECKED, "apps/workers/extraction.py"):
+    for relative in (
+        *CHECKED,
+        "apps/workers/extraction.py",
+        "packages/shared/src/calevate_shared/extraction.py",
+    ):
         tree = ast.parse((ROOT / relative).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not node.args:
