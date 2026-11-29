@@ -16,6 +16,12 @@ or sent `callStartSecret: "rotate"`. So:
   already set the address) we ROTATE, which invalidates the old one at once;
 * a console edit that moved the address is put back, which mints a new secret too.
 
+A publish never REPLACES a secret we hold. It writes inside the publish transaction, and a
+publish that rolls back afterwards would leave the vendor on the new address and new secret
+while the row keeps the old secret: the next check then reads "same address, a secret
+held" as in sync, and every lookup fails its signature for good. Replacing a held secret is
+left to the drift sweep, whose session commits right after the vendor write.
+
 Failures here never fail a publish: without the lookup a call still goes ahead, only
 without the caller's name (the vendor's own rule: "no answer in 2 seconds ... and the call
 goes ahead without them"). The drift sweep converges it and alarms when it had to.
@@ -125,7 +131,9 @@ async def _store_secret(
     )
 
 
-LookupOutcome = Literal["not_applicable", "no_public_address", "in_sync", "set", "rotated"]
+LookupOutcome = Literal[
+    "not_applicable", "no_public_address", "in_sync", "set", "rotated", "left_to_sweep"
+]
 
 
 def _no_secret_returned() -> ProblemError:
@@ -144,11 +152,14 @@ async def ensure_call_start(
     engine: str,
     engine_agent_ref: str,
     client: ThinnestActions | None = None,
+    replace_held: bool = True,
 ) -> LookupOutcome:
     """Make the vendor agent's caller lookup point at our endpoint with a secret we hold.
 
     Call it in the tenant session that wrote the agent's `engine_agent_routes` row. The row
-    is locked so two publishes cannot both mint (and the second invalidate the first's)."""
+    is locked so two publishes cannot both mint (and the second invalidate the first's).
+    `replace_held=False` (the publish) leaves an address that moved while we hold its
+    secret to the drift sweep, for the reason in the module docstring."""
     if engine not in LOOKUP_ENGINES:
         return "not_applicable"
     wanted = lookup_url(engine, engine_agent_ref)
@@ -163,6 +174,9 @@ async def ensure_call_start(
     held = await vendor.call_start_url(engine_agent_ref)
     if held == wanted and secret is not None:
         return "in_sync"
+    if secret is not None and not replace_held:
+        log.info("engine_call_start_left_to_sweep", extra={"engine": engine})
+        return "left_to_sweep"
     # Same address and no secret we can read: only a rotation mints one. A different
     # address mints one by itself (update-agent `callStartUrl`: "a new address creates a
     # new secret").
@@ -186,7 +200,9 @@ async def ensure_call_start_quietly(
     """`ensure_call_start` for the publish path: a failure is logged, never raised, because
     an agent without a caller lookup still takes every call. None when it failed."""
     try:
-        return await ensure_call_start(session, engine=engine, engine_agent_ref=engine_agent_ref)
+        return await ensure_call_start(
+            session, engine=engine, engine_agent_ref=engine_agent_ref, replace_held=False
+        )
     except Exception as exc:  # the publish must not fail on an enrichment
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         log.warning("engine_call_start_not_set", extra={"agent_id": str(agent_id), "reason": code})
