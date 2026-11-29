@@ -178,7 +178,6 @@ from apps.api.agents.hosted_voices import parse_hosted_voice_id
 from apps.api.agents.languages import published_extra_languages, refuse_unoffered_language
 from apps.api.agents.models import (
     AGENT_DIRECTIONS,
-    CALL_CAP_DEFAULT_S,
     CALL_CAP_MAX_S,
     CALL_CAP_MIN_S,
     FILLER_LINES_MAX,
@@ -457,6 +456,13 @@ def unconfirmed_engine_call_id(call_id: UUID) -> str:
     return f"{UNCONFIRMED_ENGINE_CALL_PREFIX}{call_id}"
 
 
+def call_cap_default_s(engine: VoiceEngine | None = None) -> int:
+    """The cap of an agent with none of its own: the console's
+    `agent_call_cap_default_seconds`, held to the engine's ceiling (`call_cap_max_s`) so a
+    console value above it can never make every unset agent's publish refused."""
+    return min(get_settings().agent_call_cap_default_seconds, call_cap_max_s(engine))
+
+
 def effective_call_cap(max_call_duration_s: int | None) -> int:
     """The cap an agent is actually published with.
 
@@ -465,7 +471,7 @@ def effective_call_cap(max_call_duration_s: int | None) -> int:
     resolution lives here, in one function, so that a second reader cannot decide the
     sentinel means something else.
     """
-    return CALL_CAP_DEFAULT_S if max_call_duration_s is None else max_call_duration_s
+    return call_cap_default_s() if max_call_duration_s is None else max_call_duration_s
 
 
 def call_cap_max_s(engine: VoiceEngine | None = None) -> int:
@@ -492,7 +498,7 @@ def refuse_call_cap_out_of_range(max_call_duration_s: int | None) -> None:
         ),
         remediation=(
             "Choose a length in that range, or leave it empty to use the standard "
-            f"{CALL_CAP_DEFAULT_S // 60} minutes. Empty means the standard length, never "
+            f"{call_cap_default_s() // 60} minutes. Empty means the standard length, never "
             "unlimited."
         ),
         fields=[
@@ -1044,6 +1050,7 @@ def _call_settings_fields(agent: AgentRow, *, languages: Sequence[str]) -> dict[
         # None while the console has no wait: the field is then never sent (D-901).
         "opening_wait_ms": v.opening_wait_ms if opening_wait_available() else None,
         "reask_after_ms": v.reask_after_ms,
+        "thinking_delay_ms": v.thinking_delay_ms,
     }
 
 
@@ -1124,7 +1131,6 @@ def _to_config(
         early_answers=settings.thinnest_early_answers,
         interrupt_words=settings.thinnest_interrupt_words,
         temperature=settings.thinnest_agent_temperature_tenths / 10,
-        thinking_delay_ms=settings.thinnest_thinking_delay_ms,
         thinking_repeat_ms=settings.thinnest_thinking_repeat_ms,
         has_phone_number=bool(agent.get("has_phone_number", False)),
         forwarded_line=bool(agent.get("forwarded_line", False)),
@@ -7937,6 +7943,7 @@ __all__ = [
     "allowance_refusal",
     "apply_healer_silence",
     "attach_number_to_agent",
+    "call_cap_default_s",
     "campaign_dial_backoff_s",
     "carrier_of_provider",
     "credit_stop_greeting",

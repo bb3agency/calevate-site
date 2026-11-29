@@ -17,7 +17,6 @@ import httpx
 import pytest
 from apps.api.agents import prompts
 from apps.api.agents.call_handling import (
-    TURN_SILENCE_DEFAULT_MS,
     CallSettings,
     platform_turn_silence_ms,
     resolve_settings,
@@ -177,8 +176,8 @@ def test_only_an_agent_put_on_the_timer_on_its_own_starts_from_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "thinnest_turn_detection", "timer")
-    assert platform_turn_silence_ms(None) == TURN_SILENCE_DEFAULT_MS
-    assert platform_turn_silence_ms("ear") == TURN_SILENCE_DEFAULT_MS
+    assert platform_turn_silence_ms(None) == 250
+    assert platform_turn_silence_ms("ear") == 250
     assert platform_turn_silence_ms("timer") == 400
     trial = resolve_turn_silence(None, None, own_turn_detection="timer")
     assert (trial.ms, trial.source) == (400, "platform")

@@ -49,6 +49,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.referrals import owe_referral_reward
+from apps.api.billing.topup_band import topup_min_inr
 from apps.api.billing.trials import PAID_REASON, TRIAL_ACTIVE, end_trial, read_trial
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -86,11 +87,8 @@ async def has_paid(session: AsyncSession, *, tenant_id: UUID) -> bool:
 
 
 def _minimum_top_up() -> Decimal:
-    # The minimum a client may top up, read where the top-up intent enforces it. Imported
-    # here: `payment_routes` imports the payment modules that call this hook.
-    from apps.api.billing.payment_routes import MIN_TOPUP_INR
-
-    return MIN_TOPUP_INR
+    # The minimum a client may top up, the band the top-up intent enforces.
+    return topup_min_inr()
 
 
 async def _claim(session: AsyncSession, *, tenant_id: UUID, via: str, at: datetime) -> bool:

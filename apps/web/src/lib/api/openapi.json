@@ -2771,6 +2771,17 @@
             ],
             "title": "Reask After Ms"
           },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
+          },
           "turn_silence_ms": {
             "anyOf": [
               {
@@ -3162,6 +3173,17 @@
             ],
             "title": "Organization Reask After Ms"
           },
+          "organization_thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Thinking Delay Ms"
+          },
           "organization_turn_silence_ms": {
             "anyOf": [
               {
@@ -3195,6 +3217,30 @@
               "platform"
             ],
             "title": "Reask After Ms Source",
+            "type": "string"
+          },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
+          },
+          "thinking_delay_ms_effective": {
+            "title": "Thinking Delay Ms Effective",
+            "type": "integer"
+          },
+          "thinking_delay_ms_source": {
+            "enum": [
+              "agent",
+              "organization",
+              "platform"
+            ],
+            "title": "Thinking Delay Ms Source",
             "type": "string"
           },
           "turn_silence_ms": {
@@ -3257,6 +3303,9 @@
           "reask_after_ms",
           "reask_after_ms_effective",
           "reask_after_ms_source",
+          "thinking_delay_ms",
+          "thinking_delay_ms_effective",
+          "thinking_delay_ms_source",
           "opening_waits_for_caller",
           "organization_turn_silence_ms",
           "organization_end_call_on_finish",
@@ -3269,6 +3318,7 @@
           "organization_ambience_volume_pct",
           "organization_opening_wait_ms",
           "organization_reask_after_ms",
+          "organization_thinking_delay_ms",
           "bounds",
           "give_callers_time"
         ],
@@ -4445,6 +4495,17 @@
             ],
             "title": "Reask After Ms"
           },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
+          },
           "turn_silence_ms": {
             "anyOf": [
               {
@@ -4470,7 +4531,8 @@
           "ambience",
           "ambience_volume_pct",
           "opening_wait_ms",
-          "reask_after_ms"
+          "reask_after_ms",
+          "thinking_delay_ms"
         ],
         "title": "AgentOwnCallHandlingOut",
         "type": "object"
@@ -6182,6 +6244,17 @@
               }
             ],
             "title": "Reask After Ms"
+          },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
           },
           "turn_silence_ms": {
             "anyOf": [
@@ -11284,6 +11357,10 @@
             "title": "Platform Reask After Ms",
             "type": "integer"
           },
+          "platform_thinking_delay_ms": {
+            "title": "Platform Thinking Delay Ms",
+            "type": "integer"
+          },
           "platform_turn_silence_ms": {
             "title": "Platform Turn Silence Ms",
             "type": "integer"
@@ -11298,6 +11375,14 @@
           },
           "reask_after_step_ms": {
             "title": "Reask After Step Ms",
+            "type": "integer"
+          },
+          "thinking_delay_max_ms": {
+            "title": "Thinking Delay Max Ms",
+            "type": "integer"
+          },
+          "thinking_delay_min_ms": {
+            "title": "Thinking Delay Min Ms",
             "type": "integer"
           },
           "turn_silence_max_ms": {
@@ -11339,7 +11424,10 @@
           "reask_after_min_ms",
           "reask_after_max_ms",
           "reask_after_step_ms",
-          "platform_reask_after_ms"
+          "platform_reask_after_ms",
+          "thinking_delay_min_ms",
+          "thinking_delay_max_ms",
+          "platform_thinking_delay_ms"
         ],
         "title": "CallHandlingBoundsOut",
         "type": "object"
@@ -47774,6 +47862,17 @@
             ],
             "title": "Reask After Ms"
           },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
+          },
           "turn_silence_ms": {
             "anyOf": [
               {
@@ -47983,6 +48082,21 @@
             "title": "Reask After Ms Effective",
             "type": "integer"
           },
+          "thinking_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Delay Ms"
+          },
+          "thinking_delay_ms_effective": {
+            "title": "Thinking Delay Ms Effective",
+            "type": "integer"
+          },
           "turn_silence_ms": {
             "anyOf": [
               {
@@ -48022,6 +48136,8 @@
           "opening_wait_ms_effective",
           "reask_after_ms",
           "reask_after_ms_effective",
+          "thinking_delay_ms",
+          "thinking_delay_ms_effective",
           "agents_with_own",
           "agents_with_own_total",
           "bounds"
@@ -71143,6 +71259,14 @@
         "additionalProperties": false,
         "description": "What this deployment can do about money, asked before the click (D-75's shape).\n\nTwo booleans because they are two facts and a screen needs both:\n`online_payments_available` decides whether the top-up form is offered at all, and\n`provider_orders_available` decides what the screen may promise once it is submitted.\n\nNeither carries a default, for the reason on `TopUpIntentOut.provider_order_id`: a\nmissing key must not read as `false`, which would render \"online payment is switched\noff for your account\" out of our own ignorance rather than out of the server's answer.\n\nNO reason code is published. `reason` names OUR configuration state and a client\ncannot act on \"no_webhook_secret\"; telling them which of our secrets is missing is an\ninternals leak. It is logged where an operator can reach it (`payments_unavailable`).",
         "properties": {
+          "max_topup_inr": {
+            "title": "Max Topup Inr",
+            "type": "string"
+          },
+          "min_topup_inr": {
+            "title": "Min Topup Inr",
+            "type": "string"
+          },
           "online_payments_available": {
             "title": "Online Payments Available",
             "type": "boolean"
@@ -71154,7 +71278,9 @@
         },
         "required": [
           "online_payments_available",
-          "provider_orders_available"
+          "provider_orders_available",
+          "min_topup_inr",
+          "max_topup_inr"
         ],
         "title": "TopUpCapabilityOut",
         "type": "object"
@@ -85027,7 +85153,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The weekly QA spot-check queue \u2014 5% of calls per client",
+        "summary": "The weekly QA spot-check queue, a share of calls per client",
         "tags": [
           "admin"
         ],
@@ -85709,7 +85835,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": {
       "get": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.\n\nEach other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "admin_get_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_get",
         "parameters": [
           {
@@ -85758,7 +85884,7 @@
         "x-calevate-permission": "admin:tenants"
       },
       "patch": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.\n\nEach other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "admin_set_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_patch",
         "parameters": [
           {
@@ -92730,7 +92856,7 @@
     },
     "/v1/agents/{agent_id}/call-handling": {
       "get": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.\n\nEach other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "get_agent_call_handling_v1_agents__agent_id__call_handling_get",
         "parameters": [
           {
@@ -92769,7 +92895,7 @@
         "x-calevate-permission": "agents:read"
       },
       "patch": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.\n\nEach other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "set_agent_call_handling_v1_agents__agent_id__call_handling_patch",
         "parameters": [
           {

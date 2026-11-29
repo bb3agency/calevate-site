@@ -760,3 +760,37 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     expect(screen.getByText("Off for this agent.")).toBeTruthy();
   });
 });
+
+describe("the wait before a filler line (D-1064)", () => {
+  it("shows Calevate's wait and saves one of this agent's own", async () => {
+    const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization(),
+      [AGENT_PATH]: agent(),
+      [`PATCH ${AGENT_PATH}`]: agent({
+        thinking_delay_ms: 1500,
+        thinking_delay_ms_effective: 1500,
+        thinking_delay_ms_source: "agent",
+      }),
+    });
+    await screen.findByText("Wait before a filler line");
+    expect(screen.getByText("3.5 s")).toBeTruthy();
+    // The row sits just above "Ask an unanswered question again", the last one.
+    const changes = screen.getAllByRole("button", { name: "Change" });
+    await act(async () => {
+      fireEvent.click(changes[changes.length - 2]);
+    });
+    await toggle("Use the Calevate default: 3.5 s");
+    const slider = screen.getByLabelText("Wait") as HTMLInputElement;
+    expect([slider.min, slider.max, slider.step]).toEqual(["200", "5000", "100"]);
+    await act(async () => {
+      fireEvent.change(slider, { target: { value: "1500" } });
+    });
+    await press("Save wait");
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
+      thinking_delay_ms: 1500,
+    });
+    await screen.findByText("1.5 s");
+  });
+});

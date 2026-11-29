@@ -149,6 +149,7 @@ from apps.api.billing.rates import (
     voice_tier_label,
 )
 from apps.api.billing.service import plan_tier_of, refuse_json_float, to_paise
+from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.billing.wallet import attempt_paid, record_attempt
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.compliance.audit import write_audit
@@ -225,13 +226,6 @@ _ACKNOWLEDGED_REFUSALS: Final = frozenset({UNATTRIBUTED_PAYMENT_CODE, UNKNOWN_TE
 # The route this intent claims its idempotency key under. A literal, matching the
 # `crm/routes.py` convention of naming the templated path rather than the resolved one.
 INTENT_ROUTE = "/v1/billing/topups/intent"
-
-# The band a self-serve top-up must fall in. The floor stops the ₹1 test payments that
-# cost more in provider fees than they add; the ceiling is a typo guard — ₹100,000 is
-# far more talk time than any SMB buys in one go, and a client who wants more can say
-# so twice or be invoiced.
-MIN_TOPUP_INR = Decimal("100.00")
-MAX_TOPUP_INR = Decimal("100000.00")
 
 # Only the prepaid motion has a wallet. A managed client is invoiced against their
 # retainer (billing/service.py), so letting them top up would be charging twice.
@@ -325,6 +319,10 @@ class TopUpCapabilityOut(Strict):
 
     online_payments_available: bool
     provider_orders_available: bool
+    #: The band one top-up must fall in (`billing/topup_band`), exact decimal strings, so
+    #: the form hints the same amounts the intent route enforces.
+    min_topup_inr: str
+    max_topup_inr: str
 
 
 class CreditPackOut(Strict):
@@ -553,8 +551,8 @@ class CheckoutCallbackOut(Strict):
 )
 async def read_topup_capability(_principal: TopUpRead) -> TopUpCapabilityOut:
     """Answered from `payment_capability()` — the SAME selector every other surface
-    asks, so a screen cannot offer what the route will refuse. No settings are read
-    here; that is the entire point of the seam."""
+    asks, so a screen cannot offer what the route will refuse. The amount band is
+    `billing/topup_band`'s, the one the intent route checks."""
     capability = payment_capability()
     if not capability.available:
         # Logged, not returned. An operator reading `payments_unavailable` gets the
@@ -568,6 +566,8 @@ async def read_topup_capability(_principal: TopUpRead) -> TopUpCapabilityOut:
     return TopUpCapabilityOut(
         online_payments_available=capability.available,
         provider_orders_available=capability.creates_orders,
+        min_topup_inr=str(to_paise(topup_min_inr())),
+        max_topup_inr=str(to_paise(topup_max_inr())),
     )
 
 
@@ -918,10 +918,11 @@ async def create_topup_intent(payload: TopUpIntentIn, principal: TopUpWrite) -> 
         amount = to_paise(payload.amount_inr)
         pack_id = None
 
-    if amount < MIN_TOPUP_INR or amount > MAX_TOPUP_INR:
+    low, high = topup_min_inr(), topup_max_inr()
+    if amount < low or amount > high:
         raise ProblemError.business_rule(
             "topup_amount_out_of_range",
-            f"A top-up is between {display_inr(MIN_TOPUP_INR)} and {display_inr(MAX_TOPUP_INR)}.",
+            f"A top-up is between {display_inr(low)} and {display_inr(high)}.",
             remediation="Adjust the amount, or contact us for a larger prepayment.",
         )
 
@@ -1575,8 +1576,6 @@ async def issue_tenant_refund(
 
 __all__ = [
     "INTENT_ROUTE",
-    "MAX_TOPUP_INR",
-    "MIN_TOPUP_INR",
     "CheckoutCallbackOut",
     "CreditPackOut",
     "CreditPacksOut",

@@ -303,6 +303,8 @@ function routes(over: Record<string, unknown> = {}) {
     [CAPABILITY]: {
       online_payments_available: true,
       provider_orders_available: true,
+      min_topup_inr: "100.00",
+      max_topup_inr: "100000.00",
     },
     [PACKS]: PACK_CARD,
     ...over,
@@ -383,6 +385,8 @@ describe("the top-up panel", () => {
         [CAPABILITY]: {
           online_payments_available: false,
           provider_orders_available: false,
+          min_topup_inr: "100.00",
+          max_topup_inr: "100000.00",
         },
       }),
       "Credits",
@@ -437,6 +441,8 @@ describe("the top-up panel", () => {
         [CAPABILITY]: {
           online_payments_available: false,
           provider_orders_available: false,
+          min_topup_inr: "100.00",
+          max_topup_inr: "100000.00",
         },
       }),
       "Credits",
@@ -459,6 +465,8 @@ describe("the top-up panel", () => {
         [CAPABILITY]: {
           online_payments_available: false,
           provider_orders_available: false,
+          min_topup_inr: "100.00",
+          max_topup_inr: "100000.00",
         },
       }),
       "Credits",
@@ -499,6 +507,8 @@ describe("the top-up panel", () => {
         [CAPABILITY]: {
           online_payments_available: true,
           provider_orders_available: false,
+          min_topup_inr: "100.00",
+          max_topup_inr: "100000.00",
         },
         [INTENT]: {
           ...ORDER_INTENT,
@@ -697,6 +707,25 @@ describe("the top-up panel", () => {
     expect(screen.queryByText("Choose an amount")).toBeNull();
     fireEvent.change(field, { target: { value: "500" } });
     await waitFor(() => expect(screen.queryByText("Enter ₹100 to ₹1,00,000")).toBeNull());
+  });
+
+  it("holds an amount to the band the server sends, not one of its own (D-1064)", async () => {
+    await renderBillingHub(
+      routes({
+        [CAPABILITY]: {
+          online_payments_available: true,
+          provider_orders_available: true,
+          min_topup_inr: "500.00",
+          max_topup_inr: "20000.00",
+        },
+      }),
+      "Credits",
+    );
+    const field = await chooseOtherAmount();
+    expect(screen.getByText("₹500 to ₹20,000")).toBeTruthy();
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "300" } });
+    expect(await screen.findByText("Enter ₹500 to ₹20,000")).toBeTruthy();
   });
 
   it("says what a free-entry amount buys at before the payment button", async () => {

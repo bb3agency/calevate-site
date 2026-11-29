@@ -2430,7 +2430,7 @@ class _AlertArgs(BaseModel):
 
 
 async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
-    from apps.api.billing.service import LOW_BALANCE_INR, chosen_low_balance_line
+    from apps.api.billing.service import chosen_low_balance_line, platform_low_balance_line
     from apps.api.tenancy.models import LOW_BALANCE_ALERT_MAX_INR
 
     parsed = parse_args(_AlertArgs, args)
@@ -2441,7 +2441,7 @@ async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str
 
     def words(line: Decimal | None) -> str:
         if line is None:
-            return f"below {_inr(LOW_BALANCE_INR)} (Calevate's)"
+            return f"below {_inr(platform_low_balance_line())} (Calevate's)"
         return "off" if line == 0 else f"below {_inr(line)}"
 
     return Plan(

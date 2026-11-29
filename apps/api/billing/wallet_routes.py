@@ -65,13 +65,13 @@ from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
-    LOW_BALANCE_INR,
     PAYMENT_REF_SQL,
     allocate_paise,
     chosen_low_balance_line,
     get_balance,
     low_balance_line,
     plan_tier_of,
+    platform_low_balance_line,
     recorded_payments,
     refuse_json_float,
     set_low_balance_line,
@@ -503,7 +503,7 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
         balance_inr=to_paise(summary.balance.amount_inr),
         is_low=summary.balance.is_low,
         low_balance_threshold_inr=to_paise(
-            LOW_BALANCE_INR if alert_chosen is None else alert_chosen
+            platform_low_balance_line() if alert_chosen is None else alert_chosen
         ),
         low_balance_alert_chosen=alert_chosen is not None,
         outbound_stopped=summary.outbound_stopped,

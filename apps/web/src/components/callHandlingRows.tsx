@@ -762,7 +762,53 @@ const OPENING_WAIT_INFO =
  * hello" while that is on and the platform offers the setting. Inherits like the pause: the
  * agent's own, the value the agents share, or Calevate's.
  */
-export function OpeningWaitRow({
+export function OpeningWaitRow(props: RowProps<number> & { minMs: number; maxMs: number; stepMs: number }) {
+  return (
+    <DurationRow
+      {...props}
+      idSuffix="opening-wait"
+      label="How long to wait for hello"
+      line={OPENING_WAIT_LINE}
+      info={OPENING_WAIT_INFO}
+      sliderLabel="Wait"
+      saveLabel="Save wait"
+    />
+  );
+}
+
+const FILLER_DELAY_LINE = "When an answer is slow, your agent says a short line after this.";
+
+const FILLER_DELAY_INFO =
+  "Short: the caller hears a line sooner while the agent looks something up. Long: fewer " +
+  "lines before ordinary answers.";
+
+/**
+ * How long a slow reply waits before the agent says a filler line (D-1064). Inherits like the
+ * pause: the agent's own, the value the agents share, or Calevate's.
+ */
+export function FillerDelayRow(props: RowProps<number> & { minMs: number; maxMs: number }) {
+  return (
+    <DurationRow
+      {...props}
+      stepMs={FILLER_DELAY_STEP_MS}
+      idSuffix="filler-delay"
+      label="Wait before a filler line"
+      line={FILLER_DELAY_LINE}
+      info={FILLER_DELAY_INFO}
+      sliderLabel="Wait"
+      saveLabel="Save wait"
+    />
+  );
+}
+
+/** A tenth of a second: finer than anyone hears on a call, and the console's own step. */
+const FILLER_DELAY_STEP_MS = 100;
+
+/**
+ * One duration in milliseconds that inherits: a summary row, "Use the default", a slider
+ * between the server's bounds and, on an agent's Settings, whom the change is for.
+ */
+function DurationRow({
   idPrefix,
   effective,
   source,
@@ -777,7 +823,23 @@ export function OpeningWaitRow({
   minMs,
   maxMs,
   stepMs,
-}: RowProps<number> & { minMs: number; maxMs: number; stepMs: number }) {
+  idSuffix,
+  label,
+  line,
+  info,
+  sliderLabel,
+  saveLabel,
+}: RowProps<number> & {
+  minMs: number;
+  maxMs: number;
+  stepMs: number;
+  idSuffix: string;
+  label: string;
+  line: string;
+  info: string;
+  sliderLabel: string;
+  saveLabel: string;
+}) {
   const saving = status === "pending";
   const initial = () => ({
     useDefault: own === null,
@@ -787,11 +849,11 @@ export function OpeningWaitRow({
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(initial);
   const next: number | null = form.useDefault ? null : form.ms;
-  const save = scopeSave(form.scope, next === own, "Save wait");
+  const save = scopeSave(form.scope, next === own, saveLabel);
   const changed = editing && save.changed;
   useUnsavedGuard(changed);
   const defaultLabel = form.scope === "all" && scope ? scope.inherit : inheritLabel;
-  const id = `${idPrefix}-opening-wait`;
+  const id = `${idPrefix}-${idSuffix}`;
 
   const close = () => {
     setEditing(false);
@@ -801,9 +863,9 @@ export function OpeningWaitRow({
   return (
     <div>
       <SettingRow
-        label="How long to wait for hello"
-        hint={`${OPENING_WAIT_LINE} ${sourceLabel(source)}.`}
-        info={<p>{OPENING_WAIT_INFO}</p>}
+        label={label}
+        hint={`${line} ${sourceLabel(source)}.`}
+        info={<p>{info}</p>}
         value={formatPause(effective)}
         action={
           editing || !canChange ? undefined : (
@@ -839,7 +901,7 @@ export function OpeningWaitRow({
             {!form.useDefault && (
               <SliderField
                 id={`${id}-ms`}
-                label="Wait"
+                label={sliderLabel}
                 value={form.ms}
                 valueText={formatPause(form.ms)}
                 min={minMs}

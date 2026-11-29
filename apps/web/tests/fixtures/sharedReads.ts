@@ -154,6 +154,9 @@ export const CALL_HANDLING_BOUNDS = {
   reask_after_max_ms: 10000,
   reask_after_step_ms: 100,
   platform_reask_after_ms: 5000,
+  thinking_delay_min_ms: 200,
+  thinking_delay_max_ms: 5000,
+  platform_thinking_delay_ms: 3500,
 };
 
 /** The "Patient caller" preset on a Telugu agent, not in use (D-907). */
@@ -178,6 +181,7 @@ export const VOICE_OWN_NONE = {
   ambience_volume_pct: null,
   opening_wait_ms: null as number | null,
   reask_after_ms: null as number | null,
+  thinking_delay_ms: null as number | null,
 };
 
 /** Calevate's voice settings in force. */
@@ -191,6 +195,7 @@ export const VOICE_EFFECTIVE_DEFAULTS = {
   ambience_volume_pct_effective: 15,
   opening_wait_ms_effective: null as number | null,
   reask_after_ms_effective: 5000,
+  thinking_delay_ms_effective: 3500,
 };
 
 /** Every voice setting coming from Calevate. */
@@ -204,6 +209,7 @@ export const VOICE_SOURCES_PLATFORM = {
   ambience_volume_pct_source: "platform" as const,
   opening_wait_ms_source: "platform" as const,
   reask_after_ms_source: "platform" as const,
+  thinking_delay_ms_source: "platform" as const,
 };
 
 /** An account that has chosen no voice setting. */
@@ -217,6 +223,7 @@ export const VOICE_ORGANIZATION_NONE = {
   organization_ambience_volume_pct: null,
   organization_opening_wait_ms: null as number | null,
   organization_reask_after_ms: null as number | null,
+  organization_thinking_delay_ms: null as number | null,
 };
 
 /** One agent's pause before replying and hang-up (D-751), all on Calevate's defaults. */

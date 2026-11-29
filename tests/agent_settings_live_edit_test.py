@@ -26,9 +26,9 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import prompts, publishing
-from apps.api.agents.models import CALL_CAP_DEFAULT_S
 from apps.api.agents.publishing_routes import router as publishing_router
 from apps.api.agents.routes import router as agents_router
+from apps.api.agents.service import call_cap_default_s
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
@@ -47,8 +47,8 @@ from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.voice_fixture import TEST_VOICE_ID
 
 VOICE_ID = TEST_VOICE_ID
-#: A second valid cap, distinct from `CALL_CAP_DEFAULT_S`, so "the write moved it" and
-#: "the column was already that" are distinguishable.
+#: A second valid cap, distinct from the default (`call_cap_default_s`), so "the write moved
+#: it" and "the column was already that" are distinguishable.
 SHORTER_CAP_S = 300
 
 
@@ -184,7 +184,7 @@ async def test_an_owner_sets_the_cap_on_their_own_live_agent_and_it_reaches_the_
     """
     tenant_id, agent_id, slug, token, engine = await _live_agent()
     before = await _engine_config(engine, tenant_id, agent_id)
-    assert before.max_call_duration_s == CALL_CAP_DEFAULT_S
+    assert before.max_call_duration_s == call_cap_default_s()
 
     async with _client(_app()) as http:
         response = await http.patch(
@@ -247,7 +247,7 @@ async def test_an_engine_refusal_rolls_the_cap_back_so_the_row_never_over_promis
     assert await _row(tenant_id, agent_id) == before, "the column must roll back with the push"
     # And the engine is still holding the OLD cap, which is the other half of "they agree".
     assert (await _engine_config(engine, tenant_id, agent_id)).max_call_duration_s == (
-        CALL_CAP_DEFAULT_S
+        call_cap_default_s()
     )
     async with untenanted_session() as session:
         audited = (

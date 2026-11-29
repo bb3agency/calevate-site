@@ -13,8 +13,9 @@
  * second choice how many agents with their own value it changes. Waiting for hello has no
  * shared value, so it stays per agent; how long it waits (D-901) inherits like the pause, and
  * shows only while waiting is on and the platform offers it. How soon an unanswered question
- * is asked again (D-907) inherits the same way. "Give callers time" sets the silence rows and
- * the longest call for a caller following along on their phone in one tap (D-907).
+ * is asked again (D-907) and how long a slow reply waits before a filler line (D-1064) inherit
+ * the same way. "Give callers time" sets the silence rows and the longest call for a caller
+ * following along on their phone in one tap (D-907).
  *
  * The owner changes them (`org:manage`: switching the hang-up off is a decision about the
  * account's money); anyone else who can open the agent reads the value in force and where it
@@ -25,6 +26,7 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import {
+  FillerDelayRow,
   HangUpRow,
   OpeningWaitRow,
   OpeningWaitsRow,
@@ -198,6 +200,23 @@ export function AgentCallHandlingRows({
             setRow(voiceRow(changes));
             save.mutate({ scope, changes }, { onSuccess: done });
           }}
+        />
+        <FillerDelayRow
+          idPrefix={`agent-${agentId}`}
+          effective={data.thinking_delay_ms_effective}
+          source={data.thinking_delay_ms_source}
+          own={data.thinking_delay_ms}
+          inheritLabel={labels.fillerDelay}
+          minMs={data.bounds.thinking_delay_min_ms}
+          maxMs={data.bounds.thinking_delay_max_ms}
+          canChange={write.allowed}
+          status={rowStatus("filler-delay")}
+          waitingFor={waiting("filler-delay")}
+          error={failed("filler-delay")}
+          scope={offer("filler-delay", calevate.fillerDelay)}
+          onSave={(next, done, scope) =>
+            send("filler-delay", { thinking_delay_ms: next }, done, scope)
+          }
         />
         <ReaskRow
           idPrefix={`agent-${agentId}`}

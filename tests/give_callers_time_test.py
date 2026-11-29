@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 from apps.api.agents import give_callers_time
 from apps.api.agents.call_handling import (
-    REASK_AFTER_DEFAULT_MS,
     CallSettings,
     refuse_invalid_settings,
     resolve_settings,
@@ -64,7 +63,7 @@ def test_a_console_change_is_drift_and_the_same_seconds_are_not() -> None:
 def test_it_resolves_agent_then_account_then_calevate() -> None:
     platform = resolve_settings(CallSettings(), CallSettings())
     assert (platform.values.reask_after_ms, platform.sources["reask_after_ms"]) == (
-        REASK_AFTER_DEFAULT_MS,
+        5000,
         "platform",
     )
     account = resolve_settings(CallSettings(), CallSettings(reask_after_ms=3000))

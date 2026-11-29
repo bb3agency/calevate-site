@@ -43,8 +43,6 @@ import pytest
 from apps.api.billing import payment_routes
 from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.payment_routes import (
-    MAX_TOPUP_INR,
-    MIN_TOPUP_INR,
     TopUpIntentIn,
     create_topup_intent,
 )
@@ -68,6 +66,7 @@ from apps.api.billing.payments import (
     topup_receipt,
 )
 from apps.api.billing.service import to_paise
+from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.billing.wallet import settle_attempt
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -766,7 +765,7 @@ async def test_a_pack_and_the_same_free_amount_are_two_orders(
     """E2E audit OB-33: the replayed intent carries the pack the order was made for."""
     _payments_configured(monkeypatch)
     _tenant_id, principal = await _prepaid_tenant()
-    pack = next(p for p in PACK_CATALOGUE if MIN_TOPUP_INR <= p.amount_inr <= MAX_TOPUP_INR)
+    pack = next(p for p in PACK_CATALOGUE if topup_min_inr() <= p.amount_inr <= topup_max_inr())
     ids = iter(["order_PACK0001", "order_FREE0001"])
 
     def responder(request: httpx.Request) -> httpx.Response:
@@ -895,6 +894,8 @@ async def test_the_capability_answer_never_leaks_which_secret_is_missing(
     assert answer.model_dump() == {
         "online_payments_available": False,
         "provider_orders_available": False,
+        "min_topup_inr": "100.00",
+        "max_topup_inr": "100000.00",
     }
 
 

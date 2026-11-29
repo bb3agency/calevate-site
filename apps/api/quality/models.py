@@ -26,9 +26,8 @@ from apps.api.db.base import Base, PKMixin, TenantMixin, TimestampMixin
 Verdict = Literal["clean", "concern", "defect"]
 QA_VERDICTS: tuple[Verdict, ...] = ("clean", "concern", "defect")
 
-#: 5% of calls per client per week (SURFACES §1). One definition, read by the weekly
-#: job that draws the sample and by the queue that explains it.
-QA_SAMPLE_RATE = 0.05
+#: The share of calls per client per week drawn for review is the console's
+#: `qa_sample_percent` (SURFACES §1: 5%), read through `sampling.qa_sample_rate`.
 
 
 class QaReport(PKMixin, TenantMixin, TimestampMixin, Base):

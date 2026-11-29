@@ -4264,6 +4264,8 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/billing/topups/capability": {
         online_payments_available: true,
         provider_orders_available: true,
+        min_topup_inr: "100.00",
+        max_topup_inr: "100000.00",
       },
       "/v1/billing/topups/packs": CREDIT_PACKS,
     },

@@ -102,11 +102,13 @@ export function inheritLabels(state: AgentCallHandling): {
   hangUp: string;
   openingWait: string;
   reask: string;
+  fillerDelay: string;
 } {
   const pauseMs = state.organization_turn_silence_ms;
   const hangUp = state.organization_end_call_on_finish;
   const waitMs = state.organization_opening_wait_ms;
   const reaskMs = state.organization_reask_after_ms;
+  const delayMs = state.organization_thinking_delay_ms;
   return {
     pause:
       pauseMs === null
@@ -124,6 +126,10 @@ export function inheritLabels(state: AgentCallHandling): {
       reaskMs === null
         ? `Calevate default: ${reaskLabel(state.bounds.platform_reask_after_ms)}`
         : `${SHARED}: ${reaskLabel(reaskMs)}`,
+    fillerDelay:
+      delayMs === null
+        ? `Calevate default: ${formatPause(state.bounds.platform_thinking_delay_ms)}`
+        : `${SHARED}: ${formatPause(delayMs)}`,
   };
 }
 
@@ -133,12 +139,14 @@ export function platformLabels(bounds: CallHandlingBounds): {
   hangUp: string;
   openingWait: string;
   reask: string;
+  fillerDelay: string;
 } {
   return {
     pause: `Calevate default: ${pauseLabel(bounds.platform_turn_silence_ms)}`,
     hangUp: `Calevate default: ${bounds.platform_end_call_on_finish ? "On" : "Off"}`,
     openingWait: `Calevate default: ${formatPause(platformOpeningWaitMs(bounds))}`,
     reask: `Calevate default: ${reaskLabel(bounds.platform_reask_after_ms)}`,
+    fillerDelay: `Calevate default: ${formatPause(bounds.platform_thinking_delay_ms)}`,
   };
 }
 
@@ -564,7 +572,8 @@ export type DefaultsRow =
   | "reask"
   | "filler"
   | "sound"
-  | "opening-wait";
+  | "opening-wait"
+  | "filler-delay";
 
 /** An agent that does not follow one account default, and what it uses instead. */
 export interface AgentOverride {
@@ -588,6 +597,7 @@ export function agentOverrides(data: OrganizationCallHandling): Record<DefaultsR
     filler: [],
     sound: [],
     "opening-wait": [],
+    "filler-delay": [],
   };
   for (const agent of data.agents_with_own) {
     const add = (row: DefaultsRow, value: string) =>
@@ -620,6 +630,7 @@ export function agentOverrides(data: OrganizationCallHandling): Record<DefaultsR
     }
     if (agent.opening_wait_ms !== null) add("opening-wait", formatPause(agent.opening_wait_ms));
     if (agent.reask_after_ms !== null) add("reask", reaskLabel(agent.reask_after_ms));
+    if (agent.thinking_delay_ms !== null) add("filler-delay", formatPause(agent.thinking_delay_ms));
   }
   return rows;
 }
@@ -632,6 +643,7 @@ const DEFAULTS_ROW_NAMES: Record<DefaultsRow, string> = {
   filler: "lines while looking something up",
   sound: "background sound",
   "opening-wait": "wait for hello",
+  "filler-delay": "wait before a filler line",
 };
 
 /** For the assistant: "Anjali (background sound: Office at 15%)", or that every agent follows. */
@@ -678,5 +690,6 @@ export function othersWithOwn(
     filler: count("filler"),
     sound: count("sound"),
     "opening-wait": count("opening-wait"),
+    "filler-delay": count("filler-delay"),
   };
 }

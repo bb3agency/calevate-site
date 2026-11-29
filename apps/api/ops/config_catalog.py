@@ -407,6 +407,39 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _THINNEST,
         details="ThinnestAI adds 2-3 s of audio processing to this.",
     ),
+    "thinnest_turn_silence_ms": _m(
+        "voice-engine",
+        "thinnest",
+        "Pause before an agent replies",
+        "Quiet after the caller's last words that ends their turn, unless the agent or account "
+        "sets its own.",
+        _THINNEST,
+        details="ThinnestAI's own is 250 ms. Longer suits callers reading out numbers.",
+    ),
+    "thinnest_nudge_count": _m(
+        "voice-engine",
+        "thinnest",
+        "Times to ask a quiet caller if they are still there",
+        "How many times an agent asks, unless the agent or account sets its own.",
+        _THINNEST,
+    ),
+    "thinnest_end_after_silence_seconds": _m(
+        "voice-engine",
+        "thinnest",
+        "Silence before an agent hangs up",
+        "Seconds of caller silence before the agent ends the call, unless the agent or account "
+        "sets its own.",
+        _THINNEST,
+    ),
+    "thinnest_reask_after_ms": _m(
+        "voice-engine",
+        "thinnest",
+        "Wait before asking an unanswered question again",
+        "How long an agent waits for an answer before asking again, unless the agent or account "
+        "sets its own.",
+        _THINNEST,
+        details="An agent or account may choose never; the platform level always asks again.",
+    ),
     "thinnest_acknowledgements": _m(
         "voice-engine",
         "thinnest",
@@ -449,7 +482,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "thinnest",
         "Quiet before a filler line",
-        "How long a slow reply waits before the agent says a short filler.",
+        "How long a slow reply waits before a short filler, unless the agent or account sets its "
+        "own.",
         _THINNEST,
         details="ThinnestAI's thinkingDelayMs, 200 to 5,000; their default is 900.",
     ),
@@ -460,6 +494,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How long after one filler another may be said.",
         _THINNEST,
         details="ThinnestAI's thinkingRepeatMs, 1,000 to 10,000; their default is 2,500.",
+    ),
+    "qa_sample_percent": _m(
+        "voice-engine",
+        "quality",
+        "Share of calls drawn for review",
+        "Percent of each client's calls a week drawn for a person to check.",
+        details="A client with any calls always gets at least one drawn.",
     ),
     "reply_time_typical_target_ms": _m(
         "voice-engine",
@@ -564,6 +605,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Longest trial test call",
         "Each trial test call is ended after this long, between 1 and 20 minutes.",
         _THINNEST,
+    ),
+    "agent_call_cap_default_seconds": _m(
+        "calling-limits",
+        "limits",
+        "Longest call of an agent with no length of its own",
+        "The cost guard for every agent whose business has not set its own longest call.",
+        details="Held to ThinnestAI's 20-minute ceiling.",
     ),
     "trial_studio_minutes": _m(
         "calling-limits",
@@ -972,6 +1020,27 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "List price per minute",
         "The list price per calling minute on a client's first pack.",
         details="Recording a rate card rewrites it.",
+    ),
+    "wallet_topup_min_inr": _m(
+        "billing",
+        "payments",
+        "Smallest top-up",
+        "The least a client may add in one top-up, first payment or automatic recharge.",
+        details="Must not be above the largest top-up.",
+    ),
+    "wallet_topup_max_inr": _m(
+        "billing",
+        "payments",
+        "Largest top-up",
+        "The most a client may add in one self-serve top-up. A typo guard, not a spending cap.",
+        details="Must not be below the smallest top-up.",
+    ),
+    "wallet_low_balance_default_inr": _m(
+        "billing",
+        "payments",
+        "Low-credit warning below",
+        "Clients are warned when credit falls below this, unless they chose their own line.",
+        details="A warning only: calls stop when credit runs out.",
     ),
     "credit_pack_expiry_months": _m(
         "billing",
@@ -1943,6 +2012,23 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "self_serve_trial_days": ControlHint(unit="days"),
     "self_serve_trial_free_minutes": ControlHint(unit="minutes"),
     "credit_pack_expiry_months": ControlHint(unit="months"),
+    "wallet_topup_min_inr": ControlHint(unit="rupees"),
+    "wallet_topup_max_inr": ControlHint(unit="rupees"),
+    "wallet_low_balance_default_inr": ControlHint(unit="rupees"),
+    "qa_sample_percent": ControlHint(unit="percent", help="1 to 100."),
+    "agent_call_cap_default_seconds": ControlHint(
+        kind="duration", unit="seconds", help="60 to 3,600."
+    ),
+    "thinnest_turn_silence_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="200 to 3,000."
+    ),
+    "thinnest_nudge_count": ControlHint(unit="times", help="1 to 5."),
+    "thinnest_end_after_silence_seconds": ControlHint(
+        kind="duration", unit="seconds", help="5 to 180."
+    ),
+    "thinnest_reask_after_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="Whole tenths, 1,500 to 10,000."
+    ),
     "razorpay_reconciliation_days": ControlHint(unit="days"),
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),

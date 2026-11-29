@@ -51,13 +51,13 @@ from apps.api.agents.llm_tiers import (
 )
 from apps.api.agents.models import (
     AGENT_PURPOSES,
-    CALL_CAP_DEFAULT_S,
     CALL_CAP_MAX_S,
     CALL_CAP_MIN_S,
     FILLER_LINE_MAX_CHARS,
     FILLER_LINES_MAX,
     NUDGE_PHRASE_MAX_CHARS,
 )
+from apps.api.agents.service import call_cap_default_s
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION_VERSION
 from apps.api.copilot.actions import (
     DOES_IT,
@@ -460,7 +460,7 @@ def _shown(setting: str, value: Any) -> str:
     """A value as the person reads it on the card."""
     if value is None:
         if setting == "longest_call_minutes":
-            return f"the default ({CALL_CAP_DEFAULT_S // 60} min)"
+            return f"the default ({call_cap_default_s() // 60} min)"
         return "the default"
     if isinstance(value, bool):
         return "on" if value else "off"

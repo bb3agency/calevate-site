@@ -15,7 +15,6 @@ import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.agents.call_handling import (
     END_CALL_ON_FINISH_DEFAULT,
-    TURN_SILENCE_DEFAULT_MS,
     resolve_end_call_on_finish,
     resolve_turn_silence,
 )
@@ -41,8 +40,7 @@ def test_each_setting_resolves_agent_then_account_then_calevate() -> None:
     assert resolve_turn_silence(700, 500).source == "agent"
     assert resolve_turn_silence(None, 500).source == "organization"
     platform = resolve_turn_silence(None, None)
-    assert (platform.ms, platform.source) == (TURN_SILENCE_DEFAULT_MS, "platform")
-    assert TURN_SILENCE_DEFAULT_MS == 250
+    assert (platform.ms, platform.source) == (250, "platform")
     # False on the agent is a choice, not an absence.
     assert resolve_end_call_on_finish(False, True).enabled is False
     assert resolve_end_call_on_finish(None, False).source == "organization"

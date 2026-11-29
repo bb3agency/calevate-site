@@ -693,6 +693,30 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
+    # Calevate's level of the per-agent and account call settings, stamped at publish
+    # (`agents/call_handling.platform_settings`), like the "still there?" wait.
+    "thinnest_turn_silence_ms": AppliesRule(
+        LIVE_AGENTS,
+        "saving it moves every live agent whose own and account's pause are unset onto it, "
+        f"except one an operator put on the silence timer{_NOW}",
+    ),
+    "thinnest_nudge_count": AppliesRule(
+        LIVE_AGENTS,
+        f"saving it moves every live agent whose own and account's count are unset onto it{_NOW}",
+    ),
+    "thinnest_end_after_silence_seconds": AppliesRule(
+        LIVE_AGENTS,
+        f"saving it moves every live agent whose own and account's hang-up are unset onto it{_NOW}",
+    ),
+    "thinnest_reask_after_ms": AppliesRule(
+        LIVE_AGENTS,
+        f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
+    ),
+    # Stamped at publish as the call cap of every agent with none of its own.
+    "agent_call_cap_default_seconds": AppliesRule(
+        LIVE_AGENTS,
+        f"saving it moves every live agent with no longest call of its own onto it{_NOW}",
+    ),
     # Stamped on every agent at publish (D-852).
     "thinnest_early_answers": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
@@ -705,7 +729,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
     "thinnest_thinking_delay_ms": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
+        LIVE_AGENTS,
+        f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
     "thinnest_thinking_repeat_ms": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
@@ -774,6 +799,16 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "self_serve_trial_free_minutes": AppliesRule(LIVE),
     # Read when a pack purchase opens its lot (D-840).
     "credit_pack_expiry_months": AppliesRule(LIVE),
+    # Read on every top-up, recharge and first-payment check and every top-up form
+    # (`billing/topup_band`); a payment already opened keeps its amount.
+    "wallet_topup_min_inr": AppliesRule(LIVE),
+    "wallet_topup_max_inr": AppliesRule(LIVE),
+    # Read on every wallet movement and wallet read (`billing/service.low_balance_line`).
+    "wallet_low_balance_default_inr": AppliesRule(LIVE),
+    # Read by the weekly QA draw (`quality/sampling`); a week already drawn keeps its sample.
+    "qa_sample_percent": AppliesRule(
+        LIVE, "the next weekly draw uses it; weeks already drawn keep their sample"
+    ),
     # Where ThinnestAI's in-call actions call us. Written into each action at publish
     # (`reliability/engine_actions.py`); the drift check repairs a live agent's actions on
     # its next pass, and a republish does it at once.

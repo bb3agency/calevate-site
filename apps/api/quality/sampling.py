@@ -75,10 +75,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_ZONE
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
-from apps.api.quality.models import QA_SAMPLE_RATE, QA_VERDICTS, Verdict
+from apps.api.quality.models import QA_VERDICTS, Verdict
 
 #: The IST Monday a call belongs to. `date_trunc('week', ...)` is ISO — weeks start
 #: Monday — and the shift into IST is what makes it an Indian business week rather than
@@ -127,6 +128,12 @@ def ist_week_start(moment: datetime) -> date:
     return (local - timedelta(days=local.weekday())).date()
 
 
+def qa_sample_rate() -> float:
+    """The share of a client's calls drawn each week, from the console's
+    `qa_sample_percent`. A fraction for the draw's SQL, never money."""
+    return get_settings().qa_sample_percent / 100
+
+
 def seed_for(tenant_id: UUID, week_start: date) -> str:
     """The published seed. Printed on the queue so the draw can be recomputed."""
     return f"{tenant_id}:{week_start.isoformat()}"
@@ -143,7 +150,8 @@ class WeekDraw:
 
 
 async def draw_week_sample(session: AsyncSession, *, tenant_id: UUID, week_start: date) -> WeekDraw:
-    """Draw (or re-affirm) this tenant's 5% for one IST week. IDEMPOTENT.
+    """Draw (or re-affirm) this tenant's share (`qa_sample_rate`) for one IST week.
+    IDEMPOTENT.
 
     `session` must already be inside the tenant's RLS context — the caller supplies it,
     exactly as `retention.sweep_tenant` does, so this function holds no cross-tenant
@@ -160,7 +168,7 @@ async def draw_week_sample(session: AsyncSession, *, tenant_id: UUID, week_start
     rows = (
         await session.execute(
             text(_DRAW_SQL),
-            {"seed": seed, "week_start": week_start, "rate": QA_SAMPLE_RATE},
+            {"seed": seed, "week_start": week_start, "rate": qa_sample_rate()},
         )
     ).all()
     if not rows:
@@ -419,7 +427,6 @@ async def record_review(
 
 
 __all__ = [
-    "QA_SAMPLE_RATE",
     "QA_VERDICTS",
     "QUEUE_WINDOW_MAX",
     "QueueCounts",
@@ -432,6 +439,7 @@ __all__ = [
     "find_sample",
     "ist_week_start",
     "list_samples",
+    "qa_sample_rate",
     "queue_counts",
     "record_review",
     "seed_for",
