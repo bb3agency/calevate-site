@@ -97,9 +97,9 @@ async def test_every_part_kept_still_fits_with_each_phone_path_and_each_action(
     script = written["script"]
     by_id = {s.id: s for s in script.stages}
     assert len(script.stages) == MAX_SCRIPT_STAGES
-    # The owner's joined Android action ("Type rytukhata.com and open it") is laid as two.
-    assert len(by_id["add-it-to-the-phone-android"].procedure) == 6
-    assert len(by_id["add-it-to-the-phone-ios"].procedure) == 5
+    # Each phone's joined "Type the address and open it" is laid as two actions.
+    for phone in ("add-it-to-the-phone-android", "add-it-to-the-phone-ios"):
+        assert len(by_id[phone].procedure) == 6, phone
     joined = by_id["first-entry-and-sign-in"]
     assert [p.action for p in joined.procedure][-1] == "Type the OTP from the message"
     assert "first-entry-and-sign-in" in {b.target for b in by_id["why-not-yet"].branches}
