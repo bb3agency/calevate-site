@@ -172,6 +172,35 @@ def test_reminders_exist_only_for_a_date_the_agents_capture() -> None:
     assert isinstance(payment.trigger, LeadDateTrigger)
     assert (visit.trigger.field, visit.name) == ("renewal_date", "Renewal date reminder")
     assert payment.trigger.field == "emi_due"
+    seminar = starters.DateField(key="seminar_on", label="Seminar date")
+    assert starters._payment_field((seminar,)) is None
+
+
+def test_a_starters_whatsapp_fills_each_blank_from_what_it_is_labelled() -> None:
+    """FAILS IF: a starter's WhatsApp puts the person's name in every template's first blank
+    (the standard templates hold the business name there) or leaves later blanks unfilled."""
+    visit = starters.DateField(key="visit_on", label="Visit date")
+    variables = [
+        {"label": "Your business name"},
+        {"label": "Visit date"},
+        {"label": "Your phone number"},
+        {"label": "Customer name"},
+        {"label": "Anything else"},
+    ]
+    values = starters._template_values(variables, (visit,), "+919000000001")
+    assert values == (
+        {"source": "business_name"},
+        {"source": "lead_field", "key": "visit_on"},
+        {"source": "text", "text": "+919000000001"},
+        {"source": "lead_name"},
+        {"source": "text", "text": ""},
+    )
+    found = {
+        s.key: s
+        for s in starters.build(_account(date_fields=(visit,), template_values=values[:1]))
+    }
+    sent = next(s for s in found["qualify_new_leads"].steps if s.kind == "whatsapp")
+    assert [v.source for v in sent.values] == ["business_name"]
 
 
 # --- B6 notifications ---------------------------------------------------------------------
