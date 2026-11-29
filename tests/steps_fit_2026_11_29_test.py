@@ -105,3 +105,60 @@ async def test_every_part_kept_still_fits_with_each_phone_path_and_each_action(
     for own in ("language", "add-a-farm", "first-expense", "first-sale", "dashboard"):
         assert own in by_id, own
     assert len(by_id["first-expense"].procedure) == len(by_id["first-sale"].procedure) == 5
+
+
+#: Another business's request, written the same way: nothing in the fit names a client.
+GYM = laid_out("""WELCOME
+Say hello and ask whether now is a good time.
+INSTALL THE APP
+Ask whether the phone is Android or iPhone.
+Android:
+1. Open "Play Store".
+2. Search "FitDesk".
+3. Tap "Install".
+iPhone:
+1. Open "App Store".
+2. Search "FitDesk".
+3. Tap "Get".
+OPEN IT
+Ask them to open the app and go on.
+LOG IN
+1. Tap "Log in". 2. Type the member ID. 3. Type the PIN.
+PROFILE
+1. Tap "Profile". 2. Type their name. 3. Tap "Save".
+BOOK A CLASS
+1. Tap "Classes". 2. Choose a class. 3. Tap "Book".
+PAY FEES
+1. Tap "Fees". 2. Choose the month. 3. Tap "Pay".
+SET A REMINDER
+1. Tap "Reminders". 2. Choose a time. 3. Tap "Save".
+INVITE A FRIEND
+1. Tap "Invite". 2. Type the friend's number. 3. Tap "Send".
+SCHEDULE
+1. Tap "Schedule". 2. Tap "This week".
+GOODBYE
+Thank them and say goodbye.""")
+
+
+def test_another_business_request_fits_by_joining_its_own_do_nothing_part() -> None:
+    names = [s.name for s in owner_sections(GYM)]
+    plan = ScriptPlan(
+        steps=tuple(
+            PlanStep(
+                key=name.casefold().replace(" ", "-"),
+                name=name.title(),
+                intent=f"Guide them through {name.casefold()}.",
+                number=n,
+            )
+            for n, name in enumerate(names, 1)
+        ),
+        source="outline",
+    )
+    text = "Members use Android phones and iPhones."
+    fitted = fitted_split(plan, text, GYM)
+    keys = [s.key for s in fitted.steps]
+    assert len(keys) == MAX_SCRIPT_STAGES
+    assert any(k.endswith("android") for k in keys) and any(k.endswith("ios") for k in keys)
+    assert "open-it-and-log-in" in keys
+    for own in ("profile", "book-a-class", "pay-fees", "set-a-reminder", "invite-a-friend"):
+        assert own in keys, own
