@@ -185,6 +185,18 @@ def test_formats_are_carried_for_checking_as_you_type() -> None:
     assert _control("thinnest_clear_voice_band").kind == "segmented"
 
 
+def test_the_studio_band_choice_states_the_plan_our_account_holds() -> None:
+    # VENDOR-STATED 23 Oct 2026 (docs/vendor/thinnest-replies-2026-10-12.md §28.1 item 4):
+    # the Studio band is on our pay-as-you-go account, so the choice says so.
+    studio = next(
+        c
+        for c in controls.choices_for(_fields()["thinnest_clear_voice_band"])
+        if c.value == "studio"
+    )
+    assert studio.hint is not None
+    assert "pay-as-you-go" in studio.hint
+
+
 def test_only_the_dangerous_settings_ask_for_a_typed_confirmation() -> None:
     assert _control("engine").risk == "high"
     assert _control("engine").risk_reason
