@@ -49,7 +49,7 @@ from calevate_shared.indian_mobile import INDIA_E164_PREFIX, MOBILE_LEADING_DIGI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.dial_through import dial_through, holder_resolves_sql
+from apps.api.agents.dial_through import dial_through, hold_for_dial, holder_resolves_sql
 from apps.api.agents.service import (
     CLIENT_NUMBER_UNAVAILABLE_RULE,
     DialUnconfirmedError,
@@ -893,8 +893,11 @@ async def ingest_lead(
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": decision.rule}
 
     # 4. Dial, with the form fields as context so the agent opens with
-    # "you enquired about…" rather than a cold open.
+    # "you enquired about…" rather than a cold open. A lead an ended campaign produced
+    # rings through that campaign, held for this call (D-1019 step e); a full workspace's
+    # refusal is a `ProblemError` recorded below like the dial's own.
     try:
+        through = await hold_for_dial(through, tenant_id=config.tenant_id)
         handle = await dispatch_call(
             session,
             tenant_id=config.tenant_id,

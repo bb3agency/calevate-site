@@ -4803,14 +4803,19 @@ async def _republish_holder(
     return True
 
 
-#: A campaign whose engine agent it no longer needs: archived, ended, or a test holder not
-#: published for `:idle` seconds while the campaign is neither dialling nor paused. Asked by
-#: the hourly sweep to pick candidates and again under the row lock before one is retired,
-#: so a Start that took the row meanwhile keeps its engine agent. Binds `:holding`, `:idle`.
+#: A campaign whose engine agent it no longer needs: archived; ended (completed or stopped)
+#: and not published for `TEST_HOLDER_GRACE`, the gap between a direct call's hold
+#: (`campaigns/engine_agent.hold_for_direct_call`) and the call row its dial writes, in which
+#: no live call can be seen on it; or a test holder not published for `:idle` seconds while
+#: the campaign is neither dialling nor paused. Asked to pick candidates and again under the
+#: row lock before one is retired, so a Start or a hold that took the row meanwhile keeps its
+#: engine agent. Binds `:holding`, `:idle`.
 CAMPAIGN_AGENT_UNNEEDED_WHERE: Final = (
     "engine_agent_ref IS NOT NULL AND (archived_at IS NOT NULL "
-    "OR status IN ('completed', 'cancelled') OR (NOT (status = ANY(:holding)) "
-    "AND (engine_agent_at IS NULL OR engine_agent_at < now() - make_interval(secs => :idle))))"
+    "OR (NOT (status = ANY(:holding)) AND (engine_agent_at IS NULL "
+    "OR engine_agent_at < now() - make_interval(secs => CASE WHEN status IN "
+    "('completed', 'cancelled') THEN LEAST(CAST(:idle AS double precision), 120) "
+    "ELSE CAST(:idle AS double precision) END))))"
 )
 
 #: A draft line whose test holder has not been published for `:idle` seconds. Every test
@@ -4826,6 +4831,8 @@ LINE_HOLDER_IDLE_WHERE: Final = (
 #: it was made for, before a Start or a line put live may take its place. The publish commits
 #: before the dial writes its call row, so for these seconds no live call can be seen on it.
 TEST_HOLDER_GRACE: Final = timedelta(minutes=2)
+if TEST_HOLDER_GRACE.total_seconds() != 120:
+    raise RuntimeError("CAMPAIGN_AGENT_UNNEEDED_WHERE spells TEST_HOLDER_GRACE as 120 seconds")
 
 #: A call on this engine agent that may still be connected: our own row, which a test dial
 #: writes before it rings, so a call still ringing counts (the vendor's connected list would
@@ -5509,14 +5516,18 @@ async def retire_campaign_agent(
     (`workers/engine_workspaces.retire_moved_engine_agent`). Its route stays active until then,
     so the results of its last calls still land. Returns the retired ref, or None.
 
-    With `idle_seconds` (the hourly sweep) it is retired only if it still meets
-    `CAMPAIGN_AGENT_UNNEEDED_WHERE` under the row lock: the sweep picked it without one, and
-    a Start or a test call that published it since keeps it."""
+    With `idle_seconds` (the sweeps, `campaigns/engine_agent.give_back_unneeded`) it is
+    retired only if it still meets `CAMPAIGN_AGENT_UNNEEDED_WHERE` under the row lock and no
+    call on it may still be connected: the sweep picked it without one, a Start, a test call
+    or a direct call's hold that published it since keeps it, and so does the call a direct
+    call's hold was made for until it ends."""
     holder = await _campaign_holder(session, campaign_id, lock=True)
     ref = holder.engine_agent_ref
     if ref is None:
         return None
     if idle_seconds is not None:
+        if await _holder_call_live(session, ref):
+            return None
         unneeded = (
             await session.execute(
                 text(

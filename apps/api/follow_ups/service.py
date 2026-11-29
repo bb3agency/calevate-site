@@ -240,10 +240,15 @@ async def _call_problems(session: AsyncSession, step: d.CallStep) -> list[Proble
     from apps.api.agents.dial_through import holder_resolves_sql
     from apps.api.agents.models import PUBLISHED_STATUSES
 
+    # Callable through an assignment (D-1019): its own engine agent, a live line, or a campaign
+    # started and neither stopped nor archived, whose leads' calls ring through it, held again
+    # for the call once it has ended (`dial_through` step e).
     row = (
         await session.execute(
             text(
-                f"SELECT direction, {holder_resolves_sql('agents')}, "
+                f"SELECT direction, {holder_resolves_sql('agents')} OR EXISTS (SELECT 1 FROM "
+                "campaigns c WHERE c.agent_id = agents.id AND c.archived_at IS NULL "
+                "AND c.launched_at IS NOT NULL AND c.status <> 'cancelled'), "
                 "engine_agent_ref IS NOT NULL OR status = ANY(:ready) FROM agents "
                 "WHERE id = :aid AND deleted_at IS NULL AND archived_at IS NULL"
             ),
