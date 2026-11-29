@@ -4,15 +4,14 @@ import type { ReactNode } from "react";
 
 import type { CallDetail } from "@/lib/api/client";
 import {
-  businessOutcomeAside,
   callOutcome,
   callbackLine,
   goalLine,
   langAttr,
   needsAttention,
   nextStepLine,
-  outcomeReason,
-  outcomeWords,
+  outcomeAside,
+  verdictLead,
 } from "@/lib/callReview";
 
 import { OutcomeDot, isLive } from "../callColumns";
@@ -30,10 +29,10 @@ import { OutcomeDot, isLive } from "../callColumns";
  * is found again on the call.
  */
 export function CallVerdict({ detail, action }: { detail: CallDetail; action: ReactNode }) {
-  const label = outcomeWords(detail);
-  const aside = businessOutcomeAside(detail);
+  const lead = verdictLead(detail);
+  const aside = outcomeAside(detail, lead.heading);
   const warn = needsAttention(detail);
-  const heading = label ?? (isLive(detail) ? "On the line now" : detail.status === "completed" ? "Reading this call" : "No conversation");
+  const heading = lead.heading ?? (isLive(detail) ? "On the line now" : detail.status === "completed" ? "Reading this call" : "No conversation");
   const ended = callOutcome(detail);
   return (
     // The action follows the reason in the DOM, so on a phone it is above the fold and is
@@ -48,7 +47,7 @@ export function CallVerdict({ detail, action }: { detail: CallDetail; action: Re
           {heading === ended.words && <OutcomeDot kind={ended.kind} />}
           {heading}
         </h2>
-        <p className="mt-1 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{outcomeReason(detail)}</p>
+        <p className="mt-1 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{lead.reason}</p>
         {aside && (
           <p className="mt-1 text-meta text-ink-muted">
             For your business:{" "}
@@ -67,7 +66,7 @@ export function CallVerdict({ detail, action }: { detail: CallDetail; action: Re
       </div>
 
       <div className="empty:hidden">
-        <NextSteps detail={detail} />
+        <NextSteps detail={detail} goalLed={lead.goalLed} />
       </div>
     </section>
   );
@@ -156,9 +155,12 @@ function EnglishOnItsWay({ state }: { state: CallDetail["translation_state"] }) 
  * How the call did and what happens next: the campaign goal's verdict with its reason, the
  * next step with whose move it is, and the call back booked on this call said as what
  * will happen. A stopped call back carries the server's own sentence for why, word for
- * word (a trial account, the do-not-call list, calling hours).
+ * word (a trial account, the do-not-call list, calling hours). When the heading already
+ * leads with the goal (`goalLed`), its row keeps only the aim, so the verdict and its reason
+ * are not said twice, and the call log's call-back mark moves to the call back's row, the
+ * one line here that still says what the list files the call under.
  */
-function NextSteps({ detail }: { detail: CallDetail }) {
+function NextSteps({ detail, goalLed }: { detail: CallDetail; goalLed: boolean }) {
   const goal = goalLine(detail.goal);
   const step = nextStepLine(detail);
   const callback = detail.callback ? callbackLine(detail.callback) : null;
@@ -167,7 +169,7 @@ function NextSteps({ detail }: { detail: CallDetail }) {
     <dl className="max-w-2xl divide-y divide-line border-y border-line">
       {goal && (
         <Row term="Goal">
-          <span className="block font-medium">{goal.verdict}</span>
+          {!goalLed && <span className="block font-medium">{goal.verdict}</span>}
           {goal.goals.length === 1 ? (
             <span className="block">Aim: {goal.goals[0]}</span>
           ) : goal.goals.length > 1 ? (
@@ -180,7 +182,7 @@ function NextSteps({ detail }: { detail: CallDetail }) {
               </ul>
             </>
           ) : null}
-          {goal.reason && <Aside>{goal.reason}</Aside>}
+          {goal.reason && !goalLed && <Aside>{goal.reason}</Aside>}
         </Row>
       )}
       {step && (
@@ -191,7 +193,14 @@ function NextSteps({ detail }: { detail: CallDetail }) {
       )}
       {callback && (
         <Row term="Call back">
-          <span className={`tabular-nums ${callback.overdue ? "font-medium text-warn" : ""}`}>{callback.state}</span>
+          <span className={`tabular-nums ${callback.overdue ? "font-medium text-warn" : ""}`}>
+            {goalLed && (
+              <span className="mr-1.5 inline-flex align-middle">
+                <OutcomeDot kind="call_back" />
+              </span>
+            )}
+            {callback.state}
+          </span>
           {callback.why && <Aside>{callback.why}</Aside>}
           {callback.reason && <Aside>{callback.reason}</Aside>}
           {callback.nextTry && <Aside>{callback.nextTry}</Aside>}
