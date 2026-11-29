@@ -54,7 +54,6 @@ from apps.workers.pipeline import (
     _record_reading,
     _step_facts,
     _upsert_lead,
-    book_asked_callback,
     call_event_data,
     callable_tenants,
     extractor_transcript,
@@ -328,16 +327,7 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         return "still_failed"
 
     reading = await _record_reading(tenant_id, call_id, snapshot, extraction, facts=facts)
-    # Before the outcome, as in the pipeline, so a booked call back reads as booked.
-    await book_asked_callback(
-        tenant_id,
-        agent_id,
-        call_id,
-        snapshot,
-        extraction,
-        direction=direction,
-        opted_out=opt_out is not None,
-    )
+    # The call back the reading asks for was booked by `_extract_stage`, before the outcome.
     call_outcome = await _record_outcome(tenant_id, call_id, snapshot)
     # As the pipeline does: a call the facts call hung up early reaches no outcome and no
     # goal, whatever the reading chose.
