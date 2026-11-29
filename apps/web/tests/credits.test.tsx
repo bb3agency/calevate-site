@@ -274,6 +274,8 @@ function routes(over: Record<string, unknown> = {}) {
     [CAPABILITY]: {
       online_payments_available: true,
       provider_orders_available: true,
+      min_topup_inr: "100.00",
+      max_topup_inr: "100000.00",
     },
     [PACKS]: PACK_CARD,
     [LOTS_ROUTE]: LOTS,
@@ -1564,7 +1566,12 @@ describe("the summary card and the settings under it", () => {
     // The drawer says card and UPI are not on; the page must not ask for UPI Autopay.
     const { container } = await renderBillingHub(
       routes({
-        [CAPABILITY]: { online_payments_available: false, provider_orders_available: false },
+        [CAPABILITY]: {
+          online_payments_available: false,
+          provider_orders_available: false,
+          min_topup_inr: "100.00",
+          max_topup_inr: "100000.00",
+        },
         "/v1/billing/auto-recharge": AUTO_TOPUP_NONE,
         "/v1/billing/auto-recharge/charges?limit=20": [],
       }),

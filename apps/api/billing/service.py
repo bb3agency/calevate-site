@@ -91,6 +91,7 @@ from apps.api.billing.trials import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.models import DEFAULT_PLAN_TIER
@@ -103,9 +104,13 @@ log = get_logger(__name__)
 # `tests/credits_test.py` holds the two in step.
 CreditReason = Literal["topup", "usage", "adjustment", "refund", "bonus", "grant"]
 
-# Below this the wallet is "low" — surfaced in the UI, not enforced. Enforcement is
-# `balance > 0`; a warning band exists so a client is told before calls start failing.
-LOW_BALANCE_INR = Decimal("200.00")
+
+def platform_low_balance_line() -> Decimal:
+    """Calevate's warning line, the console's `wallet_low_balance_default_inr`: below it a
+    wallet is "low", surfaced, not enforced. Enforcement is `balance > 0`; the band exists
+    so a client is told before calls start failing."""
+    return get_settings().wallet_low_balance_default_inr
+
 
 #: The job the ledger publishes when a debit takes a wallet ACROSS a warning line
 #: (`apps/workers/wallet_alerts.py`). Registered in `apps/workers/settings.FUNCTIONS`;
@@ -172,9 +177,9 @@ async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> 
 
 async def low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal:
     """The balance below which THIS client is warned: their choice or Calevate's
-    `LOW_BALANCE_INR`. 0 means the client switched the low warning off."""
+    `platform_low_balance_line`. 0 means the client switched the low warning off."""
     chosen = await chosen_low_balance_line(session, tenant_id=tenant_id)
-    return LOW_BALANCE_INR if chosen is None else chosen
+    return platform_low_balance_line() if chosen is None else chosen
 
 
 async def set_low_balance_line(
@@ -203,9 +208,7 @@ async def set_low_balance_line(
     return None if row[0] is None else Decimal(str(row[0]))
 
 
-def crossed_downwards(
-    before: Decimal, after: Decimal, line: Decimal = LOW_BALANCE_INR
-) -> str | None:
+def crossed_downwards(before: Decimal, after: Decimal, line: Decimal | None = None) -> str | None:
     """Which warning line, if any, this movement took the wallet ACROSS, going down.
 
     A CROSSING and not a state, and that is the whole design of the low-balance alert:
@@ -218,7 +221,10 @@ def crossed_downwards(
     gate's own condition (`Balance.is_exhausted`) and the sentence this sends is "your
     outgoing calls have stopped". Reporting `empty` for a wallet that was already at
     zero would mail a client every time a call metered them further into the red.
+    `line` None is Calevate's (`platform_low_balance_line`).
     """
+    if line is None:
+        line = platform_low_balance_line()
     if before > 0 >= after:
         return WALLET_LEVEL_EMPTY
     if before >= line > after >= 0:
@@ -1222,8 +1228,9 @@ class RateCard:
         pack's rates for anything under the first rung. Monotone by construction: topping
         up ₹4,999 can never be dearer per minute than topping up ₹4,000, and it can never
         be cheaper than the pack the client did not quite buy. Removing free amounts was
-        the alternative and it breaks a documented flow (`MIN_TOPUP_INR` is ₹100), so the
-        rule has to exist either way; this is the one that punishes nobody.
+        the alternative and it breaks a documented flow (any amount from the smallest
+        top-up up), so the rule has to exist either way; this is the one that punishes
+        nobody.
         """
         afforded = [pack for pack in PACK_CATALOGUE if pack.amount_inr <= amount_inr]
         if not afforded:
@@ -4299,7 +4306,6 @@ __all__ = [
     "LARGE_GRANT_INR",
     "LOT_REPRICE_META_KIND",
     "LOT_REPRICE_REF_PREFIX",
-    "LOW_BALANCE_INR",
     "LOW_BALANCE_JOB",
     "MAX_GRANT_INR",
     "MIN_GRANT_INR",
@@ -4355,6 +4361,7 @@ __all__ = [
     "month_charges_inr",
     "overage_rungs",
     "plan_tier_of",
+    "platform_low_balance_line",
     "prepaid_call_statement_lines",
     "priced_llm_surcharge",
     "purchase_lot_of_entry",

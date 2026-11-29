@@ -251,6 +251,7 @@ class Organization(PKMixin, TimestampMixin, Base):
     default_ambience_volume_pct: Mapped[int | None] = mapped_column(Integer)
     default_opening_wait_ms: Mapped[int | None] = mapped_column(Integer)
     default_reask_after_ms: Mapped[int | None] = mapped_column(Integer)
+    default_thinking_delay_ms: Mapped[int | None] = mapped_column(Integer)
     #: How many calls this client may have at once (F7, `tenancy/call_lines`): NULL is
     #: Calevate's default, 2 for a paying client and 1 on a free trial.
     call_lines: Mapped[int | None] = mapped_column(Integer)
@@ -259,8 +260,8 @@ class Organization(PKMixin, TimestampMixin, Base):
     call_lines_applied: Mapped[int | None] = mapped_column(Integer)
     call_lines_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Where the client wants to be warned that credit is running low, in rupees; NULL is
-    #: Calevate's line (`billing.service.LOW_BALANCE_INR`). 0 turns the warning off; the
-    #: empty-wallet warning is sent whatever this holds.
+    #: Calevate's line (the console's `wallet_low_balance_default_inr`). 0 turns the
+    #: warning off; the empty-wallet warning is sent whatever this holds.
     low_balance_alert_inr: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     #: The client's own names for the core lead details, core key to shown name
     #: (`lead_fields.clean_core_labels`); `{}` shows the platform's. Display only: the key

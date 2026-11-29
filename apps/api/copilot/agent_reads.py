@@ -58,8 +58,8 @@ from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import books_visits
 from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES, agent_jobs
 from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
-from apps.api.agents.models import CALL_CAP_DEFAULT_S
 from apps.api.agents.script_edits import PART_LABELS
+from apps.api.agents.service import call_cap_default_s
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean, ist_date
@@ -153,7 +153,7 @@ async def _settings_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         + (
             f"{int(row[0]) // 60} min"
             if row[0] is not None
-            else f"default ({CALL_CAP_DEFAULT_S // 60} min)"
+            else f"default ({call_cap_default_s() // 60} min)"
         )
         + f". AI model: {LLM_TIER_LABELS[tier] if tier else 'the account default'}."
         + f" Caller memory: {_on(row[2])}. caller_has_screen: {_on(row[3])}.",

@@ -21,8 +21,6 @@ import {
   formatISTDate,
 } from "@/components/ui";
 import {
-  MAX_TOPUP_INR,
-  MIN_TOPUP_INR,
   useConfirmTopUp,
   useCreditPacks,
   useTopUpCapability,
@@ -168,7 +166,12 @@ export function TopUp({ session }: { session: Session }) {
     intent.isPending || stage.at === "opening" || stage.at === "open" || stage.at === "unverified";
   const order = intent.data ?? null;
   const card = packs.data;
-  const selected = card ? selection(card.packs, choice, amount) : null;
+  /** The band the intent route enforces, from the same read (`billing/topup_band`). */
+  const band: TopUpBand = {
+    min: capability.data.min_topup_inr,
+    max: capability.data.max_topup_inr,
+  };
+  const selected = card ? selection(card.packs, choice, amount, band) : null;
   const continueStatus: FeedbackStatus =
     stage.at === "opening" || stage.at === "open" || stage.at === "verifying"
       ? "pending"
@@ -299,6 +302,7 @@ export function TopUp({ session }: { session: Session }) {
             onChoose={choose}
             amount={amount}
             onAmount={setAmount}
+            band={band}
             disabled={!write.allowed || busy}
             selected={selected}
           />
@@ -322,7 +326,7 @@ export function TopUp({ session }: { session: Session }) {
             ) : choice === CUSTOM && amount !== "" ? (
               /* An amount IS chosen, outside what the server takes: say the range while the
                  field still has focus, before its own range message shows on blur. */
-              `Enter ${formatINR(String(MIN_TOPUP_INR))} to ${formatINR(String(MAX_TOPUP_INR))}`
+              `Enter ${formatINR(band.min)} to ${formatINR(band.max)}`
             ) : (
               "Choose an amount"
             )}
@@ -383,6 +387,9 @@ export const TOPUP_COPY = {
 /** The value of `choice` that means "Other amount", distinct from any pack id. */
 const CUSTOM = "__custom__";
 
+/** The smallest and largest amount one top-up may be, exact decimal strings. */
+type TopUpBand = { min: string; max: string };
+
 type Selection =
   | { kind: "pack"; pack: CreditPack; amount: string }
   | { kind: "custom"; pack: CreditPack; amount: string };
@@ -393,13 +400,15 @@ type Selection =
  * server's rule, `billing/service.py::lot_rates_for_amount`), and states nothing until it
  * is an amount the server would accept, so a half-typed figure never flickers a rate.
  */
-function selection(packs: CreditPack[], choice: string, amount: string): Selection | null {
+function selection(
+  packs: CreditPack[],
+  choice: string,
+  amount: string,
+  band: TopUpBand,
+): Selection | null {
   if (choice === CUSTOM) {
     if (amount === "") return null;
-    if (
-      compareMoney(amount, String(MIN_TOPUP_INR)) < 0 ||
-      compareMoney(amount, String(MAX_TOPUP_INR)) > 0
-    ) {
+    if (compareMoney(amount, band.min) < 0 || compareMoney(amount, band.max) > 0) {
       return null;
     }
     const pack = packForAmount(packs, amount);
@@ -510,6 +519,7 @@ function PackPicker({
   onChoose,
   amount,
   onAmount,
+  band,
   disabled,
   selected,
 }: {
@@ -519,6 +529,7 @@ function PackPicker({
   onChoose: (choice: string) => void;
   amount: string;
   onAmount: (amount: string) => void;
+  band: TopUpBand;
   disabled: boolean;
   selected: Selection | null;
 }) {
@@ -622,7 +633,7 @@ function PackPicker({
             disabled={disabled}
             onChange={(on) => on && onChoose(CUSTOM)}
             label="Other amount"
-            hint={`${formatINR(String(MIN_TOPUP_INR))} to ${formatINR(String(MAX_TOPUP_INR))}`}
+            hint={`${formatINR(band.min)} to ${formatINR(band.max)}`}
           />
         </div>
       </fieldset>
@@ -632,8 +643,8 @@ function PackPicker({
           label="Other amount"
           value={amount}
           onChange={onAmount}
-          min={String(MIN_TOPUP_INR)}
-          max={String(MAX_TOPUP_INR)}
+          min={band.min}
+          max={band.max}
           disabled={disabled}
           className="settings-enter"
         />

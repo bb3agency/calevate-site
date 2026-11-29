@@ -37,11 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import call_handling, caller_help, give_callers_time
 from apps.api.agents.call_handling import (
     AMBIENCE_VOLUME_DEFAULT_PCT,
-    END_AFTER_SILENCE_DEFAULT_S,
     END_CALL_ON_FINISH_DEFAULT,
-    NUDGE_COUNT_DEFAULT,
-    REASK_AFTER_DEFAULT_MS,
-    TURN_SILENCE_DEFAULT_MS,
     AgentCallHandling,
     CallSettings,
     OrganizationCallHandling,
@@ -65,6 +61,8 @@ from apps.api.agents.models import (
     REASK_AFTER_MAX_MS,
     REASK_AFTER_MIN_MS,
     REASK_AFTER_STEP_MS,
+    THINKING_DELAY_MAX_MS,
+    THINKING_DELAY_MIN_MS,
     TURN_SILENCE_MAX_MS,
     TURN_SILENCE_MIN_MS,
 )
@@ -135,9 +133,14 @@ class CallHandlingBoundsOut(BaseModel):
     reask_after_max_ms: int
     reask_after_step_ms: int
     platform_reask_after_ms: int
+    #: How long a slow reply waits before a filler line (D-1064).
+    thinking_delay_min_ms: int
+    thinking_delay_max_ms: int
+    platform_thinking_delay_ms: int
 
 
 def _bounds(own_turn_detection: TurnDetection | None = None) -> CallHandlingBoundsOut:
+    platform = call_handling.platform_settings(own_turn_detection)
     return CallHandlingBoundsOut(
         turn_silence_min_ms=TURN_SILENCE_MIN_MS,
         turn_silence_max_ms=TURN_SILENCE_MAX_MS,
@@ -148,11 +151,11 @@ def _bounds(own_turn_detection: TurnDetection | None = None) -> CallHandlingBoun
         platform_nudge_after_seconds=get_settings().thinnest_nudge_after_seconds,
         nudge_count_min=NUDGE_COUNT_MIN,
         nudge_count_max=NUDGE_COUNT_MAX,
-        platform_nudge_count=NUDGE_COUNT_DEFAULT,
+        platform_nudge_count=get_settings().thinnest_nudge_count,
         nudge_phrase_max_chars=NUDGE_PHRASE_MAX_CHARS,
         end_after_silence_min_s=END_AFTER_SILENCE_MIN_S,
         end_after_silence_max_s=END_AFTER_SILENCE_MAX_S,
-        platform_end_after_silence_seconds=END_AFTER_SILENCE_DEFAULT_S,
+        platform_end_after_silence_seconds=get_settings().thinnest_end_after_silence_seconds,
         filler_lines_max=FILLER_LINES_MAX,
         filler_line_max_chars=FILLER_LINE_MAX_CHARS,
         ambiences=["off", "office", "office-quiet"],
@@ -164,11 +167,14 @@ def _bounds(own_turn_detection: TurnDetection | None = None) -> CallHandlingBoun
         opening_wait_min_ms=OPENING_WAIT_MIN_MS,
         opening_wait_max_ms=OPENING_WAIT_MAX_MS,
         opening_wait_step_ms=OPENING_WAIT_STEP_MS,
-        platform_opening_wait_ms=call_handling.platform_settings().opening_wait_ms,
+        platform_opening_wait_ms=platform.opening_wait_ms,
         reask_after_min_ms=REASK_AFTER_MIN_MS,
         reask_after_max_ms=REASK_AFTER_MAX_MS,
         reask_after_step_ms=REASK_AFTER_STEP_MS,
-        platform_reask_after_ms=REASK_AFTER_DEFAULT_MS,
+        platform_reask_after_ms=get_settings().thinnest_reask_after_ms,
+        thinking_delay_min_ms=THINKING_DELAY_MIN_MS,
+        thinking_delay_max_ms=THINKING_DELAY_MAX_MS,
+        platform_thinking_delay_ms=get_settings().thinnest_thinking_delay_ms,
     )
 
 
@@ -237,6 +243,10 @@ class AgentCallHandlingOut(BaseModel):
     reask_after_ms: int | None
     reask_after_ms_effective: int
     reask_after_ms_source: SettingSource
+    #: Milliseconds a slow reply waits before the agent says a filler line (D-1064).
+    thinking_delay_ms: int | None
+    thinking_delay_ms_effective: int
+    thinking_delay_ms_source: SettingSource
     #: The opening waits for the person who picked up to speak (D-871). The agent's own,
     #: never inherited.
     opening_waits_for_caller: bool
@@ -252,6 +262,7 @@ class AgentCallHandlingOut(BaseModel):
     organization_ambience_volume_pct: int | None
     organization_opening_wait_ms: int | None
     organization_reask_after_ms: int | None
+    organization_thinking_delay_ms: int | None
     bounds: CallHandlingBoundsOut
     give_callers_time: GiveCallersTimeOut
 
@@ -277,6 +288,7 @@ class AgentCallHandlingIn(BaseModel):
     ambience_volume_pct: int | None = Field(default=None)
     opening_wait_ms: int | None = Field(default=None)
     reask_after_ms: int | None = Field(default=None)
+    thinking_delay_ms: int | None = Field(default=None)
 
 
 class AgentOwnCallHandlingOut(BaseModel):
@@ -297,6 +309,7 @@ class AgentOwnCallHandlingOut(BaseModel):
     ambience_volume_pct: int | None
     opening_wait_ms: int | None
     reask_after_ms: int | None
+    thinking_delay_ms: int | None
 
 
 class OrganizationCallHandlingOut(BaseModel):
@@ -325,6 +338,8 @@ class OrganizationCallHandlingOut(BaseModel):
     opening_wait_ms_effective: int | None
     reask_after_ms: int | None
     reask_after_ms_effective: int
+    thinking_delay_ms: int | None
+    thinking_delay_ms_effective: int
     #: The agents that set any value of their own, which these defaults do not reach for
     #: that value; at most `call_handling.AGENTS_WITH_OWN_MAX`, by name.
     agents_with_own: list[AgentOwnCallHandlingOut]
@@ -353,6 +368,7 @@ class OrganizationCallHandlingIn(BaseModel):
     ambience_volume_pct: int | None = Field(default=None)
     opening_wait_ms: int | None = Field(default=None)
     reask_after_ms: int | None = Field(default=None)
+    thinking_delay_ms: int | None = Field(default=None)
 
 
 class AllAgentsCallHandlingIn(BaseModel):
@@ -374,6 +390,7 @@ class AllAgentsCallHandlingIn(BaseModel):
     ambience_volume_pct: int | None = Field(default=None)
     opening_wait_ms: int | None = Field(default=None)
     reask_after_ms: int | None = Field(default=None)
+    thinking_delay_ms: int | None = Field(default=None)
 
 
 class AllAgentsCallHandlingOut(BaseModel):
@@ -412,6 +429,7 @@ def _effective(values: CallSettings) -> dict[str, object]:
         "ambience_volume_pct_effective": values.ambience_volume_pct,
         "opening_wait_ms_effective": values.opening_wait_ms,
         "reask_after_ms_effective": values.reask_after_ms,
+        "thinking_delay_ms_effective": values.thinking_delay_ms,
     }
 
 
@@ -428,6 +446,7 @@ def _own(values: CallSettings, prefix: str = "") -> dict[str, object]:
         f"{prefix}ambience_volume_pct": values.ambience_volume_pct,
         f"{prefix}opening_wait_ms": values.opening_wait_ms,
         f"{prefix}reask_after_ms": values.reask_after_ms,
+        f"{prefix}thinking_delay_ms": values.thinking_delay_ms,
     }
 
 
@@ -549,13 +568,12 @@ _AGENT_DESCRIPTION = (
     "(`opening_wait_unavailable` otherwise).\n\n"
     "`reask_after_ms` is how long the agent waits, after a question it asked has had no "
     f"answer, before asking it again: {REASK_AFTER_MIN_MS}-{REASK_AFTER_MAX_MS} in steps of "
-    f"{REASK_AFTER_STEP_MS}, or 0 for never.\n\n"
-    "Each other setting resolves agent, then the account default, then Calevate's "
-    f"(`bounds.platform_turn_silence_ms`, {TURN_SILENCE_DEFAULT_MS} ms on most agents, hang-up "
-    "on, ask once after `bounds.platform_nudge_after_seconds` (the console's), "
-    f"hang up after {END_AFTER_SILENCE_DEFAULT_S} s, standard lines, no sound, ask again "
-    f"after {REASK_AFTER_DEFAULT_MS / 1000:g} s); `*_source` "
-    "names the level in force.\n\n"
+    f"{REASK_AFTER_STEP_MS}, or 0 for never. `thinking_delay_ms` "
+    f"({THINKING_DELAY_MIN_MS}-{THINKING_DELAY_MAX_MS}) is how long a slow reply waits "
+    "before the agent says a filler line.\n\n"
+    "Each other setting resolves agent, then the account default, then Calevate's: hang-up "
+    "on, standard lines and no sound, and the console's values for the rest (each "
+    "`bounds.platform_*`); `*_source` names the level in force.\n\n"
     "A change reaches a live agent straight after the save and applies from its next call; "
     "a call in progress finishes as it started. Out-of-range values are refused with "
     "`turn_silence_out_of_range` or `call_setting_out_of_range`."

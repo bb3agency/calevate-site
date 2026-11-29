@@ -59,15 +59,6 @@ export type CreditPack = Schemas["CreditPackOut"];
 export type CreditPacks = Schemas["CreditPacksOut"];
 
 /**
- * The bounds the server enforces (`MIN_TOPUP_INR` / `MAX_TOPUP_INR`), mirrored here
- * only to hint the input. The refusal is `topup_amount_out_of_range` and it arrives as
- * problem+json with its own message — these constants shape the form, they do not
- * decide anything, and the screen still renders the server's answer if they drift.
- */
-export const MIN_TOPUP_INR = 100;
-export const MAX_TOPUP_INR = 100_000;
-
-/**
  * The plans that HAVE a wallet. Read from the server's `plan_tier` rather than guessed
  * from a null balance: a managed (invoiced) tenant is not "a prepaid tenant with no
  * credit", it is a tenant with nothing to top up, and offering it a top-up form earns

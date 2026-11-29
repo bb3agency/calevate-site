@@ -33,11 +33,11 @@ from apps.api.billing.gst import GST_STATUS_SENTENCE
 from apps.api.billing.payment_routes import webhook_router
 from apps.api.billing.rates import voice_tier_label
 from apps.api.billing.service import (
-    LOW_BALANCE_INR,
     WALLET_LEVEL_EMPTY,
     WALLET_LEVEL_LOW,
     crossed_downwards,
     get_balance,
+    platform_low_balance_line,
     record_entry,
 )
 from apps.api.billing.wallet import (
@@ -413,7 +413,7 @@ async def test_the_drawdown_splits_calls_from_ai_help_and_adds_up_exactly() -> N
 
 
 def test_only_the_entry_that_crosses_the_line_warns() -> None:
-    low = LOW_BALANCE_INR
+    low = platform_low_balance_line()
     assert crossed_downwards(low + Decimal("50"), low - Decimal("50")) == WALLET_LEVEL_LOW
     # Already below the line: a second charge on an already-low wallet says nothing, which
     # is what makes "warn once per episode" need no stored flag.

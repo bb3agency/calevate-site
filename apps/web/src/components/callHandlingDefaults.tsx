@@ -3,8 +3,8 @@
 /**
  * ONE ACCOUNT'S CALL HANDLING DEFAULTS as editable rows: the pause before replying, hanging up
  * when finished, what agents do when the caller goes quiet, how soon an unanswered question
- * is asked again, the lines said while looking
- * something up, and a background sound. "Calevate default" saves `null`.
+ * is asked again, the lines said while looking something up and how long a slow reply waits
+ * before one, and a background sound. "Calevate default" saves `null`.
  *
  * The operator's screen (`/admin/tenants/[tenantId]/call-handling`). A client sets the same
  * values from an agent's Settings ("All my agents"); there is no client page of defaults.
@@ -19,7 +19,7 @@ import { useState, type ReactNode } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { type FeedbackStatus } from "@/components/arc/feedback";
-import { HangUpRow, PauseRow, ReaskRow } from "@/components/callHandlingRows";
+import { FillerDelayRow, HangUpRow, PauseRow, ReaskRow } from "@/components/callHandlingRows";
 import {
   BackgroundSoundRow,
   FillerLinesRow,
@@ -28,6 +28,7 @@ import {
 import { SettingRows } from "@/components/console/settingRow";
 import {
   agentOverrides,
+  formatPause,
   pauseLabel,
   platformVoice,
   reaskLabel,
@@ -169,6 +170,21 @@ export function CallHandlingDefaultsRows({
           own={data.filler_lines}
           effective={data.filler_lines_effective}
           onSave={(next, done) => send("filler", { filler_lines: next }, done)}
+        />
+        <FillerDelayRow
+          idPrefix={idPrefix}
+          effective={data.thinking_delay_ms_effective}
+          source={data.thinking_delay_ms === null ? "platform" : "organization"}
+          sourceHint={hint("filler-delay", data.thinking_delay_ms)}
+          own={data.thinking_delay_ms}
+          inheritLabel={`Calevate default: ${formatPause(data.bounds.platform_thinking_delay_ms)}`}
+          minMs={data.bounds.thinking_delay_min_ms}
+          maxMs={data.bounds.thinking_delay_max_ms}
+          canChange={canChange}
+          status={rowStatus("filler-delay")}
+          waitingFor={waiting("filler-delay")}
+          error={error("filler-delay")}
+          onSave={(next, done) => send("filler-delay", { thinking_delay_ms: next }, done)}
         />
         <BackgroundSoundRow
           idPrefix={idPrefix}

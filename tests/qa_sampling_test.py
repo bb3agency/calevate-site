@@ -46,13 +46,13 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.api.quality import sampling
-from apps.api.quality.models import QA_SAMPLE_RATE
 from apps.api.quality.sampling import (
     QA_VERDICTS,
     QueueFilter,
     draw_week_sample,
     ist_week_start,
     list_samples,
+    qa_sample_rate,
     record_review,
     seed_for,
 )
@@ -218,7 +218,7 @@ async def test_five_percent_rounded_up_with_a_floor_of_one() -> None:
     busy = await _tenant()
     await _drawn(busy, count=40)
     async with tenant_session(busy) as session:
-        assert len(await list_samples(session)) == round(40 * QA_SAMPLE_RATE)
+        assert len(await list_samples(session)) == round(40 * qa_sample_rate())
 
     quiet = await _tenant()
     await _drawn(quiet, count=3)

@@ -2167,7 +2167,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The weekly QA spot-check queue — 5% of calls per client
+         * The weekly QA spot-check queue, a share of calls per client
          * @description Calls drawn for review, filtered and paged. Each row carries the frame it came from — the week, the number of calls in it, the number drawn — and the seed the order was computed from, so the sample can be recomputed and checked by anyone. `status=waiting` (default) shows only calls nobody has reviewed yet; `order=oldest` (default) puts the longest-waiting week first. `total` is exact across every client. No transcript text and no phone number appear on this list.
          */
         get: operations["list_qa_samples_v1_admin_qa_samples_get"];
@@ -2414,9 +2414,9 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -2434,9 +2434,9 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -4678,9 +4678,9 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -4698,9 +4698,9 @@ export interface paths {
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never.
+         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's (`bounds.platform_turn_silence_ms`, 250 ms on most agents, hang-up on, ask once after `bounds.platform_nudge_after_seconds` (the console's), hang up after 20 s, standard lines, no sound, ask again after 5 s); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -8747,7 +8747,9 @@ export interface paths {
          *     * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
          *       every line of the written draft in script order, sent at `ready`.
          *     * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-         *       "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+         *       "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+         *       "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+         *       proposal's own `left_out`, shown before Keep.
          *
          *     The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
          *     current state; with no draft it answers 404, which stops the browser reconnecting.
@@ -18001,6 +18003,8 @@ export interface components {
             opening_waits_for_caller?: boolean | null;
             /** Reask After Ms */
             reask_after_ms?: number | null;
+            /** Thinking Delay Ms */
+            thinking_delay_ms?: number | null;
             /** Turn Silence Ms */
             turn_silence_ms?: number | null;
         };
@@ -18123,6 +18127,8 @@ export interface components {
             organization_opening_wait_ms: number | null;
             /** Organization Reask After Ms */
             organization_reask_after_ms: number | null;
+            /** Organization Thinking Delay Ms */
+            organization_thinking_delay_ms: number | null;
             /** Organization Turn Silence Ms */
             organization_turn_silence_ms: number | null;
             /** Reask After Ms */
@@ -18134,6 +18140,15 @@ export interface components {
              * @enum {string}
              */
             reask_after_ms_source: "agent" | "organization" | "platform";
+            /** Thinking Delay Ms */
+            thinking_delay_ms: number | null;
+            /** Thinking Delay Ms Effective */
+            thinking_delay_ms_effective: number;
+            /**
+             * Thinking Delay Ms Source
+             * @enum {string}
+             */
+            thinking_delay_ms_source: "agent" | "organization" | "platform";
             /** Turn Silence Ms */
             turn_silence_ms: number | null;
             /** Turn Silence Ms Effective */
@@ -18533,6 +18548,8 @@ export interface components {
             opening_wait_ms: number | null;
             /** Reask After Ms */
             reask_after_ms: number | null;
+            /** Thinking Delay Ms */
+            thinking_delay_ms: number | null;
             /** Turn Silence Ms */
             turn_silence_ms: number | null;
         };
@@ -19154,6 +19171,8 @@ export interface components {
             opening_wait_ms?: number | null;
             /** Reask After Ms */
             reask_after_ms?: number | null;
+            /** Thinking Delay Ms */
+            thinking_delay_ms?: number | null;
             /** Turn Silence Ms */
             turn_silence_ms?: number | null;
         };
@@ -20713,6 +20732,8 @@ export interface components {
             platform_opening_wait_ms: number | null;
             /** Platform Reask After Ms */
             platform_reask_after_ms: number;
+            /** Platform Thinking Delay Ms */
+            platform_thinking_delay_ms: number;
             /** Platform Turn Silence Ms */
             platform_turn_silence_ms: number;
             /** Reask After Max Ms */
@@ -20721,6 +20742,10 @@ export interface components {
             reask_after_min_ms: number;
             /** Reask After Step Ms */
             reask_after_step_ms: number;
+            /** Thinking Delay Max Ms */
+            thinking_delay_max_ms: number;
+            /** Thinking Delay Min Ms */
+            thinking_delay_min_ms: number;
             /** Turn Silence Max Ms */
             turn_silence_max_ms: number;
             /** Turn Silence Min Ms */
@@ -34036,6 +34061,8 @@ export interface components {
             opening_wait_ms?: number | null;
             /** Reask After Ms */
             reask_after_ms?: number | null;
+            /** Thinking Delay Ms */
+            thinking_delay_ms?: number | null;
             /** Turn Silence Ms */
             turn_silence_ms: number | null;
         };
@@ -34089,6 +34116,10 @@ export interface components {
             reask_after_ms: number | null;
             /** Reask After Ms Effective */
             reask_after_ms_effective: number;
+            /** Thinking Delay Ms */
+            thinking_delay_ms: number | null;
+            /** Thinking Delay Ms Effective */
+            thinking_delay_ms_effective: number;
             /** Turn Silence Ms */
             turn_silence_ms: number | null;
             /** Turn Silence Ms Effective */
@@ -42669,6 +42700,10 @@ export interface components {
          *     internals leak. It is logged where an operator can reach it (`payments_unavailable`).
          */
         TopUpCapabilityOut: {
+            /** Max Topup Inr */
+            max_topup_inr: string;
+            /** Min Topup Inr */
+            min_topup_inr: string;
             /** Online Payments Available */
             online_payments_available: boolean;
             /** Provider Orders Available */

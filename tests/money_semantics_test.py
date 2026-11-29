@@ -3,9 +3,9 @@
 It quantizes a rupee amount to two decimal places and returns RUPEES:
 `to_paise(Decimal("7.125"))` is `Decimal("7.13")`, not `713`. Every money field in
 every billing response goes through it, which is exactly why the name matters — the
-top-up guard compares its result against `MIN_TOPUP_INR = 100.00` and
-`MAX_TOPUP_INR = 100000.00`, and that comparison is correct only because the function
-does not do what its name says.
+top-up guard compares its result against the console's top-up band (100.00 and
+100000.00 by default, `billing/topup_band`), and that comparison is correct only because
+the function does not do what its name says.
 
 A well-meaning rename or "fix" that made it return an integer count of paise would
 turn a ₹100 minimum into a ₹1 minimum and a ₹100,000 maximum into ₹1,000 — silently,
@@ -22,8 +22,8 @@ from __future__ import annotations
 import decimal
 from decimal import Decimal
 
-from apps.api.billing.payment_routes import MAX_TOPUP_INR, MIN_TOPUP_INR
 from apps.api.billing.service import to_paise
+from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 
 
 def test_to_paise_returns_rupees_not_paise() -> None:
@@ -37,16 +37,17 @@ def test_to_paise_returns_rupees_not_paise() -> None:
 
 
 def test_the_topup_bounds_are_compared_against_the_same_scale() -> None:
-    """`create_topup_intent` guards with `to_paise(amount) < MIN_TOPUP_INR`. That is
+    """`create_topup_intent` guards with `to_paise(amount) < topup_min_inr()`. That is
     only right while both sides are rupees."""
-    assert to_paise(MIN_TOPUP_INR) == MIN_TOPUP_INR
-    assert to_paise(MAX_TOPUP_INR) == MAX_TOPUP_INR
+    low, high = topup_min_inr(), topup_max_inr()
+    assert to_paise(low) == low
+    assert to_paise(high) == high
 
     # A ₹99 top-up is below the floor and ₹100 is not — asserted through the same
     # function the route uses, so the scales cannot drift apart unnoticed.
-    assert to_paise(Decimal("99.99")) < MIN_TOPUP_INR
-    assert to_paise(Decimal("100.00")) >= MIN_TOPUP_INR
-    assert to_paise(Decimal("100000.01")) > MAX_TOPUP_INR
+    assert to_paise(Decimal("99.99")) < low
+    assert to_paise(Decimal("100.00")) >= low
+    assert to_paise(Decimal("100000.01")) > high
 
 
 def test_rounding_is_half_up_and_does_not_read_the_ambient_context() -> None:

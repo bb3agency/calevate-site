@@ -8,6 +8,7 @@
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import {
+  FillerDelayRow,
   HangUpRow,
   OpeningWaitRow,
   OpeningWaitsRow,
@@ -144,6 +145,20 @@ export function CallHandlingPanel({
               ? "Waiting for the other change to save."
               : null
           }
+        />
+        <FillerDelayRow
+          idPrefix={`admin-${agentId}`}
+          effective={data.thinking_delay_ms_effective}
+          source={data.thinking_delay_ms_source}
+          own={data.thinking_delay_ms}
+          inheritLabel={labels.fillerDelay}
+          minMs={data.bounds.thinking_delay_min_ms}
+          maxMs={data.bounds.thinking_delay_max_ms}
+          canChange={write.allowed}
+          status={save.variables?.thinking_delay_ms !== undefined ? feedback.status : "idle"}
+          waitingFor={waiting("thinking_delay_ms")}
+          error={save.variables?.thinking_delay_ms !== undefined ? save.error : null}
+          onSave={(next, done) => save.mutate({ thinking_delay_ms: next }, { onSuccess: done })}
         />
         <ReaskRow
           idPrefix={`admin-${agentId}`}

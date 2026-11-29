@@ -15,13 +15,13 @@ from typing import Annotated, Final
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.payment_routes import MIN_TOPUP_INR
 from apps.api.billing.referrals import (
     ensure_partner_code,
     published_reward_inr,
     read_partner_code,
 )
 from apps.api.billing.service import to_paise
+from apps.api.billing.topup_band import topup_min_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -75,7 +75,9 @@ def _reward() -> str | None:
 )
 async def read_partner_terms(response: Response) -> PartnerTermsOut:
     response.headers["Cache-Control"] = PARTNER_TERMS_CACHE_CONTROL
-    return PartnerTermsOut(reward_inr=_reward(), min_first_payment_inr=str(to_paise(MIN_TOPUP_INR)))
+    return PartnerTermsOut(
+        reward_inr=_reward(), min_first_payment_inr=str(to_paise(topup_min_inr()))
+    )
 
 
 @router.get(

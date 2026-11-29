@@ -575,6 +575,22 @@ class Settings(BaseSettings):
     #: (ThinnestAI, `docs/vendor/thinnest-replies-2026-10-12.md:885`). Saving it republishes
     #: every live agent.
     thinnest_nudge_after_seconds: int = Field(default=15, ge=10, le=180)
+    #: Calevate's level of the call settings an agent and its account may each set
+    #: (`agents/call_handling.platform_settings`), for every agent whose own and account
+    #: values are unset. Each range is the per-agent column's CHECK, which is ThinnestAI's
+    #: `voice` range (`agents/models.py`). Saving one republishes every live agent.
+    #: The pause after the caller's last words: the vendor's own 0.25 s "on most lines"
+    #: (D-751). An agent an operator put on the timer starts from
+    #: `thinnest_timer_turn_silence_ms` instead.
+    thinnest_turn_silence_ms: int = Field(default=250, ge=200, le=3000)
+    #: How many times an agent asks whether a quiet caller is still there (founder F9).
+    thinnest_nudge_count: int = Field(default=1, ge=1, le=5)
+    #: Seconds of caller silence before the agent hangs up (founder F9, 12 Oct 2026).
+    thinnest_end_after_silence_seconds: int = Field(default=20, ge=5, le=180)
+    #: Milliseconds before an unanswered question of the agent's is asked again, on whole
+    #: tenths (D-835, D-907). "Never" stays a per-agent or account choice: a platform that
+    #: never re-asks leaves a caller who missed the question in silence on every agent.
+    thinnest_reask_after_ms: int = Field(default=5000, ge=1500, le=10_000, multiple_of=100)
     #: Under `ear` only, whether the agent says a short "haan ji" when a caller pauses
     #: mid-explanation (`voice.acknowledgements`, vendor default on; thinnest-findings
     #: snapshots/2026-10-29/pages/api-reference/agents/update-agent.md:1745-1751). Off by the
@@ -619,6 +635,11 @@ class Settings(BaseSettings):
     #: 1,000 to 10,000, vendor default 2,500; same page :1434-1444). Saving it republishes
     #: every live agent.
     thinnest_thinking_repeat_ms: int = Field(default=2500, ge=1000, le=10_000)
+    #: The percent of each client's calls per IST week drawn for a person to review
+    #: (`quality/sampling.qa_sample_rate`; SURFACES §1 set 5). A tenant with any calls
+    #: still gets at least one drawn. Read by the weekly draw; weeks already drawn keep
+    #: their sample.
+    qa_sample_percent: int = Field(default=5, ge=1, le=100)
     #: How long a caller should wait for a reply, in milliseconds, from the moment they stop
     #: speaking to the first word of the actual answer as the voice platform measures it per
     #: call (`CallQuality.answer_ms_*`; a filler line does not end it, D-902): the TYPICAL
@@ -726,6 +747,12 @@ class Settings(BaseSettings):
     #: which the platform bounds to 60..1200 (`thinnest-findings/mirror/snapshots/2026-10-08/
     #: pages/api-reference/calls/place-call.md:1122-1126`).
     trial_call_max_seconds: int = Field(default=180, ge=60, le=1200)
+    #: The longest call of an agent that has no length of its own (`agents.
+    #: max_call_duration_s`), the cost-runaway guard (SURFACES §2b). The range is the
+    #: column's CHECK (`agents/models.CALL_CAP_MIN_S`..`CALL_CAP_MAX_S`); an engine with a
+    #: lower ceiling of its own holds it to that (`agents/service.effective_call_cap`).
+    #: Saving it republishes every live agent.
+    agent_call_cap_default_seconds: int = Field(default=600, ge=60, le=3600)
     #: The Studio minutes one free-trial account may use on test calls (D-727). Studio speaks
     #: on our Cartesia key, so a trial's Studio minutes cost us the voice-only rate plus the
     #: synthesis; once reached, a Studio test call is refused and Clear ones go on. 0 refuses
@@ -795,6 +822,24 @@ class Settings(BaseSettings):
     #: than the Terms promise (`billing/credit_expiry.assert_expiry_may_switch_on`), and
     #: clearing it stops credit bought from then on expiring.
     credit_pack_expiry_months: int | None = Field(default=12, ge=1, le=60)
+    #: The band one self-serve top-up must fall in (`billing/topup_band`). The floor stops
+    #: the tiny test payments that cost more in provider fees than they add, and is also the
+    #: least a first payment and a recharge may be; the ceiling is a typo guard, far more
+    #: talk time than a small business buys at once. A save that would put the floor above
+    #: the ceiling is refused.
+    wallet_topup_min_inr: Decimal = Field(
+        default=Decimal("100.00"), ge=Decimal("1"), le=Decimal("100000"), decimal_places=2
+    )
+    wallet_topup_max_inr: Decimal = Field(
+        default=Decimal("100000.00"), ge=Decimal("1"), le=Decimal("1000000"), decimal_places=2
+    )
+    #: The wallet balance below which a client is warned, for every client that has not
+    #: chosen its own line (`organizations.low_balance_alert_inr`, which 0 switches off).
+    #: A warning, not a block: calls stop only at a balance of zero. At least a rupee, so
+    #: the platform level cannot silently switch every client's warning off.
+    wallet_low_balance_default_inr: Decimal = Field(
+        default=Decimal("200.00"), ge=Decimal("1"), le=Decimal("100000"), decimal_places=2
+    )
     #: Simultaneous calls on an engine with no call ceiling of its own (the fake engine), inbound
     #: and outbound together. An engine with its own ceiling uses that instead
     #: (`engine/dial_lines.outbound_line_pool`).

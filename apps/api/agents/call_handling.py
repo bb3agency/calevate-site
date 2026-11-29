@@ -16,6 +16,9 @@
 - **Lines the agent says while it looks something up** (F3): the client's own, or the
   platform's.
 - **Background sound** (F3): none, or an office, at a volume.
+- **Quiet before a filler line** (D-1064): how long a slow reply waits before the agent says
+  one of those lines. A business whose answers need a lookup may want the line sooner; one
+  whose callers find a filler before every reply off-putting, later.
 - **How long a waiting opening waits** (D-901): for an agent whose opening waits for the
   person's hello, the silence after which it speaks anyway. Calevate's level is the console's
   `thinnest_opening_wait_ms`, not a constant: while it is unset the field is never sent (the
@@ -24,9 +27,10 @@
 
 Each resolves agent -> organisation -> Calevate, the order the language model already uses
 (`agents/llm_models.resolve_llm_model`): NULL on `agents` inherits the account's value, NULL
-on `organizations` inherits the platform constant here. The resolution is this module's and
-nobody else's, so the publish path (`service._to_config`), the screens and the copilot read
-one answer.
+on `organizations` inherits Calevate's level (`platform_settings`): a constant here, or the
+console's value where an operator may change it without a deploy. The resolution is this
+module's and nobody else's, so the publish path (`service._to_config`), the screens and the
+copilot read one answer.
 
 Four settings need a value that is a CHOICE distinct from inheriting, so they spell it:
 `nudge_after_seconds` and `reask_after_ms` 0 are "never ask", `nudge_phrase` '' and
@@ -84,6 +88,8 @@ from apps.api.agents.models import (
     REASK_AFTER_MIN_MS,
     REASK_AFTER_STEP_MS,
     REASK_NEVER,
+    THINKING_DELAY_MAX_MS,
+    THINKING_DELAY_MIN_MS,
     TURN_SILENCE_MAX_MS,
     TURN_SILENCE_MIN_MS,
     is_published,
@@ -94,22 +100,16 @@ from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
 
-#: Calevate's default: the vendor's own, "0.25 s on most lines" (same pages). Kept rather
-#: than raised, D-751 gives the reason: the delay is paid on every reply of every call, while
-#: the dictation case it would help is already handled by asking for numbers a few digits at a
-#: time (D-749), and an agent that takes numbers can be given a longer pause of its own.
-TURN_SILENCE_DEFAULT_MS: Final = 250
+#: Calevate's pause, how many times it asks a quiet caller, when it hangs up on silence, when it
+#: asks an unanswered question again and its filler delay are console settings
+#: (`thinnest_turn_silence_ms`, `thinnest_nudge_count`, `thinnest_end_after_silence_seconds`,
+#: `thinnest_reask_after_ms`, `thinnest_thinking_delay_ms`), filled in by `platform_settings`,
+#: so an operator moves them without a deploy. Their defaults keep D-751's 0.25 s pause (paid
+#: on every reply, while numbers are taken a few digits at a time, D-749), F9's one question
+#: and 20 s hang-up, and D-835's 5 s re-ask.
 #: On: a finished call that stays open bills every minute until the caller hangs up, and a new
 #: vendor agent starts with it off (D-749).
 END_CALL_ON_FINISH_DEFAULT: Final = True
-#: Ask once and hang up after 20 seconds of silence (founder decision F9, 12 Oct 2026). When to
-#: ask is the console's `thinnest_nudge_after_seconds` (`platform_settings`), not a constant:
-#: the 8 s of F9 asked a caller installing an app "are you there?" twice (founder, 6 Nov 2026).
-NUDGE_COUNT_DEFAULT: Final = 1
-END_AFTER_SILENCE_DEFAULT_S: Final = 20
-#: An unanswered question is asked again after 5 s rather than the platform's 2.5 s (founder,
-#: 20 Oct 2026, D-835): the value every agent was sent before it became a setting (D-907).
-REASK_AFTER_DEFAULT_MS: Final = 5000
 #: Off, and 15% once switched on: the vendor's own default volume (0.15).
 AMBIENCE_DEFAULT: Final = "off"
 AMBIENCE_VOLUME_DEFAULT_PCT: Final = 15
@@ -161,6 +161,8 @@ class CallSettings:
     opening_wait_ms: int | None = None
     #: Milliseconds before an unanswered question of the agent's is asked again; 0 is never.
     reask_after_ms: int | None = None
+    #: Milliseconds a slow reply waits before the agent says a filler line.
+    thinking_delay_ms: int | None = None
 
 
 #: The fields, in column order. Spelled out (not read off the dataclass) because they reach
@@ -177,6 +179,7 @@ SETTING_FIELDS: Final[tuple[str, ...]] = (
     "ambience_volume_pct",
     "opening_wait_ms",
     "reask_after_ms",
+    "thinking_delay_ms",
 )
 #: The same fields on `organizations`, the account defaults, in the same order. Spelled out for
 #: `SETTING_FIELDS`' reason.
@@ -192,25 +195,19 @@ ORG_SETTING_FIELDS: Final[tuple[str, ...]] = (
     "default_ambience_volume_pct",
     "default_opening_wait_ms",
     "default_reask_after_ms",
+    "default_thinking_delay_ms",
 )
 #: The fields a PATCH may name. A field left out is untouched; null inherits.
 AGENT_FIELDS: Final = SETTING_FIELDS
 
-#: Calevate's own values, the last level of every resolution.
+#: Calevate's own fixed values, the last level of every resolution. A None here is the
+#: console's, filled in by `platform_settings`.
 PLATFORM_SETTINGS: Final = CallSettings(
-    turn_silence_ms=TURN_SILENCE_DEFAULT_MS,
     end_call_on_finish=END_CALL_ON_FINISH_DEFAULT,
-    # The console's, filled in by `platform_settings`.
-    nudge_after_seconds=None,
-    nudge_count=NUDGE_COUNT_DEFAULT,
     nudge_phrase="",
-    end_after_silence_seconds=END_AFTER_SILENCE_DEFAULT_S,
     filler_lines=(),
     ambience=AMBIENCE_DEFAULT,
     ambience_volume_pct=AMBIENCE_VOLUME_DEFAULT_PCT,
-    # The console's, filled in by `platform_settings`.
-    opening_wait_ms=None,
-    reask_after_ms=REASK_AFTER_DEFAULT_MS,
 )
 
 
@@ -219,23 +216,28 @@ def platform_turn_silence_ms(own_turn_detection: TurnDetection | None = None) ->
     (D-901) starts from the console's `thinnest_timer_turn_silence_ms`: under the timer the
     pause is counted from the recogniser's final words, after its own end-of-speech wait, and
     ThinnestAI's advice for a first Telugu trial is 0.35-0.4 s (email of 27 Oct 2026,
-    VENDOR-STATED; no Telugu measurement exists). Every other agent keeps
-    `TURN_SILENCE_DEFAULT_MS`: the console's mode is the founder's choice for every agent,
+    VENDOR-STATED; no Telugu measurement exists). Every other agent keeps the console's
+    `thinnest_turn_silence_ms`: the console's mode is the founder's choice for every agent,
     and a timer default tied to it would move every agent's pause with one switch."""
+    settings = get_settings()
     if own_turn_detection == "timer":
-        return get_settings().thinnest_timer_turn_silence_ms
-    return TURN_SILENCE_DEFAULT_MS
+        return settings.thinnest_timer_turn_silence_ms
+    return settings.thinnest_turn_silence_ms
 
 
 def platform_settings(own_turn_detection: TurnDetection | None = None) -> CallSettings:
     """Calevate's level as it stands now for an agent whose own turn detection is
-    `own_turn_detection` (None follows the console's): the constants, the console's opening
-    wait and "still there?" wait, and `platform_turn_silence_ms`."""
+    `own_turn_detection` (None follows the console's): the constants, the console's values
+    and `platform_turn_silence_ms`."""
     settings = get_settings()
     return replace(
         PLATFORM_SETTINGS,
         opening_wait_ms=settings.thinnest_opening_wait_ms,
         nudge_after_seconds=settings.thinnest_nudge_after_seconds,
+        nudge_count=settings.thinnest_nudge_count,
+        end_after_silence_seconds=settings.thinnest_end_after_silence_seconds,
+        reask_after_ms=settings.thinnest_reask_after_ms,
+        thinking_delay_ms=settings.thinnest_thinking_delay_ms,
         turn_silence_ms=platform_turn_silence_ms(own_turn_detection),
     )
 
@@ -322,7 +324,7 @@ def refuse_turn_silence_out_of_range(ms: int | None, *, field: str) -> None:
         ),
         remediation=(
             "Choose a pause in that range, or clear it to use the default "
-            f"({TURN_SILENCE_DEFAULT_MS / 1000:g} seconds)."
+            f"({platform_turn_silence_ms() / 1000:g} seconds)."
         ),
         fields=[
             {
@@ -446,6 +448,16 @@ def refuse_invalid_settings(values: CallSettings) -> None:
             f"The agent can ask an unanswered question again after {low:g} to {high:g} "
             "seconds, in tenths of a second, or never.",
             f"Choose {low:g}-{high:g} seconds, or never.",
+        )
+    delay = values.thinking_delay_ms
+    if delay is not None and not _in(delay, THINKING_DELAY_MIN_MS, THINKING_DELAY_MAX_MS):
+        low, high = THINKING_DELAY_MIN_MS / 1000, THINKING_DELAY_MAX_MS / 1000
+        raise _refuse(
+            "thinking_delay_ms",
+            "Wait before a filler line is out of range",
+            f"A slow reply can wait {low:g} to {high:g} seconds before the agent says a "
+            "filler line.",
+            f"Choose {low:g}-{high:g} seconds.",
         )
 
 
@@ -633,6 +645,7 @@ def settings_from_row(row: Sequence[object]) -> CallSettings:
         ambience_volume_pct=_int_or_none(row[8]),
         opening_wait_ms=_int_or_none(row[9]),
         reask_after_ms=_int_or_none(row[10]),
+        thinking_delay_ms=_int_or_none(row[11]),
     )
 
 
@@ -961,14 +974,11 @@ __all__ = [
     "AGENT_SETTING_COLUMNS",
     "AMBIENCE_DEFAULT",
     "AMBIENCE_VOLUME_DEFAULT_PCT",
-    "END_AFTER_SILENCE_DEFAULT_S",
     "END_CALL_ON_FINISH_DEFAULT",
-    "NUDGE_COUNT_DEFAULT",
     "ORG_SETTING_COLUMNS",
     "ORG_SETTING_FIELDS",
     "PLATFORM_SETTINGS",
     "SETTING_FIELDS",
-    "TURN_SILENCE_DEFAULT_MS",
     "TURN_SILENCE_MAX_MS",
     "TURN_SILENCE_MIN_MS",
     "AgentCallHandling",

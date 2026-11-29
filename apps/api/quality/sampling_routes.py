@@ -82,7 +82,7 @@ from apps.api.crm import service as crm
 from apps.api.crm.schemas import CallDetailOut
 from apps.api.db.session import tenant_session
 from apps.api.quality import sampling
-from apps.api.quality.models import QA_SAMPLE_RATE, QA_VERDICTS, Verdict
+from apps.api.quality.models import QA_VERDICTS, Verdict
 
 router = APIRouter(prefix="/v1/admin/qa-samples", tags=["admin"])
 
@@ -258,7 +258,7 @@ def _queue_key(order: sampling.QueueOrder) -> Callable[[QaSampleOut], tuple[int,
     "",
     response_model=QaQueuePage,
     openapi_extra=permission_meta("org:read"),
-    summary=f"The weekly QA spot-check queue — {round(QA_SAMPLE_RATE * 100)}% of calls per client",
+    summary="The weekly QA spot-check queue, a share of calls per client",
     description=(
         "Calls drawn for review, filtered and paged. Each row carries the frame it came "
         "from — the week, the number of calls in it, the number drawn — and the seed the "

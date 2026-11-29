@@ -69,6 +69,7 @@ from apps.api.billing.razorpay_api import (
     razorpay_api,
 )
 from apps.api.billing.service import get_balance, to_paise
+from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -249,10 +250,8 @@ class AutoRechargeDefaults:
         """Sized from the account's own calling; the founder's examples with none yet."""
         if daily <= 0:
             return cls(DEFAULT_THRESHOLD_INR, DEFAULT_AMOUNT_INR, DEFAULT_MONTHLY_CAP_INR)
-        from apps.api.billing.payment_routes import MAX_TOPUP_INR, MIN_TOPUP_INR
-
-        ceiling = min(MAX_TOPUP_INR, MANDATE_MAX_DEBIT_INR)
-        amount = min(max(_hundreds_up(daily * RECHARGE_DAYS), MIN_TOPUP_INR), ceiling)
+        ceiling = min(topup_max_inr(), MANDATE_MAX_DEBIT_INR)
+        amount = min(max(_hundreds_up(daily * RECHARGE_DAYS), topup_min_inr()), ceiling)
         threshold = _hundreds_up(daily * RECHARGE_LAG_DAYS)
         return cls(threshold, amount, amount * CAP_RECHARGES)
 
@@ -307,19 +306,18 @@ async def read_auto_recharge(session: AsyncSession, *, tenant_id: UUID) -> AutoR
 
 
 def validate_amounts(threshold: Decimal, amount: Decimal, cap: Decimal) -> None:
-    from apps.api.billing.payment_routes import MAX_TOPUP_INR, MIN_TOPUP_INR
-
+    floor = topup_min_inr()
     if threshold < 0:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
             "The low-balance threshold cannot be negative.",
             remediation="Enter ₹0 or more.",
         )
-    ceiling = min(MAX_TOPUP_INR, MANDATE_MAX_DEBIT_INR)
-    if amount < MIN_TOPUP_INR or amount > ceiling:
+    ceiling = min(topup_max_inr(), MANDATE_MAX_DEBIT_INR)
+    if amount < floor or amount > ceiling:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            f"A recharge is between {display_inr(MIN_TOPUP_INR)} and {display_inr(ceiling)}.",
+            f"A recharge is between {display_inr(floor)} and {display_inr(ceiling)}.",
             remediation=(
                 "Automatic payments above ₹15,000 need you to approve each one, so they "
                 "cannot run unattended."
@@ -445,12 +443,11 @@ async def begin_mandate(
     No database session is held across the provider calls (BACKEND-PATTERNS §5): read,
     call, then write.
     """
-    from apps.api.billing.payment_routes import MIN_TOPUP_INR
-
-    if max_debit_inr < MIN_TOPUP_INR or max_debit_inr > MANDATE_MAX_DEBIT_INR:
+    floor = topup_min_inr()
+    if max_debit_inr < floor or max_debit_inr > MANDATE_MAX_DEBIT_INR:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            f"The per-payment limit is between {display_inr(MIN_TOPUP_INR)} and ₹15,000.",
+            f"The per-payment limit is between {display_inr(floor)} and ₹15,000.",
             remediation="Choose the largest single recharge you want to allow.",
         )
     async with tenant_session(tenant_id) as session:

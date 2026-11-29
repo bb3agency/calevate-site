@@ -177,6 +177,8 @@ function routes(over: Record<string, unknown> = {}, online = true) {
     "/v1/billing/topups/capability": {
       online_payments_available: online,
       provider_orders_available: online,
+      min_topup_inr: "100.00",
+      max_topup_inr: "100000.00",
       reason: online ? null : "no_webhook_secret",
     },
     "/v1/billing/platform-fee": {

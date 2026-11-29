@@ -40,8 +40,8 @@ from decimal import Decimal
 
 import pytest
 from apps.api.agents import prompts, publishing
-from apps.api.agents.models import CALL_CAP_DEFAULT_S, CALL_CAP_MAX_S, CALL_CAP_MIN_S
-from apps.api.agents.service import effective_call_cap, publish_agent
+from apps.api.agents.models import CALL_CAP_MAX_S, CALL_CAP_MIN_S
+from apps.api.agents.service import call_cap_default_s, effective_call_cap, publish_agent
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -119,7 +119,7 @@ async def _live(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> tuple[str, FakeEng
 
 
 def test_null_resolves_to_the_platform_default_and_never_to_unlimited() -> None:
-    assert effective_call_cap(None) == CALL_CAP_DEFAULT_S == 600, "§2b's ten minutes"
+    assert effective_call_cap(None) == call_cap_default_s() == 600, "§2b's ten minutes"
     assert effective_call_cap(300) == 300
 
 
@@ -141,7 +141,7 @@ async def test_no_agent_can_be_published_without_a_cap() -> None:
 
     engine = get_engine()
     assert isinstance(engine, FakeEngine)
-    assert engine._agents[ref].max_call_duration_s == CALL_CAP_DEFAULT_S
+    assert engine._agents[ref].max_call_duration_s == call_cap_default_s()
 
 
 # --- the range ---------------------------------------------------------------
@@ -187,7 +187,7 @@ async def test_setting_a_cap_on_a_live_agent_reaches_the_engine_immediately() ->
     ref, engine = await _live(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
-    assert engine._agents[ref].max_call_duration_s == CALL_CAP_DEFAULT_S
+    assert engine._agents[ref].max_call_duration_s == call_cap_default_s()
 
     result = await publishing.set_call_cap(
         tenant_id=tenant_id, agent_id=agent_id, max_call_duration_s=300
@@ -206,9 +206,9 @@ async def test_clearing_the_cap_returns_the_agent_to_the_platform_default() -> N
         tenant_id=tenant_id, agent_id=agent_id, max_call_duration_s=None
     )
 
-    assert result.effective_call_cap_s == CALL_CAP_DEFAULT_S
+    assert result.effective_call_cap_s == call_cap_default_s()
     assert result.is_platform_default is True
-    assert engine._agents[ref].max_call_duration_s == CALL_CAP_DEFAULT_S
+    assert engine._agents[ref].max_call_duration_s == call_cap_default_s()
 
 
 async def test_a_cap_change_does_not_drag_a_staged_script_onto_a_live_agent() -> None:

@@ -1035,7 +1035,7 @@ async def _billing_settings(
     from apps.api.billing.ai_quota import read_ai_quota
     from apps.api.billing.auto_recharge import read_auto_recharge
     from apps.api.billing.caps import read_caps, read_spend_counters
-    from apps.api.billing.service import LOW_BALANCE_INR, chosen_low_balance_line
+    from apps.api.billing.service import chosen_low_balance_line, platform_low_balance_line
 
     assert context.tenant_id is not None
     tenant_id = context.tenant_id
@@ -1065,7 +1065,7 @@ async def _billing_settings(
             )
         ),
         (
-            f"Low-credit warning below {inr(LOW_BALANCE_INR)} (Calevate's)."
+            f"Low-credit warning below {inr(platform_low_balance_line())} (Calevate's)."
             if line is None
             else "Low-credit warning off."
             if line == 0
