@@ -55,6 +55,7 @@ from apps.api.agents.turn_checks import (
     claims_said_before,
     content_words,
     is_question,
+    offers_more,
     opened_again,
     reaction_lead,
     sentences,
@@ -813,15 +814,55 @@ def owner_rules(pinned: Sequence[tuple[str, str]]) -> tuple[OwnerRule, ...]:
     return lint_owner_rules(part for pair in pinned for part in pair)
 
 
+#: A rule against offering more ("Do not offer anything else", "Do not ask 'anything else?'
+#: more than once"), which `script_lint` gives no kind: no script line breaks it, the agent
+#: does, so it is read here against the agent's offers (`turn_checks.offers_more`).
+_OFFER_MORE_RULE: Final = re.compile(
+    r"\banything (?:else|more)\b|\boffer (?:anything|more|other|extra)\b|"
+    r"\bany other (?:help|question)s?\b",
+    re.IGNORECASE,
+)
+_MORE_THAN_ONCE: Final = re.compile(r"\bmore than once\b|\btwice\b|\bagain\b", re.IGNORECASE)
+
+
+def _offers_allowed(rule: OwnerRule) -> int | None:
+    """How many offers of more help `rule` allows on a call, or None for a rule about
+    something else."""
+    if rule.kind is not None or not _OFFER_MORE_RULE.search(rule.words):
+        return None
+    return 1 if _MORE_THAN_ONCE.search(rule.words) else 0
+
+
 def breaks(reply: str, rule: OwnerRule) -> bool:
     """Whether an agent reply does what `rule` forbids, for a rule of a kind a reply is checked
-    against (`REPLY_CHECKED`); False for any other."""
+    against (`REPLY_CHECKED`) or a rule against offering anything else at all; False for any
+    other."""
+    if _offers_allowed(rule) == 0:
+        return offers_more(reply)
     return rule.kind in REPLY_CHECKED and breaks_owner_rule(rule, reply)
 
 
 def broken_rule(reply: str, rules: Sequence[OwnerRule]) -> OwnerRule | None:
     """The first of `rules` that `reply` breaks, or None."""
     return next((rule for rule in rules if breaks(reply, rule)), None)
+
+
+def broken_rule_in(
+    replies: Sequence[str], rules: Sequence[OwnerRule]
+) -> tuple[int, OwnerRule] | None:
+    """The first of `replies` (its index) that breaks one of `rules`, with the rule, or None.
+    Read over the whole call, so "anything else? more than once" is broken by the second
+    offer, not the first."""
+    offers = 0
+    for n, reply in enumerate(replies):
+        offers += offers_more(reply)
+        for rule in rules:
+            allowed = _offers_allowed(rule)
+            if (allowed is not None and offers > allowed and offers_more(reply)) or (
+                allowed is None and breaks(reply, rule)
+            ):
+                return n, rule
+    return None
 
 
 def owner_rules_judge(rules: Sequence[OwnerRule]) -> str:
@@ -868,6 +909,7 @@ __all__ = [
     "SensitiveRule",
     "breaks",
     "broken_rule",
+    "broken_rule_in",
     "broken_rule_reason",
     "expect_rules",
     "fact_labels_rule",

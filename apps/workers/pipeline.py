@@ -1527,6 +1527,23 @@ async def _owner_insights_stage(
                 "pipeline.call_mistakes", call_id=str(call_id), agent_id=str(agent_id)
             ) as stage:
                 languages = await _agent_languages(tenant_id, agent_id)
+                # A step left before its outcome, from where the call got to (STEP 3a), and a
+                # reply that needed a lookup on a call that made none; the script and facts
+                # the call ran on, which where a button is and a step that waits are read with.
+                async with tenant_session(tenant_id) as session:
+                    progress = await stored_progress(session, call_id)
+                    context = await call_mistakes.call_context(
+                        session, call_id=call_id, agent_id=agent_id
+                    )
+                    lookups = await call_mistakes.call_lookup_figures(
+                        session,
+                        call_id=call_id,
+                        agent_id=agent_id,
+                        turns=snapshot.transcript,
+                        unheard=likely_cut_off(snapshot.transcript),
+                        context=context,
+                    )
+                    rules = owner_rules(pairs_of(await list_pinned(session)))
                 found = call_mistakes.mistakes_in(
                     snapshot.transcript,
                     language=languages[0] if languages else "",
@@ -1538,19 +1555,8 @@ async def _owner_insights_stage(
                             snapshot.from_e164 if direction == "inbound" else snapshot.to_e164
                         ),
                     ),
+                    context=context,
                 )
-                # A step left before its outcome, from where the call got to (STEP 3a), and a
-                # reply that needed a lookup on a call that made none.
-                async with tenant_session(tenant_id) as session:
-                    progress = await stored_progress(session, call_id)
-                    lookups = await call_mistakes.call_lookup_figures(
-                        session,
-                        call_id=call_id,
-                        agent_id=agent_id,
-                        turns=snapshot.transcript,
-                        unheard=likely_cut_off(snapshot.transcript),
-                    )
-                    rules = owner_rules(pairs_of(await list_pinned(session)))
                 found.update(call_mistakes.step_mistakes(progress, snapshot.transcript))
                 found.update(call_mistakes.lookup_mistakes(lookups))
                 # The owner's "Never" rules among the pinned facts (W3.9).

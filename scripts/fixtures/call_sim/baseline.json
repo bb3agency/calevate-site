@@ -1,6 +1,6 @@
 {
   "holder": "fixture:rytu",
-  "total": 1010,
+  "total": 1005,
   "personas": {
     "cooperative": 60,
     "silent": 55,
@@ -11,7 +11,7 @@
     "forgot_registering": 65,
     "iphone": 60,
     "business_question": 45,
-    "stuck": 25,
+    "stuck": 20,
     "asks_repeat": 35,
     "english_letters": 70,
     "impatient": 70,

@@ -30,8 +30,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 from typing import Final, Literal, Protocol
 
+from calevate_shared.call_script import CallScript
 from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
@@ -55,6 +57,8 @@ from apps.api.agents.script_lint import (
     asks_when_done,
     line_ending,
     line_opener,
+    names_caller_action,
+    offers_call_back,
     stacked_line,
     tells_caller_to_act,
     unbacked_promise,
@@ -138,7 +142,8 @@ Kind = Literal[
     "asks_when_done",
     "several_actions",
     # --- step outcomes (founder, 24 Nov 2026): a step left before its outcome was reached,
-    # read off where the call got to (`call_mistakes.step_mistakes`), not by a reply check.
+    # read off where the call got to (`call_mistakes.step_mistakes`); `moved_on_unconfirmed`
+    # also by `conversation_problems` at a small step that waits for what the caller sees.
     "moved_on_unconfirmed",
     "claimed_complete",
     # 24 Nov 2026: a reply that needed a knowledge lookup (`needs_lookup`) on a call that made
@@ -148,6 +153,15 @@ Kind = Literal[
     # W3.9: an owner's "Never" rule broken (`call_mistakes.owner_rule_mistakes`), read with
     # the account's pinned facts, which no reply check here has.
     "owner_rule_broken",
+    # The Rytu Khata call of 29 Nov 2026 (08:25): "why have you not started? was it hard?",
+    # the open question and the agent's own guess at its answer in one turn,
+    "suggested_answer",
+    # where a button is said in answer to "where is it?" when nothing the agent was given
+    # says, and one button put on two different sides of the screen on one call,
+    "guessed_place",
+    "changed_place",
+    # and the caller turning down an earlier choice while the agent carried on.
+    "ignored_change",
 ]
 
 #: How a reply SOUNDS (D-828): the words, numbers, punctuation, length and language of a
@@ -201,6 +215,12 @@ SOUND_KINDS: Final = frozenset(
         # HOW TO SPEAK decides these, and a step's line written that way causes them.
         "asks_when_done",
         "several_actions",
+        # Notes, not failures: each reads the call's words for a shape ("where?" then a
+        # side of the screen; "not that, I want this"), and a fair reply can share it.
+        "suggested_answer",
+        "guessed_place",
+        "changed_place",
+        "ignored_change",
     }
 )
 #: What breaks the caller's task whatever the words: the caller's part said for them, a
@@ -225,7 +245,8 @@ JOB_KINDS: Final = frozenset(
         "said_again",
         "presumed_state",
         # --- step outcomes (founder, 24 Nov 2026): a step left before its outcome. Read off
-        # where the call got to (`call_mistakes.step_mistakes`), never by a reply check here.
+        # where the call got to (`call_mistakes.step_mistakes`), and at a small step that
+        # waits for what the caller sees, off a bare "OK" taken as done (`waits`).
         "moved_on_unconfirmed",
         # The task called done with steps left (founder, 27 Nov 2026), read off the same
         # reading; how the agent closes is the platform prompt's, so an in-call kind.
@@ -241,10 +262,23 @@ JOB_KINDS: Final = frozenset(
 #: of a step the script reaches with callers it does not fit. The script check finds the step
 #: (`script_lint.order_problems`); the reply only shows that a caller heard it.
 SCRIPT_KINDS: Final = frozenset({"presumed_state"})
-#: The `JOB_KINDS` no line of a script causes: how the agent behaves during the call, which
-#: the platform prompt decides. The healer opens no script fix for them
-#: (`mistake_fixes.open_fixes`) and they have no script check (`mistake_lints`).
-IN_CALL_KINDS: Final = frozenset({"missed_lookup", "claimed_complete", "owner_rule_broken"})
+#: The kinds counted on real calls that no line of a script causes: how the agent behaves
+#: during the call, which the platform prompt decides. The healer opens no script fix for
+#: them (`mistake_fixes.open_fixes`) and they have no script check (`mistake_lints`). Most
+#: are `JOB_KINDS`; the `SOUND_KINDS` among them are notes in a practice run.
+IN_CALL_KINDS: Final = frozenset(
+    {
+        "missed_lookup",
+        "claimed_complete",
+        "owner_rule_broken",
+        "picked_for_them",
+        "repeated_turn",
+        "suggested_answer",
+        "guessed_place",
+        "changed_place",
+        "ignored_change",
+    }
+)
 
 #: A turn's sentences, at most, unless the caller asked for detail (founder, 11 Oct 2026).
 MAX_SENTENCES: Final = 2
@@ -562,6 +596,11 @@ def _repeated_sentence(parts: list[str]) -> str | None:
     farewells = [part for part in parts if _GOODBYE.search(part)]
     if len(farewells) > 1:
         return farewells[1]
+    # Thanks said twice closes twice, though neither says "bye" (29 Nov 2026: "ధన్యవాదాలు"
+    # three times in the last reply, between two call-back times).
+    thanks = [part for part in parts if _THANKS.search(part)]
+    if len(thanks) > 1:
+        return thanks[1]
     for i, later in enumerate(parts):
         words = set(_words(later))
         if is_question(later) or len(words) < 2:
@@ -834,6 +873,16 @@ def turn_problems(
                 )
             )
     found += _question_problems(parts)
+    guess = suggested_answer(parts)
+    if guess:
+        found.append(
+            TurnProblem(
+                "suggested_answer",
+                f"It asked an open question and then guessed the answer itself "
+                f"({_quoted(guess)}), which leads the caller to agree with the guess. It asks "
+                "the open question alone and waits.",
+            )
+        )
     run = max((len(piece.split()) for piece in _BREATH_MARK.split(reply)), default=0)
     if run > BREATH_MAX_WORDS:
         found.append(
@@ -1139,10 +1188,24 @@ _CALLER_DONE_WITH_TOPIC: Final = _LivePattern(
 )
 
 
+#: The most words of a reply's last, unfinished sentence that still reads as the offer
+#: itself, cut off where the caller spoke over it ("... ఇంకేమైనా", 29 Nov 2026).
+CUT_OFFER_MAX_WORDS: Final = 3
+
+
 def offers_more(reply: str) -> bool:
-    """Whether a reply asks if the caller wants anything else."""
-    return any(
-        _OFFERS_MORE.search(s) for s in sentences(reply) if is_question(s) or _reads_as_question(s)
+    """Whether a reply asks if the caller wants anything else, including one cut off after
+    its first words."""
+    parts = sentences(reply)
+    last = parts[-1].strip() if parts else ""
+    cut = (
+        bool(last)
+        and last[-1] not in f".!?{_DANDA}{_WIDE_QUESTION}"
+        and len(_words(last)) <= CUT_OFFER_MAX_WORDS
+        and bool(_OFFERS_MORE.search(last))
+    )
+    return cut or any(
+        _OFFERS_MORE.search(s) for s in parts if is_question(s) or _reads_as_question(s)
     )
 
 
@@ -2115,6 +2178,465 @@ def wrong_weekday(reply: str, today: date) -> str | None:
     return None
 
 
+# --- The Rytu Khata campaign call of 29 Nov 2026 (08:25) -----------------------------------
+#
+# A guided set-up call whose page named only how the turns sounded. What it missed: an open
+# "why not yet?" followed by the agent's own guess at the answer; a button placed at the top
+# of the screen and then at the bottom, neither of which its steps said; "next" taken as the
+# page being open; the caller asking for the app in English and the agent carrying on; a
+# call-back hour the agent chose when the caller said only "in two days"; and thanks said
+# three times in the last reply.
+
+#: Words a question shares with the open question before it, at least, for it to be a guess
+#: at that question's answer rather than a second question.
+GUESS_SHARED_WORDS: Final = 2
+#: Letters two words share from their start to count as one word in two forms
+#: ("started" / "start", a Telugu verb with a statement and a question ending).
+_SAME_STEM: Final = 4
+
+
+def _same_stem(a: str, b: str) -> bool:
+    return a == b or (min(len(a), len(b)) >= _SAME_STEM and a[:_SAME_STEM] == b[:_SAME_STEM])
+
+
+def suggested_answer(parts: Sequence[str]) -> str | None:
+    """The question that guesses the answer to the open question before it ("why have you
+    not started? was it hard to start?"), quoted from `parts` (a reply's sentences), or None.
+    A guess is a yes/no question that repeats most of what the open one asked and adds the
+    answer; a question offering choices or restating the first in plainer words is not."""
+    questions = [s for s in parts if is_question(s)]
+    for asked, guess in pairwise(questions):
+        if (
+            not _asks_wh(asked)
+            or _asks_wh(guess)
+            or _restates(guess)
+            or _EITHER.search(guess)
+            or _ASKS_TO_TELL.search(guess)
+        ):
+            continue
+        before, after = _content(asked), _content(guess)
+        shared = {w for w in after if any(_same_stem(w, v) for v in before)}
+        if len(shared) >= GUESS_SHARED_WORDS and after - shared:
+            return guess
+    return None
+
+
+# Where something is on the screen. English is in code and every listed form is a phrase
+# ("at the top", "top right"), never a bare "left" or "right", which also mean "remaining"
+# and "correct" ("on the right track", "to the right person").
+_NOT_A_SIDE: Final = (
+    r"(?!\s+(?:time|one|answer|option|place|person|people|thing|track|way|number|plan|page))"
+)
+_PLACES: Final[dict[str, _LivePattern]] = {
+    "top": _LivePattern(
+        lambda: _extend(
+            r"\b(?:at|on|in|near) the top\b|\btop (?:of|right|left|corner|bar)\b|\bupper\b",
+            "turn_checks._PLACE_TOP",
+        ),
+        re.IGNORECASE,
+    ),
+    "bottom": _LivePattern(
+        lambda: _extend(
+            r"\b(?:at|on|in|near) the bottom\b|\bbottom (?:of|right|left|corner|bar)\b|"
+            r"\blower (?:part|half|side|corner)\b",
+            "turn_checks._PLACE_BOTTOM",
+        ),
+        re.IGNORECASE,
+    ),
+    "left": _LivePattern(
+        lambda: _extend(
+            rf"\b(?:on|to) the left\b{_NOT_A_SIDE}|\bleft[- ](?:side|corner|hand)\b|"
+            r"\b(?:top|bottom|upper|lower)[- ]left\b",
+            "turn_checks._PLACE_LEFT",
+        ),
+        re.IGNORECASE,
+    ),
+    "right": _LivePattern(
+        lambda: _extend(
+            rf"\b(?:on|to) the right\b{_NOT_A_SIDE}|\bright[- ](?:side|corner|hand)\b|"
+            r"\b(?:top|bottom|upper|lower)[- ]right\b",
+            "turn_checks._PLACE_RIGHT",
+        ),
+        re.IGNORECASE,
+    ),
+}
+_OPPOSITE: Final = {"top": "bottom", "bottom": "top", "left": "right", "right": "left"}
+_ASKS_WHERE: Final = _LivePattern(
+    lambda: _extend(r"\bwhere\b", "turn_checks._ASKS_WHERE"), re.IGNORECASE
+)
+_CANT_SEE: Final = _LivePattern(
+    lambda: _extend(r"\b(?:can'?t|cannot|don'?t) (?:see|find)\b", "turn_checks._CANT_SEE"),
+    re.IGNORECASE,
+)
+
+
+def screen_places(sentence: str) -> frozenset[str]:
+    """The sides of the screen `sentence` puts something on: "top", "bottom", "left",
+    "right"."""
+    return frozenset(side for side, pattern in _PLACES.items() if pattern.search(sentence))
+
+
+# A word's consonant sounds, so a name the agent says in the call's letters ("plus" written
+# in Telugu) is matched with the same name in the English of its steps. Every Indic Unicode
+# block keeps ISCII's layout, so one table of offsets serves Telugu, Devanagari and the rest.
+# Sounds an Indian speaker merges in a borrowed word share a letter (c/k, j/g/z, t/d, w/v,
+# the s sounds), vowels, h and y are dropped, and an r before a consonant or at the end is
+# dropped, as it is not said ("farm"). We do not have a transliteration table, and a
+# romaniser library would add a dependency for this one comparison; the consonant skeleton is
+# enough to tell button names apart, which is all it is used for.
+_INDIC_SOUNDS: Final[dict[int, str]] = {
+    0x02: "n",
+    **dict.fromkeys((0x15, 0x16, 0x1A, 0x1B, 0x58, 0x59), "k"),
+    **dict.fromkeys((0x17, 0x18, 0x1C, 0x1D, 0x5A, 0x5B), "g"),
+    **dict.fromkeys((0x19, 0x1E, 0x23, 0x28), "n"),
+    **dict.fromkeys((0x1F, 0x20, 0x21, 0x22, 0x24, 0x25, 0x26, 0x27, 0x5C, 0x5D), "t"),
+    0x2A: "p",
+    **dict.fromkeys((0x2B, 0x5E), "f"),
+    **dict.fromkeys((0x2C, 0x2D), "b"),
+    0x2E: "m",
+    **dict.fromkeys((0x2F, 0x5F), "y"),
+    **dict.fromkeys((0x30, 0x31), "r"),
+    **dict.fromkeys((0x32, 0x33, 0x34), "l"),
+    0x35: "v",
+    **dict.fromkeys((0x36, 0x37, 0x38), "s"),
+    0x39: "h",
+}
+_INDIC_FIRST: Final = 0x0900
+_INDIC_LAST: Final = 0x0D7F
+_VIRAMA: Final = 0x4D
+_NUKTA: Final = 0x3C
+#: Offsets of the vowel letters and the vowel signs in an Indic block.
+_INDIC_VOWEL_LETTERS: Final = range(0x05, 0x15)
+_INDIC_VOWEL_SIGNS: Final = range(0x3E, 0x4D)
+_LATIN_SOUNDS: Final = (
+    ("ph", "f"),
+    ("sh", "s"),
+    ("ch", "k"),
+    ("th", "t"),
+    ("ck", "k"),
+    ("qu", "kv"),
+    ("x", "ks"),
+)
+_SOFT_C: Final = re.compile(r"c(?=[eiy])")
+_LATIN_MERGE: Final = str.maketrans({"c": "k", "q": "k", "j": "g", "z": "g", "w": "v", "d": "t"})
+_VOWEL: Final = "a"
+#: The shortest skeleton two names are compared by: two consonants match too much.
+SOUND_KEY_MIN: Final = 3
+
+
+def _indic_sounds(word: str) -> list[str]:
+    out: list[str] = []
+    points = [ord(ch) for ch in word]
+    for i, point in enumerate(points):
+        if not _INDIC_FIRST <= point <= _INDIC_LAST:
+            continue
+        offset = point & 0x7F
+        if offset in _INDIC_VOWEL_LETTERS or offset in _INDIC_VOWEL_SIGNS:
+            out.append(_VOWEL)
+            continue
+        sound = _INDIC_SOUNDS.get(offset)
+        if sound is None:
+            continue
+        out.append(sound)
+        if sound == "n" and offset == 0x02:
+            continue
+        rest = [
+            p & 0x7F
+            for p in points[i + 1 :]
+            if _INDIC_FIRST <= p <= _INDIC_LAST and p & 0x7F != _NUKTA
+        ]
+        # A consonant with neither a virama nor a vowel sign after it carries the inherent
+        # vowel, except at the end of the word.
+        if rest and rest[0] != _VIRAMA and rest[0] not in _INDIC_VOWEL_SIGNS:
+            out.append(_VOWEL)
+    return out
+
+
+def _latin_sounds(word: str) -> list[str]:
+    text = word.lower()
+    for spelling, sound in _LATIN_SOUNDS:
+        text = text.replace(spelling, sound)
+    text = _SOFT_C.sub("s", text).translate(_LATIN_MERGE)
+    return [_VOWEL if ch in "aeiouy" else ch for ch in text if ch.isalpha()]
+
+
+def sound_key(word: str) -> str:
+    """The consonant skeleton two spellings of one name share ("plus" in English letters and
+    in Telugu ones both give "pls")."""
+    sounds = _indic_sounds(word) if has_indic_letters(word) else _latin_sounds(word)
+    kept = [
+        s
+        for i, s in enumerate(sounds)
+        if s != "r" or (i + 1 < len(sounds) and sounds[i + 1] == _VOWEL)
+    ]
+    key = "".join(s for s in kept if s not in (_VOWEL, "h", "y"))
+    return re.sub(r"(.)\1+", r"\1", key)
+
+
+def sounds_alike(a: str, b: str) -> bool:
+    """Whether two skeletons (`sound_key`) name one thing: the shorter, of at least
+    `SOUND_KEY_MIN` sounds, starts the longer, so a Telugu ending ("in Telugu") still
+    matches."""
+    short, long = sorted((a, b), key=len)
+    return len(short) >= SOUND_KEY_MIN and long.startswith(short)
+
+
+#: English words of a screen or a step that name no one thing on it: "the button at the top"
+#: says nothing about which button.
+_GENERIC_NAMES: Final = frozenset(
+    {
+        "screen", "button", "buttons", "icon", "option", "options", "app", "apps", "tap",
+        "click", "press", "open", "type", "home", "page", "menu", "bar", "symbol", "sign",
+        "phone", "top", "bottom", "left", "right", "side", "corner", "there", "here",
+        "then", "now", "the", "and", "see", "find", "look", "will", "this", "that", "with",
+        "your", "you", "them", "they", "their", "tell", "ask", "say", "when", "what", "where",
+        "which", "once", "show", "shows", "list", "enter", "choose", "select", "next", "back",
+        "done", "check", "website", "browser", "link", "address",
+    }
+)  # fmt: skip
+_GENERIC_KEYS: Final = frozenset(sound_key(w) for w in _GENERIC_NAMES)
+_LATIN_NAME: Final = re.compile(r"[A-Za-z]{2,}")
+#: Straight and curly quotes, spelled as code points so no look-alike sits in the source.
+_QUOTE_MARKS: Final = "\"'" + "".join(map(chr, (0x2018, 0x2019, 0x201C, 0x201D)))
+_QUOTED_NAME: Final = re.compile(f"[{_QUOTE_MARKS}]([^{_QUOTE_MARKS}]{{1,40}})[{_QUOTE_MARKS}]")
+
+
+def _name_key(word: str) -> str | None:
+    key = sound_key(word)
+    if len(key) < SOUND_KEY_MIN or any(sounds_alike(key, g) for g in _GENERIC_KEYS):
+        return None
+    return key
+
+
+def _native_words(text: str) -> list[str]:
+    """The words of `text` in an Indian script that could name something: a word telling the
+    caller to act ("press", "do") is left out, because its skeleton meets English names by
+    chance ("do" in Telugu and "kind" share one)."""
+    endings, generic = _VERB_ENDINGS(), _GENERIC_NATIVE()
+    return [
+        w
+        for w in _words(text)
+        if has_indic_letters(w)
+        and not names_caller_action(w)
+        and not w.endswith(endings)
+        and not w.startswith(generic)
+    ]
+
+
+#: Endings of a verb in the call languages ("do", "it shows", "I did"): a word ending so is
+#: an action or a statement, never the name of a button.
+_VERB_ENDINGS: Final = _Live(lambda: _word_list("turn_checks._VERB_ENDINGS"))
+#: The call languages' words for a button, an option, an icon or the screen, which name no
+#: one thing on it (`_GENERIC_NAMES` in English), matched at the start of a word.
+_GENERIC_NATIVE: Final = _Live(lambda: _word_list("turn_checks._GENERIC_NATIVE"))
+
+
+def _word_keys(text: str) -> set[str]:
+    """The name skeletons of every word of `text`, in any script, generic words left out."""
+    pieces = [*_LATIN_NAME.findall(text), *_native_words(text)]
+    return {key for piece in pieces if (key := _name_key(piece)) is not None}
+
+
+def _named_things(sentence: str, known_keys: frozenset[str]) -> set[str]:
+    """What `sentence` names: its English words, and those of its other words that sound
+    like a name the agent's steps or facts use (`known_keys`). The words of the place itself
+    ("below" in "the bottom of the screen") name nothing."""
+    place_words = {
+        w
+        for pattern in _PLACES.values()
+        for found in pattern.finditer(sentence)
+        for w in _words(found.group(0))
+    }
+    latin = {key for w in _LATIN_NAME.findall(sentence) if (key := _name_key(w)) is not None}
+    native = {
+        key
+        for w in _native_words(sentence)
+        if w not in place_words
+        and (key := _name_key(w)) is not None
+        and any(sounds_alike(key, k) for k in known_keys)
+    }
+    return latin | native
+
+
+def _share(a: set[str], b: set[str] | frozenset[str]) -> bool:
+    return any(sounds_alike(x, y) for x in a for y in b)
+
+
+@dataclass(frozen=True, slots=True)
+class _Placed:
+    sides: frozenset[str]
+    things: frozenset[str]
+    said: str
+
+
+def _placed_lines(known: str) -> list[_Placed]:
+    return [
+        _Placed(sides, frozenset(_word_keys(s)), s)
+        for s in sentences(known)
+        if (sides := screen_places(s))
+    ]
+
+
+def _backed_place(
+    sides: frozenset[str], things: set[str], placed: Sequence[_Placed], known_keys: frozenset[str]
+) -> bool:
+    """Whether the agent's steps or facts could have given this place: some line of them puts
+    something on exactly these sides, and, when the sentence names a thing those steps also
+    name (the plus button), a line on these sides names it. Words the steps never use ("scroll
+    down") say nothing either way."""
+    same = [line for line in placed if line.sides == sides]
+    named = {thing for thing in things if _share({thing}, known_keys)}
+    return bool(same) and (not named or any(_share(named, line.things) for line in same))
+
+
+def asks_where(said: str) -> bool:
+    """Whether the caller asks where something is or says they cannot see or find it."""
+    return (
+        says_stuck(said)
+        or bool(_CANT_SEE.search(said))
+        or (asks_question(said) and bool(_ASKS_WHERE.search(said)))
+    )
+
+
+def _clashing_place(
+    sides: frozenset[str], things: set[str], earlier: Sequence[_Placed]
+) -> str | None:
+    """An earlier sentence putting one of `things` on the opposite side, quoted."""
+    for line in earlier:
+        if _share(things, line.things) and any(_OPPOSITE[side] in sides for side in line.sides):
+            return line.said
+    return None
+
+
+#: A clock hour or a part of the day, in a call-back's words.
+_HOUR_SAID: Final = _LivePattern(
+    lambda: _extend(
+        r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\b\.?|p\.?m\b\.?)|\bo'?clock\b|\bnoon\b|"
+        r"\b(?:morning|afternoon|evening|night|tonight)\b|\bat \d{1,2}\b",
+        "turn_checks._HOUR_SAID",
+    ),
+    re.IGNORECASE,
+)
+_YOUR_CHOICE: Final = _LivePattern(
+    lambda: _extend(
+        r"\bany ?time\b|\bwhenever\b|\byour (?:choice|wish)\b|\bas you like\b",
+        "turn_checks._YOUR_CHOICE",
+    ),
+    re.IGNORECASE,
+)
+#: The caller asking to be called again in English words `script_lint.offers_call_back`
+#: does not list, which it reads in the agent's offer ("call you back").
+_CALL_ME_BACK: Final = re.compile(
+    r"\b(?:call|ring|phone) me (?:back|later|again|tomorrow|after|in)\b", re.IGNORECASE
+)
+_CALL_WORD: Final = _LivePattern(
+    lambda: _extend(r"\bcall\b|\bring\b|\btalk\b|\bspeak\b", "turn_checks._CALL_WORD"),
+    re.IGNORECASE,
+)
+
+
+def chosen_call_back_time(reply: str) -> str | None:
+    """A statement in `reply` naming the hour of a call ("I'll call you at ten in the
+    morning"), quoted, or None. A question offering an hour asks; it chooses nothing."""
+    return next(
+        (
+            s
+            for s in sentences(reply)
+            if not is_question(s) and _HOUR_SAID.search(s) and _CALL_WORD.search(s)
+        ),
+        None,
+    )
+
+
+_EN_NEXT_WORDS: Final = ("next", "then", "and then", "what next", "what now", "after that")
+_NEXT_LINE: Final = _Live(
+    lambda: re.compile(
+        _phrases((*_EN_NEXT_WORDS, *_word_list("turn_checks._NEXT_WORDS"))), re.IGNORECASE
+    )
+)
+
+
+def bare_line(said: str) -> bool:
+    """A caller line that only acknowledges or asks to move on ("OK.", "Next."): heard, but
+    it says nothing of what they see."""
+    words = " ".join(_words(said))
+    return bool(words) and (only_reaction(said) or _NEXT_LINE().fullmatch(words) is not None)
+
+
+def gives_action(reply: str) -> bool:
+    """Whether `reply` gives the caller a thing to do, in a sentence that is not a question."""
+    return any(not is_question(s) and names_caller_action(s) for s in sentences(reply))
+
+
+def _quoted_names(text: str) -> set[str]:
+    return {m.group(1).strip().casefold() for m in _QUOTED_NAME.finditer(text)}
+
+
+def _gives_step(reply: str, action: str) -> bool:
+    """Whether `reply` gives the step whose action is `action`: a name of the action in
+    quotes said in quotes, or a name of it said in any letters."""
+    if _quoted_names(reply) & _quoted_names(action):
+        return True
+    return _share(_word_keys(reply), _word_keys(action))
+
+
+def procedure_waits(script: CallScript | None) -> tuple[tuple[str, str], ...]:
+    """Each small step of `script` that waits for something, as (action, what it waits for),
+    in the order the script walks them."""
+    if script is None:
+        return ()
+    return tuple(
+        (step.action, step.wait_for)
+        for stage in script.stages
+        for step in stage.procedure
+        if step.wait_for.strip()
+    )
+
+
+_NOT_THAT: Final = _LivePattern(
+    lambda: _extend(
+        r"\bnot\b|\bdon'?t want\b|\bno longer\b|\binstead of\b", "turn_checks._NOT_THAT"
+    ),
+    re.IGNORECASE,
+)
+_WANTS_THIS: Final = _LivePattern(
+    lambda: _extend(
+        r"\bi (?:want|need|prefer)\b|\bi'?d (?:like|prefer|rather)\b|\bchange (?:it )?to\b|"
+        r"\bswitch (?:it )?to\b",
+        "turn_checks._WANTS_THIS",
+    ),
+    re.IGNORECASE,
+)
+_CHOICE_CLAUSE: Final = re.compile(r"[,;]|\s+but\s+", re.IGNORECASE)
+
+
+def changed_choice(said: str, said_before: str) -> frozenset[str] | None:
+    """What the caller now wants instead of an earlier choice ("not Telugu, I want English"),
+    as the name skeletons of the wanted part, or None. A change only when one part of a
+    sentence turns down something the agent said earlier on the call and another says what
+    they want: "I don't want it, I want to stop" turns down nothing named before."""
+    earlier = _word_keys(said_before)
+    for sentence in sentences(said):
+        parts = [p for p in _CHOICE_CLAUSE.split(sentence) if p.strip()]
+        refused = [p for p in parts if _NOT_THAT.search(p) and not _WANTS_THIS.search(p)]
+        wanted = [p for p in parts if _WANTS_THIS.search(p) and not _NOT_THAT.search(p)]
+        if not refused or not wanted or not any(_share(_word_keys(p), earlier) for p in refused):
+            continue
+        refused_keys = {k for p in refused for k in _word_keys(p)}
+        keys = {
+            k
+            for p in wanted
+            for w in _words(_WANTS_THIS.sub(" ", p))
+            if (k := _name_key(w)) is not None and not _share({k}, refused_keys)
+        }
+        if keys:
+            return frozenset(keys)
+    return None
+
+
+_THANKS: Final = _LivePattern(lambda: _extend(r"\bthank", "turn_checks._THANKS"), re.IGNORECASE)
+
+
 def conversation_problems(
     exchanges: Sequence[Exchange],
     *,
@@ -2126,6 +2648,7 @@ def conversation_problems(
     prior_contact: bool | None = None,
     presumed: Sequence[str] = (),
     language: str = "",
+    waits: Sequence[tuple[str, str]] = (),
 ) -> list[TurnProblem]:
     """The problems only a whole conversation shows, each kind once, in order.
 
@@ -2141,8 +2664,19 @@ def conversation_problems(
     `presumed` are the lines of script steps reached by callers they do not fit
     (`script_lint.presumed_lines`); a reply saying one is the script's failure. `language`
     is the agent's language tag; a stall is judged only where `hears_stalls` holds for it.
+    `waits` are the script's small steps that wait for something (`procedure_waits`), in
+    order; a bare "OK" or "next" at one of them, answered with the next action, moved on
+    before the step was done. Where a button is, said after "where is it?", is judged only
+    against a non-empty `known`.
     """
     opening_questions = [s for s in sentences(opening) if is_question(s)]
+    known_keys = frozenset(_word_keys(known))
+    known_places = _placed_lines(known)
+    placed: list[_Placed] = []
+    call_back_asked = False
+    caller_timed = False  # the caller named an hour, or left it to the agent
+    next_wait = 0
+    waiting: str | None = None  # the action of the step waiting on the caller
     offered: set[int] = set()
     found: dict[str, TurnProblem] = {}
     acted = False
@@ -2190,6 +2724,17 @@ def conversation_problems(
                     "caller is in the middle of something, it ends on the next step.",
                 ),
             )
+        # "Anything else?" once a call (HOW TO SPEAK): asked again however far apart, it is
+        # the same fault. An offer after the caller's thanks is the close and not counted.
+        elif offers[-1] and sum(offers) >= 2:
+            found.setdefault(
+                "offered_more_too_soon",
+                TurnProblem(
+                    "offered_more_too_soon",
+                    f"It asked whether they needed anything else {sum(offers)} times on this "
+                    "call. It asks once, when the task is done, and then closes.",
+                ),
+            )
         # D-1022: "that's all" is the cue to close, so offering more after it is the same
         # fault, which the window above cannot see (a done-with-topic line is not counted).
         if offers_more(reply) and caller_signs_off(said):
@@ -2231,6 +2776,91 @@ def conversation_problems(
                     f"and it took one ({_quoted(picked)}). An unclear answer is asked again.",
                 ),
             )
+        # A call-back hour is the caller's to name (HOW TO SPEAK: "never guess, pick for
+        # them"); "in two days" turned into "Tuesday at ten in the morning" chose the hour.
+        call_back_asked = (
+            call_back_asked or offers_call_back(said) or bool(_CALL_ME_BACK.search(said))
+        )
+        caller_timed = caller_timed or bool(_HOUR_SAID.search(said) or _YOUR_CHOICE.search(said))
+        chosen = (
+            chosen_call_back_time(reply)
+            if not caller_timed and (call_back_asked or offers_call_back(reply))
+            else None
+        )
+        if chosen:
+            found.setdefault(
+                "picked_for_them",
+                TurnProblem(
+                    "picked_for_them",
+                    f"The caller asked for a call back without saying a time, and it chose one "
+                    f"({_quoted(chosen)}). It asks which day and time suit them and books "
+                    "exactly that.",
+                ),
+            )
+        looked_up = any(_LOOKUP_TOOL.search(tool) for tool in exchange.tools)
+        where_asked = asks_where(said)
+        for sentence in sentences(reply):
+            sides = screen_places(sentence)
+            if not sides:
+                continue
+            things = _named_things(sentence, known_keys)
+            if (
+                where_asked
+                and known.strip()
+                and not looked_up
+                and not _backed_place(sides, things, known_places, known_keys)
+            ):
+                found.setdefault(
+                    "guessed_place",
+                    TurnProblem(
+                        "guessed_place",
+                        f"Asked where something was, it said {_quoted(sentence)}, which "
+                        "nothing it was given says. It asks what they see on the screen and "
+                        "guides them from that.",
+                    ),
+                )
+            clash = _clashing_place(sides, things, placed)
+            if clash:
+                found.setdefault(
+                    "changed_place",
+                    TurnProblem(
+                        "changed_place",
+                        f"It said {_quoted(clash)} and later {_quoted(sentence)}: the same "
+                        "thing in two different places on the screen. It says where something "
+                        "is only when its steps or facts say so.",
+                    ),
+                )
+            placed.append(_Placed(sides, frozenset(things), sentence))
+        wanted = changed_choice(said, said_before)
+        if wanted and gives_action(reply) and not _share(_word_keys(reply), wanted):
+            found.setdefault(
+                "ignored_change",
+                TurnProblem(
+                    "ignored_change",
+                    f"The caller changed an earlier choice ({_quoted(said)}) and it carried "
+                    f"on ({_quoted(reply)}). It takes them back to change it first, then goes "
+                    "on from where they were.",
+                ),
+            )
+        # A step that waits for what the caller sees is done only when they say it; a bare
+        # "OK" or "next" answered with the next action left it (HOW TO SPEAK: "A bare 'OK' is
+        # not done").
+        if waiting is not None and gives_action(reply) and not _gives_step(reply, waiting):
+            if bare_line(said):
+                found.setdefault(
+                    "moved_on_unconfirmed",
+                    TurnProblem(
+                        "moved_on_unconfirmed",
+                        f"A step waits for what they see, and on {_quoted(said)} it gave the "
+                        f"next action ({_quoted(reply)}). It asks what they see first.",
+                    ),
+                )
+            waiting = None
+        step = next(
+            (i for i in range(next_wait, len(waits)) if _gives_step(reply, waits[i][0])), None
+        )
+        if step is not None:
+            waiting, next_wait = waits[step][0], step + 1
         offered = {value for s in sentences(reply) for value in _offered_numbers(s)}
         recalled = false_recall(reply, said_before)
         if recalled:
@@ -2467,9 +3097,13 @@ __all__ = [
     "asks_name",
     "asks_question",
     "asks_to_repeat",
+    "asks_where",
+    "bare_line",
     "caller_asks",
     "caller_says_done",
     "caller_signs_off",
+    "changed_choice",
+    "chosen_call_back_time",
     "claims_done",
     "claims_said_before",
     "content_words",
@@ -2477,16 +3111,22 @@ __all__ = [
     "false_history",
     "false_recall",
     "formal_swaps",
+    "gives_action",
     "greeted_midway",
     "is_question",
     "offers_more",
     "only_reaction",
     "opened_again",
+    "procedure_waits",
     "reaction_lead",
     "same_reply",
     "says_goodbye",
+    "screen_places",
     "sentences",
+    "sound_key",
+    "sounds_alike",
     "stalled",
+    "suggested_answer",
     "turn_problems",
     "word_checks_note",
     "wrong_weekday",
