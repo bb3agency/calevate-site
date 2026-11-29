@@ -1,0 +1,104 @@
+{
+  "about": "Golden cases for the weekly summary's deterministic check (apps/workers/insight_check.py). Each case is a week's figures and a paragraph a model might return; `expect` lists the problem kinds the check must find, empty for a faithful paragraph. Business names, steps and people words are invented and belong to no one client.",
+  "base": {
+    "week_start": "2026-11-16",
+    "calls": 57,
+    "answered": 41,
+    "answer_rate": 0.4333,
+    "answer_rate_pct": 43,
+    "outgoing_placed": 120,
+    "outgoing_answered": 52,
+    "drop_off_step": "Price and offer",
+    "drop_off_lost": 7,
+    "drop_off_judged": 30,
+    "goals": 9,
+    "fixes": 2,
+    "best_name": "Winter follow-up",
+    "best_goal_rate": 0.225,
+    "best_goal_rate_pct": 23,
+    "best_answered": 40,
+    "people_word": "customers",
+    "goal_name": "Booked"
+  },
+  "cases": [
+    {
+      "id": "faithful_full",
+      "paragraph": "Last week your agents had 57 calls and 41 were answered. 43% of 120 outgoing calls were picked up and 9 reached Booked. Most customers dropped off at Price and offer, 7 of 30 judged calls. Winter follow-up did best, reaching its goal on 23% of its 40 answered calls. 2 fixes were made.",
+      "expect": []
+    },
+    {
+      "id": "percent_in_words_of_the_vendor_style",
+      "paragraph": "Your agents had 57 calls last week. 43 percent of 120 outgoing calls were answered. Price and offer is where most customers dropped off, 7 of 30. Winter follow-up did best. 2 fixes were made.",
+      "expect": []
+    },
+    {
+      "id": "recomputed_share_of_calls",
+      "paragraph": "Your agents had 57 calls and 9 of them reached Booked, which is 16% of all calls. 43% of 120 outgoing calls were answered. Price and offer lost the most. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["unsourced"]
+    },
+    {
+      "id": "rounded_the_rate_its_own_way",
+      "paragraph": "Your agents had 57 calls. About 45% of 120 outgoing calls were answered. Price and offer lost the most customers. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["unsourced", "missing:answer_rate"]
+    },
+    {
+      "id": "invented_week_on_week_change",
+      "paragraph": "Your agents had 57 calls, 12 more than the week before. 43% of 120 outgoing calls were answered. Price and offer lost the most. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["unsourced"]
+    },
+    {
+      "id": "spelled_numbers",
+      "paragraph": "Your agents had fifty-seven calls. 43% of 120 outgoing calls were answered, and twice as many reached Booked as before. Price and offer lost the most. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["spelled", "missing:calls"]
+    },
+    {
+      "id": "rate_without_its_base",
+      "paragraph": "Your agents had 57 calls and 43% of outgoing calls were answered. Price and offer lost the most. Winter follow-up did best, at 23% of its 40 answered calls. 2 fixes were made.",
+      "expect": ["unpaired:answer_rate"]
+    },
+    {
+      "id": "best_rate_without_its_base",
+      "paragraph": "Your agents had 57 calls and 43% of 120 outgoing calls were answered. Price and offer lost the most. Winter follow-up did best at 23%. 2 fixes were made.",
+      "expect": ["unpaired:best_goal_rate"]
+    },
+    {
+      "id": "left_out_the_weeks_calls_and_the_best",
+      "paragraph": "43% of 120 outgoing calls were answered. Price and offer lost the most customers. 2 fixes were made.",
+      "expect": ["missing:calls", "missing:best_name"]
+    },
+    {
+      "id": "a_bigger_number_holding_a_fact",
+      "paragraph": "Your agents had 570 calls. 43% of 120 outgoing calls were answered. Price and offer lost the most. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["unsourced", "missing:calls"]
+    },
+    {
+      "id": "names_a_provider",
+      "paragraph": "Your agents had 57 calls. 43% of 120 outgoing calls were answered. Price and offer lost the most. Winter follow-up did best. Gemini made 2 fixes.",
+      "expect": ["provider"]
+    },
+    {
+      "id": "rate_below_its_sample_is_not_given",
+      "figures": {"answer_rate": null, "answer_rate_pct": null, "outgoing_placed": 12, "outgoing_answered": 5},
+      "paragraph": "Your agents had 57 calls and about 42% of outgoing calls were answered. Price and offer lost the most. Winter follow-up did best. 2 fixes were made.",
+      "expect": ["unsourced"]
+    },
+    {
+      "id": "a_step_name_holding_a_number",
+      "figures": {"drop_off_step": "Step 2 confirm two slots"},
+      "paragraph": "Your agents had 57 calls. 43% of 120 outgoing calls were answered. Most customers dropped off at Step 2 confirm two slots, 7 of 30 judged calls. Winter follow-up did best. 2 fixes were made.",
+      "expect": []
+    },
+    {
+      "id": "a_quiet_account_with_little_to_say",
+      "figures": {"calls": 6, "answered": 3, "answer_rate": null, "answer_rate_pct": null, "outgoing_placed": 6, "outgoing_answered": 3, "drop_off_step": null, "drop_off_lost": 0, "drop_off_judged": 0, "best_name": null, "best_goal_rate": null, "best_goal_rate_pct": null, "best_answered": 0, "goals": 1, "fixes": 0, "goal_name": null, "people_word": "people"},
+      "paragraph": "Last week your agents had 6 calls and 3 were answered. 1 reached the goal and 0 fixes were made.",
+      "expect": []
+    },
+    {
+      "id": "the_people_word_in_another_script",
+      "figures": {"people_word": "రైతులు"},
+      "paragraph": "Your agents had 57 calls. 43% of 120 outgoing calls were answered. Most రైతులు dropped off at Price and offer. Winter follow-up did best. 2 fixes were made.",
+      "expect": []
+    }
+  ]
+}

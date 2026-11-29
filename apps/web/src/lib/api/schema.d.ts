@@ -23755,8 +23755,17 @@ export interface components {
         };
         /** CompareOut */
         CompareOut: {
+            /** Best Chance */
+            best_chance: number | null;
+            /** Best Chance Needed */
+            best_chance_needed: number | null;
             /** Best Id */
             best_id: string | null;
+            /**
+             * Best State
+             * @enum {string}
+             */
+            best_state: "too_few" | "too_close" | "named";
             /** Differences */
             differences: components["schemas"]["DifferenceOut"][];
             /** Early Seconds */
@@ -45006,6 +45015,8 @@ export interface components {
         WeekFiguresOut: {
             /** Answer Rate */
             answer_rate?: number | null;
+            /** Answer Rate Pct */
+            answer_rate_pct?: number | null;
             /** Answered */
             answered?: number | null;
             /** Best Goal Rate */
@@ -45020,6 +45031,8 @@ export interface components {
             fixes?: number | null;
             /** Goals */
             goals?: number | null;
+            /** Outgoing Placed */
+            outgoing_placed?: number | null;
         };
         /** WeekSpeed */
         WeekSpeed: {

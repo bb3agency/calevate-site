@@ -19454,6 +19454,28 @@
       "CompareOut": {
         "additionalProperties": false,
         "properties": {
+          "best_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Chance"
+          },
+          "best_chance_needed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Chance Needed"
+          },
           "best_id": {
             "anyOf": [
               {
@@ -19465,6 +19487,15 @@
               }
             ],
             "title": "Best Id"
+          },
+          "best_state": {
+            "enum": [
+              "too_few",
+              "too_close",
+              "named"
+            ],
+            "title": "Best State",
+            "type": "string"
           },
           "differences": {
             "items": {
@@ -19524,6 +19555,9 @@
         "required": [
           "holders",
           "best_id",
+          "best_state",
+          "best_chance",
+          "best_chance_needed",
           "differences",
           "min_answered",
           "min_judged",
@@ -77080,6 +77114,17 @@
             ],
             "title": "Answer Rate"
           },
+          "answer_rate_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Rate Pct"
+          },
           "answered": {
             "anyOf": [
               {
@@ -77156,6 +77201,17 @@
               }
             ],
             "title": "Goals"
+          },
+          "outgoing_placed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outgoing Placed"
           }
         },
         "title": "WeekFiguresOut",

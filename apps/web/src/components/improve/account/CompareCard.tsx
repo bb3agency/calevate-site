@@ -3,7 +3,8 @@
 /**
  * COMPARE YOUR CAMPAIGNS: every campaign and line with calls in the window, side by side on
  * the figures their own Improve tabs use, the best one named once two or more have enough
- * answered calls, and what is measurably different about it (its opening's length, its step
+ * answered calls and its goal rate clearly beats the rest (`account_improve.best_verdict`),
+ * and what is measurably different about it (its opening's length, its step
  * count, its calling hours), each computed from the scripts and settings, never guessed.
  * "Use what works" asks Pip for a draft of another campaign's or line's script with that
  * difference named; the draft waits there for the owner to keep or discard.
@@ -68,8 +69,12 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
     <>
       {best ? (
         <p className="mb-3 text-body text-ink">
-          Best: <span className="font-medium">{best.name}</span>, reaching its goal on {rate(best.goal_rate)} of
-          answered calls.
+          Best: <span className="font-medium">{best.name}</span>, reaching its goal on {rate(best.goal_rate)} of{" "}
+          {formatCount(best.answered)} answered calls.
+        </p>
+      ) : compare.best_state === "too_close" ? (
+        <p className="mb-3 text-meta text-ink-muted">
+          None stands out yet. Their goal rates are too close to call on these calls.
         </p>
       ) : (
         <p className="mb-3 text-meta text-ink-muted">

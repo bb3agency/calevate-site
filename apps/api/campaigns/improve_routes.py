@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import improve, learning, notes_live, workspace
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.engine_agent import put_campaign_live
 from apps.api.campaigns.service import retry_policy_view
 from apps.api.compliance.audit import write_audit
@@ -78,7 +79,8 @@ class BestHoursOut(_Out):
     min_people_per_block: int
     #: The chance a block needs before it is recommended.
     chance_needed: float
-    #: The campaign's own hours, None for the whole platform window.
+    #: The hours it calls in: its own, else its business's (D-1066); None for the whole
+    #: platform window.
     calling_hours: WindowOut | None
     applied: AppliedHoursOut | None
     #: Pip narrows the hours on its own once it is measured.
@@ -197,9 +199,10 @@ async def _insights(session: AsyncSession, campaign_id: UUID) -> CampaignInsight
     row = (
         await session.execute(
             text(
-                "SELECT calling_hours, retry_policy, best_hours_auto, best_hours_applied, "
-                "opening_b, opening_test_result, script FROM campaigns "
-                "WHERE id = :cid AND archived_at IS NULL"
+                "SELECT c.calling_hours, c.retry_policy, c.best_hours_auto, "
+                "c.best_hours_applied, c.opening_b, c.opening_test_result, c.script, "
+                f"{effective_hours_sql('c')} AS hours_now FROM campaigns c "
+                "WHERE c.id = :cid AND c.archived_at IS NULL"
             ),
             {"cid": campaign_id},
         )
@@ -207,7 +210,8 @@ async def _insights(session: AsyncSession, campaign_id: UUID) -> CampaignInsight
     if row is None:
         raise ProblemError.not_found("Campaign")
     rates = await learning.answer_rate_by_hour(session, campaign_id)
-    hours = row.calling_hours if isinstance(row.calling_hours, dict) else None
+    # The hours it really calls in, its business's when it set none (D-1066).
+    hours = improve.calling_hours_now(row.hours_now)
     verdict = learning.best_block(rates, hours)
     applied = improve.applied_now(row)
     retry = retry_policy_view(row.retry_policy)

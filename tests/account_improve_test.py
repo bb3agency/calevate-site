@@ -163,7 +163,8 @@ async def test_the_best_campaign_is_named_with_what_is_measurably_different() ->
     await _calls(tenant_id, agent_id, 20, campaign_id=other, goal="no", charge=Decimal("2.25"))
 
     compare = (await _read(tenant_id)).compare
-    assert compare.best_id == best
+    assert compare.best_id == best and compare.best_state == "named"
+    assert (compare.best_chance or 0) >= (compare.best_chance_needed or 1)
     rows = {h.id: h for h in compare.holders}
     assert rows[best].goal_rate == 0.5 and rows[other].goal_rate == round(4 / 24, 4)
     kinds = {d.kind: d for d in compare.differences}
@@ -201,7 +202,28 @@ async def test_one_measured_holder_has_no_best() -> None:
     tenant_id, agent_id = await _tenant()
     campaign_id = await _campaign(tenant_id, agent_id)
     await _calls(tenant_id, agent_id, 25, campaign_id=campaign_id, goal="yes")
-    assert (await _read(tenant_id)).compare.best_id is None
+    compare = (await _read(tenant_id)).compare
+    assert compare.best_id is None and compare.best_state == "too_few"
+
+
+async def test_a_lead_too_small_to_trust_names_no_best() -> None:
+    """FAILS IF: one goal more on twenty-odd calls names a "best" campaign, whose opening and
+    steps "Use what works" would then copy into the others."""
+    tenant_id, agent_id = await _tenant()
+    ahead = await _campaign(tenant_id, agent_id)
+    behind = await _campaign(tenant_id, agent_id)
+    await _script(tenant_id, ahead, words=8, steps=3)
+    await _script(tenant_id, behind, words=30, steps=5)
+    await _calls(tenant_id, agent_id, 6, campaign_id=ahead, goal="yes")
+    await _calls(tenant_id, agent_id, 18, campaign_id=ahead, goal="no")
+    await _calls(tenant_id, agent_id, 5, campaign_id=behind, goal="yes")
+    await _calls(tenant_id, agent_id, 19, campaign_id=behind, goal="no")
+
+    compare = (await _read(tenant_id)).compare
+    assert compare.best_id is None and compare.best_state == "too_close"
+    assert compare.differences == []
+    assert compare.best_chance is not None and compare.best_chance_needed == 0.975
+    assert compare.best_chance < compare.best_chance_needed
 
 
 # --- 4. Mistakes across holders ------------------------------------------------------------
@@ -354,15 +376,21 @@ async def test_another_account_reads_none_of_it() -> None:
 # --- 2. The weekly summary -----------------------------------------------------------------
 
 
+#: A paragraph that keeps to `_last_week_calls`'s figures (10 calls, 6 answered).
+FAITHFUL = "Last week your agents had 10 calls and 6 were answered, and 6 reached the goal."
+
+
 class _Model:
-    def __init__(self, content: str = "Your agents answered more people this week.") -> None:
+    def __init__(self, content: str = FAITHFUL) -> None:
         self.content = content
+        #: Answers given in turn before `content`, for a first answer that fails its check.
+        self.first: list[str] = []
         self.prompts: list[str] = []
 
     async def complete(self, leg: Any, messages: Any, **kwargs: Any) -> chat.ChatOutcome:
         self.prompts.append("\n".join(str(m.get("content", "")) for m in messages))
         return chat.ChatOutcome(
-            content=self.content,
+            content=self.first.pop(0) if self.first else self.content,
             finish_reason="stop",
             usage=chat.TokenUsage(prompt_tokens=300, output_tokens=60),
         )
@@ -418,6 +446,76 @@ async def test_the_weekly_summary_is_written_once_per_week_and_metered(model: _M
     assert SPOKEN not in json.dumps(stored.figures)
     assert stored.week_start == weekly_summary.closed_week(moment)[0]
     assert metered == 1
+
+
+async def _metered(tenant_id: uuid.UUID) -> int:
+    async with tenant_session(tenant_id) as session:
+        return int(
+            (
+                await session.execute(
+                    text(
+                        "SELECT count(DISTINCT ref) FROM usage_events "
+                        "WHERE meta ->> 'feature' = 'weekly_summary'"
+                    )
+                )
+            ).scalar_one()
+        )
+
+
+async def _stored(tenant_id: uuid.UUID) -> weekly_summary.StoredSummary:
+    async with tenant_session(tenant_id) as session:
+        (stored,) = await weekly_summary.list_summaries(session, limit=5)
+    return stored
+
+
+async def test_a_paragraph_with_a_number_not_in_the_figures_gets_one_repair(
+    model: _Model,
+) -> None:
+    """FAILS IF: a paragraph with a number the model worked out itself is stored, the repair
+    is not told which number, or the repair's spend is off the ledger."""
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    model.first = ["Your agents had 10 calls and 60% of them reached the goal."]
+    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    assert leg is not None
+
+    assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "repaired"
+    assert len(model.prompts) == 2
+    assert "60" in model.prompts[1] and "not in the facts" in model.prompts[1]
+    assert (await _stored(tenant_id)).summary == FAITHFUL
+    assert await _metered(tenant_id) == 2
+
+
+async def test_a_paragraph_still_wrong_after_its_repair_is_replaced_by_our_own(
+    model: _Model,
+) -> None:
+    """FAILS IF: a paragraph that failed its check twice is stored, or the owner gets no
+    note for the week at all."""
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    model.content = "Your agents did twelve percent better than last week."
+    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    assert leg is not None
+
+    assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
+    assert len(model.prompts) == 1 + worker.REPAIRS
+    stored = await _stored(tenant_id)
+    assert stored.summary.startswith("Last week your agents had 10 calls and 6 were answered.")
+    assert "twelve" not in stored.summary
+    assert await _metered(tenant_id) == 1 + worker.REPAIRS
+
+
+async def test_the_model_is_given_display_strings_never_a_raw_rate(model: _Model) -> None:
+    """FAILS IF: the model is handed a fraction to turn into a percentage itself."""
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    assert leg is not None
+    await worker.summarise_tenant(tenant_id, leg=leg, moment=moment)
+    sent = json.loads(model.prompts[0].rsplit("\n", 1)[-1])
+    assert sent["calls"] == "10" and sent["answered"] == "6"
+    assert all(isinstance(value, str) for value in sent.values())
+    assert "answer_rate" not in sent, "10 outgoing calls is below the rate's sample"
 
 
 async def test_a_quiet_week_gets_no_summary_and_costs_nothing(model: _Model) -> None:
