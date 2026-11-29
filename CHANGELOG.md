@@ -3,6 +3,44 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.7.3 — 29-Nov-2026
+
+A sweep of the whole product by ten reviewers, one area each. Every fix below has a test
+that failed before it.
+
+- **Campaign and inbound-line agents now know your business facts.** Hours, address,
+  services and prices reached the agent's own page but not the agents that place campaign
+  calls or answer a line.
+- **Leave people out works with a pasted column.** Numbers pasted from a spreadsheet, one
+  per line, were read as one number, so nobody was left out and everyone was called.
+- **A script saved while the agent was going live waits for Apply** instead of reaching
+  calls without anyone pressing it.
+- **"Still using its previous settings" clears** once a later update has gone through.
+- **A person can always be erased.** A dial the phone line refused (for example "lines
+  busy") made that person impossible to erase; a dial in flight while a person was erased
+  is now called off.
+- **A re-run of a call keeps why the person said no**, and the "said but not done"
+  warning no longer fires before the call back it booked.
+- **Forwarded calls** that show your own number no longer file a recording-notice record
+  under it.
+- **Knowledge answers update at once** after you correct them, instead of up to 15 minutes
+  later.
+- **Phone numbers are never kept in part** in what Pip remembers.
+- **The AI spending brake** now also pauses knowledge reading and search, which kept
+  spending after it tripped.
+- **The trial's "worth" counts Studio minutes at the Studio rate**, and the worked month on
+  the pricing card multiplies out.
+- **Every account gets its weekly summary**; the newest accounts were skipped every week.
+- **"Connect WhatsApp"** on a campaign goes to the WhatsApp settings instead of a missing
+  page. Links between Integrations and API keys keep an operator in "view as client".
+- Client screens say "business default", and a second "Use your own API" action shows its
+  own title.
+- Tighter separation between accounts in the database: lookup sessions can only read,
+  and forwarding-test records are counted without being readable by other accounts.
+- The caller-lookup link stays signed after a publish that rolled back; a failed Studio
+  repair records its error; admin settings show minutes, rupees and the filler delay
+  exactly.
+
 ## 0.7.2 — 29-Nov-2026
 
 - **A lead no longer stays at "Goal reached" when a later call shows the goal was not
