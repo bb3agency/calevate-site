@@ -35,13 +35,13 @@ def _body(**update: object) -> dict[str, object]:
 def test_the_defaults_are_the_values_agents_were_published_with() -> None:
     settings = get_settings()
     assert settings.thinnest_agent_temperature_tenths == 3
-    assert settings.thinnest_thinking_delay_ms == 2000
+    assert settings.thinnest_thinking_delay_ms == 3500
     assert settings.thinnest_thinking_repeat_ms == 2500
     body = _body()
     assert body["temperature"] == 0.3
     voice = body["voice"]
     assert isinstance(voice, dict)
-    assert (voice["thinkingDelayMs"], voice["thinkingRepeatMs"]) == (2000, 2500)
+    assert (voice["thinkingDelayMs"], voice["thinkingRepeatMs"]) == (3500, 2500)
 
 
 @pytest.mark.parametrize(

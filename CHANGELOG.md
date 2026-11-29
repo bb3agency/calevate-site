@@ -3,6 +3,22 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.7.1 — 29-Nov-2026
+
+- **Fewer "one second"s.** The agent waits 3.5 seconds, not 2, before saying a filler
+  while it thinks, so most replies come without one. When it looks something up, it
+  still says its line at once.
+- **Replies start with the point.** Every call now ends its rules with this: start a
+  reply with what it is for, never with a word of agreement or praise, and say the
+  polite word at most once a reply, never right after a word that is already polite.
+- **Walking someone through their phone:** the agent goes straight to the next step
+  when they say one is done, never asks them to say when it is done, never says it is
+  doing something on their phone, and before the first step says once that they can
+  put the call on speaker to see their screen.
+- What the agent knows by heart no longer includes a document's headings and lead-in
+  lines without the text they introduce.
+- Scripts no longer turn one swapped word into a broken phrase.
+
 ## 0.7.0 — 29-Nov-2026
 
 - **Calls sound gentler.** The agent first says warmly why it is calling, and asks what got

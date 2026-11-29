@@ -310,8 +310,12 @@ def test_an_inbound_lines_engine_agent_that_places_calls_fits_the_same_margins()
 #: by "offer the soonest" (which read as leave to pick a call-back day), the call back's
 #: "say it back" (now the tool's answer) and the blanket bare-"OK" sentence; none of the five
 #: was said anywhere before.
-PER_CALL_MAX = 7_611
-PER_CALL_ONE_LANGUAGE_MAX = 6_837
+#: The 15:00 call the same day RAISED both by 167 (7,778/7,004, D-1061): the reply-start and
+#: polite-word rules said once more in our call rules, which a call reads last. Both were
+#: already in HOW TO SPEAK and the register line, and a reply opening with agreement or
+#: praise came anyway, so this is a deliberate repeat, not a new rule.
+PER_CALL_MAX = 7_778
+PER_CALL_ONE_LANGUAGE_MAX = 7_004
 
 
 def _platform_only(languages_extra: list[str]) -> AgentConfig:

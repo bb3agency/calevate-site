@@ -207,11 +207,30 @@ def candidates_of(
         # chunk is one paragraph, so a gloss never lends one paragraph another's words.
         gloss = chunk.gloss if len(paragraphs) == 1 else None
         for paragraph in paragraphs:
-            add(_flat(paragraph), "knowledge", gloss=gloss, written_at=chunk.written_at)
+            flat = _flat(paragraph)
+            if _states_something(flat):
+                add(flat, "knowledge", gloss=gloss, written_at=chunk.written_at)
     return out
 
 
 _ENDS_CLAUSE: Final = re.compile(r"[.:;,?!।]$")
+_ENDS_STATEMENT: Final = re.compile(r"[.?!।]$")
+#: A short line with no closing mark is a document's heading or caption, not a fact.
+_HEADING_MAX_WORDS: Final = 8
+
+
+def _states_something(paragraph: str) -> bool:
+    """Whether a knowledge paragraph says something on its own. A manual's headings and
+    lead-ins ("On an Android phone", "The message tells you which of the two things is
+    wrong:") were carried by heart as facts on the Rytu Khata agent of 29 Nov 2026, with the
+    lines they introduce left out. A label with its value ("Support: 98xx", digits or a
+    colon inside) stays: it is a fact with no full stop."""
+    line = paragraph.rstrip()
+    if line.endswith(":"):
+        return False
+    if _ENDS_STATEMENT.search(line):
+        return True
+    return ":" in line or any(c.isdigit() for c in line) or len(line.split()) > _HEADING_MAX_WORDS
 
 
 def _flat(paragraph: str) -> str:

@@ -608,11 +608,13 @@ class Settings(BaseSettings):
     #: agent.
     thinnest_agent_temperature_tenths: int = Field(default=3, ge=0, le=20)
     #: Milliseconds of quiet before the filler line is said (`voice.thinkingDelayMs`, 200 to
-    #: 5,000, vendor default 900; same page :1424-1433). 2,000, not 900: on the production
-    #: call of 20 Oct 2026 our model's first word came at about 937 ms, so 900 put a filler
-    #: on almost every turn (founder, 20 Oct 2026, D-835). Saving it republishes every live
-    #: agent.
-    thinnest_thinking_delay_ms: int = Field(default=2000, ge=200, le=5000)
+    #: 5,000, vendor default 900; same page :1424-1433). 3,500: at 900 (D-835, 20 Oct 2026)
+    #: and again at 2,000 the filler came before most replies, since on the production call
+    #: of 29 Nov 2026 the typical wait for an answer was 2.6 s (founder: the agent "was
+    #: frequently saying okka second before responding", D-1061). A lookup still gets its
+    #: line at once (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/
+    #: voice.md:526-529`). Saving it republishes every live agent.
+    thinnest_thinking_delay_ms: int = Field(default=3500, ge=200, le=5000)
     #: Milliseconds after one filler before another may be said (`voice.thinkingRepeatMs`,
     #: 1,000 to 10,000, vendor default 2,500; same page :1434-1444). Saving it republishes
     #: every live agent.

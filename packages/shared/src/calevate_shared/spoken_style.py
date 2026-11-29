@@ -1009,8 +1009,11 @@ def writer_guidance(tag: str | None, business_type: str | None = None, *, exampl
         return ""
     lines = [f"How people speak it on the phone ({style.register_name}): {style.register}"]
     if style.word_swaps:
+        # The writer swapped a word for a whole phrase inside a sentence: "enter it" became
+        # "I will note it, do it" on the live Rytu Khata script of 29 Nov 2026.
         lines.append(
-            "Formal words to avoid, with what people say instead: "
+            "Formal words to avoid, with what people say instead (replace the word alone and "
+            "keep the sentence whole and grammatical): "
             + "; ".join(f"{formal} -> {spoken}" for formal, spoken in style.word_swaps)
             + "."
         )

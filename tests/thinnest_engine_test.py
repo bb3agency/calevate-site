@@ -207,7 +207,7 @@ async def test_create_sends_the_composed_prompt_and_the_call_settings() -> None:
         "neverInterrupt": False,
         "greetingUninterruptible": True,
         "thinkingAtTurnEnd": False,
-        "thinkingDelayMs": 2000,
+        "thinkingDelayMs": 3500,
         "thinkingRepeatMs": 2500,
         "reaskAfterSeconds": 5,
         "endPhrases": [],

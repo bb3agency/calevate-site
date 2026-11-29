@@ -3536,9 +3536,21 @@ OWN_RULES_HANDOVER_RULE: Final = (
 #: now asks for a reaction before the question) and "say so rather than going quiet" while
 #: looking something up, which put a "one second" filler before answers; the engine speaks
 #: its own filler after two seconds of silence (`PLATFORM_VOICE_VALUES`).
+#: The two turn faults no wording inside the instructions has stopped, said once more where
+#: the engine reads it last on a call (D-1061). On the Rytu Khata call of 29 Nov 2026 nearly
+#: every reply opened with a word of agreement or praise and the polite word followed a verb
+#: already polite, while HOW TO SPEAK and the language's register line both forbade it. This
+#: field "is read after your agent's own instructions" on a call
+#: (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/voice.md:355-357`), and a
+#: rule a model reads last weighs more than one buried mid-prompt. The rules also stay in HOW
+#: TO SPEAK, which is what the practice chat reads (D-856); here they are a repeat on purpose.
+TURN_START_REMINDER: Final = (
+    " Start every reply with its point, never with a word of agreement or praise. Say the "
+    "polite word at most once a reply, never right after a word that is already polite."
+)
 CALL_INSTRUCTIONS: Final = (
     "You are on a phone call, speaking out loud: the caller hears every word and sees "
-    "nothing, so never mention lists, links, buttons or images."
+    f"nothing, so never mention lists, links, buttons or images.{TURN_START_REMINDER}"
 )
 #: The call frame of an agent whose caller follows along on a screen (D-906): what the caller
 #: sees is their own screen, never what the agent writes, so naming the buttons on it is
@@ -3547,9 +3559,21 @@ CALL_INSTRUCTIONS: Final = (
 #: agent always sends this (`sends_our_call_rules`): the engine's default call rules say
 #: "never refer to lists, links, buttons or images" (`docs/vendor/thinnest-speaking-rules-
 #: 2026-10-18.md`), and only replacing them removes that sentence.
+#: `SCREEN_STEP_REMINDER` repeats, last, the walk-through faults of the same 29 Nov call: a
+#: reaction before each next action, "tell me when it is done" after most of them, and "I am
+#: setting the app to Telugu", which the agent cannot do. The speaker line is new: the caller
+#: asked how he could look at his screen with the phone at his ear, and nothing told the agent
+#: to say so before the first step.
+SCREEN_STEP_REMINDER: Final = (
+    " When they say a step is done, give the next one straight away, and never ask them to "
+    "tell you when it is done. You cannot touch their phone: say what they tap, never that "
+    "you are doing it. Before the first step on their screen, say once that they can put the "
+    "call on speaker to see it while you talk."
+)
 SCREEN_CALL_INSTRUCTIONS: Final = (
     "You are on a phone call, speaking out loud: the caller hears every word and sees only "
-    "their own screen, never what you write, so never mention lists, links or images of yours."
+    "their own screen, never what you write, so never mention lists, links or images of "
+    f"yours.{TURN_START_REMINDER}{SCREEN_STEP_REMINDER}"
 )
 
 
@@ -4600,7 +4624,7 @@ class AgentConfig(BaseModel):
     #: The filler line's quiet and repeat gap in milliseconds: the console's
     #: `thinnest_thinking_delay_ms` and `thinnest_thinking_repeat_ms`. Excluded from every
     #: dump for `detect_machines`' reason.
-    thinking_delay_ms: int = Field(default=2000, ge=200, le=5000, exclude=True)
+    thinking_delay_ms: int = Field(default=3500, ge=200, le=5000, exclude=True)
     thinking_repeat_ms: int = Field(default=2500, ge=1000, le=10_000, exclude=True)
     #: The reply ceiling in tokens (D-769): the agent's own, else the console's
     #: `thinnest_reply_length`, resolved by `apps/api/agents/reply_length`. Excluded from
