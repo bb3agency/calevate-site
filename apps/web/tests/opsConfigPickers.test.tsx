@@ -247,6 +247,25 @@ describe("the drawer checks what is typed", () => {
     expect(preview).toContain("3 hours");
   });
 
+  it("echoes a milliseconds setting to the half second, not rounded to a whole one", () => {
+    const fillerDelay = field({
+      key: "thinnest_thinking_delay_ms",
+      env_var: "THINNEST_THINKING_DELAY_MS",
+      kind: "integer",
+      value: 3000,
+      default: 3500,
+      control: control("duration", { unit: "milliseconds", minimum: "200", maximum: "5000", step: "1" }),
+      ...placed("voice-engine", "thinnest", "Filler delay"),
+    });
+    renderForm(fillerDelay, {});
+
+    const box = screen.getByRole("textbox", { name: /New value/ });
+    fireEvent.change(box, { target: { value: "3500" } });
+    expect(screen.getByText(/That is 3\.5 seconds\./)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "4000" } });
+    expect(screen.getByText(/That is 4 seconds\./)).toBeTruthy();
+  });
+
   it("puts the server's refusal of the value beside the input, in words", async () => {
     renderForm(secondsField, {
       [`PUT ${OPS_CONFIG_PATH}/trial_call_max_seconds`]: problem(422, {
