@@ -746,7 +746,7 @@ def clip_headline(text: str) -> str:
 DEFAULT_EXTRACTION_LANGUAGE: Final = "te-IN"
 
 #: The `languages.json` `code_mix` words that name a language other than by its id.
-_MIX_NAME_TAGS: Final[dict[str, str]] = {"english": "en-IN"}
+_MIX_NAME_TAGS: Final[dict[str, str]] = {"english": "english_india"}
 
 
 def _mixed_with(primary: Language) -> list[Language]:
@@ -754,7 +754,7 @@ def _mixed_with(primary: Language) -> list[Language]:
     `languages.json` `code_mix` the prompt sentence says, so the spoken examples follow it."""
     names = re.split(r"\s*(?:,|\bor\b|\band\b)\s*", code_mix(primary).lower())
     return _known_languages([_MIX_NAME_TAGS.get(n, n) for n in names if n]) or _known_languages(
-        ["en-IN"]
+        ["english_india"]
     )
 
 
