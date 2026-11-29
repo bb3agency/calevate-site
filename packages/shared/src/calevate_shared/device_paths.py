@@ -23,6 +23,8 @@ class Platform:
     id: str
     label: str
     words: re.Pattern[str]
+    #: A phone, so a screen on it may be the phone the call is on (`engine.screen_on_phone`).
+    is_phone: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +49,9 @@ def _raw() -> dict[str, Any]:
 @cache
 def platforms() -> tuple[Platform, ...]:
     return tuple(
-        Platform(p["id"], p["label"], re.compile(p["words"], re.IGNORECASE))
+        Platform(
+            p["id"], p["label"], re.compile(p["words"], re.IGNORECASE), bool(p.get("is_phone"))
+        )
         for p in _raw()["platforms"]
     )
 

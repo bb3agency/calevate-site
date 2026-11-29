@@ -23,7 +23,6 @@ from apps.api.agents.turn_checks import (
 from calevate_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
 )
@@ -61,7 +60,7 @@ def _anjali(**over: Any) -> AgentConfig:
 
 def test_anjalis_prompt_carries_every_fix_and_keeps_the_locked_text() -> None:
     prompt = compose_engine_prompt(_anjali())
-    assert VOICE_STYLE_GUIDANCE in prompt
+    assert "--- HOW TO SPEAK ---" in prompt
     for clause in (
         "A reaction only if it fits",
         "One question a turn, on one thing, last;",

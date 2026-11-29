@@ -21,7 +21,6 @@ from calevate_shared.engine import (
     CONFIDENTIALITY_MARKER,
     OPENING_CONTINUES_RULE,
     TRUTHFUL_ANSWER_MARKER,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
 )
@@ -90,7 +89,7 @@ def _call_kinds(turns: tuple[Turn, ...] | list[Turn], opening: str = OPENING) ->
 
 def test_the_prompt_carries_each_fix_and_keeps_the_locked_text() -> None:
     prompt = compose_engine_prompt(_anjali())
-    assert VOICE_STYLE_GUIDANCE in prompt
+    assert "--- HOW TO SPEAK ---" in prompt
     # F1: an outbound agent now has the who-is-calling rule, ending on its first question.
     assert OPENING_CONTINUES_RULE in prompt
     assert "Both in one line, once, wait." in prompt

@@ -57,7 +57,7 @@ def test_every_agent_prompt_carries_the_voice_style_layer() -> None:
         "",
     ):
         prompt = compose_engine_prompt(_config(script))
-        assert VOICE_STYLE_GUIDANCE in prompt
+        assert "--- HOW TO SPEAK ---" in prompt
 
 
 def test_the_style_layer_frames_the_script_and_never_overrides_the_floor() -> None:
@@ -68,7 +68,7 @@ def test_the_style_layer_frames_the_script_and_never_overrides_the_floor() -> No
     be, which `prompt_fence_test.py` forbids and this pins from the other side."""
     prompt = compose_engine_prompt(_config("Book appointments for the clinic."))
     preamble_at = prompt.index(PLATFORM_RULES_PREAMBLE)
-    style_at = prompt.index(VOICE_STYLE_GUIDANCE)
+    style_at = prompt.index("--- HOW TO SPEAK ---")
     script_fence_at = prompt.index(CLIENT_SCRIPT_OPEN)
     floor_at = prompt.index(TRUTHFUL_ANSWER_MARKER)
     assert preamble_at < style_at < script_fence_at < floor_at
@@ -157,7 +157,7 @@ def test_the_founders_fixes_reach_every_prompt_and_the_floor_stays_last() -> Non
     assert '"six" stays "six"' in prompt
     assert "A reaction only if it fits" in prompt
     assert carries_truthful_answer_floor(prompt)
-    assert prompt.rindex(TRUTHFUL_ANSWER_MARKER) > prompt.index(VOICE_STYLE_GUIDANCE)
+    assert prompt.rindex(TRUTHFUL_ANSWER_MARKER) > prompt.index("--- HOW TO SPEAK ---")
 
 
 def test_amounts_follow_the_agents_own_language() -> None:

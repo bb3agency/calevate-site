@@ -24,7 +24,6 @@ from apps.api.engine import get_engine
 from calevate_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     TRUTHFUL_ANSWER_MARKER,
-    VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
     truthful_answer_directive,
@@ -108,7 +107,7 @@ def test_an_agent_with_extras_is_told_which_languages_it_may_answer_in() -> None
     assert "Your main language is Telugu;" in prompt
     assert "Hindi and English" in prompt
     # Platform-written, so OUTSIDE the client fence, after the speaking rules.
-    assert prompt.index(VOICE_STYLE_GUIDANCE) < prompt.index("--- LANGUAGES ---")
+    assert prompt.index("--- HOW TO SPEAK ---") < prompt.index("--- LANGUAGES ---")
     assert prompt.index("--- LANGUAGES ---") < prompt.index(CLIENT_SCRIPT_OPEN)
     # Hard rule 5: the floor is still the last word, in every language.
     assert without_this_call(prompt).endswith(truthful_answer_directive(call_is_recorded=True))

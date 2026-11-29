@@ -94,7 +94,7 @@ COVERAGE: dict[str, tuple[tuple[str, str], ...]] = {
     DEFAULT_CALL_RULES[5]: ((OURS, "Never narrate a search or a wait"),),
     DEFAULT_CALL_RULES[6]: ((OURS, "or no clear reply twice to one question: say so"),),
     DEFAULT_CALL_RULES[7]: (
-        (OURS, "never a guess: a place or address, a project, stock or availability, a price"),
+        (OURS, "never a guess: a place or address, what is available, a price"),
     ),
     DEFAULT_CALL_RULES[8]: ((OURS, "or no clear reply twice to one question: say so"),),
     DEFAULT_CALL_RULES[9]: ((OURS, "how such businesses usually work"),),

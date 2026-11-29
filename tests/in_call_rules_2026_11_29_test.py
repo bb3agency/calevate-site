@@ -20,10 +20,15 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     engine_prompt_layers,
     screen_steps_bullet,
+    walks_callers_through,
 )
 
 _PLAIN = "[TASK FLOW]\nHelp them."
-_EXAMPLE_LED = f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {STEP_EXAMPLES_LEAD}\n1. Open it."
+#: An example-led walk-through as it compiles: the action lead, then the example turns.
+_EXAMPLE_LED = (
+    f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {PROCEDURE_LEAD}\n{STEP_EXAMPLES_LEAD}\n"
+    "1. Open it."
+)
 _PROCEDURE = f"[TASK FLOW]\nHelp them.\n{PROCEDURE_HEADER} {PROCEDURE_LEAD}\n1. Open it."
 
 OPEN_QUESTION = "An open question alone, no guess; answer their reason first."
@@ -75,13 +80,13 @@ def test_every_conversation_rule_reaches_every_how_to_speak(cfg: AgentConfig) ->
 
 @pytest.mark.parametrize("cfg", CONFIGS)
 def test_a_step_that_waits_for_a_sight_is_said_once_platform_or_script(cfg: AgentConfig) -> None:
-    """Without a step-by-step lead the platform says it; with one, the lead does
-    (`PROCEDURE_LEAD`: a bare "OK" is not a sight), and the platform does not say it twice."""
+    """Without a step-by-step lead a walk-through hears it from the platform; with one, the
+    lead says it (`PROCEDURE_LEAD`: a bare "OK" is not a sight), never both."""
     prompt = compose_engine_prompt(cfg)
     if PROCEDURE_LEAD in (cfg.system_prompt or ""):
         assert SIGHT not in prompt
         assert 'Waits on a sight? "OK" is not it.' in PROCEDURE_LEAD
-    else:
+    elif walks_callers_through(cfg):
         assert SIGHT in prompt
 
 

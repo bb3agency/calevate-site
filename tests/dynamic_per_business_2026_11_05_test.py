@@ -50,14 +50,14 @@ def _cfg(language: str = "te-IN", direction: str = "outbound", **kw: object) -> 
     [
         _cfg("te-IN"),
         _cfg("hi-IN"),
-        _cfg("en-IN"),
+        _cfg("en-IN", languages_extra=["te-IN"]),
         _cfg("ta-IN"),
         _cfg("te-IN", caller_has_screen=True),
         _cfg("te-IN", languages_extra=["hi-IN"]),
         _cfg("te-IN", direction="inbound"),
     ],
 )
-def test_the_written_form_rule_reaches_every_composed_prompt(cfg: AgentConfig) -> None:
+def test_the_written_form_rule_reaches_every_non_latin_agent(cfg: AgentConfig) -> None:
     prompt = compose_engine_prompt(cfg)
     assert _WRITTEN_FORM in prompt
     assert _WRITTEN_FORM in dict(engine_prompt_layers(cfg))["how_to_speak"]
