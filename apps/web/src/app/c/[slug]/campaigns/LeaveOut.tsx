@@ -11,9 +11,32 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { FoldSection } from "./FoldSection";
 
-/** Numbers in pasted text: anything with enough digits to be a phone number. */
+/** Digits a number reaches before the next space can start another (an Indian mobile's ten). */
+const NUMBER_DIGITS = 10;
+
+/**
+ * Numbers in pasted text: anything with enough digits to be a phone number.
+ *
+ * A run never crosses a line break or a tab, because a column pasted from a spreadsheet is
+ * one number per line (or cell); and within a line a space ends a number once it has ten
+ * digits, so "9876543210 9123456789" is two while "98765 43210" and "+91 98765 43210" stay
+ * one. A run that crossed them reached the server as one unreadable number, and nobody on
+ * the pasted list was left out.
+ */
 export function phonesIn(text: string): string[] {
-  return (text.match(/\+?[\d][\d\s()-]{7,}\d/g) ?? []).map((n) => n.trim());
+  const phones: string[] = [];
+  for (const run of text.match(/\+?\d[\d ()-]{7,}\d/g) ?? []) {
+    let current = "";
+    for (const part of run.split(/ +/)) {
+      current = current ? `${current} ${part}` : part;
+      if (current.replace(/\D/g, "").length >= NUMBER_DIGITS) {
+        phones.push(current);
+        current = "";
+      }
+    }
+    if (current) phones.push(current);
+  }
+  return phones;
 }
 
 /**

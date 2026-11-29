@@ -627,7 +627,8 @@ export function toolTitle(tool: Pick<ActionTool, "kind" | "name">): string {
   const job = jobFor(tool.kind);
   if (job && job.id !== "booking") {
     const base = NAME_BASE[job.id];
-    if (tool.name === base || new RegExp(`^${base}_\d+$`).test(tool.name)) return job.title;
+    // `\\d`: in a template literal `\d` is just "d", which made the pattern `_d+`.
+    if (tool.name === base || new RegExp(`^${base}_\\d+$`).test(tool.name)) return job.title;
   }
   return humanName(tool.name);
 }

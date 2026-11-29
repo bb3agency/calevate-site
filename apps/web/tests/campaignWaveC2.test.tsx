@@ -78,6 +78,20 @@ describe("leaving people out", () => {
   it("reads every number in a pasted list, in any format", () => {
     expect(phonesIn("98765 43210, +91 91234-56789\nhello 12")).toEqual(["98765 43210", "+91 91234-56789"]);
   });
+
+  it("reads a column pasted from a spreadsheet as one number per line", () => {
+    expect(phonesIn("9876543210\n9123456789\r\n+91 90000 00001")).toEqual([
+      "9876543210",
+      "9123456789",
+      "+91 90000 00001",
+    ]);
+    expect(phonesIn("9876543210\t9123456789")).toEqual(["9876543210", "9123456789"]);
+  });
+
+  it("splits numbers a space alone separates", () => {
+    expect(phonesIn("9876543210 9123456789")).toEqual(["9876543210", "9123456789"]);
+    expect(phonesIn("+91 98765 43210 +91 91234 56789")).toEqual(["+91 98765 43210", "+91 91234 56789"]);
+  });
 });
 
 const OWNER = { user_id: "u1", tenant_id: "t1", role: "owner", permissions: ["org:read", "org:manage"], impersonating: false };

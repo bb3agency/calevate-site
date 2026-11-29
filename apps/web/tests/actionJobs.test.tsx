@@ -12,6 +12,7 @@ import {
   hoursLabel,
   readBooking,
   readHours,
+  toolTitle,
   uniqueName,
 } from "@/app/c/[slug]/agents/actions/jobs";
 import type { ActionTool, ActionsSettings, IntegrationCredential } from "@/lib/api/actions";
@@ -32,6 +33,12 @@ describe("the values the guided flow derives", () => {
     expect(uniqueName("book_the_time", ["book_the_time", "book_the_time_2"])).toBe("book_the_time_3");
     // Changing an action keeps its own name.
     expect(uniqueName("book_the_time", ["book_the_time"], "book_the_time")).toBe("book_the_time");
+  });
+
+  it("titles a second action the flow named the job's way, like the first", () => {
+    expect(toolTitle({ kind: "custom_api", name: "call_your_system" })).toBe("Use your own API");
+    expect(toolTitle({ kind: "custom_api", name: "call_your_system_2" })).toBe("Use your own API");
+    expect(toolTitle({ kind: "custom_api", name: "look_up_an_order" })).toBe("Look up an order");
   });
 
   it("builds the two calendar tools the server's CalendarConfig accepts", () => {

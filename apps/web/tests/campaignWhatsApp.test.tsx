@@ -74,7 +74,7 @@ describe("the campaign's WhatsApp follow-up card", () => {
     const { container } = await show({ [PATH]: card({ phase: "not_connected", connected: false }) });
     expect(await screen.findByText("Connect WhatsApp to send messages after calls.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Connect WhatsApp" });
-    expect(link.getAttribute("href")).toContain("/c/acme/integrations/whatsapp");
+    expect(link.getAttribute("href")).toBe("/c/acme/integrations#whatsapp");
     expect(screen.queryByRole("button", { name: "Set up WhatsApp follow-up" })).toBeNull();
     await expectNoA11yViolations(container, "WhatsApp card, not connected");
   });

@@ -45,9 +45,9 @@ const COPY: Record<
   agent: {
     row: "Model it thinks with",
     legend: "Model for this agent",
-    follow: "Organisation default",
+    follow: "Business default",
     follows: (label) =>
-      `${label} now. Follows your organisation default when it changes.`,
+      `${label} now. Follows your business default when it changes.`,
     note: "Applies from this agent's next call.",
   },
   organisation: {

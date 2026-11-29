@@ -124,7 +124,7 @@ export function OrganizationDefault({
                   Agents
                 </Link>{" "}
                 and choose on its Model section. It then ignores this setting
-                until you put it back on the organisation default.
+                until you put it back on the business default.
               </span>
             </li>
           </ul>
