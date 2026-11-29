@@ -70,6 +70,7 @@ from apps.api.agents.script_lint import (
     label_mismatch,
     label_problem,
     later_problem,
+    markdown_problems,
     mixed_person_problem,
     offer_problem,
     opening_redone_problems,
@@ -511,15 +512,24 @@ def _task_first(script: CallScript, ctx: CheckContext) -> list[str]:
     return found
 
 
+#: A step-by-step list this long holds a step's actions one by one.
+_LISTED_ACTIONS: Final = 2
+
+
 def _several_actions(script: CallScript, _ctx: CheckContext) -> list[str]:
     """More than one thing to do in one turn: in a step's English instruction, whose fix is
     the step-by-step list, and in any line the agent says, in any language
-    (`script_lint.stacked_line`)."""
+    (`script_lint.stacked_line`). An instruction is not read on a step whose step-by-step list
+    already holds its actions one by one: the agent gives them from that list a turn at a
+    time (`call_script.PROCEDURE_LEAD`), and the instruction is then the owner's summary of
+    the step ("tap the icon; then, as a separate turn, type their number"), which the writer
+    keeps word for word and no repair could clear."""
     return [
         *(
             problem
             for i, stage in enumerate(script.stages)
-            if (
+            if len(stage.procedure) < _LISTED_ACTIONS
+            and (
                 problem := stacked_instruction_problem(f"stages.{i}.instruction", stage.instruction)
             )
         ),
@@ -706,6 +716,21 @@ CHECKS: Final[tuple[Check, ...]] = (
         _lint(bracket_problems),
         mistake="brackets",
         flow=True,
+    ),
+    # Not healed: a stored line is the owner's to change. Pip's own lines are cleaned by code
+    # as they are written (`spoken_guard.said_as_read`), so the writer meets this only on a
+    # line a repair brought back.
+    Check(
+        "markdown",
+        frozenset({*LINES, "instruction", "procedure", "frame"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "warn",
+        "Say it as it is read: no markdown, and a web address with no www or https.",
+        "code (markdown marks, web address prefixes)",
+        _lint(markdown_problems),
+        heals=False,
+        writer_repairs=True,
     ),
     Check(
         "opening_redone_line",

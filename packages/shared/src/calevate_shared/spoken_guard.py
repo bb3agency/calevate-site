@@ -91,8 +91,14 @@ def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
     owners = set(textbook_words(allowed, tag))
     out = text
     for formal, spoken in textbook_words(text, tag):
-        if (formal, spoken) in owners or spoken.startswith("("):
+        if (formal, spoken) in owners:
             continue
+        if spoken.startswith("("):
+            if _LEAVE_OUT not in spoken:
+                continue
+            # The list says the word may simply go ("please", "of", "and"): dropped with the
+            # space or comma that set it apart, so no sentence fails over it.
+            spoken = ""
         pieces: list[str] = []
         last = 0
         for found in re.finditer(re.escape(formal), out, re.IGNORECASE):
@@ -100,7 +106,21 @@ def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
                 pieces += [out[last : found.start()], spoken]
                 last = found.end()
         out = "".join(pieces) + out[last:]
-    return out
+    return _tidied(out) if out != text else text
+
+
+#: How the spoken-style list says a textbook word may be left out: the one instruction of
+#: the list code can carry out itself.
+_LEAVE_OUT: Final = "leave it out"
+
+
+def _tidied(text: str) -> str:
+    """`text` without the gap a dropped word leaves: a doubled space, a space before a
+    punctuation mark, a comma said twice or opening the line."""
+    out = re.sub(r"\s{2,}", " ", text)
+    out = re.sub(r"\s+([,.!?;:\N{DEVANAGARI DANDA}])", r"\1", out)
+    out = re.sub(r",(?:\s*,)+", ",", out)
+    return re.sub(r"^[\s,]+", "", out).strip()
 
 
 def textbook_note(swaps: Sequence[tuple[str, str]]) -> str:
@@ -440,6 +460,90 @@ def english_problem(where: str, text: str) -> str | None:
     )
 
 
+# --- markdown and web addresses in a spoken line ------------------------------------------
+# The voice reads every character it is given: "**Sign In**" is heard as "star star Sign In
+# star star" and "https://" as "h t t p s colon slash slash" (developers.deepgram.com/docs/
+# prompting-voice-agents and assemblyai.com/docs/voice-agents/voice-agent-api/prompting-guide,
+# both read 30 Nov 2026: no markdown; a web address without its protocol). A writer model
+# still returns chat formatting (29 Nov 2026: an action line held
+# "[www.rytukhata.com](https://www.rytukhata.com)"), so a written line is cleaned by code
+# (`said_as_read`) and a line nobody cleaned is named (`markdown_in`).
+
+#: A markdown link, its label and its target.
+_MD_LINK: Final = re.compile(r"\[([^\[\]\n]{1,200})\]\(([^()\s]{1,500})\)")
+#: Bold or italic markers around words, and inline code.
+_MD_EMPHASIS: Final = re.compile(
+    r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1|(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?!\w)"
+)
+_MD_CODE: Final = re.compile(r"`+([^`\n]*)`+")
+#: A heading mark or a list bullet opening a line.
+_MD_LINE_MARK: Final = re.compile(r"(?m)^[ \t]*(?:#{1,6}[ \t]+|[-*+\N{BULLET}][ \t]+)")
+#: A web address as a browser writes it: a scheme, or "www." before the host.
+_WEB_PREFIX: Final = re.compile(r"\b(?:https?://)(?:www\.)?|\bwww\.", re.IGNORECASE)
+#: What is left of a written web address once its scheme and "www." go: the host and path,
+#: whose trailing slash nobody says.
+_WEB_TAIL: Final = re.compile(r"(\.[A-Za-z]{2,24}(?:/[\w.~-]+)*)/(?=[\s,.!?;:)*_`]|$)")
+
+
+def _said_address(text: str) -> str:
+    return _WEB_TAIL.sub(r"\1", _WEB_PREFIX.sub("", text))
+
+
+def _link_said(found: re.Match[str]) -> str:
+    """A link said by its label; a label that is itself an address, by that address."""
+    label = found.group(1).strip()
+    return _said_address(label) if label else _said_address(found.group(2))
+
+
+def _emphasis_said(found: re.Match[str]) -> str:
+    return found.group(2) if found.group(2) is not None else found.group(3)
+
+
+def said_as_read(text: str) -> str:
+    """`text` as the voice should be handed it: a markdown link as its label, bold, italic
+    and code marks, heading marks and bullets dropped, and a web address without "https://"
+    or "www." ("www.rytukhata.com/" is said "rytukhata.com"). Words are never changed, only
+    the marks around them, so a line with none comes back as it was."""
+    out = _MD_LINK.sub(_link_said, text)
+    out = _MD_CODE.sub(r"\1", out)
+    for _ in range(2):
+        # Twice: bold inside italic ("***word***") leaves one pair after the first pass.
+        out = _MD_EMPHASIS.sub(_emphasis_said, out)
+    out = _MD_LINE_MARK.sub("", out)
+    out = _said_address(out)
+    return out if out != text else text
+
+
+def markdown_in(text: str) -> str | None:
+    """The first piece of `text` the voice would read out as formatting: a markdown link,
+    bold, italic or code marks, a heading mark or a bullet, or a web address written with
+    "https://" or "www."; None for a line with none."""
+    for pattern in (_MD_LINK, _MD_CODE, _MD_EMPHASIS, _MD_LINE_MARK, _WEB_PREFIX):
+        found = pattern.search(text)
+        if found is not None and found.group(0).strip():
+            return found.group(0).strip()
+    return None
+
+
+MARKDOWN_RULE: Final = (
+    "no markdown: no links, asterisks, backticks, headings or bullets; a web address as it "
+    "is read, with no www or https"
+)
+
+
+def markdown_problem(where: str, text: str) -> str | None:
+    """A problem naming the formatting in a line the agent says, for a repair; None when the
+    line has none."""
+    found = markdown_in(text)
+    if found is None:
+        return None
+    said = said_as_read(found).strip() or "the words alone"
+    return (
+        f'{where}: has "{found[:80]}", which the voice reads out mark by mark; say it as it '
+        f'is read ("{said[:80]}"): {MARKDOWN_RULE}.'
+    )
+
+
 Side = Literal["agent", "caller"]
 
 
@@ -470,6 +574,7 @@ __all__ = [
     "HONORIFICS_PER_LINE",
     "INTRODUCED_GREETING_RULE",
     "INTRODUCED_NAMES_RULE",
+    "MARKDOWN_RULE",
     "OWN_LETTERS_RULE",
     "OWN_LETTER_LANGUAGES",
     "OWN_SCRIPT_RULE",
@@ -489,11 +594,14 @@ __all__ = [
     "introduced_opening_problem",
     "latin_word_problem",
     "latin_words",
+    "markdown_in",
+    "markdown_problem",
     "names_used",
     "opens_with_greeting",
     "own_script_problem",
     "question_end_problem",
     "reads_as_romanised",
+    "said_as_read",
     "textbook_note",
     "textbook_problem",
     "textbook_words",

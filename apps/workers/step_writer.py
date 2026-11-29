@@ -44,9 +44,11 @@ from calevate_shared.call_script import (
     StepExamples,
 )
 from calevate_shared.spoken_guard import (
+    MARKDOWN_RULE,
     english_problem,
     has_indic_letters,
     honorific_once,
+    said_as_read,
     spoken_swapped,
 )
 from calevate_shared.spoken_style import style_for
@@ -56,6 +58,7 @@ from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON
 from apps.api.agents.owner_plan_text import OwnerAction, says_first
 from apps.api.agents.script_lint import PLACED_LATER_RULE, names_caller_action, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
+from apps.api.agents.turn_checks import without_reaction
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
 if TYPE_CHECKING:
@@ -116,7 +119,7 @@ STEP_INSTRUCTION: Final = (
     "Never tell them anything about them or the business that the step, facts or sources do "
     "not say, nor that records show something: the agent looks nothing up. Use only the "
     "facts, figures and names given. "
-    f"{OFFER_RULE} No brackets, symbols, lists or emoji. Return ONLY JSON."
+    f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji. Return ONLY JSON."
 )
 
 #: What a step that walks the person through a phone, an app or a website is told besides
@@ -490,7 +493,10 @@ def undoubled(line: str) -> str:
 
 
 def _text(value: Any, limit: int) -> str:
-    return " ".join(value.split())[:limit] if isinstance(value, str) else ""
+    """A field of a writer's answer as it is stored: on one line, cut to `limit`, and without
+    the markdown a chat model adds (`spoken_guard.said_as_read`), whatever the field: the
+    voice reads a mark out, and an instruction's link is copied into what the agent says."""
+    return " ".join(said_as_read(value).split())[:limit] if isinstance(value, str) else ""
 
 
 def parsed_step(
@@ -509,7 +515,7 @@ def parsed_step(
     for row in raw.get("procedure") or []:
         if not isinstance(row, dict):
             continue
-        action = _text(row.get("action"), PROCEDURE_STEP_MAX)
+        action = without_reaction(_text(row.get("action"), PROCEDURE_STEP_MAX))
         if not action:
             continue
         if has_indic_letters(action):
@@ -534,7 +540,9 @@ def parsed_step(
         block = block if isinstance(block, dict) else {}
 
         def said(value: Any, *, tag: str = tag) -> str:
-            return undoubled(spoken_swapped(_text(value, STEP_EXAMPLE_MAX), tag, allowed=allowed))
+            line = undoubled(spoken_swapped(_text(value, STEP_EXAMPLE_MAX), tag, allowed=allowed))
+            # The close thanks before its goodbye, which is its point (`reacted_line`).
+            return line if close else without_reaction(line)
 
         turns = [t for t in (said(v) for v in block.get("turns") or []) if t]
         lines = [*turns, *(said(block.get(k)) for k in ("confused", "stuck", "busy"))]
@@ -764,7 +772,7 @@ PARTS_INSTRUCTION: Final = (
     "given each line with where it is and what failed. Return JSON: parts, one per line "
     "given, each with its path and the fixed text, changing only what the check named. A "
     "line in plain English stays in plain English; a line the agent says stays in the call "
-    "language as people speak it. Return ONLY JSON."
+    f"language as people speak it, starting with its point; {MARKDOWN_RULE}. Return ONLY JSON."
 )
 
 _PARTS_FORMAT: Final[dict[str, object]] = {

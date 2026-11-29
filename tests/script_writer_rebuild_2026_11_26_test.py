@@ -298,7 +298,9 @@ async def test_a_failing_step_is_rewritten_alone_with_its_problems(fake: FakeMod
         seen[name] = seen.get(name, 0) + 1
         raw = _good(name)
         if name == "Login" and seen[name] == 1:
-            raw["examples"][LANG]["turns"][0] = "Very good. Start Login on your phone now."
+            # A fault code cannot clear itself (a reaction first is dropped as the answer is
+            # read), so the step must go back to the model.
+            raw["examples"][LANG]["turns"][0] = "Start Login now. Tell me once it is done."
         return raw
 
     fake.answer = answer
@@ -306,9 +308,9 @@ async def test_a_failing_step_is_rewritten_alone_with_its_problems(fake: FakeMod
     assert seen["Login"] == 2
     assert all(n == 1 for k, n in seen.items() if k != "Login")
     again = [r for r in fake.requests if 'THIS STEP: "Login"' in r][-1]
-    assert "failed these checks" in again and "reaction" in again
+    assert "failed these checks" in again and "when it is done" in again
     login = next(s for s in result.script.stages if s.name == "Login")
-    assert not login.examples[LANG].turns[0].startswith("Very good")
+    assert "Tell me once" not in login.examples[LANG].turns[0]
 
 
 async def test_steps_mode_rewrites_only_the_named_step(fake: FakeModel) -> None:

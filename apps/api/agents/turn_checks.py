@@ -46,6 +46,7 @@ from calevate_shared.spoken_guard import (
     honorific_count,
     honorific_said_twice,
     latin_words,
+    markdown_in,
     opens_with_greeting,
     textbook_note,
     textbook_words,
@@ -625,13 +626,24 @@ def _symbol_problems(reply: str) -> list[TurnProblem]:
             )
         )
     symbol = _SYMBOLS.search(reply)
-    if symbol:
+    marked = markdown_in(reply)
+    if symbol and not marked:
         found.append(
             TurnProblem(
                 "symbols",
                 f"It wrote {_quoted(symbol.group(0).strip())}, which the voice reads out or "
                 "pauses on. Write for a voice: commas and full stops, no dashes, slashes, "
                 "ellipses or bullets.",
+            )
+        )
+    elif marked:
+        # One finding for a link or "https://", whose slashes `_SYMBOLS` also sees: the
+        # script's said-line check (`call_rules.said_line_problem`) names the same piece.
+        found.append(
+            TurnProblem(
+                "symbols",
+                f"It wrote {_quoted(marked)}, formatting the voice reads out mark by mark. "
+                "Say a web address as it is read, with no www or https, and use no markdown.",
             )
         )
     clock = _time_phrase(reply)
@@ -1942,6 +1954,21 @@ def reaction_lead(line: str) -> str | None:
     return " ".join(head)
 
 
+def without_reaction(line: str) -> str:
+    """`line` from its own point on, without the reaction it opens with (`reaction_lead`), for
+    a line Pip writes: the founder's rule is that a line starts with its point, never a
+    reaction, and a model asked to drop one in a repair round kept it (the first step of a
+    Telugu draft of 29 Nov 2026 still opened "no problem andi" after its rounds). A line with
+    no such reaction comes back unchanged."""
+    if reaction_lead(line) is None:
+        return line
+    flat = " ".join(line.replace(chr(0x2019), "'").split())
+    rest = _OPENER_END.split(flat, maxsplit=1)[1].strip()
+    if not rest:
+        return line
+    return rest[0].upper() + rest[1:] if rest[0].isascii() else rest
+
+
 #: The words at a reply's end that count as its closing tag. Three, not the two a script's
 #: lines are held to: a spoken Telugu question often ends on the same yes/no verb and the
 #: polite tag ("... ఉందా అండి?"), which is how the language asks, not a habit.
@@ -3168,6 +3195,7 @@ __all__ = [
     "stalled",
     "suggested_answer",
     "turn_problems",
+    "without_reaction",
     "word_checks_note",
     "wrong_weekday",
 ]

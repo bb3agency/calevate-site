@@ -1,0 +1,78 @@
+{
+  "about": "Golden lines for the script writer's spoken-line rules (30 Nov 2026): three businesses in three languages. Each 'true' case must be found by its check and each 'false' case must not. Telugu and Hindi lines need native review; they are written to the founder's spoken-style rules, not taken from a client's stored script.",
+  "businesses": [
+    {
+      "id": "telugu_app_onboarding",
+      "language": "te-IN",
+      "business_name": "Rytu Khata",
+      "agent_name": "Anjali",
+      "facts": "Rytu Khata is free for farmers. It is a web app added to the home screen from rytukhata.com. Sign in with the mobile number and the OTP from the message.",
+      "invented": [
+        {"action": "Enter password on the screen", "thing": "a password"},
+        {"line": "మీ పాస్‌వర్డ్ టైప్ చేయండి.", "thing": "a password"}
+      ],
+      "grounded": ["Type the OTP from the message", "మెసేజ్‌లో వచ్చిన OTP టైప్ చేయండి."],
+      "markdown": [
+        ["[www.rytukhata.com](https://www.rytukhata.com) అని టైప్ చేయండి.", "rytukhata.com అని టైప్ చేయండి."],
+        ["Type [www.rytukhata.com](https://www.rytukhata.com) in the browser address bar", "Type rytukhata.com in the browser address bar"]
+      ],
+      "same_ending": {
+        "true": ["మీ ఫోన్‌లో యాప్ ఓపెన్ అయ్యాక నాకు చెప్పండి.", "మీ ఫోన్‌లో పేజీ సేవ్ అయ్యాక నాకు చెప్పండి."],
+        "false_action": ["ఇప్పుడు కింద ఉన్న 'Share' బటన్ మీద నొక్కండి.", "ఇప్పుడు పైన ఉన్న 'Save' బటన్ మీద నొక్కండి."],
+        "false_same_step": ["ఇప్పుడు మీ స్క్రీన్ మీద ఏం కనిపిస్తోంది?", "మీ ఫోన్ స్క్రీన్ మీద ఏం కనిపిస్తోంది?"]
+      },
+      "reaction": {"true": "పర్వాలేదండి, మరో సారి మాట్లాడదాం.", "stripped": "మరో సారి మాట్లాడదాం.", "false": "మరో సారి మాట్లాడదాం, మీకు వీలైనప్పుడు."},
+      "formal": [
+        ["దయచేసి యాప్ మరియు వెబ్‌సైట్ చూడండి.", "యాప్ వెబ్‌సైట్ చూడండి."],
+        ["మీరు రైతు ఖాతాలో నమోదు చేసుకున్నారు.", "మీరు రైతు ఖాతాలో register చేసుకున్నారు."]
+      ],
+      "two_devices": {"true": "Chrome లేదా Safari ఓపెన్ చేయండి.", "false": "Android ఫోన్‌లో Chrome ఓపెన్ చేయండి."}
+    },
+    {
+      "id": "hindi_clinic",
+      "language": "hi-IN",
+      "business_name": "Sehat Clinic",
+      "agent_name": "Meera",
+      "facts": "Clinic timings: 9 am to 1 pm, Monday to Saturday. Bring your old prescription to the visit.",
+      "invented": [
+        {"line": "अपना आधार कार्ड साथ लाइए।", "thing": "an identity document"},
+        {"line": "डॉक्टर की फीस काउंटर पर दीजिए।", "thing": "a fee or charge"}
+      ],
+      "grounded": ["अपनी पुरानी पर्ची साथ लाइए।"],
+      "backed_fee": {"facts": "Consultation: Rs 300. Clinic timings: 9 am to 1 pm.", "line": "डॉक्टर की फीस काउंटर पर दीजिए।"},
+      "markdown": [
+        ["**सोमवार** से **शनिवार** सुबह नौ बजे आइए।", "सोमवार से शनिवार सुबह नौ बजे आइए।"]
+      ],
+      "same_ending": {
+        "true": ["रिपोर्ट मिल जाए तो मुझे बताइए।", "पर्ची मिल जाए तो मुझे बताइए।"],
+        "false_action": ["स्क्रीन पर ऊपर वाले बटन को दबाइए।", "स्क्रीन पर नीचे वाले बटन को दबाइए।"]
+      },
+      "formal": [
+        ["कृपया अपना नाम बताइए।", "अपना नाम बताइए।"]
+      ]
+    },
+    {
+      "id": "english_shop",
+      "language": "en-IN",
+      "business_name": "FreshMart",
+      "agent_name": "Riya",
+      "facts": "FreshMart, 12 MG Road, Bengaluru. Open 8 am to 10 pm. Orders on the FreshMart app: sign in with your mobile number and the OTP sent by SMS.",
+      "invented": [
+        {"line": "You can also visit our Koramangala branch.", "thing": "a branch or outlet"},
+        {"action": "Enter your password on the screen", "thing": "a password"}
+      ],
+      "grounded": ["Enter the OTP sent by SMS", "We are on MG Road, open from eight to ten."],
+      "markdown": [
+        ["Order at **www.freshmart.in/orders/** today.", "Order at freshmart.in/orders today."],
+        ["Tap `Cart` at the bottom.", "Tap Cart at the bottom."]
+      ],
+      "same_ending": {
+        "true": ["Tap Cart at the bottom, then tell me.", "Tap Pay at the top, then tell me."],
+        "false_same_step": ["Find Cart at the bottom of the screen.", "Look for Cart at the bottom of the screen."]
+      },
+      "reaction": {"true": "Okay, the order is on its way.", "stripped": "The order is on its way.", "false": "The order is on its way, okay."},
+      "two_devices": {"true": "Open the Play Store or the App Store.", "false": "On your iPhone, open Safari."},
+      "stacked": {"instruction": "Open the app, tap Cart and then tap Pay.", "actions": ["Open the app", "Tap Cart", "Tap Pay"], "labelled_action": "Sign in: tap the FreshMart icon", "true_action": "Tap Cart and tap Pay"}
+    }
+  ]
+}
