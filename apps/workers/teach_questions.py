@@ -30,7 +30,6 @@ from calevate_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import google_assist_leg
-from apps.api.agents.draft_checks import figures
 from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

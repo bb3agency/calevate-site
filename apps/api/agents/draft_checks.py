@@ -21,6 +21,7 @@ from typing import Final
 
 from calevate_shared.extraction import ExtractionField
 
+from apps.api.kb.figures import figures
 from apps.workers.redaction import MASK, redact
 
 #: The longest label an owner reads as a short heading or chip. The prompts ask for 2 to 4
@@ -146,15 +147,6 @@ def restates(candidate: ExtractionField, fields: Sequence[ExtractionField]) -> b
         if label and any(label <= content_words(choice) for choice in other.enum_values or []):
             return True
     return False
-
-
-_DIGITS: Final = re.compile(r"\d+")
-
-
-def figures(text: str) -> set[int]:
-    """The numbers written in digits in `text`, by value, so "09:00" holds the 9 an answer's
-    "9 am" says. Any script's digits count."""
-    return {int(run) for run in _DIGITS.findall(text.replace(",", ""))}
 
 
 def clip_words(value: object, limit: int) -> str:
