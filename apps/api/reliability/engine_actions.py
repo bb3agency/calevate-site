@@ -123,9 +123,9 @@ _CALLBACK_DESCRIPTION = (
 )
 _CALLBACK_CANCEL_DESCRIPTION = (
     "Call this when the caller no longer wants a call back they were promised: "
-    "'actually, don't ring me back'. It cancels every call back waiting for them. It does "
-    "NOT stop other calls: if they asked never to be called again, use add_number_to_do_not_call "
-    "instead. Do what the answer's 'say' tells you."
+    "'actually, don't ring me back'. It cancels every call back waiting for them and stops "
+    "their follow-up calls. If they asked never to be called again at all, use "
+    "add_number_to_do_not_call instead. Do what the answer's 'say' tells you."
 )
 
 
