@@ -185,3 +185,17 @@ def test_a_drift_on_several_properties_names_them_all() -> None:
     assert verdict.truthful_answer_applied is False
     assert "confidentiality rule" in _drift_detail(verdict)
     assert "Publish it again" not in _drift_detail(verdict)
+
+
+def test_a_lost_rule_beside_a_moved_voice_key_is_not_called_a_pre_rule_publish() -> None:
+    """The voice key setting is in `judge`'s checked tuple, so a drift on it beside the lost
+    rule is a second cause, not the D-674 'publish it again' case."""
+    cfg = _cfg().model_copy(update={"engine_own_voice_key": False})
+    stripped = compose_engine_prompt(cfg).replace(CONFIDENTIALITY_MARKER, "")
+    snapshot = _snapshot(cfg, prompt=stripped).model_copy(update={"engine_own_voice_key": True})
+    verdict = judge(FakeEngine(), cfg, snapshot)
+    assert verdict.state == "not_applied"
+    assert verdict.own_voice_key_applied is False
+    detail = _drift_detail(verdict)
+    assert "Publish it again" not in detail
+    assert "voice key or language model setting" in detail
