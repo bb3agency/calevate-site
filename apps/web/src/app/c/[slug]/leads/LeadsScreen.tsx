@@ -33,6 +33,7 @@ import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
 import { useReadAhead } from "@/lib/readAhead";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useStageLabel } from "@/lib/api/leadStages";
 
 import { AddToCampaign } from "./AddToCampaign";
 import { StartFollowUp } from "./StartFollowUp";
@@ -43,7 +44,7 @@ import { LeadTable } from "./LeadTable";
 import { LeadsFooter } from "./LeadsFooter";
 import { LeadsToolbar } from "./LeadsToolbar";
 import { MoreFilters, capturedFieldsOf } from "./MoreFilters";
-import { STATUSES, stageLabel } from "./StatusSelect";
+import { STATUSES } from "./StatusSelect";
 import { narrowedBeyondStatus } from "./leadFilters";
 import { PAGE_SIZE, exportRefusal, scopeLabel } from "./leadsTable";
 import { useLeadRowKit } from "./useLeadRowKit";
@@ -100,6 +101,7 @@ function keepView(org: string, view: LeadsView): void {
  * list is a different act from reading one row.
  */
 export function LeadsScreen() {
+  const stageLabel = useStageLabel();
   // `href` carries the D-22 operator marker forward on the links to each lead.
   const { session, href } = useClientRealm();
   /** Which captured field is "what they want". A failed read falls back to the core key. */
@@ -369,7 +371,7 @@ export function LeadsScreen() {
           {leads.data && (
             <p className="flex items-center gap-1 text-meta text-ink-muted">
               <span className="font-semibold tabular-nums text-ink">{formatCount(leads.data.total)}</span>{" "}
-              {scopeLabel(lens, leads.data.total)}
+              {scopeLabel(lens, leads.data.total, stageLabel)}
               <InfoTip label="these counts" align="end">
                 <p>
                   {narrowedBeyondStatus(lens)

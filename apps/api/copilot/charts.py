@@ -55,8 +55,9 @@ from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.rbac import Permission, role_has
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
-from apps.api.crm.lead_definition import GOAL_STAGE_NAME, LEAD_BAND, stage_name
+from apps.api.crm.lead_definition import LEAD_BAND, stage_name
 from apps.api.crm.schemas import LeadLensIn
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import tenant_session
 from apps.api.teach import questions as teach_questions
 
@@ -305,13 +306,16 @@ async def _leads_by_status(session: AsyncSession, ctx: ToolContext, args: ChartA
     scope = await crm_lens.resolve_lead_scope(session, _lead_lens(window))
     page = await crm_service.list_leads_page(session, limit=1, more=scope.more)
     names = list(page.status_counts)
+    stages = await stage_labels(session)
     return ChartSpec(
         chart="leads_by_status",
         args=args,
         kind="bar",
         title="People by status",
         unit="count",
-        x=ChartAxis(label="Status", bucket="category", labels=[stage_name(n) for n in names]),
+        x=ChartAxis(
+            label="Status", bucket="category", labels=[stage_name(n, stages) for n in names]
+        ),
         series=[
             ChartSeries(
                 key="leads", label="People", values=[_n(page.status_counts[n]) for n in names]
@@ -380,11 +384,12 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
         ]
         for lead in page.items
     ]
+    goal_stage = stage_name("hot", await stage_labels(session))
     return ChartSpec(
         chart="hot_leads",
         args=args,
         kind="table",
-        title=GOAL_STAGE_NAME,
+        title=goal_stage,
         unit="leads",
         columns=[
             ChartColumn(key="lead", label="Lead"),
@@ -394,7 +399,7 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
         ],
         rows=rows,
         total=_n(page.total),
-        counted=f"Every lead at {GOAL_STAGE_NAME} now, most recently changed first.",
+        counted=f"Every lead at {goal_stage} now, most recently changed first.",
         open=ChartOpen(screen="Leads", path="/leads", query={"status": "hot"}),
         shown=_shown(len(rows), page.total),
         of=_of(len(rows), page.total),

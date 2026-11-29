@@ -36281,6 +36281,70 @@
         "title": "ImpersonationGrantRenewIn",
         "type": "object"
       },
+      "ImportColumnIO": {
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Header",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "phone",
+              "name",
+              "detail",
+              "skip"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "header",
+          "role"
+        ],
+        "title": "ImportColumnIO",
+        "type": "object"
+      },
+      "ImportColumnsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ImportColumnIO"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "ImportColumnsIn",
+        "type": "object"
+      },
+      "ImportColumnsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ImportColumnIO"
+            },
+            "maxItems": 100,
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "ImportColumnsOut",
+        "type": "object"
+      },
       "ImprovementOut": {
         "additionalProperties": false,
         "description": "The \"Improve my agent\" proposal (D-1017). Script fixes are a Pip draft on one of the\nagent's Inbound lines or campaigns (`holder`), reviewed there; `edits` says what that\ndraft changed. Facts are kept or left here one by one, never applied by themselves.",
@@ -41843,6 +41907,53 @@
           "active"
         ],
         "title": "LeadSquaredEndpointOut",
+        "type": "object"
+      },
+      "LeadStagesIn": {
+        "additionalProperties": false,
+        "description": "The business's names for its stages, every one at once. A blank or omitted stage\nreads by the platform's name.",
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "maxLength": 30,
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "new",
+                "contacted",
+                "interested",
+                "hot",
+                "won",
+                "lost"
+              ]
+            },
+            "title": "Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "title": "LeadStagesIn",
+        "type": "object"
+      },
+      "LeadStagesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageOut"
+            },
+            "maxItems": 6,
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages"
+        ],
+        "title": "LeadStagesOut",
         "type": "object"
       },
       "LeadSuggestionAnsweredOut": {
@@ -64350,6 +64461,92 @@
           "target"
         ],
         "title": "StageBranch",
+        "type": "object"
+      },
+      "StageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "default_label": {
+            "title": "Default Label",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "new",
+              "contacted",
+              "interested",
+              "hot",
+              "won",
+              "lost"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "named": {
+            "title": "Named",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "default_label",
+          "named"
+        ],
+        "title": "StageOut",
+        "type": "object"
+      },
+      "StageSuggestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "enum": [
+              "new",
+              "contacted",
+              "interested",
+              "hot",
+              "won",
+              "lost"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "names"
+        ],
+        "title": "StageSuggestionOut",
+        "type": "object"
+      },
+      "StageSuggestionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/StageSuggestionOut"
+            },
+            "maxItems": 6,
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions"
+        ],
+        "title": "StageSuggestionsOut",
         "type": "object"
       },
       "StartVerificationIn": {
@@ -106275,6 +106472,71 @@
         "x-calevate-permission": "org:manage"
       }
     },
+    "/v1/contact-import/columns": {
+      "get": {
+        "operationId": "get_columns_v1_contact_import_columns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportColumnsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The contact-file columns this business has mapped before",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
+      },
+      "put": {
+        "description": "Merged into the business's saved columns by header, newest choice last. The phone and name columns, the details kept for the agent and the columns left out are all remembered; headers only, never a cell.",
+        "operationId": "put_columns_v1_contact_import_columns_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportColumnsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportColumnsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Save what each column of a contact file holds, for the next file",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "leads:dispatch"
+      }
+    },
     "/v1/copilot/actions": {
       "get": {
         "description": "One page of THIS person's activity log. Refused attempts are rows too, without their\narguments. Scoped on the person as well as the account (`action_log.list_actions`).",
@@ -115923,6 +116185,99 @@
         "summary": "Dry-run a sample lead end-to-end WITHOUT placing a call (SURFACES \u00a72b)",
         "tags": [
           "lead-ingest"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/lead-stages": {
+      "get": {
+        "operationId": "get_stages_v1_lead_stages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadStagesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every lead stage, by the name this business reads it",
+        "tags": [
+          "leads"
+        ],
+        "x-calevate-permission": "leads:read"
+      },
+      "put": {
+        "description": "Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the platform's again. Two stages may not share a name.",
+        "operationId": "put_stages_v1_lead_stages_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadStagesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadStagesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Name the lead stages in the business's own words",
+        "tags": [
+          "leads"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/lead-stages/suggestions": {
+      "get": {
+        "operationId": "get_suggestions_v1_lead_stages_suggestions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageSuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stage names the business's own campaign goals and call outcomes offer",
+        "tags": [
+          "leads"
         ],
         "x-calevate-permission": "org:manage"
       }

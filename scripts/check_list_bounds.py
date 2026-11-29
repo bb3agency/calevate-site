@@ -762,6 +762,32 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/admin/tenants/{tenant_id}/lead-fields/core-labels": BoundedByConstruction(
         by="the same render as `GET /v1/lead-fields`, for one named tenant."
     ),
+    "GET /v1/lead-stages": BoundedByConstruction(
+        by=(
+            "one row per stage key, `crm.lead_definition.STAGE_KEYS` (the `LeadStatus` "
+            "Literal and the `ck_leads_status_enum` CHECK), and the response model's "
+            "`max_length`."
+        )
+    ),
+    "PUT /v1/lead-stages": BoundedByConstruction(
+        by="the same render as `GET /v1/lead-stages`, after the business names its stages."
+    ),
+    "GET /v1/lead-stages/suggestions": BoundedByConstruction(
+        by=(
+            "at most one entry per stage key (`STAGE_KEYS`), each holding at most "
+            "`crm.stage_labels.MAX_SUGGESTIONS` names, both in the response model's "
+            "`max_length`."
+        )
+    ),
+    "GET /v1/contact-import/columns": BoundedByConstruction(
+        by=(
+            "the saved map is cut to `crm.import_columns.MAX_SAVED_COLUMNS` on every write "
+            "and every read (`clean_columns`), and the response model's `max_length`."
+        )
+    ),
+    "PUT /v1/contact-import/columns": BoundedByConstruction(
+        by="the same render as `GET /v1/contact-import/columns`, after the merge."
+    ),
     "POST /v1/admin/tenants/{tenant_id}/lead-fields/draft": BoundedByConstruction(
         by=(
             "the one draft row, whose fields are at most "

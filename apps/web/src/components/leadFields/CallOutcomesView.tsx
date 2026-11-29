@@ -18,7 +18,8 @@ import { ActionButton } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
-import { GOAL_STAGE } from "@/lib/goalStage";
+import { useStageLabel } from "@/lib/api/leadStages";
+import { stageLabel as platformStageLabel } from "@/lib/goalStage";
 import {
   FIELD,
   FIELD_LABEL,
@@ -41,12 +42,13 @@ import { examplesFor, type VerticalExamples } from "@/lib/verticalExamples";
 
 type OutcomeExamples = Pick<VerticalExamples, "outcomeLabel" | "outcomeMeaning">;
 
-/** How far a call moves the lead, in the owner's words. Never Won or Lost: those are a person's. */
-export const LEAD_MOVE_WORDS: Readonly<Record<LeadMove, string>> = {
-  contacted: "Contacted",
-  interested: "Interested",
-  hot: GOAL_STAGE,
-};
+/** How far a call can move the lead. Never Won or Lost: those are a person's. */
+export const LEAD_MOVES: readonly LeadMove[] = ["contacted", "interested", "hot"];
+
+/** Each move by the stage it reaches, in the business's own names when given. */
+export function leadMoveWords(stageLabel: (stage: string) => string = platformStageLabel): Record<LeadMove, string> {
+  return { contacted: stageLabel("contacted"), interested: stageLabel("interested"), hot: stageLabel("hot") };
+}
 
 /** One row being edited. `key` is the stored key, or null for a new outcome. */
 export interface OutcomeRow {
@@ -217,6 +219,7 @@ function OutcomesEditor({
   draft: DraftOutcomes;
   examples: OutcomeExamples;
 }) {
+  const moveWords = leadMoveWords(useStageLabel());
   const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(agent));
   const validation = useFormValidation();
   const saved = useMemo(() => JSON.stringify(toWire(toRows(agent))), [agent]);
@@ -357,9 +360,9 @@ function OutcomesEditor({
                       onChange={(event) => patch(row.uid, { lead_status: event.target.value as LeadMove })}
                       className={FIELD}
                     >
-                      {(Object.keys(LEAD_MOVE_WORDS) as LeadMove[]).map((value) => (
+                      {LEAD_MOVES.map((value) => (
                         <option key={value} value={value}>
-                          {LEAD_MOVE_WORDS[value]}
+                          {moveWords[value]}
                         </option>
                       ))}
                     </select>

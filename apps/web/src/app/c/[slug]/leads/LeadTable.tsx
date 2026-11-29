@@ -10,6 +10,8 @@ import { copyText } from "@/components/interior/copy-button";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import type { Lead } from "@/lib/api/leads";
 import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useStageLabels } from "@/lib/api/leadStages";
+import { goalReachedWords } from "@/lib/goalStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeadsPhoneList } from "./LeadsPhoneList";
@@ -33,6 +35,7 @@ const PHONE = "(max-width: 639px)";
  * share. The ⋯ menu carries the same actions wherever there is a mouse or a keyboard.
  */
 export function LeadTable({ kit, partialNote }: { kit: LeadRowKit; partialNote?: string }) {
+  const reached = goalReachedWords(useStageLabels());
   const nouns = useLeadNouns();
   const {
     items, columns, canCall, maySelect, ticked, setTicked,
@@ -115,7 +118,7 @@ export function LeadTable({ kit, partialNote }: { kit: LeadRowKit; partialNote?:
           announceArrivals={(arrived) => {
             const goal = arrived.filter((lead) => lead.status === "hot").length;
             if (goal === 0) return null;
-            return goal === 1 ? "Someone new reached a goal." : `${goal} new people reached a goal.`;
+            return goal === 1 ? `Someone new ${reached}.` : `${goal} new people ${reached}.`;
           }}
         />
       ) : filtered || askTerm ? (

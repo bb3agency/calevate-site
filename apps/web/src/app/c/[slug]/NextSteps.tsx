@@ -48,6 +48,8 @@ import type { AccountReadiness, ReadinessFix } from "@/lib/api/readiness";
 import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
 import { activeTrial, walletState, type useWallet } from "@/lib/api/wallet";
 import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { useStageLabels } from "@/lib/api/leadStages";
+import { goalReachedWords } from "@/lib/goalStage";
 
 import { readinessBand } from "./agents/AgentReadiness";
 import { HOME, READINESS_WHY } from "./_ui/copy";
@@ -200,6 +202,7 @@ export function NextSteps({
 }) {
   const [opened, setOpened] = useState<boolean | null>(null);
   const caps = useBusinessCapabilities();
+  const stageLabels = useStageLabels();
   const steps: Step[] = [];
   const hide = useSetupAction(session);
   // On success the step leaves with the button that hid it, so the toast is the only place
@@ -347,7 +350,12 @@ export function NextSteps({
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(data.hot_leads_open)}</span>{" "}
-          {HOME.goalReached(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
+          {HOME.goalReached(
+            data.hot_leads_open,
+            caps.callerNoun ?? "person",
+            callersWord(caps, "people"),
+            goalReachedWords(stageLabels),
+          )}
         </>
       ),
       to: "/leads",

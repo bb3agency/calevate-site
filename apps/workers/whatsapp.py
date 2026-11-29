@@ -179,7 +179,8 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
-from apps.api.crm.lead_definition import GOAL_STAGE_NAME
+from apps.api.crm.lead_definition import stage_name
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
@@ -547,15 +548,18 @@ async def resolve_destination(session: AsyncSession, tenant_id: UUID) -> Destina
 # --- the job -------------------------------------------------------------------
 
 
-def _compose_variables(triggers: list[str]) -> tuple[str, ...]:
+def _compose_variables(
+    triggers: list[str], stages: dict[str, str] | None = None
+) -> tuple[str, ...]:
     """The single approved template variable: WHY this lead is hot.
 
     A trigger is a reason the owner configured (`team_alerts.reason_label`): an outcome's
     label, a chosen answer, a Follow-up's own `why`. Written by the owner or the AI draft
     from the business's own details, never caller-supplied text, so nothing here can carry
-    a caller's name, number or words into a third party's system.
+    a caller's name, number or words into a third party's system. With no reason it is the
+    goal stage by the business's own name (`stages`), which the owner wrote too.
     """
-    return (", ".join(triggers) if triggers else GOAL_STAGE_NAME.lower(),)
+    return (", ".join(triggers) if triggers else stage_name("hot", stages).lower(),)
 
 
 async def notify_hot_lead_whatsapp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -602,7 +606,9 @@ async def notify_hot_lead_whatsapp(ctx: dict[str, Any], payload: dict[str, Any])
                     to_e164=destination.to_e164,
                     template=settings.whatsapp_template_hot_lead,
                     locale=settings.whatsapp_template_locale,
-                    variables=_compose_variables(triggers),
+                    variables=_compose_variables(
+                        triggers, await stage_labels(session, tenant_id=tenant_id)
+                    ),
                 )
             )
 

@@ -36,8 +36,14 @@ from apps.api.billing.plans import IST
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import goal_outcome_labels
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, GOAL_STAGE_NAME
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    GOAL_BAND,
+    goal_reached_words,
+    stage_name,
+)
 from apps.api.crm.performance import CONNECTED_SQL
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
 
@@ -79,6 +85,8 @@ class DailySummary:
     #: What this business calls a lead; the platform's words until it is judged.
     words: CallerWords = field(default_factory=CallerWords)
     slot: Slot = "evening"
+    #: The business's own stage names (`crm.stage_labels`); `{}` reads the platform's.
+    stages: dict[str, str] = field(default_factory=dict)
 
     @property
     def when(self) -> str:
@@ -173,6 +181,7 @@ async def build_summary(
         follow_ups_waiting=follow_ups,
         words=await caller_words_for(session, tenant_id),
         slot=slot,
+        stages=await stage_labels(session, tenant_id=tenant_id),
     )
 
 
@@ -207,9 +216,10 @@ def email_subject(summary: DailySummary) -> str:
 
 
 def email_lines(summary: DailySummary) -> list[str]:
+    reached = goal_reached_words(summary.stages)
     return [
         f"{_count(summary.answered, 'call')} answered and {summary.missed} missed {summary.when}.",
-        f"{_new_leads(summary)}, {summary.hot_leads} of them reached a goal.",
+        f"{_new_leads(summary)}, {summary.hot_leads} of them {reached}.",
         f"{_count(summary.follow_ups_waiting, 'call-back')} waiting for you.",
     ]
 
@@ -227,7 +237,7 @@ def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
     ]
     facts += [
         (
-            lead.goal or GOAL_STAGE_NAME,
+            lead.goal or stage_name("hot", summary.stages),
             f"{lead.name or 'Name not captured'} ({lead.phone_masked})",
         )
         for lead in summary.top_hot

@@ -22,6 +22,7 @@ import { StatusSelect } from "./StatusSelect";
 import { INLINE_EDIT, cellValue } from "./leadsTable";
 import { needsAttention, outcomeWords } from "@/lib/callReview";
 import { leadNextStep, sourceLabel, stageSetBy } from "@/lib/leadLabels";
+import { useStageLabels } from "@/lib/api/leadStages";
 import type { LeadRowKit } from "./leadRowKit";
 import type { ReadAheadProps } from "@/lib/readAhead";
 
@@ -76,6 +77,7 @@ export function useLeadRowKit({
   stageCount: (stage: LeadStatus) => number | undefined;
   readAhead?: (leadId: string) => ReadAheadProps;
 }): LeadRowKit {
+  const stageLabels = useStageLabels();
   const targetOf = (lead: Lead): FollowUpTarget => ({
     key: lead.id,
     name: lead.name ?? formatPhone(lead.phone_e164),
@@ -191,6 +193,7 @@ export function useLeadRowKit({
               <StatusSelect
                 value={lead.status}
                 label={`Status for ${lead.name ?? lead.phone_e164}`}
+                labels={stageLabels}
                 disabled={rows.pendingFor(lead.id) || readOnly}
                 onChange={(next) => rows.edit(lead.id, { status: next })}
                 className={`${INLINE_EDIT} hover:border-line`}
@@ -264,6 +267,7 @@ export function useLeadRowKit({
     statusCell: (lead, className) => (
       <StatusSelect
         value={lead.status}
+        labels={stageLabels}
         label={`Status for ${lead.name ?? lead.phone_e164}`}
         disabled={rows.pendingFor(lead.id) || readOnly}
         onChange={(next) => rows.edit(lead.id, { status: next })}

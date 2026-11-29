@@ -1,16 +1,18 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { DRAFT_REQUEST } from "@/components/leadFields/LeadDetailsView";
 import { followServer, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
 import type { LeadFields, LeadFieldsJob } from "@/lib/api/leadFields";
 import { businessTypeLabel } from "@/lib/businessTypes";
+import { goalReachedWords, stageLabel } from "@/lib/goalStage";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
-import { problem, renderClientPage } from "./harness";
+import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
 
 /**
  * Lead details (founder decision 15; per campaign and line since D-1029): the fixed core shown
@@ -279,7 +281,7 @@ describe("the core in the business's own words", () => {
         core_fields: [field("name", "Name"), field("need", "Crop issue")],
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Rename/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
     fireEvent.change(screen.getByRole("textbox", { name: /What they want, or why they called/ }), {
       target: { value: "Crop issue" },
     });
@@ -707,5 +709,74 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     await screen.findByText("Checking what it’s for, the script and recent calls…");
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/check`)).toBe(true);
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  });
+});
+
+describe("the stages in the business's own words", () => {
+  const named = (labels: Record<string, string>) => ({
+    stages: PLATFORM_LEAD_STAGES.stages.map((s) => (labels[s.key] ? { ...s, label: labels[s.key], named: true } : s)),
+  });
+
+  it("names the goal stage from a suggestion and sends the others back as blank", async () => {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": leadFields(),
+      "/v1/lead-stages/suggestions": { suggestions: [{ key: "hot", names: ["App installed", "Install the app"] }] },
+      "PUT /v1/lead-stages": named({ hot: "App installed" }),
+    });
+    await screen.findByRole("heading", { name: "Stage names" });
+    expect(screen.getByText("Goal reached")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Rename stages" }));
+    const offered = await screen.findByRole("group", { name: "Names for Goal reached" });
+    fireEvent.click(within(offered).getByRole("button", { name: "App installed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save names" }));
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === "PUT");
+      expect(put?.path).toBe("/v1/lead-stages");
+      expect(JSON.parse(put?.body ?? "{}")).toEqual({
+        labels: { new: "", contacted: "", interested: "", hot: "App installed", won: "", lost: "" },
+      });
+    });
+    expect(await screen.findByText("App installed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save names" })).toBeNull();
+  });
+
+  it("offers no stage rename, and asks for no suggestions, to someone who may not change it", async () => {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read", "leads:read"] },
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": leadFields(),
+      "/v1/lead-stages": named({ hot: "Site visit booked" }),
+    });
+    expect(await screen.findByText("Site visit booked")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rename stages" })).toBeNull();
+    expect(calls.some((c) => c.path === "/v1/lead-stages/suggestions")).toBe(false);
+  });
+});
+
+describe("a stage by the business's own name", () => {
+  it("reads the business's name, and the platform's until it names one", () => {
+    expect(stageLabel("hot")).toBe("Goal reached");
+    expect(stageLabel("hot", { hot: "App installed" })).toBe("App installed");
+    expect(stageLabel("won", { hot: "App installed" })).toBe("Won");
+    expect(goalReachedWords()).toBe("reached a goal");
+    expect(goalReachedWords({ hot: "App installed" })).toBe("at App installed");
+  });
+
+  it("offers the business's names in the stage control, keeping the stage keys", () => {
+    render(
+      <StatusSelect
+        value="hot"
+        label="Stage"
+        disabled={false}
+        onChange={() => {}}
+        className=""
+        labels={{ hot: "App installed" }}
+      />,
+    );
+    const options = Array.from(screen.getByRole("combobox", { name: "Stage" }).querySelectorAll("option"));
+    expect(options.map((o) => o.textContent)).toEqual(["New", "Contacted", "Interested", "App installed", "Won", "Lost"]);
+    expect(options.map((o) => o.value)).toEqual(["new", "contacted", "interested", "hot", "won", "lost"]);
   });
 });

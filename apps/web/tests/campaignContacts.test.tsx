@@ -31,6 +31,8 @@ vi.mock("@/lib/api/campaignWorkspace", async (original) => ({
  */
 
 const entries = (text: string) => rowsToEntries(parseCsv(text)).entries;
+/** The editor remembers a file's columns once the owner confirms them. */
+const SAVES_COLUMNS = { "PUT /v1/contact-import/columns": { columns: [] } };
 
 describe("the file hint", () => {
   it("is one line naming no script and no vertical's column", () => {
@@ -203,11 +205,12 @@ describe("the contact editor", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("imports a chosen file and reports what it found", async () => {
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     const file = new File(["phone,name\n9876543210,Priya\n12345,Bad\n9876543210,Dup"], "list.csv", {
       type: "text/csv",
     });
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Add 3 rows" }));
 
     await screen.findByText(/Added 3 rows from list\.csv/);
     expect(screen.getByText("1 ready")).toBeTruthy();
@@ -218,11 +221,12 @@ describe("the contact editor", () => {
 
   it("reads an Excel sheet on the server and checks its rows as a CSV's", async () => {
     vi.mocked(contactsFromExcel).mockResolvedValue({ csv: "phone,name\n9876543210,Priya\n12345,Bad", rows: 2 });
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     const file = new File(["not really a workbook"], "list.xlsx", {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
     fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Add 2 rows" }));
 
     await screen.findByText(/Added 2 rows from list\.xlsx/);
     expect(screen.getByText("1 ready")).toBeTruthy();
@@ -233,7 +237,7 @@ describe("the contact editor", () => {
     vi.mocked(contactsFromExcel).mockRejectedValue(
       new ApiProblem(422, { title: "Unreadable sheet", detail: "This sheet has no phone column.", retryable: false }),
     );
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     const file = new File(["x"], "list.xlsx", {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
@@ -270,7 +274,7 @@ describe("the contact editor", () => {
   });
 
   it("adds one contact, and pastes rows from a spreadsheet", async () => {
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Phone" }), { target: { value: "98765 43210" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -281,7 +285,64 @@ describe("the contact editor", () => {
       target: { value: "phone\tname\n9876501234\tRavi" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add these rows" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 row" }));
     expect(screen.getByText("2 ready")).toBeTruthy();
+  });
+
+  it("asks which column is which, starting from the guess, and remembers the choice", async () => {
+    const { calls } = await renderClientPage(<Harness />, {
+      "PUT /v1/contact-import/columns": { columns: [] },
+    });
+    const file = new File(["Mobile No,Farmer name,Village,Aadhaar\n9876543210,Ramu,Kondapur,1234"], "kharif.csv", {
+      type: "text/csv",
+    });
+    fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
+    expect(await screen.findByText("Which column is which?")).toBeTruthy();
+    const choice = (header: string) => screen.getByRole("combobox", { name: new RegExp(`^${header}`) }) as HTMLSelectElement;
+    expect(choice("Mobile No").value).toBe("phone");
+    expect(choice("Farmer name").value).toBe("name");
+    expect(choice("Village").value).toBe("detail");
+    fireEvent.change(choice("Aadhaar"), { target: { value: "skip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 row" }));
+
+    await screen.findByText(/Added 1 row from kharif\.csv\. Left out: Aadhaar\./);
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === "PUT");
+      expect(put?.path).toBe("/v1/contact-import/columns");
+      expect(JSON.parse(put?.body ?? "{}")).toEqual({
+        columns: [
+          { header: "Mobile No", role: "phone" },
+          { header: "Farmer name", role: "name" },
+          { header: "Village", role: "detail" },
+          { header: "Aadhaar", role: "skip" },
+        ],
+      });
+    });
+  });
+
+  it("opens a known sheet with the business's saved choices, and holds Add until there is one phone", async () => {
+    await renderClientPage(<Harness />, {
+      "/v1/contact-import/columns": {
+        columns: [
+          { header: "contact", role: "phone" },
+          { header: "plot", role: "skip" },
+        ],
+      },
+    });
+    // Let the saved columns arrive before the file is read.
+    await waitFor(() => expect(screen.getByLabelText("Your contacts file")).toBeTruthy());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const file = new File(["Phone,Contact,Plot\n9876500000,9876543210,4 acres"], "sheet.csv", { type: "text/csv" });
+    fireEvent.change(screen.getByLabelText("Your contacts file"), { target: { files: [file] } });
+    await screen.findByText("Which column is which?");
+    const choice = (header: string) => screen.getByRole("combobox", { name: new RegExp(`^${header}`) }) as HTMLSelectElement;
+    expect(choice("Contact").value).toBe("phone");
+    expect(choice("Phone").value).toBe("detail");
+    expect(choice("Plot").value).toBe("skip");
+
+    fireEvent.change(choice("Contact"), { target: { value: "skip" } });
+    expect(screen.getByRole("alert").textContent).toBe("Pick the column with phone numbers.");
+    expect((screen.getByRole("button", { name: "Add 1 row" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("finds a row by search", async () => {
@@ -323,7 +384,7 @@ describe("the contact editor", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     fireEvent.click(screen.getByRole("button", { name: "Sample CSV" }));
 
     expect(click).toHaveBeenCalledTimes(1);
@@ -334,7 +395,7 @@ describe("the contact editor", () => {
   });
 
   it("states the do-not-call rule as a fact, with no control to turn it off", async () => {
-    await renderClientPage(<Harness />, {});
+    await renderClientPage(<Harness />, SAVES_COLUMNS);
     expect(screen.getByText(/Do-not-call numbers are never dialled/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();

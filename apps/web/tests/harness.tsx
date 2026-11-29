@@ -360,6 +360,12 @@ export function stubApi(routes: Routes): ApiCall[] {
         // per-trade table every existing assertion was written against. A test about the
         // generated examples names the route itself.
         if (scoped === "GET /v1/business-copy") return jsonResponse(NO_BUSINESS_COPY);
+        // THE BUSINESS'S STAGE NAMES AND SAVED CONTACT COLUMNS, answered "none of its own" by
+        // default: every screen with a stage on it reads the names, and the contact editor reads
+        // the columns. A test about either names the route itself.
+        if (scoped === "GET /v1/lead-stages") return jsonResponse(PLATFORM_LEAD_STAGES);
+        if (scoped === "GET /v1/lead-stages/suggestions") return jsonResponse({ suggestions: [] });
+        if (scoped === "GET /v1/contact-import/columns") return jsonResponse({ columns: [] });
         // HELP AND THE SHELL (W12.3, W12.6, W7.3), answered with the quiet defaults: no support
         // contact set, a login in one business, and nobody remembered. A test about one names
         // its route.
@@ -630,6 +636,14 @@ export const NOTHING_TO_HEAR = {
   unavailable_rule: "first_words_not_written",
   unavailable_reason: "It has nothing to say yet. Its script is still being written.",
   parts: [],
+};
+
+/** `GET /v1/lead-stages` for a business that has named no stage. */
+export const PLATFORM_LEAD_STAGES = {
+  stages: (["new", "contacted", "interested", "hot", "won", "lost"] as const).map((key) => {
+    const label = key === "hot" ? "Goal reached" : key.charAt(0).toUpperCase() + key.slice(1);
+    return { key, label, default_label: label, named: false };
+  }),
 };
 
 /** `GET /v1/business-copy` before the first copy lands. See the fallback in `stubApi`. */

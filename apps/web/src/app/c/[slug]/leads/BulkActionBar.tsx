@@ -14,8 +14,9 @@ import type {
   LeadStatus,
   Member,
 } from "@/lib/api/leads";
+import { useStageLabel } from "@/lib/api/leadStages";
 
-import { STATUSES, stageLabel } from "./StatusSelect";
+import { STATUSES } from "./StatusSelect";
 
 /**
  * Bulk actions on the leads table — the half slice Z deferred, and its guardrails.
@@ -125,6 +126,7 @@ export function BulkActionBar({
    */
   renderPlan: (planId: string) => ReactNode;
 }) {
+  const stageLabel = useStageLabel();
   const [action, setAction] = useState<LeadBulkAction>("status");
   const [status, setStatus] = useState<LeadStatus>("contacted");
   /** "" is the real "Unassigned" option, which the API takes as an explicit `null`. */

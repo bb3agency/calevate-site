@@ -15,8 +15,8 @@ import { useLeadNouns } from "@/lib/businessCapabilities";
 import { outcomeWords } from "@/lib/callReview";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
+import { useStageLabel } from "@/lib/api/leadStages";
 
-import { stageLabel } from "./leads/StatusSelect";
 
 /** A row either opens a screen or hands the words to Pip. */
 type Destination = CommandItem & { href?: string; ask?: string };
@@ -81,6 +81,7 @@ export function ClientFind({ slug }: { slug: string }) {
 }
 
 function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
+  const stageLabel = useStageLabel();
   const router = useRouter();
   const { session, href } = useClientRealm();
   const nouns = useLeadNouns();

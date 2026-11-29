@@ -12,6 +12,7 @@ import type { Wallet } from "@/lib/api/wallet";
 import { activeTrialBlock, agentRow } from "./fixtures/sharedReads";
 import {
   NO_BUSINESS_COPY,
+  PLATFORM_LEAD_STAGES,
   browserOffline,
   problem,
   renderClientPage,
@@ -317,6 +318,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/billing/wallet": wallet(),
     "/v1/calls?limit=6": [],
     "/v1/agents": [],
+    "/v1/lead-stages": PLATFORM_LEAD_STAGES,
     "/v1/agents/stats": [],
     "/v1/campaigns": [],
     "/v1/campaigns/numbers": [],

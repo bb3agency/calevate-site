@@ -9940,6 +9940,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contact-import/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The contact-file columns this business has mapped before */
+        get: operations["get_columns_v1_contact_import_columns_get"];
+        /**
+         * Save what each column of a contact file holds, for the next file
+         * @description Merged into the business's saved columns by header, newest choice last. The phone and name columns, the details kept for the agent and the columns left out are all remembered; headers only, never a cell.
+         */
+        put: operations["put_columns_v1_contact_import_columns_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/copilot/actions": {
         parameters: {
             query?: never;
@@ -13706,6 +13727,44 @@ export interface paths {
          *     that a rule the guardrail enforces rather than a habit this function has.
          */
         post: operations["test_webhook_v1_lead_sources__webhook_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every lead stage, by the name this business reads it */
+        get: operations["get_stages_v1_lead_stages_get"];
+        /**
+         * Name the lead stages in the business's own words
+         * @description Only the name shown on this business's screens, alerts, summaries and exports changes; the stage key every rule, count and filter reads stays the platform's. A blank name shows the platform's again. Two stages may not share a name.
+         */
+        put: operations["put_stages_v1_lead_stages_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-stages/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stage names the business's own campaign goals and call outcomes offer */
+        get: operations["get_suggestions_v1_lead_stages_suggestions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -29837,6 +29896,26 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** ImportColumnIO */
+        ImportColumnIO: {
+            /** Header */
+            header: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "phone" | "name" | "detail" | "skip";
+        };
+        /** ImportColumnsIn */
+        ImportColumnsIn: {
+            /** Columns */
+            columns: components["schemas"]["ImportColumnIO"][];
+        };
+        /** ImportColumnsOut */
+        ImportColumnsOut: {
+            /** Columns */
+            columns: components["schemas"]["ImportColumnIO"][];
+        };
         /**
          * ImprovementOut
          * @description The "Improve my agent" proposal (D-1017). Script fixes are a Pip draft on one of the
@@ -31943,6 +32022,22 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+        };
+        /**
+         * LeadStagesIn
+         * @description The business's names for its stages, every one at once. A blank or omitted stage
+         *     reads by the platform's name.
+         */
+        LeadStagesIn: {
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+        };
+        /** LeadStagesOut */
+        LeadStagesOut: {
+            /** Stages */
+            stages: components["schemas"]["StageOut"][];
         };
         /** LeadSuggestionAnsweredOut */
         LeadSuggestionAnsweredOut: {
@@ -40233,6 +40328,35 @@ export interface components {
             via?: components["schemas"]["CanvasPosition"] | null;
             /** When */
             when: string;
+        };
+        /** StageOut */
+        StageOut: {
+            /** Default Label */
+            default_label: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "new" | "contacted" | "interested" | "hot" | "won" | "lost";
+            /** Label */
+            label: string;
+            /** Named */
+            named: boolean;
+        };
+        /** StageSuggestionOut */
+        StageSuggestionOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "new" | "contacted" | "interested" | "hot" | "won" | "lost";
+            /** Names */
+            names: string[];
+        };
+        /** StageSuggestionsOut */
+        StageSuggestionsOut: {
+            /** Suggestions */
+            suggestions: components["schemas"]["StageSuggestionOut"][];
         };
         /**
          * StartVerificationIn
@@ -63931,6 +64055,68 @@ export interface operations {
             };
         };
     };
+    get_columns_v1_contact_import_columns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportColumnsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_columns_v1_contact_import_columns_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportColumnsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportColumnsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_copilot_actions_v1_copilot_actions_get: {
         parameters: {
             query?: {
@@ -71082,6 +71268,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadSourceDryRunOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_stages_v1_lead_stages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadStagesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_stages_v1_lead_stages_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadStagesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadStagesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_suggestions_v1_lead_stages_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageSuggestionsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

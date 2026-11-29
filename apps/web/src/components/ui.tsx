@@ -656,14 +656,17 @@ const CALL_STATUS_TONES: Record<string, NoticeTone> = {
 export function StatusBadge({
   value,
   kind = "lead",
+  label,
 }: {
   value: string;
   kind?: "lead" | "call";
+  /** The stage by the business's own name (`useStageLabel`); the platform's name without. */
+  label?: string;
 }) {
   const tones = kind === "lead" ? LEAD_STATUS_TONES : CALL_STATUS_TONES;
   return (
     <StatusPill tone={lookup(tones, value) ?? "neutral"} dot={kind === "lead" ? lookup(LEAD_STAGE_DOT, value) : undefined}>
-      {kind === "lead" ? stageLabel(value) : sentenceCase(value)}
+      {kind === "lead" ? (label ?? stageLabel(value)) : sentenceCase(value)}
     </StatusPill>
   );
 }

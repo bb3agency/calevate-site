@@ -3,9 +3,11 @@
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
 import { LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
+import { StageNamesView } from "@/components/leadFields/StageNamesView";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useCallOutcomes, useDraftCallOutcomes, useSaveCallOutcomes } from "@/lib/api/callOutcomes";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useLeadStages, useSaveLeadStages, useStageSuggestions } from "@/lib/api/leadStages";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import {
   useReviewLeadFieldsDraft,
@@ -38,6 +40,10 @@ export function LeadDetailsScreen() {
   const reviewDraft = useReviewLeadFieldsDraft(session);
   const replaceFields = useReplaceLeadFields(session);
   const nameCore = useNameCoreDetails(session);
+  const stages = useLeadStages(session);
+  const saveStages = useSaveLeadStages(session);
+  // Offered only to someone who may rename; the read is `org:manage`.
+  const stageSuggestions = useStageSuggestions(session, write.allowed);
   // The views draw each write's busy face, saved tick and refusal beside its own button, so a
   // failure stays inline rather than being said twice in a toast.
   useActionFeedback(saveOutcomes, { errorDisplay: "inline" });
@@ -45,6 +51,7 @@ export function LeadDetailsScreen() {
   useActionFeedback(reviewDraft, { errorDisplay: "inline" });
   useActionFeedback(replaceFields, { errorDisplay: "inline" });
   useActionFeedback(nameCore, { errorDisplay: "inline" });
+  useActionFeedback(saveStages, { errorDisplay: "inline" });
   const writes = { review: reviewDraft, replace: replaceFields, nameCore };
   const links: JobLinks = {
     open: (kind, id) => href(kind === "campaign" ? `/c/${slug}/campaigns/${id}` : `/c/${slug}/inbound/${id}`),
@@ -81,6 +88,15 @@ export function LeadDetailsScreen() {
               fields.data.draft?.status === "done" && !fields.data.draft.reviewed
                 ? "drafted; waiting for the owner to keep the ones that fit, on this screen"
                 : (fields.data.draft?.status ?? (fields.data.can_draft ? "not yet" : "not needed")),
+          },
+          {
+            key: "stage_names",
+            label: "Lead stages, by the names the business reads (stage key: name)",
+            value: stages.data
+              ? stages.data.stages.map((s) => `${s.key}: ${s.label}`).join(", ")
+              : stages.error
+                ? "failed to load"
+                : "still loading",
           },
           ...(outcomes.data
             ? outcomes.data.agents.map((agent) => ({
@@ -126,6 +142,20 @@ export function LeadDetailsScreen() {
             save={saveOutcomes}
             draft={draftOutcomes}
             examples={eg}
+          />
+        )}
+      </div>
+      <div className="max-w-3xl">
+        {stages.isPending ? (
+          <Skeleton rows={3} label="Loading the stage names" />
+        ) : stages.isError ? (
+          <ProblemNotice error={stages.error} onRetry={() => void stages.refetch()} />
+        ) : (
+          <StageNamesView
+            data={stages.data}
+            suggestions={stageSuggestions}
+            canWrite={write.allowed}
+            save={saveStages}
           />
         )}
       </div>

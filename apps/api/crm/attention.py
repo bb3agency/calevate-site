@@ -24,7 +24,7 @@ our problem and belongs in ops alerting, not in a business owner's queue.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -42,6 +42,7 @@ from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
 from apps.api.core.logging import get_logger
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.schemas import AttentionKind
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -688,12 +689,18 @@ FAILED_CALL_DAYS = 2
 GOAL_REACHED_DETAIL = "Open the lead to follow up while it is fresh."
 
 
-def goal_title(name: str | None, outcome_label: str | None, words: CallerWords) -> str:
+def goal_title(
+    name: str | None,
+    outcome_label: str | None,
+    words: CallerWords,
+    stages: Mapping[str, str] | None = None,
+) -> str:
     """A goal-reached row's title in the business's own words: the outcome its agent ended
-    the call on ("Ravi: App installed successfully"), else the neutral stage name. Never
-    "hot lead": `hot` is the platform's key, and a business that sells nothing has none."""
+    the call on ("Ravi: App installed successfully"), else the business's own name for the
+    goal stage, else the neutral "reached a goal". Never "hot lead": `hot` is the platform's
+    key, and a business that sells nothing has none."""
     who = " ".join((name or "").split()) or f"A {words.caller}"
-    label = " ".join((outcome_label or "").split())
+    label = " ".join((outcome_label or "").split()) or (stages or {}).get("hot", "")
     if label:
         return f"{who}: {label}"
     return f"{who} reached a goal"
@@ -749,13 +756,14 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
     ).all()
     labels = await goal_outcome_labels(session, [row[0] for row in rows])
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
+    stages = await stage_labels(session) if rows else {}
     return AttentionSource(
         kind="lead_hot",
         items=[
             AttentionItem(
                 kind="lead_hot",
                 id=str(row[0]),
-                title=goal_title(row[1], labels.get(row[0]), words or CallerWords()),
+                title=goal_title(row[1], labels.get(row[0]), words or CallerWords(), stages),
                 detail=GOAL_REACHED_DETAIL,
                 rule=None,
                 occurred_at=row[2],

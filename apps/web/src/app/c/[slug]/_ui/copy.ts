@@ -21,7 +21,8 @@ export const HOME = {
   groupBetter: "Make your agents better",
   // `one`/`many` are the business's own caller noun (`callersWord`); "hot lead" is a sales
   // word a business that sells nothing does not have (founder, 5 Nov 2026).
-  goalReached: (n: number, one: string, many: string) => `${plural(n, one, many)} reached a goal`,
+  /** `reached` is `goalReachedWords`: "reached a goal", or "at App installed" once named. */
+  goalReached: (n: number, one: string, many: string, reached = "reached a goal") => `${plural(n, one, many)} ${reached}`,
   goalReachedAction: "Follow up",
   missed: (n: number) => `${plural(n, "missed call", "missed calls")} today`,
   missedAction: "See missed calls",

@@ -7,8 +7,8 @@ import { MonoValue, StageDot, formatIST, formatPhone } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { needsAttention, outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
+import { useStageLabel } from "@/lib/api/leadStages";
 
-import { stageLabel } from "./StatusSelect";
 import { cellValue } from "./leadsTable";
 import type { LeadRowKit } from "./leadRowKit";
 
@@ -82,6 +82,7 @@ export function LeadsPhoneList({ kit }: { kit: LeadRowKit }) {
 
 /** A stage in words with its dot ("● Hot"), the same mark as the table's stage column. */
 function StageWord({ stage }: { stage: string }) {
+  const stageLabel = useStageLabel();
   return (
     <span className="inline-flex items-center gap-1.5">
       <StageDot stage={stage} />

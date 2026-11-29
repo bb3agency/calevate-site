@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
-import { GOAL_STAGE } from "@/lib/goalStage";
+import { useStageLabel } from "@/lib/api/leadStages";
 
 /**
  * WHAT EACH RESULT COST (D-944): rupees per answered call, per lead and per goal reached,
@@ -29,6 +29,7 @@ export function CostPerResult({
   /** The screen where the owner chooses which call results count as the goal. */
   goalsHref: string;
 }) {
+  const stageLabel = useStageLabel();
   const [days, setDays] = useState<7 | 30>(30);
   const cost = useCostPerResult(session, { enabled: allowed === true });
   if (allowed !== true) return null;
@@ -43,7 +44,7 @@ export function CostPerResult({
         <>
           <p>All credit used in these days (calls, number rental, AI help), divided by results.</p>
           <p>
-            A lead is a person who reached Interested, {GOAL_STAGE} or Won, counted once. Everyone else
+            A lead is a person who reached {stageLabel("interested")}, {stageLabel("hot")} or {stageLabel("won")}, counted once. Everyone else
             your agent spoke to is not counted as a lead.
           </p>
           {labels.length > 0 && <p>{goalSentence(labels)}</p>}

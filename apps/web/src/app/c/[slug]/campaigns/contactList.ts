@@ -18,9 +18,11 @@
  * dedupes across uploads, and reports what it added.
  */
 
+import type { ColumnRole, SavedColumns } from "@/lib/api/importColumns";
 import { normalizePhone } from "@/lib/phoneNumber";
 
 export { normalizePhone };
+export type { ColumnRole, SavedColumns };
 
 export const MAX_CONTACTS_PER_UPLOAD = 5000;
 export const MAX_VARIABLES = 10;
@@ -159,8 +161,9 @@ const PERSON_HEADERS = new Set([
 const NOT_THE_PERSON =
   /\b(village|town|city|area|place|location|locality|district|mandal|taluk|state|street|road|colony|business|shop|store|company|firm|brand|branch|office|school|college|hospital|clinic|product|item|crop|project|plan|scheme|course|father|mother|husband|wife|spouse|guardian|son|daughter|nominee|reference|referred)\b/;
 
-/** Lower case, separators as single spaces, so "Customer_Name " reads "customer name". */
-function headerWords(cell: string): string {
+/** Lower case, separators as single spaces, so "Customer_Name " reads "customer name". The
+ *  server folds a saved column's header the same way (`crm/import_columns.fold`). */
+export function headerWords(cell: string): string {
   return cell
     .toLowerCase()
     .replace(/[_\-./:'’]+/g, " ")
@@ -216,39 +219,70 @@ function phoneColumn(header: string[], body: string[][]): number {
 let nextId = 0;
 const newId = () => `c${(nextId += 1)}`;
 
+/** Whether the first row names its columns: it names a phone column and holds no number. */
+export function hasHeaderRow(table: string[][]): boolean {
+  const header = table[0] ?? [];
+  return header.some((cell) => PHONE_HEADER.test(cell)) && !header.some((cell) => normalizePhone(cell));
+}
+
 /**
- * Cells → entries. A first row naming a phone column is a header: its phone and name
- * columns are found by name, and every other named column becomes a variable. Without a
- * header the first column is the phone and the second the name, and nothing else is kept,
- * because a variable needs a name. `callerNoun` is what the business calls its callers
- * (`BusinessCapabilities.callerNoun`), when known.
+ * Each header column's role. A column the business mapped before keeps its saved role; the
+ * rest are guessed: the phone and name columns by name (`phoneColumn`, `nameColumn`), every
+ * other named column a detail up to `MAX_VARIABLES`, then left out. A saved phone or name
+ * column takes that role from a guess, so one file never has two.
  */
-export function rowsToEntries(
+export function guessColumns(
   table: string[][],
   callerNoun: string | null = null,
-): { entries: ContactEntry[]; dropped: string[] } {
-  if (table.length === 0) return { entries: [], dropped: [] };
-  const header = table[0];
-  const hasHeader = header.some((cell) => PHONE_HEADER.test(cell)) && !header.some((cell) => normalizePhone(cell));
-  const dropped: string[] = [];
-  if (!hasHeader) {
-    return {
-      entries: table.map((cells) => ({ id: newId(), phone: cells[0] ?? "", name: cells[1] ?? "", vars: {} })),
-      dropped,
-    };
-  }
+  saved: SavedColumns = {},
+): ColumnRole[] {
+  const header = table[0] ?? [];
+  const savedRole = (cell: string): ColumnRole | undefined => {
+    const key = headerWords(cell);
+    return Object.hasOwn(saved, key) ? saved[key] : undefined;
+  };
   const phoneIdx = phoneColumn(header, table.slice(1));
   const nameIdx = nameColumn(header, phoneIdx, callerNoun);
-  const varCols: { index: number; key: string }[] = [];
-  header.forEach((cell, index) => {
-    if (index === phoneIdx || index === nameIdx || cell === "") return;
-    if (RESERVED.has(cell.toLowerCase()) || cell.length > MAX_VARIABLE_NAME || varCols.length >= MAX_VARIABLES) {
-      dropped.push(cell);
-      return;
-    }
-    varCols.push({ index, key: cell });
+  const roles: ColumnRole[] = header.map((cell, index) => {
+    const own = savedRole(cell);
+    if (own) return own;
+    if (cell === "") return "skip";
+    if (index === phoneIdx) return "phone";
+    if (index === nameIdx) return "name";
+    return RESERVED.has(cell.toLowerCase()) || cell.length > MAX_VARIABLE_NAME ? "skip" : "detail";
   });
-  const entries = table.slice(1).map((cells) => {
+  for (const role of ["phone", "name"] as const) {
+    const ownIdx = header.findIndex((cell) => savedRole(cell) === role);
+    if (ownIdx < 0) continue;
+    roles.forEach((r, i) => {
+      if (r === role && i !== ownIdx) roles[i] = header[i] === "" ? "skip" : "detail";
+    });
+  }
+  let details = 0;
+  return roles.map((role) => (role === "detail" && ++details > MAX_VARIABLES ? "skip" : role));
+}
+
+/** Why these roles cannot build a list, in the owner's words, or null when they can. */
+export function columnsProblem(header: string[], roles: ColumnRole[]): string | null {
+  const count = (role: ColumnRole) => roles.filter((r) => r === role).length;
+  if (count("phone") === 0) return "Pick the column with phone numbers.";
+  if (count("phone") > 1) return "Pick one phone column.";
+  if (count("name") > 1) return "Pick one name column.";
+  if (count("detail") > MAX_VARIABLES) return `Keep at most ${MAX_VARIABLES} details.`;
+  const reserved = header.find((cell, i) => roles[i] === "detail" && RESERVED.has(cell.trim().toLowerCase()));
+  if (reserved) return `A column called “${reserved}” can only be the phone or the name.`;
+  return null;
+}
+
+/** Cells under a header row → entries, each column used as `roles` says. */
+export function rowsWithColumns(table: string[][], roles: ColumnRole[]): ContactEntry[] {
+  const header = table[0] ?? [];
+  const phoneIdx = roles.indexOf("phone");
+  const nameIdx = roles.indexOf("name");
+  const varCols = header.flatMap((key, index) =>
+    roles[index] === "detail" && key !== "" && key.length <= MAX_VARIABLE_NAME ? [{ index, key }] : [],
+  );
+  return table.slice(1).map((cells) => {
     const vars: Record<string, string> = {};
     for (const { index, key } of varCols) {
       const value = cells[index] ?? "";
@@ -256,7 +290,29 @@ export function rowsToEntries(
     }
     return { id: newId(), phone: cells[phoneIdx] ?? "", name: nameIdx >= 0 ? (cells[nameIdx] ?? "") : "", vars };
   });
-  return { entries, dropped };
+}
+
+/**
+ * Cells → entries with the guessed columns (`guessColumns`). Without a header the first
+ * column is the phone and the second the name, and nothing else is kept, because a variable
+ * needs a name. `dropped` names the header columns left out. `callerNoun` is what the
+ * business calls its callers (`BusinessCapabilities.callerNoun`), when known.
+ */
+export function rowsToEntries(
+  table: string[][],
+  callerNoun: string | null = null,
+  saved: SavedColumns = {},
+): { entries: ContactEntry[]; dropped: string[] } {
+  if (table.length === 0) return { entries: [], dropped: [] };
+  if (!hasHeaderRow(table)) {
+    return {
+      entries: table.map((cells) => ({ id: newId(), phone: cells[0] ?? "", name: cells[1] ?? "", vars: {} })),
+      dropped: [],
+    };
+  }
+  const roles = guessColumns(table, callerNoun, saved);
+  const dropped = table[0].filter((cell, i) => cell !== "" && roles[i] === "skip");
+  return { entries: rowsWithColumns(table, roles), dropped };
 }
 
 export function newEntry(phone: string, name: string): ContactEntry {
