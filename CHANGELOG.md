@@ -3,6 +3,42 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.0 — 29-Nov-2026
+
+Everywhere a business meets AI now answers from its own facts and figures, and our code
+checks the answer before the business sees it. Ten reviewers went through each place AI
+writes, reads or judges, read the vendors' current guidance, and added test sets that
+measure accuracy without calling a model (D-1074..D-1083).
+
+- **The live call agent reads your script and facts first, and its rules last**, the order
+  Google recommends; no wording changed. Calls on our own Gemini 3 model use Google's default
+  temperature, which Google says avoids repeated replies.
+- **Scripts are written from your whole facts.** Each step sees the facts about it, never a
+  price cut in half. The writer rewrites its own invented figures and broken "Never" rules
+  before you see the draft, and a step answer with nothing behind it goes back for repair.
+- **What the AI says your business does is backed by your own words.** A capability nothing
+  you wrote shows stays "unknown" instead of a guess, and your examples and company training
+  update when you change your type, details, facts or knowledge.
+- **Pip checks its numbers.** Every figure Pip states must match what it looked up; when it
+  cannot match one it says so. Questions about your hours or prices lead with what your
+  agents already know. Remembered facts carry their date and are replaced when you say they
+  changed.
+- **After-call details are tied to what the caller said.** "Tomorrow" is worked out from the
+  call's date, the caller's last answer wins, and a phone number whose digits the caller never
+  said is marked for you to check.
+- **Call summaries say only what happened.** A visit or call-back the call did not book reads
+  "agreed", and the next step names the call-back time that is really booked. Translations
+  keep every number.
+- **One-tap suggestions are cleaner.** No personal details, no vague headings, no repeats of
+  what you already have, and stage names you can actually save.
+- **Knowledge search understands Telugu and Hindi questions**, typed in their own letters or
+  in English letters, and keeps each heading with its text. Hindi and other non-Telugu typed
+  knowledge now publishes.
+- **The weekly summary quotes the exact figures on its card**, each rate with the number of
+  calls behind it. A campaign is called best only when it is clearly ahead, and best hours
+  stay inside your business's own hours.
+- **Every AI task states how it asks its model**, and every answer records how it was made.
+
 ## 0.8.0 — 29-Nov-2026
 
 Calevate is for every kind of business. Ten reviewers went through the whole product for
