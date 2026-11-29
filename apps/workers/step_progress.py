@@ -482,7 +482,7 @@ async def judge_call_steps(
             azure_format=_FORMAT,
             tenant_leg=google_assist_leg(),
             max_tokens=MAX_TOKENS,
-            temperature=0.0,
+            task="step_progress",
             timeout_s=TIMEOUT_S,
             health_leg="extraction",
             gemini_only=True,

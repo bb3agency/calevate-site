@@ -178,7 +178,7 @@ async def sort_words(
             tenant_leg=tenant_leg,
             quota_exhausted=quota_exhausted,
             max_tokens=SORT_MAX_TOKENS,
-            temperature=0.1,
+            task="kb_teach_sort",
             health_leg="teach",
         )
     except ProblemError as refused:

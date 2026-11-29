@@ -12,12 +12,13 @@ data-use attestation, whose absence raises `assistant_gemini_unavailable` naming
 record.
 
 On Gemini these jobs ask on the Flex tier first (D-930, `workers/model_tiers.py`); Azure
-has no such tier.
+has no such tier. Each job names its task, whose temperature and thinking level are
+`workers/generation.TASKS` (D-1074): a Gemini 3 model gets no temperature at all.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,15 @@ from calevate_shared.engine import azure_openai_base_url, google_openai_compat_b
 
 from apps.api.core.settings import get_settings
 from apps.workers import chat
+from apps.workers.generation import (
+    GenerationRecord,
+    OutputFormat,
+    ceiling,
+    prompt_fingerprint,
+    sent_temperature,
+    task_settings,
+    temperature_label,
+)
 from apps.workers.model_tiers import FlexAllowance
 
 
@@ -42,16 +52,49 @@ class BackgroundLeg:
         return self.leg.dialect == "google"
 
     async def complete(
-        self, messages: Sequence[chat.ChatMessage], *, timeout_s: float, **kwargs: Any
+        self,
+        messages: Sequence[chat.ChatMessage],
+        *,
+        task: str,
+        timeout_s: float,
+        max_tokens: int,
+        response_format: Mapping[str, Any] | None = None,
     ) -> tuple[chat.ChatOutcome, chat.ServiceTier]:
-        """`chat.complete` on this leg, on Flex while the allowance gives a wait; returns
-        the answer and the tier that served it, which is what the meter records."""
+        """`chat.complete` on this leg with `task`'s temperature and thinking
+        (`workers/generation.TASKS`), on Flex while the allowance gives a wait; returns the
+        answer and the tier that served it, which is what the meter records."""
+        settings = task_settings(task)
+        temperature = sent_temperature(self.leg.wire_model, settings.temperature)
         asked = None if self.flex is None else self.flex.request(standard_timeout_s=timeout_s)
-        outcome = await chat.complete(self.leg, messages, timeout_s=timeout_s, flex=asked, **kwargs)
+        outcome = await chat.complete(
+            self.leg,
+            messages,
+            timeout_s=timeout_s,
+            flex=asked,
+            temperature=temperature,
+            reasoning_effort=settings.thinking if self.is_gemini else None,
+            max_tokens=ceiling(settings, max_tokens, gemini=self.is_gemini),
+            response_format=response_format,
+        )
+        GenerationRecord(
+            task=task,
+            prompt=prompt_fingerprint(str(messages[0].get("content") or "")) if messages else "",
+            provider=chat.provider_of(self.leg),
+            model=self.meter_model,
+            thinking=settings.thinking if self.is_gemini else "not_sent",
+            temperature=temperature_label(temperature),
+            output_format=_format_of(response_format),
+        ).log()
         if self.flex is None or asked is None:
             return outcome, "standard"
         self.flex.note(asked, outcome)
         return outcome, outcome.service_tier
+
+
+def _format_of(response_format: Mapping[str, Any] | None) -> OutputFormat:
+    if response_format is None:
+        return "text"
+    return "json_schema" if response_format.get("type") == "json_schema" else "json_object"
 
 
 def background_leg(azure: tuple[str, str, str] | None, *, call: str) -> BackgroundLeg | None:

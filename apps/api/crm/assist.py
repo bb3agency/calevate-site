@@ -440,6 +440,7 @@ async def meter_assist(
             usage=usage,
             feature=feature,
             fallback_reason=result.capability.fallback_reason,
+            generation=_generation_meta(result),
         )
     if usage is None:
         if result.capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
@@ -523,7 +524,7 @@ async def meter_assist(
         # unpriced identifier, so that row is now unrepresentable.
         model=model,
         feature=ASSIST_FEATURE_UNUSED if unused else feature,
-        extra_meta={"unused_for": feature} if unused else None,
+        extra_meta=({"unused_for": feature} if unused else {}) | _generation_meta(result) or None,
         service_tier=service_tier,
     )
     return AssistMetering(metered=metered.recorded and not unused, cost_inr=metered.cost_inr)
@@ -556,6 +557,7 @@ async def _meter_standby(
     usage: TokenUsage | None,
     feature: str,
     fallback_reason: str | None,
+    generation: dict[str, str],
 ) -> AssistMetering:
     """The Sarvam standby, ABSORBED (founder, 10 Oct 2026): recorded on the ledger at its
     true cost under `ASSIST_FEATURE_STANDBY`, which the AI allowance and the fair-use cap
@@ -581,9 +583,17 @@ async def _meter_standby(
         usage_incomplete=usage.incomplete,
         model=SARVAM_DEFAULT_LLM,
         feature=ASSIST_FEATURE_STANDBY,
-        extra_meta={"standby_for": feature},
+        extra_meta={"standby_for": feature, **generation},
     )
     return AssistMetering(metered=False, cost_inr=recorded.cost_inr)
+
+
+def _generation_meta(result: MeterableAssist) -> dict[str, str]:
+    """The task, prompt id and settings that wrote the answer (`workers/generation.
+    GenerationRecord`, D-1074), so each usage row says what produced its output; empty for a
+    result that does not carry one (a re-summarise)."""
+    record = getattr(result, "generation", None)
+    return dict(record.meta()) if record is not None else {}
 
 
 async def meter_earlier(

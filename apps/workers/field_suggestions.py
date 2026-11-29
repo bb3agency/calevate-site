@@ -1065,7 +1065,7 @@ async def _run(tenant_id: UUID, kind: JobKind, job_id: UUID, *, previous: str | 
             },
             tenant_leg=leg,
             max_tokens=MAX_TOKENS,
-            temperature=0.2,
+            task="field_suggestions",
             timeout_s=TIMEOUT_S,
             health_leg="lead_suggestions",
             gemini_only=True,

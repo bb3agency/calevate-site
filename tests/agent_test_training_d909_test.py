@@ -231,7 +231,7 @@ async def test_the_ladder_answers_none_offered_not_unusable(
             first[0] = False
             raise
 
-    found = await ask_json("d", "i", parse=parse)
+    found = await ask_json("d", "i", task="business_copy", parse=parse)
     assert found.value is not None and found.value["withheld"] == 1
     assert len(asked) == 2 and "could not be used" in asked[1]
 

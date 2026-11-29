@@ -189,7 +189,7 @@ async def test_a_parser_that_raises_is_no_answer_not_an_escape(
         raise TypeError("unhashable type: 'list'")
 
     with pytest.raises(ProblemError) as refused:
-        await ask_json("d", "i", parse=_boom)
+        await ask_json("d", "i", task="business_copy", parse=_boom)
     # Both legs answered and neither answer could be read: the answer was unusable, not
     # missing (a parse that raises is sent back for repair first).
     assert refused.value.code == ANSWER_UNUSABLE_CODE

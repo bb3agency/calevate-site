@@ -221,7 +221,7 @@ class OutcomesAsk:
     salvage: Callable[[dict[str, Any]], Any]
     azure_format: dict[str, object]
     max_tokens: int
-    temperature: float = 0.2
+    task: str = "step_outcomes"
 
 
 @dataclass(frozen=True, slots=True)
@@ -879,7 +879,7 @@ async def _ask_steps(
             tenant_leg=context.tenant_leg,
             quota_exhausted=context.quota_exhausted,
             max_tokens=TASK_STEPS_MAX_TOKENS,
-            temperature=0.2,
+            task="script_plan",
             timeout_s=timeout_s,
         )
     owners = tuple(tasks)
@@ -901,7 +901,7 @@ async def _ask_steps(
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=TASK_STEPS_MAX_TOKENS,
-        temperature=0.2,
+        task="script_plan",
         timeout_s=timeout_s,
     )
 
@@ -1868,7 +1868,7 @@ async def _outcomes(request: WriteRequest) -> WriteResult:
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=ask.max_tokens,
-        temperature=ask.temperature,
+        task=ask.task,
         timeout_s=request_timeout(request.started) or MIN_REQUEST_S,
     )
     return WriteResult(request.base or CallScript(schema_version=2), [answer], value=answer)
@@ -2027,7 +2027,7 @@ async def edit_map(
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=1_200,
-        temperature=0.1,
+        task="script_edit_map",
         timeout_s=timeout_s,
     )
 

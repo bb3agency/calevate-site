@@ -315,7 +315,7 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, previous: str | None) -> str:
             },
             tenant_leg=leg,
             max_tokens=MAX_TOKENS,
-            temperature=0.1,
+            task="caller_help",
             timeout_s=TIMEOUT_S,
             health_leg="caller_help",
             gemini_only=True,

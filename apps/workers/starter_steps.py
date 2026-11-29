@@ -204,7 +204,7 @@ async def write_starter_steps(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                 },
                 tenant_leg=tenant_leg,
                 max_tokens=WRITE_MAX_TOKENS,
-                temperature=0.3,
+                task="starter_steps",
                 timeout_s=WRITE_TIMEOUT_S,
                 health_leg="lead_fields",
             )

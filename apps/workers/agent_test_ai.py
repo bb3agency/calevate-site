@@ -400,7 +400,7 @@ async def generate_scenarios(
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
         # Variety is the point: the same agent should meet different callers each run.
-        temperature=0.9,
+        task="agent_test_scenarios",
         timeout_s=WORKER_AI_TIMEOUT_S,
     )
 
@@ -633,7 +633,7 @@ async def judge_conversations(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
-        temperature=0.1,
+        task="agent_test_judge",
         timeout_s=WORKER_AI_TIMEOUT_S,
     )
 
@@ -971,7 +971,7 @@ async def propose_improvement(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=2500,
-        temperature=0.3,
+        task="agent_test_improve",
         timeout_s=IMPROVE_TIMEOUT_S,
     )
 

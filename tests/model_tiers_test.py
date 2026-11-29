@@ -180,9 +180,9 @@ async def test_the_background_leg_reports_the_tier_that_served(
 
     monkeypatch.setattr(chat, "complete", _served)
     gemini = BackgroundLeg(GOOGLE, "gemini-3.1-flash-lite", model_tiers.FlexAllowance("kb_gloss"))
-    assert (await gemini.complete([], timeout_s=30))[1] == "flex"
+    assert (await gemini.complete([], task="kb_gloss", timeout_s=30, max_tokens=10))[1] == "flex"
     azure = BackgroundLeg(AZURE, "gpt-4o-mini")
-    assert (await azure.complete([], timeout_s=30))[1] == "standard"
+    assert (await azure.complete([], task="kb_gloss", timeout_s=30, max_tokens=10))[1] == "standard"
     assert sent[0] is not None and sent[1] is None
 
 
@@ -231,6 +231,7 @@ async def test_the_ladder_asks_flex_first_and_repairs_on_standard(
     answer = await script_assist.ask_json(
         "d",
         "i",
+        task="business_copy",
         parse=_ok,
         tenant_leg=LEG,
         gemini_only=True,
@@ -250,11 +251,14 @@ async def test_a_flex_answer_is_reported_as_flex(
     answer = await script_assist.ask_json(
         "d",
         "i",
+        task="business_copy",
         parse=_ok,
         tenant_leg=LEG,
         gemini_only=True,
         flex=model_tiers.FlexAllowance("business_copy_scheduled"),
     )
     assert answer.service_tier == "flex"
-    plain = await script_assist.ask_json("d", "i", parse=_ok, tenant_leg=LEG, gemini_only=True)
+    plain = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_ok, tenant_leg=LEG, gemini_only=True
+    )
     assert plain.service_tier == "standard"

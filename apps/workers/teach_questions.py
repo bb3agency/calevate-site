@@ -194,7 +194,7 @@ async def _draft(tenant_id: UUID, key: str, fingerprint: str) -> str:
             },
             tenant_leg=leg,
             max_tokens=MAX_ANSWER_TOKENS,
-            temperature=0.1,
+            task="teach_questions",
             health_leg="teach",
             gemini_only=True,
         )

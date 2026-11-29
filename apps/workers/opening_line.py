@@ -390,7 +390,7 @@ async def write_opening(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=600,
-        temperature=0.5,
+        task="opening_line",
         health_leg="script",
     )
 

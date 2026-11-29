@@ -114,7 +114,7 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
                 outcome, tier = await leg.complete(
                     messages,
                     timeout_s=SUMMARY_TIMEOUT_S,
-                    temperature=0.2,
+                    task="weekly_summary",
                     max_tokens=SUMMARY_MAX_TOKENS,
                 )
             await _meter(session, tenant_id=tenant_id, leg=leg, outcome=outcome, tier=tier)

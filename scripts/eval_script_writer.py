@@ -1168,7 +1168,7 @@ async def judge(rec: Recorded, case: Case) -> JudgeResult:
             parse=partial(parsed_judgement, parts=parts),
             tenant_leg=google_assist_leg(),
             gemini_only=True,
-            temperature=0.0,
+            task="script_eval_judge",
             max_tokens=4_000,
             timeout_s=60.0,
             repair_rounds=1,
@@ -1259,7 +1259,7 @@ async def judge_pair(new: Recorded, old: Recorded, case: Case) -> PairResult:
                 parse=partial(parsed_pair, parts=parts),
                 tenant_leg=google_assist_leg(),
                 gemini_only=True,
-                temperature=0.0,
+                task="script_eval_judge",
                 max_tokens=2_000,
                 timeout_s=60.0,
                 repair_rounds=1,
@@ -1805,7 +1805,7 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
         parse=raw_questions,
         tenant_leg=leg,
         max_tokens=900,
-        temperature=0.3,
+        task="first_run_questions",
         gemini_only=True,
     )
     spend.add(answer.usage, answer.model)

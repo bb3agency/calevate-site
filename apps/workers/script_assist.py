@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 import httpx
@@ -40,7 +40,6 @@ from calevate_shared.engine import (
     SARVAM_DEFAULT_LLM,
     azure_openai_base_url,
     google_openai_compat_base_url,
-    keeps_default_temperature,
 )
 from calevate_shared.opening_notices import WovenNotices, woven_notice_problems
 from calevate_shared.spoken_guard import (
@@ -85,6 +84,7 @@ from apps.workers.extraction import (
     GOOGLE_PROVIDER,
     PROVIDER_UNAVAILABLE_REASON,
     SARVAM_CHAT_URL,
+    SARVAM_PROVIDER,
     AssistCapability,
     AssistDeadlineError,
     PaidTurn,
@@ -97,6 +97,17 @@ from apps.workers.extraction import (
     refused_after_spend,
     request_timeout,
     time_left,
+)
+from apps.workers.generation import (
+    STANDBY_THINKING,
+    GenerationRecord,
+    OutputFormat,
+    TaskSettings,
+    ceiling,
+    prompt_fingerprint,
+    sent_temperature,
+    task_settings,
+    temperature_label,
 )
 from apps.workers.model_tiers import FlexAllowance
 
@@ -462,13 +473,19 @@ class ScriptBrief:
 @dataclass(frozen=True, slots=True)
 class _RawJson:
     """One leg's answer: the first JSON object in it (None when there was none), and what
-    Azure counted. Internal to this file."""
+    the leg counted. Internal to this file."""
 
     data: dict[str, Any] | None
     usage: TokenUsage | None = None
     service_tier: chat.ServiceTier = "standard"
     #: The `max_tokens` valve fired (`finish_reason == "length"`); `data` is then None.
     truncated: bool = False
+    #: The leg answered whole, but no JSON object could be read from what it wrote; `text`
+    #: is that answer, sent back once in the repair (`NOT_JSON_PROBLEM`).
+    unreadable: bool = False
+    text: str = ""
+    #: The `response_format` the answer was written under: `json_object` after a degrade.
+    output_format: OutputFormat = "json_object"
 
 
 @dataclass(frozen=True, slots=True)
@@ -483,6 +500,16 @@ class Repair:
     note: str
 
 
+@dataclass(frozen=True, slots=True)
+class _Ask:
+    """What every leg is asked with for one `ask_json`: the task's settings and the ceiling."""
+
+    settings: TaskSettings
+    max_tokens: int
+    timeout_s: float
+    health_leg: provider_health.AiLeg
+
+
 def _strict(schema_name: str, schema: dict[str, object]) -> dict[str, object]:
     return {
         "type": "json_schema",
@@ -494,21 +521,14 @@ async def _json_via_azure(
     description: str,
     instruction: str,
     response_format: dict[str, object],
+    ask: _Ask,
     *,
-    max_tokens: int = _DRAFT_MAX_TOKENS,
-    temperature: float = 0.4,
-    timeout_s: float = ASSIST_TIMEOUT_S,
     deadline: float | None = None,
-    health_leg: provider_health.AiLeg = "script",
     repair: Repair | None = None,
 ) -> _RawJson | None:
     """Ask Azure OpenAI for one JSON answer, or None if it holds no credential or did not
-    answer.
-
-    The request goes through `workers/chat.py`, the ONE chat client — the v1 surface built
-    by the ONE endpoint builder, a static bearer key, Structured Outputs with a degrade to
-    `json_object`.
-    """
+    answer. The v1 surface built by the one endpoint builder, a static bearer key, Structured
+    Outputs with a degrade to `json_object`. No thinking is sent (`chat.thinking_wire`)."""
     credentials = azure_credentials()
     if credentials is None:
         return None
@@ -525,11 +545,11 @@ async def _json_via_azure(
         description,
         instruction,
         response_format,
-        max_tokens=max_tokens,
-        temperature=temperature,
-        timeout_s=timeout_s,
+        max_tokens=ask.max_tokens,
+        temperature=ask.settings.temperature,
+        timeout_s=ask.timeout_s,
         deadline=deadline,
-        health_leg=health_leg,
+        health_leg=ask.health_leg,
         repair=repair,
     )
 
@@ -539,12 +559,9 @@ async def _json_via_google(
     description: str,
     instruction: str,
     response_format: dict[str, object],
+    ask: _Ask,
     *,
-    max_tokens: int = _DRAFT_MAX_TOKENS,
-    temperature: float = 0.4,
-    timeout_s: float = ASSIST_TIMEOUT_S,
     deadline: float | None = None,
-    health_leg: provider_health.AiLeg = "script",
     flex: chat.FlexRequest | None = None,
     repair: Repair | None = None,
 ) -> _RawJson | None:
@@ -553,7 +570,8 @@ async def _json_via_google(
     Google's OpenAI-compatible surface takes a strict `json_schema` response format: its
     structured-output example passes a schema class through the client's `parse` helper
     (ai.google.dev/gemini-api/docs/openai, updated 13 Oct 2026, read 14 Oct 2026). A 400 on
-    it degrades to `json_object` exactly as Azure's does.
+    it degrades to `json_object` exactly as Azure's does. The task's thinking level is sent
+    (`workers/generation.TASKS`); its temperature only where the model takes one.
     """
     api_key = get_settings().gemini_api_key
     if not api_key:
@@ -570,14 +588,14 @@ async def _json_via_google(
         description,
         instruction,
         response_format,
-        max_tokens=max_tokens,
-        # Gemini 3: none sent, Google warns a lowered temperature loops (D-786).
-        temperature=None if keeps_default_temperature(model) else temperature,
-        timeout_s=timeout_s,
+        max_tokens=ceiling(ask.settings, ask.max_tokens, gemini=True),
+        temperature=sent_temperature(model, ask.settings.temperature),
+        timeout_s=ask.timeout_s,
         deadline=deadline,
-        health_leg=health_leg,
+        health_leg=ask.health_leg,
         flex=flex,
         repair=repair,
+        reasoning_effort=ask.settings.thinking,
     )
 
 
@@ -595,9 +613,10 @@ async def _json_via_leg(
     health_leg: provider_health.AiLeg = "script",
     flex: chat.FlexRequest | None = None,
     repair: Repair | None = None,
+    reasoning_effort: chat.ReasoningEffort | None = None,
 ) -> _RawJson | None:
-    """One JSON answer from a paid leg (Azure or the account's Gemini), or None when it
-    refused, could not be reached, or the assist's time budget left no room to ask.
+    """One JSON answer from one leg, or None when it refused, could not be reached, or the
+    assist's time budget left no room to ask.
 
     `flex` applies to the first ask only; a degraded re-ask goes on the standard tier.
     `repair` continues the conversation: the leg's own earlier answer as its turn, then
@@ -621,13 +640,17 @@ async def _json_via_leg(
             response_format=fmt,
             max_tokens=max_tokens,
             flex=tier,
+            reasoning_effort=reasoning_effort,
         )
 
+    output_format: OutputFormat = (
+        "json_schema" if response_format.get("type") == "json_schema" else "json_object"
+    )
     try:
         try:
             outcome = await ask(response_format, flex)
         except httpx.HTTPStatusError as refusal:
-            if refusal.response.status_code != 400 or response_format.get("type") != "json_schema":
+            if refusal.response.status_code != 400 or output_format != "json_schema":
                 log.warning(
                     "script_assist_leg_failed",
                     extra={
@@ -640,14 +663,15 @@ async def _json_via_leg(
                     health_leg, provider, refusal, model=leg.wire_model
                 )
                 return None
-            # The leg refused Structured Outputs (documented, unobserved here — see
-            # `AzureOpenAIExtractor`). Degrade ONCE to plain json_object; the belt is
-            # `_first_json_object`. No body logged (hard rule 6): it quotes the request.
+            # The leg refused Structured Outputs (documented on all three, unobserved here).
+            # Degrade ONCE to plain json_object; the belt is `_first_json_object`. No body
+            # logged (hard rule 6): it quotes the request.
             log.warning(
                 "script_assist_json_schema_unsupported",
                 extra={"provider": provider, "model": leg.wire_model},
             )
             outcome = await ask({"type": "json_object"})
+            output_format = "json_object"
             flex = None
     except AssistDeadlineError:
         log.warning("script_assist_out_of_time", extra={"provider": provider})
@@ -672,61 +696,64 @@ async def _json_via_leg(
         # could yield a balanced PREFIX that reads as a short answer. "No answer" is the
         # honest result, carrying the billed tokens to the meter.
         log.warning("script_assist_draft_truncated", extra={"provider": provider})
-        return _RawJson(data=None, usage=outcome.usage, service_tier=tier, truncated=True)
+        return _RawJson(
+            data=None,
+            usage=outcome.usage,
+            service_tier=tier,
+            truncated=True,
+            output_format=output_format,
+        )
+    data = _first_json_object(outcome.content) or None
     return _RawJson(
-        data=_first_json_object(outcome.content) or None, usage=outcome.usage, service_tier=tier
+        data=data,
+        usage=outcome.usage,
+        service_tier=tier,
+        unreadable=data is None and bool(outcome.content.strip()),
+        text=outcome.content if data is None else "",
+        output_format=output_format,
     )
 
 
 async def _json_via_sarvam(
     description: str,
     instruction: str,
+    response_format: dict[str, object],
+    ask: _Ask,
     *,
-    max_tokens: int = _DRAFT_MAX_TOKENS,
-    temperature: float = 0.4,
-    timeout_s: float = ASSIST_TIMEOUT_S,
+    timeout_s: float,
     deadline: float | None = None,
 ) -> _RawJson | None:
-    """The disclosed fallback: Sarvam's OpenAI-compatible chat, `json_object` + the belt.
+    """The disclosed fallback: Sarvam's OpenAI-compatible chat, asked for the same strict
+    schema as the paid leg (Sarvam documents `json_schema` Structured Outputs on
+    `/v1/chat/completions`, docs.sarvam.ai/api-reference-docs/chat/chat-completions, read 29
+    Nov 2026), degrading to `json_object` on a 400 like every leg, with thinking off.
 
-    Its usage travels with the answer so `meter_assist`'s standby branch records it at the
-    attested Sarvam price (absorbed). None when it refused or could not be reached.
+    Its ceiling is its own, whatever the paid leg was given: its lowest tier caps
+    `max_tokens` at `_DRAFT_MAX_TOKENS`. Failures count on the `standby` health leg, as Pip's
+    standby does. Its usage travels with the answer so `meter_assist`'s standby branch
+    records it at the attested Sarvam price (absorbed).
     """
     settings = get_settings()
     if not settings.sarvam_api_key:  # pragma: no cover - unreachable via the selector
         return None
-    try:
-        outcome = await chat.complete(
-            chat.ChatLeg(
-                url=SARVAM_CHAT_URL,
-                api_key=settings.sarvam_api_key,
-                wire_model=SARVAM_DEFAULT_LLM,
-                dialect="sarvam",
-            ),
-            [
-                {"role": "system", "content": instruction},
-                {"role": "user", "content": description},
-            ],
-            timeout_s=request_timeout(timeout_s, deadline),
-            temperature=temperature,
-            response_format={"type": "json_object"},
-            max_tokens=max_tokens,
-        )
-    except AssistDeadlineError:
-        log.warning("script_assist_out_of_time", extra={"provider": "sarvam"})
-        return None
-    except httpx.HTTPStatusError as refusal:
-        log.warning("script_assist_sarvam_failed", extra={"status": refusal.response.status_code})
-        return None
-    except httpx.HTTPError as failure:
-        log.warning(
-            "script_assist_sarvam_unreachable", extra=provider_health.failure_fields(failure)
-        )
-        return None
-    if outcome.finish_reason == "length":
-        log.warning("script_assist_draft_truncated", extra={"provider": "sarvam"})
-        return _RawJson(data=None, usage=outcome.usage, truncated=True)
-    return _RawJson(data=_first_json_object(outcome.content) or None, usage=outcome.usage)
+    return await _json_via_leg(
+        chat.ChatLeg(
+            url=SARVAM_CHAT_URL,
+            api_key=settings.sarvam_api_key,
+            wire_model=SARVAM_DEFAULT_LLM,
+            dialect="sarvam",
+        ),
+        SARVAM_PROVIDER,
+        description,
+        instruction,
+        response_format,
+        max_tokens=min(ask.max_tokens, _DRAFT_MAX_TOKENS),
+        temperature=ask.settings.temperature,
+        timeout_s=timeout_s,
+        deadline=deadline,
+        health_leg="standby",
+        reasoning_effort=STANDBY_THINKING,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -747,6 +774,17 @@ class JsonAnswer[T]:
     earlier: tuple[PaidTurn, ...] = ()
     #: `flex` only when every attempt that wrote the answer was served on Flex (D-930).
     service_tier: chat.ServiceTier = "standard"
+    #: The task, prompt, leg and settings that wrote the answer (D-1074); `meter_assist`
+    #: writes it to the usage row's `meta`. None only on an answer built outside `ask_json`.
+    generation: GenerationRecord | None = None
+
+
+#: The problem sent back when a leg answered whole but wrote no JSON object that could be
+#: read. The answer itself goes back as the leg's own turn (`Repair`).
+NOT_JSON_PROBLEM: Final = (
+    "the answer was not one valid JSON object: return only the JSON object the schema "
+    "describes, with no text, fences or comments around it"
+)
 
 
 #: What the paid leg is told when its answer broke the caller's rules, before it is asked once
@@ -859,12 +897,12 @@ async def ask_json[T](
     description: str,
     instruction: str,
     *,
+    task: str,
     parse: Callable[[dict[str, Any]], T | None],
     azure_format: dict[str, object] | None = None,
     tenant_leg: TenantModelLeg | None = None,
     quota_exhausted: bool = False,
     max_tokens: int = _DRAFT_MAX_TOKENS,
-    temperature: float = 0.4,
     timeout_s: float = ASSIST_TIMEOUT_S,
     health_leg: provider_health.AiLeg = "script",
     gemini_only: bool = False,
@@ -879,16 +917,20 @@ async def ask_json[T](
     Sarvam leg if that cannot or does not answer, a refusal only when nothing can
     (`run_assist`'s rule).
 
+    `task` names the job in `workers/generation.TASKS`, which holds its temperature and
+    thinking level; nothing here or at the call site spells either. Every leg is asked for
+    `azure_format` (a strict schema where the caller has one), degrading to `json_object`
+    on a 400. The answer carries a `GenerationRecord` naming the task, a fingerprint of
+    `instruction`, the leg and the repairs, which the meter writes beside its tokens.
+
     `gemini_only` is the ladder with one rung: the Gemini leg `tenant_leg` names, with the
     one repair, and a refusal where the ladder would have gone to Azure or the Sarvam
     standby. For a job that reads callers' redacted questions and must not reach a vendor
     whose terms permit training on inputs (Sarvam ToS s.17.5, D-827).
 
     `parse` turns the model's JSON into the caller's value and returns None for an unusable
-    answer, which counts as no answer: the next leg gets its chance. `azure_format` is the
-    `response_format` the paid leg is asked for (a strict schema where the caller has one);
-    Sarvam always gets `json_object`. The caller owns the prompt's content and its redaction
-    (D-127 G-1/G-2): nothing here reads a transcript.
+    answer, which counts as no answer: the next leg gets its chance. The caller owns the
+    prompt's content and its redaction (D-127 G-1/G-2): nothing here reads a transcript.
 
     `timeout_s` is one request budget; the whole ladder spends at most `ASSIST_LADDER_LEGS`
     of them (`extraction.ladder_deadlines`), the standby always keeping at least one. A
@@ -903,16 +945,19 @@ async def ask_json[T](
     them, so a Flex fallback leaves the repair and the rest of the ladder exactly the time
     they had without it.
 
-    REPAIR AND SALVAGE. An answer `parse` refuses with problems is sent back to the same leg
-    up to `repair_rounds` times, each round with only what is still wrong. Once the rounds
-    are spent, or a round never came
-    back (cut off, out of time, no JSON), `salvage` reads the best answer the leg gave
-    leniently, keeping what passed (the business copy's partial save), before the ladder
-    moves on; the standby's answer is read the same way. `standby_after_answer=False` stops
-    the ladder there instead, after a paid answer the repairs could not make usable. Every
-    round is part of one metered request (`chat.sum_usage`). `trace` records what happened,
-    for the caller to explain.
+    REPAIR AND SALVAGE. An answer `parse` refuses with problems, or one with no readable
+    JSON object in it (`NOT_JSON_PROBLEM`), is sent back to the same leg up to
+    `repair_rounds` times, each round with only what is still wrong. Once the rounds are
+    spent, or a round never came back (cut off, out of time, no JSON), `salvage` reads the
+    best answer the leg gave leniently, keeping what passed (the business copy's partial
+    save), before the ladder moves on; the standby's answer is read the same way.
+    `standby_after_answer=False` stops the ladder there instead, after a paid answer the
+    repairs could not make usable. Every round is part of one metered request
+    (`chat.sum_usage`). `trace` records what happened, for the caller to explain.
     """
+    ask = _Ask(task_settings(task), max_tokens, timeout_s, health_leg)
+    prompt = prompt_fingerprint(instruction)
+    response_format = azure_format or {"type": "json_object"}
     capability = assist_capability(
         tenant_leg=tenant_leg, quota_exhausted=quota_exhausted, allow_azure=not gemini_only
     )
@@ -935,7 +980,6 @@ async def ask_json[T](
     earlier: list[PaidTurn] = []
     answered_unusably = False
     if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
-        response_format = azure_format or {"type": "json_object"}
         model: str | None = (
             tenant_leg.model
             if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None
@@ -951,11 +995,8 @@ async def ask_json[T](
                     description,
                     instruction,
                     response_format,
-                    max_tokens=max_tokens,
-                    temperature=temperature,
-                    timeout_s=timeout_s,
+                    ask,
                     deadline=paid_until,
-                    health_leg=health_leg,
                     flex=tier,
                     repair=repair,
                 )
@@ -963,23 +1004,25 @@ async def ask_json[T](
                 description,
                 instruction,
                 response_format,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                timeout_s=timeout_s,
+                ask,
                 deadline=paid_until,
-                health_leg=health_leg,
                 repair=repair,
             )
 
         paid = await paid_answer(asked)
         data = paid.data if paid is not None else None
         value, problems = _parsed_with_problems(parse, data)
+        answer_text = json.dumps(data, ensure_ascii=False) if data is not None else ""
+        if paid is not None and paid.unreadable:
+            log.info("script_assist_answer_not_json", extra={"task": task})
+            problems, answer_text = NOT_JSON_PROBLEM, paid.text
         spent = paid.usage if paid is not None else None
         tier: chat.ServiceTier = paid.service_tier if paid is not None else "standard"
         if trace is not None and paid is not None and paid.truncated:
             trace.truncated = True
         sent_back = problems is not None
         rounds = 0
+        last = paid
         while value is None and problems is not None and rounds < repair_rounds:
             rounds += 1
             tier = "standard"
@@ -988,34 +1031,49 @@ async def ask_json[T](
             # A REPAIR on the same leg, told what was wrong, before the fallback. A long
             # structured answer that breaks one validation rule is usually right everywhere
             # else, and the fallback leg is slower and weaker at exactly this kind of answer.
-            assert data is not None  # problems come from its parse
             repaired = await paid_answer(
-                repair=Repair(
-                    answer=json.dumps(data, ensure_ascii=False),
-                    note=REPAIR_NOTE.format(problems=problems),
-                )
+                repair=Repair(answer=answer_text, note=REPAIR_NOTE.format(problems=problems))
             )
             if repaired is None:
                 # Never reached the provider, or out of time: nothing was spent on it, and
                 # the answer already given is still the best there is.
                 break
+            last = repaired
             spent = _usage_sum(spent, repaired.usage)
             if trace is not None and repaired.truncated:
                 trace.truncated = True
             if repaired.data is None:
                 break
             data = repaired.data
+            answer_text = json.dumps(data, ensure_ascii=False)
             value, problems = _parsed_with_problems(parse, data)
         if value is None and sent_back and salvage is not None and data is not None:
             value = _parsed(salvage, data)
         if value is not None:
             # `None` on Azure: `meter_assist` names the live `azure_openai_model`.
-            return JsonAnswer(
-                value=value,
-                capability=capability,
-                usage=spent,
-                model=model or get_settings().azure_openai_model,
-                service_tier=tier,
+            wrote = model or get_settings().azure_openai_model
+            return _answered(
+                JsonAnswer(
+                    value=value,
+                    capability=capability,
+                    usage=spent,
+                    model=wrote,
+                    service_tier=tier,
+                ),
+                GenerationRecord(
+                    task=task,
+                    prompt=prompt,
+                    provider=str(capability.provider),
+                    model=wrote,
+                    thinking=ask.settings.thinking if model is not None else "not_sent",
+                    temperature=temperature_label(
+                        sent_temperature(model, ask.settings.temperature)
+                        if model is not None
+                        else ask.settings.temperature
+                    ),
+                    output_format=last.output_format if last is not None else "json_object",
+                    repairs=rounds,
+                ),
             )
         if paid is not None:
             # Billed as a request, refused as an answer: metered at its own model.
@@ -1045,10 +1103,8 @@ async def ask_json[T](
     sarvam = await _json_via_sarvam(
         description,
         instruction,
-        # Sarvam's own ceiling, whatever the paid leg was given: its lowest tier caps
-        # `max_tokens` at the module's default (`_DRAFT_MAX_TOKENS`).
-        max_tokens=min(max_tokens, _DRAFT_MAX_TOKENS),
-        temperature=temperature,
+        response_format,
+        ask,
         # The standby gets whatever the paid leg left, never less than one budget: a fixed
         # 15 s timed out on a long answer while the paid leg had failed in a second.
         timeout_s=time_left(standby_until),
@@ -1075,18 +1131,37 @@ async def ask_json[T](
             )
         )
         raise refused_after_spend(refusal, earlier)
-    return JsonAnswer(
-        value=value,
-        capability=capability,
-        usage=sarvam.usage if sarvam is not None else None,
-        model=SARVAM_DEFAULT_LLM,
-        earlier=tuple(earlier),
+    assert sarvam is not None  # a value came from its answer
+    return _answered(
+        JsonAnswer(
+            value=value,
+            capability=capability,
+            usage=sarvam.usage,
+            model=SARVAM_DEFAULT_LLM,
+            earlier=tuple(earlier),
+        ),
+        GenerationRecord(
+            task=task,
+            prompt=prompt,
+            provider=SARVAM_PROVIDER,
+            model=SARVAM_DEFAULT_LLM,
+            thinking=STANDBY_THINKING,
+            temperature=temperature_label(ask.settings.temperature),
+            output_format=sarvam.output_format,
+        ),
     )
+
+
+def _answered[T](answer: JsonAnswer[T], record: GenerationRecord) -> JsonAnswer[T]:
+    """`answer` carrying `record`, which is logged once here: ids and settings only."""
+    record.log()
+    return replace(answer, generation=record)
 
 
 __all__ = [
     "ANSWER_UNUSABLE_CODE",
     "NOT_INTERESTED_WAY_OUT",
+    "NOT_JSON_PROBLEM",
     "NOT_NOW_WAY_OUT",
     "OWNER_QUESTIONS",
     "REPAIR_NOTE",

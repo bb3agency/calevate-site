@@ -189,7 +189,7 @@ async def _name(tenant_id: UUID) -> str:
                 },
                 tenant_leg=tenant_leg,
                 max_tokens=NAME_MAX_TOKENS,
-                temperature=0.2,
+                task="core_labels",
                 timeout_s=NAME_TIMEOUT_S,
                 health_leg="lead_fields",
             )

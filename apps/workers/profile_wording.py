@@ -180,7 +180,7 @@ async def write_profile_wording(ctx: dict[str, Any], payload: dict[str, Any]) ->
                 },
                 tenant_leg=tenant_leg,
                 max_tokens=WRITE_MAX_TOKENS,
-                temperature=0.3,
+                task="profile_wording",
                 timeout_s=WRITE_TIMEOUT_S,
                 health_leg="lead_fields",
             )
