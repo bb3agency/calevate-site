@@ -3,6 +3,25 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.1 — 30-Nov-2026
+
+Pip's script writer keeps everything you ask for and writes lines a caller can follow
+(D-1084, D-1085).
+
+- **Your words reach the writer as you wrote them.** Every part you name ("keep the
+  install steps, the language and the sign-in") must have its step; a missing one is
+  written in before you see the draft, or named as missing.
+- **The phone is asked once.** "Android or iPhone?" comes before that phone's steps, and
+  later steps never repeat the install.
+- **Every step finishes.** A step that should save, add or record something ends with
+  doing it, and the goal step completes the goal. Every step says what it must reach.
+- **Nothing invented.** A step that asks for a password, PIN, fee, branch or document your
+  facts never mention goes back for a rewrite.
+- **Speakable lines.** No link formatting and no "www" or "https"; a website is said as it
+  reads. Lines start with their point, and textbook words are left out.
+- **Fewer false warnings.** Telugu and Hindi lines ending on their verb, one phone's own
+  browser and your own step summaries no longer raise warnings nobody could clear.
+
 ## 0.9.0 — 29-Nov-2026
 
 Everywhere a business meets AI now answers from its own facts and figures, and our code
