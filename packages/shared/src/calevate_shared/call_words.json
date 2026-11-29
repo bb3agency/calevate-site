@@ -818,7 +818,7 @@
     "script_lint._WHATSAPP": "వాట్సాప్|వాట్సప్|व्हाट्सएप|व्हाट्सऐप",
     "script_lint._SENDS": "\\bpamp(?:i|u)|\\bbhej|పంపి|పంపు|పంపా|షేర్|भेज|शेयर",
     "script_lint._SMS": "ఎస్ఎంఎస్|एसएमएस",
-    "script_lint._CALL_BACK": "తిరిగి కాల్|కాల్ బ్యాక్|మళ్ళీ కాల్|वापस कॉल|कॉल बैक|\\b(?:malli|tirigi|tarvata|taruvata) call chest|\\b(?:wapas|vapas|baad mein) call kar",
+    "script_lint._CALL_BACK": "తిరిగి కాల్|కాల్ బ్యాక్|మళ్ళీ కాల్|కాల్ చేస్తాను|కాల్ చేస్తాం|ఫోన్ చేస్తాను|कॉल करूँगा|कॉल करूंगा|कॉल करूँगी|कॉल करूंगी|वापस कॉल|कॉल बैक|\\b(?:malli|tirigi|tarvata|taruvata) call chest|\\b(?:wapas|vapas|baad mein) call kar",
     "script_lint._BOOKS": "బుక్ చేస్తాను|కన్ఫర్మ్ చేస్తాను|बुक कर (?:देत|दूँग|दूंग)",
     "script_lint._HANDS_OVER": "కనెక్ట్ చేస్తాను|ట్రాన్స్‌ఫర్|कनेक्ट कर|ट्रांसफर",
     "script_lint._ASKS_WHEN_DONE": "(?:ాక|తర్వాత|తరువాత|లేదో)[\\s,]+(?:\\S+\\s+){0,3}చెప్(?:పండి|పు|తారా|తావా|పగలరా|పుతారా|ండి)|aka[\\s,]+(?:\\S+\\s+){0,3}chepp?(?:andi|thara|tara)|(?:बाद|तो|पर|नहीं)[\\s,]+(?:\\S+\\s+){0,3}(?:बताइए|बताइएगा|बताना|बताओ|बताएं|बताएँ|बता\\s+(?:दीजिए|दें|देना))|(?:baad|to)[\\s,]+(?:\\S+\\s+){0,3}bata(?:iye|iyega|na|o)",

@@ -1624,7 +1624,10 @@ _CLOCK_SAID: Final = _LivePattern(
         r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|\b\d{1,2}:\d{2}\b|\bo'?clock\b|"
         r"\bat\s+\d{1,2}\b|\b\d{1,2}\s*(?:"
         + _extend(r"baje\b|gantala", "script_lint._HOUR_WORDS")
-        + ")"
+        + ")|"
+        # An hour or a part of the day said in words ("పది గంటలకు", "Tuesday morning"): the
+        # same list the reply check reads, so a line and a reply break the rule alike.
+        + _extend(r"\bnoon\b|\b(?:morning|afternoon|evening|tonight)\b", "turn_checks._HOUR_SAID")
     ),
     re.IGNORECASE,
 )

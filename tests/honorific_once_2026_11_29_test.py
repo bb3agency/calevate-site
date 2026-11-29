@@ -86,3 +86,12 @@ def test_the_spoken_form_still_reads_as_an_action_on_the_phone() -> None:
 def test_asking_them_to_call_us_in_the_spoken_form_is_still_caught() -> None:
     context = LintContext(places_calls=True)
     assert later_problem("close", "మాకు కాల్ చెయ్యండి.", context) is not None
+
+
+def test_a_call_back_hour_said_in_words_breaks_the_owners_rule() -> None:
+    from apps.api.agents.script_lint import owner_rule_problem, owner_rules
+
+    rules = owner_rules(["Never promise a call-back time."])
+    assert rules
+    said = "మంగళవారం ఉదయం పది గంటలకు మీకు కాల్ చేస్తాను."
+    assert owner_rule_problem("reply", said, rules) is not None
