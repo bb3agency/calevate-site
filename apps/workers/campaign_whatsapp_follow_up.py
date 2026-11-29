@@ -266,7 +266,7 @@ async def _run(tenant_id: UUID, campaign_id: UUID) -> str:
             tenant_leg=tenant_leg,
             quota_exhausted=quota.at_ceiling or quota.platform_paused,
             max_tokens=MAX_TOKENS,
-            temperature=0.3,
+            task="campaign_whatsapp_follow_up",
             timeout_s=PROPOSAL_REQUEST_TIMEOUT_S,
         )
     except ProblemError as refused:

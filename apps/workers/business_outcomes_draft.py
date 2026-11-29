@@ -343,7 +343,7 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) ->
             },
             tenant_leg=tenant_leg,
             max_tokens=DRAFT_MAX_TOKENS,
-            temperature=0.2,
+            task="business_outcomes_draft",
             timeout_s=DRAFT_TIMEOUT_S,
             health_leg="business_outcomes",
         )

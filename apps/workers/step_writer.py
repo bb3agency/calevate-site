@@ -568,7 +568,7 @@ async def write_step(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=STEP_MAX_TOKENS,
-        temperature=0.6,
+        task="step_words",
         timeout_s=timeout_s,
         repair_rounds=1,
         # A step is short enough for the standby's ceiling, so it may answer.
@@ -721,7 +721,7 @@ async def write_frame(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=2_000,
-        temperature=0.3,
+        task="step_frame",
         timeout_s=timeout_s,
     )
 
@@ -789,7 +789,7 @@ async def write_parts(
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=1_500,
-        temperature=0.3,
+        task="step_parts",
         timeout_s=timeout_s,
     )
 

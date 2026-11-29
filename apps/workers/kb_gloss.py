@@ -253,7 +253,7 @@ async def _gloss_one(
                 {"role": "user", "content": content},
             ],
             timeout_s=GLOSS_TIMEOUT_S,
-            temperature=0,
+            task="kb_gloss",
             max_tokens=GLOSS_MAX_TOKENS,
         )
     if outcome.finish_reason == "length":

@@ -258,11 +258,44 @@ def usage_from_body(body: Mapping[str, Any]) -> TokenUsage | None:
 #:   this dialect (see `stream` for the evidence and its limit).
 ChatDialect = Literal["openai", "sarvam", "google"]
 
-#: How hard a reasoning model thinks before it answers. `off` is sent as JSON `null`,
-#: which is how Sarvam disables thinking; omitting the key instead leaves the vendor
-#: default (`low` on Sarvam), which is a different request. Sarvam documents the key
-#: for `sarvam-105b` (docs.sarvam.ai chat-completion overview, read 14 Oct 2026).
-ReasoningEffort = Literal["low", "medium", "high", "off"]
+#: How hard a reasoning model thinks before it answers, in OUR vocabulary. Each vendor spells
+#: it differently and some cannot do every level, so `thinking_wire` translates it per leg;
+#: a caller never writes a vendor's value. Which level each task asks for is
+#: `workers/generation.TASKS`.
+ReasoningEffort = Literal["off", "minimal", "low", "medium", "high"]
+
+#: `thinking_wire`'s answer when the leg takes no `reasoning_effort` key at all.
+_OMIT: Final = object()
+
+
+def thinking_wire(leg: ChatLeg, effort: ReasoningEffort) -> object:
+    """The `reasoning_effort` value `leg`'s vendor reads for `effort`, or `_OMIT`.
+
+    * `sarvam`: `off` is JSON `null` ("Set to `null` to turn reasoning off"); its levels are
+      `none`, `low`, `medium`, `high`, `max`, default medium, so `minimal` becomes `low`
+      (docs.sarvam.ai/api-reference-docs/chat/chat-completions, read 29 Nov 2026).
+    * `google` (the OpenAI-compatible surface): on Gemini 2.5 `minimal` and `low` both map
+      to a 1,024-token budget and `none` disables thinking, "but only for 2.5 models";
+      "Reasoning cannot be turned off for Gemini 2.5 Pro, Gemini 3, or Gemini 4 models",
+      whose levels map to the same-named `thinking_level` (aistudio.google.com/docs/openai,
+      read 29 Nov 2026, no date shown). So `off` is `none` on a 2.5 Flash model and the
+      lowest level the model has elsewhere: `minimal` ("Near-off thinking, lowest latency",
+      aistudio.google.com/docs/thinking, read 29 Nov 2026), `low` on a Pro.
+    * `openai` (Azure): omitted. `AzureOpenAIModel` is closed to GPT-4-class models, which
+      are not reasoning models, and the wire id is a deployment name that does not say
+      which model it serves (D-410), so nothing here can tell a reasoning deployment apart.
+    """
+    if leg.dialect == "openai":
+        return _OMIT
+    if leg.dialect == "sarvam":
+        return None if effort == "off" else ("low" if effort == "minimal" else effort)
+    model = leg.wire_model
+    if "-pro" in model:
+        return "low" if effort in ("off", "minimal") else effort
+    if model.startswith("gemini-2.5"):
+        return "none" if effort == "off" else ("low" if effort == "minimal" else effort)
+    return "minimal" if effort == "off" else effort
+
 
 #: Which Gemini service tier answered a call (D-930). `flex` is the same request at 50% of
 #: the standard price, "variable latency and best-effort availability", a target of 1-15
@@ -464,7 +497,9 @@ def _request_body(
     if response_format is not None:
         body["response_format"] = dict(response_format)
     if reasoning_effort is not None:
-        body["reasoning_effort"] = None if reasoning_effort == "off" else reasoning_effort
+        wire = thinking_wire(leg, reasoning_effort)
+        if wire is not _OMIT:
+            body["reasoning_effort"] = wire
     if service_tier == "flex":
         # Omitted for standard: Google defaults an unset tier to standard, and the key is
         # Gemini's alone here (`complete` sends flex only on the `google` dialect).
@@ -957,5 +992,6 @@ __all__ = [
     "replayed_tool_call",
     "stream",
     "sum_usage",
+    "thinking_wire",
     "usage_from_body",
 ]

@@ -943,7 +943,7 @@ async def _run(tenant_id: UUID, trigger: Trigger, held: Claim) -> str:
             azure_format=answer_schema(inputs.starter_counts),
             tenant_leg=leg,
             max_tokens=MAX_ANSWER_TOKENS,
-            temperature=0.4,
+            task="business_copy",
             timeout_s=REQUEST_TIMEOUT_S,
             health_leg="business_copy",
             gemini_only=True,

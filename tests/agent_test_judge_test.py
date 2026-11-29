@@ -245,7 +245,7 @@ async def test_an_account_on_gemini_is_answered_by_gemini_and_says_so(
     legs: list[chat.ChatLeg] = []
     monkeypatch.setattr(chat, "complete", _answering({"ok": True}, legs, []))
     answer = await script_assist.ask_json(
-        "d", "i", parse=lambda raw: raw.get("ok"), tenant_leg=GOOGLE_LEG
+        "d", "i", task="business_copy", parse=lambda raw: raw.get("ok"), tenant_leg=GOOGLE_LEG
     )
     assert [leg.dialect for leg in legs] == ["google"]
     assert legs[0].wire_model == "gemini-2.5-flash-lite"
@@ -263,7 +263,7 @@ async def test_a_silent_gemini_leg_falls_to_the_disclosed_standby(
 
     monkeypatch.setattr(chat, "complete", _complete)
     answer = await script_assist.ask_json(
-        "d", "i", parse=lambda raw: raw.get("ok"), tenant_leg=GOOGLE_LEG
+        "d", "i", task="business_copy", parse=lambda raw: raw.get("ok"), tenant_leg=GOOGLE_LEG
     )
     assert answer.capability.provider == "sarvam" and answer.capability.disclosure
     assert answer.model == script_assist.SARVAM_DEFAULT_LLM
@@ -360,7 +360,9 @@ async def test_an_answer_that_breaks_a_rule_is_sent_back_once_with_the_problem(
         return True
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=parse, tenant_leg=GOOGLE_LEG)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=parse, tenant_leg=GOOGLE_LEG
+    )
 
     assert answer.value is True and answer.capability.provider == "google"
     assert len(seen) == 2 and "ok: must be true" in seen[1]
@@ -387,5 +389,7 @@ async def test_an_answer_still_unusable_says_so_rather_than_that_nothing_answere
 
     monkeypatch.setattr(chat, "complete", _complete)
     with pytest.raises(ProblemError) as refused:
-        await script_assist.ask_json("d", "i", parse=parse, tenant_leg=GOOGLE_LEG)
+        await script_assist.ask_json(
+            "d", "i", task="business_copy", parse=parse, tenant_leg=GOOGLE_LEG
+        )
     assert refused.value.code == script_assist.ANSWER_UNUSABLE_CODE

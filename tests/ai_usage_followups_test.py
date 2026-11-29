@@ -135,7 +135,9 @@ async def test_a_repair_answered_without_usage_keeps_the_first_attempt_as_incomp
         return True
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=_parse, tenant_leg=GOOGLE_LEG)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_parse, tenant_leg=GOOGLE_LEG
+    )
     assert answer.usage is not None
     assert (answer.usage.prompt_tokens, answer.usage.incomplete) == (100, True)
 

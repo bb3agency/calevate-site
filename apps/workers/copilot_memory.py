@@ -257,10 +257,11 @@ def _facts_of(content: str | None) -> list[str]:
     return facts
 
 
-#: Gemini's answer shape. Its OpenAI-compatible surface is driven by `json_schema` on every
-#: other Gemini assist here (`business_copy`, `teach_questions`, `script_assist`); Azure keeps
-#: the `json_object` it has always been sent.
-_GEMINI_FORMAT: Final[dict[str, Any]] = {
+#: The answer's strict schema, on both legs: Gemini's OpenAI-compatible surface and Azure's
+#: Structured Outputs both enforce `json_schema` with `strict: true` (Azure: every property
+#: required and `additionalProperties: false`, as here; learn.microsoft.com azure/foundry/
+#: openai/how-to/structured-outputs, updated 2026-08-24, read 29 Nov 2026).
+_FORMAT: Final[dict[str, Any]] = {
     "type": "json_schema",
     "json_schema": {
         "name": "copilot_memory_facts",
@@ -311,8 +312,8 @@ async def _distil_person(
                 {"role": "user", "content": record},
             ],
             timeout_s=DISTILL_TIMEOUT_S,
-            temperature=0,
-            response_format=_GEMINI_FORMAT if distil.is_gemini else {"type": "json_object"},
+            task="copilot_memory",
+            response_format=_FORMAT,
             max_tokens=DISTILL_MAX_TOKENS,
         )
     if outcome.finish_reason == "length":

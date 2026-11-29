@@ -200,7 +200,7 @@ async def _suggest(tenant_id: UUID, *, again: bool = False) -> str:
             azure_format=_SUGGEST_SCHEMA,
             tenant_leg=tenant_leg,
             max_tokens=200,
-            temperature=0.0,
+            task="business_type",
         )
     except ProblemError as exc:
         async with tenant_session(tenant_id) as session:

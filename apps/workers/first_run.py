@@ -464,7 +464,7 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             tenant_leg=tenant_leg,
             quota_exhausted=braked,
             max_tokens=900,
-            temperature=0.3,
+            task="first_run_questions",
             health_leg="script",
         )
     except ProblemError as refused:

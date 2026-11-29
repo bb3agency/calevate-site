@@ -627,7 +627,9 @@ async def test_gemini_only_never_reaches_the_standby_or_azure(
 
     monkeypatch.setattr(chat, "complete", _complete)
     with pytest.raises(ProblemError) as refused:
-        await script_assist.ask_json("d", "i", parse=_ok, tenant_leg=LEG, gemini_only=True)
+        await script_assist.ask_json(
+            "d", "i", task="business_copy", parse=_ok, tenant_leg=LEG, gemini_only=True
+        )
     assert dialects == ["google", "google"]
     assert refused.value.code == script_assist.ANSWER_UNUSABLE_CODE
     # Both billed attempts travel with the refusal to the meter.
@@ -648,7 +650,9 @@ async def test_gemini_only_refuses_when_the_gemini_leg_cannot_serve(
         model=MODEL, provider="google", serves_dashboard=False, blocked_reason="unpriced"
     )
     with pytest.raises(ProblemError):
-        await script_assist.ask_json("d", "i", parse=_ok, tenant_leg=blocked, gemini_only=True)
+        await script_assist.ask_json(
+            "d", "i", task="business_copy", parse=_ok, tenant_leg=blocked, gemini_only=True
+        )
     assert called == []
 
 
@@ -661,7 +665,9 @@ async def test_gemini_only_answers_on_gemini(keyed: None, monkeypatch: pytest.Mo
         )
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=_ok, tenant_leg=LEG, gemini_only=True)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_ok, tenant_leg=LEG, gemini_only=True
+    )
     assert answer.value is True and answer.model == MODEL
     assert answer.capability.provider == GOOGLE_PROVIDER
 

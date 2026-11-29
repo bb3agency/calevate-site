@@ -599,7 +599,7 @@ class _Run:
             tenant_leg=self.tenant_leg,
             quota_exhausted=self.quota_exhausted,
             max_tokens=PROPOSAL_MAX_TOKENS,
-            temperature=0.3,
+            task="company_training_proposal",
             timeout_s=self.timeout(),
         )
         self.spent.append(answer)
@@ -617,7 +617,7 @@ class _Run:
             tenant_leg=self.tenant_leg,
             quota_exhausted=self.quota_exhausted,
             max_tokens=REVIEW_MAX_TOKENS,
-            temperature=0.2,
+            task="company_training_review",
             timeout_s=self.timeout(),
         )
         self.spent.append(answer)

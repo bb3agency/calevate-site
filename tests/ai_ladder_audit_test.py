@@ -142,7 +142,9 @@ async def test_a_standby_answer_after_an_unusable_gemini_answer_meters_both_at_t
         return _outcome('{"ok": true}', tokens=30)
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=_strict_parse, tenant_leg=GOOGLE_LEG)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_strict_parse, tenant_leg=GOOGLE_LEG
+    )
 
     assert answer.capability.provider == extraction.SARVAM_PROVIDER
     assert answer.usage is not None and answer.usage.prompt_tokens == 30
@@ -164,7 +166,9 @@ async def test_a_refusal_after_gemini_answered_carries_what_gemini_cost(
 
     monkeypatch.setattr(chat, "complete", _complete)
     with pytest.raises(extraction.SpentRefusalError) as refused:
-        await script_assist.ask_json("d", "i", parse=_strict_parse, tenant_leg=GOOGLE_LEG)
+        await script_assist.ask_json(
+            "d", "i", task="business_copy", parse=_strict_parse, tenant_leg=GOOGLE_LEG
+        )
     assert refused.value.code == script_assist.ANSWER_UNUSABLE_CODE
     assert [t.model for t in refused.value.earlier] == [GEMINI]
     assert refused.value.earlier[0].usage is not None
@@ -182,7 +186,9 @@ async def test_the_repair_shows_the_model_its_own_answer_before_the_problems(
         return _outcome('{"ok": true}' if len(asked) > 1 else '{"ok": false, "kept": "x"}')
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=_strict_parse, tenant_leg=GOOGLE_LEG)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_strict_parse, tenant_leg=GOOGLE_LEG
+    )
 
     assert answer.value is True and len(asked) == 2
     assert asked[1][:2] == asked[0]
@@ -208,7 +214,9 @@ async def test_a_repair_that_never_reached_the_provider_keeps_the_first_spend_kn
         return _outcome('{"ok": true}', tokens=30)
 
     monkeypatch.setattr(chat, "complete", _complete)
-    answer = await script_assist.ask_json("d", "i", parse=_strict_parse, tenant_leg=GOOGLE_LEG)
+    answer = await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_strict_parse, tenant_leg=GOOGLE_LEG
+    )
     assert answer.earlier[0].usage is not None
     assert answer.earlier[0].usage.prompt_tokens == 10
 
@@ -244,6 +252,7 @@ async def test_the_whole_ladder_fits_inside_its_budget_even_when_every_request_r
         await script_assist.ask_json(
             "d",
             "i",
+            task="business_copy",
             parse=_strict_parse,
             azure_format={"type": "json_schema", "json_schema": {"name": "x", "schema": {}}},
             tenant_leg=GOOGLE_LEG,
@@ -268,7 +277,9 @@ async def test_the_standby_inherits_the_time_a_fast_failing_paid_leg_left(
         return _outcome('{"ok": true}')
 
     monkeypatch.setattr(chat, "complete", _complete)
-    await script_assist.ask_json("d", "i", parse=_strict_parse, tenant_leg=GOOGLE_LEG)
+    await script_assist.ask_json(
+        "d", "i", task="business_copy", parse=_strict_parse, tenant_leg=GOOGLE_LEG
+    )
     assert timeouts == [extraction.ASSIST_LADDER_LEGS * extraction.ASSIST_TIMEOUT_S]
 
 

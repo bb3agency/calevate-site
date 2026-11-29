@@ -90,7 +90,7 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
                     {"role": "user", "content": weekly_summary.prompt_figures(figures)},
                 ],
                 timeout_s=SUMMARY_TIMEOUT_S,
-                temperature=0.2,
+                task="weekly_summary",
                 max_tokens=SUMMARY_MAX_TOKENS,
             )
         summary = weekly_summary.clean_summary(outcome.content)

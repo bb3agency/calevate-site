@@ -217,7 +217,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
             },
             tenant_leg=leg,
             max_tokens=NAME_MAX_TOKENS,
-            temperature=0.1,
+            task="gap_topics",
             timeout_s=NAME_TIMEOUT_S,
             health_leg="teach",
             gemini_only=True,

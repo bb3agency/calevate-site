@@ -1,0 +1,231 @@
+[
+  {
+    "id": "lead_fields_clean_answer",
+    "task": "lead_fields_draft",
+    "instruction": "List the details this business should collect from each caller.",
+    "request": "A home repair business that visits customers to fix leaks and wiring.",
+    "reader": "apps.workers.lead_fields_draft:_drafted_fields",
+    "schema": "apps.workers.lead_fields_draft:_DRAFT_SCHEMA",
+    "legs": {
+      "google": [
+        {"content": "{\"fields\": [{\"label\": \"Preferred visit day\", \"type\": \"text\", \"reason\": \"to plan the visit\", \"required\": false, \"choices\": []}]}"}
+      ]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "google",
+      "repairs": 0,
+      "output_format": "json_schema",
+      "thinking": "minimal",
+      "temperature": "default",
+      "value_contains": ["Preferred visit day"],
+      "requests": [
+        {"leg": "google", "response_format": "json_schema", "reasoning_effort": "minimal", "temperature": "absent", "max_tokens": 1000, "repair_turn": false}
+      ]
+    }
+  },
+  {
+    "id": "not_json_gets_one_repair",
+    "task": "lead_fields_draft",
+    "instruction": "List the details this business should collect from each caller.",
+    "request": "A tutoring centre that books trial classes.",
+    "reader": "apps.workers.lead_fields_draft:_drafted_fields",
+    "schema": "apps.workers.lead_fields_draft:_DRAFT_SCHEMA",
+    "legs": {
+      "google": [
+        {"content": "Here are the fields you need: the class the student is in, and a trial day."},
+        {"content": "{\"fields\": [{\"label\": \"Student class\", \"type\": \"text\", \"reason\": \"to place the student\", \"required\": false, \"choices\": []}]}"}
+      ]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "google",
+      "repairs": 1,
+      "value_contains": ["Student class"],
+      "requests": [
+        {"leg": "google", "repair_turn": false},
+        {"leg": "google", "repair_turn": true, "response_format": "json_schema"}
+      ]
+    }
+  },
+  {
+    "id": "not_json_twice_is_a_plain_refusal",
+    "task": "gap_topics",
+    "instruction": "Name the topics callers asked about that the knowledge does not cover.",
+    "request": "Questions: opening hours on holidays; parking near the shop.",
+    "reader": "require:topics",
+    "gemini_only": true,
+    "legs": {
+      "google": [
+        {"content": "Topics: holiday hours and parking."},
+        {"content": "The topics are holiday hours and parking."}
+      ]
+    },
+    "expect": {
+      "outcome": "assist_answer_unusable",
+      "requests": [
+        {"leg": "google", "repair_turn": false},
+        {"leg": "google", "repair_turn": true}
+      ]
+    }
+  },
+  {
+    "id": "rule_problem_is_repaired_on_the_same_leg",
+    "task": "kb_teach_sort",
+    "instruction": "Sort what the owner typed into knowledge parts.",
+    "request": "We are open 9 to 6 and deliver within 5 km.",
+    "reader": "require:parts",
+    "legs": {
+      "google": [
+        {"content": "{\"parts\": []}"},
+        {"content": "{\"parts\": [\"Open 9 to 6\", \"Delivery within 5 km\"]}"}
+      ]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "google",
+      "repairs": 1,
+      "value_contains": ["Delivery within 5 km"],
+      "requests": [
+        {"leg": "google", "repair_turn": false},
+        {"leg": "google", "repair_turn": true}
+      ]
+    }
+  },
+  {
+    "id": "refused_schema_degrades_once",
+    "task": "core_labels",
+    "instruction": "Name what the caller needs in the business's own words.",
+    "request": "A guest house taking room bookings.",
+    "reader": "require:need",
+    "schema": {
+      "type": "object",
+      "properties": {"need": {"type": "string"}},
+      "required": ["need"],
+      "additionalProperties": false
+    },
+    "legs": {
+      "google": [
+        {"status": 400},
+        {"content": "{\"need\": \"Room booking\"}"}
+      ]
+    },
+    "expect": {
+      "outcome": "answered",
+      "output_format": "json_object",
+      "value_contains": ["Room booking"],
+      "requests": [
+        {"leg": "google", "response_format": "json_schema"},
+        {"leg": "google", "response_format": "json_object"}
+      ]
+    }
+  },
+  {
+    "id": "standby_gets_the_schema_with_thinking_off",
+    "task": "business_outcomes_draft",
+    "instruction": "List how this business's calls end.",
+    "request": "A bakery taking cake orders by phone.",
+    "reader": "require:outcomes",
+    "schema": {
+      "type": "object",
+      "properties": {"outcomes": {"type": "array", "items": {"type": "string"}}},
+      "required": ["outcomes"],
+      "additionalProperties": false
+    },
+    "legs": {
+      "google": [{"status": 500}],
+      "sarvam": [{"content": "{\"outcomes\": [\"Order placed\", \"Will call back\"]}"}]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "sarvam",
+      "thinking": "off",
+      "temperature": "0.2",
+      "output_format": "json_schema",
+      "value_contains": ["Order placed"],
+      "requests": [
+        {"leg": "google", "response_format": "json_schema"},
+        {"leg": "sarvam", "response_format": "json_schema", "reasoning_effort": null, "temperature": 0.2}
+      ]
+    }
+  },
+  {
+    "id": "standby_degrades_when_it_refuses_the_schema",
+    "task": "business_outcomes_draft",
+    "instruction": "List how this business's calls end.",
+    "request": "A tailoring shop taking alteration orders.",
+    "reader": "require:outcomes",
+    "schema": {
+      "type": "object",
+      "properties": {"outcomes": {"type": "array", "items": {"type": "string"}}},
+      "required": ["outcomes"],
+      "additionalProperties": false
+    },
+    "legs": {
+      "google": [{"status": 500}],
+      "sarvam": [{"status": 400}, {"content": "{\"outcomes\": [\"Fitting booked\"]}"}]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "sarvam",
+      "output_format": "json_object",
+      "requests": [
+        {"leg": "google"},
+        {"leg": "sarvam", "response_format": "json_schema"},
+        {"leg": "sarvam", "response_format": "json_object"}
+      ]
+    }
+  },
+  {
+    "id": "cut_off_answer_is_not_repaired",
+    "task": "first_run_questions",
+    "instruction": "Ask the owner what the brief leaves out.",
+    "request": "A clinic for physiotherapy at home.",
+    "reader": "require:questions",
+    "legs": {
+      "google": [{"content": "{\"questions\": [\"Which areas", "finish": "length"}],
+      "sarvam": [{"content": "{\"questions\": [\"Which areas do you visit?\"]}"}]
+    },
+    "expect": {
+      "outcome": "answered",
+      "provider": "sarvam",
+      "repairs": 0,
+      "requests": [
+        {"leg": "google", "repair_turn": false},
+        {"leg": "sarvam", "repair_turn": false}
+      ]
+    }
+  },
+  {
+    "id": "judge_thinks_low_with_headroom",
+    "task": "agent_test_judge",
+    "instruction": "Judge each test conversation against the agent's rules.",
+    "request": "Conversation 1: the caller asked for prices and the agent gave the listed price.",
+    "reader": "require:verdicts",
+    "legs": {
+      "google": [{"content": "{\"verdicts\": [{\"reason\": \"used the listed price\", \"pass\": true}]}"}]
+    },
+    "expect": {
+      "outcome": "answered",
+      "thinking": "low",
+      "requests": [
+        {"leg": "google", "reasoning_effort": "low", "max_tokens": 2024, "temperature": "absent"}
+      ]
+    }
+  },
+  {
+    "id": "gemini_25_minimal_is_its_lowest_budget",
+    "task": "business_type",
+    "model": "gemini-2.5-flash-lite",
+    "instruction": "Pick the business type from the list.",
+    "request": "We repair two-wheelers and sell spare parts.",
+    "reader": "require:type",
+    "legs": {
+      "google": [{"content": "{\"type\": \"vehicle_repair\"}"}]
+    },
+    "expect": {
+      "outcome": "answered",
+      "requests": [{"leg": "google", "reasoning_effort": "low"}]
+    }
+  }
+]

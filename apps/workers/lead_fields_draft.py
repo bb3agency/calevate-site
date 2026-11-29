@@ -319,7 +319,7 @@ async def _draft(
         },
         tenant_leg=tenant_leg,
         max_tokens=DRAFT_MAX_TOKENS,
-        temperature=0.2,
+        task="lead_fields_draft",
         timeout_s=DRAFT_TIMEOUT_S,
         health_leg="lead_fields",
     )

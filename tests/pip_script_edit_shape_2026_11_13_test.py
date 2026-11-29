@@ -120,7 +120,9 @@ async def test_a_reading_that_trips_is_sent_back_whole(monkeypatch: pytest.Monke
     def parse(data: dict[str, Any]) -> str:
         return "".join(["said: ", data["line"]])
 
-    answer = await ask_json("Say thanks.", "Answer in JSON.", parse=parse, trace=AskTrace())
+    answer = await ask_json(
+        "Say thanks.", "Answer in JSON.", task="business_copy", parse=parse, trace=AskTrace()
+    )
     assert answer.value == "said: Thank you."
     assert model.sarvam == 0
     assert model.note(2) == REPAIR_NOTE.format(problems=SHAPE_PROBLEM)
