@@ -666,7 +666,7 @@ def _formal_problem(reply: str, language: str) -> TurnProblem | None:
         said.append(f"It used textbook words callers do not say: {textbook_note(swaps)}.")
     if twice is not None:
         word = twice.rsplit(maxsplit=1)[0]
-        said.append(f'It said "{twice}"; "{word}" already says అండి, so "{word}" alone.')
+        said.append(f'It said "{twice}", the polite ending twice; "{word}" alone says it.')
     return TurnProblem("formal_words", " ".join(said))
 
 
@@ -1390,7 +1390,9 @@ _QUESTION_STEM: Final = _LivePattern(lambda: _say("turn_checks._QUESTION_STEMS")
 
 #: An indefinite ending turns a Telugu question word into a statement: ఎలాగైనా "somehow",
 #: ఎక్కడో "somewhere", ఎప్పుడైనా "any time". A stem followed by one asks nothing.
-_INDEFINITE_ENDING: Final = re.compile(r"(?:ైనా|ైన|ో|aina|ainaa|o)$", re.IGNORECASE)
+_INDEFINITE_ENDING: Final = _LivePattern(
+    lambda: rf"(?:{_extend('aina|ainaa|o', 'turn_checks._INDEFINITE_ENDING')})$", re.IGNORECASE
+)
 
 
 def _asks_by_word(said: str) -> bool:

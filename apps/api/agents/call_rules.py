@@ -626,7 +626,7 @@ def said_line_problem(
         return f'{where}: says "as I said"; the agent has said nothing before this line.'
     if (twice := honorific_said_twice(text)) is not None:
         word = twice.rsplit(maxsplit=1)[0]
-        return f'{where}: says "{twice}"; "{word}" already says అండి, so say "{word}" alone.'
+        return f'{where}: says "{twice}", the polite ending twice; say "{word}" alone.'
     if (count := honorific_count(text)) > HONORIFICS_PER_LINE:
         return (
             f"{where}: says an honorific (andi, garu, ji, sir) {count} times; at most once in a "

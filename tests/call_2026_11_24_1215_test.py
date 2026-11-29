@@ -120,7 +120,8 @@ def test_a_textbook_word_from_the_list_is_found_on_turn_22() -> None:
     formal = next(f for f, _s in style.prompt_swaps if f in TURN_22)
     problems = [p for p in turn_problems(TURN_22, language="te-IN") if p.kind == "formal_words"]
     assert problems and formal in problems[0].reason
-    assert mistakes_in(CALL, language="te-IN")["formal_words"] == 22
+    # Turn 14 is found first: "చెప్పండి అండి" says the polite ending twice (29 Nov 2026).
+    assert mistakes_in(CALL, language="te-IN")["formal_words"] == 14
     assert LESSONS["formal_words"].label
 
 

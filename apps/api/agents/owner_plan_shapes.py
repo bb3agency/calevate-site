@@ -243,7 +243,7 @@ def reason_answer(reason: str) -> str:
 
 #: Who the owner's reason is about, which a choice leaves out ("They forgot" is "Forgot").
 _REASON_SUBJECT: Final = re.compile(
-    r"^(?:they|he|she|i|we|the\s+(?:person|customer|caller|farmer|user)s?)\s+", re.IGNORECASE
+    r"^(?:they|he|she|i|we|the\s+(?:person|customer|caller|user)s?)\s+", re.IGNORECASE
 )
 #: "looked for it in the store and could not find it": the clause after the join says the
 #: reason when it is the one with the "not" in it, or follows a "but".

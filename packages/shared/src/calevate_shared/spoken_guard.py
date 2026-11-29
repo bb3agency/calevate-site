@@ -31,6 +31,7 @@ from calevate_shared.call_script import substitute_variables
 from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
+from calevate_shared.call_words import say as _say
 from calevate_shared.call_words import words as _words
 from calevate_shared.spoken_style import (
     caller_guidance,
@@ -343,10 +344,7 @@ def honorific_count(text: str) -> int:
 #: voice reads it apart (founder, 29 Nov 2026). The joined form is a consonant with no vowel
 #: sign before ండి; at least one letter before that consonant keeps out a noun that only ends
 #: so (బండి, మండి), and a vowel sign before the nasal keeps out వెండి and పిండి.
-_JOINED_THEN_ANDI: Final = re.compile(
-    r"(?<![ఀ-౿])([ఀ-౿]+[క-హ]ండి)"
-    r"\s+అండి(?![ఀ-౿])"
-)
+_JOINED_THEN_ANDI: Final = _LivePattern(lambda: _say("spoken_guard._JOINED_THEN_HONORIFIC"))
 
 
 def honorific_said_twice(text: str) -> str | None:

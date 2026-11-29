@@ -48,12 +48,12 @@ def test_andi_after_any_other_word_is_left(said: str) -> None:
 
 def test_a_written_line_saying_it_twice_is_sent_back() -> None:
     problem = said_line_problem("step 2", "ఇప్పుడు 'Save' బటన్ నొక్కండి అండి.")
-    assert problem is not None and '"నొక్కండి" already says అండి' in problem
+    assert problem is not None and 'say "నొక్కండి" alone' in problem
 
 
 def test_a_reply_saying_it_twice_is_flagged_on_the_call() -> None:
     kinds = {p.kind: p.reason for p in turn_problems("Chrome ఓపెన్ చెయ్యండి అండి.", language=TELUGU)}
-    assert "already says అండి" in kinds["formal_words"]
+    assert "the polite ending twice" in kinds["formal_words"]
 
 
 def test_the_written_form_is_swapped_for_the_spoken_one() -> None:
