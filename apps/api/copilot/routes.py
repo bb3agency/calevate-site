@@ -67,7 +67,7 @@ from apps.api.copilot import (
 )
 from apps.api.copilot import consent as consent_module
 from apps.api.copilot import prompt as prompt_module
-from apps.api.copilot.consent import require_consent
+from apps.api.copilot.consent import refuse_if_withdrawn, require_consent
 from apps.api.copilot.context import live_state_block, viewer_for
 from apps.api.copilot.fair_use import require_copilot_fair_use
 from apps.api.copilot.identity import ASSISTANT_NAME
@@ -1047,6 +1047,8 @@ async def confirm_copilot_proposal(
     # No transcript turn here: the proposal's own answer turn (its card's title and summary,
     # under the id the panel already holds) is what a reload shows. A second turn under a
     # new id rendered beside the live card as a duplicate "Done".
+    tenant_id, _ = _client_ids(principal)
+    await refuse_if_withdrawn(session, tenant_id=tenant_id)
     return await write_tools.confirm(
         session,
         payload.token,
@@ -1555,7 +1557,8 @@ async def approve_copilot_action(
     change, its audit row and the decision commit together. `applied: false` with a
     sentence is a real answer: the step no longer applies and nothing was done.
     """
-    _client_ids(principal)
+    tenant_id, _ = _client_ids(principal)
+    await refuse_if_withdrawn(session, tenant_id=tenant_id)
     return await write_tools.approve(
         session,
         action_id,

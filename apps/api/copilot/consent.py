@@ -174,6 +174,16 @@ async def require_consent(session: AsyncSession, *, tenant_id: UUID) -> ConsentS
     return state
 
 
+async def refuse_if_withdrawn(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """`consent_required` once the owner has turned Pip off. For a confirm or an approve:
+    the proposal was made while Pip was on, and finishing it after the owner switched Pip
+    off would still be Pip acting for the account (a script rewrite it confirms queues the
+    writer, which sends the account's words to a model). An account never asked keeps
+    confirming as before; `ask` is where that one is stopped."""
+    if (await read_consent(session, tenant_id=tenant_id)).status == "withdrawn":
+        raise consent_required()
+
+
 async def record_consent(
     session: AsyncSession,
     *,
