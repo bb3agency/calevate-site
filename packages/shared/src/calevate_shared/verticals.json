@@ -734,7 +734,34 @@
         "lead_search": "signed up but not using",
         "booking_job_title": "Book demos",
         "booking_job_line": "Your agent can check your Google Calendar and book demos for callers."
-      }
+      },
+      "facts": [
+        {
+          "key": "website_or_app",
+          "label": "Website or app",
+          "hint": "Where to sign up, and the app's name in the store.",
+          "question": "Where do people sign up or get the app?"
+        },
+        {
+          "key": "plans",
+          "label": "Plans and trial",
+          "hint": "The plans, what each costs, and any free trial.",
+          "question": "What plans do you offer, and is there a free trial?"
+        },
+        {
+          "key": "devices",
+          "label": "Phones and computers",
+          "hint": "Which phones, computers or browsers it works on.",
+          "question": "Which phones or computers does it work on?"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Card, UPI, or anything else you take.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ]
     },
     {
       "key": "hospitality",
@@ -799,7 +826,35 @@
         "lead_search": "family room for the festival weekend",
         "booking_job_title": "Take reservations",
         "booking_job_line": "Your agent can check your Google Calendar and book reservations for callers."
-      }
+      },
+      "facts": [
+        {
+          "key": "open_hours",
+          "label": "When you are open",
+          "hint": "Check-in and check-out, or kitchen hours.",
+          "question": "What are your check-in times or kitchen hours?"
+        },
+        {
+          "key": "booking_how",
+          "label": "How to book",
+          "hint": "How a stay, table or trip is booked, and how far ahead.",
+          "question": "How does someone book with you?"
+        },
+        {
+          "key": "cancellation",
+          "label": "Cancelling",
+          "hint": "What happens when a booking is cancelled or changed.",
+          "question": "What is your cancellation policy?",
+          "topic": "refund"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or an advance.",
+          "question": "How can customers pay?",
+          "topic": "payment"
+        }
+      ]
     },
     {
       "key": "finance",
@@ -879,7 +934,34 @@
         "lead_search": "home loan this month",
         "booking_job_title": "Book advisor calls",
         "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an advisor."
-      }
+      },
+      "facts": [
+        {
+          "key": "products",
+          "label": "What you offer",
+          "hint": "The loans or plans you offer and who they suit.",
+          "question": "What loans or plans do you offer?"
+        },
+        {
+          "key": "eligibility",
+          "label": "Who can apply",
+          "hint": "Age, income or work needed to apply.",
+          "question": "Who can apply?"
+        },
+        {
+          "key": "documents_needed",
+          "label": "Documents needed",
+          "hint": "The papers someone brings or uploads.",
+          "question": "Which documents are needed?",
+          "topic": "documents"
+        },
+        {
+          "key": "time_to_decide",
+          "label": "How long it takes",
+          "hint": "How long from applying to an answer or money.",
+          "question": "How long does approval take?"
+        }
+      ]
     },
     {
       "key": "professional_services",
@@ -942,7 +1024,35 @@
         "lead_search": "GST filing this month",
         "booking_job_title": "Book meetings",
         "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
-      }
+      },
+      "facts": [
+        {
+          "key": "services",
+          "label": "What you handle",
+          "hint": "The kinds of work you take on.",
+          "question": "What kinds of work do you handle?"
+        },
+        {
+          "key": "first_meeting",
+          "label": "First meeting",
+          "hint": "How a first meeting is set up, and whether it is paid.",
+          "question": "How does someone get a first meeting?"
+        },
+        {
+          "key": "documents_needed",
+          "label": "Documents to bring",
+          "hint": "What someone brings to the first meeting.",
+          "question": "What should someone bring?",
+          "topic": "documents"
+        },
+        {
+          "key": "fee_payment",
+          "label": "Paying fees",
+          "hint": "How fees are charged and paid.",
+          "question": "How are fees charged and paid?",
+          "topic": "payment"
+        }
+      ]
     },
     {
       "key": "fitness",
@@ -1011,7 +1121,34 @@
         "lead_search": "morning yoga batch",
         "booking_job_title": "Book trial sessions",
         "booking_job_line": "Your agent can check your Google Calendar and book trial sessions for callers."
-      }
+      },
+      "facts": [
+        {
+          "key": "timings",
+          "label": "Timings",
+          "hint": "Opening hours, or when classes and batches run.",
+          "question": "When are you open, or when do classes run?"
+        },
+        {
+          "key": "memberships",
+          "label": "Memberships",
+          "hint": "The plans, their length and what they cost.",
+          "question": "What memberships do you offer?"
+        },
+        {
+          "key": "trial",
+          "label": "Trial session",
+          "hint": "Whether a first session or day is free, and how to book it.",
+          "question": "Is there a trial session?"
+        },
+        {
+          "key": "payment_methods",
+          "label": "Ways to pay",
+          "hint": "Cash, UPI, card, or in parts.",
+          "question": "How can members pay?",
+          "topic": "payment"
+        }
+      ]
     },
     {
       "key": "custom",
