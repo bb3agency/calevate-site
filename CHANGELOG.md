@@ -3,6 +3,19 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.7.4 — 29-Nov-2026
+
+- **Call-backs a campaign promised are made after the campaign has finished.** A campaign
+  that had called everyone gave up its calling setup, so a call-back that fell due later
+  was refused, retried for two hours and shown "Ran out of time". Now the call-back gets
+  the campaign's setup for that one call and gives it back afterwards. Call-backs booked
+  before this change are covered too. Do-not-call, calling hours and credit are still
+  checked on every one, and a call-back from a campaign you stopped stays called off.
+- **Call again, Call back now, follow-ups and a returning lead's call** work the same way
+  after the campaign that found the person has finished.
+- **A call-back that cannot be made says why at its time.** If both calling setups are in
+  use, it says so and what to free, instead of "Ran out of time" two hours later.
+
 ## 0.7.3 — 29-Nov-2026
 
 A sweep of the whole product by ten reviewers, one area each. Every fix below has a test
