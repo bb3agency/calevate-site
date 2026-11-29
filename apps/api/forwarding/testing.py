@@ -156,15 +156,14 @@ async def recent_tests(
 
 
 async def forwarding_legs_in_use(session: AsyncSession) -> int:
-    """Live forwarding-test legs platform-wide (the legs table is not tenant-isolated)."""
+    """Live forwarding-test legs platform-wide, from any session, a tenant's included.
+
+    A tenant session reads only its own legs, so the count is the SQL function that
+    clears `app.tenant_id` for this one statement and restores it (c2e8f4a6b9d1)."""
     return int(
         (
             await session.execute(
-                text(
-                    "SELECT count(*) FROM forwarding_test_legs "
-                    "WHERE status IN ('placing', 'live') "
-                    "AND created_at > now() - make_interval(secs => :horizon)"
-                ),
+                text("SELECT forwarding_legs_in_use(make_interval(secs => :horizon))"),
                 {"horizon": LEG_HORIZON.total_seconds()},
             )
         ).scalar_one()

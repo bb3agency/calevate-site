@@ -1119,9 +1119,11 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "line for the whole platform, so a free-trial call and a forwarding test must count "
         "each other's live legs across clients under one advisory lock, and the voice "
         "platform's report of a leg arrives before any tenant is known (the calling agent "
-        "is ours, not a client's). So the READ is global (`FOR SELECT USING (true)`); every "
-        "write is own-tenant only (`tenant_isolation`, migration f8a2d6c41e95). No personal "
-        "data: ids, a vendor call id, answered and seconds; never a number."
+        "is ours, not a client's). So the READ is untenanted (`FOR SELECT USING (<guc> IS "
+        "NULL)`, c2e8f4a6b9d1) and a tenant session gets only the platform-wide COUNT, "
+        "through the SECURITY INVOKER `forwarding_legs_in_use()`; every write is own-tenant "
+        "only (`tenant_isolation`, migration f8a2d6c41e95). No personal data: ids, a vendor "
+        "call id, answered and seconds; never a number."
     ),
     "live_apply_runs": (
         "platform-scoped, admin realm only (D-720). One pass that brings the live agents in a "
