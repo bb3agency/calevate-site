@@ -117,10 +117,10 @@ LESSONS: Final[dict[str, Lesson]] = {
         "Speak to the caller directly.",
     ),
     "offered_more_too_soon": Lesson(
-        "Kept asking “anything else?” before the caller was done",
-        "Ask once a topic is finished; while helping step by step, give the next step.",
-        'HOW TO SPEAK: "\\"Anything else?\\" once, when the task is done; \\"that is all\\"? '
-        'Close."',
+        "Asked “anything else?” more than once, or before the work was done",
+        "Ask it once, at the end, if the script allows; while helping, give the next step.",
+        'HOW TO SPEAK: "\\"Anything else?\\" once a call, at the end, if the script allows; '
+        '\\"that is all\\"? Close."',
     ),
     "stalled": Lesson(
         "Stopped after a few words and left the caller to lead",

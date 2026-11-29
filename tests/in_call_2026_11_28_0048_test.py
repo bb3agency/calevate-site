@@ -70,7 +70,6 @@ def test_the_step_lead_names_joining_and_repeats_the_action_not_the_step() -> No
 def test_a_steps_own_action_list_carries_the_two_rules_it_broke() -> None:
     step = native_steps(CallScript(schema_version=2, stages=[_expense()]))[0]
     assert f"{ACTIONS_LEAD} 1. Tap Expenses." in step.detail
-    assert '"OK" to a thing to do is not done' in ACTIONS_LEAD
 
 
 # --- 2. never a request to report back ---
@@ -101,7 +100,7 @@ def test_a_criterion_that_asks_for_a_confirmation_says_what_is_true_instead() ->
 
 
 def test_a_bare_ok_to_an_action_is_not_done_in_every_place_an_action_list_is_read() -> None:
-    assert 'A bare "OK" to it is not done: ask what they see.' in PROCEDURE_LEAD
+    assert 'Waits on a sight? "OK" is not it.' in PROCEDURE_LEAD
     assert 'never "OK", "done" or "next".' in VOICE_STYLE_GUIDANCE
 
 

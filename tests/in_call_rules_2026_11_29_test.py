@@ -76,11 +76,11 @@ def test_every_conversation_rule_reaches_every_how_to_speak(cfg: AgentConfig) ->
 @pytest.mark.parametrize("cfg", CONFIGS)
 def test_a_step_that_waits_for_a_sight_is_said_once_platform_or_script(cfg: AgentConfig) -> None:
     """Without a step-by-step lead the platform says it; with one, the lead does
-    (`PROCEDURE_LEAD`: "ask what they see"), and the platform does not say it twice."""
+    (`PROCEDURE_LEAD`: a bare "OK" is not a sight), and the platform does not say it twice."""
     prompt = compose_engine_prompt(cfg)
     if PROCEDURE_LEAD in (cfg.system_prompt or ""):
         assert SIGHT not in prompt
-        assert "ask what they see" in PROCEDURE_LEAD
+        assert 'Waits on a sight? "OK" is not it.' in PROCEDURE_LEAD
     else:
         assert SIGHT in prompt
 

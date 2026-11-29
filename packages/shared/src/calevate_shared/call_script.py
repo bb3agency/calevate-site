@@ -1165,13 +1165,15 @@ PROCEDURE_HEADER: Final = "[STEP BY STEP]"
 #: you on" read as any word doing so, against the outcome lead's 'a bare "done" is not it'.
 PROCEDURE_LEAD: Final = (
     "One action a turn, never two together, even where an example joins them; then stop. "
-    'Never ask them to tell you when it is done or whether it worked. A bare "OK" to it is '
-    "not done: ask what they see. Asked what to do? That action again, shorter. Stuck? Help."
+    'Never ask them to tell you when it is done or whether it worked. Waits on a sight? "OK" '
+    "is not it. Asked what to do? That action again, shorter. Stuck? Help."
 )
 #: Opens a step's actions where the step itself lists them (`_with_actions`): the engine step
-#: is the text the model is following at that moment, so the two rules it broke on the 28 Nov
-#: 2026 call (two actions joined, a bare "OK" taken as done) sit on the list itself.
-ACTIONS_LEAD: Final = 'One a turn, never two; "OK" to a thing to do is not done:'
+#: is the text the model is following at that moment, so the rule it broke on the 28 Nov 2026
+#: call (two actions joined) sits on the list itself. A bare "OK" is refused only on an action
+#: that waits for what the caller sees, which says so on its own line (`check_wait`): refused
+#: on every tap, the agent questioned a farmer after each one (founder, 29 Nov 2026).
+ACTIONS_LEAD: Final = "One a turn, never two, then stop:"
 #: Said once above every step's example turns, in an example-led script (any stage with
 #: `examples`, DESIGN §3.5). Under `PROCEDURE_HEADER` each step keeps only its name, the
 #: actions its engine step could not hold, and its turns: the step's intent, actions and

@@ -234,7 +234,7 @@ def test_a_step_with_no_checkpoint_compiles_as_before() -> None:
         examples=TURNS,
     )
     [native] = native_steps(CallScript(schema_version=2, stages=[stage]), languages=(TE,))
-    assert '"OK" to a thing to do is not done: 1. Open Chrome. Done when: It is open.' in (
+    assert "One a turn, never two, then stop: 1. Open Chrome. Done when: It is open." in (
         native.detail
     )
 

@@ -43,7 +43,7 @@ from tests.thinnest_engine_test import _cfg
 def test_a_step_ends_on_the_action_and_only_their_word_moves_on() -> None:
     assert PROCEDURE_LEAD.startswith("One action a turn, never two together")
     assert "Never ask them to tell you when it is done or whether it worked." in PROCEDURE_LEAD
-    assert 'A bare "OK" to it is not done' in PROCEDURE_LEAD
+    assert 'Waits on a sight? "OK" is not it.' in PROCEDURE_LEAD
     assert "Asked what to do? That action again, shorter." in PROCEDURE_LEAD
     assert "Stuck? Help." in PROCEDURE_LEAD
     assert "invite them to say when done" not in PROCEDURE_LEAD
