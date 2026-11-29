@@ -1351,24 +1351,67 @@ def done_when(wait_for: str) -> str:
     return rest[:1].upper() + rest[1:]
 
 
-def _action_line(i: int, step: ProcedureStep) -> str:
+#: A small step's `wait_for` that is a checkpoint the owner set ("ask what they see; go on
+#: only when they say the page is open"): what follows the lead is what the person must
+#: describe. Held in the wait text rather than a new field, so a stored script, the editor
+#: and the API keep one shape; only an action the owner marked carries it, because asking
+#: what they see after every tap is what the owner of 29 Nov 2026 asked us not to do.
+CHECK_WAIT_LEAD: Final = "They describe: "
+_CHECK_WAIT: Final = re.compile(r"^\s*they\s+describe\s*:\s*(?P<what>.+)$", re.IGNORECASE)
+#: How a checkpoint is said where its action is listed.
+CHECK_LINE: Final = (
+    'Ask what they see; go on only when they describe {what}, never on a bare "ok" or "done".'
+)
+#: `ACTIONS_LEAD` for a step whose own checkpoints say where a bare "OK" is not enough.
+CHECKED_ACTIONS_LEAD: Final = "One a turn, never two:"
+
+
+def check_wait(what: str) -> str:
+    """The `wait_for` of a checkpoint on which the person must describe `what`."""
+    said = " ".join(what.split()).rstrip(".")
+    return f"{CHECK_WAIT_LEAD}{said}"[:PROCEDURE_WAIT_MAX]
+
+
+def checked_for(wait_for: str) -> str:
+    """What a checkpoint's `wait_for` has the person describe, or "" when it is no checkpoint."""
+    found = _CHECK_WAIT.match(wait_for or "")
+    return found.group("what").strip().rstrip(".") if found else ""
+
+
+def _action_line(i: int, step: ProcedureStep, *, waits: bool = True) -> str:
     action = step.action.rstrip(".")
-    wait = done_when(step.wait_for).rstrip(".")
+    what = checked_for(step.wait_for)
+    if what:
+        return f"{i}. {action}. {CHECK_LINE.format(what=what)}"
+    wait = done_when(step.wait_for).rstrip(".") if waits else ""
     return f"{i}. {action}." + (f" {DONE_WHEN_LEAD} {wait}." if wait else "")
+
+
+def has_checkpoints(stage: ConversationStage) -> bool:
+    """Whether any of the stage's actions is a checkpoint (`check_wait`)."""
+    return any(checked_for(s.wait_for) for s in stage.procedure)
 
 
 def _with_actions(stage: ConversationStage, detail: str) -> str:
     """`detail` with a stage's actions in place of its pointer, while the step still fits.
 
     The engine step is the part of the prompt the model is following at that moment, so an
-    example-led step carries its intent and its actions there (DESIGN §3.5); a list too long
-    for 600 characters stays only under `PROCEDURE_HEADER`, which the pointer names."""
+    example-led step carries its intent and its actions there (DESIGN §3.5). A list too long
+    for 600 characters is tried once more without the "Done when" of its ordinary actions,
+    which keeps every action and checkpoint where the model reads them; still too long, it
+    stays only under `PROCEDURE_HEADER`, which the pointer names."""
     if not (stage.has_examples and stage.procedure):
         return detail
     pointer = examples_pointer(stage.name, actions=True)
-    actions = " ".join(_action_line(i, s) for i, s in enumerate(stage.procedure, 1))
-    inline = detail.replace(pointer, f"{ACTIONS_LEAD} {actions} {examples_pointer(stage.name)}")
-    return inline if len(inline) <= STAGE_DETAIL_MAX else detail
+    lead = CHECKED_ACTIONS_LEAD if has_checkpoints(stage) else ACTIONS_LEAD
+    for waits in (True, False):
+        actions = " ".join(
+            _action_line(i, s, waits=waits) for i, s in enumerate(stage.procedure, 1)
+        )
+        inline = detail.replace(pointer, f"{lead} {actions} {examples_pointer(stage.name)}")
+        if len(inline) <= STAGE_DETAIL_MAX:
+            return inline
+    return detail
 
 
 @dataclass(frozen=True, slots=True)
@@ -1406,6 +1449,13 @@ def _step_text(stage: ConversationStage, outcome: str = "") -> _StepText:
 
 def _step_detail(stage: ConversationStage, outcome: str = "") -> str:
     return _step_text(stage, outcome).detail
+
+
+def actions_in_step(stage: ConversationStage) -> bool:
+    """Whether the stage's engine step holds its actions itself (`_with_actions`), rather than
+    pointing at them under `PROCEDURE_HEADER`; the writer keeps a step's own words short
+    enough for this where it can."""
+    return _step_text(stage).actions_inline
 
 
 #: The section saying what each step must reach. Phrased as a state the conversation is in,
@@ -1893,6 +1943,9 @@ def _procedures(stages: Sequence[ConversationStage]) -> str:
     for stage in stages:
         lines = [f"{stage.name.strip()}:"]
         for i, step in enumerate(stage.procedure, 1):
+            if checked_for(step.wait_for):
+                lines.append(_action_line(i, step))
+                continue
             line = f"{i}. {step.action}"
             if step.wait_for:
                 line += f" {DONE_WHEN_LEAD} {done_when(step.wait_for)}"
@@ -2153,6 +2206,9 @@ __all__ = [
     "BUSINESS_HEADER",
     "CALLER_NAME_SLOT",
     "CALL_BACK",
+    "CHECKED_ACTIONS_LEAD",
+    "CHECK_LINE",
+    "CHECK_WAIT_LEAD",
     "CHECK_WHAT_THEY_SEE",
     "CODE_MIX_SENTENCES",
     "COLLECT_HEADER",
@@ -2227,14 +2283,18 @@ __all__ = [
     "StageBranch",
     "StepExamples",
     "StepOutcome",
+    "actions_in_step",
     "business_line_of",
     "call_backs_withheld",
+    "check_wait",
+    "checked_for",
     "compile_call_script",
     "done_when",
     "examples_pointer",
     "extract_variable_names",
     "fill_spoken_line",
     "fixed_ending",
+    "has_checkpoints",
     "is_example_led",
     "mark_variables",
     "native_steps",

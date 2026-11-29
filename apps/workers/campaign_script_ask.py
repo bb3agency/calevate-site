@@ -11,6 +11,7 @@ went with the one-pass writer (DESIGN §3, 26 Nov 2026).
 from __future__ import annotations
 
 import difflib
+import re
 import unicodedata
 from collections.abc import Sequence
 from typing import Any, Final, Literal
@@ -84,6 +85,25 @@ def _one_line(value: object, limit: int) -> str:
     return text[:limit].strip()
 
 
+#: The most words a step's name keeps: the most `owner_plan` reads as a step's name label.
+#: The prompts ask for 1 to 4; a longer name is the owner's heading more often than not ("Add
+#: it to the phone"), and cutting it at four words showed "Add it to the" on the call page and
+#: left a way out to "Add it to the phone" pointing at no step (29 Nov 2026).
+STEP_NAME_WORDS: Final = 8
+_NAME_TAIL: Final = re.compile(
+    r"(?:\s+(?:the|a|an|to|of|and|or|on|in|at|for|with|it|its|their|your|from|by))+$", re.I
+)
+
+
+def step_name(value: str) -> str:
+    """A step's name as the plan keeps it: whole up to `STEP_NAME_WORDS` words, else cut
+    there without a dangling "the", "to" or "and"."""
+    words = value.split()
+    if len(words) <= STEP_NAME_WORDS:
+        return " ".join(words)
+    return _NAME_TAIL.sub("", " ".join(words[:STEP_NAME_WORDS])).strip()
+
+
 def task_steps_text(raw: dict[str, Any]) -> str | None:
     """The answer as the owner-plan text form ("1. Name: what to do. Outcome: ...", a way out
     "   - When: go to "Step"."), for `owner_plan` to read like an owner's own list; None
@@ -95,7 +115,7 @@ def task_steps_text(raw: dict[str, Any]) -> str | None:
     for n, step in enumerate(steps, 1):
         if not isinstance(step, dict):
             return None
-        name = " ".join(_one_line(step.get("name"), 60).split()[:4])
+        name = step_name(_one_line(step.get("name"), 60))
         does = _one_line(step.get("does"), 400).rstrip(".")
         outcome = _one_line(step.get("outcome"), 300).rstrip(".")
         if not (name and does and outcome):
@@ -105,7 +125,8 @@ def task_steps_text(raw: dict[str, Any]) -> str | None:
             if not isinstance(way, dict):
                 continue
             when = _one_line(way.get("when"), 120).rstrip(".")
-            to = _one_line(way.get("to"), 60).strip("\"' ")
+            # Cut as the names are, so a way out still names the step it goes to.
+            to = step_name(_one_line(way.get("to"), 60).strip("\"' "))
             if not when or not to:
                 continue
             said = (
