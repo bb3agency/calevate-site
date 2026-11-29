@@ -51,6 +51,7 @@ from apps.api.agents.owner_plan import numbered_items
 from apps.api.agents.owner_plan_text import (
     PART_JOIN,
     OwnerSection,
+    bare_step_number,
     device_ways,
     owner_cases,
     owner_routes,
@@ -402,6 +403,7 @@ def adoption_framed(
     reason_label: str | None = None,
     reasons: tuple[str, ...] = (),
     answers: tuple[tuple[str, str], ...] = (),
+    owners_parts: bool = False,
 ) -> ScriptPlan:
     """`plan` with the adoption steps laid before its own (see the module). The plan's own
     steps keep their order and words, renumbered after the two new numbered steps; a first
@@ -413,10 +415,14 @@ def adoption_framed(
     later step that only asks again whether it is set up or used is dropped, since the first
     step asks it. A plan that already starts with the shape, or has no room for it, is
     returned as it is. A plan that already holds steps of its own for the shape (an outline
-    that followed an owner's laid-out request) is shaped in place (`adoption_in_place`)."""
+    that followed an owner's laid-out request) is shaped in place (`adoption_in_place`), and
+    so is one whose steps follow the owner's parts (`owners_parts`) and include a step named
+    for why: the owner's "Why they haven't started" keeps no key of the shape, and new steps
+    laid before it asked why twice."""
     if not plan.steps or plan.steps[0].key == CHECK_KEY:
         return plan
-    if {s.key for s in plan.steps} & ADOPTION_KEYS:
+    owners_why = owners_parts and any(_WHY_STEP.search(s.name) for s in plan.steps if not s.side)
+    if {s.key for s in plan.steps} & ADOPTION_KEYS or owners_why:
         return adoption_in_place(plan, reason_label=reason_label, reasons=reasons, answers=answers)
     own = list(plan.steps)
     numbered = [s for s in own if not s.side]
@@ -636,6 +642,18 @@ def _step_named(plan: ScriptPlan, name: str, besides: str) -> PlanStep | None:
     return best[1]
 
 
+def route_step(plan: ScriptPlan, name: str, besides: str) -> PlanStep | None:
+    """The plan's step an owner's route to `name` goes to (`_step_named`); a route to a
+    "STEP n" part with no title of its own goes to the plan's numbered step `n`, which is the
+    step `part_for` gives that part."""
+    number = bare_step_number(name)
+    if number is None:
+        return _step_named(plan, name, besides)
+    return next(
+        (s for s in plan.steps if not s.side and s.number == number and s.key != besides), None
+    )
+
+
 def with_owner_routes(plan: ScriptPlan, owner_text: str) -> ScriptPlan:
     """`plan` with each way on the owner's laid-out request writes from one part to another
     by name (`owner_plan_text.owner_routes`: "Then ask whether the icon is already on their
@@ -653,8 +671,8 @@ def with_owner_routes(plan: ScriptPlan, owner_text: str) -> ScriptPlan:
             continue
         part = part_for(sections, step.name, step.intent, number=step.number)
         ways = list(step.ways_out)
-        for when, name in owner_routes(part):
-            target = _step_named(plan, name, step.key)
+        for when, name in owner_routes(part, sections):
+            target = route_step(plan, name, step.key)
             if target is None or any(w.to == target.key for w in ways):
                 continue
             if len(ways) >= MAX_STAGE_BRANCHES:
@@ -814,7 +832,9 @@ def _lightest_join(
         ):
             continue
         parts = [whole_part(sections, s.name) for s in (first, second)]
-        if not all(parts):
+        # A joined name past the title limit is cut on the stage, and read back cut it names
+        # one part only, so a later rewrite of the step would lay only the first part.
+        if not all(parts) or len(join_name(first.name, second.name)) > STAGE_TITLE_MAX:
             continue
         if any(w.to == second.key for s in plan.steps if s.key != first.key for w in s.ways_out):
             continue
@@ -940,9 +960,12 @@ def _device_step(
             if way
             else ""
         )
+    # The device is kept whole and the step's own name cut instead: each side step's name is
+    # how it is told apart from its twin and how it finds its device's path (`part_for`).
+    suffix = f" on {device.label}"
     return PlanStep(
         key=key,
-        name=f"{step.name} on {device.label}"[:STAGE_TITLE_MAX],
+        name=f"{step.name[: STAGE_TITLE_MAX - len(suffix)].rstrip()}{suffix}",
         intent=(
             f"On their {device.label} only: {step.intent} Give only the {device.label} way, one "
             f"action a turn.{known}"
@@ -982,6 +1005,7 @@ __all__ = [
     "owner_reasons",
     "reason_answer",
     "reason_choice",
+    "route_step",
     "why_intent",
     "with_noted_details",
     "with_owner_routes",

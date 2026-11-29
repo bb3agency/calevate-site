@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Final
 
-from calevate_shared.device_paths import platforms
+from calevate_shared.device_paths import named_platforms, platforms
 
 #: A heading: "STEP 3:", or one to six words in capitals ("WHY NOT YET:", "SET-UP STEPS:"),
 #: with an optional "(...)" after it, at a line start or after a sentence. A capital word in a
@@ -129,11 +129,21 @@ def section_for(
 ) -> OwnerSection | None:
     """The part of the request about the plan step `name` (doing `intent`, the `number`th
     numbered step): a "STEP n" heading for that number, else the heading sharing the most
-    words with the step's name, then with its text; None when none shares a word."""
+    words with the step's name, then with its text; None when none shares a word.
+
+    The "STEP n" heading gives way to another heading the step's name says in whole: an
+    owner who writes a part with no number between "STEP 1" and "STEP 2" ("WHY THEY HAVEN'T
+    STARTED") has plan step 2 for that part, and taking "STEP 2" for it laid the next part's
+    taps on the step before."""
     if number is not None:
         numbered = next((s for s in sections if s.number == number), None)
         if numbered is not None:
-            return numbered
+            own = _named_score(name, numbered.name)
+            rival = max(
+                (_named_score(name, s.name) for s in sections if s is not numbered), default=0.0
+            )
+            if not (rival > own and rival >= 1.0):
+                return numbered
     wanted = _words(name)
     about = _words(intent)
     best: tuple[float, int] = (0.0, -1)
@@ -176,10 +186,16 @@ def _parts(body: str) -> list[str]:
 _CASE_WORDS: Final = 24
 #: '"Do I have to pay?" or "Is it free?"': two quoted ways of asking, one case.
 _QUOTED_OR: Final = re.compile(r"[\"\u201c\u201d]\s+or\s+[\"\u201c\u201d]", re.IGNORECASE)
-#: What an owner writes for a case that only moves the call on ("go to X", "end the call").
-_ROUTES: Final = re.compile(
-    r"\bgo(?:es)?\s+(?:on\s+)?to\b|\bend\s+(?:the\s+)?call\b|\bskip\s+to\b", re.IGNORECASE
+#: The ways an owner sends the call to another part: "go to", "skip to", "start from",
+#: "continue from", "move on to". "start with", "return to" and "take them back to" are left
+#: out: owners write them in answers and for screens ("take them back to "Profile"").
+_ROUTE_VERBS: Final = (
+    r"go(?:es)?\s+(?:on\s+)?to|skip\s+(?:ahead\s+)?to|jump\s+to|move\s+on\s+to|"
+    r"(?:re)?start\s+(?:again\s+)?from|continue\s+from"
 )
+_CASE_SENTENCE: Final = re.compile(r"(?<=[.!])\s+(?=[A-Z])")
+#: What an owner writes for a case that only moves the call on ("go to X", "end the call").
+_ROUTES: Final = re.compile(rf"\b(?:{_ROUTE_VERBS})\b|\bend\s+(?:the\s+)?call\b", re.IGNORECASE)
 
 
 def routes_only(said: str) -> bool:
@@ -197,7 +213,9 @@ def owner_cases(body: str) -> tuple[tuple[str, str], ...]:
             continue
         pieces = _ARROW.split(part)
         if len(pieces) >= 2:
-            when = re.sub(r"^.*:\s*", "", pieces[0]).strip(" -\"'")
+            # "Ask whether they paid. Yes -> ...": the case is the sentence before the arrow.
+            when = _CASE_SENTENCE.split(pieces[0])[-1]
+            when = re.sub(r"^.*:\s*", "", when).strip(" -\"'")
             when = _QUOTED_OR.sub(" or ", when)
             said = " -> ".join(p.strip() for p in pieces[1:]).strip(" .")
             if when and said and len(when.split()) <= _CASE_WORDS:
@@ -440,7 +458,8 @@ def part_for(
     a part lays named sub-steps ("SET-UP STEPS: 1. Sign in: ... 2. Language: ..."), the
     sub-step whose name the step's name says more of than of any heading; for one device's
     side step (`device`, a platform id), that device's path in its part. "" when none
-    matches. A "STEP n" heading for the step's own number is never passed over.
+    matches. A "STEP n" heading for the step's own number is passed over only for a
+    heading the name says in whole (`section_for`).
 
     Before the sub-steps were read, a step called "Sign in" matched no heading, so its
     writer never saw the owner's "type the OTP" and the call dropped it (29 Nov 2026).
@@ -560,6 +579,10 @@ def _clauses(text: str) -> list[str]:
     ]
     for item in (i for line in lines if line for i in (_items(line) or [line])):
         for sentence in _SENTENCE.split(item):
+            # "If they already use it, go to step 4" is a way on (`owner_routes`): read as
+            # clauses it laid "Go to step 4" as a tap and "If they already use it" as a note.
+            if _routes_on(sentence):
+                continue
             for clause in _JOIN.split(sentence):
                 said = _LEAD.sub("", clause.strip()).strip(" .,:")
                 if said:
@@ -608,6 +631,29 @@ def owner_steps(text: str) -> OwnerSteps:
     return OwnerSteps(tuple(actions), tuple(notes))
 
 
+def action_parts(sections: tuple[OwnerSection, ...]) -> tuple[OwnerSection, ...]:
+    """The parts and named sub-steps of the request that have the person do something on
+    the phone (`owner_steps`), or lay one path per device: each must reach a step. A part of
+    rules, answers, details to note or what to do when stuck is never one."""
+    out: list[OwnerSection] = []
+    for section in sections:
+        if (
+            _EVERY_STEP.search(section.name)
+            or _ANSWERS.search(section.name)
+            or _DETAILS_HEADING.search(section.name)
+            or _STUCK_HEADING.search(section.name)
+        ):
+            continue
+        items = labelled_items(section.body)
+        if len(device_ways(section.body)) > 1:
+            out.append(section)
+        elif items:
+            out += [i for i in items if owner_steps(i.body).actions]
+        elif owner_steps(section.body).actions:
+            out.append(section)
+    return tuple(out)
+
+
 #: "At these five points ask what they see ...: the page opened, the icon is on the home
 #: screen, ...": the owner's checkpoints named once for a part's sub-steps.
 _POINTS: Final = re.compile(
@@ -647,28 +693,130 @@ _ASKS_WHETHER: Final = re.compile(r"\bask\s+(?:them\s+)?whether\s+(?P<what>[^.?;
 #: A case that is only a yes or a no, which needs its question to read on its own.
 _BARE_ANSWER: Final = re.compile(r"^(?:yes|no|not\s+sure|maybe)\b", re.IGNORECASE)
 _GO_TO_PART: Final = re.compile(
-    r"\bgo(?:es)?\s+(?:on\s+|back\s+)?to\s+[\"“]?(?P<name>[^\"”.;,]+)", re.IGNORECASE
+    rf"\b(?:{_ROUTE_VERBS}|go(?:es)?\s+back\s+to)\s+(?:the\s+)?(?P<quote>[\"“])?"
+    r"(?P<name>[^\"”.;,]+)",
+    re.IGNORECASE,
 )
+#: A route written as a sentence rather than a case: "If they are not signed in, start from
+#: set-up step 1", "otherwise start from set-up step 4".
+_IF_ROUTE: Final = re.compile(
+    r"^(?:if|when|once)\s+(?P<when>[^,;:]{2,160}?)\s*[,:]\s*(?:then\s+)?(?P<said>.+)$",
+    re.IGNORECASE,
+)
+#: A case named before a colon whose words only send the call on: "- Booked: go to "X"".
+_LABEL_ROUTE: Final = re.compile(
+    rf"^[-*•]?\s*(?P<when>[^:,;]{{2,80}}?)\s*:\s*(?P<said>(?:{_ROUTE_VERBS})\b.+)$",
+    re.IGNORECASE,
+)
+_OTHERWISE: Final = re.compile(r"^(?:otherwise|else|if\s+not)\b\s*,?\s*(?P<said>.+)$", re.I)
+_ROUTE_CLAUSE: Final = re.compile(r"\s*(?:;|(?<=[.!?])\s+)\s*")
+#: A part named by its number: "step 4", "set-up step 1", "STEP 2".
+_STEP_REF: Final = re.compile(r"^(?:(?P<part>.*?)\s+)?step\s*(?P<n>\d{1,2})\b", re.IGNORECASE)
+_BARE_STEP: Final = re.compile(r"^step\s*(\d{1,2})$", re.IGNORECASE)
 
 
-def owner_routes(body: str) -> tuple[tuple[str, str], ...]:
+def route_target(sections: tuple[OwnerSection, ...], name: str) -> str:
+    """The heading or sub-step the target `name` of an owner's route means, for a target
+    given by number: "set-up step 4" is the 4th named sub-step of the part whose heading says
+    "set-up"; "step 4" is the "STEP 4" part's title, or the 4th sub-step where the request
+    has no "STEP n" parts and one list of named sub-steps. A "STEP 4" heading with no title is
+    returned as "STEP 4", which `bare_step_number` reads. Any other `name` is returned as it
+    is. Before this a route to "step 4" named no step and was dropped."""
+    found = _STEP_REF.match(name.strip())
+    if found is None:
+        return name
+    n = int(found.group("n"))
+    wanted = _words(found.group("part") or "")
+    lists = [(s, items) for s in sections if (items := labelled_items(s.body))]
+    if wanted:
+        for section, items in lists:
+            if wanted & _words(section.name) and n <= len(items):
+                return items[n - 1].name
+    numbered = next((s for s in sections if s.number == n), None)
+    if numbered is not None:
+        title = re.sub(r"^step\s*\d{1,2}\s*", "", numbered.name, flags=re.IGNORECASE)
+        title = re.sub(r"\([^)]*\)", "", title).strip()
+        return title or f"STEP {n}"
+    if len(lists) == 1 and n <= len(lists[0][1]):
+        return lists[0][1][n - 1].name
+    return name
+
+
+def bare_step_number(name: str) -> int | None:
+    """The number of a route target that is only "STEP n" (`route_target`), else None."""
+    found = _BARE_STEP.match(name.strip())
+    return int(found.group(1)) if found else None
+
+
+def _names_part(sections: tuple[OwnerSection, ...], name: str) -> bool:
+    """Whether `name` is the name of a heading or named sub-step of the request."""
+    return bool(whole_part(sections, name)) or bare_step_number(name) is not None
+
+
+def _sentence_routes(line: str, *, labels: bool = True) -> list[tuple[str, str, bool]]:
+    """The routes `line` writes as sentences ("If X, start from Y"; "otherwise go to Z";
+    with `labels`, "- Booked: go to "Confirm the day""), as (when, target, quoted). An
+    "otherwise" route says which way it is not. A device's label ("Android: go to ...") is
+    its path, never a case."""
+    out: list[tuple[str, str, bool]] = []
+    for clause in _ROUTE_CLAUSE.split(line):
+        clause = clause.strip(" .")
+        cased = _IF_ROUTE.match(clause) or (_LABEL_ROUTE.match(clause) if labels else None)
+        if cased is not None and named_platforms(cased.group("when")):
+            continue
+        other = None if cased else _OTHERWISE.match(clause)
+        said = cased.group("said") if cased else other.group("said") if other else ""
+        target = _GO_TO_PART.match(said.strip())
+        if target is None:
+            continue
+        if cased is not None:
+            when = cased.group("when").strip()
+        else:
+            when = f"Otherwise (not: {out[-1][0]})" if out else "Otherwise"
+        out.append((when, target.group("name").strip(), bool(target.group("quote"))))
+    return out
+
+
+def _routes_on(sentence: str) -> bool:
+    """Whether `sentence` is the owner's way on to a numbered part ("otherwise start from
+    set-up step 4"). A quoted target may be a screen ("If it is not there, go to
+    "Settings""), so only a step number marks a sentence as no action."""
+    return any(
+        _STEP_REF.match(name) is not None
+        for _when, name, _quoted in _sentence_routes(sentence, labels=False)
+    )
+
+
+def owner_routes(body: str, sections: tuple[OwnerSection, ...] = ()) -> tuple[tuple[str, str], ...]:
     """The ways one part of the request sends the call to another part by name ("Yes -> go
-    to "First entry""), as (when, the part's name), in order. A bare yes or no carries the
+    to "First entry"", "If they are not signed in, start from set-up step 1; otherwise start
+    from set-up step 4"), as (when, the part's name), in order. A bare yes or no carries the
     question it answers ("No, or not sure (asked whether the icon is on their home
-    screen)"), so the way out reads on its own."""
+    screen)"), so the way out reads on its own. With the request's `sections`, a part named
+    by number is given its name (`route_target`). A route written as a sentence is kept only
+    where its target is quoted or names a part, since "if it is not there, go to Settings" is
+    an action on the phone."""
     out: list[tuple[str, str]] = []
     seen = 0
     for line in (body or "").splitlines():
         at = body.find(line, seen)
         seen = at + len(line)
+        before = f"{body[:at]} {_ARROW.split(line, maxsplit=1)[0]}"
+        asked = [m.group("what") for m in _ASKS_WHETHER.finditer(before)]
+        found: list[tuple[str, str]] = []
         for when, said in owner_cases(line):
             target = _GO_TO_PART.search(said)
             if target is None:
                 continue
-            asked = [m.group("what") for m in _ASKS_WHETHER.finditer(body[:at])]
             if _BARE_ANSWER.match(when) and asked:
                 when = f"{when} (asked whether {asked[-1].strip()})"
-            out.append((when, target.group("name").strip()))
+            found.append((when, target.group("name").strip()))
+        if not _ARROW.search(line):
+            for when, name, quoted in _sentence_routes(line):
+                named = route_target(sections, name)
+                if quoted or named != name or _names_part(sections, name):
+                    found.append((when, name))
+        out += [(when, route_target(sections, name)) for when, name in found]
     return tuple(dict.fromkeys(out))
 
 
@@ -679,6 +827,8 @@ __all__ = [
     "OwnerAction",
     "OwnerSection",
     "OwnerSteps",
+    "action_parts",
+    "bare_step_number",
     "checkpoint_points",
     "device_ways",
     "every_step_rules",
@@ -692,6 +842,7 @@ __all__ = [
     "owner_sections",
     "owner_steps",
     "part_for",
+    "route_target",
     "routes_only",
     "says_first",
     "section_for",
