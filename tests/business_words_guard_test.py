@@ -73,6 +73,11 @@ TRADE_ALLOWED: dict[str, tuple[int, str]] = {
         4,
         "retired lines kept only to find and remove them on live agents (D-962)",
     ),
+    "apps/workers/call_language.py": (
+        1,
+        "the translation prompt keeps Indian number units (lakh, crore) as said; "
+        "not one trade's word",
+    ),
     "apps/workers/insight_check.py": (
         1,
         "a detector: numbers written as words in a generated weekly summary, matched to "

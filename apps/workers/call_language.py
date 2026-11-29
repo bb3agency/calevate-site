@@ -149,7 +149,7 @@ _NUMBER: Final = re.compile(r"\d+(?:[.,:/]\d+)*")
 
 
 def _number_key(token: str) -> tuple[str, ...]:
-    """One number as a comparable key: Indic digits as ASCII ("౫౦౦" is "500"), the
+    """One number as a comparable key: Indic digits as ASCII (Telugu 500 reads "500"), the
     thousands commas gone ("1,50,000" is "150000"), leading zeros gone, and the parts a
     time or a date splits into kept apart ("10.30" and "10:30" are one time)."""
     ascii_digits = "".join(str(int(c)) if c.isdecimal() else c for c in token)

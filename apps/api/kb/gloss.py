@@ -54,6 +54,12 @@ GLOSS_NOT_NEEDED: Final = "not_needed"
 
 GLOSS_STATES: Final[tuple[str, ...]] = (GLOSS_PENDING, GLOSS_READY, GLOSS_NOT_NEEDED)
 
+
+def _span(*pairs: tuple[int, int]) -> str:
+    """A regex character-class body for the given code-point ranges."""
+    return "".join(f"{chr(lo)}-{chr(hi)}" for lo, hi in pairs)
+
+
 #: Each script's Unicode letters, by ISO 15924 code (`calevate_shared.languages.Script`).
 #: Named by block rather than by a language guess: this is a question about CHARACTERS,
 #: which is decidable, and not about language, which is not. A romanised Telugu or Hindi
@@ -61,18 +67,18 @@ GLOSS_STATES: Final[tuple[str, ...]] = (GLOSS_PENDING, GLOSS_READY, GLOSS_NOT_NE
 #: the form speech-to-text returns and the form a native-script passage cannot match.
 _BLOCKS: Final[dict[str, str]] = {
     "Latn": "A-Za-zÀ-ɏ",
-    "Deva": "\u0900-\u097f\ua8e0-\ua8ff",
-    "Beng": "\u0980-\u09ff",
-    "Guru": "\u0a00-\u0a7f",
-    "Gujr": "\u0a80-\u0aff",
-    "Orya": "\u0b00-\u0b7f",
-    "Taml": "\u0b80-\u0bff",
-    "Telu": "\u0c00-\u0c7f",
-    "Knda": "\u0c80-\u0cff",
-    "Mlym": "\u0d00-\u0d7f",
-    "Arab": "\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff",
-    "Olck": "\u1c50-\u1c7f",
-    "Mtei": "\uabc0-\uabff",
+    "Deva": _span((0x0900, 0x097F), (0xA8E0, 0xA8FF)),
+    "Beng": _span((0x0980, 0x09FF)),
+    "Guru": _span((0x0A00, 0x0A7F)),
+    "Gujr": _span((0x0A80, 0x0AFF)),
+    "Orya": _span((0x0B00, 0x0B7F)),
+    "Taml": _span((0x0B80, 0x0BFF)),
+    "Telu": _span((0x0C00, 0x0C7F)),
+    "Knda": _span((0x0C80, 0x0CFF)),
+    "Mlym": _span((0x0D00, 0x0D7F)),
+    "Arab": _span((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)),
+    "Olck": _span((0x1C50, 0x1C7F)),
+    "Mtei": _span((0xABC0, 0xABFF)),
 }
 _SCRIPT_RE: Final[dict[str, re.Pattern[str]]] = {
     code: re.compile(f"[{chars}]") for code, chars in _BLOCKS.items()
