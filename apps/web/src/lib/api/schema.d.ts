@@ -8747,7 +8747,9 @@ export interface paths {
          *     * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
          *       every line of the written draft in script order, sent at `ready`.
          *     * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-         *       "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+         *       "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+         *       "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+         *       proposal's own `left_out`, shown before Keep.
          *
          *     The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
          *     current state; with no draft it answers 404, which stops the browser reconnecting.
@@ -18274,6 +18276,8 @@ export interface components {
         };
         /** AgentLanguageOut */
         AgentLanguageOut: {
+            /** Default Extra */
+            default_extra: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[];
             /** Name */
             name: string;
             /**
@@ -18286,6 +18290,11 @@ export interface components {
         AgentLanguagesOut: {
             /** Languages */
             languages: components["schemas"]["AgentLanguageOut"][];
+            /**
+             * New Agent Language
+             * @enum {string}
+             */
+            new_agent_language: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
         };
         /**
          * AgentLifecycleOut
@@ -44091,11 +44100,8 @@ export interface components {
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
             cartesia_voice_ids: string[];
-            /**
-             * Language
-             * @default te-IN
-             */
-            language: string;
+            /** Language */
+            language?: string | null;
             /** Sarvam Voice Ids */
             sarvam_voice_ids: string[];
             /** Sentences */
@@ -75287,7 +75293,7 @@ export interface operations {
     get_sentences_v1_ops_voice_comparison_sentences_get: {
         parameters: {
             query?: {
-                language?: string;
+                language?: string | null;
             };
             header?: never;
             path?: never;

@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 from calevate_shared.business_outcomes import BusinessOutcome
 from calevate_shared.calling_window import today_in_india
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
-from calevate_shared.languages import Language, find_language
+from calevate_shared.languages import Language, code_mix, find_language
 
 FieldType = Literal["text", "number", "bool", "enum", "date"]
 #: What a call came to, as the client reads it (founder decision 6, 10 Oct 2026). DERIVED
@@ -737,15 +737,12 @@ def clip_headline(text: str) -> str:
     return cut + "\u2026"
 
 
-#: The agent language assumed when the caller of `build_extraction_prompt` names none:
-#: `agents.language_primary` server-defaults to it, so it is what an agent with no
-#: recorded choice speaks.
+#: The agent language assumed when the caller of `build_extraction_prompt` names none. Every
+#: app path names one (the agent's, else the business's, else the console's
+#: `default_agent_language` through `agents/languages.platform_default_language`); this
+#: package cannot read the console, so this is only the last resort of a bare call, and it
+#: matches `agents.language_primary`'s server default.
 DEFAULT_EXTRACTION_LANGUAGE: Final = "te-IN"
-
-#: What a call in each language is commonly mixed with. Telugu keeps the wording the
-#: golden set was scored on; the others say only what is true of an Indian call in that
-#: language. A language not listed here gets "English".
-_CODE_MIX: Final[dict[str, str]] = {"telugu": "English or Hindi", "hindi": "English"}
 
 
 def _language_context(languages: Sequence[str]) -> str:
@@ -763,7 +760,9 @@ def _language_context(languages: Sequence[str]) -> str:
             "an Indian language."
         )
     else:
-        mix = _CODE_MIX.get(primary.id, "English")
+        # What a call in the language is commonly mixed with is per-language data
+        # (`languages.json`, `code_mix`). Telugu keeps the wording the golden set was scored on.
+        mix = code_mix(primary)
         sentence = (
             f"The call is in {_plain_name(primary)}, often code-mixed with {mix}, and it may "
             f"arrive in\nnative {primary.script.english_name} script."

@@ -77,8 +77,9 @@ from apps.api.agents.engine_choice import (
     require_engine_choice,
 )
 from apps.api.agents.languages import (
+    account_languages,
     default_extra_languages,
-    default_primary_language,
+    new_agent_language,
     published_extra_languages,
 )
 from apps.api.agents.models import (
@@ -345,8 +346,8 @@ async def create_agent(
     `languages_extra` is the reply languages after the main one; None gives the default
     (`languages.default_extra_languages`: the business profile's languages when it lists
     any, else Telugu then English; founder 18 Oct 2026, D-815). `language_primary` None
-    gives `languages.default_primary_language`: the profile's first language this account
-    may choose, else the platform default.
+    gives `languages.new_agent_language`: the profile's first language this account may
+    choose, else the language most of its agents speak, else the platform default.
     """
     await assert_account_open(session, tenant_id=tenant_id)
     if direction not in AGENT_DIRECTIONS:
@@ -367,16 +368,15 @@ async def create_agent(
     # read cannot be empty; `str()` is for the type, not for a case.
     org = (
         await session.execute(
-            text(
-                "SELECT o.name, o.vertical_template, bp.languages FROM organizations o "
-                "LEFT JOIN business_profiles bp ON bp.tenant_id = o.id WHERE o.id = :tid"
-            ),
+            text("SELECT o.name, o.vertical_template FROM organizations o WHERE o.id = :tid"),
             {"tid": tenant_id},
         )
     ).one()
-    business, vertical_template, business_languages = org[0], org[1], org[2]
+    business, vertical_template = org[0], org[1]
+    account = await account_languages(session, tenant_id)
+    business_languages = list(account.business)
     if language_primary is None:
-        language_primary = default_primary_language(business_languages, tenant_id=tenant_id)
+        language_primary = new_agent_language(account, tenant_id=tenant_id)
     # No voice yet, so the voice's gender is not known (`ai_disclosure_for`); choosing one
     # re-renders the sentence (`_rerender_ai_line`).
     ai_line = ai_disclosure_for(language=language_primary, business=str(business), name=name)

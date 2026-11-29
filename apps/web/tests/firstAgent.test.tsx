@@ -14,7 +14,6 @@ import {
   NOT_FEMALE_LINE,
   briefWaitingFor,
   callsLeft,
-  defaultLanguage,
   firstAgentOf,
   forgetCardPick,
   holdCardPick,
@@ -37,7 +36,7 @@ import { answersBody, emptyAnswer } from "@/lib/firstRunQuestions";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
-import { NO_BUSINESS_COPY, problem, renderClientPage } from "./harness";
+import { DEFAULT_AGENT_LANGUAGES, NO_BUSINESS_COPY, problem, renderClientPage } from "./harness";
 
 /** The brief typed in the 28 Nov trial run (docs/evidence/outpero-vs-calevate-2026-11-28). */
 const BRIEF_TEXT =
@@ -330,16 +329,6 @@ describe("the pieces and where an owner resumes", () => {
     expect(firstAgentOf([agent({ status: "archived" })], built())).toBeNull();
   });
 
-  it("starts in the profile's first language the server offers, else the server's first", () => {
-    const offered = ["te-IN", "hi-IN", "en-IN"];
-    expect(defaultLanguage(["hi-IN", "en-IN"], offered)).toBe("hi-IN");
-    expect(defaultLanguage(["ta-IN"], offered)).toBe("te-IN");
-    expect(defaultLanguage(undefined, offered)).toBe("te-IN");
-    expect(defaultLanguage(["ta-IN"], [...offered, "ta-IN"])).toBe("ta-IN");
-    expect(defaultLanguage(undefined, ["ta-IN", "en-IN"])).toBe("ta-IN");
-    expect(defaultLanguage(undefined, [])).toBeNull();
-  });
-
   it("says what a test call costs from the server's figures, calls rounded down", () => {
     expect(callsLeft(15, 180)).toBe(5);
     expect(callsLeft(4, 180)).toBe(1);
@@ -442,21 +431,22 @@ describe("the pieces and where an owner resumes", () => {
 });
 
 describe("meet your agent", () => {
-  it("picks the profile's language even when the profile arrives after the first-run read", async () => {
+  it("starts in the server's language for a new agent even when it arrives after the first-run read", async () => {
     let release = () => undefined as void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
+    const hindiFirst = { ...DEFAULT_AGENT_LANGUAGES, new_agent_language: "hi-IN" };
     await renderClientPage(
       page,
       routes({
         "/v1/first-run": run({ brief: "We sell flats.", questions: { status: "ready", items: [], disclosure: null } }),
-        "/v1/business-profile": () =>
+        "/v1/agents/languages": () =>
           new Response(
             new ReadableStream({
               async start(controller) {
                 await gate;
-                controller.enqueue(new TextEncoder().encode(JSON.stringify(businessProfileFixture({ languages: ["hi-IN"] }))));
+                controller.enqueue(new TextEncoder().encode(JSON.stringify(hindiFirst)));
                 controller.close();
               },
             }),
@@ -464,7 +454,7 @@ describe("meet your agent", () => {
           ),
       }),
     );
-    // The first-run read has landed (the meter counts) while the profile is still on its way.
+    // The first-run read has landed (the meter counts) while the languages are still on their way.
     expect(await screen.findByText("2 of 7 ready")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
     release();

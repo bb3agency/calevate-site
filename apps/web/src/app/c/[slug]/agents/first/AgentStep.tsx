@@ -8,7 +8,6 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import { FIELD, ProblemNotice } from "@/components/ui";
-import { defaultExtraLanguages } from "@/lib/agentState";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Agent } from "@/lib/api/agents";
 import { workspaceKey } from "@/lib/api/campaignWorkspace";
@@ -79,7 +78,7 @@ export function AgentStep({
   const [name, setName] = useState(agent?.name ?? run.default_agent.name);
   const [primary, setPrimary] = useState(agent?.language_primary ?? run.language_primary ?? defaultLanguage);
   const [extra, setExtra] = useState<string[]>(
-    agent?.reply_languages.slice(1) ?? (run.language_primary ? run.languages_extra : defaultExtraLanguages(defaultLanguage, languages.tags)),
+    agent?.reply_languages.slice(1) ?? (run.language_primary ? run.languages_extra : languages.extraFor(defaultLanguage)),
   );
   const trimmed = name.trim();
   const changed =

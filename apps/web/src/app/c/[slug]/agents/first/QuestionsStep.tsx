@@ -143,7 +143,7 @@ export function QuestionsStep({
           ) : null
         }
       >
-        {writing ? <ReadingStage brief={run.brief ?? ""} lang={run.language_primary ?? "en-IN"} /> : null}
+        {writing ? <ReadingStage brief={run.brief ?? ""} lang={run.language_primary ?? null} /> : null}
         <Errors errors={[answer.error]} />
       </StepScreen>
     );

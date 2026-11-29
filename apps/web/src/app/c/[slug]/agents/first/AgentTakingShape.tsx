@@ -100,7 +100,7 @@ export function AgentTakingShape({
           {work ? (
             <div className="space-y-2">
               <JobsLine jobs={jobs} />
-              <WorkOpening work={work} lang={language ?? agent?.language_primary ?? "en-IN"} label="Says first" />
+              <WorkOpening work={work} lang={language ?? agent?.language_primary ?? null} label="Says first" />
             </div>
           ) : (
             <p className="text-meta text-ink-faint">Picked on the first step.</p>

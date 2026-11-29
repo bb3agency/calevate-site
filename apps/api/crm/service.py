@@ -23,7 +23,6 @@ from calevate_shared.calling_window import CALLING_HOURS_RULE, IST
 from calevate_shared.cut_off import likely_cut_off_rows
 from calevate_shared.events import CallStatus
 from calevate_shared.extraction import (
-    DEFAULT_EXTRACTION_LANGUAGE,
     MOMENT_KINDS,
     ExtractionField,
     OutcomeTag,
@@ -44,6 +43,7 @@ from apps.api.agents.business_hours import count_after_hours_calls
 from apps.api.agents.call_mistakes import StoredTurn, call_lookup_figures
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import outcome_lead_move
+from apps.api.agents.languages import platform_default_language
 from apps.api.billing.caps import read_spend_counters
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
 from apps.api.callbacks.service import booked_by as callbacks_booked_by
@@ -896,7 +896,7 @@ def _call_language(turns: Sequence[Any], *, agent_language: str | None) -> str:
     """The call's language tag, by `workers/call_language`'s rule. It reads scripts, not
     words, so the raw and the redacted text give the same answer."""
     return call_language(
-        [str(t[2]) for t in turns], agent_language=agent_language or DEFAULT_EXTRACTION_LANGUAGE
+        [str(t[2]) for t in turns], agent_language=agent_language or platform_default_language()
     )
 
 

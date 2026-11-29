@@ -42,6 +42,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared.languages import find_language
 from calevate_shared.spoken_style import placed_call_opening, style_for
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,7 +82,6 @@ VOICE_LAB_REF: Final = "calevate-voice-lab"
 VOICE_LAB_NAME: Final = "Calevate voice comparison (admin only, no agents)"
 _LAB_TIMEZONE: Final = "Asia/Kolkata"
 
-DEFAULT_LANGUAGE: Final = "te-IN"
 MAX_VOICES_PER_PROVIDER: Final = 3
 MAX_SENTENCES: Final = 20
 #: The vendor's preview cap (bring-your-own-keys.md:322-323).
@@ -330,11 +330,19 @@ async def cartesia_voices(session: AsyncSession) -> list[CandidateVoice]:
 _QUOTED: Final = re.compile(r"\"([^\"]+)\"")
 
 
-def default_sentences(language: str = DEFAULT_LANGUAGE) -> list[str]:
+def default_language() -> str:
+    """The language a round is in when the operator names none: the console's
+    `default_agent_language`, the language a new agent starts in, so a comparison and
+    the agents it informs agree without anyone choosing."""
+    return get_settings().default_agent_language
+
+
+def default_sentences(language: str | None = None) -> list[str]:
     """Lines from our spoken style for `language`, never written here: the two placed-call
     openings, the agent's side of the approved in-call examples, the quoted phrases of each
     number rule joined into one line (on Telugu: prices, big amounts, quantities, times,
     days and digits), and the spelled web address. Each is held to the preview cap."""
+    language = language or default_language()
     style = style_for(language)
     if style is None:
         return []
@@ -427,6 +435,11 @@ def plan_trials(
     return trials
 
 
+def _language_name(tag: str) -> str:
+    row = find_language(tag)
+    return row.english_name if row is not None else tag
+
+
 async def create_round(
     session: AsyncSession,
     engine: HostsVoices,
@@ -454,7 +467,7 @@ async def create_round(
         for v in (*cartesia, *sarvam)
     ]
     round_ = PlatformVoiceComparisonRound(
-        title=" ".join(title.split()) or "Telugu voices",
+        title=" ".join(title.split()) or f"{_language_name(language)} voices",
         language=language,
         voices=voices,
         sentences=lines,
@@ -823,7 +836,6 @@ def export_csv(
 __all__ = [
     "CARTESIA_PROVIDER",
     "CSV_COLUMNS",
-    "DEFAULT_LANGUAGE",
     "MAX_ROUNDS_LISTED",
     "MAX_SENTENCES",
     "MAX_SENTENCE_CHARS",
@@ -842,6 +854,7 @@ __all__ = [
     "clean_sentences",
     "clip_identity",
     "create_round",
+    "default_language",
     "default_sentences",
     "export_csv",
     "find_voice_lab",

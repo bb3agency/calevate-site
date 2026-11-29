@@ -377,7 +377,7 @@ async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested
     ("voice_id", "accent", "note"),
     [
         ("engine:a", "hi", "Speaks the agent's language, with an accent: Hindi."),
-        ("engine:a", "en-IN", "Speaks the agent's language, with an accent: Indian English."),
+        ("engine:a", "en-IN", "Speaks the agent's language, with an accent: English (India)."),
         ("engine:a", None, "Speaks the agent's language."),
         ("byok:a", "te", "Speaks Telugu."),
         ("byok:a", "xx-YY", "Speaks xx-YY."),

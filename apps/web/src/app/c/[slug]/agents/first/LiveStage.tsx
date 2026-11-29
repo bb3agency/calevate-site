@@ -80,7 +80,9 @@ const READ_PREVIEW_CHARS = 220;
  * words, with a band passing over them, beside an agent mark that is working. It says what is
  * happening ("reading what you wrote") without inventing what the worker is looking for.
  */
-export function ReadingStage({ brief, lang }: { brief: string; lang: string }) {
+/** `lang` is the agent's language when one is chosen; null leaves the text unmarked rather
+ *  than claiming a language nobody chose. */
+export function ReadingStage({ brief, lang }: { brief: string; lang: string | null }) {
   const chars = Array.from(brief.trim());
   const shown =
     chars.length > READ_PREVIEW_CHARS ? `${chars.slice(0, READ_PREVIEW_CHARS).join("").trimEnd()}…` : chars.join("");
@@ -96,7 +98,7 @@ export function ReadingStage({ brief, lang }: { brief: string; lang: string }) {
         </div>
       </div>
       {shown ? (
-        <p lang={lang} className="mt-4 break-words border-l-2 border-brand/40 pl-4 text-[15px] leading-relaxed text-ink-muted">
+        <p lang={lang ?? undefined} className="mt-4 break-words border-l-2 border-brand/40 pl-4 text-[15px] leading-relaxed text-ink-muted">
           <span className="text-shimmer">{shown}</span>
         </p>
       ) : null}

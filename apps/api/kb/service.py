@@ -46,11 +46,13 @@ from uuid import UUID
 
 from calevate_shared.engine import AgentConfig, KBSourceRef, VoiceEngine
 from calevate_shared.invisible_text import TAG_BLOCK
+from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_facts import recorded_facts_handles
 from apps.api.agents.hot_facts import request_recompute
+from apps.api.agents.languages import client_language_tags
 from apps.api.agents.llm_tiers import client_model_label
 from apps.api.agents.t0 import KnowledgeFact, recompile_t0
 from apps.api.core.alerting import alert
@@ -63,6 +65,7 @@ from apps.api.engine import get_engine, require_capability
 from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.pdf_render import (
+    FONT_SCRIPTS,
     ApprovedChunk,
     EmptyKnowledgeError,
     KnowledgePdfError,
@@ -1459,6 +1462,20 @@ def _render_document(chunks: list[ApprovedChunk]) -> RenderedKnowledgePdf:
         ) from exc
 
 
+def knowledge_languages(joiner: str) -> str:
+    """The languages this account may choose whose letters published knowledge can hold
+    (`pdf_render.FONT_SCRIPTS`), by plain name ("Telugu and English"), so the refusal says
+    what is true for this account rather than naming one language for everyone."""
+    names: list[str] = []
+    for tag in client_language_tags():
+        row = find_language(tag)
+        if row is not None and row.script.iso15924 in FONT_SCRIPTS:
+            name = row.english_name.split(" (")[0]
+            if name not in names:
+                names.append(name)
+    return joiner.join(names)
+
+
 def _render_refusal_words(exc: KnowledgePdfError) -> tuple[str, str]:
     """`(detail, remediation)` a client can act on, for each renderer refusal."""
     if isinstance(exc, UnrenderableTextError):
@@ -1466,9 +1483,9 @@ def _render_refusal_words(exc: KnowledgePdfError) -> tuple[str, str]:
         more = "" if len(exc.codepoints) <= 5 else f" and {len(exc.codepoints) - 5} more"
         return (
             f"Some characters in this knowledge cannot be read out by your agent ({shown}"
-            f"{more}). Your agent reads Telugu and English text.",
-            "Remove those characters, or write that text in Telugu or English, then "
-            "approve the source again.",
+            f"{more}). Your agent reads {knowledge_languages(' and ')} text.",
+            f"Remove those characters, or write that text in {knowledge_languages(' or ')}, "
+            "then approve the source again.",
         )
     if isinstance(exc, KnowledgePdfTooLargeError):
         return (

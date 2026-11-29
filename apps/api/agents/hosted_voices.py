@@ -43,6 +43,7 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
+from calevate_shared.languages import find_language, language_of_tag
 from sqlalchemy import ColumnElement, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -96,19 +97,21 @@ STUDIO_VOICE_PROVIDER: Final = "cartesia"
 #: The console's name for the setting that picks the band sold as Clear.
 CLEAR_BAND_SETTING_LABEL: Final = "ThinnestAI voice band sold as Clear"
 
-#: Language tags a listing names, as a client reads them. A tag not here is shown as given.
-_LANGUAGE_NAMES: Final[dict[str, str]] = {
-    "te": "Telugu",
-    "hi": "Hindi",
-    "en": "English",
-    "en-in": "Indian English",
-    "ta": "Tamil",
-    "kn": "Kannada",
-    "ml": "Malayalam",
-    "mr": "Marathi",
-    "bn": "Bengali",
-    "gu": "Gujarati",
-}
+
+def _tag_name(tag: str) -> str:
+    """A listing's language tag as a person reads it, from the one language table
+    (`calevate_shared.languages`), so a voice's accent and an agent's language are named by
+    one string; a tag the table does not know is shown as given. A region the table does not
+    declare is named without one ("en-US" is "English"), never as the table's own region."""
+    base, _, region = tag.replace("_", "-").partition("-")
+    canonical = f"{base.lower()}-{region.upper()}" if region else base.lower()
+    row = language_of_tag(canonical)
+    if row is None:
+        return tag
+    if find_language(canonical) is None:
+        return row.english_name.split(" (")[0]
+    return row.english_name
+
 
 #: The band every clone is in (channels/voice-clone.md:10-12): a clone is offerable as Clear
 #: only while Clear is sold on that band.
@@ -309,7 +312,7 @@ def rungs_awaiting_setup(engine: str, *, studio_ready: bool) -> frozenset[VoiceT
 def language_note(row: PlatformVoiceCatalogEntry) -> str:
     """A client's sentence about what language the voice speaks, from the listing's tag."""
     tag = (row.accent or "").strip()
-    name = _LANGUAGE_NAMES.get(tag.lower(), _LANGUAGE_NAMES.get(tag.split("-")[0].lower(), tag))
+    name = _tag_name(tag)
     ref = parse_hosted_voice_id(row.voice_id)
     if ref is not None and ref.source == "engine":
         # list-voices.md:7: "Every voice speaks every supported language; the agent's
@@ -1180,13 +1183,10 @@ async def agents_on_hosted_voice(
 
 
 def accent_name(tag: str | None) -> str | None:
-    """A listing's language tag as an operator reads it ("Indian English"), or the tag."""
+    """A listing's language tag as an operator reads it ("English (India)"), or the tag."""
     if not tag:
         return None
-    clean = tag.strip()
-    return _LANGUAGE_NAMES.get(
-        clean.lower(), _LANGUAGE_NAMES.get(clean.split("-")[0].lower(), clean)
-    )
+    return _tag_name(tag.strip())
 
 
 async def record_clone(

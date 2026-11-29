@@ -40,7 +40,7 @@ from calevate_shared.call_words import extend as _extend
 from calevate_shared.call_words import say as _say
 from calevate_shared.call_words import table
 from calevate_shared.call_words import words as _word_list
-from calevate_shared.languages import find_language
+from calevate_shared.languages import built_languages, conversational_languages, find_language
 from calevate_shared.spoken_guard import (
     has_indic_letters,
     honorific_count,
@@ -389,14 +389,13 @@ _ABBREVIATION: Final = re.compile(r"\b(?:rs|dr|mr|mrs|ms|no|st|vs|etc|approx)\.$
 _FILLER: Final = _Live(lambda: frozenset(_word_list("turn_checks._FILLER")))
 #: The script each language is written in, for the wrong-language rule. Only languages whose
 #: callers write a script of their own: an English or Latin-script reply to a caller who
-#: wrote Telugu letters is unambiguous, where two Latin-script languages are not.
+#: wrote Telugu letters is unambiguous, where two Latin-script languages are not. Every
+#: language an agent can be stored in, from the one language table, so a language added
+#: there is checked here without a second edit.
 _SCRIPT_OF: Final[dict[str, tuple[str, re.Pattern[str]]]] = {
-    "te": ("Telugu", re.compile("[ఀ-౿]")),
-    "hi": ("Hindi", re.compile("[ऀ-ॿ]")),
-    "ta": ("Tamil", re.compile("[஀-௿]")),
-    "kn": ("Kannada", re.compile("[ಀ-೿]")),
-    "ml": ("Malayalam", re.compile("[ഀ-ൿ]")),
-    "mr": ("Marathi", re.compile("[ऀ-ॿ]")),
+    row.bcp47.split("-")[0]: (row.english_name, re.compile(row.script.char_class))
+    for row in built_languages()
+    if row.script.char_class is not None
 }
 #: The languages whose words the word rules hear: English, which is in code, and the
 #: languages the founder's `call_words.json` lists were written for. A reply in any other
@@ -1015,17 +1014,22 @@ def turn_problems(
 #: Letters of a script no agent of ours writes (a Korean syllable appeared mid-Telugu), and
 #: the Indic scripts, which are foreign unless they are the reply's own language's.
 _NON_INDIC_FOREIGN: Final = "Ͱ-ϿЀ-ӿ֐-׿؀-ۿ฀-๿ᄀ-ᇿ぀-ヿ㄰-㆏㐀-䶿一-鿿가-힯"
-#: Each Indic script's block; the danda (U+0964/5) is punctuation every Indic script uses.
+#: The danda and double danda (U+0964/5): punctuation every Indic script uses, so a block is
+#: cut short before them and they are never a foreign letter.
+_DANDA_POINT: Final = 0x0964
+
+
+def _letter_block(block: tuple[int, int]) -> tuple[str, str]:
+    low, high = block
+    return chr(low), chr(min(high, _DANDA_POINT - 1) if low <= _DANDA_POINT <= high else high)
+
+
+#: Each Indic script's letters, keyed by the base code of every language an agent can answer
+#: in that is written in it, from the one language table (`calevate_shared.languages`).
 _INDIC_BLOCKS: Final[dict[str, tuple[str, str]]] = {
-    "hi": ("ऀ", "ॣ"),
-    "bn": ("ঀ", "৿"),
-    "pa": ("਀", "੿"),
-    "gu": ("઀", "૿"),
-    "or": ("଀", "୿"),
-    "ta": ("஀", "௿"),
-    "te": ("ఀ", "౿"),
-    "kn": ("ಀ", "೿"),
-    "ml": ("ഀ", "ൿ"),
+    row.bcp47.split("-")[0]: _letter_block(row.script.block)
+    for row in conversational_languages()
+    if row.script.block is not None
 }
 
 _TE_NUMBER: Final = _Live(lambda: _say("turn_checks._TE_NUMBER"))
@@ -1062,7 +1066,10 @@ def _foreign_letter(reply: str, language: str) -> str | None:
     ranges = _NON_INDIC_FOREIGN
     block = _INDIC_BLOCKS.get(own)
     if block is not None and re.search(f"[{block[0]}-{block[1]}]", reply):
-        ranges += "".join(f"{lo}-{hi}" for tag, (lo, hi) in _INDIC_BLOCKS.items() if tag != own)
+        # Every other script, once: Hindi and Marathi share Devanagari, so a block is skipped
+        # by its letters rather than by its language.
+        others = dict.fromkeys(other for other in _INDIC_BLOCKS.values() if other != block)
+        ranges += "".join(f"{lo}-{hi}" for lo, hi in others)
     match = re.search(f"[{ranges}]+", reply)
     return match.group(0) if match else None
 

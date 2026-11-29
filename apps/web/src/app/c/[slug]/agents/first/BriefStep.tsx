@@ -9,7 +9,7 @@ import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { PipMark } from "@/components/illustration/pip";
 import { FIELD, FIELD_INLINE, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { VoiceButton } from "@/components/voiceButton";
-import { useAgentLanguages } from "@/lib/api/agentLanguages";
+import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import {
   isRecordingBusy,
@@ -19,7 +19,6 @@ import {
   type FirstRun,
 } from "@/lib/api/firstRun";
 import { useClientSession } from "@/lib/api/session";
-import { businessLanguage } from "@/lib/businessCapabilities";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import {
   FIRST_WORKS,
@@ -144,7 +143,7 @@ export function BriefStep({
 
   // `choices` is never empty (the three every account has while the server's list loads).
   const language =
-    held.language ?? run.language_primary ?? startLanguage ?? businessLanguage(copy?.language, languages.tags) ?? "";
+    held.language ?? run.language_primary ?? startLanguage ?? startLanguageOf(languages) ?? "";
   const pickLanguage = (next: string) => setHeld(holdCardPick(slug, { language: next }));
 
   const waitingFor = briefWaitingFor({ documents: run.documents, sending, hearing, noJob: job === null });

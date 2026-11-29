@@ -35,6 +35,7 @@ from calevate_shared.call_words import say as _say
 from calevate_shared.call_words import words as _words
 from calevate_shared.spoken_style import (
     caller_guidance,
+    english_in_own_letters,
     pack_facts_rule,
     pack_lines,
     shipped_pack_choice,
@@ -127,12 +128,13 @@ def has_indic_letters(text: str) -> bool:
 
 
 #: The languages whose spoken lines write every word in the language's own letters, English
-#: words included (D-861). Hindi only: Telugu went back to English words in English letters
-#: (founder, 20 Nov 2026), after a Varsha call on which "call" and "app" written in Telugu
-#: letters came out wrong, so a Telugu line may carry English letters and is never refused for
-#: them. The staged languages keep Latin-letter loanwords until the founder rules on them, and
-#: English has no other letters.
-OWN_LETTER_LANGUAGES: Final = frozenset({"hi"})
+#: words included (D-861): the rows of `spoken_style.json` marked `english_in_own_letters`.
+#: Hindi only: Telugu went back to English words in English letters (founder, 20 Nov 2026),
+#: after a Varsha call on which "call" and "app" written in Telugu letters came out wrong, so
+#: a Telugu line may carry English letters and is never refused for them. The staged
+#: languages keep Latin-letter loanwords until the founder rules on them, and English has no
+#: other letters.
+OWN_LETTER_LANGUAGES: Final = english_in_own_letters()
 _LATIN_WORD: Final = re.compile(r"[A-Za-z]+")
 
 

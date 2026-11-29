@@ -64,6 +64,8 @@ from calevate_shared.languages import (
     staged_language_tags,
 )
 from pydantic import BeforeValidator
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.context import principal_var
 from apps.api.core.errors import ProblemError
@@ -78,10 +80,12 @@ __all__ = [
     "LANGUAGE_LABELS",
     "MAX_REPLY_LANGUAGES",
     "STAGED_LANGUAGE_READINESS",
+    "AccountLanguages",
     "Language",
     "LanguageRefusedError",
     "OfferedLanguage",
     "StagedLanguageReadiness",
+    "account_languages",
     "assert_default_language_offered",
     "assert_staged_languages_may_switch_on",
     "client_language_tags",
@@ -91,6 +95,7 @@ __all__ = [
     "enabled_staged_tags",
     "every_client_language_tags",
     "language_refusal",
+    "new_agent_language",
     "platform_default_language",
     "published_extra_languages",
     "readiness_note",
@@ -425,19 +430,57 @@ def default_reply_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
 
 
 def default_primary_language(
-    business: Sequence[str] | None, *, tenant_id: UUID | None = None
+    business: Sequence[str] | None,
+    *,
+    tenant_id: UUID | None = None,
+    agents_main: str | None = None,
 ) -> str:
     """The main language of a new agent whose creator named none.
 
     The first of the business profile's languages this account may choose right now, so a
-    Hindi-speaking business is not handed a Telugu agent; else the platform's starting
-    language. A profile language that is staged and switched off is skipped rather than
-    refused, because nobody chose it for this agent."""
+    Hindi-speaking business is not handed a Telugu agent; else the main language most of the
+    account's agents already speak (`agents_main`); else the platform's starting language. A
+    language that is staged and switched off is skipped rather than refused, because nobody
+    chose it for this agent."""
     allowed = client_language_tags(tenant_id)
-    for tag in business or ():
+    for tag in (*(business or ()), agents_main):
         if tag in allowed:
             return tag
     return platform_default_language(tenant_id)
+
+
+@dataclass(frozen=True, slots=True)
+class AccountLanguages:
+    """What an account's settings say about the languages its next agent speaks."""
+
+    #: `business_profiles.languages`, in the owner's order; empty without a profile.
+    business: tuple[str, ...]
+    #: The main language most of its agents speak, or None before the first agent.
+    agents_main: str | None
+
+
+#: The profile's languages and the account's most common agent language in one round trip.
+#: Ties go to the language of the oldest agent, so the answer does not flip between reads.
+_ACCOUNT_LANGUAGES_SQL: Final = (
+    "SELECT (SELECT bp.languages FROM business_profiles bp WHERE bp.tenant_id = :tid), "
+    "(SELECT a.language_primary FROM agents a WHERE a.tenant_id = :tid "
+    "AND a.deleted_at IS NULL GROUP BY a.language_primary "
+    "ORDER BY count(*) DESC, min(a.created_at), a.language_primary LIMIT 1)"
+)
+
+
+async def account_languages(session: AsyncSession, tenant_id: UUID) -> AccountLanguages:
+    """The inputs every "which language does a new agent start in" answer reads."""
+    row = (await session.execute(text(_ACCOUNT_LANGUAGES_SQL), {"tid": tenant_id})).one()
+    return AccountLanguages(business=tuple(row[0] or ()), agents_main=row[1])
+
+
+def new_agent_language(account: AccountLanguages, *, tenant_id: UUID) -> str:
+    """The main language a new agent of this account starts in: the one rule the create path
+    and every screen's pre-filled picker share (`default_primary_language`)."""
+    return default_primary_language(
+        account.business, tenant_id=tenant_id, agents_main=account.agents_main
+    )
 
 
 def default_extra_languages(

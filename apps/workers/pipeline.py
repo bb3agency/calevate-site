@@ -56,7 +56,6 @@ from calevate_shared.events import (
     TranscriptTurn,
 )
 from calevate_shared.extraction import (
-    DEFAULT_EXTRACTION_LANGUAGE,
     ExtractionOutput,
     ExtractionSchemaSpec,
     MomentsBrief,
@@ -81,6 +80,7 @@ from apps.api.agents import assignment, call_mistakes
 from apps.api.agents import call_outcomes as agent_outcomes
 from apps.api.agents.call_rules import owner_rules
 from apps.api.agents.field_suggestions import queue_on_repeat
+from apps.api.agents.languages import platform_default_language
 from apps.api.agents.lead_fields import business_type_label
 from apps.api.agents.llm_models import resolve_llm_model
 from apps.api.agents.models import AgentPurpose
@@ -3336,7 +3336,7 @@ async def _record_reading(
         ).all()
     if row is None:
         raise RuntimeError(f"call {call_id} not found for the call reading")
-    agent_language = str(row[0] or DEFAULT_EXTRACTION_LANGUAGE)
+    agent_language = str(row[0] or platform_default_language(tenant_id))
     language = call_language.call_language([t[1] for t in turns], agent_language=agent_language)
     answered = extraction is not None and model_answered(extraction)
     model_failed = extraction is not None and not answered

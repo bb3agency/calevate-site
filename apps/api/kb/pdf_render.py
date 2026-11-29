@@ -76,8 +76,10 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 from uuid import UUID
 
+from calevate_shared.languages import SCRIPTS
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 from fpdf.fonts import TTFFont
@@ -122,6 +124,10 @@ RECOMMENDED_OVERLAP = 128
 #: more thing that could differ between runs.
 FONT_PATH = Path(__file__).parent / "fonts" / "NotoSansTelugu-Regular.ttf"
 _FONT_FAMILY = "notosanstelugu"
+#: The scripts `FONT_PATH` draws, as ISO 15924 codes (the measurement above). Every message
+#: that says what knowledge can hold names its languages from these, so a font added for
+#: another script changes the words with it.
+FONT_SCRIPTS: Final[tuple[str, ...]] = ("Telu", "Latn")
 
 #: Any fixed instant works; it only has to be the SAME one every run. Chosen rather than
 #: dropping the key because fpdf2 folds the creation date into the document `/ID`.
@@ -181,6 +187,10 @@ class UnapprovedChunkError(KnowledgePdfError):
         )
 
 
+def _font_script_names() -> str:
+    return " and ".join(SCRIPTS[code].english_name for code in FONT_SCRIPTS)
+
+
 class UnrenderableTextError(KnowledgePdfError):
     """The text contains characters the embedded font cannot draw.
 
@@ -195,9 +205,10 @@ class UnrenderableTextError(KnowledgePdfError):
         self.codepoints = tuple(codepoints)
         rendered = ", ".join(f"U+{cp:04X}" for cp in self.codepoints)
         super().__init__(
-            f"chunk {marker} contains {len(self.codepoints)} character(s) the Telugu "
+            f"chunk {marker} contains {len(self.codepoints)} character(s) the "
             f"knowledge font cannot render: {rendered}. The knowledge base font covers "
-            "Telugu and Latin; text in another script must be removed or transliterated."
+            f"{_font_script_names()}; text in another script must be removed or "
+            "transliterated."
         )
 
 

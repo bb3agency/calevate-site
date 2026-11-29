@@ -3678,6 +3678,22 @@
       },
       "AgentLanguageOut": {
         "properties": {
+          "default_extra": {
+            "items": {
+              "enum": [
+                "te-IN",
+                "hi-IN",
+                "en-IN",
+                "ta-IN",
+                "kn-IN",
+                "ml-IN",
+                "mr-IN"
+              ],
+              "type": "string"
+            },
+            "title": "Default Extra",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3698,7 +3714,8 @@
         },
         "required": [
           "tag",
-          "name"
+          "name",
+          "default_extra"
         ],
         "title": "AgentLanguageOut",
         "type": "object"
@@ -3711,10 +3728,24 @@
             },
             "title": "Languages",
             "type": "array"
+          },
+          "new_agent_language": {
+            "enum": [
+              "te-IN",
+              "hi-IN",
+              "en-IN",
+              "ta-IN",
+              "kn-IN",
+              "ml-IN",
+              "mr-IN"
+            ],
+            "title": "New Agent Language",
+            "type": "string"
           }
         },
         "required": [
-          "languages"
+          "languages",
+          "new_agent_language"
         ],
         "title": "AgentLanguagesOut",
         "type": "object"
@@ -74572,10 +74603,16 @@
             "type": "array"
           },
           "language": {
-            "default": "te-IN",
-            "pattern": "^[a-z]{2}-[A-Z]{2}$",
-            "title": "Language",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{2}-[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "sarvam_voice_ids": {
             "items": {
@@ -103035,7 +103072,7 @@
     },
     "/v1/campaigns/{campaign_id}/script-draft/stream": {
       "get": {
-        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\"}`, once, after the lines.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
+        "description": "A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draft`). Events:\n\n* `phase` \u00b7 `{\"phase\": \"reading\"|\"writing\"|\"checking\"|\"repairing\"|\"ready\"|\"failed\"|\"cancelled\",\n  \"detail\": str|null}`, whenever it moves. `detail` is the failure note.\n* `line` \u00b7 `{\"path\": \"stages.2.sounds_like\", \"label\": \"Step 3 \u00b7 Greeting\", \"text\": \"...\"}`,\n  every line of the written draft in script order, sent at `ready`.\n* `diff` \u00b7 `{\"changes\": [{\"path\", \"label\", \"op\": \"added\"|\"removed\"|\"changed\"|\"same\",\n  \"before\", \"after\"}], \"proposal_id\": \"<uuid>\", \"left_out\": [{\"part\", \"label\", \"rule\",\n  \"added\", \"unfixed\"}]}`, once, after the lines. `left_out` is the draft's warnings, the\n  proposal's own `left_out`, shown before Keep.\n\nThe stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's\ncurrent state; with no draft it answers 404, which stops the browser reconnecting.",
         "operationId": "stream_script_draft_v1_campaigns__campaign_id__script_draft_stream_get",
         "parameters": [
           {
@@ -122014,10 +122051,16 @@
             "name": "language",
             "required": false,
             "schema": {
-              "default": "te-IN",
-              "pattern": "^[a-z]{2}-[A-Z]{2}$",
-              "title": "Language",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "^[a-z]{2}-[A-Z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
             }
           }
         ],
