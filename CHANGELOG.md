@@ -3,6 +3,21 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.2 — 30-Nov-2026
+
+Nothing the new AI checks decide is fixed in code any more (D-1086).
+
+- **The words the checks look for are yours to edit.** The words that read a booking claim
+  in a call summary, a number written in words, a part an owner asked to keep, a finished
+  step or a sensitive detail now live with the other call words on Ops > Call words, and
+  an edit takes effect at once. Browser and app-store names live with the device data.
+- **The numbers are console settings.** How many times the script writer repairs its
+  outline, how often Pip re-checks a figure and from what size, the weekly note's repairs,
+  how sure a campaign must be to be called best, and how long the business examples wait
+  after a change. Each starts at today's value.
+- A guard stops new word lists being written into these checks' code.
+- Tests the 0.9.0 wide run found stale are brought up to date.
+
 ## 0.9.1 — 30-Nov-2026
 
 Pip's script writer keeps everything you ask for and writes lines a caller can follow
