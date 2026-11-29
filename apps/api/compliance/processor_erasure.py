@@ -59,7 +59,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine import tenant_of_pipecat_ref
+from calevate_shared.engine import names_vendor_execution
 from calevate_shared.engine_scope import raw_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -333,13 +333,16 @@ def engine_held_call_refs(engine_call_ids: Iterable[str]) -> list[str]:
     """The vendor's own ids of the `calls.engine_call_id` values that name an execution at a
     third-party engine.
 
-    `calls` carries no engine column, so the ref's own shape is the discriminator: an id our
-    runtime minted parses to a tenant (`calevate_shared.engine.tenant_of_pipecat_ref`) and
-    is dropped. A client workspace's handle is `<raw>@<org_…>` (D-693); the task quotes the
-    raw id the vendor knows, which is also the only form `vendor_refs` accepts. Order is
-    preserved so the task lists calls the way the erasure read them.
+    `calls` carries no engine column, so the ref's own shape is the discriminator
+    (`calevate_shared.engine.names_vendor_execution`): an id our former runtime minted, and
+    the placeholder a refused or unconfirmed dial keeps, name nothing at a vendor and are
+    dropped. The placeholder is not id-shaped either, so quoting it made
+    `assert_vendor_refs_are_id_shaped` roll back the whole erasure. A client workspace's
+    handle is `<raw>@<org_…>` (D-693); the task quotes the raw id the vendor knows, which
+    is also the only form `vendor_refs` accepts. Order is preserved so the task lists calls
+    the way the erasure read them.
     """
-    return [raw_of(ref) for ref in engine_call_ids if tenant_of_pipecat_ref(ref) is None]
+    return [raw_of(ref) for ref in engine_call_ids if names_vendor_execution(ref)]
 
 
 @dataclass(frozen=True, slots=True)
