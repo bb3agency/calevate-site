@@ -1281,7 +1281,7 @@ def unbacked_thing(
 
 
 #: Where one claim ends and the next begins, for reading each one's negation apart.
-_THING_SENTENCE: Final = re.compile(r"[.?!;\n।]+")
+_THING_SENTENCE: Final = re.compile(rf"[.?!;\n{chr(0x0964)}]+")
 
 
 def unbacked_thing_problems(script: CallScript, context: LintContext) -> list[str]:
