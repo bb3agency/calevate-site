@@ -14,6 +14,7 @@ import {
   nextStepLine,
   outcomeReason,
   outcomeWords,
+  verdictLead,
 } from "@/lib/callReview";
 import type { CallDetail, Me } from "@/lib/api/client";
 
@@ -640,6 +641,82 @@ describe("the business's own outcome on the verdict (D-836)", () => {
     const heading = await screen.findByRole("heading", { name: "Needs you" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
     expect(screen.getByText("Wants to buy").querySelector('[data-kind="interested"]')).not.toBeNull();
+  });
+});
+
+describe("a call that reached its goal and booked a call back (29 Nov 2026 call page)", () => {
+  const reached = { goal: "Set-up completed", reached: "yes" as const, reason: "They said the total on the Dashboard" };
+  const booked: NonNullable<CallDetail["callback"]> = {
+    id: "cb1",
+    due_at: "2026-12-01T04:30:00Z",
+    status: "scheduled",
+    booked_by: "in_call",
+    time_from: "caller",
+    next_try_at: "2026-12-01T04:30:00Z",
+  };
+
+  it("leads with the goal and keeps the call back as the next step", async () => {
+    await renderClientPage(
+      page,
+      routes(
+        detail({
+          goal: reached,
+          callback: booked,
+          business_outcome: "tech_help",
+          business_outcome_label: "Technical assistance provided",
+        }),
+      ),
+    );
+    const heading = await screen.findByRole("heading", { name: "Goal reached" });
+    expect(heading.querySelector("[data-kind]")).toBeNull();
+    expect(screen.getByText("They said the total on the Dashboard.")).toBeTruthy();
+    expect(screen.queryByText("The caller asked to be called back, and the agent booked it.")).toBeNull();
+    // Said once, in the heading: the goal's row keeps only the aim.
+    expect(screen.getAllByText("Goal reached")).toHaveLength(1);
+    expect(screen.getByText("Aim: Set-up completed")).toBeTruthy();
+    // The call back is still there, with the call log's mark for it.
+    const when = screen.getByText(/^Booked for /);
+    expect(when.querySelector('[data-kind="call_back"]')).not.toBeNull();
+    expect(screen.getByText("Technical assistance provided")).toBeTruthy();
+  });
+
+  it("names what got done when the agent's own outcome is the goal", () => {
+    const lead = verdictLead({
+      outcome_tag: "call_back_booked",
+      status: "completed",
+      summary_state: "ready",
+      callback_requested: true,
+      callback: booked,
+      business_outcome_label: "App installed successfully",
+      goal: { goal: "App installed successfully, Considering App Usage", reached: "yes", reason: null },
+    });
+    expect(lead).toEqual({
+      heading: "App installed successfully",
+      reason: "The call did what it set out to do.",
+      goalLed: true,
+    });
+  });
+
+  it("keeps Call-back booked first when the goal was not reached or not judged", () => {
+    const base = {
+      outcome_tag: "call_back_booked" as const,
+      status: "completed",
+      summary_state: "ready" as const,
+      callback_requested: true,
+      callback: booked,
+    };
+    for (const goal of [null, { ...reached, reached: "no" as const }, { ...reached, reached: "unclear" as const }]) {
+      expect(verdictLead({ ...base, goal })).toMatchObject({ heading: "Call-back booked", goalLed: false });
+    }
+    // Every other outcome reads as before, goal or not.
+    expect(verdictLead({ ...base, outcome_tag: "needs_you", goal: reached }).heading).toBe("Needs you");
+  });
+
+  it("still files the call under the call back in the call log", () => {
+    expect(callOutcome({ status: "completed", outcome_tag: "call_back_booked" })).toEqual({
+      words: "Call-back booked",
+      kind: "call_back",
+    });
   });
 });
 

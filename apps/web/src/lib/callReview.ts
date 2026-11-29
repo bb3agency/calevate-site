@@ -83,9 +83,40 @@ export function outcomeWords(call: OutcomeFields): string | null {
 
 /** The agent's own outcome when a fact heads the call, so the owner reads both; else null. */
 export function businessOutcomeAside(call: OutcomeFields): string | null {
+  return outcomeAside(call, outcomeWords(call));
+}
+
+type VerdictFields = OutcomeFields &
+  Parameters<typeof outcomeReason>[0] & { goal?: CallDetail["goal"] };
+
+/**
+ * The call page's heading and the sentence under it. A call back booked on a call that
+ * reached its campaign's goal is the next step, not the result: the heading says what got
+ * done and the call back stays on its own row below (29 Nov 2026 call review: a set-up call
+ * whose every step was done read "Call-back booked"). The heading is the agent's own outcome
+ * when it names the goal, else "Goal reached". The tag is left as it is (decision 6: a
+ * promise to a caller outranks every reading), so the call log and its call-back filter
+ * still file the call under the call back.
+ */
+export function verdictLead(call: VerdictFields): { heading: string | null; reason: string; goalLed: boolean } {
+  const goal = call.goal;
+  if (call.outcome_tag !== "call_back_booked" || goal?.reached !== "yes") {
+    return { heading: outcomeWords(call), reason: outcomeReason(call), goalLed: false };
+  }
+  const label = call.business_outcome_label?.trim();
+  const named = label && goalNames(goal.goal).some((name) => name.toLowerCase() === label.toLowerCase());
+  return {
+    heading: named ? label : GOAL_WORDS.yes,
+    reason: goalLine(goal)?.reason ?? "The call did what it set out to do.",
+    goalLed: true,
+  };
+}
+
+/** The agent's own outcome beside `heading`, when it is not the heading itself; else null. */
+export function outcomeAside(call: OutcomeFields, heading: string | null): string | null {
   const label = call.business_outcome_label?.trim();
   if (!label) return null;
-  return outcomeWords(call) === label ? null : label;
+  return heading === label ? null : label;
 }
 
 /** Statuses that end a call with no conversation, in an owner's words. */
