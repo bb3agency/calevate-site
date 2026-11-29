@@ -27,7 +27,7 @@ import {
   type Endpoint,
   type SecretRotation,
 } from "@/lib/api/integrations";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm } from "@/lib/api/session";
 
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer } from "./AddDestinationDrawer";
@@ -53,7 +53,7 @@ import { useIntegrationsCopilot } from "./copilot";
  * No `<h1>`: the shell prints "Integrations".
  */
 export function IntegrationsScreen() {
-  const session = useClientSession();
+  const { session, href } = useClientRealm();
   const endpoints = useEndpoints(session);
   const deliveries = useDeliveries(session);
   const deactivate = useDeactivateEndpoint(session);
@@ -147,7 +147,7 @@ export function IntegrationsScreen() {
         <p className="mt-3 text-meta text-ink-muted">Another CRM? Use Zapier, Make or Pabbly.</p>
         <p className="mt-1 text-meta text-ink-muted">
           Your own system?{" "}
-          <Link href={`/c/${session.orgSlug}/integrations/developers`} className="underline">
+          <Link href={href(`/c/${session.orgSlug}/integrations/developers`)} className="underline">
             API keys
           </Link>
         </p>

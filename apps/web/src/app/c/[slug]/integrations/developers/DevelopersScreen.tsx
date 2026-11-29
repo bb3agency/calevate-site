@@ -25,7 +25,7 @@ import {
 import { useAgents } from "@/lib/api/agents";
 import { API_BASE } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { CopyRow } from "../../lead-sources/IssuedSecretNotice";
@@ -55,7 +55,7 @@ const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
  * characters, so a screenshot of this page is never a disclosure.
  */
 export function DevelopersScreen() {
-  const session = useClientSession();
+  const { session, href } = useClientRealm();
   const keys = useApiKeys(session);
   const write = useWriteAccess(session, "org:manage", "make or stop API keys");
   const [making, setMaking] = useState(false);
@@ -77,7 +77,7 @@ export function DevelopersScreen() {
     <div className="max-w-4xl space-y-10 pb-12">
       <PageHeader
         description="Place calls, read results and keep your do-not-call list."
-        back={{ href: `/c/${session.orgSlug}/integrations`, label: "Integrations" }}
+        back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
       />
       <RestrictionNote reason={write.reason} />
 
@@ -233,7 +233,7 @@ export function DevelopersScreen() {
           Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header.
         </p>
         <p className="mt-1 text-meta text-ink-muted">
-          <Link href={`/c/${session.orgSlug}/integrations`} className="underline">
+          <Link href={href(`/c/${session.orgSlug}/integrations`)} className="underline">
             Webhooks
           </Link>{" "}
           tell your system when calls finish.
@@ -305,7 +305,7 @@ function MakeKeyDrawer({
   onClose: () => void;
   onMade: (created: CreatedApiKey) => void;
 }) {
-  const session = useClientSession();
+  const { session } = useClientRealm();
   const agents = useAgents(session);
   const create = useCreateApiKey(session);
   useActionFeedback(create, { errorDisplay: "inline" });
