@@ -236,7 +236,7 @@ def variant_instructions(cfg: AgentConfig, variant: Variant) -> str:
             at = names.index("spoken_register")
             layers[at] = ("spoken_register", f"{layers[at][1]}\n{allow_line(cfg.language_primary)}")
         else:
-            at = names.index("business_facts")
+            at = names.index("how_to_speak") + 1
             layers.insert(at, ("spoken_register", f"--- SPOKEN REGISTER ---\n{allow_line()}"))
     return LAYER_SEPARATOR.join(text for _name, text in layers if text)
 

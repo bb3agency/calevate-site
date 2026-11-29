@@ -985,6 +985,28 @@ def keeps_default_temperature(model: str) -> bool:
     return spec is not None and TEMPERATURE_KEEP_DEFAULT in spec.traps
 
 
+#: Google's default temperature for a Gemini 3 model, the value `TEMPERATURE_KEEP_DEFAULT`
+#: asks to keep (its evidence, read 15 Oct 2026). Google repeats the advice for "earlier
+#: Gemini 3 models": "keep these parameters at their default values to avoid degraded
+#: reasoning performance" (aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026).
+GEMINI_3_DEFAULT_TEMPERATURE: Final = 1.0
+
+
+def call_temperature(cfg: AgentConfig) -> float:
+    """The wording temperature an agent's calls run at.
+
+    ThinnestAI cannot be told to send no temperature: its agent always holds one (0.3 unless
+    set) and passes it to our own Gemini key too (ThinnestAI, 28 Oct 2026). So an agent whose
+    calls run on our own model, where that model must keep Google's default, is published
+    with that default; every other agent runs at the console's `thinnest_agent_temperature_
+    tenths`, which governs ThinnestAI's own models.
+    """
+    own = cfg.engine_own_model
+    if own and keeps_default_temperature(own):
+        return GEMINI_3_DEFAULT_TEMPERATURE
+    return cfg.temperature
+
+
 #: ON A GPT-5 MODEL THE TOKEN CAP CHANGES ITS NAME AND ITS MEANING.
 #:
 #: `max_tokens` is sent as `max_completion_tokens`, and reasoning tokens are drawn from the
@@ -4739,7 +4761,8 @@ class AgentConfig(BaseModel):
     #: `thinnest_interrupt_words`. Excluded from every dump for `detect_machines`' reason.
     interrupt_words: int = Field(default=2, ge=1, le=6, exclude=True)
     #: How adventurous the wording is, 0 to 2: the console's `thinnest_agent_temperature_tenths`
-    #: over ten. Excluded from every dump for `detect_machines`' reason.
+    #: over ten; what is sent is `call_temperature`. Excluded from every dump for
+    #: `detect_machines`' reason.
     temperature: float = Field(default=0.3, ge=0.0, le=2.0, exclude=True)
     #: The filler line's quiet and repeat gap in milliseconds: the console's
     #: `thinnest_thinking_delay_ms` and `thinnest_thinking_repeat_ms`. Excluded from every
@@ -5457,7 +5480,7 @@ def compose_engine_prompt(cfg: AgentConfig) -> str:
     return LAYER_SEPARATOR.join(text for _layer, text in layers)
 
 
-#: The layers of a composed engine prompt, in order, as `engine_prompt_layers` names them.
+#: The names of a composed engine prompt's layers; `engine_prompt_layers` gives their order.
 PromptLayer = Literal[
     "preamble",
     "how_to_speak",
@@ -5495,15 +5518,21 @@ def engine_prompt_layers(
     pack = pack or shipped_pack_choice(cfg.language_primary)
     if pack is not None and language_pack(cfg.language_primary) is None:
         pack = None
+    # Context first, rules last (docs/evidence/ai-accuracy-2026-11-29/in-call-prompt.md). The
+    # role, the call's languages, what was already said and the client's script with its facts
+    # come first; the rules that govern every reply follow them, the facts rule right after the
+    # facts it is about. Rules read ahead of the
+    # script sit mid-prompt once the engine wraps it, and two of them were broken on nearly
+    # every turn of the call of 29 Nov 2026 (D-1061). Google: "supply all the context
+    # first. Place your specific instructions or questions at the very end of the prompt"
+    # (aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026); models use the middle
+    # of a long input worst (Liu et al., arXiv 2307.03172). Every fixed layer still precedes
+    # THIS CALL, so the engine's cached prefix is unchanged for a script with no {{value}}.
     parts: list[tuple[PromptLayer, str]] = [
         ("preamble", platform_rules_preamble(cfg)),
-        ("how_to_speak", _how_to_speak(pack, cfg)),
         # Platform-written, so OUTSIDE the client fence, and absent on a one-language agent
         # without a language pack.
         ("languages", _languages_section(cfg, pack)),
-        # Absent for a language with no row in `spoken_style.json`.
-        ("spoken_register", _register_section(cfg, pack)),
-        ("business_facts", _knowledge_section(cfg, pack)),
         ("notices", _start_of_call_section(cfg)),
         # BEFORE the client script, so a script cannot be the thing that introduces it.
         # Absent entirely on an agent that does not remember callers, which is every agent
@@ -5519,6 +5548,10 @@ def engine_prompt_layers(
             if (fenced := fenced_script(script))
             else "",
         ),
+        ("business_facts", _knowledge_section(cfg, pack)),
+        ("how_to_speak", _how_to_speak(pack, cfg)),
+        # Absent for a language with no row in `spoken_style.json`.
+        ("spoken_register", _register_section(cfg, pack)),
         # After the script so what the account can do right now wins over what a script
         # (or a starter written for a paying account) says it can.
         ("what_you_can_do", _when_you_cannot_help_section(cfg)),

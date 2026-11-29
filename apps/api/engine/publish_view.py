@@ -26,6 +26,7 @@ from calevate_shared.engine import (
     AgentConfig,
     VoiceEngine,
     call_instructions,
+    call_temperature,
     compose_engine_prompt,
     compose_first_utterance,
     sends_our_call_rules,
@@ -267,7 +268,7 @@ def _config_view(cfg: AgentConfig) -> PublishView:
             "languages", "Languages", ", ".join([cfg.language_primary, *cfg.languages_extra])
         ),
         SentSetting("model", "Language model", cfg.models.llm_model or "the engine's default"),
-        SentSetting("temperature", "Temperature", _text(cfg.temperature)),
+        SentSetting("temperature", "Temperature", _text(call_temperature(cfg))),
         SentSetting("turn_detection", "Turn detection", cfg.turn_detection),
         SentSetting("interrupt_words", "Words to interrupt", str(cfg.interrupt_words)),
         SentSetting("max_call_seconds", "Longest call", f"{cfg.max_call_duration_s} s"),

@@ -1,0 +1,108 @@
+{
+  "_doc": "Neutral businesses whose composed in-call prompt tests/in_call_prompt_golden_test.py checks offline: facts present and whole, no trade word in our own text, language rules that fit the agent, the order the model reads, and room left in the instructions box. Every name and fact is invented; none is a client's. Quick facts are [question, answer] pairs as an owner pins them; known facts are what hot facts would choose from the business's knowledge, in rank order.",
+  "cases": [
+    {
+      "id": "salon_english_answers",
+      "vertical": "salon",
+      "job": "answer_calls",
+      "business": "Glow Studio",
+      "language": "en-IN",
+      "extra_languages": [],
+      "quick_facts": [
+        ["Do you take walk-ins?", "Yes, until six in the evening, every day but Tuesday."]
+      ],
+      "known_facts": [
+        "A haircut for men is three hundred rupees; for women it starts at five hundred.",
+        "Bridal packages are booked at least two weeks ahead."
+      ]
+    },
+    {
+      "id": "restaurant_hindi_and_english_answers",
+      "vertical": "restaurant",
+      "job": "answer_calls",
+      "business": "Spice Route Kitchen",
+      "language": "hi-IN",
+      "extra_languages": ["en-IN"],
+      "quick_facts": [
+        ["Timings?", "दोपहर बारह बजे से रात ग्यारह बजे तक।"]
+      ],
+      "known_facts": [
+        "Home delivery within five kilometres; free above six hundred rupees.",
+        "Tables for more than ten people need a call one day ahead."
+      ]
+    },
+    {
+      "id": "farm_inputs_telugu_calls",
+      "vertical": "agriculture",
+      "job": "call_leads",
+      "business": "Green Field Agro",
+      "language": "te-IN",
+      "extra_languages": [],
+      "quick_facts": [
+        ["Soil test price?", "ఒక ఎకరానికి రెండు వేల రూపాయలు."]
+      ],
+      "known_facts": [
+        "Field visits run Monday to Saturday, eight in the morning to four in the afternoon.",
+        "Support: 040 2345 6789."
+      ]
+    },
+    {
+      "id": "tax_advisor_english_calls_new_leads",
+      "vertical": "professional_services",
+      "job": "call_new_leads",
+      "business": "Apex Tax Advisors",
+      "language": "en-IN",
+      "extra_languages": [],
+      "quick_facts": [
+        ["First meeting fee?", "The first thirty-minute meeting is free."]
+      ],
+      "known_facts": [
+        "Returns for salaried people are filed within three working days of getting all papers."
+      ]
+    },
+    {
+      "id": "vehicle_service_tamil_answers",
+      "vertical": "automobile",
+      "job": "answer_calls",
+      "business": "Speedy Wheels Service",
+      "language": "ta-IN",
+      "extra_languages": ["en-IN"],
+      "quick_facts": [
+        ["Hours?", "காலை ஒன்பது மணி முதல் மாலை ஆறு மணி வரை."]
+      ],
+      "known_facts": [
+        "Pick-up and drop is free within the city limits."
+      ]
+    },
+    {
+      "id": "events_malayalam_answers",
+      "vertical": "custom",
+      "job": "answer_calls",
+      "business": "Lotus Events",
+      "language": "ml-IN",
+      "extra_languages": [],
+      "quick_facts": [
+        ["Closed on?", "ഞായറാഴ്ച അവധിയാണ്."]
+      ],
+      "known_facts": [
+        "Venue visits are by appointment only."
+      ]
+    },
+    {
+      "id": "app_setup_marathi_walks_through",
+      "vertical": "online_service",
+      "job": "call_new_leads",
+      "business": "Ledger Mitra",
+      "language": "mr-IN",
+      "extra_languages": [],
+      "caller_has_screen": true,
+      "quick_facts": [
+        ["Is sign-up free?", "नोंदणी मोफत आहे."]
+      ],
+      "known_facts": [
+        "App address: ledgermitra dot in.",
+        "Help desk: nine in the morning to seven at night."
+      ]
+    }
+  ]
+}

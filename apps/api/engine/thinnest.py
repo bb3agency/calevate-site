@@ -89,6 +89,7 @@ from calevate_shared.engine import (
     call_details_value,
     call_instructions,
     call_reason_value,
+    call_temperature,
     call_variable_value,
     compose_engine_prompt,
     compose_first_utterance,
@@ -2647,9 +2648,10 @@ class ThinnestEngine:
             # snapshots/2026-10-13/pages/api-reference/agents/update-agent.md:839-845,
             # create-agent.md:760-768). Always stated, so a console edit reads as drift.
             "maxReplyTokens": cfg.max_reply_tokens,
-            # The console's wording temperature (`thinnest_agent_temperature_tenths`), stated
-            # so a change of the vendor's 0.3 default cannot move it.
-            "temperature": cfg.temperature,
+            # Stated so a change of the vendor's 0.3 default cannot move it: the console's
+            # `thinnest_agent_temperature_tenths`, or Google's default on our own Gemini 3
+            # model (`call_temperature`).
+            "temperature": call_temperature(cfg),
         }
         if cfg.engine_own_rules:
             # The vendor's lead, hand-over and call-back sentences left out; the prompt

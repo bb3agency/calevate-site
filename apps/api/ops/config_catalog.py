@@ -475,8 +475,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How adventurous agents' wording is",
         "In tenths, 0 to 20. Lower keeps replies closer to the script; higher varies them.",
         _THINNEST,
-        details="ThinnestAI's temperature; their default is 0.3. It reaches our own Gemini "
-        "key too (ThinnestAI, 28 Oct 2026).",
+        details="ThinnestAI's temperature for its own models; their default is 0.3. An agent "
+        "on our own Gemini 3 model runs at Google's default, 1.0, which Google asks to keep.",
     ),
     "thinnest_thinking_delay_ms": _m(
         "voice-engine",
