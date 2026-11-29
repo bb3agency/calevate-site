@@ -122,6 +122,21 @@ describe("showing a value", () => {
     expect(displayValue(playbooks, "")).toBe("None");
   });
 
+  it("reads a duration counted in minutes as minutes, not as seconds", () => {
+    const minutes = field({
+      key: "campaign_retry_gap_max_minutes",
+      kind: "integer",
+      value: 120,
+      default: 120,
+      control: control("duration", { unit: "minutes", minimum: "15", maximum: "10080", step: "1" }),
+    });
+    expect(displayValue(minutes, 30)).toBe("30 minutes");
+    expect(displayValue(minutes, 1)).toBe("1 minute");
+    expect(displayValue(minutes, 120)).toBe("2 hours");
+    expect(displayValue(minutes, 150)).toBe("2 hours 30 min");
+    expect(displayValue(minutes, 10080)).toBe("7 days");
+  });
+
   it("names a picked voice by its label, and shows the id only when the list does not hold it", () => {
     const voice = field({
       key: "default_agent_voice_id",

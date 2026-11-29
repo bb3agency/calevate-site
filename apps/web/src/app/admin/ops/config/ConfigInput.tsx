@@ -30,6 +30,7 @@ import {
   controlKind,
   draftOf,
   listOf,
+  minutesText,
   optionFor,
   optionText,
   valueOf,
@@ -292,6 +293,7 @@ function rangeText(field: ConfigField): string | null {
 function durationEcho(field: ConfigField, draft: string): string | null {
   if (controlKind(field) !== "duration" || !/^\d+$/.test(draft.trim())) return null;
   const amount = Number(draft.trim());
+  if (field.control.unit === "minutes") return amount >= 1 ? `That is ${minutesText(amount)}.` : null;
   const seconds = field.control.unit === "milliseconds" ? amount / 1000 : amount;
   return seconds >= 1 ? `That is ${formatCallCap(Math.round(seconds))}.` : null;
 }
