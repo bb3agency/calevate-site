@@ -22,7 +22,6 @@ Nothing is logged but ids and outcomes (hard rule 6).
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
@@ -31,6 +30,7 @@ from calevate_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import google_assist_leg
+from apps.api.agents.draft_checks import figures
 from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -39,7 +39,7 @@ from apps.api.db.session import tenant_session
 from apps.api.teach import questions
 from apps.api.teach.models import MAX_FACT_CHARS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH
-from apps.workers.script_assist import JsonAnswer, ask_json
+from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
 log = get_logger(__name__)
 
@@ -75,10 +75,16 @@ class Drafted:
     source: questions.Source | None
 
 
-def parse_draft(raw: dict[str, Any], sources: list[questions.Source]) -> Drafted | None:
-    """The model's answer, grounded or explicitly empty. A source number that names nothing
-    is unusable (None), so the ladder's repair gets its chance; an answer with no source is
-    treated as no answer, because a draft without a source is never offered."""
+def parse_draft(raw: dict[str, Any], sources: list[questions.Source]) -> Drafted:
+    """The model's answer, grounded or explicitly empty. An answer with no source is treated
+    as no answer, because a draft without a source is never offered.
+
+    RAISES `UnusableAnswerError` naming the broken rule, never the answer's words, for a
+    source number that names nothing, an answer over the length a fact may have, or a
+    number, time or amount the cited source does not hold (A-21: that figure is the model's,
+    not the business's). `ask_json` sends the rule back for one repair; a second miss
+    stores no draft. Returning None here instead would skip the repair entirely, since only
+    a refusal that says what was wrong earns one."""
     answer = raw.get("answer")
     number = raw.get("source")
     if answer is None or not str(answer).strip():
@@ -86,25 +92,19 @@ def parse_draft(raw: dict[str, Any], sources: list[questions.Source]) -> Drafted
     if not isinstance(number, int) or isinstance(number, bool):
         return Drafted(None, None)
     if not 1 <= number <= len(sources):
-        return None
+        raise UnusableAnswerError(
+            f"`source` must be the number of one of the {len(sources)} sources, or null"
+        )
     cleaned = " ".join(str(answer).split())
     if len(cleaned) > MAX_FACT_CHARS:
-        return None
+        raise UnusableAnswerError(f"`answer` must be at most {MAX_FACT_CHARS} characters")
     source = sources[number - 1]
     if not figures(cleaned) <= figures(source.text):
-        # A number, time or amount the cited source does not hold is the model's, not the
-        # business's (A-21): unusable, so the repair gets its chance and else no draft.
-        return None
+        raise UnusableAnswerError(
+            "`answer` has a number, time or amount that the cited source does not have: "
+            "write only numbers that source has, or answer null"
+        )
     return Drafted(cleaned, source)
-
-
-_DIGITS: Final = re.compile(r"\d+")
-
-
-def figures(text: str) -> set[int]:
-    """The numbers written in digits in `text`, by value, so "09:00" holds the 9 an answer's
-    "9 am" says. Any script's digits count."""
-    return {int(run) for run in _DIGITS.findall(text.replace(",", ""))}
 
 
 def prompt_for(question: questions.Question, sources: list[questions.Source]) -> str:
@@ -236,4 +236,11 @@ async def _draft(tenant_id: UUID, key: str, fingerprint: str) -> str:
     return "drafted" if drafted.answer else "not_grounded"
 
 
-__all__ = ["JOB_NAME", "SYSTEM_PROMPT", "draft_teach_question", "parse_draft", "prompt_for"]
+__all__ = [
+    "JOB_NAME",
+    "SYSTEM_PROMPT",
+    "draft_teach_question",
+    "figures",
+    "parse_draft",
+    "prompt_for",
+]

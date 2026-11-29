@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -45,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass
 from apps.api.agents.agent_pass import dead_sql
+from apps.api.agents.draft_checks import normalise
 from apps.api.agents.models import MAX_DISMISSED_SUGGESTIONS
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
@@ -108,11 +108,6 @@ class SuggestionsState(BaseModel):
     state: PassState
     suggestions: list[Suggestion]
     checked_at: datetime | None = None
-
-
-def normalise(value: str) -> str:
-    """The form two spellings of one answer share: "6 BHK", "6bhk" and "6-BHK" are one."""
-    return re.sub(r"[\W_]+", "", value.casefold())
 
 
 def suggestion_fingerprint(kind: str, field_key: str, values: list[str], label: str = "") -> str:

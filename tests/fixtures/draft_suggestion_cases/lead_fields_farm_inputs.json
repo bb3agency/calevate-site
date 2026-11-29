@@ -1,0 +1,24 @@
+{
+  "id": "lead_fields_farm_inputs",
+  "kind": "lead_fields",
+  "source": "stand-in",
+  "notes": "A seed and fertiliser shop that farmers call. Repeated choices merge, a choice holding a number is dropped with its detail, and a one-choice list becomes free text.",
+  "business": "Business name: Sri Lakshmi Agro Inputs\nBusiness type: Farming or agri\nSells or offers: Paddy seed\nSells or offers: Cotton seed\nSells or offers: Fertiliser\nHow orders or bookings are taken: Farmers order by phone and collect at the shop.",
+  "answer": {
+    "fields": [
+      {"label": "Crop", "type": "enum", "reason": "The crop they are buying for.", "required": true, "choices": ["Paddy", "paddy ", "Cotton", "Chilli"]},
+      {"label": "Acreage", "type": "number", "reason": "How many acres, as a number.", "required": false, "choices": []},
+      {"label": "Village", "type": "text", "reason": "The village they farm in.", "required": false, "choices": []},
+      {"label": "Pickup day", "type": "date", "reason": "The day they will collect.", "required": false, "choices": []},
+      {"label": "Pack size", "type": "enum", "reason": "The bag size they want.", "required": false, "choices": ["25 kg"]},
+      {"label": "Dealer contact", "type": "enum", "reason": "Which dealer to ring.", "required": false, "choices": ["Ravi 9876543210", "Shop counter"]},
+      {"label": "Order status", "type": "enum", "reason": "Whether they ordered.", "required": false, "choices": ["Ordered", "Not ordered"]}
+    ]
+  },
+  "expect": {
+    "kept": ["Crop", "Acreage", "Village", "Pickup day", "Pack size"],
+    "dropped": ["Dealer contact", "Order status"],
+    "choices": {"Crop": ["Paddy", "Cotton", "Chilli"]},
+    "types": {"Pack size": "text"}
+  }
+}

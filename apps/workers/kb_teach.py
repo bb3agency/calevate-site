@@ -28,6 +28,7 @@ from calevate_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.draft_checks import clip_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -121,7 +122,9 @@ def items_from_model(raw: dict[str, Any]) -> list[dict[str, str]]:
     for item in raw.get("items") or []:
         if not isinstance(item, dict):
             continue
-        value = " ".join(str(item.get("text") or "").split())[:MAX_FACT_CHARS]
+        # Cut at a word: cut at a character, a price or a phone number loses its tail and
+        # the fact states a different number than the owner said.
+        value = clip_words(item.get("text"), MAX_FACT_CHARS)
         if not value or value.casefold() in seen:
             continue
         seen.add(value.casefold())

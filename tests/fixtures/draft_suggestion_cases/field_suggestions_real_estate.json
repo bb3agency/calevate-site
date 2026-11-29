@@ -1,0 +1,36 @@
+{
+  "id": "field_suggestions_real_estate",
+  "kind": "field_suggestions",
+  "source": "stand-in",
+  "notes": "A property campaign's lead-detail suggestions. A choice the business never mentions and no caller asked for is the model's guess and goes; a choice two callers asked for stays; a new detail must be grounded, name something, and not judge the call.",
+  "inputs": {
+    "context": "What this campaign is for:\nFollow up site visit enquiries and book a visit.\n\nBusiness name: Skyline Homes\nSells or offers: 2 BHK flats\nSells or offers: 3 BHK flats\nSells or offers: 4 BHK villas\nSells or offers: Plots\n\nThe agent's script:\nStep: Ask which locality they prefer and their budget.",
+    "purpose": "Follow up site visit enquiries and book a visit.",
+    "script": "Step: Ask which locality they prefer and their budget.",
+    "fields": [
+      {"key": "bhk", "label": "BHK", "type": "enum", "enum_values": ["2 BHK", "3 BHK"], "reason": "The flat size they want."},
+      {"key": "budget", "label": "Budget", "type": "text", "reason": "Their budget in their words."}
+    ],
+    "unlisted": {"bhk": [["5 BHK penthouse", 2]]},
+    "captured": {"bhk": {"2 BHK": 4}}
+  },
+  "answer": {
+    "suggestions": [
+      {"kind": "add_choices", "field_key": "bhk", "label": null, "values": ["4 BHK"], "type": "text", "hint": null, "reason": "The business sells 4 BHK villas.", "source": "business", "evidence": ""},
+      {"kind": "add_choices", "field_key": "bhk", "label": null, "values": ["Swimming pool villa"], "type": "text", "hint": null, "reason": "Popular with buyers.", "source": "business", "evidence": ""},
+      {"kind": "add_choices", "field_key": "bhk", "label": null, "values": ["5 BHK penthouse"], "type": "text", "hint": null, "reason": "Two callers asked for it.", "source": "calls", "evidence": ""},
+      {"kind": "new_field", "field_key": null, "label": "Preferred locality", "values": [], "type": "text", "hint": "The area they want to live in.", "reason": "Lets you show the right sites.", "source": "script", "evidence": "which locality they prefer"},
+      {"kind": "new_field", "field_key": null, "label": "Additional info", "values": [], "type": "text", "hint": "Anything else.", "reason": "More context.", "source": "script", "evidence": "Ask which locality"},
+      {"kind": "new_field", "field_key": null, "label": "Visit status", "values": ["Booked", "Not booked"], "type": "enum", "hint": "Whether a visit was booked.", "reason": "Track visits.", "source": "purpose", "evidence": "book a visit"},
+      {"kind": "remove_choices", "field_key": "bhk", "label": null, "values": ["2 BHK"], "type": "text", "hint": null, "reason": "Rarely sold.", "source": "business", "evidence": ""},
+      {"kind": "add_choices", "field_key": "bhk", "label": null, "values": ["3 BHK, call 9876543210"], "type": "text", "hint": null, "reason": "A caller asked.", "source": "calls", "evidence": ""}
+    ]
+  },
+  "expect": {
+    "kept": [
+      {"kind": "add_choices", "label": "BHK", "values": ["4 BHK"]},
+      {"kind": "add_choices", "label": "BHK", "values": ["5 BHK penthouse"]},
+      {"kind": "new_field", "label": "Preferred locality", "values": []}
+    ]
+  }
+}

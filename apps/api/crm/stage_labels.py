@@ -23,7 +23,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_outcomes import outcomes_in_use
-from apps.api.crm.lead_definition import STAGE_LABEL_MAX_CHARS, clean_stage_labels
+from apps.api.agents.draft_checks import carries_personal_data, normalise
+from apps.api.crm.lead_definition import (
+    STAGE_KEYS,
+    STAGE_LABEL_MAX_CHARS,
+    clean_stage_labels,
+    default_stage_name,
+)
 
 #: Names offered per stage, newest source first.
 MAX_SUGGESTIONS: Final = 6
@@ -64,21 +70,35 @@ async def save_stage_labels(
     return named
 
 
-def _add(out: dict[str, list[str]], stage: str, label: str | None) -> None:
+def _add(out: dict[str, list[str]], stage: str, label: str | None, shown: set[str]) -> None:
+    """Offer `label` for `stage` unless it is already a name the owner reads (`shown`: every
+    stage's current name, the business's or the platform's) or already offered for any
+    stage: a name already in use would give two stages one name, and one offered twice
+    leaves the owner to guess which stage it is for."""
     line = " ".join((label or "").split())
-    if not line or len(line) > STAGE_LABEL_MAX_CHARS:
+    if not line or len(line) > STAGE_LABEL_MAX_CHARS or carries_personal_data(line):
+        return
+    key = normalise(line)
+    if not key or key in shown:
         return
     offered = out.setdefault(stage, [])
-    if len(offered) < MAX_SUGGESTIONS and line.casefold() not in {o.casefold() for o in offered}:
+    if len(offered) < MAX_SUGGESTIONS:
         offered.append(line)
+        shown.add(key)
 
 
 async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
     """Names the business's own words offer, stage key to names: each agent's own outcomes
     under the stage they move a lead to, then each open campaign's goal under `hot`, the
     stage a call that reached its goal puts a lead at. The neutral starting outcomes an agent
-    has before its own are written are not offered: they are the platform's words."""
+    has before its own are written are not offered: they are the platform's words. A name
+    already in use, or offered once, is not offered again (`_add`)."""
     out: dict[str, list[str]] = {}
+    # Every platform name as well as the business's own: `clean_stage_labels` refuses a name
+    # another stage's platform name already is, so offering one would offer a no-op save.
+    named = await stage_labels(session)
+    shown = {normalise(default_stage_name(key)) for key in STAGE_KEYS}
+    shown |= {normalise(name) for name in named.values()}
     agents = (
         await session.execute(
             text(
@@ -94,7 +114,7 @@ async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
         if starting:
             continue
         for outcome in outcomes:
-            _add(out, outcome.lead_status, outcome.label)
+            _add(out, outcome.lead_status, outcome.label, shown)
     goals = (
         await session.execute(
             text(
@@ -105,7 +125,7 @@ async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
         )
     ).scalars()
     for goal in goals:
-        _add(out, "hot", str(goal))
+        _add(out, "hot", str(goal), shown)
     return out
 
 

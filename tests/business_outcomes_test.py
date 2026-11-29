@@ -367,8 +367,13 @@ class _Model:
         self.calls.append({"description": description, "instruction": instruction, **kw})
         if self.fail is not None:
             raise self.fail
+        # The ladder's own order: the strict reading, and after a refused repair what stood.
+        try:
+            value = kw["parse"](copylib.deepcopy(_drafted()))
+        except script_assist.UnusableAnswerError:
+            value = kw["salvage"](copylib.deepcopy(_drafted()))
         return script_assist.JsonAnswer(
-            value=kw["parse"](copylib.deepcopy(_drafted())),
+            value=value,
             capability=AssistCapability(available=True, provider=GOOGLE_PROVIDER),
             usage=chat.TokenUsage(prompt_tokens=2_000, output_tokens=300),
             model=MODEL,

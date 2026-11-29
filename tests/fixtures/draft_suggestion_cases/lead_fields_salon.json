@@ -1,0 +1,27 @@
+{
+  "id": "lead_fields_salon",
+  "kind": "lead_fields",
+  "source": "stand-in",
+  "notes": "A hand-written model answer for a neighbourhood salon, mixing details the business needs with every mistake the checks exist for. Replace the answer with a live run's when one is recorded.",
+  "business": "Business name: Salon Eleven\nBusiness type: Salon or beauty\nSells or offers: Haircut\nSells or offers: Hair colour\nSells or offers: Facial\nSells or offers: Bridal makeup\nStaff roles: Senior stylist, Stylist",
+  "answer": {
+    "fields": [
+      {"label": "Service wanted", "type": "enum", "reason": "Which service they ask for.", "required": true, "choices": ["Haircut", "Hair colour", "Facial", "Bridal makeup", "haircut"]},
+      {"label": "Preferred stylist", "type": "text", "reason": "A stylist they name.", "required": false, "choices": []},
+      {"label": "Visit date", "type": "date", "reason": "The day they want to come.", "required": true, "choices": []},
+      {"label": "Date of visit", "type": "date", "reason": "Same as above, in other words.", "required": false, "choices": []},
+      {"label": "Customer details", "type": "text", "reason": "Anything about them.", "required": false, "choices": []},
+      {"label": "Call outcome", "type": "enum", "reason": "How the call ended.", "required": false, "choices": ["Booked", "Not booked"]},
+      {"label": "Phone number", "type": "text", "reason": "Their number.", "required": false, "choices": []},
+      {"label": "Email address", "type": "text", "reason": "To send offers.", "required": false, "choices": []},
+      {"label": "What kind of hair treatment they would like to book this month", "type": "text", "reason": "A sentence, not a heading.", "required": false, "choices": []},
+      {"label": "Group size", "type": "number", "reason": "How many people are coming, as a count.", "required": false, "choices": []},
+      {"label": "Ring back", "type": "text", "reason": "Call 9876543210 if they ask.", "required": false, "choices": []}
+    ]
+  },
+  "expect": {
+    "kept": ["Service wanted", "Preferred stylist", "Visit date", "Group size"],
+    "dropped": ["Date of visit", "Customer details", "Call outcome", "Phone number", "Email address", "What kind of hair treatment they would like to book this month", "Ring back"],
+    "choices": {"Service wanted": ["Haircut", "Hair colour", "Facial", "Bridal makeup"]}
+  }
+}
