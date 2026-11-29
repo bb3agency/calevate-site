@@ -121,3 +121,20 @@ async def test_the_public_card_carries_the_month_and_every_pack_states_floored_m
             assert pack[f"{voice}_minutes"] == int(
                 (bought / rate).quantize(Decimal(1), rounding=ROUND_DOWN)
             )
+
+
+def test_a_sub_paisa_card_rate_is_published_at_rate_precision_so_the_month_multiplies_out() -> None:
+    """A card may quote a rate finer than a paisa (`NUMERIC(12,4)`). The worked month's rate
+    is published the way the pack rows publish it, so `minutes x inr_per_min` is the talk
+    figure printed beside it rather than a rounded rate's product."""
+    from dataclasses import replace
+
+    card = tuple(
+        replace(pack, clear_inr_per_min=Decimal("4.4750"), studio_inr_per_min=Decimal("5.9950"))
+        for pack in PACK_CATALOGUE
+    )
+    month = worked_month_out(card, offered=VOICE_TIERS, number_inr=None, platform_fee_inr=None)
+    assert month is not None
+    for row in month.voices:
+        assert row.inr_per_min == card[0].inr_per_min(row.voice)
+        assert to_paise(row.inr_per_min * WORKED_MONTH_MINUTES) == row.talk_inr
