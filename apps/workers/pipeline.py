@@ -3654,9 +3654,13 @@ async def _record_business_outcome(
     return chosen
 
 
-#: The after-call status ladder (founder decision 8). A lead only ever moves UP it, only
-#: from a status the system set, and `won`/`lost` are a person's verdicts it never reaches.
+#: The after-call status ladder (founder decision 8). A lead moves UP it, only from a status
+#: the system set, and `won`/`lost` are a person's verdicts it never reaches. The one step
+#: down is `_withdraw_goal_stage`: a later call whose goal was judged not met.
 _LEAD_STATUS_RANK: Final[dict[str, int]] = {"new": 0, "contacted": 1, "interested": 2, "hot": 3}
+#: Campaign goal verdicts that do not show the goal met (`calevate_shared.extraction.
+#: GoalVerdict`); None is a call no campaign goal was judged on.
+_GOAL_NOT_SHOWN: Final = frozenset({"no", "unclear"})
 
 
 def after_call_status(
@@ -3667,6 +3671,7 @@ def after_call_status(
     sentiment: str | None,
     purpose: AgentPurpose,
     business_move: LeadMove | None = None,
+    goal_reached: str | None = None,
 ) -> str | None:
     """Where one call moves its lead: `interested` on a booked or requested call back or, for
     a sales agent, a caller who sounded keen; `contacted` on any call that reached somebody;
@@ -3676,7 +3681,15 @@ def after_call_status(
     (founder, 21 Nov 2026), so tone alone moves nobody there. `business_move` is how far the
     agent's own outcome for this call moves it (D-836), for either purpose: the higher of it
     and the rules above wins, and only on a call that connected.
+
+    `goal_reached` is the call's campaign goal verdict (`calls.goal_reached`). Owners read
+    `hot` as "Goal reached", so a call whose goal was judged not reached or unclear never
+    raises its lead there, whatever outcome it chose: an "App installed" outcome marked Hot
+    sat beside a goal of installing, adding a farm and recording an expense on a call that
+    stopped before the expense (29 Nov 2026). It still counts as `interested`.
     """
+    if business_move == "hot" and goal_reached in _GOAL_NOT_SHOWN:
+        business_move = "interested"
     if outcome == "call_back_booked" or callback_requested:
         target: str | None = "interested"
     elif (
@@ -3736,6 +3749,49 @@ async def _advance_lead_status(
         )
         if announce:
             await emit_lead_updated(session, [lead_id])
+    return bool(moved)
+
+
+async def _withdraw_goal_stage(
+    session: AsyncSession, lead_id: UUID, target: str, *, call_id: UUID
+) -> bool:
+    """Move a lead the system put at `hot` ("Goal reached") down to `target`, because its
+    latest call judged the campaign goal NOT met. True when it moved.
+
+    The ladder only climbs, so one early call read as reaching the goal kept the stage for
+    every call after it: a caller who stopped before recording an expense, with a call back
+    booked to finish, still read "Goal reached" (29 Nov 2026). The verdict is the state at
+    the END of the call (`calevate_shared.extraction._goal_section`), so the latest call's
+    "no" is newer evidence about the same question than an earlier call's "yes".
+
+    Only `no` withdraws it. `unclear` means the call never came to the goal (a caller who
+    said "call me later"), which says nothing against an earlier call that reached it. Only
+    the lead's latest call (`last_call_id`, set by the upsert in this transaction), so a
+    re-drive of an older call cannot undo a newer one. A person's stage is never touched.
+    """
+    moved = rowcount_of(
+        await session.execute(
+            text(
+                "UPDATE leads SET status = :target, status_set_by = 'system', "
+                "status_set_at = now(), updated_at = now() "
+                "WHERE id = :lid AND deleted_at IS NULL AND status_set_by = 'system' "
+                "AND status = 'hot' AND last_call_id = :cid"
+            ),
+            {"lid": lead_id, "target": target, "cid": call_id},
+        )
+    )
+    if moved:
+        await session.execute(
+            text(
+                "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor, "
+                "created_at, updated_at) SELECT :id, l.tenant_id, l.id, 'status_change', "
+                "jsonb_build_object('status', CAST(:target AS text), 'by', 'after_call_rules', "
+                "'reason', 'goal_not_reached', 'call_id', CAST(:cid AS text)), "
+                "'system', now(), now() FROM leads l WHERE l.id = :lid"
+            ),
+            {"id": uuid7(), "lid": lead_id, "target": target, "cid": str(call_id)},
+        )
+        await emit_lead_updated(session, [lead_id])
     return bool(moved)
 
 
@@ -4001,7 +4057,7 @@ async def _upsert_lead(
             await session.execute(
                 text(
                     "SELECT c.trial_call, c.campaign_id, c.forwarding_test_id IS NOT NULL, "
-                    "c.caller_id_hidden, a.purpose FROM calls c "
+                    "c.caller_id_hidden, a.purpose, c.goal_reached FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id "
                     "WHERE c.id = :cid AND c.tenant_id = :tid"
                 ),
@@ -4123,18 +4179,31 @@ async def _upsert_lead(
                 ),
                 {"lid": resolved_id, "cid": call_id},
             )
+            connected = snapshot.status == "completed"
+            goal_reached = call_row[5] if call_row is not None else None
             target = after_call_status(
                 outcome=outcome,
-                connected=snapshot.status == "completed",
+                connected=connected,
                 callback_requested=reading.callback_requested if reading else False,
                 sentiment=reading.sentiment if reading else None,
                 purpose="support" if call_row is not None and call_row[4] == "support" else "sales",
                 business_move=business_move,
+                goal_reached=goal_reached,
             )
             if target is not None:
                 await _advance_lead_status(
                     session, resolved_id, target, call_id=call_id, announce=not created
                 )
+            if (
+                connected
+                and target is not None
+                and not created
+                and goal_reached == "no"
+                and outcome != "hung_up_early"
+            ):
+                # A caller who hung up within the first exchange said too little to undo a
+                # goal an earlier call reached.
+                await _withdraw_goal_stage(session, resolved_id, target, call_id=call_id)
             if created:
                 # After the status move, so the client's CRM hears of the lead once, as it
                 # stands at the end of the call that brought it (D-841).
@@ -5661,11 +5730,19 @@ async def _tts_cost_rows(
     return rows
 
 
-def reads_hot(business_outcome: BusinessOutcome | None, *, connected: bool) -> bool:
+def reads_hot(
+    business_outcome: BusinessOutcome | None, *, connected: bool, goal_reached: str | None = None
+) -> bool:
     """Does this call make its lead hot? Only through the agent's own outcome for it (D-836):
     an outcome the owner, or the AI draft, said moves a lead to Hot, on a call that
-    connected — the same condition `after_call_status` raises the lead to `hot` on."""
-    return connected and business_outcome is not None and business_outcome.lead_status == "hot"
+    connected and whose campaign goal, if one was judged, was met — the same condition
+    `after_call_status` raises the lead to `hot` on."""
+    return (
+        connected
+        and business_outcome is not None
+        and business_outcome.lead_status == "hot"
+        and goal_reached not in _GOAL_NOT_SHOWN
+    )
 
 
 async def _maybe_notify_hot_lead(
@@ -5691,8 +5768,14 @@ async def _maybe_notify_hot_lead(
     Returns `not_worth_telling`, `queued` or `already_told` for the stage span: an owner
     asking "why did I not get the alert" needs the first told apart from the last.
     """
-    hot = business_outcome is not None and reads_hot(business_outcome, connected=connected)
     async with tenant_session(tenant_id) as session:
+        goal_reached = (
+            await session.execute(
+                text("SELECT goal_reached FROM calls WHERE id = :cid AND tenant_id = :tid"),
+                {"cid": call_id, "tid": tenant_id},
+            )
+        ).scalar()
+        hot = reads_hot(business_outcome, connected=connected, goal_reached=goal_reached)
         if hot and lead_id is not None:
             await _advance_lead_status(session, lead_id, "hot", call_id=call_id)
         return await team_alerts.queue_after_call(

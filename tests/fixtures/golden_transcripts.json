@@ -4183,6 +4183,34 @@
         "not_interested"
       ],
       "note": "W3.12. 'Let me think it over' and 'I will get back to you' are a decision put off, not refused."
+    },
+    {
+      "id": "re_not_that_far_wants_the_other_side",
+      "vertical": "real_estate",
+      "scenario": 1,
+      "title": "Real estate — 'not that far, the other side' asks for the other side",
+      "transcript": [
+        "agent: Namaskaram andi, Sri Estates nunchi AI assistant matladutunnanu. Ee call record avutundi. Ippudu matladocha?",
+        "caller: Haa, cheppandi.",
+        "agent: Meeru property kosam enquiry chesaru kada. Kukatpally lo manchi projects unnayi, chudamantara?",
+        "caller: Kukatpally antha dooram kaakunda, konchem Gachibowli side ayithe better andi.",
+        "agent: Sare andi, Gachibowli side options pampistanu.",
+        "caller: Sare, thanks andi."
+      ],
+      "expect": {
+        "preferred_location": "Gachibowli"
+      },
+      "expect_absent": [
+        "name",
+        "budget_lakhs",
+        "bhk_size",
+        "visit_date",
+        "callback_time",
+        "callback_number",
+        "number_belongs_to",
+        "party_size"
+      ],
+      "note": "The founder's test call of 29 Nov 2026 had the same shape in another field: 'not this slow, a bit faster' was filed as a request for a slower pace. A request said as 'not X, Y' asks for Y; filing the turned-down place is a capture_wrong. Unlike re_two_localities_one_rejected, nothing here is refused on its own: the turn-down and the request are one sentence. The offline extractor reads no free-text location, so its run is a capture_miss."
     }
   ],
   "step_truth_cases": [

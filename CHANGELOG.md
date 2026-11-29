@@ -3,6 +3,22 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.7.2 — 29-Nov-2026
+
+- **A lead no longer stays at "Goal reached" when a later call shows the goal was not
+  met.** Once a call set it, no later call could move it back. Now the lead's latest call,
+  when it came to the goal and the goal did not happen, moves it back to where that call
+  left it. A stage your team set is never changed. A call whose own result was marked as
+  reaching the goal no longer sets "Goal reached" when the goal itself was not met.
+- **Stopping before the goal step with a call back booked to finish** now counts as the
+  goal not reached, not as unclear.
+- **"Not this slow, a bit faster" is noted as a request for faster.** After-call notes
+  record what the caller asked for, never the word they turned down, and leave out a
+  request whose direction is unclear.
+- **A misheard "no" during a walk-through is checked, not taken as a refusal.** When a
+  "no" or "why" does not fit the step just given, the agent asks once whether the step is
+  done. A clear no is still respected.
+
 ## 0.7.1 — 29-Nov-2026
 
 - **Fewer "one second"s.** The agent waits 3.5 seconds, not 2, before saying a filler

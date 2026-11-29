@@ -108,6 +108,9 @@
     "re_messaging_consent_declined": [
       "capture_miss"
     ],
+    "re_not_that_far_wants_the_other_side": [
+      "capture_miss"
+    ],
     "re_nri_caller_english": [
       "capture_miss"
     ],

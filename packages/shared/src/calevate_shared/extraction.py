@@ -1022,6 +1022,12 @@ A DENIAL IS NOT A CONFIRMATION.
   never came to it, it is null, not false, even when the field says when it is true.
 - For every other field a denial means there is no value: use null.
 - A word that appears only inside a refusal is not the answer either.
+- A request said as what the caller does NOT want and then what they do ("not this slow,
+  a bit faster", "not in the morning, in the evening") asks for the second thing. Record
+  that in every field, the summary and every reason, never the word they turned down:
+  "slow" inside "not this slow" means they want it faster, not slower.
+- When you cannot tell which way the caller wanted something to change, leave that
+  request out rather than choose a direction for it.
 - A question the caller pushed back on, or answered with a question of their own ("I only
   just got it, how would I be using it already?"), was not answered yes. When the
   pushback says the thing has not happened, a true/false field is false; otherwise every

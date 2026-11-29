@@ -468,14 +468,29 @@ def settle(
     update: dict[str, Any] = {}
     if changed:
         update["data"] = data
-    if extraction.goal_reached == "yes" and goal_judged and goal_step is not None:
-        name = facts.names.get(goal_step, "")
-        update["goal_reached"] = "no" if goal_missed else "unclear"
+    name = facts.names.get(goal_step, "") if goal_step is not None else ""
+    if extraction.goal_reached in ("yes", "unclear") and goal_missed:
+        # The call came to the goal's step and it did not happen: by the end of the call the
+        # goal is not met, which is `no`. `unclear` is for a call that never came to it, and
+        # only `no` takes a lead's stage back off "Goal reached" (`workers/pipeline.
+        # _withdraw_goal_stage`).
+        update["goal_reached"] = "no"
+        update["goal_reason"] = f"The call did not get as far as {name}."
+    elif (
+        extraction.goal_reached == "unclear"
+        and goal_unshown
+        and facts.incomplete
+        and extraction.callback_requested
+    ):
+        # Stopped short of the goal with a call back asked for to finish: work left open,
+        # not a goal the call never came to.
+        update["goal_reached"] = "no"
         update["goal_reason"] = (
-            f"The call did not get as far as {name}."
-            if goal_missed
-            else f"The call does not show that {name} was done."
+            f"The call stopped before {name} and a call back was asked for to finish."
         )
+    elif extraction.goal_reached == "yes" and goal_judged and goal_step is not None:
+        update["goal_reached"] = "unclear"
+        update["goal_reason"] = f"The call does not show that {name} was done."
     elif extraction.goal_reason:
         reason = without_unreached(extraction.goal_reason, facts)
         if reason != extraction.goal_reason:
