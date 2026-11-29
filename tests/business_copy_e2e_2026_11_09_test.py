@@ -44,8 +44,10 @@ from tests.business_copy_test import (
     _inputs,
     _superadmin,
     _trial,
+    answer_dict,
     copy_dict,
     keyed,  # noqa: F401  (fixture)
+    owner_says,
     priced,  # noqa: F401  (fixture)
 )
 
@@ -323,9 +325,10 @@ async def test_a_repair_that_still_breaks_an_example_stores_the_profile(
 ) -> None:
     """FAILS IF: the run ends "did not pass our checks" with the profile unjudged when only
     examples were wrong, or the operator cannot see what was left out."""
-    broken = json.dumps(_broken_in_droppable_parts())
+    broken = json.dumps(answer_dict(_broken_in_droppable_parts()))
     monkeypatch.setattr(chat, "complete", Answers(broken, broken))
     tenant_id, _slug, _token = await _make_tenant()
+    await owner_says(tenant_id)
     assert await _run(tenant_id, "operator") == "stored"
     row = await _row(tenant_id)
     assert row[1] is None
@@ -347,22 +350,23 @@ async def test_a_refused_run_records_why_and_a_clean_run_clears_it(
 ) -> None:
     """FAILS IF: an operator reads only "did not pass our checks" with no part and no rule,
     or a later clean run leaves the old failure on screen."""
-    raw = copy_dict()
+    raw = answer_dict()
     raw["capabilities"]["sells"]["reason"] = "x" * 200
     bad = json.dumps(raw)
     monkeypatch.setattr(chat, "complete", Answers(bad, bad))
     tenant_id, _slug, _token = await _make_tenant()
+    await owner_says(tenant_id)
     assert await _run(tenant_id, "operator") == "answer_unusable"
     row = await _row(tenant_id)
     assert row[1] == "answer_unusable"
     assert row[2] == ["capabilities.sells.reason: string_too_long"]
     shown = await _admin(tenant_id)
-    assert shown["last_problems"] == ["What the business does 'sells reason': too long"]
+    assert shown["last_problems"] == ["What the business does, sells: too long"]
     assert shown["last_trigger"] == "operator"
     # Nothing was written: no write trigger is claimed.
     assert shown["generated_trigger"] is None
 
-    monkeypatch.setattr(chat, "complete", Answers(json.dumps(copy_dict())))
+    monkeypatch.setattr(chat, "complete", Answers(json.dumps(answer_dict())))
     assert await _run(tenant_id, "refresh") == "stored"
     row = await _row(tenant_id)
     assert row[1] is None and row[2] is None and row[3] == "refresh"
@@ -374,10 +378,11 @@ async def test_a_repair_that_comes_back_empty_says_so(
 ) -> None:
     """FAILS IF: an empty or cut-off second answer reads as the first answer's problems
     alone, hiding that the model returned nothing the second time."""
-    raw = copy_dict()
+    raw = answer_dict()
     raw["capabilities"]["sells"]["reason"] = "x" * 200
     monkeypatch.setattr(chat, "complete", Answers(json.dumps(raw), ""))
     tenant_id, _slug, _token = await _make_tenant()
+    await owner_says(tenant_id)
     assert await _run(tenant_id, "operator") == "answer_unusable"
     row = await _row(tenant_id)
     assert row[2][0] == business_copy.EMPTY_REPAIR
@@ -388,10 +393,11 @@ async def test_written_by_names_the_run_that_wrote_the_copy_not_the_last_run(
 ) -> None:
     """FAILS IF: a copy the owner's refresh wrote reads "(an operator asked)" after an
     operator's refresh failed."""
-    monkeypatch.setattr(chat, "complete", Answers(json.dumps(copy_dict())))
+    monkeypatch.setattr(chat, "complete", Answers(json.dumps(answer_dict())))
     tenant_id, _slug, _token = await _make_tenant()
+    await owner_says(tenant_id)
     assert await _run(tenant_id, "refresh") == "stored"
-    raw = copy_dict()
+    raw = answer_dict()
     raw["capabilities"]["sells"]["reason"] = "x" * 200
     monkeypatch.setattr(chat, "complete", Answers(json.dumps(raw)))
     assert await _run(tenant_id, "operator") == "answer_unusable"

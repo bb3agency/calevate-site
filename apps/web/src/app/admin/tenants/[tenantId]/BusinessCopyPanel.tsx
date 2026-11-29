@@ -28,6 +28,7 @@ const TRIGGER: Record<string, string> = {
   scheduled: "scheduled check",
   operator: "an operator asked",
   first_run: "first setup",
+  changed: "the business's details changed",
 };
 
 /**
@@ -115,7 +116,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
           <SettingRow
             key={key}
             label={label}
-            value={capabilityLine(data.capabilities?.[key])}
+            value={capabilityLine(data.capabilities?.[key], Boolean(data.generated_at))}
             hint={lookup(data.capability_overrides ?? {}, key) !== undefined ? "Set by us" : undefined}
             action={
               tenantWrite.allowed ? (
@@ -189,10 +190,14 @@ export function profileJudged(data: AdminBusinessCopy): boolean {
   });
 }
 
-/** Exported for the test. */
-export function capabilityLine(judged: Capability | null | undefined): string {
+/**
+ * Exported for the test. `written`: a copy is on file, so a null is the run's own answer
+ * (no words of the owner's show it), not a run still to come.
+ */
+export function capabilityLine(judged: Capability | null | undefined, written = false): string {
   // An API older than this screen sends no profile at all: that is "not judged", not a crash.
-  if (judged?.applies === null || judged?.applies === undefined) return "Not judged yet";
+  if (judged?.applies === null || judged?.applies === undefined)
+    return written ? "Unknown: nothing in its details shows it" : "Not judged yet";
   const verdict = judged.applies ? "Yes" : "No";
   return judged.reason ? `${verdict}: ${judged.reason}` : verdict;
 }
@@ -228,6 +233,8 @@ export function learningLine(data: AdminBusinessCopy): string {
     return "The last try did not pass our checks; what failed is listed below. Screens use neutral wording until it is worked out.";
   if (data.stop_reason && data.stop_reason !== "inputs_unchanged")
     return "The last try did not finish; see Last run below. Screens use neutral wording until it is worked out.";
+  if (data.generated_at)
+    return "Nothing in its details shows what it does with callers yet. Screens use neutral wording until its owner adds it.";
   return "Screens use neutral wording until it is worked out.";
 }
 

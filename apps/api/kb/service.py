@@ -2864,9 +2864,12 @@ async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str
     # `agents/service` through the box measure.
     from apps.api.agents.company_training import schedule_write
     from apps.api.teach.facts import FACTS_SOURCE_NAME
+    from apps.api.tenancy.business_copy import queue_on_change
 
     if name != FACTS_SOURCE_NAME:
         await schedule_write(session, tenant_id, reason="knowledge_changed")
+        # The business copy reads the knowledge on file by title.
+        await queue_on_change(session, tenant_id=tenant_id)
 
 
 async def _refresh_agents(session: AsyncSession, *, tenant_id: UUID) -> int:

@@ -370,8 +370,12 @@ async def save_profile(
         await maybe_write_starter_steps(session, tenant_id=tenant_id)
         await maybe_write_profile_wording(session, tenant_id=tenant_id)
     if changed & TRAINING_STEPS:
-        # Pip rewrites the company training from what the business now says (D-1034).
+        # Pip rewrites the company training from what the business now says (D-1034), and
+        # the business copy (examples, capability profile) follows the same sections.
+        from apps.api.tenancy.business_copy import queue_on_change
+
         await schedule_write(session, tenant_id, reason="profile_changed")
+        await queue_on_change(session, tenant_id=tenant_id)
     # The save that completes the profile is what finishes an onboarding whose owner has
     # already joined (D-695).
     await complete_onboarding_if_finished(session, tenant_id=tenant_id)

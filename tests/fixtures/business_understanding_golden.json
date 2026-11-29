@@ -1,0 +1,273 @@
+{
+  "about": "Golden set for the business understanding (ai-accuracy-2026-11-29, business-understanding). Each case is a business's description as the copy run builds it and the capability verdicts a model answered; `expect` is what must be stored after the code's grounding (true, false, or null for unknown). A verdict stands only on a quote of the owner's own words; the business name, the agents' names, the lead details and callers' questions never ground one, and the type line grounds health_business alone. Hand-written, no client data.",
+  "cases": [
+    {
+      "id": "grounded_orders_and_premises",
+      "description": [
+        "Business name: Green Oils",
+        "Business type: Shop, food or produce",
+        "Sells or offers: Cold-pressed groundnut oil (home delivery in Kukatpally)",
+        "Branch: Kukatpally shop",
+        "Price list: groundnut oil 320 rupees a litre"
+      ],
+      "answer": {
+        "takes_orders": {"evidence": "home delivery in Kukatpally", "applies": true},
+        "has_premises": {"evidence": "Kukatpally shop", "applies": true},
+        "quotes_prices": {"evidence": "groundnut oil 320 rupees a litre", "applies": true},
+        "sells": {"evidence": "Cold-pressed groundnut oil", "applies": true},
+        "takes_bookings": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_orders": true,
+        "has_premises": true,
+        "quotes_prices": true,
+        "sells": true,
+        "takes_bookings": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "thin_description_guesses_stay_unknown",
+      "description": [
+        "Business name: Annapurna Tiffins",
+        "Business type: Restaurant, cafe or caterer"
+      ],
+      "answer": {
+        "takes_orders": {"evidence": "Restaurant, cafe or caterer", "applies": true},
+        "takes_bookings": {"evidence": "Restaurant", "applies": true},
+        "has_premises": {"evidence": "cafe", "applies": true},
+        "quotes_prices": {"evidence": "restaurants usually tell prices", "applies": true},
+        "sells": {"evidence": "Restaurant, cafe or caterer", "applies": true},
+        "health_business": {"evidence": "Restaurant, cafe or caterer", "applies": false}
+      },
+      "expect": {
+        "takes_orders": null,
+        "takes_bookings": null,
+        "has_premises": null,
+        "quotes_prices": null,
+        "sells": null,
+        "health_business": false
+      }
+    },
+    {
+      "id": "the_name_alone_is_no_evidence",
+      "description": [
+        "Business name: Sri Sai Hospital Stores",
+        "Business type: Something else",
+        "Sells or offers: Steel utensils and kitchen ware"
+      ],
+      "answer": {
+        "health_business": {"evidence": "Hospital", "applies": true},
+        "takes_bookings": {"evidence": "Sri Sai Hospital Stores", "applies": true},
+        "sells": {"evidence": "Steel utensils and kitchen ware", "applies": true},
+        "takes_orders": {"evidence": "", "applies": null},
+        "quotes_prices": {"evidence": "", "applies": null},
+        "has_premises": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "health_business": null,
+        "takes_bookings": null,
+        "sells": true,
+        "takes_orders": null,
+        "quotes_prices": null,
+        "has_premises": null
+      }
+    },
+    {
+      "id": "a_callers_question_is_not_what_the_business_does",
+      "description": [
+        "Business name: Ravi Electricals",
+        "Business type: Home or local service",
+        "Sells or offers: Fan and wiring repairs at home",
+        "A caller recently asked: do you deliver ceiling fans to Miyapur?",
+        "Callers asked and the agent could not answer (prices): how much for a new fan?"
+      ],
+      "answer": {
+        "takes_orders": {"evidence": "do you deliver ceiling fans", "applies": true},
+        "quotes_prices": {"evidence": "how much for a new fan", "applies": true},
+        "takes_bookings": {"evidence": "Fan and wiring repairs at home", "applies": true},
+        "sells": {"evidence": "Fan and wiring repairs", "applies": true},
+        "has_premises": {"evidence": "repairs at home", "applies": false},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_orders": null,
+        "quotes_prices": null,
+        "takes_bookings": true,
+        "sells": true,
+        "has_premises": false,
+        "health_business": null
+      }
+    },
+    {
+      "id": "a_paraphrase_is_not_a_quote",
+      "description": [
+        "Business name: Spice Route",
+        "Business type: Restaurant, cafe or caterer",
+        "In the owner's words: we cook biryani for weddings and parties"
+      ],
+      "answer": {
+        "takes_bookings": {"evidence": "we take table reservations", "applies": true},
+        "takes_orders": {"evidence": "we cook biryani for weddings and parties", "applies": true},
+        "sells": {"evidence": "cook biryani", "applies": true},
+        "has_premises": {"evidence": "our restaurant in Banjara Hills", "applies": true},
+        "quotes_prices": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_bookings": null,
+        "takes_orders": true,
+        "sells": true,
+        "has_premises": null,
+        "quotes_prices": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "a_free_app_sells_nothing_on_its_own_words",
+      "description": [
+        "Business name: Rytu Mitra",
+        "Business type: App, software or online service",
+        "In the owner's words: a free app that helps registered farmers keep their accounts",
+        "Callers ask: How do I add an expense?"
+      ],
+      "answer": {
+        "sells": {"evidence": "a free app that helps registered farmers", "applies": false},
+        "quotes_prices": {"evidence": "a free app", "applies": false},
+        "takes_bookings": {"evidence": "", "applies": null},
+        "takes_orders": {"evidence": "", "applies": null},
+        "has_premises": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "sells": false,
+        "quotes_prices": false,
+        "takes_bookings": null,
+        "takes_orders": null,
+        "has_premises": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "the_type_line_grounds_health_care_alone",
+      "description": [
+        "Business name: Care Point",
+        "Business type: Clinic or health"
+      ],
+      "answer": {
+        "health_business": {"evidence": "Clinic or health", "applies": true},
+        "takes_bookings": {"evidence": "Clinic or health", "applies": true},
+        "has_premises": {"evidence": "Clinic", "applies": true},
+        "sells": {"evidence": "", "applies": null},
+        "takes_orders": {"evidence": "", "applies": null},
+        "quotes_prices": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "health_business": true,
+        "takes_bookings": null,
+        "has_premises": null,
+        "sells": null,
+        "takes_orders": null,
+        "quotes_prices": null
+      }
+    },
+    {
+      "id": "a_quote_too_short_proves_nothing",
+      "description": [
+        "Business name: Vijaya Tutorials",
+        "Business type: Education or coaching",
+        "In the owner's words: we run evening maths classes, book a free demo class"
+      ],
+      "answer": {
+        "takes_bookings": {"evidence": "book a free demo class", "applies": true},
+        "has_premises": {"evidence": "we", "applies": true},
+        "sells": {"evidence": "", "applies": true},
+        "takes_orders": {"evidence": "", "applies": null},
+        "quotes_prices": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_bookings": true,
+        "has_premises": null,
+        "sells": null,
+        "takes_orders": null,
+        "quotes_prices": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "the_owners_overview_grounds_a_verdict",
+      "description": [
+        "Business name: Lakshmi Silks",
+        "Business type: Shop, food or produce",
+        "About the business, in the owner's words: Customers visit our showroom in Ameerpet to choose sarees; we never quote prices on the phone"
+      ],
+      "answer": {
+        "has_premises": {"evidence": "Customers visit our showroom in Ameerpet", "applies": true},
+        "quotes_prices": {"evidence": "we never quote prices on the phone", "applies": false},
+        "sells": {"evidence": "to choose sarees", "applies": true},
+        "takes_bookings": {"evidence": "", "applies": null},
+        "takes_orders": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "has_premises": true,
+        "quotes_prices": false,
+        "sells": true,
+        "takes_bookings": null,
+        "takes_orders": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "the_owners_words_in_telugu_ground_a_verdict",
+      "description": [
+        "Business name: Raghava Organics",
+        "Business type: Farming or agri business",
+        "In the owner's words: మేము ఇంటికి డెలివరీ చేస్తాము, ఆర్డర్ ఫోన్‌లో తీసుకుంటాము"
+      ],
+      "answer": {
+        "takes_orders": {"evidence": "ఆర్డర్ ఫోన్‌లో తీసుకుంటాము", "applies": true},
+        "sells": {"evidence": "మేము ఇంటికి డెలివరీ చేస్తాము", "applies": true},
+        "takes_bookings": {"evidence": "", "applies": null},
+        "quotes_prices": {"evidence": "", "applies": null},
+        "has_premises": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_orders": true,
+        "sells": true,
+        "takes_bookings": null,
+        "quotes_prices": null,
+        "has_premises": null,
+        "health_business": null
+      }
+    },
+    {
+      "id": "the_agents_names_and_lead_details_are_no_evidence",
+      "description": [
+        "Business name: Metro Motors",
+        "Business type: Automobile or repairs",
+        "Details its agents write down: Preferred date, Vehicle number",
+        "Phone agent 'Service booking desk' answers calls"
+      ],
+      "answer": {
+        "takes_bookings": {"evidence": "Service booking desk", "applies": true},
+        "has_premises": {"evidence": "Preferred date", "applies": true},
+        "takes_orders": {"evidence": "", "applies": null},
+        "quotes_prices": {"evidence": "", "applies": null},
+        "sells": {"evidence": "", "applies": null},
+        "health_business": {"evidence": "", "applies": null}
+      },
+      "expect": {
+        "takes_bookings": null,
+        "has_premises": null,
+        "takes_orders": null,
+        "quotes_prices": null,
+        "sells": null,
+        "health_business": null
+      }
+    }
+  ]
+}
