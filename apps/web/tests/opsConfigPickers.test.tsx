@@ -226,6 +226,46 @@ describe("the drawer checks what is typed", () => {
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
+  it("reads back a minutes setting in minutes, in the echo and in the preview", () => {
+    const minutesField = field({
+      key: "campaign_retry_gap_max_minutes",
+      env_var: "CAMPAIGN_RETRY_GAP_MAX_MINUTES",
+      kind: "integer",
+      value: 120,
+      default: 120,
+      control: control("duration", { unit: "minutes", minimum: "15", maximum: "10080", step: "1" }),
+      ...placed("calling-limits", "trial", "Longest gap between call-backs"),
+    });
+    renderForm(minutesField, {});
+
+    fireEvent.change(screen.getByRole("textbox", { name: /New value/ }), {
+      target: { value: "180" },
+    });
+    expect(screen.getByText(/That is 3 hours\./)).toBeTruthy();
+    const preview = screen.getByText("What changes").parentElement?.textContent ?? "";
+    expect(preview).toContain("2 hours");
+    expect(preview).toContain("3 hours");
+  });
+
+  it("echoes a milliseconds setting to the half second, not rounded to a whole one", () => {
+    const fillerDelay = field({
+      key: "thinnest_thinking_delay_ms",
+      env_var: "THINNEST_THINKING_DELAY_MS",
+      kind: "integer",
+      value: 3000,
+      default: 3500,
+      control: control("duration", { unit: "milliseconds", minimum: "200", maximum: "5000", step: "1" }),
+      ...placed("voice-engine", "thinnest", "Filler delay"),
+    });
+    renderForm(fillerDelay, {});
+
+    const box = screen.getByRole("textbox", { name: /New value/ });
+    fireEvent.change(box, { target: { value: "3500" } });
+    expect(screen.getByText(/That is 3\.5 seconds\./)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "4000" } });
+    expect(screen.getByText(/That is 4 seconds\./)).toBeTruthy();
+  });
+
   it("puts the server's refusal of the value beside the input, in words", async () => {
     renderForm(secondsField, {
       [`PUT ${OPS_CONFIG_PATH}/trial_call_max_seconds`]: problem(422, {

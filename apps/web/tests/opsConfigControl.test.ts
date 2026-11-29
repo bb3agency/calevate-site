@@ -122,6 +122,34 @@ describe("showing a value", () => {
     expect(displayValue(playbooks, "")).toBe("None");
   });
 
+  it("shows a rupee setting to every place it is stored at, never cut to the paisa", () => {
+    const fx = field({
+      key: "usd_inr_rate",
+      value: "88.7654",
+      default: "95.00",
+      control: control("money_inr", { unit: "per US dollar", minimum: "0", minimum_exclusive: true, maximum: "1000", step: "0.01" }),
+    });
+    expect(displayValue(fx, "88.7654")).toBe("₹88.7654 per US dollar");
+    expect(displayValue(fx, "95.00")).toBe("₹95.00 per US dollar");
+    expect(displayValue(fx, "95")).toBe("₹95.00 per US dollar");
+    expect(displayValue(field(), "-1234567.125")).toBe("-₹12,34,567.125 per minute");
+  });
+
+  it("reads a duration counted in minutes as minutes, not as seconds", () => {
+    const minutes = field({
+      key: "campaign_retry_gap_max_minutes",
+      kind: "integer",
+      value: 120,
+      default: 120,
+      control: control("duration", { unit: "minutes", minimum: "15", maximum: "10080", step: "1" }),
+    });
+    expect(displayValue(minutes, 30)).toBe("30 minutes");
+    expect(displayValue(minutes, 1)).toBe("1 minute");
+    expect(displayValue(minutes, 120)).toBe("2 hours");
+    expect(displayValue(minutes, 150)).toBe("2 hours 30 min");
+    expect(displayValue(minutes, 10080)).toBe("7 days");
+  });
+
   it("names a picked voice by its label, and shows the id only when the list does not hold it", () => {
     const voice = field({
       key: "default_agent_voice_id",

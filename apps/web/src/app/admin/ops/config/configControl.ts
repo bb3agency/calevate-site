@@ -151,13 +151,41 @@ function withUnit(text: string, unit: string | null): string {
   return unit ? `${text} ${unit}` : text;
 }
 
+function plural(amount: number, word: string): string {
+  return `${formatCount(amount)} ${word}${amount === 1 ? "" : "s"}`;
+}
+
+/** A count of MINUTES as a person reads it: "45 minutes", "2 hours 30 min", "7 days". */
+export function minutesText(amount: number): string {
+  if (amount >= 1440 && amount % 1440 === 0) return plural(amount / 1440, "day");
+  if (amount < 60) return plural(amount, "minute");
+  const hours = Math.floor(amount / 60);
+  const rest = amount % 60;
+  return rest === 0 ? plural(hours, "hour") : `${plural(hours, "hour")} ${rest} min`;
+}
+
+// `formatCallCap` counts SECONDS, so a minutes setting must never reach it as-is: 120
+// minutes would read "2 minutes".
 function durationText(control: ConfigControl, amount: number): string {
   if (control.unit === "milliseconds") {
     return amount % 1000 === 0
       ? formatCallCap(amount / 1000)
       : `${formatCount(amount)} milliseconds`;
   }
+  if (control.unit === "minutes") return minutesText(amount);
   return formatCallCap(amount);
+}
+
+/**
+ * Rupees as the setting holds them. `formatINRExact` cuts past the paisa because the money
+ * it is given was already rounded by the server; a setting is stored as it was set (an FX
+ * rate from the environment, say, to four places), so cutting would show a figure that is
+ * not the one in force.
+ */
+function moneyText(value: string): string {
+  const fraction = value.split(".")[1] ?? "";
+  if (fraction.length <= 2) return formatINRExact(value);
+  return `${formatINRExact(value).split(".")[0]}.${fraction}`;
 }
 
 /**
@@ -187,7 +215,7 @@ export function displayValue(
   if (typeof value === "string" && (kind === "select" || kind === "segmented")) {
     return optionFor(field, value)?.label ?? value;
   }
-  if (kind === "money_inr") return withUnit(formatINRExact(String(value)), control.unit);
+  if (kind === "money_inr") return withUnit(moneyText(String(value)), control.unit);
   if (kind === "percent" && typeof value === "number") return `${trimNumber(value * 100)}%`;
   if (kind === "duration" && typeof value === "number") return durationText(control, value);
   if (kind === "number" && typeof value === "number") {

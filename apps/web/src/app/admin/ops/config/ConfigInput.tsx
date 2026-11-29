@@ -30,6 +30,7 @@ import {
   controlKind,
   draftOf,
   listOf,
+  minutesText,
   optionFor,
   optionText,
   valueOf,
@@ -292,8 +293,12 @@ function rangeText(field: ConfigField): string | null {
 function durationEcho(field: ConfigField, draft: string): string | null {
   if (controlKind(field) !== "duration" || !/^\d+$/.test(draft.trim())) return null;
   const amount = Number(draft.trim());
+  if (field.control.unit === "minutes") return amount >= 1 ? `That is ${minutesText(amount)}.` : null;
   const seconds = field.control.unit === "milliseconds" ? amount / 1000 : amount;
-  return seconds >= 1 ? `That is ${formatCallCap(Math.round(seconds))}.` : null;
+  if (seconds < 1) return null;
+  // Not rounded to a whole second: the filler delay's 3,500 ms would read "4 seconds".
+  if (!Number.isInteger(seconds)) return `That is ${seconds} seconds.`;
+  return `That is ${formatCallCap(seconds)}.`;
 }
 
 const INPUT_TYPES: Partial<Record<ControlKind | "unknown", { type: string; inputMode?: "numeric" | "decimal" | "tel" | "email" | "url" }>> = {

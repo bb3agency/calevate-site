@@ -1847,8 +1847,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
             OptionLabel(
                 "studio",
                 "ThinnestAI Studio band",
-                "Needs ThinnestAI Pro or above; its free preview voice cannot be used. Not our "
-                "Studio tier.",
+                "On our pay-as-you-go account since 23 Oct 2026 (VENDOR-STATED, ThinnestAI "
+                "replies §28.1); its free preview voice cannot be used. Not our Studio tier.",
             ),
         )
     ),
