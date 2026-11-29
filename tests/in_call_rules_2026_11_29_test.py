@@ -142,9 +142,10 @@ def test_the_booked_answer_says_it_once_with_one_goodbye() -> None:
         spoken = "Tuesday, 1 December, at 10 am"
 
     say = callback_booked_say(_Slot())  # type: ignore[arg-type]
-    assert _Slot.spoken in say
-    assert "say once that it is booked" in say
-    assert "one goodbye and nothing more" in say
+    # The caller heard the time at the read-back; a time in this answer was said again.
+    assert _Slot.spoken not in say
+    assert "Never say the day or time again" in say
+    assert "say goodbye once" in say
 
 
 def test_bookish_profit_and_loss_and_sales_are_swapped_for_the_english_people_say() -> None:

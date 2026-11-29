@@ -3,6 +3,31 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.7.0 — 29-Nov-2026
+
+- **Calls sound gentler.** The agent first says warmly why it is calling, and asks what got
+  in the way of starting, never "why haven't you". It waits for that answer before asking
+  anything else.
+- **A call back ends cleanly.** The agent says the time once, as a question, and after it
+  is booked it thanks the caller and says goodbye once, without repeating the time.
+- **A call back changed on the call is booked as the caller last said it.** "Actually, call
+  me at five" after "don't call me back" now books it.
+- **Your request is read more completely.** Lines like "start from step 4", "skip to" or
+  "Booked: go to …" become the step's ways on, each part lands on its own step, and a long
+  step name keeps its phone label. Anything that cannot fit is now listed as a warning
+  next to Keep, instead of being dropped without a word.
+- **Pip's warnings show next to Keep** in the live draft view on the campaign, Inbound line
+  and Pip pages.
+- **Details to note:** a detail you stopped noting is no longer asked on calls, and an old
+  "Stop noting" suggestion is replaced when your request changes. Each "Stop noting" row
+  says why it is offered, and the section shows "Try again" if it could not load.
+- **What went wrong:** one tap on a named button is no longer counted as several things to
+  do, and switching to English when the caller asks for it is no longer marked as a mistake.
+- **Pip:** a proposal is no longer confirmed or approved after the owner turns Pip off.
+- Test checks of "are you an AI?" now fail an answer that denies it.
+- The engine check now also watches the business description and each test version of an
+  agent against its own settings.
+
 ## 0.6.9 — 29-Nov-2026
 
 - **A long request now fits ThinnestAI's 12 steps without losing anything.** When your parts

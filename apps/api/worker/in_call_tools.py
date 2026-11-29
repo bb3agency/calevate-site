@@ -294,7 +294,7 @@ async def callback_before_booking(
             status="needs_confirmation",
             booked_for=slot.spoken,
             say=(
-                "Read this back to the caller exactly, once, and ask only whether it suits "
+                "Say this time to the caller once, here only, as a question whether it suits "
                 f"them: {slot.spoken}. If they agree, call this again with the confirmation "
                 "set. If they want a different time, ask for it and start again."
             ),
@@ -305,13 +305,14 @@ async def callback_before_booking(
 def callback_booked_say(slot: Slot) -> str:
     """What the agent is told once the call-back for `slot` is booked.
 
-    The caller heard the time at the read-back, so it is not said again: on the Rytu Khata
-    call of 29 Nov 2026 the reply after this answer said the booked time and goodbye three
-    times over.
+    The caller heard the time at the read-back, so the answer does not carry it again: a
+    time in the answer was said back, so the close repeated the booked time two and three
+    times (29 Nov 2026, 08:25 and 13:31 calls).
     """
+    del slot
     return (
-        f"Booked for {slot.spoken}. They heard that time already: say once that it is booked, "
-        "then go on, or if the call is done, one goodbye and nothing more."
+        "It is booked. Never say the day or time again. If the call goes on, go on; if it is "
+        "done, thank them and say goodbye once, in one short sentence, and say nothing after."
     )
 
 

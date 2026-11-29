@@ -90,7 +90,8 @@ WHY_KEY: Final = "why-not-yet"
 ADOPTION_KEYS: Final = frozenset({CHECK_KEY, GOING_KEY, WHY_KEY})
 
 CHECK_INTENT: Final = (
-    "First say, in one sentence, that this call is to check whether they have started using "
+    "First say warmly, in one sentence, that this call is to check whether they have started "
+    "using "
     "what the business offers, by the name the brief gives it; then ask whether it is set up "
     "and whether they use it. One question; their answer chooses the way on."
 )
@@ -108,14 +109,16 @@ GOING_INTENT: Final = (
     "the facts, one action a turn. Set-up is skipped."
 )
 WHY_INTENT: Final = (
-    "Ask one open question about what has kept them from starting, and wait for their answer. "
+    "Ask gently, without blame, one open question about what got in the way of starting "
+    '(never "why haven\'t you"), and wait for their answer. '
     "Then say, in one sentence, the one benefit of using it that the call's task or the "
     "owner's facts state and that answers that reason; where they state none, say none."
 )
 #: The WHY step's text when the owner listed why people do not start: each reason with the
 #: one answer it gets, written only from the owner's words.
 WHY_REASONS_INTENT: Final = (
-    "Ask one open question about what has kept them from starting, and wait for their answer. "
+    "Ask gently, without blame, one open question about what got in the way of starting "
+    '(never "why haven\'t you"), and wait for their answer. '
     "The owner's reasons and the answer each gets:"
 )
 WHY_REASONS_CLOSE: Final = (
@@ -484,7 +487,8 @@ def adoption_framed(
 #: What a check-in call's own first status step is given before its words when it does not
 #: already say something first (`adoption_in_place`).
 REASON_FIRST: Final = (
-    "First say, in one sentence, that this call is to check whether they have started using "
+    "First say warmly, in one sentence, that this call is to check whether they have started "
+    "using "
     "it; then"
 )
 _HOW_IT_GOES: Final = re.compile(

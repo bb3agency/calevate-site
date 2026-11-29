@@ -698,9 +698,9 @@ async def test_a_test_chat_call_back_answers_as_the_real_tool_would_and_writes_n
     assert confirmed == {
         "status": TEST_CHAT_CALLBACK_STATUS,
         "say": (
-            f"Booked for {unconfirmed['booked_for']}. They heard that time already: say once "
-            "that it is booked, then go on, or if the call is done, one goodbye and nothing "
-            "more."
+            "It is booked. Never say the day or time again. If the call goes on, go on; if it "
+            "is done, thank them and say goodbye once, in one short sentence, and say nothing "
+            "after."
         ),
         "booked_for": unconfirmed["booked_for"],
     }

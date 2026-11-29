@@ -117,8 +117,9 @@ _CALLBACK_DESCRIPTION = (
     "Book a call back for this caller. Ask which day and time suit them; given only one, ask "
     "for the other. Book exactly what they said, never a day or time they did not say, as a "
     "calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never pass their "
-    "words. Call it FIRST with confirmed set to no, read the time in the answer back to them "
-    "once, and only when they agree call it again with confirmed set to yes. If the answer "
+    "words. Call it FIRST with confirmed set to no, before you say any time yourself; say the "
+    "answer's time to them once, and only when they agree call it again with confirmed set to "
+    "yes. If the answer "
     "refuses the time, offer what it suggests instead. Do what the answer's 'say' tells you."
 )
 _CALLBACK_CANCEL_DESCRIPTION = (
