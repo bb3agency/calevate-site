@@ -117,7 +117,17 @@ the agent's own outcome for your business that the call came to (for example
 Both are null when the call came to none of the agent's own outcomes. On a Google Sheet,
 `call.completed` keeps its original seven default columns so a sheet connected before the
 two outcome fields existed stays aligned; add them through the endpoint's `columns` mapping.
-`call.updated` writes all nine by default. By default the
+`call.updated` writes all nine by default.
+
+**Captured details (`fields`).** `call.completed` and `call.updated` can also carry `fields`:
+the details the agent captured on the call, keyed by that agent's own lead fields (for
+example `{"party_size": 8, "occasion": "Birthday"}` for a restaurant, `{"crop": "cotton"}`
+for an agri business), empty answers left out and text answers masked the way the summary
+is. They are your customer's answers, so they go only to an endpoint that asked for them:
+`include_captured_fields` in its mapping, or a Sheets column, webhook rename or LeadSquared
+attribute that names one as `fields.<key>` (a Sheets column `fields.party_size`, a
+LeadSquared attribute `mx_Crop` filled from `fields.crop`). Any other endpoint receives the
+payload without `fields`, as before. By default the
 summary — never the transcript — is what leaves on a webhook. Three **per-endpoint
 opt-ins** add more to `call.completed`, and only to the endpoint that asked (§1.7):
 

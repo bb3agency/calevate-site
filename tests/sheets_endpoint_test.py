@@ -274,6 +274,26 @@ async def test_a_named_provider_is_refused_in_local_too(
     assert isinstance(transport, UnconfiguredSheetsTransport)
 
 
+def test_a_sheet_or_a_crm_names_a_captured_detail_by_the_agents_own_key() -> None:
+    """FAILS IF: a Sheets column or a LeadSquared attribute can only name the fixed call
+    keys, so what an agent captures (a party size, a crop) never reaches the client's sheet
+    or CRM."""
+    from apps.api.integrations import leadsquared
+
+    data = {"call_id": "c1", "outcome": "answered", "fields": {"party_size": 8, "crop": "cotton"}}
+    row = service.sheet_row(data, ("outcome", "fields.party_size", "fields.missing"), "d1")
+    assert row == ["answered", "8", "", "d1"]
+    body = leadsquared.capture_body(
+        event="call.completed",
+        data=data,
+        phone_e164="+919876543210",
+        fields={"mx_Crop": "fields.crop", "mx_Outcome": "outcome"},
+    )
+    assert body is not None
+    assert {"Attribute": "mx_Crop", "Value": "cotton"} in body
+    assert {"Attribute": "mx_Outcome", "Value": "answered"} in body
+
+
 def test_the_dev_sink_is_refused_outside_local(monkeypatch: pytest.MonkeyPatch) -> None:
     """`GOOGLE_SHEETS_PROVIDER=console` in staging would report every lead appended
     forever, to a terminal nobody reads. Operator error, but the kind that hides the
