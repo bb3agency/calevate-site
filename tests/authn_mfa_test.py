@@ -280,20 +280,24 @@ async def test_a_code_cannot_be_spent_twice(operator: tuple[uuid.UUID, str]) -> 
     admin_id, _ = operator
     code = await _live_code(admin_id)
     async with credential_session() as session:
-        assert await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=code,
-        )
-        assert not await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=code,
-        )
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=admin_id,
+                code=code,
+            )
+        ) == "accepted"
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=admin_id,
+                code=code,
+            )
+        ) != "accepted"
 
 
 @pytest.mark.asyncio
@@ -305,21 +309,25 @@ async def test_a_challenge_runs_out_of_guesses(operator: tuple[uuid.UUID, str]) 
     code = await _live_code(admin_id)
     async with credential_session() as session:
         for _ in range(OTP_MAX_ATTEMPTS):
-            assert not await otp.verify_challenge(
+            assert (
+                await otp.check_challenge(
+                    session,
+                    purpose=service.LOGIN_CHALLENGE,
+                    realm="admin",
+                    subject_id=admin_id,
+                    code="000000",
+                )
+            ) != "accepted"
+        # Even the CORRECT code is refused once the budget is spent.
+        assert (
+            await otp.check_challenge(
                 session,
                 purpose=service.LOGIN_CHALLENGE,
                 realm="admin",
                 subject_id=admin_id,
-                code="000000",
+                code=code,
             )
-        # Even the CORRECT code is refused once the budget is spent.
-        assert not await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=code,
-        ), "a challenge accepted its code after its attempt budget was exhausted"
+        ) != "accepted", "a challenge accepted its code after its attempt budget was exhausted"
 
 
 @pytest.mark.asyncio
@@ -331,20 +339,24 @@ async def test_issuing_a_new_code_retires_the_previous_one(
     first = await _live_code(admin_id)
     second = await _live_code(admin_id)
     async with credential_session() as session:
-        assert not await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=first,
-        ), "an old code stayed live after a new one was issued"
-        assert await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=second,
-        )
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=admin_id,
+                code=first,
+            )
+        ) != "accepted", "an old code stayed live after a new one was issued"
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=admin_id,
+                code=second,
+            )
+        ) == "accepted"
 
 
 @pytest.mark.asyncio
@@ -359,13 +371,15 @@ async def test_an_expired_code_is_refused(operator: tuple[uuid.UUID, str]) -> No
             subject_id=admin_id,
             now=long_ago,
         )
-        assert not await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=admin_id,
-            code=issued.code,
-        )
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=admin_id,
+                code=issued.code,
+            )
+        ) != "accepted"
 
 
 @pytest.mark.asyncio
@@ -503,9 +517,11 @@ async def test_a_login_code_cannot_be_spent_as_an_email_verification(
     admin_id, _ = operator
     code = await _live_code(admin_id)
     async with credential_session() as session:
-        assert not await otp.verify_challenge(
-            session, purpose="email_verify", realm="admin", subject_id=admin_id, code=code
-        )
+        assert (
+            await otp.check_challenge(
+                session, purpose="email_verify", realm="admin", subject_id=admin_id, code=code
+            )
+        ) != "accepted"
 
 
 @pytest.mark.asyncio
@@ -513,13 +529,15 @@ async def test_a_code_is_bound_to_its_own_subject(operator: tuple[uuid.UUID, str
     admin_id, _ = operator
     code = await _live_code(admin_id)
     async with credential_session() as session:
-        assert not await otp.verify_challenge(
-            session,
-            purpose=service.LOGIN_CHALLENGE,
-            realm="admin",
-            subject_id=uuid.uuid4(),
-            code=code,
-        )
+        assert (
+            await otp.check_challenge(
+                session,
+                purpose=service.LOGIN_CHALLENGE,
+                realm="admin",
+                subject_id=uuid.uuid4(),
+                code=code,
+            )
+        ) != "accepted"
 
 
 def test_the_challenge_lifetime_and_budgets_are_the_documented_ones() -> None:

@@ -22,15 +22,16 @@ A DPDP erasure does not DELETE a call — `execute_deletion_request` overwrites
 fires. `insights/service.scrub_quotes_for_calls` exists because exactly this happened to
 the knowledge-gap quotes; `retention.DERIVED_COPIES` exists because exactly this happened
 to `calls.summary`. This scope is the third instance of the same shape, and the response is
-the same one that worked: an EXPLICIT arm, called by name from both erasure paths and from
-the retention sweep.
+the same one that worked: an EXPLICIT arm, `retrieval/caller_erasure`, called by name from
+both erasure paths (`erase_subject_vectors`, `erase_tenant_vectors`, both keyed on
+`call_id` among others) and from the retention sweep (`EXPIRE_CHUNKS_SQL`).
 
 **AND THE RETENTION CLOCK IS THE OTHER HALF.** An erasure is a request somebody makes; a
 retention period is a promise made to every caller who never makes one. A table no
 `retention_policies.data_category` names never expires, so these rows carry
 `retention_category = 'transcript'` — set by `caller_projections.CallerProjection`, which
 derives it from `models.SUBJECT_RETENTION` rather than letting this scope choose — and
-`expire_transcript_projections` is the arm that reads it.
+the sweep's `caller_erasure.EXPIRE_CHUNKS_SQL` is the arm that reads it.
 
 --------------------------------------------------------------------------------
 SCRUBBED, NOT DELETED — THE TOMBSTONE IS THE POINT
@@ -72,7 +73,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.crm.performance import IST_ZONE
-from apps.api.db.result import rowcount_of
 from apps.api.retrieval.call_projection import (
     SUBJECT_KIND_SUMMARY,
     SUBJECT_KIND_TURNS,
@@ -91,7 +91,6 @@ from apps.api.retrieval.caller_projections import (
     register_projection,
 )
 from apps.api.retrieval.caller_search import CallerHit
-from apps.api.retrieval.models import EMBED_ERASED, EMBED_EXPIRED, RETENTION_TRANSCRIPT
 
 #: `retention.REDACTED_MARK`, spelled again rather than imported.
 #:
@@ -185,46 +184,6 @@ _CLAIMED_CALLS_SQL: Final = (
     "SELECT DISTINCT call_id FROM caller_chunks "
     "WHERE subject_kind = ANY(:kinds) AND subject_id = ANY(:sids) AND call_id IS NOT NULL"
 )
-
-#: **THE ERASURE ARM.** Empties both retrieval keys and tombstones the row, for every
-#: projection of these calls, in the caller's tenant session.
-#:
-#: `scrubbed_at` and `embed_state` move together with the keys in ONE statement, because the
-#: window between "the vector is gone" and "the row says so" is a window in which the
-#: discovery statement would re-project the call. There is no such window here.
-#:
-#: IDEMPOTENT — `scrubbed_at IS NULL` — for `scrub_quotes_for_calls`' reason: a re-run of an
-#: erasure must not report a second, larger count for work the first one already did, and
-#: an erasure IS re-run (the pipeline is re-entrant, and a certificate can be reissued).
-_ERASE_SQL: Final = f"""
-UPDATE caller_chunks
-   SET embedding = NULL, embed_model = NULL, embed_dim = NULL, tsv = ''::tsvector,
-       content_sha256 = '', embed_state = '{EMBED_ERASED}', scrubbed_at = now(),
-       updated_at = now()
- WHERE call_id = ANY(:ids) AND subject_kind = ANY(:kinds) AND scrubbed_at IS NULL
-"""
-
-#: **THE RETENTION ARM.** The same emptying, on the transcript clock, batched.
-#:
-#: KEYED ON `occurred_at` AND `retention_category`, which is the index the migration built
-#: (`ix_caller_chunks_retention`) — NOT on a join to `calls`. The clock is carried on the
-#: row precisely so this statement does not have to know which of four tables a row projects,
-#: and so a row whose call was deleted still expires.
-#:
-#: `embed_state = 'expired'` and not `'erased'`: the two are different facts about the same
-#: emptied row, and an operator asking "did this age out or did somebody ask" cannot answer
-#: it from one value.
-_EXPIRE_SQL: Final = f"""
-UPDATE caller_chunks
-   SET embedding = NULL, embed_model = NULL, embed_dim = NULL, tsv = ''::tsvector,
-       content_sha256 = '', embed_state = '{EMBED_EXPIRED}', scrubbed_at = now(),
-       updated_at = now()
- WHERE id IN (
-   SELECT id FROM caller_chunks
-    WHERE retention_category = :category AND subject_kind = ANY(:kinds)
-      AND occurred_at < :cutoff AND scrubbed_at IS NULL
-    ORDER BY occurred_at LIMIT :batch)
-"""
 
 
 async def _projected(
@@ -423,49 +382,6 @@ def _passage(
     return " / ".join(said) if said else None
 
 
-async def erase_projections_for_calls(session: AsyncSession, *, call_ids: Sequence[UUID]) -> int:
-    """**Called by BOTH erasure paths.** Empties every transcript projection of these calls.
-
-    THE SIGNATURE IS `insights/service.scrub_quotes_for_calls`' SIGNATURE, deliberately:
-    `execute_deletion_request` and `_erase_tenant_calls` already call that function with a
-    list of call ids in the same transaction as the transcript scrub, so this drops in
-    beside it with no new shape to learn and no new place for a caller to get it wrong.
-    There is no `mark` parameter because this row has no text to mark — it has keys, and
-    the answer to a key is emptiness rather than a marker.
-
-    Returns the number of projections forgotten, FOR THE PROOF CERTIFICATE. A copy of the
-    caller's sentence that this erasure destroyed has to be counted where the data principal
-    can see it; a count only this file knows is a count that cannot be audited.
-    """
-    if not call_ids:
-        return 0
-    result = await session.execute(
-        text(_ERASE_SQL), {"ids": list(call_ids), "kinds": list(SUBJECT_KINDS)}
-    )
-    return int(rowcount_of(result) or 0)
-
-
-async def expire_transcript_projections(
-    session: AsyncSession, *, cutoff: datetime, batch: int
-) -> int:
-    """**Called by the `transcript` arm of the retention sweep.** One batch.
-
-    Batched and returning a count so `retention._sweep_in_batches` drives it exactly as it
-    drives every other arm — same loop, same `TENANT_ROW_BUDGET`, same deferral when a
-    tenant has more than one tick's worth.
-    """
-    result = await session.execute(
-        text(_EXPIRE_SQL),
-        {
-            "category": RETENTION_TRANSCRIPT,
-            "kinds": list(SUBJECT_KINDS),
-            "cutoff": cutoff,
-            "batch": batch,
-        },
-    )
-    return int(rowcount_of(result) or 0)
-
-
 #: Registered at import, once, for BOTH kinds a call contributes.
 #:
 #: Two registrations and not one, because `CallerProjection` is keyed by `subject_kind` and
@@ -494,6 +410,4 @@ __all__ = [
     "describe_hits",
     "discover_summaries",
     "discover_turns",
-    "erase_projections_for_calls",
-    "expire_transcript_projections",
 ]

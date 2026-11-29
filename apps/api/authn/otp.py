@@ -153,40 +153,6 @@ async def issue_challenge(
     return IssuedChallenge(challenge_id=challenge_id, code=code, expires_at=expires_at)
 
 
-async def verify_challenge(
-    session: AsyncSession,
-    *,
-    purpose: str,
-    realm: str,
-    subject_id: UUID,
-    code: str,
-    now: datetime | None = None,
-) -> bool:
-    """Spend one guess against this subject's live challenge.
-
-    ONE STATEMENT CONSUMES IT, and that is what makes a correct code single-use under
-    concurrency: `UPDATE ... WHERE consumed_at IS NULL ... RETURNING` means two simultaneous
-    submissions of the same correct code produce one winner. OWASP's MFA cheat sheet asks
-    for exactly this ("invalidate the OTP on successful verification"), and doing it as a
-    read-then-write would leave the window it is asking us to close.
-
-    A WRONG code costs one attempt, and the attempt is counted even when the challenge has
-    already run out of budget — the increment and the ceiling are in the same statement, so
-    there is no ordering in which a guess is free.
-
-    Returns a bool rather than raising: the caller has a throttle to update and an audit row
-    to write on the failure path, and an exception here would make both of those things the
-    caller's job to remember inside an `except`. `check_challenge` is the same guess with
-    the failure split into wrong and expired.
-    """
-    return (
-        await check_challenge(
-            session, purpose=purpose, realm=realm, subject_id=subject_id, code=code, now=now
-        )
-        == "accepted"
-    )
-
-
 async def check_challenge(
     session: AsyncSession,
     *,
@@ -198,8 +164,20 @@ async def check_challenge(
 ) -> CodeOutcome:
     """Spend one guess, and say whether a refusal was a wrong code or an expired one.
 
-    `expired` means the subject's live challenge has passed `expires_at`, whatever was
-    typed: the guess is still counted, so splitting the answer buys no extra guesses.
+    ONE STATEMENT CONSUMES IT, and that is what makes a correct code single-use under
+    concurrency: `UPDATE ... WHERE consumed_at IS NULL ... RETURNING` means two simultaneous
+    submissions of the same correct code produce one winner. OWASP's MFA cheat sheet asks
+    for exactly this ("invalidate the OTP on successful verification"), and doing it as a
+    read-then-write would leave the window it is asking us to close.
+
+    A WRONG code costs one attempt, and the attempt is counted even when the challenge has
+    already run out of budget — the increment and the ceiling are in the same statement, so
+    there is no ordering in which a guess is free.
+
+    Returns an outcome rather than raising: the caller has a throttle to update and an audit
+    row to write on the failure path. `expired` means the subject's live challenge has
+    passed `expires_at`, whatever was typed: the guess is still counted, so splitting the
+    answer buys no extra guesses.
     """
     _refuse_unknown(purpose, realm)
     at = now or datetime.now(UTC)
@@ -322,5 +300,4 @@ __all__ = [
     "check_challenge",
     "issue_challenge",
     "resend_wait_s",
-    "verify_challenge",
 ]

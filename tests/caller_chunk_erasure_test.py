@@ -28,9 +28,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
 from apps.api.insights.service_test import _tenant
 from apps.api.retrieval import call_chunks
+from apps.api.retrieval.caller_erasure import EXPIRE_CHUNKS_SQL, erase_subject_vectors
 from apps.api.retrieval.caller_projections import store_chunks
 from apps.api.retrieval.models import EMBED_ERASED, EMBED_EXPIRED, RETENTION_TRANSCRIPT
 from apps.workers.retention import REDACTED_MARK, _call_clock
@@ -49,6 +51,9 @@ SUMMARY_WORDS = "Caller asked whether weekend appointments were available and wa
 #: sentence verbatim, because a search does — an erasure that left the lexemes but broke the
 #: exact string would pass a substring test and fail a person.
 QUESTION = "weekend appointments"
+
+#: A canonical number no seeded call is placed from (`_seed_call` dials from `+9198...`).
+_UNSEEDED_PHONE = "+917000000001"
 
 _TENANT_MATCHES_SQL = (
     "SELECT count(*) FROM caller_chunks "
@@ -142,6 +147,33 @@ async def _scrub_the_call_as_an_erasure_does(tenant_id: uuid.UUID, call_id: uuid
         )
 
 
+async def _erase(tenant_id: uuid.UUID, call_ids: list[uuid.UUID]) -> int:
+    """The projection half of `execute_deletion_request`, through the function it calls.
+
+    The subject's number is one no seeded call carries, so only `call_ids` can match: these
+    tests are about the call-keyed reach, and a ref match would widen what they prove.
+    """
+    async with tenant_session(tenant_id) as session:
+        forgotten = await erase_subject_vectors(
+            session, tenant_id=tenant_id, phone=_UNSEEDED_PHONE, call_ids=call_ids
+        )
+    return forgotten.vectors
+
+
+async def _expire(tenant_id: uuid.UUID, *, days: int = 365) -> int:
+    """One batch of the `transcript` arm of the retention sweep, by its own statement."""
+    async with tenant_session(tenant_id) as session:
+        result = await session.execute(
+            text(EXPIRE_CHUNKS_SQL),
+            {
+                "category": RETENTION_TRANSCRIPT,
+                "cutoff": datetime.now(UTC) - timedelta(days=days),
+                "batch": 500,
+            },
+        )
+    return int(rowcount_of(result) or 0)
+
+
 async def _seeded(*, ended_at: datetime | None = None) -> tuple[uuid.UUID, uuid.UUID]:
     tenant_id, agent_id = await _tenant()
     call_id = await _seed_call(tenant_id, agent_id, ended_at=ended_at or datetime.now(UTC))
@@ -194,8 +226,7 @@ async def test_erasure_makes_the_callers_sentence_unreachable() -> None:
     tenant_id, call_id = await _seeded()
     await _scrub_the_call_as_an_erasure_does(tenant_id, call_id)
 
-    async with tenant_session(tenant_id) as session:
-        forgotten = await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
+    forgotten = await _erase(tenant_id, [call_id])
     assert forgotten >= 1
 
     assert await _still_matches(tenant_id) == 0, (
@@ -207,8 +238,7 @@ async def test_erasure_empties_both_keys_and_tombstones_the_row() -> None:
     """Emptied, not deleted — and BOTH keys, because either alone still answers a query."""
     tenant_id, call_id = await _seeded()
     await _scrub_the_call_as_an_erasure_does(tenant_id, call_id)
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
+    await _erase(tenant_id, [call_id])
 
     async with tenant_session(tenant_id) as session:
         rows = (
@@ -232,8 +262,7 @@ async def test_the_erased_call_does_not_come_back_on_the_next_sweep() -> None:
     destroyed — money spent to undo a legal obligation, on a certificate already signed."""
     tenant_id, call_id = await _seeded()
     await _scrub_the_call_as_an_erasure_does(tenant_id, call_id)
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
+    await _erase(tenant_id, [call_id])
 
     await _project(tenant_id)
     assert await _still_matches(tenant_id) == 0, "a sweep after the erasure put the words back"
@@ -244,10 +273,8 @@ async def test_erasing_twice_reports_the_work_once() -> None:
     a second, larger number for work the first one already did."""
     tenant_id, call_id = await _seeded()
     await _scrub_the_call_as_an_erasure_does(tenant_id, call_id)
-    async with tenant_session(tenant_id) as session:
-        first = await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
-    async with tenant_session(tenant_id) as session:
-        second = await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
+    first = await _erase(tenant_id, [call_id])
+    second = await _erase(tenant_id, [call_id])
     assert first >= 1
     assert second == 0
 
@@ -264,8 +291,7 @@ async def test_another_callers_sentence_is_left_alone() -> None:
     assert await _project(tenant_id) > 0
 
     await _scrub_the_call_as_an_erasure_does(tenant_id, erased_call)
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.erase_projections_for_calls(session, call_ids=[erased_call])
+    await _erase(tenant_id, [erased_call])
 
     async with tenant_session(tenant_id) as session:
         survivors = (
@@ -309,10 +335,7 @@ async def test_the_retention_clock_makes_the_sentence_unreachable() -> None:
     """
     tenant_id, _ = await _seeded(ended_at=datetime.now(UTC) - timedelta(days=400))
 
-    async with tenant_session(tenant_id) as session:
-        expired = await call_chunks.expire_transcript_projections(
-            session, cutoff=datetime.now(UTC) - timedelta(days=365), batch=500
-        )
+    expired = await _expire(tenant_id)
     assert expired >= 1
     assert await _still_matches(tenant_id) == 0, (
         "the caller's sentence outlived the tenant's transcript retention period"
@@ -323,10 +346,7 @@ async def test_retention_says_expired_and_not_erased() -> None:
     """Two different facts about the same emptied row. An operator asking "did this age out
     or did somebody ask to be forgotten" cannot answer it from one value."""
     tenant_id, _ = await _seeded(ended_at=datetime.now(UTC) - timedelta(days=400))
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.expire_transcript_projections(
-            session, cutoff=datetime.now(UTC) - timedelta(days=365), batch=500
-        )
+    await _expire(tenant_id)
     async with tenant_session(tenant_id) as session:
         states = set(
             (await session.execute(text("SELECT DISTINCT embed_state FROM caller_chunks")))
@@ -344,20 +364,14 @@ async def test_retention_leaves_a_call_inside_the_window_alone() -> None:
     await _seed_call(tenant_id, agent_id, ended_at=datetime.now(UTC))
     assert await _project(tenant_id) > 0
 
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.expire_transcript_projections(
-            session, cutoff=datetime.now(UTC) - timedelta(days=365), batch=500
-        )
+    await _expire(tenant_id)
     assert await _still_matches(tenant_id) >= 1, "the recent call's projection expired too"
 
 
 async def test_an_expired_projection_does_not_come_back_on_the_next_sweep() -> None:
     """Same tombstone argument as the erasure, on the clock nobody asked for."""
     tenant_id, _ = await _seeded(ended_at=datetime.now(UTC) - timedelta(days=400))
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.expire_transcript_projections(
-            session, cutoff=datetime.now(UTC) - timedelta(days=365), batch=500
-        )
+    await _expire(tenant_id)
     await _project(tenant_id)
     assert await _still_matches(tenant_id) == 0, "a sweep after expiry put the words back"
 

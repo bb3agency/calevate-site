@@ -1274,8 +1274,8 @@ Outbound requests, uploads and request headers
   pre-request `assert_public_http_url` stays because it produces the refusal a client reads
   on their delivery screen; redirects are not followed. OWASP SSRF Prevention Cheat Sheet:
   validate the address the connection uses, not the string a user typed.
-- **Google Calendar OAuth `state`** (`actions/calendar.mint_oauth_state` /
-  `verify_oauth_state`): a 10-minute HS256 token bound to the account AND the person who
+- **Google Calendar OAuth `state`** (`actions/oauth.mint_state` /
+  `verify_state`): a 10-minute HS256 token bound to the account AND the person who
   started the connection, keyed by an HKDF subkey of `IMPERSONATION_GRANT_SECRET`; the
   callback refuses a code without a valid one. Without it anyone could have their own
   Google account's code redeemed by a signed-in owner, so callers' names and numbers in

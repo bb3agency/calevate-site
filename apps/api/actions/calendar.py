@@ -27,9 +27,7 @@ cleanly rather than half-working.
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Final
-from uuid import UUID
 
 from apps.api.actions import oauth
 from apps.api.actions.schema import PreparedRequest
@@ -39,9 +37,6 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_ZONE
 
 log = get_logger(__name__)
-
-#: How long a consent round trip may take (`oauth.STATE_TTL`).
-OAUTH_STATE_TTL: Final = oauth.STATE_TTL
 
 #: Read availability, insert events — no full `calendar` scope, which could delete anything.
 CALENDAR_SCOPES = oauth.GOOGLE_CALENDAR_SCOPES
@@ -106,12 +101,6 @@ def calendar_unavailable() -> ProblemError:
             "booking will be ready — quote the reference on this message."
         ),
     )
-
-
-def mint_oauth_state(*, tenant_id: UUID, user_id: UUID, now: datetime | None = None) -> str:
-    """The `state` for one consent round trip, bound to the account AND the person
-    (`oauth.mint_state`, which argues the CSRF defence)."""
-    return oauth.mint_state("google_calendar", tenant_id=tenant_id, user_id=user_id, now=now)
 
 
 def calendar_state_refused() -> ProblemError:
@@ -183,5 +172,4 @@ __all__ = [
     "calendar_configured",
     "calendar_state_refused",
     "calendar_unavailable",
-    "mint_oauth_state",
 ]

@@ -10,7 +10,7 @@ dashboard in front of the client, and the client cannot tell which one is lying.
 
 So the flow is one-directional. `scripts/qa_report.summarize` computes
 `calevate_shared.qa_report.QaReport`; the same CLI run stores that object here
-(`store_report`); this module hands it back (`latest_report`, `list_reports`) after
+(`store_report`); this module hands it back (`list_reports`) after
 revalidating it against the model. There is no path in this file that counts a scenario.
 
 `tests/qa_report_in_app_test.py::test_the_in_app_report_and_the_cli_report_agree` is the
@@ -52,7 +52,7 @@ _UPSERT = (
 
 _SELECT = (
     "SELECT id, as_of, vertical, model, data, generated_at FROM qa_reports "
-    "{where} ORDER BY as_of DESC, vertical LIMIT :limit"
+    "ORDER BY as_of DESC, vertical LIMIT :limit"
 )
 
 
@@ -130,24 +130,8 @@ def _parse(data: object, *, report_id: object) -> QaReport:
 
 async def list_reports(session: AsyncSession, *, limit: int = 24) -> list[QaReport]:
     """This tenant's reports, newest month first. RLS scopes it; no tenant filter here."""
-    rows = (
-        await session.execute(text(_SELECT.format(where="")), {"limit": max(1, min(limit, 60))})
-    ).all()
+    rows = (await session.execute(text(_SELECT), {"limit": max(1, min(limit, 60))})).all()
     return [_parse(row[4], report_id=row[0]) for row in rows]
 
 
-async def latest_report(session: AsyncSession, *, vertical: str | None = None) -> QaReport | None:
-    """The most recent report, or None when the harness has never run for this tenant.
-
-    None is a real answer and the screen renders it as one. A zeroed report would claim
-    a clean run that never happened — the single worst thing this surface could say.
-    """
-    where = "WHERE vertical = :vertical" if vertical else ""
-    params: dict[str, object] = {"limit": 1}
-    if vertical:
-        params["vertical"] = vertical
-    row = (await session.execute(text(_SELECT.format(where=where)), params)).first()
-    return None if row is None else _parse(row[4], report_id=row[0])
-
-
-__all__ = ["latest_report", "list_reports", "store_report"]
+__all__ = ["list_reports", "store_report"]

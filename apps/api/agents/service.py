@@ -6242,7 +6242,7 @@ class LineDial:
     engine agent answers its numbers and may also place calls (D2), so the call rings from
     one of those numbers unlent, or from another client number lent to it for the call. The
     call row carries the line (`calls.inbound_line_id`), so a call-back of this call finds
-    the same line. Built only by `agents/dial_through.resolve_dial_holder`."""
+    the same line. Built only by `agents/dial_through.dial_through`."""
 
     ref: str
     line_id: UUID

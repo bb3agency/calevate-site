@@ -52,7 +52,7 @@ retired code accepted: True   newest code accepted: True
 ```
 
 Two valid one-time codes for one person, from a double-tap on "resend" — exactly the
-accumulation the docstring says the rule prevents. `verify_challenge`'s per-row ceiling is
+accumulation the docstring says the rule prevents. `check_challenge`'s per-row ceiling is
 unchanged by it, so the budget does not literally double; what doubles is the number of
 codes a guess can hit, and what disappears is the invariant that the newest code is the
 only live one.

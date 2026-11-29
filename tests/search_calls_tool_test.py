@@ -23,6 +23,7 @@ from sqlalchemy import text
 from tests.caller_chunk_erasure_test import (
     AGENT_WORDS,
     CALLER_WORDS,
+    _erase,
     _scrub_the_call_as_an_erasure_does,
     _seed_call,
 )
@@ -77,8 +78,7 @@ async def test_an_erased_call_is_not_findable_through_the_tool() -> None:
     """The erasure arm, seen from the surface a client actually uses."""
     tenant_id, call_id = await _seed()
     await _scrub_the_call_as_an_erasure_does(tenant_id, call_id)
-    async with tenant_session(tenant_id) as session:
-        await call_chunks.erase_projections_for_calls(session, call_ids=[call_id])
+    await _erase(tenant_id, [call_id])
 
     answer = await _ask(tenant_id, "weekend appointments")
     assert CALLER_WORDS not in answer
