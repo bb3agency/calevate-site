@@ -32,6 +32,7 @@ from calevate_shared.opening_notices import (
 from calevate_shared.spoken_guard import (
     HONORIFICS_PER_LINE,
     honorific_count,
+    honorific_said_twice,
     names_used,
     without_greeting,
 )
@@ -622,6 +623,9 @@ def said_line_problem(
         )
     if claims_said_before(text):
         return f'{where}: says "as I said"; the agent has said nothing before this line.'
+    if (twice := honorific_said_twice(text)) is not None:
+        word = twice.rsplit(maxsplit=1)[0]
+        return f'{where}: says "{twice}"; "{word}" already says అండి, so say "{word}" alone.'
     if (count := honorific_count(text)) > HONORIFICS_PER_LINE:
         return (
             f"{where}: says an honorific (andi, garu, ji, sir) {count} times; at most once in a "

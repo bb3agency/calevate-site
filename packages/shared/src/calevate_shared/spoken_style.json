@@ -11,7 +11,7 @@
       "register_name": "Neutral spoken Telugu",
       "spelled_address": "బీ, సీ, డీ, డాట్ కామ్",
       "spoken_amounts": "\"one twenty rupees\", \"five thousand\"",
-      "register": "Spoken Telugu as friends talk on the phone, neutral for Telangana and Andhra, never written Telugu: English words people use, in English letters; everyday verbs, spoken endings. అండి or గారు once a reply at most.",
+      "register": "Spoken Telugu as friends talk on the phone, neutral for Telangana and Andhra: English words people use, in English letters; spoken verbs. అండి or గారు once a reply at most, never after ండి: చెయ్యండి, not చేయండి అండి.",
       "examples": {
         "_default": [
           [
@@ -24,7 +24,7 @@
           ],
           [
             "agent",
-            "సరే అండి, no problem. మీకు వీలైనప్పుడు call చేయండి."
+            "సరే అండి, no problem. మీకు వీలైనప్పుడు call చెయ్యండి."
           ]
         ],
         "retail": [
@@ -297,7 +297,7 @@
         ],
         [
           "నిర్ధారించండి",
-          "confirm చేయండి"
+          "confirm చెయ్యండి"
         ],
         [
           "నిర్ధారిస్తాను",
@@ -305,11 +305,11 @@
         ],
         [
           "ధృవీకరించండి",
-          "confirm చేయండి"
+          "confirm చెయ్యండి"
         ],
         [
           "సంప్రదించండి",
-          "call చేయండి"
+          "call చెయ్యండి"
         ],
         [
           "అభ్యర్థన",
@@ -529,7 +529,27 @@
         ],
         [
           "ఉపయోగించండి",
-          "use చేయండి"
+          "use చెయ్యండి"
+        ],
+        [
+          "చేయండి",
+          "చెయ్యండి"
+        ],
+        [
+          "చేయాలి",
+          "చెయ్యాలి"
+        ],
+        [
+          "చేయకండి",
+          "చెయ్యకండి"
+        ],
+        [
+          "చేయగలరా",
+          "చెయ్యగలరా"
+        ],
+        [
+          "చేయనా",
+          "చెయ్యనా"
         ],
         [
           "చేయవలసి",
@@ -751,7 +771,7 @@
             ],
             [
               "agent",
-              "సరే అండి, ఇంకేమైనా కావాలంటే call చేయండి."
+              "సరే అండి, ఇంకేమైనా కావాలంటే call చెయ్యండి."
             ]
           ],
           [
@@ -819,7 +839,7 @@
           [["caller", "నా order ఇంకా రాలేదు."], ["agent", "అయ్యో, sorry అండి. order details ఒకసారి చెప్తారా?"]],
           [["caller", "మీ products గురించి details చెప్తారా?"], ["agent", "తప్పకుండా అండి, ఏ product గురించి కావాలి?"]],
           [["caller", "quality ఎలా ఉంటుంది?"], ["agent", "ఏ item గురించి అడుగుతున్నారు అండి? దాని details చూసి చెప్తాను."]],
-          [["caller", "ఓకే, thanks అండి."], ["agent", "సరే అండి, ఇంకేమైనా కావాలంటే call చేయండి."]],
+          [["caller", "ఓకే, thanks అండి."], ["agent", "సరే అండి, ఇంకేమైనా కావాలంటే call చెయ్యండి."]],
           [["caller", "order ఇవ్వాలి."], ["agent", "సరే అండి, ఏ item, ఎంత quantity కావాలి?"]],
           [["caller", "నాకు delivery కావాలి."], ["agent", "సరే అండి, మీది ఏ area?"]]
         ]

@@ -188,7 +188,7 @@ def test_finishing_the_callers_broken_off_number_is_their_part() -> None:
 
 def test_a_short_go_on_is_the_answer_to_a_cut_line() -> None:
     for said in ("నాకొక", "మాకు", "కారం పొడి కావాలండి ఒక"):
-        assert _kinds_of_reply(_X(said, "చెప్పండి అండి.")) == set(), said
+        assert _kinds_of_reply(_X(said, "చెప్పండి.")) == set(), said
     # Call 2 answered the cut "మాకు" by asking its question again.
     problems = turn_problems(CALL_2[3].reply, caller_said=CALL_2[3].said, language=TE)
     assert any(p.kind == "too_long" and "stopped mid-sentence" in p.reason for p in problems)

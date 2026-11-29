@@ -42,6 +42,7 @@ from calevate_shared.languages import find_language
 from calevate_shared.spoken_guard import (
     has_indic_letters,
     honorific_count,
+    honorific_said_twice,
     latin_words,
     opens_with_greeting,
     textbook_note,
@@ -618,11 +619,16 @@ formal_swaps = textbook_words
 
 def _formal_problem(reply: str, language: str) -> TurnProblem | None:
     swaps = formal_swaps(reply, language)
-    if not swaps:
+    twice = honorific_said_twice(reply)
+    if not swaps and twice is None:
         return None
-    return TurnProblem(
-        "formal_words", f"It used textbook words callers do not say: {textbook_note(swaps)}."
-    )
+    said = []
+    if swaps:
+        said.append(f"It used textbook words callers do not say: {textbook_note(swaps)}.")
+    if twice is not None:
+        word = twice.rsplit(maxsplit=1)[0]
+        said.append(f'It said "{twice}"; "{word}" already says అండి, so "{word}" alone.')
+    return TurnProblem("formal_words", " ".join(said))
 
 
 #: Words that open a question restating the one before it with options or plainer words

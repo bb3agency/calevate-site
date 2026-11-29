@@ -152,7 +152,7 @@ EXAMPLE_CALLS: Final[tuple[tuple[tuple[str, str], ...], ...]] = (
         ("caller", "దీని రేట్ ఎంత అండి?"),
         ("agent", "ఒక్క సెకండ్ అండి, price చూసి చెప్తాను."),
         ("caller", "ఓకే, thanks అండి."),
-        ("agent", "సరే అండి, ఇంకేమైనా కావాలంటే call చేయండి."),
+        ("agent", "సరే అండి, ఇంకేమైనా కావాలంటే call చెయ్యండి."),
     ),
     (
         ("caller", "quality ఎలా ఉంటుంది?"),

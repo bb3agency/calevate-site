@@ -337,6 +337,30 @@ def honorific_count(text: str) -> int:
     return sum(1 for m in _HONORIFIC.finditer(text) if _starts_word(text, m.start()))
 
 
+#: A Telugu word that already has అండి joined to it, then అండి again as a word of its own:
+#: "చేయండి అండి", "నొక్కండి అండి", "సరేనండి అండి". A polite request is the verb with అండి
+#: joined (చెప్ప + అండి = చెప్పండి), so the separate one says the same respect twice and the
+#: voice reads it apart (founder, 29 Nov 2026). The joined form is a consonant with no vowel
+#: sign before ండి; at least one letter before that consonant keeps out a noun that only ends
+#: so (బండి, మండి), and a vowel sign before the nasal keeps out వెండి and పిండి.
+_JOINED_THEN_ANDI: Final = re.compile(
+    r"(?<![ఀ-౿])([ఀ-౿]+[క-హ]ండి)"
+    r"\s+అండి(?![ఀ-౿])"
+)
+
+
+def honorific_said_twice(text: str) -> str | None:
+    """The first "<word ending in ండి> అండి" in `text`, or None."""
+    found = _JOINED_THEN_ANDI.search(text)
+    return found.group(0) if found else None
+
+
+def honorific_once(text: str) -> str:
+    """`text` with the separate అండి after a word that already says it (`honorific_said_twice`)
+    dropped: "టైప్ చేయండి అండి." -> "టైప్ చేయండి."."""
+    return _JOINED_THEN_ANDI.sub(r"\1", text)
+
+
 #: An honorific where a person's name belongs, with no name: straight after the greeting that
 #: opens the line ("Namaskaram garu, ..."). The founder's rule (23 Nov 2026): a written line
 #: never holds a title with no name; it says the name field before it or neither. "sir" and
@@ -460,6 +484,8 @@ __all__ = [
     "generation_guidance",
     "has_indic_letters",
     "honorific_count",
+    "honorific_once",
+    "honorific_said_twice",
     "introduced_opening_problem",
     "latin_word_problem",
     "latin_words",

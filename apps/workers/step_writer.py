@@ -42,7 +42,12 @@ from calevate_shared.call_script import (
     ScenarioQa,
     StepExamples,
 )
-from calevate_shared.spoken_guard import english_problem, has_indic_letters, spoken_swapped
+from calevate_shared.spoken_guard import (
+    english_problem,
+    has_indic_letters,
+    honorific_once,
+    spoken_swapped,
+)
 from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
@@ -351,8 +356,9 @@ _DOUBLED: Final = re.compile(
 
 
 def undoubled(line: str) -> str:
-    """`line` with a particle said twice in a row (`DOUBLED_PARTICLES`) said once."""
-    return _DOUBLED.sub(r"\1", line)
+    """`line` with a particle said twice in a row (`DOUBLED_PARTICLES`) said once, and with
+    అండి after a word that already has it joined dropped (`spoken_guard.honorific_once`)."""
+    return honorific_once(_DOUBLED.sub(r"\1", line))
 
 
 def _text(value: Any, limit: int) -> str:
