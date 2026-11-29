@@ -249,7 +249,9 @@ def _facts_of(content: str | None) -> list[str]:
     for entry in raw[:MAX_FACTS_PER_GROUP]:
         if not isinstance(entry, str):
             continue
-        fact = redacted_content(entry[:MAX_FACT_CHARS])
+        # Redacted WHOLE, then cut: cutting first splits a number at the boundary and
+        # leaves a fragment too short for `redact` to recognise as a phone.
+        fact = redacted_content(entry, cap=MAX_FACT_CHARS)
         if fact:
             facts.append(fact)
     return facts

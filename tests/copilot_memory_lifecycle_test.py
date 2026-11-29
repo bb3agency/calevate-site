@@ -18,6 +18,7 @@ Azure key would assert nothing on any machine that has none.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -597,6 +598,18 @@ async def test_the_spend_is_ours_and_never_draws_on_the_allowance(stub_provider:
         )
     assert metered.requests == 1
     assert allowance.requests == 0 and allowance.used_inr == 0
+
+
+def test_a_number_across_the_length_cut_is_masked_not_left_in_part() -> None:
+    """FAILS IF: a fact is cut to length before it is redacted. Cut first, eight of the
+    number's ten digits survive the cut and are too few to read as a phone, so they were
+    stored in a 180-day row."""
+    lead_in = "a" * (copilot_memory.MAX_FACT_CHARS - 9)
+    answer = json.dumps({"facts": [f"{lead_in} 9876543210 is the owner's own number."]})
+    facts = copilot_memory._facts_of(answer)
+    assert facts
+    assert all("98765432" not in fact for fact in facts)
+    assert all(len(fact) <= copilot_memory.MAX_FACT_CHARS for fact in facts)
 
 
 def test_the_run_is_registered_once_a_day_at_a_quiet_ist_hour() -> None:
