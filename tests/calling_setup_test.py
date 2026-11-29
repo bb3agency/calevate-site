@@ -543,6 +543,33 @@ async def test_the_lookup_is_set_kept_and_rotated_when_the_secret_is_lost(
     )
 
 
+async def test_a_publish_that_rolls_back_leaves_no_secret_the_vendor_does_not_hold(
+    vendor: FakeVendor,
+) -> None:
+    """The lookup address moved while we hold its secret, and the publish that would put it
+    back rolls back afterwards. The vendor must not be left on a secret the row lost, which
+    every later check would read as in sync."""
+    tenant_id, agent_id = await _tenant()
+    ref = await _route(tenant_id, agent_id)
+    assert await _ensure(tenant_id, ref) == "set"
+    vendor.url = "https://elsewhere.example/lookup"
+
+    class _PublishFailedError(Exception):
+        pass
+
+    with pytest.raises(_PublishFailedError):
+        async with tenant_session(tenant_id) as session:
+            await engine_lookups.ensure_call_start_quietly(
+                session, engine="thinnest", engine_agent_ref=ref, agent_id=agent_id
+            )
+            raise _PublishFailedError
+    await engine_lookups.check_call_start(
+        tenant_id=tenant_id, engine="thinnest", engine_agent_ref=ref
+    )
+    assert vendor.url == f"{BASE}/v1/worker/engine-lookups/thinnest?agent={ref}"
+    assert await _secret(tenant_id, ref) == f"cs_{vendor.minted}"
+
+
 async def test_the_endpoint_answers_signed_lookups_and_refuses_the_rest(vendor: FakeVendor) -> None:
     tenant_id, agent_id = await _tenant()
     ref = await _route(tenant_id, agent_id)
