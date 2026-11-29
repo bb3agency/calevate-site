@@ -3,6 +3,19 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.6.7 — 29-Nov-2026
+
+- **Pip passes on your own request, whole.** A request laid out under headings now reaches
+  the script writer in your words, line breaks and all, instead of Pip's summary of it. A
+  request can be up to 8,000 characters, the same as one message to Pip.
+- Headings are read with or without a colon ("OPENING", "STEP 1 – THE REASON").
+- The "why not yet" reasons come from your own "why" part, never from the first step's
+  yes/no branches, and a long reason ("looked for it in the Play Store and could not find it")
+  is kept.
+- "First say plainly why we are calling: …" says what follows the colon.
+- Details to note are offered with their plain names ("Why not using yet", "Which phone",
+  "How far they got").
+
 ## 0.6.6 — 29-Nov-2026
 
 - **A request laid out step by step is written that way.** When the owner writes their request

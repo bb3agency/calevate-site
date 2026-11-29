@@ -83,6 +83,7 @@ from apps.api.agents.owner_plan_text import (
     owner_cases,
     owner_head,
     owner_sections,
+    routes_only,
     section_for,
 )
 from apps.api.agents.owner_words import owner_tasks
@@ -972,11 +973,7 @@ def owner_cases_kept(section: str, words: StepWords) -> StepWords:
     them in one sentence what it does" can never be lost to a model that asks "why?" three
     ways (Rytu Khata, 28 Nov 2026). A case that routes the call ("go to", "end the call") is
     a way out, not an answer, and the model's answers to a question a case already holds go."""
-    cases = [
-        (when, said)
-        for when, said in owner_cases(section)
-        if not re.search(r"\bgo(?:es)?\s+to\b|\bend\s+(?:the\s+)?call\b", said, re.IGNORECASE)
-    ]
+    cases = [(when, said) for when, said in owner_cases(section) if not routes_only(said)]
     if not cases:
         return words
     owned = [ScenarioQa(question=when[:300], answer=said[:1000]) for when, said in cases]
@@ -1674,7 +1671,8 @@ def edit_places(script: CallScript) -> list[tuple[str, str]]:
 
 
 def edit_map_request(instruction: str, script: CallScript, language: str) -> str:
-    lines = [f"Owner's request: {instruction.strip()}", f"Call language: {language}", "Places:"]
+    lines = [f"Owner's request: {' '.join(instruction.split())}", f"Call language: {language}"]
+    lines.append("Places:")
     lines += [f"{key}: {said}" for key, said in edit_places(script)]
     return "\n".join(lines)
 

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CampaignWorkspace, scriptAsk } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
-import type { CampaignProposal } from "@/lib/api/campaignWorkspace";
+import { INSTRUCTION_MAX, type CampaignProposal } from "@/lib/api/campaignWorkspace";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 
 import {
@@ -89,11 +89,11 @@ describe("Pip writing a campaign's script", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add a note for Pip" }));
     const box = screen.getByLabelText("Note for Pip");
     expect(box.tagName).toBe("TEXTAREA");
-    expect(box.getAttribute("maxLength")).toBe("4000");
+    expect(box.getAttribute("maxLength")).toBe(String(INSTRUCTION_MAX));
     const note = "The agent is Priya from Sunrise Homes. Keep the words EMI and loan in English. ".repeat(11).trim();
     expect(note.length).toBeGreaterThan(800);
     fireEvent.change(box, { target: { value: note } });
-    expect(screen.getByText(`${4000 - note.length} characters left`)).toBeTruthy();
+    expect(screen.getByText(`${INSTRUCTION_MAX - note.length} characters left`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Let Pip write it" }));
     await waitFor(() => expect(posted(rendered.calls)).toEqual([{ instruction: note }]));
   });

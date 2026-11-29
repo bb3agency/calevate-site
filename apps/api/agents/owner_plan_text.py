@@ -37,6 +37,15 @@ _HEADING: Final = re.compile(
     re.MULTILINE,
 )
 _STEP_NUMBER: Final = re.compile(r"^step\s*(\d{1,2})\b", re.IGNORECASE)
+#: "STEP 1 - THE REASON": the dash between a step's number and its title, at a line start.
+_STEP_DASH: Final = re.compile(rf"^((?i:step)\s*\d{{1,2}})\s*[{_DASHES}]\s*(?=[A-Z])")
+#: A heading standing alone on its line with no colon ("OPENING", "HOW IT IS GOING (for those
+#: already using it)"): one to six words in capitals, or "STEP n" and capitals, nothing else.
+_HEADING_LINE: Final = re.compile(
+    rf"^[-*#•]*\s*(?P<name>(?i:step)\s*\d{{1,2}}(?:\s+{_CAPS_WORD})*|{_CAPS_WORD}"
+    rf"(?:\s+[A-Z0-9][A-Z0-9{_APOSTROPHES}/&-]*){{0,5}})"
+    rf"\s*(?P<extra>\([^)\n]{{0,80}}\))?\s*:?$"
+)
 #: Words that carry no meaning when a step is matched to a heading.
 _STOP: Final = frozenset(
     {
@@ -61,6 +70,27 @@ class OwnerSection:
     def number(self) -> int | None:
         found = _STEP_NUMBER.match(self.name)
         return int(found.group(1)) if found else None
+
+
+def laid_out(text: str) -> str:
+    """`text` as an owner's request is kept: each line on its own line with its spaces folded,
+    blank lines dropped, and each heading written the one way `_HEADING` reads ("NAME:").
+
+    Folding a request onto one line erased every heading that stood alone on its line, and a
+    heading written "OPENING" or "STEP 1 - THE REASON" with no colon was never read as one,
+    so a request laid out that way reached every step as one undivided paragraph (Rytu Khata,
+    29 Nov 2026). The prompts fold the text where they print it."""
+    out = []
+    for raw in (text or "").splitlines():
+        line = _STEP_DASH.sub(r"\1 ", " ".join(raw.split()))
+        if not line:
+            continue
+        heading = _HEADING_LINE.match(line)
+        if heading is not None:
+            extra = f" {heading.group('extra')}" if heading.group("extra") else ""
+            line = f"{heading.group('name')}{extra}:"
+        out.append(line)
+    return "\n".join(out)
 
 
 def owner_sections(text: str) -> tuple[OwnerSection, ...]:
@@ -142,6 +172,21 @@ def _parts(body: str) -> list[str]:
     return out
 
 
+#: The longest "when" of one case, in words.
+_CASE_WORDS: Final = 24
+#: '"Do I have to pay?" or "Is it free?"': two quoted ways of asking, one case.
+_QUOTED_OR: Final = re.compile(r"[\"\u201c\u201d]\s+or\s+[\"\u201c\u201d]", re.IGNORECASE)
+#: What an owner writes for a case that only moves the call on ("go to X", "end the call").
+_ROUTES: Final = re.compile(
+    r"\bgo(?:es)?\s+(?:on\s+)?to\b|\bend\s+(?:the\s+)?call\b|\bskip\s+to\b", re.IGNORECASE
+)
+
+
+def routes_only(said: str) -> bool:
+    """Whether what the owner wrote for a case only moves the call on, answering nothing."""
+    return _ROUTES.search(said) is not None
+
+
 def owner_cases(body: str) -> tuple[tuple[str, str], ...]:
     """The cases `body` (one part of the request) names, each as (when, what to do), in the
     owner's words: "X -> Y", "if X, say Y"."""
@@ -153,8 +198,9 @@ def owner_cases(body: str) -> tuple[tuple[str, str], ...]:
         pieces = _ARROW.split(part)
         if len(pieces) >= 2:
             when = re.sub(r"^.*:\s*", "", pieces[0]).strip(" -\"'")
+            when = _QUOTED_OR.sub(" or ", when)
             said = " -> ".join(p.strip() for p in pieces[1:]).strip(" .")
-            if when and said and len(when.split()) <= 14:
+            if when and said and len(when.split()) <= _CASE_WORDS:
                 out.append((when, said))
             continue
         found = _IF_SAY.match(part)
@@ -175,7 +221,14 @@ def says_first(text: str) -> str:
     """What `text` (a step) says is said before its question ("first say we are calling to
     check whether ..., then ask"), or ""."""
     found = _SAYS_FIRST.search(text or "")
-    return " ".join(found.group("said").split()).strip(" ,") if found else ""
+    if found is None:
+        return ""
+    said = " ".join(found.group("said").split())
+    # "first say plainly why we are calling: we are checking ..." says what follows the colon.
+    lead, colon, rest = said.partition(":")
+    if colon and rest.strip() and len(lead.split()) <= 8:
+        said = rest
+    return said.strip(" ,")
 
 
 def device_ways(body: str) -> dict[str, str]:
@@ -229,6 +282,11 @@ class NotedDetail:
     choices: tuple[str, ...] = ()
 
 
+#: What an owner writes after a detail's name to explain it: '(from the "Why not yet" step)',
+#: ": the last set-up step they finished". The choices "(Android / iPhone)" are kept.
+_DETAIL_ASIDE: Final = re.compile(r"\s*\((?![^)]*/)[^)]*\)|\s*:\s+(?![^:]*\b(?:or|/)\b)[a-z][^:]*$")
+
+
 def noted_details(text: str) -> tuple[NotedDetail, ...]:
     """The details the owner's request asks to note, in order, each once."""
     body = next(
@@ -240,7 +298,7 @@ def noted_details(text: str) -> tuple[NotedDetail, ...]:
         body = found.group("body") if found else ""
     out: dict[str, NotedDetail] = {}
     for item in _ITEM_SPLIT.split(body):
-        item = item.strip(" .,")
+        item = _DETAIL_ASIDE.sub("", item.strip(" .,-\u2022*")).strip(" .,")
         if not item or len(item) > 140:
             continue
         options = _OPTIONS.search(item)
@@ -290,11 +348,13 @@ __all__ = [
     "OwnerSection",
     "device_ways",
     "every_step_rules",
+    "laid_out",
     "noted_details",
     "owner_answers",
     "owner_cases",
     "owner_head",
     "owner_sections",
+    "routes_only",
     "says_first",
     "section_for",
 ]

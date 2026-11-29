@@ -142,13 +142,13 @@ TONES: Final[dict[str, str]] = {
     "brief": "short and direct, every line as few words as it can be",
 }
 
-#: The owner's note for one draft, in characters. Real rewrite notes (who the agent is, what
-#: it says first, which English words stay, what it never claims) run 600 to 900 (founder,
-#: 21 Nov 2026), and Pip, passing on a request, writes them longer. An owner who lays out
-#: every step with its outcome and ways out (`agents.owner_plan`) needs about 2,500, so
-#: 4,000. The note is folded onto one line, so however long it is it stays inside
-#: "THE OWNER ASKS:" and cannot start a heading of its own.
-INSTRUCTION_MAX: Final = 4000
+#: The owner's note for one draft, in characters: as long as one message to Pip
+#: (`copilot.schemas.MAX_QUESTION_CHARS`). A request laid out under headings, with each
+#: step's cases, both phones' paths and the answers, runs past 5,000 (Rytu Khata, 29 Nov
+#: 2026), and a cap below it made Pip pass on its own summary instead of the owner's words.
+#: The note keeps its line breaks (`owner_plan_text.laid_out`); every prompt folds it onto
+#: one line where it prints it, so it stays inside "THE OWNER ASKS:" and starts no heading.
+INSTRUCTION_MAX: Final = 8000
 
 
 #: How the business has the people's numbers, by the campaign's declared consent source

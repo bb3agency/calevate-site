@@ -27,6 +27,7 @@ from apps.api.agents import give_callers_time, script_builder, script_gate, scri
 from apps.api.agents.extraction_routes import MAX_EXTRACTION_FIELDS
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
 from apps.api.agents.mistake_fixes import Holder
+from apps.api.agents.owner_plan_text import laid_out
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.agents.service import (
     CAMPAIGN_HOLDING_STATUSES,
@@ -830,7 +831,7 @@ class ScriptAskIn(BaseModel):
         if self.tone:
             ask["tone"] = self.tone
         if self.instruction and self.instruction.strip():
-            ask["instruction"] = " ".join(self.instruction.split())
+            ask["instruction"] = laid_out(self.instruction)
         return ask
 
 

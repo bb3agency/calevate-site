@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import test_conversations, test_fixes
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.agents.owner_plan import owner_plan
+from apps.api.agents.owner_plan_text import laid_out, owner_sections
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns import workspace as campaign_workspace
 from apps.api.copilot import id_kinds, run_control
@@ -430,7 +431,7 @@ def _ask(parsed: _DraftArgs) -> dict[str, str]:
     ask: dict[str, str] = {}
     if parsed.tone:
         ask["tone"] = parsed.tone
-    said = " ".join(strip_invisible(parsed.instruction or "").split())
+    said = laid_out(strip_invisible(parsed.instruction or ""))
     if said:
         ask["instruction"] = said
     return ask
@@ -451,16 +452,22 @@ def _with_owners_steps(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
     message, not from the model's wording of it. Only their latest message, or the one before
     a short go-ahead, counts: an older list must not override a later, different request.
     """
-    if owner_plan(ask.get("instruction")) is not None:
+    if _laid_out_by_them(ask.get("instruction")):
         return ask
     recent = said[-1:]
     if len(said) >= 2 and len(said[-1]) <= _GO_AHEAD_MAX:
         recent = said[-2:]
     for message in reversed(recent):
-        folded = " ".join(strip_invisible(message).split())
-        if len(folded) <= INSTRUCTION_MAX and owner_plan(folded) is not None:
-            return {**ask, "instruction": folded}
+        kept = laid_out(strip_invisible(message))
+        if len(kept) <= INSTRUCTION_MAX and _laid_out_by_them(kept):
+            return {**ask, "instruction": kept}
     return ask
+
+
+def _laid_out_by_them(text: str | None) -> bool:
+    """Whether `text` lays the call out: a numbered list of named steps (`owner_plan`), or
+    parts under headings (`owner_plan_text.owner_sections`)."""
+    return bool(text) and (owner_plan(text) is not None or bool(owner_sections(text or "")))
 
 
 async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:

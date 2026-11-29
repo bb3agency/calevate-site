@@ -49,6 +49,7 @@ from apps.api.agents.owner_plan_text import (
     device_ways,
     owner_cases,
     owner_sections,
+    routes_only,
     says_first,
     section_for,
 )
@@ -194,7 +195,13 @@ def owner_reason_answers(text: str) -> tuple[tuple[str, str], ...]:
     for section in owner_sections(text):
         if not _REASONS_LEAD.search(section.name):
             continue
-        cases = tuple(c for c in owner_cases(section.body) if not _CATCH_ALL.match(c[0]))
+        # A part whose cases only move the call on ("Already using it -> go to ...") is a
+        # step's ways out, not reasons, though its heading may say "the reason for the call".
+        cases = tuple(
+            c
+            for c in owner_cases(section.body)
+            if not _CATCH_ALL.match(c[0]) and not routes_only(c[1])
+        )
         if len(cases) >= 2:
             return cases
     return ()
