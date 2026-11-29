@@ -5,8 +5,9 @@ which is only the voice (founder, 22 Nov 2026). A campaign keeps its list in
 `campaigns.extraction_fields` and a line in `inbound_lines.extraction_fields`, in the
 extraction-schema field shape. It is read in two places, both from these columns:
 
-* the job's engine agent asks for these details (`script_builder.job_collect_fields`
-  compiles them into its script);
+* the job's engine agent asks for these details (`script_builder.campaign_collect_fields`
+  and `line_collect_fields` compile them into its script, `asking_only_noted` holding its
+  steps to them);
 * the post-call pipeline notes them (`workers/pipeline._load_call_context` picks the call's
   campaign's list, else its line's).
 

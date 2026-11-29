@@ -4414,7 +4414,7 @@ async def line_config(
     before it is stored (`script_builder.refuse_job_if_too_long`)."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.give_callers_time import holder_row
-    from apps.api.agents.script_builder import line_collect_fields
+    from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
 
     line = (
         await session.execute(
@@ -4439,11 +4439,9 @@ async def line_config(
     engine = get_engine()
     if script is None:
         script = CallScript.model_validate(line.script)
-    body = compile_call_script(
-        script,
-        collect=await line_collect_fields(session, line_id),
-        languages=_call_languages(agent),
-    )
+    collect = await line_collect_fields(session, line_id)
+    script = asking_only_noted(script, collect)
+    body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     off = set(line.actions_off or ())
     tools = await actions_service.declare(session, agent_id=agent_id, direction="inbound")
@@ -4910,7 +4908,7 @@ async def campaign_agent_row(
     asking for the campaign's own list. `script` stands in for the saved one, for a save
     measured before it is stored (`script_builder.refuse_job_if_too_long`)."""
     from apps.api.agents.give_callers_time import holder_row
-    from apps.api.agents.script_builder import campaign_collect_fields
+    from apps.api.agents.script_builder import asking_only_noted, campaign_collect_fields
     from apps.api.campaigns.settings import apply_overrides
 
     camp = (
@@ -4935,6 +4933,7 @@ async def campaign_agent_row(
         script = CallScript.model_validate(own)
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
+        script = asking_only_noted(script, collect)
         body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
         row = _line_agent_row(agent, script, body)
     held = cast(
