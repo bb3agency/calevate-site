@@ -177,6 +177,18 @@ function durationText(control: ConfigControl, amount: number): string {
 }
 
 /**
+ * Rupees as the setting holds them. `formatINRExact` cuts past the paisa because the money
+ * it is given was already rounded by the server; a setting is stored as it was set (an FX
+ * rate from the environment, say, to four places), so cutting would show a figure that is
+ * not the one in force.
+ */
+function moneyText(value: string): string {
+  const fraction = value.split(".")[1] ?? "";
+  if (fraction.length <= 2) return formatINRExact(value);
+  return `${formatINRExact(value).split(".")[0]}.${fraction}`;
+}
+
+/**
  * A value as a person reads it: On/Off, the option's label, ₹ with its unit, minutes, a
  * percentage, a grouped phone number. `null` is "Not set", never a blank.
  *
@@ -203,7 +215,7 @@ export function displayValue(
   if (typeof value === "string" && (kind === "select" || kind === "segmented")) {
     return optionFor(field, value)?.label ?? value;
   }
-  if (kind === "money_inr") return withUnit(formatINRExact(String(value)), control.unit);
+  if (kind === "money_inr") return withUnit(moneyText(String(value)), control.unit);
   if (kind === "percent" && typeof value === "number") return `${trimNumber(value * 100)}%`;
   if (kind === "duration" && typeof value === "number") return durationText(control, value);
   if (kind === "number" && typeof value === "number") {
