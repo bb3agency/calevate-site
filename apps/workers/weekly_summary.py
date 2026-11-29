@@ -1,6 +1,7 @@
 """The Monday run writing each account's weekly summary (`campaigns/weekly_summary`).
 
-One model call per account per IST week, on the background leg (`background_leg`: our Gemini
+One model call per account per IST week (two when the first answer needs its repair), on the
+background leg (`background_leg`: our Gemini
 first, Azure only where configured, never the Sarvam standby, whose terms permit training on
 its inputs). The input is `WeekFigures`, counts and the account's own campaign and step names,
 never a transcript (hard rule 6), and it waits for the owner to have turned Pip on, as every
@@ -14,6 +15,19 @@ together, so a paragraph we paid for is never off the books (hard rule 7); the s
 
 The schedule does not decide the week: `closed_week` converts the firing instant to IST and
 only ever names the week that has ended.
+
+THE CHECK. The answer is held to the facts it was given (`insight_check.problems`: no number
+the facts lack, none spelled out, the week's calls said, a rate never without its base, no
+provider named). A failing answer gets ONE repair, told only which digits and fact keys are
+wrong; one still failing is replaced by `weekly_summary.composed_summary`, written by our code
+from the same facts. A bad paragraph is never stored, and the owner still gets the week.
+
+Temperature 0.2: the job is restating given facts, where a low temperature is the vendor's
+advice for "a more deterministic or less open-ended response" (Gemini prompting strategies,
+aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026). No `reasoning_effort` is
+sent: the Azure rung's model takes none, and on Gemini the platform model's default applies
+(gemini-2.5-flash-lite thinks "Off" by default, aistudio.google.com/docs/thinking, read
+29 Nov 2026), which suits a task with nothing to work out.
 """
 
 from __future__ import annotations
@@ -37,7 +51,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.workers import chat
+from apps.workers import chat, insight_check
 from apps.workers.background_leg import BackgroundLeg, background_leg
 from apps.workers.extraction import azure_credentials
 from apps.workers.fleet_walk import FLEET_CURSOR_KEY, WalkBudget, resumed_walk
@@ -56,6 +70,12 @@ MAX_TENANTS_PER_RUN: Final = 500
 SUMMARY_TIMEOUT_S: Final = 60.0
 #: About 80 words of English, with room: the paragraph is cut to the column's limit anyway.
 SUMMARY_MAX_TOKENS: Final = 300
+#: Repairs after a first answer that fails `insight_check`; then our own paragraph is used.
+REPAIRS: Final = 1
+REPAIR_ASK: Final = (
+    "That paragraph does not keep to the facts. Write it again, keeping every rule, and fix "
+    "these:\n"
+)
 
 #: The walk's name for its resume cursor.
 WALK: Final = "weekly_summary"
@@ -81,50 +101,83 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
         figures = await weekly_summary.week_figures(session, moment)
         if figures.calls < weekly_summary.MIN_CALLS:
             return "quiet"
-        async with provider_health.watch(
-            "weekly_summary", chat.provider_of(leg.leg), model=leg.leg.wire_model
-        ):
-            outcome, tier = await leg.complete(
-                [
-                    {"role": "system", "content": weekly_summary.SYSTEM_PROMPT},
-                    {"role": "user", "content": weekly_summary.prompt_figures(figures)},
-                ],
-                timeout_s=SUMMARY_TIMEOUT_S,
-                temperature=0.2,
-                max_tokens=SUMMARY_MAX_TOKENS,
+        facts = weekly_summary.insight_facts(figures)
+        messages: list[chat.ChatMessage] = [
+            {"role": "system", "content": weekly_summary.SYSTEM_PROMPT},
+            {"role": "user", "content": weekly_summary.prompt_facts(figures)},
+        ]
+        summary, result, found = "", "composed", 0
+        for attempt in range(1 + REPAIRS):
+            async with provider_health.watch(
+                "weekly_summary", chat.provider_of(leg.leg), model=leg.leg.wire_model
+            ):
+                outcome, tier = await leg.complete(
+                    messages,
+                    timeout_s=SUMMARY_TIMEOUT_S,
+                    temperature=0.2,
+                    max_tokens=SUMMARY_MAX_TOKENS,
+                )
+            await _meter(session, tenant_id=tenant_id, leg=leg, outcome=outcome, tier=tier)
+            candidate = weekly_summary.clean_summary(outcome.content)
+            problems = insight_check.problems(
+                candidate,
+                facts,
+                required=weekly_summary.REQUIRED_FACTS,
+                pairs=weekly_summary.PAIRED_FACTS,
             )
-        summary = weekly_summary.clean_summary(outcome.content)
-        if summary:
-            await weekly_summary.store(
-                session,
-                tenant_id=tenant_id,
-                figures=figures,
-                summary=summary,
-                model=leg.meter_model,
-            )
-        if outcome.usage is not None:
-            await record_ai_assist_usage(
-                session,
-                tenant_id=tenant_id,
-                ref=new_assist_ref(),
-                tokens_in=outcome.usage.prompt_tokens,
-                tokens_out=outcome.usage.output_tokens,
-                cached_tokens_in=outcome.usage.cached_tokens_in,
-                model=leg.meter_model,
-                feature=ASSIST_FEATURE_WEEKLY_SUMMARY,
-                service_tier=tier,
-            )
-        else:
-            alert(
-                "CORE_LOGIC",
-                "weekly_summary_unmeterable",
-                detail=(
-                    "A weekly summary was paid for and the provider returned no usage block, "
-                    "so it could not be metered. Nothing was estimated."
-                ),
-                tenant_id=str(tenant_id),
-            )
-        return "written" if summary else "empty"
+            if not problems:
+                summary, result = candidate, "written" if attempt == 0 else "repaired"
+                break
+            found += len(problems)
+            messages = [
+                *messages,
+                {"role": "assistant", "content": candidate},
+                {"role": "user", "content": REPAIR_ASK + "\n".join(problems)},
+            ]
+        if not summary:
+            summary = weekly_summary.composed_summary(figures)
+        await weekly_summary.store(
+            session, tenant_id=tenant_id, figures=figures, summary=summary, model=leg.meter_model
+        )
+        # Counts only: a problem's text names digits and fact keys, the paragraph none of it.
+        log.info(
+            "weekly_summary_checked",
+            extra={"tenant_id": str(tenant_id), "result": result, "problems": found},
+        )
+        return result
+
+
+async def _meter(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    leg: BackgroundLeg,
+    outcome: chat.ChatOutcome,
+    tier: chat.ServiceTier,
+) -> None:
+    """Every answer paid for is on the ledger, the repaired one too (hard rule 7)."""
+    if outcome.usage is None:
+        alert(
+            "CORE_LOGIC",
+            "weekly_summary_unmeterable",
+            detail=(
+                "A weekly summary was paid for and the provider returned no usage block, "
+                "so it could not be metered. Nothing was estimated."
+            ),
+            tenant_id=str(tenant_id),
+        )
+        return
+    await record_ai_assist_usage(
+        session,
+        tenant_id=tenant_id,
+        ref=new_assist_ref(),
+        tokens_in=outcome.usage.prompt_tokens,
+        tokens_out=outcome.usage.output_tokens,
+        cached_tokens_in=outcome.usage.cached_tokens_in,
+        model=leg.meter_model,
+        feature=ASSIST_FEATURE_WEEKLY_SUMMARY,
+        service_tier=tier,
+    )
 
 
 async def live_tenants(session: AsyncSession) -> list[UUID]:

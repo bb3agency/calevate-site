@@ -71,7 +71,17 @@ export function WeeklySummaryCard() {
 }
 
 function Summary({ summary }: { summary: WeeklySummary }) {
-  const { calls = null, answer_rate: rate = null, goals = null, fixes = null } = summary.figures;
+  const {
+    calls = null,
+    answer_rate: rate = null,
+    answer_rate_pct: ratePct = null,
+    outgoing_placed: placed = null,
+    goals = null,
+    fixes = null,
+  } = summary.figures;
+  // The paragraph quotes `answer_rate_pct`, rounded from the counts; a week stored before it
+  // existed has only the rate.
+  const answered = ratePct !== null ? `${ratePct}%` : rate !== null ? percent(rate) : null;
   return (
     <div>
       <p className="text-meta text-ink-muted">
@@ -81,7 +91,12 @@ function Summary({ summary }: { summary: WeeklySummary }) {
       <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-muted tabular-nums">
         {calls !== null && <Fig term="Calls" value={formatCount(calls)} />}
         {/* Of outgoing calls placed only, while Calls counts incoming too (`week_figures`). */}
-        {rate !== null && <Fig term="Outgoing answered" value={percent(rate)} />}
+        {answered !== null && (
+          <Fig
+            term="Outgoing answered"
+            value={placed !== null ? `${answered} of ${formatCount(placed)}` : answered}
+          />
+        )}
         {goals !== null && <Fig term="Goals reached" value={formatCount(goals)} />}
         {fixes !== null && (
           <Fig

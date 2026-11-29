@@ -87,8 +87,15 @@ class DifferenceOut(_Out):
 
 class CompareOut(_Out):
     holders: list[HolderRowOut]
-    #: Null until two or more holders have `min_answered` answered calls.
+    #: Null until two or more holders have `min_answered` answered calls and one's goal rate
+    #: stands out (`best_state`).
     best_id: UUID | None
+    #: `too_few` (fewer than two measured), `too_close` (measured, none clearly ahead) or
+    #: `named`.
+    best_state: acct.BestState
+    #: How sure a named best is to beat the rest pooled: `best_chance_needed` or more.
+    best_chance: float | None
+    best_chance_needed: float | None
     differences: list[DifferenceOut]
     min_answered: int
     min_judged: int
@@ -201,6 +208,9 @@ async def account_improve(session: AsyncSession, *, include_spend: bool) -> Acco
         compare=CompareOut(
             holders=[_holder(h) for h in comparison.holders],
             best_id=comparison.best.id if comparison.best else None,
+            best_state=comparison.verdict.state,
+            best_chance=_round(comparison.verdict.chance),
+            best_chance_needed=_round(comparison.verdict.chance_needed),
             differences=[
                 DifferenceOut(kind=d.kind, best=d.best, others=d.others, instruction=d.instruction)
                 for d in comparison.differences
@@ -273,6 +283,9 @@ class WeekFiguresOut(_Out):
     calls: int | None = None
     answered: int | None = None
     answer_rate: float | None = None
+    #: The whole percentage the paragraph quotes, and the outgoing calls it is out of.
+    answer_rate_pct: int | None = None
+    outgoing_placed: int | None = None
     drop_off_step: str | None = None
     goals: int | None = None
     fixes: int | None = None

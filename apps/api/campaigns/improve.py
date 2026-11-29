@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.turn_checks import TurnProblem, turn_problems
 from apps.api.campaigns import learning, workspace
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import Block
 from apps.api.campaigns.service import validated_window
 from apps.api.core.errors import ProblemError
@@ -53,7 +54,8 @@ async def _row(session: AsyncSession, campaign_id: UUID, *, lock: bool = False) 
                 "SELECT c.id, c.tenant_id, c.agent_id, c.status, c.calling_hours, c.retry_policy, "
                 "c.best_hours_auto, c.best_hours_applied, c.opening_b, c.opening_test_result, "
                 "c.script, COALESCE(c.settings_overrides->>'language_primary', "
-                "a.language_primary) AS language FROM campaigns c "
+                f"a.language_primary) AS language, {effective_hours_sql('c')} AS hours_now "
+                "FROM campaigns c "
                 "JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid AND c.archived_at IS NULL"
                 + (" FOR UPDATE OF c" if lock else "")
             ),
@@ -67,6 +69,17 @@ async def _row(session: AsyncSession, campaign_id: UUID, *, lock: bool = False) 
 
 def _object(value: object) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
+
+
+def calling_hours_now(window: object) -> dict[str, Any] | None:
+    """The hours a campaign really calls in (`business_window.effective_hours_sql`): its
+    own, else its business's (D-1066). Best hours are measured and cut inside these, so a
+    campaign following its business's hours is never told, or moved, to call outside them;
+    reading `campaigns.calling_hours` alone would take the whole platform window for it."""
+    hours = _object(window)
+    if hours is None or not hours.get("start") or not hours.get("end"):
+        return None
+    return {"start": hours["start"], "end": hours["end"]}
 
 
 # --- Best hours ---------------------------------------------------------------------------
@@ -97,7 +110,7 @@ def _hhmm(moment: time) -> str:
 async def read_best_hours(session: AsyncSession, campaign_id: UUID) -> learning.BestHours:
     row = await _row(session, campaign_id)
     rates = await learning.answer_rate_by_hour(session, campaign_id)
-    return learning.best_block(rates, _object(row.calling_hours))
+    return learning.best_block(rates, calling_hours_now(row.hours_now))
 
 
 def applied_now(row: Any) -> dict[str, Any] | None:
@@ -115,12 +128,9 @@ async def apply_best_hours(
     """Narrow the calling hours to the best block. Refused until it is measured."""
     row = await _row(session, campaign_id, lock=True)
     rates = await learning.answer_rate_by_hour(session, campaign_id)
-    verdict = learning.best_block(rates, _object(row.calling_hours))
-    window = (
-        clamped_window(verdict.best.block, _object(row.calling_hours))
-        if verdict.best is not None
-        else None
-    )
+    hours = calling_hours_now(row.hours_now)
+    verdict = learning.best_block(rates, hours)
+    window = clamped_window(verdict.best.block, hours) if verdict.best is not None else None
     if window is None:
         raise ProblemError.business_rule(
             "campaign_best_hours_not_ready",
@@ -332,13 +342,21 @@ def practice_compare(own: str, second: str, *, language: str) -> PracticeCompari
 async def redo_hours(
     session: AsyncSession, source_id: UUID, calling_hours: dict[str, Any] | None
 ) -> dict[str, Any] | None:
-    """The source's best block when it is measured, else the source's own hours."""
-    verdict = learning.best_block(
-        await learning.answer_rate_by_hour(session, source_id), calling_hours
+    """The source's best block when it is measured, cut to the hours the source really
+    called in; else the source's own hours, None staying None so the draft keeps following
+    its business's."""
+    hours = calling_hours_now(
+        (
+            await session.execute(
+                text(f"SELECT {effective_hours_sql('c')} FROM campaigns c WHERE c.id = :cid"),
+                {"cid": source_id},
+            )
+        ).scalar_one_or_none()
     )
+    verdict = learning.best_block(await learning.answer_rate_by_hour(session, source_id), hours)
     if verdict.best is None:
         return calling_hours
-    return clamped_window(verdict.best.block, calling_hours) or calling_hours
+    return clamped_window(verdict.best.block, hours) or calling_hours
 
 
 async def redo_opening(session: AsyncSession, *, source_id: UUID, target_id: UUID) -> None:
@@ -388,14 +406,11 @@ async def run_improve(session: AsyncSession, campaign_id: UUID) -> ImproveRun:
     row = await _row(session, campaign_id, lock=True)
     hours = False
     if row.best_hours_auto:
+        now_hours = calling_hours_now(row.hours_now)
         verdict = learning.best_block(
-            await learning.answer_rate_by_hour(session, campaign_id), _object(row.calling_hours)
+            await learning.answer_rate_by_hour(session, campaign_id), now_hours
         )
-        window = (
-            clamped_window(verdict.best.block, _object(row.calling_hours))
-            if verdict.best is not None
-            else None
-        )
+        window = clamped_window(verdict.best.block, now_hours) if verdict.best is not None else None
         before = applied_now(row)
         if window is not None and (before is None or before.get("block") != window):
             await apply_best_hours(session, campaign_id, by="pip")
@@ -519,6 +534,7 @@ __all__ = [
     "PracticeComparison",
     "applied_now",
     "apply_best_hours",
+    "calling_hours_now",
     "clamped_window",
     "decide_opening",
     "practice_compare",

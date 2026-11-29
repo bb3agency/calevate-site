@@ -108,7 +108,8 @@ describe("Your week", () => {
       "/v1/improve/weekly-summaries?limit=26": [WEEKLY_SUMMARY, earlier],
     });
     expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
-    expect(screen.getByText("50%")).toBeTruthy();
+    // The whole percentage the paragraph quotes, with the outgoing calls it is out of.
+    expect(screen.getByText("50% of 80")).toBeTruthy();
     // The rate is of outgoing calls placed (`weekly_summary.week_figures`), while Calls counts
     // incoming too: unlabelled, it read as the share of all the week's calls answered.
     expect(screen.getByText("Outgoing answered")).toBeTruthy();
@@ -127,9 +128,28 @@ describe("Compare your campaigns", () => {
   });
 
   it("says too few calls to name a best one", async () => {
-    const compare = { ...FULL_ACCOUNT_IMPROVE.compare, best_id: null, differences: [] };
+    const compare = {
+      ...FULL_ACCOUNT_IMPROVE.compare,
+      best_id: null,
+      best_state: "too_few" as const,
+      differences: [],
+    };
     await render(<CompareCard slug="acme" />, account({ compare }));
     expect(await screen.findByText(/Too few calls to name a best one yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Use what works/ })).toBeNull();
+  });
+
+  it("names no best when the goal rates are too close to call", async () => {
+    const compare = {
+      ...FULL_ACCOUNT_IMPROVE.compare,
+      best_id: null,
+      best_state: "too_close" as const,
+      best_chance: 0.71,
+      differences: [],
+    };
+    await render(<CompareCard slug="acme" />, account({ compare }));
+    expect(await screen.findByText(/None stands out yet/)).toBeTruthy();
+    expect(screen.queryByText(/Too few calls/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Use what works/ })).toBeNull();
   });
 

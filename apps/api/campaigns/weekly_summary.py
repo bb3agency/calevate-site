@@ -5,6 +5,12 @@ The paragraph is written from `WeekFigures` alone: counts, rates, the name of th
 that lost the most people and the name of the best campaign or line. No transcript, caller
 word or phone number is read or sent (hard rule 6); `figures` is stored beside the paragraph
 so the page shows the numbers it was written from.
+
+THE MODEL WORKS OUT NO NUMBER. Every figure reaches it as the display string the page shows
+(`insight_facts`): percentages are rounded here from the counts, and each rate travels with
+the count it is out of, so the paragraph can quote rather than compute and the card and the
+paragraph cannot disagree. `workers/insight_check` then holds the paragraph to those strings,
+and `composed_summary` is the paragraph our own code writes when the model's still fails.
 """
 
 from __future__ import annotations
@@ -12,6 +18,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 from uuid import UUID
 
@@ -55,6 +62,16 @@ class WeekFigures:
     #: The business's own name for a call that reached its goal (`crm.stage_labels`), or
     #: None while it has not named one.
     goal_name: str | None = None
+    #: The counts `answer_rate` is out of and made of: its sample size.
+    outgoing_placed: int = 0
+    outgoing_answered: int = 0
+    #: `answer_rate` as the whole percentage the page and the paragraph both say.
+    answer_rate_pct: int | None = None
+    #: The judged calls of the holder `drop_off_step` was read on.
+    drop_off_judged: int = 0
+    #: The best holder's answered calls, the count its goal rate is out of.
+    best_answered: int = 0
+    best_goal_rate_pct: int | None = None
 
 
 def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
@@ -72,9 +89,17 @@ _REAL: Final = (
 )
 
 
-async def _worst_step(session: AsyncSession, since: datetime, until: datetime) -> tuple[str, int]:
+def whole_percent(part: int, whole: int) -> int:
+    """`part` of `whole` as a whole percentage, half rounded up, from the counts themselves
+    rather than a rounded rate (a stored 0.435 is 43.49999... in binary)."""
+    return int((Decimal(100 * part) / Decimal(whole)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+async def _worst_step(
+    session: AsyncSession, since: datetime, until: datetime
+) -> tuple[str, int, int]:
     """Each holder's steps judged as `diagnose.drop_off` judges them, over the week; the step
-    that lost the most people on any one holder."""
+    that lost the most people on any one holder, with that holder's judged calls."""
     rows = (
         await session.execute(
             text(
@@ -105,14 +130,14 @@ async def _worst_step(session: AsyncSession, since: datetime, until: datetime) -
                 int(r.step), str(r.name or ""), int(r.reached), int(r.not_reached), int(r.unclear)
             )
         )
-    best: tuple[str, int] = ("", 0)
+    best: tuple[str, int, int] = ("", 0, 0)
     for steps in by_holder.values():
         judged = max((s.reached + s.not_reached + s.unclear for s in steps), default=0)
         if judged < diagnose.MIN_JUDGED_CALLS:
             continue
         for s in diagnose.with_losses(steps):
             if s.lost_here > best[1]:
-                best = (s.name, s.lost_here)
+                best = (s.name, s.lost_here, judged)
     return best
 
 
@@ -164,21 +189,19 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
             {"since": since, "until": until},
         )
     ).one()
-    step, lost = await _worst_step(session, since, until)
+    step, lost, judged = await _worst_step(session, since, until)
     comparison = await account_improve.compare_holders(
         session, include_spend=False, now=until, since=since
     )
     best = comparison.best
     placed_out, answered_out = int(counts.placed_out), int(counts.answered_out)
+    measured = placed_out >= diagnose.MIN_ANSWERED_CALLS
+    best_measured = best is not None and best.goal_rate is not None
     return WeekFigures(
         week_start=monday.isoformat(),
         calls=int(counts.calls),
         answered=int(counts.answered),
-        answer_rate=(
-            round(answered_out / placed_out, 4)
-            if placed_out >= diagnose.MIN_ANSWERED_CALLS
-            else None
-        ),
+        answer_rate=round(answered_out / placed_out, 4) if measured else None,
         drop_off_step=step or None,
         drop_off_lost=lost,
         goals=int(counts.goals),
@@ -187,26 +210,132 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         best_goal_rate=round(best.goal_rate, 4) if best and best.goal_rate is not None else None,
         people_word=words.callers,
         goal_name=stages.get("hot"),
+        outgoing_placed=placed_out,
+        outgoing_answered=answered_out,
+        answer_rate_pct=whole_percent(answered_out, placed_out) if measured else None,
+        drop_off_judged=judged if step else 0,
+        best_answered=best.answered if best else 0,
+        best_goal_rate_pct=(
+            whole_percent(best.goals, best.answered) if best and best_measured else None
+        ),
     )
 
 
-#: What the model is told. The figures are the only facts it may use; the owner reads the
-#: result, so it names no provider (D-679) and is plain prose a phone screen shows.
+def _count(n: int) -> str:
+    # Plain digits, no grouping: the check compares digit runs, and "1,200" is two of them.
+    return str(n)
+
+
+def insight_facts(figures: WeekFigures) -> dict[str, str]:
+    """What the model is given: every figure as the string it must appear as, and only the
+    figures that hold. A rate below its sample is left out together with the count it would
+    be out of, so nothing invites the model to say it. The week's date is not a fact: the
+    note says "last week", and its digits would let a stray figure pass the check."""
+    facts: dict[str, str] = {
+        "calls": _count(figures.calls),
+        "answered": _count(figures.answered),
+        "goals": _count(figures.goals),
+        "fixes": _count(figures.fixes),
+        "people_word": figures.people_word,
+    }
+    if figures.goal_name:
+        facts["goal_name"] = figures.goal_name
+    if figures.answer_rate_pct is not None:
+        facts["answer_rate"] = f"{figures.answer_rate_pct}%"
+        facts["outgoing_placed"] = _count(figures.outgoing_placed)
+        facts["outgoing_answered"] = _count(figures.outgoing_answered)
+    if figures.drop_off_step:
+        facts["drop_off_step"] = figures.drop_off_step
+        facts["drop_off_lost"] = _count(figures.drop_off_lost)
+        facts["drop_off_judged"] = _count(figures.drop_off_judged)
+    if figures.best_name:
+        facts["best_name"] = figures.best_name
+        if figures.best_goal_rate_pct is not None:
+            facts["best_goal_rate"] = f"{figures.best_goal_rate_pct}%"
+            facts["best_answered"] = _count(figures.best_answered)
+    return facts
+
+
+#: Facts the paragraph must say whenever they are given: the week's calls are the sample
+#: everything else is out of, and the rest is what the owner reads the note for.
+REQUIRED_FACTS: Final = ("calls", "answer_rate", "drop_off_step", "best_name")
+#: A percentage is never said without the count it is out of.
+PAIRED_FACTS: Final = {"answer_rate": "outgoing_placed", "best_goal_rate": "best_answered"}
+
+#: What the model is told. The facts are the only things it may say; the owner reads the
+#: result, so it names no provider (D-679) and is plain prose a phone screen shows. The
+#: example's figures and names are invented and belong to no trade.
 SYSTEM_PROMPT: Final = (
-    "You write a short weekly note to a small-business owner about how their AI phone agents "
-    "did last week. Write one paragraph of at most 80 words in plain, friendly English. Use "
-    "only the figures in the JSON you are given and never invent a number, a name or a cause. "
-    "Say the answer rate as a percentage when it is given, the script step where most people "
-    "dropped off when one is named, how many fixes were made, and which campaign did best "
-    "when one is named. Call the people on the calls by people_word, and when goal_name is "
-    "given, call a reached goal by that name. Leave out anything that is null. No markdown, "
-    "lists, headings, emoji "
-    "or quotation marks. Do not name any company or technology provider."
+    "You write a short weekly note to a business owner about how their AI phone agents did "
+    "last week. You are given FACTS as JSON. Every value is already worked out and written "
+    "the way it must appear. Write one paragraph of at most 80 words in plain, friendly "
+    "English.\n"
+    "Rules:\n"
+    "1. Use only the facts. Copy every number exactly as the facts write it, in digits, with "
+    "its % sign where it has one. Never work out a number of your own: no totals, "
+    "differences, averages, fractions or percentages, and no number written as a word.\n"
+    "2. Always say how many calls there were (calls).\n"
+    "3. When answer_rate is given, say it with outgoing_placed, the outgoing calls it is "
+    "out of.\n"
+    "4. When drop_off_step is given, say it is the script step that lost the most people: "
+    "drop_off_lost of drop_off_judged judged calls stopped there.\n"
+    "5. When best_name is given, say it did best. When you give best_goal_rate, give "
+    "best_answered beside it, the answered calls it is out of.\n"
+    "6. Say how many fixes were made.\n"
+    "7. Call the people on the calls people_word. When goal_name is given, call a reached "
+    "goal by that name.\n"
+    "8. Never add a name, a cause, a comparison with another week or advice the facts do "
+    "not hold. A fact that is not given is not mentioned.\n"
+    "9. No markdown, lists, headings, emoji or quotation marks. Do not name any company or "
+    "technology provider.\n"
+    "Example. FACTS: "
+    '{"answer_rate": "40%", "answered": "30", "best_answered": "20", "best_goal_rate": '
+    '"25%", "best_name": "Spring follow-up", "calls": "48", "fixes": "1", "goals": "6", '
+    '"outgoing_answered": "16", "outgoing_placed": "40", "people_word": "customers"}\n'
+    "Paragraph: Last week your agents had 48 calls and 30 were answered. 40% of 40 "
+    "outgoing calls were picked up, and 6 customers reached the goal. Spring follow-up did "
+    "best, reaching its goal on 25% of its 20 answered calls. 1 fix was made."
 )
 
 
-def prompt_figures(figures: WeekFigures) -> str:
+def prompt_facts(figures: WeekFigures) -> str:
+    return json.dumps(insight_facts(figures), ensure_ascii=False, sort_keys=True)
+
+
+def stored_figures(figures: WeekFigures) -> str:
     return json.dumps(asdict(figures), ensure_ascii=False, sort_keys=True)
+
+
+def _plural(count: str, one: str, many: str) -> str:
+    return f"{count} {one if count == '1' else many}"
+
+
+def composed_summary(figures: WeekFigures) -> str:
+    """The paragraph our own code writes from the same facts, for a week whose model answer
+    still failed `insight_check` after its repair: plainer, and right by construction."""
+    facts = insight_facts(figures)
+    answered = facts["answered"]
+    parts = [
+        f"Last week your agents had {_plural(facts['calls'], 'call', 'calls')} and {answered} "
+        f"{'was' if answered == '1' else 'were'} answered."
+    ]
+    if "answer_rate" in facts:
+        placed = _plural(facts["outgoing_placed"], "outgoing call", "outgoing calls")
+        parts.append(f"{facts['answer_rate']} of {placed} were picked up.")
+    parts.append(f"{facts['goals']} reached {facts.get('goal_name', 'the goal')}.")
+    if "drop_off_step" in facts:
+        parts.append(
+            f"The step {facts['drop_off_step']} lost the most {facts['people_word']}: "
+            f"{facts['drop_off_lost']} of {facts['drop_off_judged']} judged calls."
+        )
+    if "best_name" in facts:
+        rate = ""
+        if "best_goal_rate" in facts:
+            base = _plural(facts["best_answered"], "answered call", "answered calls")
+            rate = f", reaching its goal on {facts['best_goal_rate']} of its {base}"
+        parts.append(f"{facts['best_name']} did best{rate}.")
+    parts.append(f"{_plural(facts['fixes'], 'fix was', 'fixes were')} made.")
+    return clean_summary(" ".join(parts))
 
 
 def clean_summary(content: str | None) -> str:
@@ -245,7 +374,7 @@ async def store(
             "t": tenant_id,
             "w": date.fromisoformat(figures.week_start),
             "s": summary,
-            "f": prompt_figures(figures),
+            "f": stored_figures(figures),
             "m": model,
         },
     )
@@ -286,14 +415,20 @@ async def list_summaries(session: AsyncSession, *, limit: int) -> list[StoredSum
 __all__ = [
     "MAX_LISTED",
     "MIN_CALLS",
+    "PAIRED_FACTS",
+    "REQUIRED_FACTS",
     "SYSTEM_PROMPT",
     "StoredSummary",
     "WeekFigures",
     "clean_summary",
     "closed_week",
+    "composed_summary",
     "has_summary",
+    "insight_facts",
     "list_summaries",
-    "prompt_figures",
+    "prompt_facts",
     "store",
+    "stored_figures",
     "week_figures",
+    "whole_percent",
 ]

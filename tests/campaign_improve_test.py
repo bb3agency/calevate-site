@@ -259,6 +259,32 @@ async def test_best_hours_apply_in_one_press_and_undo_puts_them_back() -> None:
     assert row[0] is None and row[1] is None
 
 
+async def test_best_hours_stay_inside_the_business_hours_a_campaign_follows() -> None:
+    """FAILS IF: a campaign with no hours of its own (so it follows its business's, D-1066)
+    is told, or moved, to call outside them: here the 9am-noon block wins, and the business
+    opens at 10."""
+    account = await _account()
+    campaign_id = await _campaign(account, status="running")
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO lead_call_policies (id, tenant_id, hours_start, hours_end) "
+                "VALUES (gen_random_uuid(), :t, '10:00', '18:00')"
+            ),
+            {"t": account.tenant_id},
+        )
+    await _tried(account, campaign_id, hour=11, people=60, reached=55, first=0)
+    await _tried(account, campaign_id, hour=13, people=60, reached=10, first=1000)
+    await _tried(account, campaign_id, hour=19, people=60, reached=30, first=2000)
+    async with tenant_session(account.tenant_id) as session:
+        verdict = await improve.read_best_hours(session, campaign_id)
+        assert all(time(10) <= b.block.start and b.block.end <= time(18) for b in verdict.blocks)
+        assert verdict.best is not None and verdict.best.block == Block(time(10), time(12))
+        applied = await improve.apply_best_hours(session, campaign_id, by="owner")
+    assert applied["block"] == {"start": "10:00", "end": "12:00"}
+    assert applied["before"] is None, "Undo gives the campaign back to the business's hours"
+
+
 async def test_pip_applies_only_when_allowed_and_its_undo_turns_it_off() -> None:
     account = await _account()
     campaign_id = await _campaign(account, status="running")

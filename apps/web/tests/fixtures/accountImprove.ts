@@ -8,6 +8,9 @@ export const EMPTY_ACCOUNT_IMPROVE: AccountImprove = {
   compare: {
     holders: [],
     best_id: null,
+    best_state: "too_few",
+    best_chance: null,
+    best_chance_needed: null,
     differences: [],
     min_answered: 20,
     min_judged: 10,
@@ -99,6 +102,9 @@ export const FULL_ACCOUNT_IMPROVE: AccountImprove = {
       },
     ],
     best_id: "camp-best",
+    best_state: "named",
+    best_chance: 0.9912,
+    best_chance_needed: 0.9833,
     differences: [
       {
         kind: "opening_length",
@@ -162,7 +168,15 @@ export const WEEKLY_SUMMARY: WeeklySummary = {
   id: "sum-1",
   week_start: "2026-11-16",
   paragraph: "Your agents answered half the people they called. Most stopped at the price step. Rytu Khata installs did best.",
-  figures: { calls: 120, answer_rate: 0.5, goals: 23, fixes: 4, best_name: "Rytu Khata installs" },
+  figures: {
+    calls: 120,
+    answer_rate: 0.5,
+    answer_rate_pct: 50,
+    outgoing_placed: 80,
+    goals: 23,
+    fixes: 4,
+    best_name: "Rytu Khata installs",
+  },
   created_at: "2026-11-23T02:20:00Z",
 };
 

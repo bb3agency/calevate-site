@@ -34,7 +34,7 @@ from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
-from apps.api.campaigns.learning import ANSWERED_SQL
+from apps.api.campaigns.learning import ANSWERED_SQL, chance_better
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
@@ -243,13 +243,35 @@ class Difference:
     instruction: str | None
 
 
+BestState = Literal["too_few", "too_close", "named"]
+
+#: The chance of naming a best holder that is not really ahead, shared among the measured
+#: holders it could have been (Bonferroni): the top of k noisy rates is the most-overstated
+#: of k, so two holders need 97.5% and five need 99%.
+BEST_FALSE_CHANCE: Final = 0.05
+
+
+@dataclass(frozen=True, slots=True)
+class BestVerdict:
+    state: BestState
+    best: HolderFigures | None = None
+    #: The chance the top holder's goal rate beats the other measured holders' pooled
+    #: (`learning.chance_better`); None below two measured holders.
+    chance: float | None = None
+    chance_needed: float | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Comparison:
     holders: list[HolderFigures]
-    best: HolderFigures | None
+    verdict: BestVerdict
     differences: list[Difference] = field(default_factory=list)
     total_spend_inr: Decimal | None = None
     total_goals: int = 0
+
+    @property
+    def best(self) -> HolderFigures | None:
+        return self.verdict.best
 
     @property
     def total_cost_per_goal_inr(self) -> Decimal | None:
@@ -326,7 +348,9 @@ async def compare_holders(
     ).all()
     if not rows:
         return Comparison(
-            holders=[], best=None, total_spend_inr=Decimal("0.00") if include_spend else None
+            holders=[],
+            verdict=BestVerdict("too_few"),
+            total_spend_inr=Decimal("0.00") if include_spend else None,
         )
     campaign_ids = [r.hid for r in rows if r.kind == "campaign"]
     line_ids = [r.hid for r in rows if r.kind == "inbound_line"]
@@ -382,11 +406,11 @@ async def compare_holders(
                 calling_hours=_hours(detail.calling_hours),
             )
         )
-    best = best_holder(holders)
+    verdict = best_verdict(holders)
     return Comparison(
         holders=holders,
-        best=best,
-        differences=differences(best, holders) if best else [],
+        verdict=verdict,
+        differences=differences(verdict.best, holders) if verdict.best else [],
         total_spend_inr=(
             sum((h.spend_inr or Decimal("0.00") for h in holders), Decimal("0.00"))
             if include_spend
@@ -396,14 +420,31 @@ async def compare_holders(
     )
 
 
-def best_holder(holders: list[HolderFigures]) -> HolderFigures | None:
-    """The holder with the highest goal rate, once two or more have enough answered calls to
-    have one: a single measured holder has nothing to be best against."""
+def best_verdict(holders: list[HolderFigures]) -> BestVerdict:
+    """The holder with the highest goal rate, named only when it is clearly ahead.
+
+    Two or more holders need enough answered calls to have a rate: a single measured holder
+    has nothing to be best against. Then the top one is named only when the chance that its
+    rate beats the others' pooled reaches `1 - BEST_FALSE_CHANCE / k`. Ranking raw rates
+    is the error Evan Miller's "How Not To Sort By Average Rating" (evanmiller.org, 2009,
+    read 29 Nov 2026) describes, a few lucky calls outranking many; and "Use what works"
+    copies the best holder's opening and steps into the others, so a lucky week must not
+    decide it."""
     measured = [h for h in holders if h.goal_rate is not None]
     if len(measured) < 2:
-        return None
+        return BestVerdict("too_few")
     top = max(measured, key=lambda h: (h.goal_rate or 0.0, h.answered))
-    return top if (top.goal_rate or 0.0) > 0 else None
+    rest = [h for h in measured if h.id != top.id]
+    chance = chance_better(
+        base_successes=sum(h.goals for h in rest),
+        base_people=sum(h.answered for h in rest),
+        other_successes=top.goals,
+        other_people=top.answered,
+    )
+    needed = 1 - BEST_FALSE_CHANCE / len(measured)
+    if top.goals == 0 or chance < needed:
+        return BestVerdict("too_close", chance=chance, chance_needed=needed)
+    return BestVerdict("named", best=top, chance=chance, chance_needed=needed)
 
 
 def differences(best: HolderFigures, holders: list[HolderFigures]) -> list[Difference]:
@@ -680,6 +721,7 @@ async def pip_fixes(session: AsyncSession, *, now: datetime | None = None) -> li
 
 
 __all__ = [
+    "BEST_FALSE_CHANCE",
     "MAX_FIXES",
     "MAX_HOLDERS",
     "MAX_NUMBERS",
@@ -689,6 +731,8 @@ __all__ = [
     "SPAM_DROP_RATIO",
     "TOO_OFTEN_DAYS",
     "WINDOW_DAYS",
+    "BestState",
+    "BestVerdict",
     "Comparison",
     "ContactHealth",
     "Difference",
@@ -698,7 +742,7 @@ __all__ = [
     "NumberHealth",
     "NumberWeek",
     "PipFix",
-    "best_holder",
+    "best_verdict",
     "compare_holders",
     "contact_health",
     "differences",
