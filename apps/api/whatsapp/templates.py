@@ -3,8 +3,8 @@ client's own (D-784).
 
 Every in-call WhatsApp is a template, because we cannot see the client's 24-hour window
 (`actions/whatsapp.py`). On connect, Calevate submits up to four UTILITY templates (those the
-business needs, `standard_for`) in Telugu, Hindi and English to the client's account; the
-client may add their own. Meta reviews each one
+business needs, `standard_for`) to the client's account, in each language it may use that
+has the founder's wording (`standard_languages`); the client may add their own. Meta reviews each one
 ("can take up to 24 hours", templates/template-review.md, read 15 Oct 2026) and reports the
 outcome on the `message_template_status_update` webhook, which `apply_status_update` records.
 
@@ -48,9 +48,6 @@ log = get_logger(__name__)
 #: because a template goes out in the business's name.
 TEMPLATE_PERMISSION: Final = "org:manage"
 
-#: The languages Calevate's own templates are submitted in, as Meta codes them
-#: (templates/supported-languages.md: Telugu `te`, Hindi `hi`, English `en`).
-STANDARD_LANGUAGES: Final = ("te", "hi", "en")
 #: The regional English codes Meta lists beside plain `en` (templates/supported-languages.md).
 ENGLISH_VARIANTS: Final = ("en_US", "en_GB", "en_IN")
 
@@ -93,6 +90,11 @@ class StandardTemplate:
 
 #: The blank that holds the business's own name, in every standard template that has one.
 BUSINESS_NAME_VARIABLE: Final = "Your business name"
+#: The blank that holds the number a person calls the business on.
+BUSINESS_PHONE_VARIABLE: Final = "Your phone number"
+#: The language a standard template is always submitted in: Meta's own plain English code,
+#: the safe fallback `spoken_lines` documents for a language with no line.
+FALLBACK_LANGUAGE: Final = "en"
 
 
 #: Calevate's standard UTILITY templates, their bodies the founder's
@@ -105,7 +107,7 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         purpose="booking_confirmed",
         name="calevate_booking_confirmed",
         variables=("Your business name", "Booking date and time", "Your phone number"),
-        examples=("Lakshmi Traders", "Friday 18 October, 4 pm", "+91 98765 43210"),
+        examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         needs=("takes_bookings",),
         bodies=spoken_lines.lines("whatsapp.booking_confirmed"),
     ),
@@ -113,7 +115,7 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         purpose="details_requested",
         name="calevate_details_you_asked_for",
         variables=("Your business name", "The details", "Your phone number"),
-        examples=("Lakshmi Traders", "Open 9 am to 7 pm, Monday to Saturday", "+91 98765 43210"),
+        examples=("Your business", "the address and opening hours", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.details_requested"),
     ),
     StandardTemplate(
@@ -130,7 +132,7 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         purpose="callback_time",
         name="calevate_call_back_time",
         variables=("Your business name", "Call-back time", "Your phone number"),
-        examples=("Lakshmi Traders", "Friday 18 October, 4 pm", "+91 98765 43210"),
+        examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.callback_time"),
     ),
 )
@@ -353,11 +355,28 @@ def standard_for(caps: Capabilities) -> tuple[StandardTemplate, ...]:
     )
 
 
-def _examples(template: StandardTemplate, business_name: str | None) -> tuple[str, ...]:
-    """The examples Meta reviews, with the business's own name where a blank holds it:
-    a reviewer reads the real business, not another trade's."""
+def standard_languages(tenant_id: UUID | None = None) -> tuple[str, ...]:
+    """The Meta codes this business's standard templates are submitted in: each language it
+    may use (`client_template_languages`) that every standard template has wording for, and
+    plain English always. A language the platform starts offering joins once its lines are in
+    `spoken_lines.json`; none is listed here."""
+    written = set.intersection(*(set(t.bodies) for t in STANDARD))
+    offered = [code for code in client_template_languages(tenant_id) if code in written]
+    return tuple(dict.fromkeys([*offered, FALLBACK_LANGUAGE]))
+
+
+def _clean(value: object) -> str | None:
+    return " ".join(str(value or "").split()) or None
+
+
+def _examples(
+    template: StandardTemplate, business_name: str | None, phone: str | None = None
+) -> tuple[str, ...]:
+    """The examples Meta reviews, with the business's own name and number where a blank holds
+    them: a reviewer reads the real business, not another trade's."""
+    own = {BUSINESS_NAME_VARIABLE: business_name, BUSINESS_PHONE_VARIABLE: phone}
     return tuple(
-        business_name if label == BUSINESS_NAME_VARIABLE and business_name else example
+        own.get(label) or example
         for label, example in zip(template.variables, template.examples, strict=True)
     )
 
@@ -367,14 +386,19 @@ async def seed_standard(
 ) -> dict[str, int]:
     """Store and submit every standard template this business needs and does not have."""
     counts = {"submitted": 0, "failed": 0, "already": 0}
-    business_name = (
+    business_name, phone = (
         await session.execute(
-            text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+            text(
+                "SELECT o.name, a.display_phone_number FROM organizations o "
+                "LEFT JOIN whatsapp_accounts a ON a.id = :aid WHERE o.id = :tid"
+            ),
+            {"tid": tenant_id, "aid": account_id},
         )
-    ).scalar()
+    ).one()
+    languages = standard_languages(tenant_id)
     for template in standard_for(await capabilities_for(session, tenant_id)):
-        examples = _examples(template, " ".join(str(business_name or "").split()) or None)
-        for language in STANDARD_LANGUAGES:
+        examples = _examples(template, _clean(business_name), _clean(phone))
+        for language in languages:
             new_id = await insert_template(
                 session,
                 tenant_id=tenant_id,
@@ -453,12 +477,14 @@ async def apply_status_update(
 
 
 __all__ = [
+    "BUSINESS_NAME_VARIABLE",
+    "BUSINESS_PHONE_VARIABLE",
     "ENGLISH_VARIANTS",
+    "FALLBACK_LANGUAGE",
     "MAX_TEMPLATES_PER_ACCOUNT",
     "MAX_VARIABLES",
     "META_STATUS",
     "STANDARD",
-    "STANDARD_LANGUAGES",
     "TEMPLATE_CHECK_JOB",
     "StandardTemplate",
     "StatusUpdate",
@@ -470,5 +496,6 @@ __all__ = [
     "map_meta_status",
     "seed_standard",
     "standard_for",
+    "standard_languages",
     "submit",
 ]
