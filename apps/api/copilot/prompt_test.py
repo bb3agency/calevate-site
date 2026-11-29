@@ -763,6 +763,15 @@ def test_the_closing_rules_never_ask_for_the_claim_in_the_calling_turn() -> None
     assert "with every fill or suggestion, say" not in rules
 
 
+def test_both_realms_closing_rules_ask_for_numbers_exactly_as_looked_up() -> None:
+    """In the last message, where a model resolves a conflict; the check that enforces it
+    is `grounding.py` (D-1075)."""
+    from apps.api.copilot.admin_prompt import ADMIN_CLOSING_RULES
+
+    for rules in (prompt_module.CLOSING_RULES, ADMIN_CLOSING_RULES):
+        assert "exactly as the lookup returned it" in rules
+
+
 def test_a_screen_that_does_not_say_renders_as_before() -> None:
     rendered = prompt_module.render_screen(PAYLOAD)
     assert "saves=" not in rendered and "spoken_language=" not in rendered

@@ -153,7 +153,8 @@ relevant AS (
 )
 SELECT m.id, m.kind, m.content, m.screen_route,
        (m.id IN (SELECT id FROM recent))   AS from_recent,
-       (m.id IN (SELECT id FROM relevant)) AS from_relevant
+       (m.id IN (SELECT id FROM relevant)) AS from_relevant,
+       m.created_at
 FROM admin_copilot_memories m, q
 WHERE m.id IN (SELECT id FROM recent) OR m.id IN (SELECT id FROM relevant)
 ORDER BY
@@ -226,6 +227,7 @@ async def recall(
                 screen_route=None if row[3] is None else str(row[3]),
                 from_recent=bool(row[4]),
                 from_relevant=bool(row[5]),
+                created_at=row[6],
             )
         )
     return tuple(recalled)

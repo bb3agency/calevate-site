@@ -236,6 +236,25 @@ async def test_a_semantic_fact_is_recalled_beside_episodes() -> None:
         )
     assert fact in [item.id for item in recalled]
     assert memory.render_for_prompt(recalled).startswith("<memory>")
+    # Dated, so a twenty-day-old fact cannot pass for today's (D-1075).
+    written = next(item for item in recalled if item.id == fact).created_at
+    assert written is not None
+    assert datetime.now(UTC) - written > timedelta(days=19)
+
+
+def test_a_recalled_memory_carries_its_india_date() -> None:
+    """A figure in a memory may be stale; the model is shown when it was said, in IST."""
+    item = memory.RecalledMemory(
+        id=uuid.uuid4(),
+        kind=memory.KIND_EPISODIC,
+        content="Asked: how many hot leads? Answered: 12.",
+        screen_route=None,
+        from_recent=False,
+        from_relevant=True,
+        created_at=datetime(2026, 11, 19, 20, 0, tzinfo=UTC),
+    )
+    assert ' on="2026-11-20"' in memory.render_for_prompt((item,))
+    assert "look up again" in memory.REMEMBERED_LABEL
 
 
 async def test_a_question_with_no_searchable_words_still_recalls_the_recent() -> None:

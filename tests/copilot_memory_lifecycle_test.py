@@ -213,8 +213,15 @@ class _StubProvider:
     episodes and asks only about calls whose prompt carries that marker.
     """
 
-    def __init__(self, facts: list[str], *, usage: chat.TokenUsage | None = None) -> None:
+    def __init__(
+        self,
+        facts: list[str],
+        *,
+        usage: chat.TokenUsage | None = None,
+        outdated: list[int] | None = None,
+    ) -> None:
         self.facts = facts
+        self.outdated = outdated
         self.calls: list[str] = []
         self.usage = usage or chat.TokenUsage(prompt_tokens=400, output_tokens=40)
         self.max_tokens: list[int | None] = []
@@ -224,8 +231,11 @@ class _StubProvider:
         self.max_tokens.append(kwargs.get("max_tokens"))
         import json
 
+        answer: dict[str, Any] = {"facts": self.facts}
+        if self.outdated is not None:
+            answer["outdated"] = self.outdated
         return chat.ChatOutcome(
-            content=json.dumps({"facts": self.facts}),
+            content=json.dumps(answer),
             finish_reason="stop",
             usage=self.usage,
         )
@@ -239,8 +249,13 @@ def stub_provider(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Azure 'configured', and `chat.complete` replaced. Returns a factory so a test can
     choose what the model says."""
 
-    def install(facts: list[str], *, usage: chat.TokenUsage | None = None) -> _StubProvider:
-        provider = _StubProvider(facts, usage=usage)
+    def install(
+        facts: list[str],
+        *,
+        usage: chat.TokenUsage | None = None,
+        outdated: list[int] | None = None,
+    ) -> _StubProvider:
+        provider = _StubProvider(facts, usage=usage, outdated=outdated)
         monkeypatch.setattr(
             copilot_memory, "azure_credentials", lambda: ("res", "key", "gpt-4o-mini-dep")
         )
@@ -338,6 +353,79 @@ async def test_a_fact_learned_twice_is_stored_once(stub_provider: Any) -> None:
     await copilot_memory.distil_copilot_memories({})
 
     assert await _count(tenant_id, kind=memory.KIND_SEMANTIC) == 1
+
+
+async def _semantic_rows(tenant_id: uuid.UUID) -> list[str]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT content FROM copilot_memories WHERE kind = 'semantic' ORDER BY content")
+        )
+        return [str(row) for row in rows.scalars().all()]
+
+
+async def test_a_fact_the_owner_says_has_changed_is_replaced_not_kept_beside(
+    stub_provider: Any,
+) -> None:
+    """FAILS IF: an old remembered fact survives the conversation that changed it, so Pip
+    is shown both and may repeat the wrong one (D-1075)."""
+    tenant_id, user_id = await _tenant_with_user()
+    await _write(
+        tenant_id, user_id, "The business opens at nine.", kind=memory.KIND_SEMANTIC, age_days=9
+    )
+    await _write(
+        tenant_id, user_id, "The owner writes in Telugu.", kind=memory.KIND_SEMANTIC, age_days=8
+    )
+    marker = await _quiet_conversation(tenant_id, user_id)
+    provider = stub_provider(["The business opens at ten."], outdated=[2, 7, 0])
+
+    await copilot_memory.distil_copilot_memories({})
+
+    prompt = next(call for call in provider.calls if marker in call)
+    # Newest first, numbered as the model is asked to name them.
+    assert "1. The owner writes in Telugu.\n2. The business opens at nine." in prompt
+    assert await _semantic_rows(tenant_id) == [
+        "The business opens at ten.",
+        "The owner writes in Telugu.",
+    ]
+
+
+async def test_no_remembered_fact_is_retired_without_being_named(stub_provider: Any) -> None:
+    tenant_id, user_id = await _tenant_with_user()
+    await _write(
+        tenant_id, user_id, "The business opens at nine.", kind=memory.KIND_SEMANTIC, age_days=9
+    )
+    await _quiet_conversation(tenant_id, user_id)
+    stub_provider(["Deliveries go out twice a day."])
+
+    await copilot_memory.distil_copilot_memories({})
+
+    assert await _semantic_rows(tenant_id) == [
+        "Deliveries go out twice a day.",
+        "The business opens at nine.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "known", "expected"),
+    [
+        ('{"facts": [], "outdated": [1, 3]}', 3, [0, 2]),
+        ('{"facts": [], "outdated": [0, 4, -1, true, "2", 2.0, 2]}', 3, [1]),
+        ('{"facts": []}', 3, []),
+        ('{"facts": [], "outdated": [1]}', 0, []),
+        ("not json", 3, []),
+        ('["outdated"]', 3, []),
+    ],
+)
+def test_only_a_named_fact_in_range_is_retired(
+    answer: str, known: int, expected: list[int]
+) -> None:
+    assert copilot_memory._outdated_of(answer, known) == expected
+
+
+def test_the_distiller_takes_facts_from_the_owner_not_from_the_assistant() -> None:
+    prompt = copilot_memory._SYSTEM_PROMPT
+    assert "Take facts only from what the owner said" in prompt
+    assert "never as the source of a fact" in prompt
 
 
 async def test_a_live_conversation_is_left_alone(stub_provider: Any) -> None:

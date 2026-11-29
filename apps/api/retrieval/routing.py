@@ -14,6 +14,13 @@ testable, it is auditable, and — the property no classifier model has — it g
 answer twice. A learned router earns its place only when somebody can show a question class
 this table gets wrong and a rule cannot fix; that is a decision-log entry, not a refactor.
 
+**ON THE DASHBOARD A ROUTE DECIDES COST, NOT THE ANSWER (D-1075).** Whichever tier this
+picks, the other fills a weak result after retrieval: a weak compiled answer is topped up
+from the store (`tiered.KnowledgeRetriever._fill_from_store`) and a store answer is led by
+the compiled block's strong lines (`tiered.lead_with_compiled`). A miss here therefore costs
+one store query, which is less than the model call a classification step would spend to
+avoid it, so the table stays.
+
 **THE TABLE IS THE FEATURE.** It is data, ordered, with a reason on every row, and a human
 adds a row without reading a line of the code below it. First match wins, so ORDER IS
 MEANING: the rows that must beat a later, broader row come first, and each says why.

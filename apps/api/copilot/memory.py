@@ -59,12 +59,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.plans import IST
 from apps.api.copilot.models import MAX_CONTENT_CHARS, SEARCH_CONFIG
 from apps.api.copilot.prompt import xml_attr, xml_text
 from apps.api.copilot.schemas import clipped
@@ -115,6 +117,14 @@ RELEVANCE_WEIGHT: Final = 0.4
 #: rounding error attached.
 _RANK_NORMALIZATION: Final = 32
 
+#: How recalled memories are introduced to the model. A memory is dated (`render_for_prompt`)
+#: and what it says about the business may have changed since: a count, a status or an
+#: amount in one is looked up again before it is repeated (D-1075).
+REMEMBERED_LABEL: Final = (
+    "What you have told the assistant before (dated; look up again any count, status or "
+    "amount in it before repeating it)"
+)
+
 KIND_EPISODIC: Final = "episodic"
 KIND_SEMANTIC: Final = "semantic"
 
@@ -135,6 +145,9 @@ class RecalledMemory:
     screen_route: str | None
     from_recent: bool
     from_relevant: bool
+    #: When it was written. Rendered as an IST date so the model can tell a figure from
+    #: last month from one from this morning (D-1075).
+    created_at: datetime | None = None
 
 
 def redacted_content(*parts: str, cap: int = MAX_CONTENT_CHARS) -> str:
@@ -257,7 +270,8 @@ relevant AS (
 )
 SELECT m.id, m.kind, m.content, m.screen_route,
        (m.id IN (SELECT id FROM recent))   AS from_recent,
-       (m.id IN (SELECT id FROM relevant)) AS from_relevant
+       (m.id IN (SELECT id FROM relevant)) AS from_relevant,
+       m.created_at
 FROM copilot_memories m, q
 WHERE m.id IN (SELECT id FROM recent) OR m.id IN (SELECT id FROM relevant)
 ORDER BY
@@ -326,6 +340,7 @@ async def recall(
                 screen_route=None if row[3] is None else str(row[3]),
                 from_recent=bool(row[4]),
                 from_relevant=bool(row[5]),
+                created_at=row[6],
             )
         )
     return tuple(recalled)
@@ -357,8 +372,13 @@ def render_for_prompt(memories: tuple[RecalledMemory, ...]) -> str:
     for item in memories:
         origin = "recent" if item.from_recent else "remembered"
         where = f" screen={xml_attr(item.screen_route)}" if item.screen_route else ""
+        on = (
+            f" on={xml_attr(item.created_at.astimezone(IST).date().isoformat())}"
+            if item.created_at is not None
+            else ""
+        )
         lines.append(
-            f"  <item origin={xml_attr(origin)} kind={xml_attr(item.kind)}{where}>"
+            f"  <item origin={xml_attr(origin)} kind={xml_attr(item.kind)}{on}{where}>"
             f"{xml_text(item.content)}</item>"
         )
     lines.append("</memory>")
@@ -375,6 +395,7 @@ __all__ = [
     "RECENT_LIMIT",
     "RELEVANCE_WEIGHT",
     "RELEVANT_LIMIT",
+    "REMEMBERED_LABEL",
     "RecalledMemory",
     "recall",
     "redacted_content",

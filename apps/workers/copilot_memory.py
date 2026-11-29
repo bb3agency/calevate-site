@@ -137,6 +137,11 @@ MAX_FACTS_PER_GROUP: Final = 5
 #: anyway, so a longer row would be paid for and then cut.
 MAX_FACT_CHARS: Final = 240
 
+#: How many of the person's remembered facts the distiller is shown, newest first, so it can
+#: name the ones a conversation shows are no longer true (D-1075). Bounded for the prompt's
+#: size; an older fact past it simply waits for its retention clock.
+MAX_KNOWN_FACTS: Final = 15
+
 #: Whole-request timeout. Blocking call, nobody waiting on an HTTP connection — the same
 #: reasoning `AzureOpenAIExtractor` gives for keeping the ARQ path's budget off the
 #: edge-facing one.
@@ -150,12 +155,18 @@ _SYSTEM_PROMPT: Final = (
     "want callers handled, names of their own products or plans.\n"
     "NOT facts: what the assistant did in one conversation, anything about one named "
     "individual, anything you are guessing at, and anything about a caller or customer.\n"
+    "Take facts only from what the owner said (the Asked lines). The Answered lines are "
+    "the assistant's replies: read them to understand the question, never as the source of "
+    "a fact, because they report records that change.\n"
+    "If facts already remembered are listed, put in outdated the number of each one the "
+    "owner clearly said is no longer true, and the new version in facts. Otherwise outdated "
+    "is empty.\n"
     "NEVER include a phone number, an email address, an identity number or a person's "
     "name, even if one appears in the records.\n"
-    f'Answer with JSON only: {{"facts": ["..."]}} — at most {MAX_FACTS_PER_GROUP} '
-    f"entries, each one short sentence under {MAX_FACT_CHARS} characters. "
-    'If the records contain no durable fact, answer {"facts": []}. That is the expected '
-    "answer most of the time and is better than inventing one."
+    f'Answer with JSON only: {{"facts": ["..."], "outdated": [1]}} — at most '
+    f"{MAX_FACTS_PER_GROUP} facts, each one short sentence under {MAX_FACT_CHARS} "
+    'characters. If the records contain no durable fact, answer {"facts": [], "outdated": '
+    "[]}. That is the expected answer most of the time and is better than inventing one."
 )
 
 #: THE TWO KINDS ARE INTERPOLATED FROM `copilot/memory.py`'S CONSTANTS, not retyped. They
@@ -207,6 +218,22 @@ WHERE NOT EXISTS (
   WHERE kind = '{KIND_SEMANTIC}' AND user_id = :uid AND content = :content)
 """
 
+#: The person's remembered facts, newest first, numbered for the prompt (`_outdated_of`).
+_KNOWN_SQL = f"""
+SELECT id, content FROM copilot_memories
+WHERE kind = '{KIND_SEMANTIC}' AND user_id = :uid
+ORDER BY created_at DESC, id DESC
+LIMIT :limit
+"""
+
+#: A remembered fact the owner said has changed. Deleted rather than flagged: a memory is
+#: model-written prose about a business, and keeping a known-wrong one only risks repeating
+#: it. Scoped to the person and to semantic rows, whatever ids the model named.
+_RETIRE_SQL = f"""
+DELETE FROM copilot_memories
+WHERE kind = '{KIND_SEMANTIC}' AND user_id = :uid AND id = ANY(:ids)
+"""
+
 #: Every undistilled episode of the person up to the newest one read: the ones read, and the
 #: older ones of a day past `MAX_EPISODES_PER_PERSON`, which are let go rather than paid for
 #: in a second call. One written after the read is newer and waits for the next run.
@@ -215,6 +242,37 @@ UPDATE copilot_memories SET distilled_at = now(), updated_at = now()
 WHERE kind = '{KIND_EPISODIC}' AND distilled_at IS NULL AND user_id = :uid
   AND (created_at < :upto OR id = ANY(:ids))
 """
+
+
+def _outdated_of(content: str | None, known: int) -> list[int]:
+    """The 0-based positions of the remembered facts the model named as no longer true.
+
+    The model numbers them from 1 as the prompt does. Anything that is not an integer in
+    range is dropped, and so is an answer that is not the expected object: a malformed
+    answer retires nothing."""
+    if not content or known == 0:
+        return []
+    try:
+        parsed = json.loads(content)
+    except ValueError:
+        return []
+    raw = parsed.get("outdated") if isinstance(parsed, dict) else None
+    if not isinstance(raw, list):
+        return []
+    picked = {
+        entry - 1
+        for entry in raw
+        if isinstance(entry, int) and not isinstance(entry, bool) and 1 <= entry <= known
+    }
+    return sorted(picked)
+
+
+def _prompt_record(known: list[str], episodes: str) -> str:
+    """The user message: the remembered facts, numbered, then the conversations."""
+    if not known:
+        return episodes
+    listed = "\n".join(f"{index}. {fact}" for index, fact in enumerate(known, start=1))
+    return f"Facts already remembered:\n{listed}\n\nConversations:\n{episodes}"
 
 
 def _facts_of(content: str | None) -> list[str]:
@@ -267,8 +325,11 @@ _GEMINI_FORMAT: Final[dict[str, Any]] = {
         "strict": True,
         "schema": {
             "type": "object",
-            "properties": {"facts": {"type": "array", "items": {"type": "string"}}},
-            "required": ["facts"],
+            "properties": {
+                "facts": {"type": "array", "items": {"type": "string"}},
+                "outdated": {"type": "array", "items": {"type": "integer"}},
+            },
+            "required": ["facts", "outdated"],
             "additionalProperties": False,
         },
     },
@@ -301,7 +362,12 @@ async def _distil_person(
     episodes = list(reversed(newest_first))
     ids = [UUID(str(row[0])) for row in episodes]
     upto = newest_first[0][2]
-    record = "\n---\n".join(str(row[1]) for row in episodes)
+    known_rows = (
+        await session.execute(text(_KNOWN_SQL), {"uid": user_id, "limit": MAX_KNOWN_FACTS})
+    ).all()
+    record = _prompt_record(
+        [str(row[1]) for row in known_rows], "\n---\n".join(str(row[1]) for row in episodes)
+    )
 
     leg = distil.leg
     async with provider_health.watch("memory", chat.provider_of(leg), model=leg.wire_model):
@@ -320,6 +386,15 @@ async def _distil_person(
         # log line is what tells an operator a run HIT the ceiling, which means it spent it.
         log.warning("copilot_distil_truncated", extra={"tenant_id": str(tenant_id)})
 
+    retire = [known_rows[index][0] for index in _outdated_of(outcome.content, len(known_rows))]
+    if retire:
+        # Before the inserts, so the new version of a retired fact is not refused as a
+        # duplicate of the old one.
+        await session.execute(text(_RETIRE_SQL), {"uid": user_id, "ids": retire})
+        log.info(
+            "copilot_distil_retired",
+            extra={"tenant_id": str(tenant_id), "retired": len(retire)},
+        )
     facts = _facts_of(outcome.content)
     landed = 0
     for fact in facts:

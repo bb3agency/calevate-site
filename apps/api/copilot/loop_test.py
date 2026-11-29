@@ -20,7 +20,7 @@ from calevate_shared.engine import GOOGLE_DIRECT_MODELS, google_openai_compat_ba
 from calevate_shared.spoken_style import style_for
 
 from apps.api.copilot import actions as actions_module
-from apps.api.copilot import navigation, service, write_tools
+from apps.api.copilot import grounding, navigation, service, write_tools
 from apps.api.copilot import tools as tools_module
 from apps.api.copilot.sanitize import has_invisible
 from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem
@@ -2217,3 +2217,49 @@ async def test_a_claimed_change_with_no_tool_call_is_corrected(
     _scripted(monkeypatch, [_turn(content="Your opening line says hello.")])
     events = await _drain()
     assert "".join(e.text for e in events if e.text) == "Your opening line says hello."
+
+
+# --- the number check (D-1075, `grounding.py`) ----------------------------------------
+
+
+async def test_an_untraced_figure_is_sent_back_once_and_only_the_correction_is_shown(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: an answer giving a figure no lookup returned reaches the person, or the
+    model is not told which figure it could not trace."""
+    _fake_tools(monkeypatch, {"business_snapshot": "Last 30 days: 12 calls, 8 connected."})
+    sent = _scripted(
+        monkeypatch,
+        [
+            _tool_turn(("business_snapshot", '{"days": 30}')),
+            _turn(content="You've had 14 calls this month."),
+            _turn(content="You've had 12 calls in the last 30 days."),
+        ],
+    )
+    events = await _drain_with_tools()
+
+    assert len(sent) == 3
+    assert sent[2][-1]["role"] == "user"
+    assert "Your answer gives 14" in str(sent[2][-1]["content"])
+    assert [e.text for e in events if e.text] == ["You've had 12 calls in the last 30 days."]
+
+
+async def test_a_second_untraced_figure_is_shown_with_a_line_saying_it_was_not_checked(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One repair only: a figure the check cannot trace twice may be a reformatting it does
+    not know, so the answer is shown and the person is told plainly."""
+    _fake_tools(monkeypatch, {"business_snapshot": "Last 30 days: 12 calls, 8 connected."})
+    sent = _scripted(
+        monkeypatch,
+        [
+            _tool_turn(("business_snapshot", '{"days": 30}')),
+            _turn(content="You've had 14 calls."),
+            _turn(content="You've had 14 calls."),
+        ],
+    )
+    events = await _drain_with_tools()
+
+    assert len(sent) == 3
+    said = "".join(e.text for e in events if e.text)
+    assert said == "You've had 14 calls." + grounding.UNCHECKED_NUMBERS_LINE
