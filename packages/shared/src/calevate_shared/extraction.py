@@ -24,7 +24,7 @@ from calevate_shared import call_words
 from calevate_shared.business_outcomes import BusinessOutcome
 from calevate_shared.calling_window import today_in_india
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
-from calevate_shared.languages import Language, find_language
+from calevate_shared.languages import Language, code_mix, find_language
 
 FieldType = Literal["text", "number", "bool", "enum", "date"]
 #: What a call came to, as the client reads it (founder decision 6, 10 Oct 2026). DERIVED
@@ -738,25 +738,24 @@ def clip_headline(text: str) -> str:
     return cut + "\u2026"
 
 
-#: The agent language assumed when the caller of `build_extraction_prompt` names none:
-#: `agents.language_primary` server-defaults to it, so it is what an agent with no
-#: recorded choice speaks.
+#: The agent language assumed when the caller of `build_extraction_prompt` names none. Every
+#: app path names one (the agent's, else the business's, else the console's
+#: `default_agent_language` through `agents/languages.platform_default_language`); this
+#: package cannot read the console, so this is only the last resort of a bare call, and it
+#: matches `agents.language_primary`'s server default.
 DEFAULT_EXTRACTION_LANGUAGE: Final = "te-IN"
 
-#: What a call in each language is commonly mixed with. Telugu keeps the wording the
-#: golden set was scored on; the others say only what is true of an Indian call in that
-#: language. A language not listed here gets English. Tags, so the spoken examples below
-#: can follow the languages this names.
-_CODE_MIX: Final[dict[str, tuple[str, ...]]] = {
-    "telugu": ("en-IN", "hi-IN"),
-    "hindi": ("en-IN",),
-}
-_ENGLISH_TAG: Final = "en-IN"
+#: The `languages.json` `code_mix` words that name a language other than by its id.
+_MIX_NAME_TAGS: Final[dict[str, str]] = {"english": "en-IN"}
 
 
 def _mixed_with(primary: Language) -> list[Language]:
-    """The languages a call in `primary` is commonly mixed with (`_CODE_MIX`)."""
-    return _known_languages(_CODE_MIX.get(primary.id, (_ENGLISH_TAG,)))
+    """The languages a call in `primary` is commonly mixed with, read from the same
+    `languages.json` `code_mix` the prompt sentence says, so the spoken examples follow it."""
+    names = re.split(r"\s*(?:,|\bor\b|\band\b)\s*", code_mix(primary).lower())
+    return _known_languages([_MIX_NAME_TAGS.get(n, n) for n in names if n]) or _known_languages(
+        ["en-IN"]
+    )
 
 
 def _language_context(languages: Sequence[str]) -> str:
@@ -774,7 +773,9 @@ def _language_context(languages: Sequence[str]) -> str:
             "an Indian language."
         )
     else:
-        mix = " or ".join(map(_plain_name, _mixed_with(primary))) or "English"
+        # What a call in the language is commonly mixed with is per-language data
+        # (`languages.json`, `code_mix`). Telugu keeps the wording the golden set was scored on.
+        mix = code_mix(primary)
         sentence = (
             f"The call is in {_plain_name(primary)}, often code-mixed with {mix}, and it may "
             f"arrive in\nnative {primary.script.english_name} script."

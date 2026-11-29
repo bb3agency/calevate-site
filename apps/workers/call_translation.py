@@ -42,13 +42,13 @@ from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.engine import SARVAM_DEFAULT_LLM
 from calevate_shared.extraction import (
-    DEFAULT_EXTRACTION_LANGUAGE,
     spell_business_name,
     without_feelings,
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.languages import platform_default_language
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.billing.models import (
     ASSIST_FEATURE_CALL_LANGUAGE,
@@ -319,7 +319,8 @@ async def translate_call(
     if row is None:
         return "missing"
     language = call_language.call_language(
-        [str(t[1]) for t in turn_rows], agent_language=str(row[0] or DEFAULT_EXTRACTION_LANGUAGE)
+        [str(t[1]) for t in turn_rows],
+        agent_language=str(row[0] or platform_default_language(tenant_id)),
     )
     pending = (
         call_language.untranslated_turns(

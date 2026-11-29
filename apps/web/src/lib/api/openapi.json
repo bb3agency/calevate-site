@@ -3694,6 +3694,22 @@
       },
       "AgentLanguageOut": {
         "properties": {
+          "default_extra": {
+            "items": {
+              "enum": [
+                "te-IN",
+                "hi-IN",
+                "en-IN",
+                "ta-IN",
+                "kn-IN",
+                "ml-IN",
+                "mr-IN"
+              ],
+              "type": "string"
+            },
+            "title": "Default Extra",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3714,7 +3730,8 @@
         },
         "required": [
           "tag",
-          "name"
+          "name",
+          "default_extra"
         ],
         "title": "AgentLanguageOut",
         "type": "object"
@@ -3727,10 +3744,24 @@
             },
             "title": "Languages",
             "type": "array"
+          },
+          "new_agent_language": {
+            "enum": [
+              "te-IN",
+              "hi-IN",
+              "en-IN",
+              "ta-IN",
+              "kn-IN",
+              "ml-IN",
+              "mr-IN"
+            ],
+            "title": "New Agent Language",
+            "type": "string"
           }
         },
         "required": [
-          "languages"
+          "languages",
+          "new_agent_language"
         ],
         "title": "AgentLanguagesOut",
         "type": "object"
@@ -74836,10 +74867,16 @@
             "type": "array"
           },
           "language": {
-            "default": "te-IN",
-            "pattern": "^[a-z]{2}-[A-Z]{2}$",
-            "title": "Language",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{2}-[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "sarvam_voice_ids": {
             "items": {
@@ -122278,10 +122315,16 @@
             "name": "language",
             "required": false,
             "schema": {
-              "default": "te-IN",
-              "pattern": "^[a-z]{2}-[A-Z]{2}$",
-              "title": "Language",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "^[a-z]{2}-[A-Z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
             }
           }
         ],

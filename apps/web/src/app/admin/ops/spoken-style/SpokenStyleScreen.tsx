@@ -37,9 +37,6 @@ import {
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 
-/** The language the screen opens on: Telugu is the product's first language. */
-const FIRST_LANGUAGE = "te-IN";
-
 /** Which call an opening starts (`calevate_shared.spoken_style.OPENING_KEYS`). */
 const OPENING_LABELS: Readonly<Record<string, string>> = {
   inbound: "Answering a call",
@@ -580,7 +577,9 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
 export function SpokenStyleScreen() {
   const access = useAdminAccess("ops:manage", "review how agents speak");
   const list = useSpokenStyles(!access.refused);
-  const [language, setLanguage] = useState(FIRST_LANGUAGE);
+  // Opens on the server's first language (the one a new agent starts in) until one is picked.
+  const [picked, setLanguage] = useState<string | null>(null);
+  const language = picked ?? list.data?.languages[0]?.language ?? null;
   const view = useSpokenStyle(language, !access.refused);
 
   return (
@@ -596,7 +595,7 @@ export function SpokenStyleScreen() {
               <span className={FIELD_LABEL}>Language</span>
               <select
                 id="style-language"
-                value={language}
+                value={language ?? ""}
                 onChange={(e) => setLanguage(e.target.value)}
                 className={FIELD}
               >

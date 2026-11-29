@@ -71,7 +71,10 @@ from apps.api.agents.languages import (
     MAX_REPLY_LANGUAGES,
     Language,
     OfferedLanguage,
+    account_languages,
     client_language_tags,
+    default_extra_languages,
+    new_agent_language,
     reply_languages_refusal,
 )
 from apps.api.agents.lead_fields import has_business_fields, starting_business_fields
@@ -375,12 +378,20 @@ async def agent_stats(
 class AgentLanguageOut(BaseModel):
     tag: Language
     name: str
+    #: The languages a new agent with this main language also replies in unless its creator
+    #: chooses others: the business profile's languages, else the default pair
+    #: (`languages.default_extra_languages`), after the main one, at most three.
+    default_extra: list[Language]
 
 
 class AgentLanguagesOut(BaseModel):
-    #: In the order a picker shows them: the platform's starting language (what a new agent
-    #: starts in), then the rest of Telugu, Hindi, English and any switched on.
+    #: In the order a picker shows them: the platform's starting language first, then the
+    #: rest of the languages this account may choose.
     languages: list[AgentLanguageOut]
+    #: The main language a new agent of this account starts in (`languages.new_agent_
+    #: language`): the business profile's first language, else the one most of its agents
+    #: speak, else the platform's starting language. Every pre-filled picker reads this.
+    new_agent_language: Language
 
 
 @router.get(
@@ -394,14 +405,28 @@ class AgentLanguagesOut(BaseModel):
     ),
 )
 async def agent_languages(
+    session: Session,
     principal: Principal = Depends(requires("agents:read")),
 ) -> AgentLanguagesOut:
-    """Server-decided, so a language held back by the console (D-855) is never drawn."""
+    """Server-decided, so a language held back by the console (D-855) is never drawn, and
+    the defaults a screen pre-fills are the create path's own, not re-derived in the
+    browser."""
+    tenant_id = principal.tenant_id
+    assert tenant_id is not None  # client realm; `requires()` resolves it
+    account = await account_languages(session, tenant_id)
     return AgentLanguagesOut(
         languages=[
-            AgentLanguageOut(tag=cast("Language", tag), name=LANGUAGE_LABELS[tag])
-            for tag in client_language_tags(principal.tenant_id)
-        ]
+            AgentLanguageOut(
+                tag=cast("Language", tag),
+                name=LANGUAGE_LABELS[tag],
+                default_extra=[
+                    cast("Language", extra)
+                    for extra in default_extra_languages(tag, account.business, tenant_id=tenant_id)
+                ],
+            )
+            for tag in client_language_tags(tenant_id)
+        ],
+        new_agent_language=cast("Language", new_agent_language(account, tenant_id=tenant_id)),
     )
 
 

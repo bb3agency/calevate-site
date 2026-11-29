@@ -13,9 +13,8 @@ import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { focusMain } from "@/components/copilot/workspace/AssistantWorkspace";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
-import { useAgentLanguages } from "@/lib/api/agentLanguages";
+import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { agentKeys, useAgents, type Agent } from "@/lib/api/agents";
-import { useBusinessProfile } from "@/lib/api/businessProfile";
 import type { CallSummary } from "@/lib/api/client";
 import { useDismissFirstRun, useFirstRun, type FirstRunDocument } from "@/lib/api/firstRun";
 import { useCalls, useWriteAccess } from "@/lib/api/hooks";
@@ -30,7 +29,6 @@ import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import {
   STEPS,
-  defaultLanguage,
   documentLine,
   firstAgentOf,
   firstWorkOf,
@@ -93,7 +91,6 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // the 403 the read would have met.
   const run = useFirstRun(session, write.allowed);
   const agents = useAgents(session);
-  const profile = useBusinessProfile(session);
   const languages = useAgentLanguages(session);
   const consent = usePipConsent(session);
   const dismiss = useDismissFirstRun(session);
@@ -146,12 +143,12 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const step = stage === null ? 0 : stepIndexOf(stage);
   const call = lastCall ?? calls.data?.[0] ?? null;
 
-  // The name step seeds its language once, on mount, from the profile and the languages the
-  // server offers this account; drawn before either arrives it would keep a language the
-  // account did not choose. A failed read of either starts from what is there rather than
-  // holding the step.
-  const startLanguage = defaultLanguage(profile.data?.languages, languages.tags);
-  const agentWaitsForProfile = stage === "agent" && (profile.isPending || !languages.settled || startLanguage === null);
+  // The name step seeds its language once, on mount, from the server's answer for this
+  // account (the business profile, then its agents, then the platform); drawn before it
+  // arrives it would keep a language the account did not choose. A failed read starts from
+  // the languages offered rather than holding the step.
+  const startLanguage = startLanguageOf(languages);
+  const agentWaitsForProfile = stage === "agent" && startLanguage === null;
 
   let body: React.ReactNode;
   if (!write.unknown && !write.allowed) body = <RestrictionNote reason={write.reason} />;
@@ -184,7 +181,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
           <BriefStep
             run={data}
             slug={slug}
-            startLanguage={profile.isPending || !languages.settled ? null : startLanguage}
+            startLanguage={startLanguage}
             draft={briefDraft}
             onDraft={setBriefDraft}
             onDone={() => setStage("questions")}

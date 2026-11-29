@@ -100,7 +100,14 @@ they are used: they are display strings, they reach a screen and never a wire, a
 one field that DOES reach a wire (`wire_code`) comes from the vendor's own literal. A
 wrong endonym is a typo somebody reports; a wrong wire code is a dropped call. Where a
 language is genuinely written in more than one script in India the row carries the
-official one and says so in a comment rather than picking silently.
+official one and says so in its `script_note` rather than picking silently. A script's
+Unicode `block` is the same class of knowledge, and it is what reads a line's letters back
+to a language (`script_languages`).
+
+THE ROWS ARE DATA. Every row lives in `languages.json`, one entry per language, read once:
+the endonyms are written in the languages' own letters, which belong in a data file and not
+in code, and a language's facts are edited in one place that every reader in `apps/`, the
+workers and the shared package derives from.
 
 `direction` is on the SCRIPT rather than the language because that is where the property
 lives, and it is here at all because three of the comprehension-only languages (Urdu,
@@ -115,14 +122,18 @@ must never import `sarvamai` or any other vendor SDK — those live only in
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal
+from functools import cache
+from importlib import resources
+from typing import Any, Final, Literal, cast
 
 __all__ = [
     "KNOWN_WIRE_CODE_ANOMALIES",
     "LANGUAGES",
     "OFFERED_LANGUAGE_IDS",
+    "SCRIPTS",
     "STAGED_LANGUAGE_IDS",
     "UNVERIFIED_VENDOR_LEGS",
     "VERIFIED_VENDOR_LEGS",
@@ -135,12 +146,15 @@ __all__ = [
     "TextDirection",
     "built_language_tags",
     "built_languages",
+    "code_mix",
     "comprehension_only_languages",
     "conversational_languages",
     "find_language",
     "get_language",
+    "language_of_tag",
     "offered_language_tags",
     "offered_languages",
+    "script_languages",
     "staged_language_tags",
     "staged_languages",
 ]
@@ -197,27 +211,22 @@ class Script:
 
     A value object rather than a bare string so `direction` travels with it. Every layout
     that has to decide `dir="rtl"` then asks the script, and cannot get the answer right
-    for Urdu and wrong for Kashmiri.
+    for Urdu and wrong for Kashmiri. `block` is the script's Unicode block, first and last
+    codepoint; `None` for Latin, whose letters say nothing about which language a line is.
     """
 
     iso15924: str
     english_name: str
     direction: TextDirection
+    block: tuple[int, int] | None = None
 
-
-_ARAB: Final = Script("Arab", "Perso-Arabic", "rtl")
-_BENG: Final = Script("Beng", "Bengali-Assamese", "ltr")
-_DEVA: Final = Script("Deva", "Devanagari", "ltr")
-_GUJR: Final = Script("Gujr", "Gujarati", "ltr")
-_GURU: Final = Script("Guru", "Gurmukhi", "ltr")
-_KNDA: Final = Script("Knda", "Kannada", "ltr")
-_LATN: Final = Script("Latn", "Latin", "ltr")
-_MLYM: Final = Script("Mlym", "Malayalam", "ltr")
-_MTEI: Final = Script("Mtei", "Meetei Mayek", "ltr")
-_OLCK: Final = Script("Olck", "Ol Chiki", "ltr")
-_ORYA: Final = Script("Orya", "Odia", "ltr")
-_TAML: Final = Script("Taml", "Tamil", "ltr")
-_TELU: Final = Script("Telu", "Telugu", "ltr")
+    @property
+    def char_class(self) -> str | None:
+        """The block as a regular-expression character class, escaped, so no Indic letter
+        has to be written into source code to match one."""
+        if self.block is None:
+            return None
+        return f"[\\u{self.block[0]:04x}-\\u{self.block[1]:04x}]"
 
 
 #: The (vendor, leg) pairs whose language list was read from the VENDOR'S OWN definition.
@@ -262,6 +271,9 @@ class Language:
     english_name: str
     script: Script
     codes: Mapping[tuple[SpeechVendor, SpeechLeg], str]
+    #: What a call in this language is commonly mixed with, as the extraction prompt
+    #: names it; `None` for none on file, which reads as "English".
+    code_mix: str | None = None
 
     def support(self, vendor: SpeechVendor, leg: SpeechLeg) -> Support:
         """What we can honestly say about this vendor's leg for this language."""
@@ -306,251 +318,61 @@ class Language:
         return self.understood and not self.answerable
 
 
-def _language(
-    language_id: LanguageId,
-    bcp47: str,
-    endonym: str,
-    english_name: str,
-    script: Script,
-    *,
-    sarvam_stt: str | None,
-    sarvam_tts: str | None = None,
-) -> Language:
-    """One row. Keyword-only vendor codes so a row cannot silently swap its two legs —
-    the legs differ for twelve of the twenty-three, which is exactly where a positional
-    mistake would be invisible."""
-    codes: dict[tuple[SpeechVendor, SpeechLeg], str] = {}
-    if sarvam_stt is not None:
-        codes[("sarvam", "stt")] = sarvam_stt
-    if sarvam_tts is not None:
-        codes[("sarvam", "tts")] = sarvam_tts
-    return Language(
-        id=language_id,
-        bcp47=bcp47,
-        endonym=endonym,
-        english_name=english_name,
-        script=script,
-        codes=codes,
+_DATA_FILE: Final = "languages.json"
+
+
+@cache
+def _data() -> dict[str, Any]:
+    raw: dict[str, Any] = json.loads(
+        resources.files(__package__).joinpath(_DATA_FILE).read_text(encoding="utf-8")
+    )
+    return raw
+
+
+def _script(code: str, row: Mapping[str, Any]) -> Script:
+    block = row.get("block")
+    return Script(
+        iso15924=code,
+        english_name=str(row["name"]),
+        direction=cast("TextDirection", row["direction"]),
+        block=(int(block[0], 16), int(block[1], 16)) if block else None,
     )
 
 
-# ORDERING IS PRODUCT ORDERING AND A PICKER SHOULD RENDER IT AS WRITTEN. Telugu first
-# because we are Telugu-first (BRD §1) and a new agent's `language_primary` server-
-# defaults to `te-IN`; then the two the product already sells beside it; then the rest of
-# the conversational set; then the comprehension-only tail, which no picker shows.
-_ROWS: Final[tuple[Language, ...]] = (
-    # ---- CONVERSATIONAL: on both of Sarvam's own literals. -----------------------------
-    _language(
-        "telugu",
-        "te-IN",
-        "తెలుగు",
-        "Telugu",
-        _TELU,
-        sarvam_stt="te-IN",
-        sarvam_tts="te-IN",
-    ),
-    _language(
-        "hindi",
-        "hi-IN",
-        "हिन्दी",
-        "Hindi",
-        _DEVA,
-        sarvam_stt="hi-IN",
-        sarvam_tts="hi-IN",
-    ),
-    _language(
-        "english_india",
-        "en-IN",
-        "English",
-        "English (India)",
-        _LATN,
-        sarvam_stt="en-IN",
-        sarvam_tts="en-IN",
-    ),
-    _language(
-        "bengali",
-        "bn-IN",
-        "বাংলা",
-        "Bengali",
-        _BENG,
-        sarvam_stt="bn-IN",
-        sarvam_tts="bn-IN",
-    ),
-    _language(
-        "gujarati",
-        "gu-IN",
-        "ગુજરાતી",
-        "Gujarati",
-        _GUJR,
-        sarvam_stt="gu-IN",
-        sarvam_tts="gu-IN",
-    ),
-    _language(
-        "kannada",
-        "kn-IN",
-        "ಕನ್ನಡ",
-        "Kannada",
-        _KNDA,
-        sarvam_stt="kn-IN",
-        sarvam_tts="kn-IN",
-    ),
-    _language(
-        "malayalam",
-        "ml-IN",
-        "മലയാളം",
-        "Malayalam",
-        _MLYM,
-        sarvam_stt="ml-IN",
-        sarvam_tts="ml-IN",
-    ),
-    _language(
-        "marathi",
-        "mr-IN",
-        "मराठी",
-        "Marathi",
-        _DEVA,
-        sarvam_stt="mr-IN",
-        sarvam_tts="mr-IN",
-    ),
-    # THE ODIA ROW IS THE TRAP. `bcp47` is `or-IN` (ISO 639-1 `or`); Sarvam's own two
-    # literals both say `od-IN`, while standards-driven layers produce `or-IN`. Both
-    # spellings are real and neither is wrong — they belong to different layers.
-    # See `KNOWN_WIRE_CODE_ANOMALIES`.
-    _language(
-        "odia",
-        "or-IN",
-        "ଓଡ଼ିଆ",
-        "Odia",
-        _ORYA,
-        sarvam_stt="od-IN",
-        sarvam_tts="od-IN",
-    ),
-    _language(
-        "punjabi",
-        "pa-IN",
-        "ਪੰਜਾਬੀ",
-        "Punjabi",
-        _GURU,
-        sarvam_stt="pa-IN",
-        sarvam_tts="pa-IN",
-    ),
-    _language(
-        "tamil",
-        "ta-IN",
-        "தமிழ்",
-        "Tamil",
-        _TAML,
-        sarvam_stt="ta-IN",
-        sarvam_tts="ta-IN",
-    ),
-    # ---- COMPREHENSION-ONLY: on Sarvam's STT literal and NOT on its TTS literal. -------
-    # An agent can be told what these callers said. It cannot answer them. No picker.
-    _language(
-        "assamese",
-        "as-IN",
-        "অসমীয়া",
-        "Assamese",
-        _BENG,
-        sarvam_stt="as-IN",
-    ),
-    _language(
-        "bodo",
-        "brx-IN",
-        "बर'",
-        "Bodo",
-        _DEVA,
-        sarvam_stt="brx-IN",
-    ),
-    _language(
-        "dogri",
-        "doi-IN",
-        "डोगरी",
-        "Dogri",
-        _DEVA,
-        sarvam_stt="doi-IN",
-    ),
-    # Kashmiri: Perso-Arabic is the official script in J&K; also written in Devanagari
-    # and Sharada. RTL, which is why `Script` carries direction at all.
-    _language(
-        "kashmiri",
-        "ks-IN",
-        "کٲشُر",
-        "Kashmiri",
-        _ARAB,
-        sarvam_stt="ks-IN",
-    ),
-    # Konkani: Devanagari is the official script (Goa); also written in Kannada, Latin
-    # and Malayalam scripts by different communities.
-    _language(
-        "konkani",
-        "kok-IN",
-        "कोंकणी",
-        "Konkani",
-        _DEVA,
-        sarvam_stt="kok-IN",
-    ),
-    _language(
-        "maithili",
-        "mai-IN",
-        "मैथिली",
-        "Maithili",
-        _DEVA,
-        sarvam_stt="mai-IN",
-    ),
-    # Manipuri (Meitei): Meetei Mayek is the script Manipur made official; the
-    # Bengali-Assamese script is still in wide use for the same language.
-    _language(
-        "manipuri",
-        "mni-IN",
-        "ꯃꯤꯇꯩ ꯂꯣꯟ",
-        "Manipuri (Meitei)",
-        _MTEI,
-        sarvam_stt="mni-IN",
-    ),
-    _language(
-        "nepali",
-        "ne-IN",
-        "नेपाली",
-        "Nepali",
-        _DEVA,
-        sarvam_stt="ne-IN",
-    ),
-    _language(
-        "sanskrit",
-        "sa-IN",
-        "संस्कृतम्",
-        "Sanskrit",
-        _DEVA,
-        sarvam_stt="sa-IN",
-    ),
-    _language(
-        "santali",
-        "sat-IN",
-        "ᱥᱟᱱᱛᱟᱲᱤ",
-        "Santali",
-        _OLCK,
-        sarvam_stt="sat-IN",
-    ),
-    # Sindhi in India is official in BOTH Perso-Arabic and Devanagari. Perso-Arabic is
-    # recorded here; a surface that needs the other must carry it as a second row, not
-    # flip this one.
-    _language(
-        "sindhi",
-        "sd-IN",
-        "سنڌي",
-        "Sindhi",
-        _ARAB,
-        sarvam_stt="sd-IN",
-    ),
-    _language(
-        "urdu",
-        "ur-IN",
-        "اردو",
-        "Urdu",
-        _ARAB,
-        sarvam_stt="ur-IN",
-    ),
-)
+def _row(entry: Mapping[str, Any], scripts: Mapping[str, Script]) -> Language:
+    """One entry of the data file. The vendor codes are read by name, never by position:
+    the two legs differ for twelve of the twenty-three, which is exactly where a positional
+    mistake would be invisible."""
+    codes: dict[tuple[SpeechVendor, SpeechLeg], str] = {}
+    if entry.get("sarvam_stt"):
+        codes[("sarvam", "stt")] = str(entry["sarvam_stt"])
+    if entry.get("sarvam_tts"):
+        codes[("sarvam", "tts")] = str(entry["sarvam_tts"])
+    return Language(
+        id=cast("LanguageId", entry["id"]),
+        bcp47=str(entry["bcp47"]),
+        endonym=str(entry["endonym"]),
+        english_name=str(entry["english_name"]),
+        script=scripts[str(entry["script"])],
+        codes=codes,
+        code_mix=str(entry["code_mix"]) if entry.get("code_mix") else None,
+    )
+
+
+#: Every script the data file names, by ISO 15924 code.
+SCRIPTS: Final[Mapping[str, Script]] = {
+    code: _script(code, row) for code, row in _data()["scripts"].items()
+}
+
+# ORDERING IS PRODUCT ORDERING AND A PICKER SHOULD RENDER IT AS WRITTEN: the data file's
+# order. Telugu first because we are Telugu-first (BRD §1); then the two the product
+# already sells beside it; then the rest of the conversational set; then the
+# comprehension-only tail, which no picker shows. The rows, their endonyms and their vendor
+# codes live in `languages.json`, one entry per language, so a language's own letters never
+# have to be written into code. Odia is the one entry whose vendor codes (`od-IN`) are not
+# its BCP-47 tag (`or-IN`); see `KNOWN_WIRE_CODE_ANOMALIES`.
+_ROWS: Final[tuple[Language, ...]] = tuple(_row(entry, SCRIPTS) for entry in _data()["languages"])
+
 
 #: Every declared language, in product order. A `Mapping`, not a `dict`: callers read.
 LANGUAGES: Final[Mapping[LanguageId, Language]] = {row.id: row for row in _ROWS}
@@ -664,3 +486,36 @@ def find_language(code: str) -> Language | None:
         if code in (row.id, row.bcp47) or code in row.codes.values():
             return row
     return None
+
+
+def language_of_tag(tag: str | None) -> Language | None:
+    """`find_language`, then by the tag's primary subtag alone, so a region we do not
+    declare still names its language ("en-US" is English, "te" is Telugu). For naming what a
+    listing or a column holds, never for choosing what an agent speaks."""
+    clean = (tag or "").strip().replace("_", "-")
+    if not clean:
+        return None
+    exact = find_language(clean)
+    if exact is not None:
+        return exact
+    base = clean.split("-")[0].lower()
+    return next((row for row in _ROWS if row.bcp47.split("-")[0].lower() == base), None)
+
+
+def script_languages() -> tuple[tuple[Script, Language], ...]:
+    """Each script with a Unicode block of its own, and the language a line written in it is
+    taken to be when nothing else says: the first CONVERSATIONAL language in product order
+    written in it (Devanagari is Hindi, Bengali-Assamese is Bengali). A script no
+    conversational language is written in (Perso-Arabic, Ol Chiki) has no entry: no agent
+    can answer in it, so a call is never placed in it by its letters."""
+    found: dict[str, tuple[Script, Language]] = {}
+    for row in conversational_languages():
+        if row.script.block is not None and row.script.iso15924 not in found:
+            found[row.script.iso15924] = (row.script, row)
+    return tuple(found.values())
+
+
+def code_mix(language: Language) -> str:
+    """What a call in `language` is commonly mixed with, as the extraction prompt names it:
+    the data file's `code_mix`, else English, the one mix true of every Indian call."""
+    return language.code_mix or "English"

@@ -390,5 +390,5 @@ async def test_the_list_carries_the_ids_and_facts_the_detail_shows(
             listed = await http.get("/v1/ops/voices/hosted", headers=headers)
     row = {v["voice_id"]: v for v in listed.json()["voices"]}[voice]
     assert row["vendor_id"] == "anj-1" and row["vendor_label"] == "Anjali"
-    assert row["accent_label"] == "Indian English"
+    assert row["accent_label"] == "English (India)"
     assert row["person_clone"] is False and row["clone_blocker"] is None

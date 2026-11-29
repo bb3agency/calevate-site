@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultExtraLanguages } from "@/lib/agentState";
+import { extrasFrom, startLanguageOf } from "@/lib/api/agentLanguages";
 import { templateLanguageLabel, templateLanguages } from "@/lib/api/whatsapp";
 import { languageName as callLanguageName } from "@/lib/callReview";
 import {
@@ -60,10 +60,23 @@ describe("lists drawn from the server's languages", () => {
     expect(templateLanguageLabel("en_IN")).toBe("English (India)");
   });
 
-  it("gives an English agent the account's first other language beside it", () => {
-    expect(defaultExtraLanguages("ta-IN", ["ta-IN", "en-IN"])).toEqual(["en-IN"]);
-    expect(defaultExtraLanguages("en-IN", ["ta-IN", "en-IN"])).toEqual(["ta-IN"]);
-    expect(defaultExtraLanguages("en-IN", ["en-IN"])).toEqual([]);
+  it("takes a new agent's extra languages from the server, per main language", () => {
+    const extraFor = extrasFrom({
+      languages: [
+        { tag: "ta-IN", name: "Tamil", default_extra: ["en-IN"] },
+        { tag: "en-IN", name: "English (India)", default_extra: ["ta-IN"] },
+      ],
+      new_agent_language: "ta-IN",
+    });
+    expect(extraFor("ta-IN")).toEqual(["en-IN"]);
+    expect(extraFor("en-IN")).toEqual(["ta-IN"]);
+    expect(extraFor("hi-IN")).toEqual([]);
+  });
+
+  it("starts a new agent where the server says, and waits for the answer", () => {
+    expect(startLanguageOf({ tags: ["te-IN", "hi-IN"], newAgentLanguage: "hi-IN", settled: true })).toBe("hi-IN");
+    expect(startLanguageOf({ tags: ["te-IN"], newAgentLanguage: null, settled: true })).toBe("te-IN");
+    expect(startLanguageOf({ tags: ["te-IN"], newAgentLanguage: "hi-IN", settled: false })).toBeNull();
   });
 
   it("keeps a profile language the server no longer offers, so it can be unticked", () => {

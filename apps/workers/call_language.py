@@ -25,7 +25,7 @@ from typing import Final
 import httpx
 from calevate_shared.engine import SARVAM_DEFAULT_LLM
 from calevate_shared.extraction import clip_headline
-from calevate_shared.languages import find_language
+from calevate_shared.languages import find_language, script_languages
 from calevate_shared.spoken_guard import reads_as_romanised
 
 from apps.api.core.logging import get_logger
@@ -41,17 +41,13 @@ from apps.workers.redaction import redact
 log = get_logger(__name__)
 
 #: Unicode blocks of the Indic scripts a caller here writes in, and the language each one
-#: stands for when the agent's own language does not already say. Devanagari is Hindi
-#: unless the agent speaks Marathi.
-_SCRIPT_BLOCKS: Final[tuple[tuple[int, int, str], ...]] = (
-    (0x0900, 0x097F, "hi-IN"),
-    (0x0980, 0x09FF, "bn-IN"),
-    (0x0A80, 0x0AFF, "gu-IN"),
-    (0x0B00, 0x0B7F, "od-IN"),
-    (0x0B80, 0x0BFF, "ta-IN"),
-    (0x0C00, 0x0C7F, "te-IN"),
-    (0x0C80, 0x0CFF, "kn-IN"),
-    (0x0D00, 0x0D7F, "ml-IN"),
+#: stands for when the agent's own language does not already say, from the one language
+#: table (`calevate_shared.languages.script_languages`). Devanagari is Hindi unless the
+#: agent speaks Marathi.
+_SCRIPT_BLOCKS: Final[tuple[tuple[int, int, str], ...]] = tuple(
+    (script.block[0], script.block[1], language.bcp47)
+    for script, language in script_languages()
+    if script.block is not None
 )
 
 #: Turns per request. A turn here is a sentence or two, so forty of them and their

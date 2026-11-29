@@ -26,7 +26,7 @@
  *   itself rather than vanishing — an owner can quote it to their account manager.
  */
 
-import type { Agent, AgentLanguage, LifecycleMove } from "@/lib/api/agents";
+import type { Agent, LifecycleMove } from "@/lib/api/agents";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -119,15 +119,6 @@ export const DIRECTION_COPY: Record<string, { label: string; hint: string }> = {
  *  screens that read them from here. Which languages an account may choose is the server's
  *  list (`lib/api/agentLanguages`). */
 export { LANGUAGE_NAMES } from "@/lib/languageNames";
-
-/** The languages a new agent also speaks by default: English beside any other main
- *  language; beside English, the first other language the server offers this account
- *  (`offered`, in the server's order, its default first). */
-export function defaultExtraLanguages(primary: string, offered: readonly AgentLanguage[]): AgentLanguage[] {
-  if (primary !== "en-IN") return ["en-IN"];
-  const other = offered.find((tag) => tag !== "en-IN");
-  return other ? [other] : [];
-}
 
 export const STATUS_COPY: Record<string, { label: string; hint: string }> = {
   draft: {

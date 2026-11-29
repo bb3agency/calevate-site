@@ -277,6 +277,17 @@ def languages() -> tuple[str, ...]:
     return tuple(_raw()["languages"])
 
 
+def english_in_own_letters() -> frozenset[str]:
+    """The base codes of the languages whose spoken lines write English words in their own
+    letters too (the row's `english_in_own_letters`, D-861). Read from the file, so a
+    language's letter rule is one entry beside its other words, never a list in code."""
+    return frozenset(
+        tag.split("-")[0].lower()
+        for tag, row in _raw()["languages"].items()
+        if row.get("english_in_own_letters") is True
+    )
+
+
 def _file_entries(row: Mapping[str, Any]) -> list[StyleEntry]:
     entries: list[StyleEntry] = []
 
@@ -1100,6 +1111,7 @@ __all__ = [
     "caller_guidance",
     "candidate_prompt_examples",
     "default_entries",
+    "english_in_own_letters",
     "example_exchange",
     "example_sentence",
     "in_force",

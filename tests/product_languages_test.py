@@ -208,10 +208,6 @@ def test_the_check_constraint_admits_exactly_the_offered_set() -> None:
 #: entry below names the tags as KEYS OF PER-LANGUAGE CONTENT or as a vendor's own payload
 #: — never as "the list of languages we sell", which is what the declaration is for.
 TAG_SPELLING_ALLOWED: dict[str, str] = {
-    "packages/shared/src/calevate_shared/languages.py": (
-        "THE declaration: one row per language, carrying its BCP-47 tag and each vendor's "
-        "spelling of it. Everything else in this ledger derives from here"
-    ),
     "apps/api/agents/languages.py": (
         "the `Literal` Pydantic turns into the OpenAPI enum, which cannot be computed — "
         "pinned to `offered_language_tags()` by the first test in this file"
@@ -220,12 +216,6 @@ TAG_SPELLING_ALLOWED: dict[str, str] = {
         "the fake engine's stand-in for a VENDOR's voice listing. Those strings belong to "
         "the simulated vendor payload (hard rule 2), not to our offer — a fake that read "
         "our declaration could not model a vendor whose list disagrees with it"
-    ),
-    "apps/workers/call_language.py": (
-        "Unicode SCRIPT BLOCKS mapped to the language a caller writing in that script most "
-        "likely speaks — eight Indic scripts, wider than what we offer, because it reads "
-        "what a caller actually said. A fact about writing systems keyed by tag, not a "
-        "list of languages we sell"
     ),
     "apps/web/src/lib/languageNames.ts": (
         "the console's one table of language NAMES, `Record<AgentLanguage, string>` over "

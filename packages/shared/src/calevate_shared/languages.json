@@ -1,0 +1,50 @@
+{
+  "about": [
+    "Every language the speech stack declares, one entry each, in product order: the order a picker renders.",
+    "Read by calevate_shared/languages.py, which documents every field and holds the vendor evidence.",
+    "scripts: ISO 15924 code -> English name, text direction and the script's Unicode block (first and last codepoint, hex), which is how a line's letters are read back to a language.",
+    "languages: id (ours), bcp47 (ours to emit), endonym and english_name (display), script, sarvam_stt and sarvam_tts (the vendor's own spelling; absent means that leg cannot take it), code_mix (what a call in it is commonly mixed with, for the extraction prompt; absent means English), script_note (why this script where the language has more than one, or why a vendor code differs).",
+    "Which of these the product SELLS is not in this file: that is a commercial decision, OFFERED_LANGUAGE_IDS and STAGED_LANGUAGE_IDS in languages.py.",
+    "Display fields and Unicode blocks are reference knowledge; the vendor codes are VERIFIED-VENDOR-SDK (sarvamai==0.1.28, read 14 Sep 2026)."
+  ],
+  "scripts": {
+    "Telu": {"name": "Telugu", "direction": "ltr", "block": ["0C00", "0C7F"]},
+    "Deva": {"name": "Devanagari", "direction": "ltr", "block": ["0900", "097F"]},
+    "Latn": {"name": "Latin", "direction": "ltr"},
+    "Beng": {"name": "Bengali-Assamese", "direction": "ltr", "block": ["0980", "09FF"]},
+    "Gujr": {"name": "Gujarati", "direction": "ltr", "block": ["0A80", "0AFF"]},
+    "Knda": {"name": "Kannada", "direction": "ltr", "block": ["0C80", "0CFF"]},
+    "Mlym": {"name": "Malayalam", "direction": "ltr", "block": ["0D00", "0D7F"]},
+    "Orya": {"name": "Odia", "direction": "ltr", "block": ["0B00", "0B7F"]},
+    "Guru": {"name": "Gurmukhi", "direction": "ltr", "block": ["0A00", "0A7F"]},
+    "Taml": {"name": "Tamil", "direction": "ltr", "block": ["0B80", "0BFF"]},
+    "Arab": {"name": "Perso-Arabic", "direction": "rtl", "block": ["0600", "06FF"]},
+    "Mtei": {"name": "Meetei Mayek", "direction": "ltr", "block": ["ABC0", "ABFF"]},
+    "Olck": {"name": "Ol Chiki", "direction": "ltr", "block": ["1C50", "1C7F"]}
+  },
+  "languages": [
+    {"id": "telugu", "bcp47": "te-IN", "endonym": "తెలుగు", "english_name": "Telugu", "script": "Telu", "sarvam_stt": "te-IN", "sarvam_tts": "te-IN", "code_mix": "English or Hindi"},
+    {"id": "hindi", "bcp47": "hi-IN", "endonym": "हिन्दी", "english_name": "Hindi", "script": "Deva", "sarvam_stt": "hi-IN", "sarvam_tts": "hi-IN", "code_mix": "English"},
+    {"id": "english_india", "bcp47": "en-IN", "endonym": "English", "english_name": "English (India)", "script": "Latn", "sarvam_stt": "en-IN", "sarvam_tts": "en-IN"},
+    {"id": "bengali", "bcp47": "bn-IN", "endonym": "বাংলা", "english_name": "Bengali", "script": "Beng", "sarvam_stt": "bn-IN", "sarvam_tts": "bn-IN"},
+    {"id": "gujarati", "bcp47": "gu-IN", "endonym": "ગુજરાતી", "english_name": "Gujarati", "script": "Gujr", "sarvam_stt": "gu-IN", "sarvam_tts": "gu-IN"},
+    {"id": "kannada", "bcp47": "kn-IN", "endonym": "ಕನ್ನಡ", "english_name": "Kannada", "script": "Knda", "sarvam_stt": "kn-IN", "sarvam_tts": "kn-IN"},
+    {"id": "malayalam", "bcp47": "ml-IN", "endonym": "മലയാളം", "english_name": "Malayalam", "script": "Mlym", "sarvam_stt": "ml-IN", "sarvam_tts": "ml-IN"},
+    {"id": "marathi", "bcp47": "mr-IN", "endonym": "मराठी", "english_name": "Marathi", "script": "Deva", "sarvam_stt": "mr-IN", "sarvam_tts": "mr-IN"},
+    {"id": "odia", "bcp47": "or-IN", "endonym": "ଓଡ଼ିଆ", "english_name": "Odia", "script": "Orya", "sarvam_stt": "od-IN", "sarvam_tts": "od-IN", "script_note": "The vendor spells it od-IN on both legs; or-IN (ISO 639-1 'or') is the BCP-47 tag. Both are real and belong to different layers: see KNOWN_WIRE_CODE_ANOMALIES."},
+    {"id": "punjabi", "bcp47": "pa-IN", "endonym": "ਪੰਜਾਬੀ", "english_name": "Punjabi", "script": "Guru", "sarvam_stt": "pa-IN", "sarvam_tts": "pa-IN"},
+    {"id": "tamil", "bcp47": "ta-IN", "endonym": "தமிழ்", "english_name": "Tamil", "script": "Taml", "sarvam_stt": "ta-IN", "sarvam_tts": "ta-IN"},
+    {"id": "assamese", "bcp47": "as-IN", "endonym": "অসমীয়া", "english_name": "Assamese", "script": "Beng", "sarvam_stt": "as-IN"},
+    {"id": "bodo", "bcp47": "brx-IN", "endonym": "बर'", "english_name": "Bodo", "script": "Deva", "sarvam_stt": "brx-IN"},
+    {"id": "dogri", "bcp47": "doi-IN", "endonym": "डोगरी", "english_name": "Dogri", "script": "Deva", "sarvam_stt": "doi-IN"},
+    {"id": "kashmiri", "bcp47": "ks-IN", "endonym": "کٲشُر", "english_name": "Kashmiri", "script": "Arab", "sarvam_stt": "ks-IN", "script_note": "Perso-Arabic is the official script in J&K; also written in Devanagari and Sharada."},
+    {"id": "konkani", "bcp47": "kok-IN", "endonym": "कोंकणी", "english_name": "Konkani", "script": "Deva", "sarvam_stt": "kok-IN", "script_note": "Devanagari is the official script (Goa); also written in Kannada, Latin and Malayalam scripts by different communities."},
+    {"id": "maithili", "bcp47": "mai-IN", "endonym": "मैथिली", "english_name": "Maithili", "script": "Deva", "sarvam_stt": "mai-IN"},
+    {"id": "manipuri", "bcp47": "mni-IN", "endonym": "ꯃꯤꯇꯩ ꯂꯣꯟ", "english_name": "Manipuri (Meitei)", "script": "Mtei", "sarvam_stt": "mni-IN", "script_note": "Meetei Mayek is the script Manipur made official; the Bengali-Assamese script is still in wide use for the same language."},
+    {"id": "nepali", "bcp47": "ne-IN", "endonym": "नेपाली", "english_name": "Nepali", "script": "Deva", "sarvam_stt": "ne-IN"},
+    {"id": "sanskrit", "bcp47": "sa-IN", "endonym": "संस्कृतम्", "english_name": "Sanskrit", "script": "Deva", "sarvam_stt": "sa-IN"},
+    {"id": "santali", "bcp47": "sat-IN", "endonym": "ᱥᱟᱱᱛᱟᱲᱤ", "english_name": "Santali", "script": "Olck", "sarvam_stt": "sat-IN"},
+    {"id": "sindhi", "bcp47": "sd-IN", "endonym": "سنڌي", "english_name": "Sindhi", "script": "Arab", "sarvam_stt": "sd-IN", "script_note": "Official in India in both Perso-Arabic and Devanagari; Perso-Arabic is recorded here. A surface that needs the other carries it as a second entry rather than flipping this one."},
+    {"id": "urdu", "bcp47": "ur-IN", "endonym": "اردو", "english_name": "Urdu", "script": "Arab", "sarvam_stt": "ur-IN"}
+  ]
+}

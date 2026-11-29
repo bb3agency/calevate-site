@@ -223,7 +223,7 @@ def platform_prompt_revision() -> str:
         said_as_taught,
         sends_our_call_rules,
     )
-    from calevate_shared.languages import offered_language_tags
+    from calevate_shared.languages import built_language_tags, offered_language_tags
 
     script = CallScript(
         schema_version=2,
@@ -315,14 +315,15 @@ def platform_prompt_revision() -> str:
         )
         parts.append(compose_engine_prompt(cfg))
         parts.append(compose_engine_prompt(cfg.model_copy(update={"system_prompt": example_body})))
-    # Each offered language as the only one: the primary's register examples and full pack
-    # are composed for the primary alone, so with only the first language as primary a
-    # change to another language's would not move the revision.
+    # Each language an agent can be stored in as the only one, staged ones included (a test
+    # account's live agent may speak one): the primary's register examples and full pack are
+    # composed for the primary alone, so with only the first language as primary a change to
+    # another language's would not move the revision.
     parts += [
         compose_engine_prompt(
             cfg.model_copy(update={"language_primary": tag, "languages_extra": []})
         )
-        for tag in offered_language_tags()
+        for tag in built_language_tags()
     ]
     # Our call rules (D-850), and which agents send them with the console's switch off: a
     # screen agent does (D-906), so a change to that rule republishes every live agent.

@@ -244,7 +244,8 @@ async def test_once_ready_and_switched_on_a_client_can_choose_it() -> None:
     assert created.status_code == 201, created.text
     assert created.json()["language_primary"] == TAMIL
     assert created.json()["reply_languages"] == [TAMIL, "en-IN"]
-    assert offered.json()["languages"][-1] == {"tag": TAMIL, "name": "Tamil"}
+    last = offered.json()["languages"][-1]
+    assert (last["tag"], last["name"]) == (TAMIL, "Tamil")
 
 
 def test_publishing_refuses_a_hidden_main_language_and_drops_a_hidden_extra() -> None:

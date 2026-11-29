@@ -561,7 +561,14 @@ export function stubApi(routes: Routes): ApiCall[] {
 /** `GET /v1/agents/languages` with nothing staged switched on and the platform default
  *  (Telugu) first, as the server answers. See `stubApi`. */
 export const DEFAULT_AGENT_LANGUAGES = {
-  languages: (["te-IN", "hi-IN", "en-IN"] as const).map((tag) => ({ tag, name: LANGUAGE_NAMES[tag] })),
+  languages: (
+    [
+      ["te-IN", ["en-IN"]],
+      ["hi-IN", ["te-IN", "en-IN"]],
+      ["en-IN", ["te-IN"]],
+    ] as const
+  ).map(([tag, extra]) => ({ tag, name: LANGUAGE_NAMES[tag], default_extra: [...extra] })),
+  new_agent_language: "te-IN",
 };
 
 /** A live, fully authenticated session per realm. See the fallback in `stubApi`. */

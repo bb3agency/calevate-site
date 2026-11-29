@@ -30,7 +30,8 @@ export function WorkOpening({
   writeHref,
 }: {
   work: { opening: string | null; ready: boolean } | null;
-  lang: string;
+  /** The agent's language, or null to leave the line unmarked. */
+  lang: string | null;
   label?: string;
   /** Where a missing opening is written: the work's own page. */
   writeHref?: string;
@@ -39,7 +40,7 @@ export function WorkOpening({
     <figure className="min-w-0">
       <figcaption className="text-meta text-ink-muted">{label}</figcaption>
       {work?.opening ? (
-        <blockquote lang={lang} className="mt-1 break-words text-body text-ink">
+        <blockquote lang={lang ?? undefined} className="mt-1 break-words text-body text-ink">
           “{work.opening}”
         </blockquote>
       ) : work?.ready ? (

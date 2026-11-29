@@ -25,6 +25,7 @@ import { STEPS_MODE } from "@/lib/businessProfileMode";
 import { normalizePhone } from "@/lib/phoneNumber";
 
 import { adminSession } from "./admin";
+import { agentLanguageKeys } from "./agentLanguages";
 import { agentKeys } from "./agents";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -462,6 +463,8 @@ function useProfileSaved(session: Session): (profile: BusinessProfile) => void {
       ["agent-pending", org],
       // What the business offers and answers counts toward each agent's readiness.
       ["readiness", org],
+      // Its languages are where a new agent starts and what it also replies in.
+      agentLanguageKeys.all(org),
     ]) {
       void client.invalidateQueries({ queryKey });
     }

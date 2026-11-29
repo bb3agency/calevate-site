@@ -289,17 +289,6 @@ export function languageShortLabel(tag: string): string {
 
 export { languageLabel };
 
-/** The main language a new agent starts in: the business profile's first language the
- *  server offers this account, else the account's starting language (the server's first,
- *  the platform default). `offered` is `useAgentLanguages().tags`, read once loaded; null
- *  only when it is empty. */
-export function defaultLanguage(
-  profileLanguages: readonly string[] | undefined,
-  offered: readonly string[],
-): string | null {
-  return profileLanguages?.find((tag) => offered.includes(tag)) ?? offered[0] ?? null;
-}
-
 /** The agent this screen is building: the first run's own, else none. */
 export function firstAgentOf(agents: readonly Agent[] | undefined, run: FirstRun | undefined): Agent | null {
   const id = run?.agent_id ?? null;

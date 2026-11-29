@@ -18280,6 +18280,8 @@ export interface components {
         };
         /** AgentLanguageOut */
         AgentLanguageOut: {
+            /** Default Extra */
+            default_extra: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[];
             /** Name */
             name: string;
             /**
@@ -18292,6 +18294,11 @@ export interface components {
         AgentLanguagesOut: {
             /** Languages */
             languages: components["schemas"]["AgentLanguageOut"][];
+            /**
+             * New Agent Language
+             * @enum {string}
+             */
+            new_agent_language: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
         };
         /**
          * AgentLifecycleOut
@@ -44160,11 +44167,8 @@ export interface components {
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
             cartesia_voice_ids: string[];
-            /**
-             * Language
-             * @default te-IN
-             */
-            language: string;
+            /** Language */
+            language?: string | null;
             /** Sarvam Voice Ids */
             sarvam_voice_ids: string[];
             /** Sentences */
@@ -75356,7 +75360,7 @@ export interface operations {
     get_sentences_v1_ops_voice_comparison_sentences_get: {
         parameters: {
             query?: {
-                language?: string;
+                language?: string | null;
             };
             header?: never;
             path?: never;

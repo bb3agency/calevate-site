@@ -121,7 +121,8 @@ class VoiceComparisonSentencesOut(Strict):
 
 class VoiceComparisonRoundIn(Strict):
     title: str = Field(default="", max_length=80)
-    language: str = Field(default=vc.DEFAULT_LANGUAGE, pattern=r"^[a-z]{2}-[A-Z]{2}$")
+    #: Omitted: the language a new agent starts in (`voice_comparison.default_language`).
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2}-[A-Z]{2}$")
     cartesia_voice_ids: list[str] = Field(min_length=1, max_length=vc.MAX_VOICES_PER_PROVIDER)
     sarvam_voice_ids: list[str] = Field(min_length=1, max_length=vc.MAX_VOICES_PER_PROVIDER)
     sentences: list[str] = Field(min_length=1, max_length=vc.MAX_SENTENCES)
@@ -369,8 +370,9 @@ async def get_voices(session: GlobalSession, _: Listener) -> VoiceComparisonVoic
 )
 async def get_sentences(
     _: Listener,
-    language: Annotated[str, Query(pattern=r"^[a-z]{2}-[A-Z]{2}$")] = vc.DEFAULT_LANGUAGE,
+    language: Annotated[str | None, Query(pattern=r"^[a-z]{2}-[A-Z]{2}$")] = None,
 ) -> VoiceComparisonSentencesOut:
+    language = language or vc.default_language()
     return VoiceComparisonSentencesOut(
         language=language,
         sentences=vc.default_sentences(language),
@@ -424,7 +426,7 @@ async def post_round(
         session,
         _engine(),
         title=payload.title,
-        language=payload.language,
+        language=payload.language or vc.default_language(),
         cartesia_ids=payload.cartesia_voice_ids,
         sarvam_ids=payload.sarvam_voice_ids,
         sentences=payload.sentences,

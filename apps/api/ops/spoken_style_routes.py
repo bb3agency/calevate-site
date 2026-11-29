@@ -41,6 +41,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.ops import spoken_style_store as store
 
@@ -272,7 +273,11 @@ def _summary(view: LanguageOut) -> LanguageSummaryOut:
     openapi_extra=permission_meta("ops:manage"),
 )
 async def list_spoken_styles(session: GlobalSession, _operator: StyleOperator) -> SpokenStyleOut:
-    return SpokenStyleOut(languages=[_summary(await _view(session, tag)) for tag in languages()])
+    # The language a new agent starts in first, so the screen opens on the one most agents
+    # speak (`default_agent_language`); the rest in the file's order.
+    start = get_settings().default_agent_language
+    tags = sorted(languages(), key=lambda tag: tag != start)
+    return SpokenStyleOut(languages=[_summary(await _view(session, tag)) for tag in tags])
 
 
 @router.get(
