@@ -347,6 +347,10 @@ AREAS: tuple[Area, ...] = (
             # a hard-rule-1 surface the derivation flags; guarded here beside the session
             # factory it leans on rather than in its own budget.
             "apps/api/insights/service.py",
+            # `crm/stage_labels.py` reads the business's own stage names for the tenant in
+            # the GUC (`current_setting('app.tenant_id')`, D-1067); guarded beside the
+            # other modules that lean on it.
+            "apps/api/crm/stage_labels.py",
             # The THIRD module to execute `set_config('app.tenant_id', ...)`, enrolled by
             # the same derivation. `cancel_for_phones_fleet_wide` calls off a promised
             # call-back in every account at once, for a suppression that is

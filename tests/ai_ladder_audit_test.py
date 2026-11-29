@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import types
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -340,15 +341,19 @@ async def test_the_business_type_suggestion_asks_on_the_accounts_leg(
     """FAILS IF: the suggestion is asked with no account leg, which skips the Gemini rung."""
     seen: dict[str, Any] = {}
 
+    class _NoOverview:
+        async def execute(self, *args: Any, **kwargs: Any) -> Any:
+            return types.SimpleNamespace(scalar=lambda: None)
+
     @contextlib.asynccontextmanager
-    async def _session(tenant_id: Any) -> AsyncIterator[None]:
-        yield None
+    async def _session(tenant_id: Any) -> AsyncIterator[_NoOverview]:
+        yield _NoOverview()
 
     async def _state(tenant_id: Any) -> tuple[bool, bool]:
         return True, False
 
     async def _context(tenant_id: Any, *, include_type: bool = True) -> tuple[str, None]:
-        return "Business name: Raghava Farms", None
+        return "Business name: Raghava Farms\nSells or offers: seeds", None
 
     async def _leg(session: Any) -> TenantModelLeg:
         return GOOGLE_LEG

@@ -44,9 +44,10 @@ from typing import Any
 from unittest import mock
 
 import httpx
+from calevate_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 CASES_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "ai_task_cases"
-GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_MODEL = COPILOT_FAST_MODEL_DEFAULT
 
 
 @dataclass

@@ -413,7 +413,7 @@ async def test_a_vendor_named_in_the_business_question_does_not_arm_the_strict_r
     """The over-reach the `_SELF_FRAME` half of `question_touches_model_identity` exists to
     prevent. "How many leads came from Google Ads?" names a vendor; the true answer names
     it again, several times, and must arrive whole."""
-    prose = "12 leads came from Google Ads and 4 from your Microsoft listing."
+    prose = "8 leads came from Google Ads and 4 from your Microsoft listing."
     _says(monkeypatch, [prose])
     assert await _answer("how many leads came from google ads last week?") == prose
 
