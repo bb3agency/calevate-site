@@ -116,7 +116,7 @@ from apps.api.reliability.engine_actions import (
     OPT_OUT,
     open_action_secret,
 )
-from apps.api.reliability.in_call_once import once_per_call
+from apps.api.reliability.in_call_once import Family, once_per_call
 from apps.api.worker.in_call_tools import (
     OPTOUT_DONE_SAY,
     CallLocator,
@@ -502,6 +502,13 @@ MEANINGFUL_ARGUMENTS: Final[dict[str, tuple[str, ...]]] = {
     HANDOFF: (),
 }
 
+#: Booking and cancelling act on one promise per call, so an answer kept for one of them
+#: stops being true once another has changed it: booked for four, moved to five, then four
+#: again must book four, and a cancel after a later booking must cancel it.
+CALLBACK_FAMILY: Final = Family(
+    name="callback", changed=lambda answer: answer.get("status") in ("booked", "cancelled")
+)
+
 
 @router.post("/{engine}/{tool}", include_in_schema=False)
 async def engine_action(
@@ -644,6 +651,7 @@ async def engine_action(
         action=tool,
         args={key: args.get(key) or "" for key in MEANINGFUL_ARGUMENTS[tool]},
         run=_run,
+        family=CALLBACK_FAMILY if tool in (CALLBACK, CALLBACK_CANCEL) else None,
     )
     return JSONResponse(answer)
 
