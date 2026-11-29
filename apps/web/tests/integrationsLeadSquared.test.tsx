@@ -26,6 +26,35 @@ const OWNER = {
   organization: { id: "o1", name: "Sri Estates", slug: "acme", status: "active" },
 };
 
+const LEAD_FIELDS = {
+  business_type: "agriculture",
+  business_type_label: "Farming or agri business",
+  core_fields: [{ key: "name", label: "Name", type: "text", required: false }],
+  core_default_labels: { name: "Name" },
+  need_key: "need",
+  standard_fields: [],
+  has_standard_set: true,
+  starting_fields: [{ key: "crop", label: "Crop", type: "text", required: false }],
+  draft: null,
+  can_draft: false,
+  jobs: [
+    {
+      kind: "line",
+      id: "0192f0aa-5555-7000-8000-0000000000aa",
+      name: "Help line",
+      status: "live",
+      live: true,
+      agent_id: "0192f0aa-5555-7000-8000-0000000000ab",
+      agent_name: "Help desk",
+      fields: [
+        { key: "crop", label: "Crop", type: "text", required: false },
+        { key: "land_acres", label: "Land (acres)", type: "number", required: false },
+      ],
+      digest: "d",
+    },
+  ],
+};
+
 function render(over: Partial<Routes> = {}) {
   return renderClientPage(<IntegrationsPage />, {
     "/v1/me": OWNER,
@@ -39,6 +68,7 @@ function render(over: Partial<Routes> = {}) {
     },
     "/v1/integrations/endpoints": [],
     "/v1/integrations/deliveries": [],
+    "/v1/lead-fields": LEAD_FIELDS,
     "/v1/integrations/events": {
       events: ["lead.created", "lead.updated", "call.completed", "campaign.completed"],
       sheets_delivery_available: false,
@@ -109,6 +139,25 @@ describe("connecting LeadSquared", () => {
     const sent = JSON.parse(calls.find((c) => c.path === LSQ_PATH)!.body!);
     expect(sent.events).toEqual(["lead.created", "call.completed"]);
     expect(sent.fields).toEqual({ mx_Call_Outcome: "outcome" });
+  });
+
+  it("sends any detail the business's agents capture, under the agent's own key", async () => {
+    const { calls } = await render({ [LSQ_PATH]: CREATED });
+    const dialog = await openLeadSquared();
+    fill(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send another detail from each call" }));
+    fireEvent.change(within(dialog).getByLabelText("LeadSquared field 2"), {
+      target: { value: "mx_Crop" },
+    });
+    const pick = within(dialog).getByLabelText("Fill it with");
+    await within(pick).findByRole("option", { name: "Land (acres)" });
+    fireEvent.change(pick, { target: { value: "fields.crop" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Connect LeadSquared" }));
+
+    await waitFor(() => expect(calls.some((c) => c.path === LSQ_PATH)).toBe(true));
+    const sent = JSON.parse(calls.find((c) => c.path === LSQ_PATH)!.body!);
+    expect(sent.events).toEqual(["lead.created", "call.completed"]);
+    expect(sent.fields).toEqual({ mx_Crop: "fields.crop" });
   });
 
   it("keeps the form and shows the server's words when the host is refused", async () => {

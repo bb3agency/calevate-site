@@ -15,6 +15,7 @@ field nobody captures never runs.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -28,6 +29,7 @@ from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns.notes import account_fields
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS
+from apps.api.whatsapp import templates
 
 NIL: Final = UUID(int=0)
 #: The platform outcome of a call that never connected (`crm/outcomes`, rule 1).
@@ -51,8 +53,9 @@ class Starter:
 #: The outcome a lead who said no lands on: the starting set's key, which a drafted list keeps
 #: when it has one.
 NOT_INTERESTED: Final = "not_interested"
-#: A date detail whose label says this is when a payment falls due.
-_PAYMENT_WORDS: Final = ("pay", "due", "instal", "emi")
+#: A date detail whose label says this is when a payment falls due. Whole words or word
+#: starts, so "premium", "seminar" and "remind" are not payment dates.
+_PAYMENT_WORDS: Final = re.compile(r"\b(?:pay\w*|due|instal\w*|emis?)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +74,43 @@ class _Account:
     outcomes: tuple[BusinessOutcome, ...] = ()
     #: The date details the account's agents capture, in agent order.
     date_fields: tuple[DateField, ...] = ()
+    #: What fills each blank of `template`, in order (`_template_values`).
+    template_values: tuple[dict[str, str], ...] = ()
+
+
+#: The template a starter sends: approved; the business's own before Calevate's standard
+#: ones (its own wording is written for its own follow-ups); in the starter agent's language,
+#: then English; then by name so the choice is stable.
+_TEMPLATE_SQL: Final = (
+    "SELECT id, variables FROM whatsapp_templates WHERE status = 'approved' "
+    "ORDER BY origin = 'calevate', "
+    "split_part(language, '_', 1) <> split_part(CAST(:lang AS text), '-', 1), "
+    "split_part(language, '_', 1) <> 'en', name, language LIMIT 1"
+)
+
+
+def _template_values(
+    variables: list[dict[str, Any]], fields: tuple[DateField, ...], phone: str | None
+) -> tuple[dict[str, str], ...]:
+    """One value per blank, read from what each blank is labelled: the business's name, its
+    number, a captured detail of the same label, or the person's name. A blank none of these
+    fills is left as text to write, which `service.problems_of` reports at publish, so no
+    blank is ever filled with a guess."""
+    by_label = {f.label.casefold(): f.key for f in fields}
+    out: list[dict[str, str]] = []
+    for variable in variables:
+        label = " ".join(str(variable.get("label") or "").split())
+        if label == templates.BUSINESS_NAME_VARIABLE:
+            out.append({"source": "business_name"})
+        elif label == templates.BUSINESS_PHONE_VARIABLE:
+            out.append({"source": "text", "text": phone or ""})
+        elif label.casefold() in by_label:
+            out.append({"source": "lead_field", "key": by_label[label.casefold()]})
+        elif "name" in label.casefold():
+            out.append({"source": "lead_name"})
+        else:
+            out.append({"source": "text", "text": ""})
+    return tuple(out)
 
 
 def interested_keys(outcomes: tuple[BusinessOutcome, ...]) -> list[str]:
@@ -88,9 +128,7 @@ def _date_fields(fields: list[ExtractionField]) -> tuple[DateField, ...]:
 
 
 def _payment_field(fields: tuple[DateField, ...]) -> DateField | None:
-    return next(
-        (f for f in fields if any(word in f.label.lower() for word in _PAYMENT_WORDS)), None
-    )
+    return next((f for f in fields if _PAYMENT_WORDS.search(f.label)), None)
 
 
 async def _first(session: AsyncSession, sql: str) -> UUID | None:
@@ -108,20 +146,29 @@ async def _account(session: AsyncSession) -> _Account:
         f"AND direction IN ('outbound', 'both') AND {holder_resolves_sql('agents')} "
         "ORDER BY created_at LIMIT 1",
     )
-    raw_outcomes = (
+    agent_row = (
         await session.execute(
-            text("SELECT business_outcomes FROM agents WHERE id = :aid"), {"aid": agent}
+            text(
+                "SELECT a.business_outcomes, a.language_primary, (SELECT n.e164 FROM "
+                "phone_numbers n WHERE n.agent_id = a.id AND n.released_at IS NULL "
+                "ORDER BY n.created_at LIMIT 1) FROM agents a WHERE a.id = :aid"
+            ),
+            {"aid": agent},
         )
-    ).scalar()
+    ).first()
+    raw_outcomes, language, phone = agent_row if agent_row is not None else (None, None, None)
     # The dates the account's campaigns and lines note (D-1028).
-    noted = await account_fields(session)
+    date_fields = _date_fields(await account_fields(session))
+    template = (await session.execute(text(_TEMPLATE_SQL), {"lang": language or ""})).first()
     return _Account(
         agent=agent,
         outcomes=tuple(outcomes_in_use(raw_outcomes)[0]),
-        date_fields=_date_fields(noted),
-        template=await _first(
-            session,
-            "SELECT id FROM whatsapp_templates WHERE status = 'approved' ORDER BY name LIMIT 1",
+        date_fields=date_fields,
+        template=UUID(str(template[0])) if template is not None else None,
+        template_values=(
+            _template_values(list(template[1] or []), date_fields, phone)
+            if template is not None
+            else ()
         ),
         owner=await _first(
             session,
@@ -152,7 +199,7 @@ def _lead_starters(account: _Account) -> list[Starter]:
     agent = str(account.agent or NIL)
     template = str(account.template or NIL)
     owner = str(account.owner or NIL)
-    blank = [{"source": "lead_name"}]
+    blank = list(account.template_values)
 
     def needs(*kinds: Need) -> list[Need]:
         return _needs(account, *kinds)
@@ -253,7 +300,7 @@ def _reminder(
                     "id": "s1",
                     "kind": "whatsapp",
                     "template_id": template,
-                    "values": [{"source": "lead_name"}],
+                    "values": list(account.template_values),
                     "next": {"sent": "s2", "not_sent": "s2"},
                 },
                 {"id": "s2", "kind": "wait", **wait, "next": "s3"},

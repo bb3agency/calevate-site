@@ -29,12 +29,13 @@ it changes nothing about who decides: the route still refuses on its own.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from pydantic import Field, HttpUrl
+from pydantic import AfterValidator, Field, HttpUrl
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -803,17 +804,34 @@ async def create_sheets_endpoint(
     )
 
 
-#: Our event fields a LeadSquared attribute may be filled from.
-LeadSquaredSourceField = Literal[
-    "name",
-    "source",
-    "status",
-    "outcome",
-    "summary",
-    "duration_s",
-    "sentiment",
-    "business_outcome_label",
-]
+#: Our fixed event fields a LeadSquared attribute may be filled from.
+LEADSQUARED_EVENT_FIELDS: Final = frozenset(
+    {
+        "name",
+        "source",
+        "status",
+        "outcome",
+        "summary",
+        "duration_s",
+        "sentiment",
+        "business_outcome_label",
+    }
+)
+#: A detail an agent captured, named by its own key (`integrations.payload.event_value`).
+_CAPTURED_FIELD_RE: Final = re.compile(r"^fields\.[a-z][a-z0-9_]{0,39}$")
+
+
+def _leadsquared_source(value: str) -> str:
+    if value in LEADSQUARED_EVENT_FIELDS or _CAPTURED_FIELD_RE.fullmatch(value):
+        return value
+    raise ValueError(
+        f"one of {', '.join(sorted(LEADSQUARED_EVENT_FIELDS))}, or fields.<detail key>"
+    )
+
+
+#: What fills a LeadSquared attribute: a fixed event field, or `fields.<key>` for a detail
+#: the business's agents capture, so the choice follows the business rather than a list.
+LeadSquaredSourceField = Annotated[str, Field(max_length=48), AfterValidator(_leadsquared_source)]
 LeadSquaredEvent = Literal["lead.created", "lead.updated", "call.completed", "call.updated"]
 
 

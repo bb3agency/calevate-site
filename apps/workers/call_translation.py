@@ -256,8 +256,10 @@ def _settle_row(
 #: same readings as `pipeline.call_event_data` (`calls.sentiment` is the model's reading or
 #: NULL, as `_call_reading` gives it), held together by `tests/call_translation_test.py`.
 _CALL_EVENT_SQL: Final = (
-    "SELECT id, lead_id, direction, duration_s, outcome_tag, sentiment, summary, "
-    "business_outcome, business_outcome_label FROM calls WHERE id = :cid AND tenant_id = :tid"
+    "SELECT c.id, c.lead_id, c.direction, c.duration_s, c.outcome_tag, c.sentiment, c.summary, "
+    "c.business_outcome, c.business_outcome_label, x.data FROM calls c "
+    "LEFT JOIN call_extractions x ON x.call_id = c.id AND x.tenant_id = c.tenant_id "
+    "WHERE c.id = :cid AND c.tenant_id = :tid"
 )
 
 
@@ -267,10 +269,14 @@ async def _announce_summary(session: AsyncSession, tenant_id: UUID, call_id: UUI
     is the update that fills the summary in, rather than a field that changes silently.
     Sent once: only the write that FILLED the summary calls this, under the row lock."""
     row = (await session.execute(text(_CALL_EVENT_SQL), {"cid": call_id, "tid": tenant_id})).one()
-    data = dict(zip(integrations.CALL_EVENT_COLUMNS, row, strict=True))
+    from apps.workers.pipeline import event_fields
+
+    columns = integrations.CALL_EVENT_COLUMNS
+    data: dict[str, Any] = dict(zip(columns, row[: len(columns)], strict=True))
     data["call_id"] = str(row[0])
     data["lead_id"] = str(row[1]) if row[1] else None
     data["summary"] = redact(row[6]).text if row[6] else None
+    data[integrations.FIELDS_KEY] = event_fields(row[len(columns)])
     await integrations.enqueue_event(
         session, tenant_id=tenant_id, event=integrations.CALL_UPDATED_EVENT, data=data
     )

@@ -108,6 +108,7 @@ from apps.api.integrations.egress_guard import (
     assert_public_http_url,
     egress_client,
 )
+from apps.api.integrations.payload import FIELDS_KEY, event_value
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
 log = get_logger(__name__)
@@ -145,7 +146,10 @@ CALL_COMPLETED_EVENT = "call.completed"
 #: and a receiver deduplicating on ids would take a re-send as news of a second call.
 CALL_UPDATED_EVENT = "call.updated"
 
-#: The `data` keys of `call.completed` and `call.updated`, in their Sheets column order.
+#: The fixed `data` keys of `call.completed` and `call.updated`, in their Sheets column
+#: order. Beside them, `FIELDS_KEY` carries the details the agent captured, keyed by its own
+#: schema: not a column, because each agent's keys differ, so a sheet names the ones it wants
+#: as `fields.<key>` (`payload.event_value`).
 CALL_EVENT_COLUMNS: tuple[str, ...] = (
     "call_id",
     "lead_id",
@@ -558,8 +562,11 @@ async def enqueue_events(
             # registration; this covers a row written before that check.
             continue
         opted_in = raw_phone_opted_in(mapping)
+        captured = captured_fields_opted_in(mapping)
         for data, event_id in fresh:
             payload_data = lead_payload(data, include_raw_phone=opted_in)
+            if not captured:
+                payload_data.pop(FIELDS_KEY, None)
             if is_call_completed and (inc_transcript or inc_raw_transcript):
                 # Only opted-in endpoints pay for the extra reads and the audit write.
                 # Not folded into `lead_payload` because it is call-shaped and needs the
@@ -655,6 +662,23 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
 def raw_phone_opted_in(mapping: dict[str, Any] | None) -> bool:
     """The endpoint's raw-phone opt-in (docs/WEBHOOKS.md §1.2), recorded in `mapping`."""
     return bool((mapping or {}).get("include_raw_phone"))
+
+
+def captured_fields_opted_in(mapping: dict[str, Any] | None) -> bool:
+    """Whether this endpoint receives a call's captured details (`FIELDS_KEY`).
+
+    They are the client's own answers, read out of a call, landing in a third party's
+    system, so they leave only where the endpoint asked: `include_captured_fields` in its
+    mapping, or a Sheets column, webhook rename or LeadSquared attribute that names one
+    (`fields.<key>`). An endpoint that asked for neither gets the payload it always had."""
+    m = mapping or {}
+    if m.get("include_captured_fields") is True:
+        return True
+    # A webhook's `fields` maps ours to theirs and LeadSquared's theirs to ours: read both.
+    renames = m.get("fields")
+    pairs = [*renames.keys(), *renames.values()] if isinstance(renames, dict) else []
+    named = [*(m.get("columns") or []), *pairs]
+    return any(isinstance(n, str) and n.startswith(f"{FIELDS_KEY}.") for n in named)
 
 
 #: The body keys each transcript opt-in adds at fan-out (`call_completed_payload`), and the
@@ -1379,8 +1403,9 @@ def apply_mapping(data: dict[str, Any], mapping: dict[str, Any]) -> dict[str, An
         return data
     renamed: dict[str, Any] = {}
     for ours, theirs in mapping.items():
-        if ours in data:
-            renamed[str(theirs)] = data[ours]
+        value = event_value(data, str(ours))
+        if ours in data or value is not None:
+            renamed[str(theirs)] = value
     return renamed
 
 
@@ -1946,7 +1971,7 @@ def sheet_row(data: dict[str, Any], columns: Sequence[str], delivery_id: UUID | 
     as `apply_mapping` not inventing nulls, except that here a missing value would print
     the word "None" into a document a client shows their staff.
     """
-    return [_cell(data.get(name)) for name in columns] + [str(delivery_id)]
+    return [_cell(event_value(data, name)) for name in columns] + [str(delivery_id)]
 
 
 def _cell(value: Any) -> str:
@@ -1987,6 +2012,7 @@ __all__ = [
     "ENDPOINT_OPT_IN_VERB",
     "EVENT_HEADER",
     "EVENT_TYPES",
+    "FIELDS_KEY",
     "INBOUND_REFUSAL_ALERTS",
     "MAX_ATTEMPTS",
     "ONCE_PER_CALL_EVENTS",

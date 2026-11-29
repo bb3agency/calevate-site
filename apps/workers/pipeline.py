@@ -2405,7 +2405,9 @@ def call_event_data(
 
     The SUMMARY, never the transcript: a transcript does not leave on a webhook except
     through an endpoint's own opt-in. The summary is derived from the transcript, so it is
-    redacted on the way out (SEC-COMP §4), as `notifications._compose` does.
+    redacted on the way out (SEC-COMP §4), as `notifications._compose` does. The captured
+    details ride under `integrations.FIELDS_KEY`, keyed by the agent's own schema
+    (`event_fields`).
     """
     _hint, sentiment = _call_reading(extraction)
     return {
@@ -2418,6 +2420,18 @@ def call_event_data(
         "summary": redact(summary).text if summary else None,
         "business_outcome": business_outcome.key if business_outcome else None,
         "business_outcome_label": business_outcome.label if business_outcome else None,
+        integrations.FIELDS_KEY: event_fields(extraction.data if extraction else None),
+    }
+
+
+def event_fields(data: dict[str, Any] | None) -> dict[str, Any]:
+    """The details a call captured, as a call event carries them: keyed by the agent's own
+    schema, empty answers left out, and every text answer redacted like the summary, since
+    each was read out of the same transcript."""
+    return {
+        str(key): redact(value).text if isinstance(value, str) else value
+        for key, value in (data or {}).items()
+        if value is not None and value != "" and value != []
     }
 
 

@@ -41,12 +41,12 @@ unit instead of the client's.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import ist_wall_clock, within_window
+from calevate_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +111,14 @@ def forwarding_calls_ready() -> bool:
         and settings.trial_caller_number is not None
         and isinstance(get_engine(), PlacesForwardingTests)
     )
+
+
+def _clock(at: time) -> str:
+    """`09:00` as "9 am", `21:30` as "9:30 pm": the window the refusal names is the one the
+    check uses, so the sentence cannot drift from it."""
+    hour = at.hour % 12 or 12
+    minutes = f":{at.minute:02d}" if at.minute else ""
+    return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,8 +223,8 @@ async def _gate(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> Non
     if not within_window(ist_wall_clock(now)):
         raise _refuse(
             "forwarding_test_outside_hours",
-            "Test calls run between 9 am and 9 pm.",
-            "Try again after 9 am.",
+            f"Test calls run between {_clock(DEFAULT_WINDOW[0])} and {_clock(DEFAULT_WINDOW[1])}.",
+            f"Try again after {_clock(DEFAULT_WINDOW[0])}.",
         )
     cap = get_settings().forwarding_test_daily_cap
     today = int(

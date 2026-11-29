@@ -13,8 +13,10 @@ window (09:00-21:00 IST) and the compliance gate apply on every path and none of
 switchable here. The client's hours only ever NARROW the platform window (CHECK on the
 table).
 
-No row means `DEFAULT_PLAN`, which is the behaviour before this existed: call at once, any
-day, inside the platform window, defer to the next opening, no retries, no machine check.
+No row means the business's own opening days and hours from its profile
+(`plan_from_hours`), and with none recorded `DEFAULT_PLAN`, the behaviour before this
+existed: call at once, any day, inside the platform window, defer to the next opening, no
+retries, no machine check.
 
 TIME: compared on the IST wall clock (`calevate_shared.calling_window.IST`); instants in
 and out are UTC.
@@ -99,11 +101,45 @@ def _plan(row: Any) -> LeadCallPlan:
 
 
 async def load_plan(session: AsyncSession) -> LeadCallPlan:
-    """The tenant's plan (the session's RLS decides whose), or `DEFAULT_PLAN`."""
+    """The tenant's plan (the session's RLS decides whose). A business that has saved none
+    starts from its own opening hours (`plan_from_hours`), so a shop shut on Sunday is not
+    rung on Sunday before anyone opens Leads & hours."""
     row = (
         await session.execute(text(f"SELECT {_COLUMNS} FROM lead_call_policies LIMIT 1"))
     ).first()
-    return _plan(row) if row is not None else DEFAULT_PLAN
+    if row is not None:
+        return _plan(row)
+    hours = (await session.execute(text("SELECT hours FROM business_profiles LIMIT 1"))).scalar()
+    return plan_from_hours(hours if isinstance(hours, dict) else None)
+
+
+def plan_from_hours(hours: dict[str, Any] | None) -> LeadCallPlan:
+    """The starting plan for a business with no saved one: the days its profile says it is
+    open, at the hours it is open inside the permitted calling window (`DEFAULT_WINDOW`,
+    which bounds every plan). A day nobody filled in is not known to be closed, so it stays;
+    a profile that says nothing usable, or closes every day, gives `DEFAULT_PLAN`."""
+    if not hours:
+        return DEFAULT_PLAN
+    from apps.api.agents.business_hours import day_window
+
+    days: list[str] = []
+    opens: list[time] = []
+    closes: list[time] = []
+    for day in WEEKDAYS:
+        if day in hours and hours[day] is None:
+            continue
+        days.append(day)
+        window = day_window(hours.get(day))
+        if window is not None and window[1] > window[0]:
+            opens.append(window[0])
+            closes.append(window[1])
+    if not days:
+        return DEFAULT_PLAN
+    start = max(DEFAULT_WINDOW[0], min(opens, default=DEFAULT_WINDOW[0]))
+    end = min(DEFAULT_WINDOW[1], max(closes, default=DEFAULT_WINDOW[1]))
+    if start >= end:
+        start, end = DEFAULT_WINDOW
+    return replace(DEFAULT_PLAN, days=tuple(days), hours_start=start, hours_end=end)
 
 
 @dataclass(frozen=True, slots=True)

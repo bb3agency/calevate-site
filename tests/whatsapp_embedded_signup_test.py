@@ -285,7 +285,7 @@ async def test_a_neighbour_sees_none_of_another_clients_whatsapp(
 def test_every_standard_template_passes_metas_rules_in_every_language(
     standard: templates.StandardTemplate,
 ) -> None:
-    for language in templates.STANDARD_LANGUAGES:
+    for language in standard.bodies:
         templates.check_template(
             name=standard.name,
             language=language,
@@ -293,6 +293,23 @@ def test_every_standard_template_passes_metas_rules_in_every_language(
             body=standard.bodies[language],
             examples=list(standard.examples),
         )
+
+
+def test_standard_templates_go_in_the_languages_the_business_may_use_with_its_own_details(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the standard templates' languages are a fixed list rather than what the
+    platform offers the business and the founder has worded, or an example names a business
+    or a number other than the one under review."""
+    written = set.intersection(*(set(t.bodies) for t in templates.STANDARD))
+    offered = templates.standard_languages()
+    assert templates.FALLBACK_LANGUAGE in offered and set(offered) <= written
+    monkeypatch.setattr(templates, "client_template_languages", lambda _t=None: ("hi", "en_IN"))
+    assert templates.standard_languages() == ("hi", templates.FALLBACK_LANGUAGE)
+    callback = next(t for t in templates.STANDARD if t.purpose == "callback_time")
+    filled = templates._examples(callback, "Spice Route Kitchen", "+91 90000 00001")
+    assert filled[0] == "Spice Route Kitchen" and filled[2] == "+91 90000 00001"
+    assert templates._examples(callback, None, None) == callback.examples
 
 
 @pytest.mark.parametrize(
@@ -327,7 +344,21 @@ async def test_metas_verdict_reaches_the_template(
             waba_id="1",
             token="t",
         )
-        assert counts["submitted"] == len(templates.STANDARD) * len(templates.STANDARD_LANGUAGES)
+        languages = templates.standard_languages(tenant_id)
+        assert counts["submitted"] == len(templates.STANDARD) * len(languages)
+        variables = (
+            await session.execute(
+                text(
+                    "SELECT variables FROM whatsapp_templates WHERE account_id = :a "
+                    "AND name = 'calevate_call_back_time' AND language = 'en'"
+                ),
+                {"a": outcome.account_id},
+            )
+        ).scalar_one()
+        assert [v["example"] for v in variables][::2] == [
+            (await session.execute(text("SELECT name FROM organizations"))).scalar_one(),
+            "+91 98765 43210",
+        ]
         status = await templates.apply_status_update(
             session,
             account_id=outcome.account_id,
@@ -375,7 +406,7 @@ async def test_a_template_meta_never_received_is_submitted_again_by_the_next_see
             ).scalar_one()
 
     first = await seed()
-    languages = len(templates.STANDARD_LANGUAGES)
+    languages = len(templates.standard_languages(tenant_id))
     assert first["failed"] == languages
     assert await seeded_at() is None, "an account with failed templates is not called seeded"
 

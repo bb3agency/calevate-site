@@ -192,13 +192,48 @@ async def test_call_completed_carries_the_business_outcome(
     tenant_id, execution_id, call_id = await _completed_call("cceo")
     await give_agent_outcomes(tenant_id, [READY, BROWSING])
     await subscribe(tenant_id, ["call.completed"])
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, events, active, "
+                "mapping, created_at, updated_at) VALUES (gen_random_uuid(), :tid, 'webhook', "
+                "'https://crm.example.invalid/details', ARRAY['call.completed'], true, "
+                "'{\"include_captured_fields\": true}'::jsonb, now(), now())"
+            ),
+            {"tid": tenant_id},
+        )
     reads_as(monkeypatch, "ready_to_buy")
 
     await _run_pipeline(tenant_id, call_id, execution_id)
 
-    [body] = await _events("call.completed", {"call_id": str(call_id)})
-    assert body["business_outcome"] == "ready_to_buy"
-    assert body["business_outcome_label"] == "Ready to buy"
+    bodies = await _events("call.completed", {"call_id": str(call_id)})
+    assert len(bodies) == 2
+    for body in bodies:
+        assert body["business_outcome"] == "ready_to_buy"
+        assert body["business_outcome_label"] == "Ready to buy"
+    # What the agent captured, under its own schema's keys, and only where it was asked for.
+    assert sorted(str(b.get("fields")) for b in bodies) == ["None", str({"name": "Ravi"})]
+
+
+def test_captured_details_go_only_where_an_endpoint_asked_for_them() -> None:
+    from apps.api.integrations.service import captured_fields_opted_in
+
+    assert not captured_fields_opted_in(None)
+    assert not captured_fields_opted_in({"columns": ["outcome"], "include_raw_phone": True})
+    assert captured_fields_opted_in({"include_captured_fields": True})
+    assert captured_fields_opted_in({"columns": ["outcome", "fields.crop"]})
+    assert captured_fields_opted_in({"fields": {"fields.crop": "Crop"}})
+    assert captured_fields_opted_in({"fields": {"mx_Crop": "fields.crop"}})
+
+
+def test_captured_details_leave_keyed_by_the_schema_and_redacted_like_the_summary() -> None:
+    """FAILS IF: a call event's captured details carry an empty answer, or a number a caller
+    read out goes to a third-party CRM in the clear when the summary beside it is masked."""
+    fields = pipeline.event_fields(
+        {"party_size": 8, "occasion": "", "notes": "Call me on 9876543210", "dishes": []}
+    )
+    assert fields["party_size"] == 8 and set(fields) == {"party_size", "notes"}
+    assert "9876543210" not in fields["notes"]
 
 
 async def _completed_call_for(tenant_id: UUID, caller: str) -> tuple[UUID, str, UUID]:

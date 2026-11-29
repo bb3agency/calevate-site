@@ -41,14 +41,13 @@ from apps.api.reliability.service import enqueue_outbox_once
 
 SEND_JOB: Final = "send_save_number_message"
 
-#: Pre-approved utility templates, one per language; a template name only means something
-#: beside the body approved for it, so they are constants. Body (all three carry the same two
-#: variables, the business name and the calling number):
-#:   en "Reminders from {{1}} come from {{2}}. Please save this number."
-#:   hi "{{1}} के reminder {{2}} से आएंगे। कृपया यह नंबर save कर लें।"
-#:   te "{{1}} నుండి reminders {{2}} నుండి వస్తాయి. దయచేసి ఈ నంబర్‌ను save చేసుకోండి."
+#: Pre-approved utility templates in Calevate's own account, one per language; a template
+#: name only means something beside the body approved for it, so they are constants. Every
+#: language's body says the English one's two variables, the business name and the calling
+#: number: "Reminders from {{1}} come from {{2}}. Please save this number."
 TEMPLATE: Final = "calevate_save_our_number_v1"
-#: The languages it is submitted in; `whatsapp.caller_locale` picks one per caller.
+#: The languages approved in our account, a platform fact rather than a business's choice;
+#: `whatsapp.caller_locale` picks one per caller. A language joins once Meta approves it.
 LOCALES: Final = ("en", "hi", "te")
 
 _READ_SQL: Final = "SELECT save_number_message_enabled FROM organizations"

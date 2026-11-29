@@ -38,6 +38,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
+from apps.api.integrations.payload import event_value
+
 #: The documented API hosts. A host outside this set is refused before a key is sent.
 API_HOSTS: Final = frozenset(
     {
@@ -120,7 +122,7 @@ def capture_body(
     chosen = fields or DEFAULT_FIELDS.get(event, {})
     attributes: list[dict[str, str]] = []
     for attribute, ours in chosen.items():
-        value = data.get(ours)
+        value = event_value(data, ours)
         if value is None or value == "" or not valid_attribute(attribute):
             continue
         attributes.append({"Attribute": attribute, "Value": str(value)})

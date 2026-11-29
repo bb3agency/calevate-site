@@ -25543,7 +25543,7 @@ export interface components {
             events: ("lead.created" | "lead.updated" | "call.completed" | "call.updated")[];
             /** Fields */
             fields?: {
-                [key: string]: "name" | "source" | "status" | "outcome" | "summary" | "duration_s" | "sentiment" | "business_outcome_label";
+                [key: string]: string;
             };
             /** Secret Key */
             secret_key: string;

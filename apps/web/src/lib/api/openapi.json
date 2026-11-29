@@ -24175,16 +24175,7 @@
           },
           "fields": {
             "additionalProperties": {
-              "enum": [
-                "name",
-                "source",
-                "status",
-                "outcome",
-                "summary",
-                "duration_s",
-                "sentiment",
-                "business_outcome_label"
-              ],
+              "maxLength": 48,
               "type": "string"
             },
             "maxProperties": 20,

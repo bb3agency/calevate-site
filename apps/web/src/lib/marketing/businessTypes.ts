@@ -43,10 +43,22 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     calls: "Whether an item is in, how much of it, and whether it can be sent to their area.",
   },
   {
+    key: "restaurant",
+    label: "Restaurant, cafe or caterer",
+    fields: ["Booking or order", "People", "Dishes asked about", "Occasion", "Delivery area"],
+    calls: "A table for tonight, food to collect or deliver, or catering for an event.",
+  },
+  {
     key: "local_services",
-    label: "Salon or local service",
+    label: "Home or local service",
     fields: ["Service wanted", "Where", "Area", "Preferred staff", "Slot agreed"],
-    calls: "A service at the shop or at home, a favourite person to do it, and a time.",
+    calls: "A repair or a service at home or at the shop, a favourite person to do it, and a time.",
+  },
+  {
+    key: "salon",
+    label: "Salon, spa or beauty",
+    fields: ["Service", "Preferred stylist", "Where", "People", "Slot agreed"],
+    calls: "A service, a favourite stylist, at the salon or at home, and a time.",
   },
   {
     key: "automobile",
@@ -81,6 +93,12 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
     calls: "Which course, for which class, what it costs, and a demo class.",
   },
   {
+    key: "agriculture",
+    label: "Farming or agri business",
+    fields: ["Crop", "Need", "Land (acres)", "Village / district"],
+    calls: "Seeds, inputs or advice for a crop, selling produce, or help with the service.",
+  },
+  {
     key: "online_service",
     label: "App, software or online service",
     fields: ["Needs help with", "Account", "Device", "Sorted on the call"],
@@ -88,9 +106,9 @@ export const BUSINESS_TYPE_COPY: readonly BusinessTypeCopy[] = [
   },
   {
     key: "hospitality",
-    label: "Hotel, restaurant or travel",
+    label: "Hotel, stay or travel",
     fields: ["Booking for", "Date", "Guests", "Special request", "Booking agreed"],
-    calls: "A room, a table or a trip, for which day, and for how many people.",
+    calls: "A room, a stay or a trip, for which day, and for how many people.",
   },
   {
     key: "finance",
