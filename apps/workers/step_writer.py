@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
+from calevate_shared import call_words
 from calevate_shared.business_frame import BUSINESS_FRAME
 from calevate_shared.call_script import (
     MAX_PROCEDURE_STEPS,
@@ -53,7 +54,7 @@ from calevate_shared.spoken_style import style_for
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
 from apps.api.agents.owner_plan_text import OwnerAction, says_first
-from apps.api.agents.script_lint import PLACED_LATER_RULE, split_actions
+from apps.api.agents.script_lint import PLACED_LATER_RULE, names_caller_action, split_actions
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
@@ -91,9 +92,9 @@ STEP_INSTRUCTION: Final = (
     "instruction: one or two plain English sentences, under 200 characters: what the agent "
     "does here and when it is done; with a procedure, its aim only, never its actions listed "
     "again.\n"
-    "procedure: when the step walks the person through doing something, the actions in "
-    "order, one action each, as short English instructions: one thing to tap, type or pick, "
-    "never two joined by and or then; wait_for says what they see or say once that "
+    "procedure: when the step walks the person through doing something themselves, the "
+    "actions in order, one action each, as short English instructions: one thing to do, "
+    "never two joined by and or then; wait_for says what they see, have or say once that "
     "action is done, never that they confirm or tell you, never a question the agent asks. "
     "Empty when there is nothing to do but talk.\n"
     "examples: per call language, as people really say it on the phone, in its own letters, "
@@ -106,7 +107,7 @@ STEP_INSTRUCTION: Final = (
     "back, a later call or a hand over. busy: on the first step only, an offer to go on "
     "another time, naming no time and never asking them to call; otherwise empty. Turns are "
     "short, and no sentence is said in two parts of the step.\n"
-    "Every line belongs to THIS STEP alone: it never names a screen, button or action of "
+    "Every line belongs to THIS STEP alone: it never names an action, place or thing of "
     "another step, and never does the job of the step after it. No word is said twice in a "
     "row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English "
@@ -114,11 +115,63 @@ STEP_INSTRUCTION: Final = (
     "Every turn starts with its own point and never asks them to say when they are done. "
     "Never tell them anything about them or the business that the step, facts or sources do "
     "not say, nor that records show something: the agent looks nothing up. Use only the "
-    "facts, figures and names given, each screen and button by the exact name the facts give, "
-    "in English in double quotes; name no other, guide in plain words. One device's step "
-    "names only its browser or store. "
+    "facts, figures and names given. "
     f"{OFFER_RULE} No brackets, symbols, lists or emoji. Return ONLY JSON."
 )
+
+#: What a step that walks the person through a phone, an app or a website is told besides
+#: (`screen_step`). Kept out of `STEP_INSTRUCTION` because every business's every step read
+#: it: a booking or an enquiry step was told about buttons, browsers and stores it never
+#: has, which pulls the writer towards a guided set-up the business does not do.
+SCREEN_NOTE: Final = (
+    "On their screen, one tap, entry or pick per action; each screen and button by its exact "
+    "name from the facts or owner, in English in double quotes; name no other, guide in "
+    "plain words."
+)
+#: Added to `SCREEN_NOTE` only where the business's words name a device, a browser or a
+#: store: each device has its own path (`owner_plan_shapes.device_split`).
+DEVICE_NOTE: Final = "One device's step names only its browser or store."
+
+#: English words of a step done on a screen. The call languages' own action words come from
+#: `script_lint.names_caller_action`, read only on text in their letters, where its English
+#: verbs ("enter", "choose") cannot fire on a booking.
+_SCREEN_WORDS: Final = re.compile(
+    r"\b(?:tap|press|click|scroll|swipe|install\w*|download\w*|app|apps|website|browser|"
+    r"screen|button|log\s*in|sign\s*(?:in|up)|otp|link|home\s*screen)\b",
+    re.IGNORECASE,
+)
+_DEVICE_WORDS: Final = re.compile(
+    r"\b(?:android|iphone|ios|chrome|safari|play\s*store|app\s*store)\b", re.IGNORECASE
+)
+
+
+def _business_words(ask: StepAsk) -> str:
+    """What the owner wrote for the call and this step, which decides how it is guided."""
+    return " ".join((ask.main_task, ask.instruction, ask.owner_words, ask.step.intent))
+
+
+def screen_step(ask: StepAsk) -> bool:
+    """Whether a step walks the person through their own phone, app or website: the owner
+    gave it actions, or what the call is for, the owner's words for it or its intent name a
+    screen. Read from the business's own words, so a business whose calls never touch a
+    screen is never written for one."""
+    if ask.owner_actions:
+        return True
+    text = _business_words(ask)
+    if _SCREEN_WORDS.search(text):
+        return True
+    return has_indic_letters(text) and names_caller_action(text)
+
+
+def screen_note(ask: StepAsk) -> str:
+    """`SCREEN_NOTE`, with `DEVICE_NOTE` where the business's words name a device; "" for a
+    step that touches no screen."""
+    if not screen_step(ask):
+        return ""
+    if _DEVICE_WORDS.search(_business_words(ask)):
+        return f"{SCREEN_NOTE} {DEVICE_NOTE}"
+    return SCREEN_NOTE
+
 
 OPENING_NOTE: Final = (
     "The opening line has already greeted the person, said who is calling and why, and asked "
@@ -304,6 +357,8 @@ def step_request(ask: StepAsk) -> str:
     about = " ".join((step.name, step.intent, step.outcome, *step.collect))
     lines = [
         f"Business: {brief.business_name or 'not given'}",
+        *([kind] if (kind := brief.business_type_line()) else []),
+        *([does] if (does := brief.fit.does_text()) else []),
         *([f"Agent name: {brief.agent_name}"] if brief.agent_name else []),
         ("The agent places this call." if brief.places_calls() else "The agent answers this call."),
         f"Call languages: {', '.join(ask.languages)}",
@@ -342,6 +397,8 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"{OWNER_PART_NOTE} {' '.join(ask.owner_words.split())}")
     if ask.owner_actions:
         lines.append(OWNER_ACTIONS_NOTE + " " + owner_actions_listed(ask.owner_actions))
+    if guided := screen_note(ask):
+        lines.append(guided)
     if step.outcome:
         lines.append(f"Done when: {step.outcome}")
     if step.collect:
@@ -371,19 +428,31 @@ def step_request(ask: StepAsk) -> str:
     return "\n".join(lines)
 
 
-#: Particles a written line has said twice in a row, collapsed to one by code. Only the
-#: production token is here ("అండి అండి", Rytu Khata draft, 27 Nov 2026): a word said twice
-#: in general is not a defect, since Telugu and Hindi double words on purpose
-#: (reduplication). NEEDS NATIVE REVIEW before any token is added.
-DOUBLED_PARTICLES: Final = ("అండి",)
-_DOUBLED: Final = re.compile(
-    r"(?<!\S)(" + "|".join(map(re.escape, DOUBLED_PARTICLES)) + r")(?:\s+\1)+(?=[\s,.!?।]|$)"
-)
+#: The `call_words.json` entry of the particles a written line has said twice in a row,
+#: collapsed to one by code. A word said twice in general is not a defect, since Telugu and
+#: Hindi double words on purpose (reduplication), so the list holds only particles a native
+#: reviewer has named; the words are data, never typed here.
+DOUBLED_PARTICLES_KEY: Final = "step_writer.DOUBLED_PARTICLES"
+
+
+def doubled_particles() -> tuple[str, ...]:
+    return call_words.words(DOUBLED_PARTICLES_KEY)
+
+
+def _doubled_source() -> str:
+    particles = doubled_particles()
+    if not particles:
+        return call_words.NEVER
+    return r"(?<!\S)(" + "|".join(map(re.escape, particles)) + r")(?:\s+\1)+(?=[\s,.!?।]|$)"
+
+
+_DOUBLED: Final = call_words.LivePattern(_doubled_source)
 
 
 def undoubled(line: str) -> str:
-    """`line` with a particle said twice in a row (`DOUBLED_PARTICLES`) said once, and with
-    అండి after a word that already has it joined dropped (`spoken_guard.honorific_once`)."""
+    """`line` with a particle said twice in a row (`doubled_particles`) said once, and with
+    the honorific after a word that already has it joined dropped
+    (`spoken_guard.honorific_once`)."""
     return honorific_once(_DOUBLED.sub(r"\1", line))
 
 
@@ -587,6 +656,7 @@ def frame_request(
         line
         for line in (
             f"Business: {brief.business_name or 'not given'}",
+            brief.business_type_line(),
             "The agent places the calls." if brief.places_calls() else "The agent answers calls.",
             f"Call language: {brief.language}",
             brief.fit.brief_text(),
@@ -726,21 +796,26 @@ async def write_parts(
 
 __all__ = [
     "CLOSE_NOTE",
-    "DOUBLED_PARTICLES",
+    "DEVICE_NOTE",
+    "DOUBLED_PARTICLES_KEY",
     "FRAME_INSTRUCTION",
     "MIN_TURNS",
     "OFFER_RULE",
     "OPENING_NOTE",
     "PARTS_INSTRUCTION",
+    "SCREEN_NOTE",
     "STEP_INSTRUCTION",
     "Frame",
     "StepAsk",
     "StepWords",
+    "doubled_particles",
     "parsed_frame",
     "parsed_parts",
     "parsed_step",
     "passages",
     "register_note",
+    "screen_note",
+    "screen_step",
     "step_format",
     "step_request",
     "undoubled",

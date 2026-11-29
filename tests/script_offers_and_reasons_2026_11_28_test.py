@@ -38,6 +38,7 @@ from apps.workers.step_writer import (
     CLOSE_NOTE,
     FRAME_INSTRUCTION,
     OFFER_RULE,
+    SCREEN_NOTE,
     STEP_INSTRUCTION,
     StepAsk,
     frame_request,
@@ -355,7 +356,7 @@ def test_an_invented_screen_path_is_flagged_and_the_owners_kept() -> None:
     # The platforms' own ways are known labels.
     home = _script(_close('Tap "Add to Home screen".'))
     assert _ids(home, CLINIC, "unknown_label") == []
-    assert "name no other, guide in plain words" in STEP_INSTRUCTION
+    assert "name no other, guide in plain words" in SCREEN_NOTE
 
 
 # --- 6. answers from the facts, in the call language --------------------------------------

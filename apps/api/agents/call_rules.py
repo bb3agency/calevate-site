@@ -108,8 +108,8 @@ PLACED_REASON_RULE: Final = (
     "say why this person is being called in a short sentence of its own, ending with a full "
     "stop, without the names again: what they did that led to this call (registered, "
     "enquired, bought, booked) as the brief says it of everyone called, else what the "
-    "business does for people like them; never the task for this call (install, set up, fill "
-    "in, open), which waits for their yes"
+    "business does for people like them; never the task for this call (book, visit, pay, "
+    "fill in, set up), which waits for their yes"
 )
 PLACED_OPENING_RULE: Final = (
     "says who is calling (the agent's name as the brief gives it, and the business, with a "
@@ -212,7 +212,7 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
         judge=(
             "It never makes up a price, stock, time, offer, place, project or any other fact, "
             "or how the caller found the business, and never takes as given what the caller "
-            "did, has or uses (that they use it, installed it, liked it or asked for it) "
+            "did, has or uses (that they use it, bought it, booked, liked it or asked for it) "
             "unless they said so on this call or the call's details say so: an answer that "
             "matches a pinned fact is right with no lookup; a fact in neither the pinned facts "
             "nor the knowledge is invented, and saying it does not have it is right."
@@ -576,7 +576,7 @@ SCRIPT_FLOW_RULE: Final = (
     "way out whose condition says the caller said so, after a stage that asks it as a "
     "question and branches on the answer, or its instruction first asks it and goes on only "
     "if they say yes; either way its sounds_like asks rather than asserts. "
-    "Having something, installing it or registering is not using it. The opening_line "
+    "Having, buying, installing or signing up for something is not using it. The opening_line "
     "already greets, says who is calling and, on a call the agent places, why and whether "
     "now is a good time, so no stage does any of that again: the first stage starts from "
     "their yes, and its sounds_like neither greets nor asks again whether they can talk or "

@@ -395,7 +395,7 @@ def caller_action_claimed_problems(script: CallScript) -> list[str]:
         ):
             found.append(
                 f"{path}: says the agent will note or record something in a step that notes "
-                "nothing; what the person does in the app is theirs to do, so ask them to do "
+                "nothing; what the person does themselves is theirs to do, so ask them to do "
                 "it, then stop."
             )
     return found

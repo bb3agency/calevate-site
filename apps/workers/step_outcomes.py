@@ -126,8 +126,8 @@ RETRY_MINUTES: Final = 6 * 60
 ASK: Final = (
     "You write the outcome of each step listed under STEPS TO WRITE in a phone agent's call "
     "script. An outcome is one plain English sentence saying what is true once that step is "
-    "done, checkable from what the person says on the call (for example: The person says the "
-    "app is open on their phone). It must be true for every caller who goes through the step, "
+    "done, checkable from what the person says on the call (for example: The person says which "
+    "day suits them). It must be true for every caller who goes through the step, "
     "whichever case they are in: when the main task, the goal, the steps or the knowledge show "
     "alternatives (devices, plans, branches, languages, yes or no), the outcome covers all of "
     "them or names the result they share, never one case alone. A step's scenarios, their "

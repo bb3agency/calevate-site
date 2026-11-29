@@ -474,6 +474,351 @@
       }
     },
     {
+      "key": "online_service",
+      "label": "App, software or online service",
+      "hint": "What they need help with, account, device",
+      "health": false,
+      "fields": [
+        {
+          "key": "help_topic",
+          "label": "Needs help with",
+          "type": "text",
+          "reason": "What the caller wants help with, in their words ('signing up', 'a payment that failed', 'adding a customer').",
+          "required": true
+        },
+        {
+          "key": "account_status",
+          "label": "Account",
+          "type": "enum",
+          "enum_values": [
+            "Not signed up",
+            "Signed up, not using yet",
+            "Using it"
+          ],
+          "reason": "Where the caller is with the service, only as they said it. Signing up is not using it.",
+          "required": false
+        },
+        {
+          "key": "device",
+          "label": "Device",
+          "type": "enum",
+          "enum_values": [
+            "Android phone",
+            "iPhone",
+            "Computer"
+          ],
+          "reason": "What the caller uses the service on, only when they named it.",
+          "required": false
+        },
+        {
+          "key": "issue_resolved",
+          "label": "Sorted on the call",
+          "type": "bool",
+          "reason": "true ONLY if the caller said what they needed is now done or working.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Help desk",
+        "caller_name": "Customer onboarding",
+        "topics": "signing up, using the service, plans or prices",
+        "booking": "a demo",
+        "capture": "what they need help with, whether they have signed up, and what they use it on",
+        "caution": "Never promise a feature, a fix date or a refund you have not been told; take the details for the team to confirm."
+      },
+      "examples": {
+        "org_name": "QuickLedger",
+        "org_slug": "quickledger",
+        "knowledge_title": "Getting started guide",
+        "knowledge_answer": "The basic plan is free; the business plan is ₹299 a month, billed monthly.",
+        "extraction_reason": "so we can follow up with the people who signed up but never started",
+        "script_brief": "We make a billing app for small shops. Callers ask how to sign up, how to add their first item and what the plans cost. Help them get started and take a call-back time.",
+        "extraction_label": "Needs help with",
+        "extraction_options": "Not signed up, Signed up, Using it",
+        "end_call_rules": "Never promise a new feature or a fix date.\nAlways offer a call-back if unsure.",
+        "lead_search": "signed up but not using",
+        "booking_job_title": "Book demos",
+        "booking_job_line": "Your agent can check your Google Calendar and book demos for callers."
+      }
+    },
+    {
+      "key": "hospitality",
+      "label": "Hotel, restaurant or travel",
+      "hint": "What they want to book, the date, how many people",
+      "health": false,
+      "fields": [
+        {
+          "key": "booking_for",
+          "label": "Booking for",
+          "type": "text",
+          "reason": "What the caller wants to book, as they named it ('a deluxe room', 'a table for dinner', 'a two-day package').",
+          "required": true
+        },
+        {
+          "key": "visit_date",
+          "label": "Date",
+          "type": "date",
+          "reason": "The day they want it, only as the caller said it.",
+          "required": false
+        },
+        {
+          "key": "guests",
+          "label": "Guests",
+          "type": "number",
+          "reason": "How many people in all, adults and children together, as the caller counted them.",
+          "required": false
+        },
+        {
+          "key": "special_request",
+          "label": "Special request",
+          "type": "text",
+          "reason": "Anything particular the caller asked for ('vegetarian food', 'airport pickup', 'a ground-floor room').",
+          "required": false
+        },
+        {
+          "key": "booking_agreed",
+          "label": "Booking agreed",
+          "type": "bool",
+          "reason": "true ONLY if the caller agreed to a specific date and what to book.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Reservations",
+        "caller_name": "Guest follow-up",
+        "topics": "availability, prices, timings or location",
+        "booking": "a reservation",
+        "capture": "what they want to book, the date, how many people, and anything particular they ask for",
+        "caution": "Never confirm a room, a table or a price you have not been told is available; take the details for the team to confirm."
+      },
+      "examples": {
+        "org_name": "Godavari Residency",
+        "org_slug": "godavari-residency",
+        "knowledge_title": "Room tariff",
+        "knowledge_answer": "Check-in is at 12 noon and check-out at 11 am; breakfast comes with every room.",
+        "extraction_reason": "so the front desk can hold the right room before the guest arrives",
+        "script_brief": "We are a hotel with a restaurant in Rajahmundry. Callers ask about rooms, tariffs and table bookings. Take the booking details and a call-back time.",
+        "extraction_label": "Booking for",
+        "extraction_options": "Room, Table, Package",
+        "end_call_rules": "Never confirm a room without checking availability.\nAlways offer a call-back if unsure.",
+        "lead_search": "family room for the festival weekend",
+        "booking_job_title": "Take reservations",
+        "booking_job_line": "Your agent can check your Google Calendar and book reservations for callers."
+      }
+    },
+    {
+      "key": "finance",
+      "label": "Loans or finance",
+      "hint": "Loan type, amount, how they earn",
+      "health": false,
+      "fields": [
+        {
+          "key": "loan_type",
+          "label": "Loan type",
+          "type": "enum",
+          "enum_values": [
+            "Home",
+            "Personal",
+            "Business",
+            "Vehicle",
+            "Gold",
+            "Other"
+          ],
+          "reason": "The kind of loan the caller asked about.",
+          "required": true
+        },
+        {
+          "key": "amount_lakhs",
+          "label": "Amount (lakhs)",
+          "type": "number",
+          "reason": "Amount wanted in LAKHS of rupees: '5 lakhs' is 5, '1 crore' is 100. Two numbers before one unit are a range, take the upper figure: 'three four lakhs' is 4, in whatever language it is said. A decimal needs a point or a half: '1.5 crore' is 150. Never rupees; leave it empty if they state none.",
+          "required": false,
+          "note": "The same spoken-range rule as real_estate budget_lakhs (D-881); the unit is in the key so the stored figure is never read as rupees (hard rule 7)."
+        },
+        {
+          "key": "work_type",
+          "label": "Works as",
+          "type": "enum",
+          "enum_values": [
+            "Salaried",
+            "Self-employed",
+            "Business owner",
+            "Other"
+          ],
+          "reason": "How the caller earns, only as they said it.",
+          "required": false
+        },
+        {
+          "key": "city",
+          "label": "City",
+          "type": "text",
+          "reason": "The town or city the caller lives in or wants the loan in, in their words.",
+          "required": false
+        },
+        {
+          "key": "advisor_call_agreed",
+          "label": "Advisor call agreed",
+          "type": "bool",
+          "reason": "true ONLY if the caller agreed to a call or meeting with an advisor.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Loan desk",
+        "caller_name": "Loan follow-up",
+        "topics": "loan types, eligibility, documents or interest rates",
+        "booking": "a call with an advisor",
+        "capture": "the kind of loan they want, how much, how they earn, and their city",
+        "caution": "Never promise an approval, an interest rate or an amount; take the details for an advisor to check."
+      },
+      "examples": {
+        "org_name": "Sri Lakshmi Finance",
+        "org_slug": "sri-lakshmi-finance",
+        "knowledge_title": "Documents needed",
+        "knowledge_answer": "A personal loan needs PAN, Aadhaar and three months of bank statements; the rate is confirmed after the check.",
+        "extraction_reason": "so an advisor can call back the people closest to applying first",
+        "script_brief": "We are a loan agency in Warangal for home, personal and business loans. Callers ask about eligibility, documents and rates. Take the loan details and book an advisor call.",
+        "extraction_label": "Loan type",
+        "extraction_options": "Home, Personal, Business",
+        "end_call_rules": "Never promise a loan approval or an interest rate.\nAlways offer an advisor call-back if unsure.",
+        "lead_search": "home loan this month",
+        "booking_job_title": "Book advisor calls",
+        "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an advisor."
+      }
+    },
+    {
+      "key": "professional_services",
+      "label": "Legal, accounts or consulting",
+      "hint": "Service needed, how soon, a meeting",
+      "health": false,
+      "fields": [
+        {
+          "key": "service_needed",
+          "label": "Service needed",
+          "type": "text",
+          "reason": "The service the caller asked for, in their words ('GST filing', 'income tax return', 'company registration', 'a property document check').",
+          "required": true
+        },
+        {
+          "key": "how_soon",
+          "label": "How soon",
+          "type": "enum",
+          "enum_values": [
+            "This week",
+            "This month",
+            "No hurry"
+          ],
+          "reason": "How soon they need it, only as the caller said it.",
+          "required": false
+        },
+        {
+          "key": "new_client",
+          "label": "New client",
+          "type": "bool",
+          "reason": "true if the caller says they have not used this office before.",
+          "required": false
+        },
+        {
+          "key": "meeting_agreed",
+          "label": "Meeting agreed",
+          "type": "bool",
+          "reason": "true ONLY if the caller agreed to a specific day and time to meet or talk.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Front office",
+        "caller_name": "Client follow-up",
+        "topics": "the services, fees, documents needed or office timings",
+        "booking": "a meeting",
+        "capture": "the service they need, how soon they need it, whether they are new to the office, and a day that suits them",
+        "caution": "Never give legal, tax or financial advice on the call or promise an outcome; offer a meeting with the professional instead."
+      },
+      "examples": {
+        "org_name": "Reddy and Associates",
+        "org_slug": "reddy-associates",
+        "knowledge_title": "Office timings",
+        "knowledge_answer": "GST registration takes three working days once the documents are in.",
+        "extraction_reason": "so the right person can prepare before the meeting",
+        "script_brief": "We are a chartered accountant's office in Visakhapatnam. Callers ask about GST filing, income tax returns and company registration. Book a meeting and take what they need.",
+        "extraction_label": "Service needed",
+        "extraction_options": "This week, This month, No hurry",
+        "end_call_rules": "Never give tax or legal advice on the call.\nAlways offer a meeting if unsure.",
+        "lead_search": "GST filing this month",
+        "booking_job_title": "Book meetings",
+        "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
+      }
+    },
+    {
+      "key": "fitness",
+      "label": "Gym, yoga or fitness",
+      "hint": "Goal, membership, trial session",
+      "health": false,
+      "fields": [
+        {
+          "key": "fitness_goal",
+          "label": "Goal",
+          "type": "text",
+          "reason": "What the caller wants to work on, in their words ('lose weight', 'build strength', 'morning yoga').",
+          "required": true
+        },
+        {
+          "key": "membership_interest",
+          "label": "Membership",
+          "type": "enum",
+          "enum_values": [
+            "Monthly",
+            "Quarterly",
+            "Yearly",
+            "Not decided"
+          ],
+          "reason": "The membership the caller asked about, only as they said it.",
+          "required": false
+        },
+        {
+          "key": "experience",
+          "label": "Experience",
+          "type": "enum",
+          "enum_values": [
+            "New to it",
+            "Some experience",
+            "Trains regularly"
+          ],
+          "reason": "How much they have trained before, only as the caller said it.",
+          "required": false
+        },
+        {
+          "key": "trial_agreed",
+          "label": "Trial agreed",
+          "type": "bool",
+          "reason": "true ONLY if the caller agreed to a specific day for a trial session.",
+          "required": false
+        }
+      ],
+      "starter": {
+        "receptionist_name": "Front desk",
+        "caller_name": "Member follow-up",
+        "topics": "the classes, timings, membership fees or location",
+        "booking": "a trial session",
+        "capture": "what they want to work on, the membership they have in mind, how much they have trained before, and the time of day they would come",
+        "caution": "Never promise results or advise on diet or injuries; offer a trial session with a trainer instead."
+      },
+      "examples": {
+        "org_name": "FitZone Gym",
+        "org_slug": "fitzone-gym",
+        "knowledge_title": "Batch timings",
+        "knowledge_answer": "The gym opens at 5 am; the monthly membership is ₹1,500 with a free first session.",
+        "extraction_reason": "so a trainer can call the people who asked for a trial",
+        "script_brief": "We are a gym with yoga classes in Kondapur. Callers ask about timings, membership fees and trainers. Book a trial session and take a call-back time.",
+        "extraction_label": "Goal",
+        "extraction_options": "Monthly, Quarterly, Yearly",
+        "end_call_rules": "Never promise results or give diet advice.\nAlways offer a trial session if unsure.",
+        "lead_search": "morning yoga batch",
+        "booking_job_title": "Book trial sessions",
+        "booking_job_line": "Your agent can check your Google Calendar and book trial sessions for callers."
+      }
+    },
+    {
       "key": "custom",
       "label": "Something else",
       "hint": "Details drafted once from the business's own details",
