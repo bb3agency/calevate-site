@@ -33,7 +33,8 @@ from itertools import pairwise
 from typing import Final
 
 from calevate_shared.call_script import CallScript, ConversationStage, fixed_ending, stage_steps
-from calevate_shared.device_paths import named_platforms
+from calevate_shared.call_words import NEVER, Live, LivePattern, say, table, words
+from calevate_shared.device_paths import named_platforms, names_setup_place
 from calevate_shared.extraction import whole_call_detail
 from calevate_shared.spoken_guard import has_indic_letters
 
@@ -327,16 +328,10 @@ def _stage_words(stage: ConversationStage) -> str:
     )
 
 
-#: The verb an item of the owner's often opens with ("choosing the language", "add the farm"):
-#: alone it says nothing about which item it is, since "chooses" and "add" are in any step.
-_ITEM_VERBS: Final = frozenset(
-    {
-        "install", "download", "open", "sign", "log", "register", "set", "change", "choose",
-        "select", "pick", "add", "enter", "record", "fill", "upload", "create", "book", "pay",
-        "verify", "update", "save", "submit", "confirm", "give", "take", "check", "place",
-        "type", "tap", "use", "get", "show",
-    }
-)  # fmt: skip
+#: The verb an item of the owner's often opens with ("choosing the language", "add the
+#: item"): alone it says nothing about which item it is, since "choose" and "add" are in
+#: any step. The founder's list (`call_words.json`).
+_ITEM_VERBS: Final = Live(lambda: frozenset(words("script_shape._ITEM_VERBS")))
 
 
 def covers(texts: Sequence[str], item: str) -> bool:
@@ -349,7 +344,7 @@ def covers(texts: Sequence[str], item: str) -> bool:
         return True
     words = _WORD.findall(item)
     lead = words[0].casefold() if len(words) > 1 else ""
-    verb = lead.endswith("ing") or lead in _ITEM_VERBS
+    verb = lead.endswith("ing") or lead in _ITEM_VERBS()
     told = wanted - {_stem(lead)} if verb else wanted
     need = min(3, (len(wanted) + 1) // 2)
     for text in texts:
@@ -410,7 +405,7 @@ def _device_ways(stage: ConversationStage) -> set[str]:
 
 
 #: An instruction that has the agent ask which device, rather than go by an earlier answer.
-_ASKS_DEVICE: Final = re.compile(r"\b(?:ask|asks|which|whether)\b", re.IGNORECASE)
+_ASKS_DEVICE: Final = LivePattern(lambda: say("script_shape._ASKS_DEVICE"), re.IGNORECASE)
 
 
 def _device_question(stage: ConversationStage) -> bool:
@@ -452,14 +447,6 @@ def device_order_problems(script: CallScript) -> list[str]:
     return found
 
 
-#: An action that names where a device's set-up begins: a browser, a store or a web address.
-_SETUP_PLACE: Final = re.compile(
-    r"\b(?:chrome|safari|browser|play\s*store|app\s*store|[a-z0-9-]+\.(?:com|in|org|net|app|co))"
-    r"\b",
-    re.IGNORECASE,
-)
-
-
 def _action_key(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s.]", " ", text).casefold().split())
 
@@ -473,7 +460,7 @@ def _other_device(one: ConversationStage, other: ConversationStage) -> bool:
 
 def repeated_action_problems(script: CallScript) -> list[str]:
     """A step whose actions do again what an earlier step did: the 29 Nov 2026 draft's "Sign
-    In on Android phone" opened Chrome and typed the website again after the install had put
+    In on Android phone" opened the browser and typed the website again after the install had put
     the icon on the home screen. Two paths of one step (one per device) may share actions; a
     later step starts where the earlier one ended. Flagged on a shared action that opens a
     browser, a store or a web address, or on two shared actions of any kind."""
@@ -486,7 +473,7 @@ def repeated_action_problems(script: CallScript) -> list[str]:
                 continue
             theirs = {_action_key(p.action) for p in script.stages[i].procedure}
             shared = [a for a in mine if a in theirs]
-            if any(_SETUP_PLACE.search(a) for a in shared) or len(shared) >= 2:
+            if any(names_setup_place(a) for a in shared) or len(shared) >= 2:
                 found.append(
                     f"stages.{j}.procedure: does again what step {steps[i]} "
                     f'("{script.stages[i].name}") already did ("{shared[0]}"); start from '
@@ -496,51 +483,27 @@ def repeated_action_problems(script: CallScript) -> list[str]:
     return found
 
 
-#: The quote marks a button name is written in, the typographic ones from their code points.
-_QUOTE_MARKS: Final = "\"'" + "".join(map(chr, (0x201C, 0x201D, 0x2018, 0x2019)))
 #: A finished state a step's outcome may name, and what the step's last action must say to
-#: reach it. English, as step outcomes and actions are written in this writer. A quoted "Add"
-#: alone is a confirming button; "Add Farm" is a button that opens a form, so it is not.
-_STATES: Final[tuple[tuple[re.Pattern[str], re.Pattern[str]], ...]] = (
-    (
-        re.compile(
-            r"\b(?:recorded|saved|added|entered|created|submitted|uploaded|updated|filled\s+in)\b",
-            re.IGNORECASE,
-        ),
-        re.compile(
-            r"\b(?:save|saved|submit|done|confirm|finish|post|send|upload|record)\b|"
-            rf"[{_QUOTE_MARKS}]add[{_QUOTE_MARKS}]",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        re.compile(r"\binstalled\b|\bon\s+(?:the|their)\s+home\s*screen\b", re.IGNORECASE),
-        re.compile(r"\b(?:install\w*|add|home\s*screen|icon)\b", re.IGNORECASE),
-    ),
-    (
-        re.compile(r"\b(?:signed|logged)\s+in\b|\bregistered\b|\bverified\b", re.IGNORECASE),
-        re.compile(
-            r"\b(?:otp|code|password|pin|verify|sign\s*in|log\s*in|login|continue|submit)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        re.compile(r"\b(?:booked|scheduled|reserved)\b", re.IGNORECASE),
-        re.compile(r"\b(?:book|schedul|confirm|reserv)\w*\b", re.IGNORECASE),
-    ),
-    (
-        re.compile(r"\bpaid\b|\border\b[^.]{0,20}\bplaced\b", re.IGNORECASE),
-        re.compile(r"\b(?:pay|place|confirm|submit)\w*\b", re.IGNORECASE),
-    ),
+#: reach it, in the founder's order (`call_words.json`): the first state found decides.
+#: English, as step outcomes and actions are written in this writer. A quoted "Add" alone is
+#: a confirming button; a longer quoted name is a button that opens a form, so it is not.
+_STATES: Final = Live(
+    lambda: tuple(
+        (
+            re.compile(row["state"] or NEVER, re.IGNORECASE),
+            re.compile(row["done"] or NEVER, re.IGNORECASE),
+        )
+        for row in table("script_shape._STATES").values()
+    )
 )
 #: A state the text only says they spoke about ("said whether it is installed").
-_ONLY_SAID: Final = re.compile(r"\b(?:whether|if|why|how)\b[^.]{0,40}$", re.IGNORECASE)
+_ONLY_SAID: Final = LivePattern(lambda: say("script_shape._ONLY_SAID"), re.IGNORECASE)
 
 
 def finishes(state_text: str, action: str) -> bool | None:
     """Whether `action` does what `state_text` says is finished; None when the text names no
     finished state (`_STATES`) or only says they spoke about one."""
-    for state, done in _STATES:
+    for state, done in _STATES():
         hit = state.search(state_text)
         if hit is None or _ONLY_SAID.search(state_text[: hit.start()]):
             continue
@@ -563,9 +526,9 @@ def _acting_stages(script: CallScript, step: int) -> list[int]:
 
 
 def unfinished_step_problems(script: CallScript) -> list[str]:
-    """A step whose outcome names a finished state ("The farm is saved", "The first expense
-    is recorded") and whose actions stop before it: the 29 Nov 2026 draft's "Add Farm" ended
-    at opening the Add Farm screen, and its expense step at the form appearing."""
+    """A step whose outcome names a finished state ("The item is saved", "The first entry
+    is recorded") and whose actions stop before it: a draft of 29 Nov 2026 ended an "Add item"
+    step at opening its screen, and an entry step at the form appearing."""
     found: list[str] = []
     for outcome in script.step_outcomes:
         for i in _acting_stages(script, outcome.step):
@@ -580,7 +543,7 @@ def unfinished_step_problems(script: CallScript) -> list[str]:
 
 
 def goal_unreached_problems(script: CallScript, goal: str) -> list[str]:
-    """The call's goal names a finished state ("first expense recorded") and the step that
+    """The call's goal names a finished state ("first entry recorded") and the step that
     works on it stops before it, though the goal is met only once the person has done it. The
     step is the last one whose words share the goal's; with none, the whole script is told. A
     stage `unfinished_step_problems` already names is left to it."""

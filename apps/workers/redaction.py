@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Final
 
+from calevate_shared.call_words import Live, table
 from calevate_shared.extraction import ascii_digits
 
 # --- Number-shaped patterns ---------------------------------------------------
@@ -236,8 +238,11 @@ def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
     return runs
 
 
-#: "double nine" is how a repeated digit is read aloud in Indian English.
-_REPEATS: dict[str, int] = {"double": 2, "triple": 3}
+#: How a repeated digit is read aloud ("double nine"), each word with its count: the
+#: founder's table (`call_words.json`).
+_REPEATS: Final = Live(
+    lambda: {word: int(count) for word, count in table("redaction._REPEATS").items()}
+)
 
 
 def said_digits(text: str, *, shortest: int = 3) -> list[str]:
@@ -249,6 +254,7 @@ def said_digits(text: str, *, shortest: int = 3) -> list[str]:
     seven six five ... four three two one zero") is two runs here and none there. The
     short-run floor keeps a stray "do" or "ek" in ordinary speech from joining a number.
     """
+    repeats = _REPEATS()
     runs: list[str] = []
     current: list[str] = []
     repeat = 1
@@ -259,8 +265,8 @@ def said_digits(text: str, *, shortest: int = 3) -> list[str]:
             current.append(digits * repeat)
             repeat = 1
             continue
-        if word in _REPEATS:
-            repeat = _REPEATS[word]
+        if word in repeats:
+            repeat = repeats[word]
             continue
         repeat = 1
         if current:

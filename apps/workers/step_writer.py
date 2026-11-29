@@ -310,9 +310,7 @@ def passages(text: str, about: str, *, budget: int = PASSAGES_BUDGET) -> str:
 
 
 #: Words that tie no fact to a step: every fact and step says them.
-_COMMON: Final = frozenset(
-    {"the", "and", "for", "you", "your", "our", "are", "with", "this", "that", "from", "has"}
-)
+_COMMON: Final = call_words.Live(lambda: frozenset(call_words.words("step_writer._COMMON")))
 
 
 def facts_for(facts: Sequence[str], about: str, *, budget: int = FACTS_BUDGET) -> tuple[str, ...]:
@@ -324,10 +322,11 @@ def facts_for(facts: Sequence[str], about: str, *, budget: int = FACTS_BUDGET) -
     all: the profile's hours, branches and offers come first, so a cut there left the
     business's own facts (D-1071) out of every step, and a fact cut mid-figure ("Fee: Rs 5"
     of "Rs 500") handed the writer a figure the business never gave."""
-    wanted = _words(about) - _COMMON
+    common = _COMMON()
+    wanted = _words(about) - common
     lines = [" ".join(f.split()) for f in facts if f.strip()]
     ranked = sorted(
-        range(len(lines)), key=lambda i: (-len((_words(lines[i]) - _COMMON) & wanted), i)
+        range(len(lines)), key=lambda i: (-len((_words(lines[i]) - common) & wanted), i)
     )
     chosen: list[int] = []
     used = 0

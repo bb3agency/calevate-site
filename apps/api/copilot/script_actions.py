@@ -480,8 +480,8 @@ def _with_owners_words(ask: dict[str, str], said: tuple[str, ...]) -> dict[str, 
 
     Pip passes a request on in its own words, and those drop what the person named: on 29
     Nov 2026 "Keep every part of the main task: the install steps for Android and for
-    iPhone, choosing the language, signing in, adding the farm, and recording the first
-    expense" reached the writer without the language step, and the draft had none. So the
+    iPhone, choosing the language, signing in, adding the first item, and recording the
+    first entry" reached the writer without the language step, and the draft had none. So the
     writer reads both, theirs first (`script_context.ScriptContext.request`), and holds the
     plan to every part they named (`owner_words.named_items`). Nothing is added when the
     instruction already is their message (`_with_owners_steps`). Off a conversation (an

@@ -881,6 +881,53 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Each round uses the client's AI allowance. A campaign script is too long for "
         "the backup assistant, so these rounds are the only tries.",
     ),
+    "script_outline_repair_rounds": _m(
+        "language-models",
+        "assistant",
+        "Assistant: repairs on a script's outline",
+        "Times Pip may fix a script's outline that drops or bundles the owner's tasks.",
+        details="Asked before any step is written. Each round uses the client's AI allowance.",
+    ),
+    "copilot_number_check_retries": _m(
+        "language-models",
+        "assistant",
+        "Assistant: retries on an unchecked number",
+        "Times Pip answers again when its answer gives a number nothing in the conversation shows.",
+        details="After the last one the answer is shown with a line saying a number was not "
+        "checked. 0 shows it with that line at once. Each retry uses the client's AI allowance.",
+    ),
+    "copilot_number_check_floor": _m(
+        "language-models",
+        "assistant",
+        "Assistant: smallest number checked",
+        "Numbers in a Pip answer below this are not checked against the conversation.",
+        details="Small numbers are mostly list positions and counts the person can see.",
+    ),
+    "weekly_summary_repairs": _m(
+        "language-models",
+        "assistant",
+        "Weekly note: repairs",
+        "Times the weekly note is written again when it gives a number the week's figures do "
+        "not hold.",
+        details="After the last one a plainer note our own code writes from the figures is "
+        "used. Each repair is a metered request.",
+    ),
+    "campaign_best_false_chance": _m(
+        "language-models",
+        "assistant",
+        "Chance of naming the wrong best campaign",
+        "How sure the improve page must be before it names one campaign or line as doing best.",
+        details="Shared among the campaigns compared: at 5%, two need 97.5% certainty and five "
+        "99%. Lower names a best less often; 'Use what works' copies the one named.",
+    ),
+    "business_copy_change_settle_seconds": _m(
+        "language-models",
+        "assistant",
+        "Business examples: wait after a change",
+        "How long a change to what a business says waits before its examples are written again.",
+        details="A change to the profile, facts, overview or knowledge. A burst of edits inside "
+        "it is written from once.",
+    ),
     "copilot_planning_model": _m(
         "language-models",
         "assistant",
@@ -2040,6 +2087,13 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "script_mistake_repair_passes": ControlHint(unit="rounds"),
     "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
+    "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
+    "copilot_number_check_retries": ControlHint(unit="times", help="0 to 3."),
+    "copilot_number_check_floor": ControlHint(help="1 to 1,000."),
+    "weekly_summary_repairs": ControlHint(unit="times", help="0 to 3."),
+    "business_copy_change_settle_seconds": ControlHint(
+        kind="duration", unit="seconds", help="30 to 3,600."
+    ),
     "healer_voice_probe_max_chars": ControlHint(unit="characters"),
     "healer_voice_probe_minutes": ControlHint(unit="minutes"),
     "healer_voice_restore_probes": ControlHint(unit="probes"),

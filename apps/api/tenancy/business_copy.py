@@ -37,12 +37,14 @@ from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.call_script import SOUNDS_LIKE_MAX, STAGE_TITLE_MAX
+from calevate_shared.config import setting_default
 from calevate_shared.spoken_guard import textbook_problem
 from pydantic import ConfigDict, Field, StrictBool, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.schemas import Strict
+from apps.api.core.settings import get_settings
 from apps.api.reliability.service import enqueue_outbox
 
 #: The ARQ job (`apps/workers/business_copy.generate_business_copy`).
@@ -839,19 +841,27 @@ async def queue_generation(session: AsyncSession, *, tenant_id: UUID, trigger: T
     )
 
 
-#: A change waits this long before its run, so a burst of edits (a profile saved step by step,
-#: several documents published) is written from once. Changes are bucketed by this width: one
-#: queued run per bucket, due just after the bucket closes, so a change made after a run read
-#: the inputs always lands in a later bucket and is never lost. A run whose inputs match the
-#: copy in use stops without asking the model (`inputs_unchanged`).
-CHANGE_SETTLE: Final = timedelta(minutes=2)
+#: The console's `business_copy_change_settle_seconds` as shipped (`change_settle` is the live
+#: value).
+CHANGE_SETTLE: Final = timedelta(seconds=setting_default("business_copy_change_settle_seconds"))
 #: After the bucket closes, so a save committed at its last instant is read.
 CHANGE_GRACE: Final = timedelta(seconds=30)
 
 
+def change_settle() -> timedelta:
+    """How long a change waits before its run, so a burst of edits (a profile saved step by
+    step, several documents published) is written from once. Changes are bucketed by this
+    width: one queued run per bucket, due just after the bucket closes, so a change made after
+    a run read the inputs always lands in a later bucket and is never lost. A run whose inputs
+    match the copy in use stops without asking the model (`inputs_unchanged`). An edit of the
+    width can put two changes of one burst in different buckets: one extra run, which stops
+    on `inputs_unchanged` if nothing else changed."""
+    return timedelta(seconds=get_settings().business_copy_change_settle_seconds)
+
+
 def change_bucket(at: datetime) -> tuple[int, datetime]:
     """The bucket `at` falls in, and when its run is due."""
-    width = int(CHANGE_SETTLE.total_seconds())
+    width = int(change_settle().total_seconds())
     index = int(at.timestamp()) // width
     return index, datetime.fromtimestamp((index + 1) * width, UTC) + CHANGE_GRACE
 
@@ -951,6 +961,7 @@ __all__ = [
     "capabilities_for",
     "capability_problems",
     "change_bucket",
+    "change_settle",
     "claim_is_live",
     "claims_earlier_contact",
     "copy_for",

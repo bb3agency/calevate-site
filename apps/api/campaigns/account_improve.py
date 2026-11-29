@@ -35,6 +35,7 @@ from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL, chance_better
+from apps.api.core.settings import get_settings
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
@@ -245,11 +246,6 @@ class Difference:
 
 BestState = Literal["too_few", "too_close", "named"]
 
-#: The chance of naming a best holder that is not really ahead, shared among the measured
-#: holders it could have been (Bonferroni): the top of k noisy rates is the most-overstated
-#: of k, so two holders need 97.5% and five need 99%.
-BEST_FALSE_CHANCE: Final = 0.05
-
 
 @dataclass(frozen=True, slots=True)
 class BestVerdict:
@@ -425,7 +421,10 @@ def best_verdict(holders: list[HolderFigures]) -> BestVerdict:
 
     Two or more holders need enough answered calls to have a rate: a single measured holder
     has nothing to be best against. Then the top one is named only when the chance that its
-    rate beats the others' pooled reaches `1 - BEST_FALSE_CHANCE / k`. Ranking raw rates
+    rate beats the others' pooled reaches `1 - chance / k`, `chance` being the console's
+    `campaign_best_false_chance`: the chance of naming a best that is not really ahead,
+    shared among the k measured holders it could have been (Bonferroni), since the top of k
+    noisy rates is the most overstated of k. Ranking raw rates
     is the error Evan Miller's "How Not To Sort By Average Rating" (evanmiller.org, 2009,
     read 29 Nov 2026) describes, a few lucky calls outranking many; and "Use what works"
     copies the best holder's opening and steps into the others, so a lucky week must not
@@ -441,7 +440,7 @@ def best_verdict(holders: list[HolderFigures]) -> BestVerdict:
         other_successes=top.goals,
         other_people=top.answered,
     )
-    needed = 1 - BEST_FALSE_CHANCE / len(measured)
+    needed = 1 - get_settings().campaign_best_false_chance / len(measured)
     if top.goals == 0 or chance < needed:
         return BestVerdict("too_close", chance=chance, chance_needed=needed)
     return BestVerdict("named", best=top, chance=chance, chance_needed=needed)
@@ -721,7 +720,6 @@ async def pip_fixes(session: AsyncSession, *, now: datetime | None = None) -> li
 
 
 __all__ = [
-    "BEST_FALSE_CHANCE",
     "MAX_FIXES",
     "MAX_HOLDERS",
     "MAX_NUMBERS",

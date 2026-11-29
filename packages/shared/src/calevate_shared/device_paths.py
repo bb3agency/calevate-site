@@ -69,6 +69,28 @@ def _depends() -> re.Pattern[str]:
     return re.compile(str(_raw()["depends"]), re.IGNORECASE)
 
 
+@cache
+def _browsers() -> re.Pattern[str]:
+    return re.compile(str(_raw()["browsers"]), re.IGNORECASE)
+
+
+@cache
+def _setup_place() -> re.Pattern[str]:
+    return re.compile(str(_raw()["setup_place"]), re.IGNORECASE)
+
+
+def named_browsers(text: str) -> frozenset[str]:
+    """The browsers `text` names, each by its words case-folded (`device_paths.json`
+    `browsers`)."""
+    return frozenset(m.group(0).casefold() for m in _browsers().finditer(text))
+
+
+def names_setup_place(text: str) -> bool:
+    """Whether `text` names where a device's set-up begins: a browser, an app store or a web
+    address (`device_paths.json` `setup_place`)."""
+    return bool(_setup_place().search(text))
+
+
 def depends_on_device(text: str) -> bool:
     """Whether `text` (a step) has the person act on their own device: install, open an app,
     a website or a portal, log in, change a setting (`device_paths.json` `depends`)."""
@@ -96,7 +118,9 @@ __all__ = [
     "DeviceTask",
     "Platform",
     "depends_on_device",
+    "named_browsers",
     "named_platforms",
+    "names_setup_place",
     "platforms",
     "task_in",
     "tasks",

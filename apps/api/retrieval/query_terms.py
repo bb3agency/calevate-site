@@ -24,7 +24,8 @@ TWO THINGS EVERY KEYWORD SEARCH OVER A CLIENT'S KNOWLEDGE NEEDS, written once.
    among the client's own approved words, never what is said. The words come from
    `call_words.json` (founder rule: no Indian-language word in code), entry
    `query_terms.EXPANSIONS`, a table by language of concept -> words; the English each concept
-   adds is `CONCEPTS` below, because English stays in code.
+   adds is the entry `query_terms.CONCEPTS` beside it (D-1086: no vocabulary in code, English
+   included).
 
    Matching: a word of four letters or more, or any word in a non-Latin script, also matches as
    a PREFIX, so an inflected form finds its stem (Telugu and Hindi join case endings onto the
@@ -75,37 +76,10 @@ EXPANSIONS_ENTRY: Final = "query_terms.EXPANSIONS"
 #: The call-words entry holding each language's filler words, matched whole (`content`).
 FILLER_ENTRY: Final = "query_terms.FILLER"
 
-#: What each concept adds to a question, in the words a business's English knowledge uses.
-#: A concept the data names and this table lacks is ignored (and logged once per build).
-CONCEPTS: Final[dict[str, tuple[str, ...]]] = {
-    "price": ("price", "cost", "rate", "charge", "fee"),
-    "time": ("time", "timing", "hours", "open", "close"),
-    "place": ("address", "location", "where"),
-    "room": ("room",),
-    "home": ("home",),
-    "free": ("free",),
-    "today": ("today",),
-    "tomorrow": ("tomorrow",),
-    "morning": ("morning",),
-    "evening": ("evening",),
-    "night": ("night",),
-    "sunday": ("sunday",),
-    "monday": ("monday",),
-    "tuesday": ("tuesday",),
-    "wednesday": ("wednesday",),
-    "thursday": ("thursday",),
-    "friday": ("friday",),
-    "saturday": ("saturday",),
-    "discount": ("discount", "offer"),
-    "refund": ("refund",),
-    "children": ("children", "child", "kids"),
-    "food": ("food", "meal", "breakfast"),
-    "payment": ("payment", "pay"),
-    "booking": ("booking", "book", "appointment"),
-    "delivery": ("delivery",),
-    "class": ("class", "course", "batch"),
-    "parking": ("parking",),
-}
+#: The call-words entry holding what each concept adds to a question, in the words a
+#: business's English knowledge uses. A concept the expansions name and this entry lacks is
+#: ignored (and logged once per build).
+CONCEPTS_ENTRY: Final = "query_terms.CONCEPTS"
 
 #: A Latin word this long or longer also matches as a prefix (see the module docstring).
 _LATIN_PREFIX_MIN: Final = 4
@@ -124,6 +98,8 @@ class _Lexicon:
     prefixes: tuple[tuple[str, str], ...]
     phrases: tuple[tuple[str, str], ...]
     filler: frozenset[str]
+    #: Each concept's English words, in the entry's order.
+    concepts: dict[str, tuple[str, ...]]
 
 
 def _is_latin(word: str) -> bool:
@@ -135,9 +111,13 @@ def _build() -> _Lexicon:
     prefixes: list[tuple[str, str]] = []
     phrases: list[tuple[str, str]] = []
     unknown: set[str] = set()
+    concepts = {
+        concept: tuple(str(w).casefold() for w in english)
+        for concept, english in call_words.table(CONCEPTS_ENTRY).items()
+    }
     for by_concept in call_words.table(EXPANSIONS_ENTRY).values():
         for concept, entries in by_concept.items():
-            if concept not in CONCEPTS:
+            if concept not in concepts:
                 unknown.add(concept)
                 continue
             for raw in entries:
@@ -166,6 +146,7 @@ def _build() -> _Lexicon:
         prefixes=tuple(sorted(prefixes, key=lambda p: -len(p[0]))),
         phrases=tuple(phrases),
         filler=frozenset(filler),
+        concepts=concepts,
     )
 
 
@@ -200,9 +181,9 @@ def expansion(question: str) -> tuple[str, ...]:
         return ()
     have = set(words(question))
     out: list[str] = []
-    for concept in CONCEPTS:
+    for concept, english in _LEXICON().concepts.items():
         if concept in named:
-            out.extend(w for w in CONCEPTS[concept] if w not in have and w not in out)
+            out.extend(w for w in english if w not in have and w not in out)
     return tuple(out)
 
 
@@ -225,7 +206,7 @@ def expanded(question: str) -> str:
 
 
 __all__ = [
-    "CONCEPTS",
+    "CONCEPTS_ENTRY",
     "EXPANSIONS_ENTRY",
     "FILLER_ENTRY",
     "WORD",

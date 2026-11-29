@@ -38,6 +38,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,35 +99,24 @@ async def load_booked_facts(session: AsyncSession, tenant_id: UUID, call_id: UUI
 
 #: A clause about something asked for, offered, refused or still to come says nothing was
 #: booked, and is true whatever the facts.
-_NOT_A_CLAIM: Final = re.compile(
-    r"\b(?:not|no|never|ask|asks|asked|asking|want|wants|wanted|request\w*|will|would|could|"
-    r"can|should|shall|may|might|offer\w*|suggest\w*|tried|try|trying|unable|cannot|if|once|"
-    r"until|before|plans?|planned|hope\w*|intend\w*|going\s+to|to\s+be)\b|n[\u2019']t\b",
-    re.I,
-)
-#: The verbs that say something was put in a diary or a system.
-_BOOKED_VERB: Final = r"(?:booked|scheduled|reserved|arranged|fixed|placed|registered|set\s+up)"
-_CALLBACK_NOUN: Final = r"(?:call[\s-]?backs?|callbacks?|follow[\s-]?up\s+calls?|return\s+calls?)"
-_BOOKING_NOUN: Final = (
-    r"(?:appointments?|visits?|orders?|bookings?|reservations?|slots?|demos?|demonstrations?|"
-    r"consultations?|meetings?|sessions?|deliver(?:y|ies)|pick[\s-]?ups?|test\s+drives?|"
-    r"tables?|tickets?|enrol(?:l)?ments?|admissions?|registrations?|installations?)"
-)
-_CALLBACK_CLAIM: Final = re.compile(
-    rf"\b{_CALLBACK_NOUN}\b[^.;]*?\b{_BOOKED_VERB}\b|\b{_BOOKED_VERB}\b[^.;]*?\b{_CALLBACK_NOUN}\b",
-    re.I,
-)
-_BOOKING_CLAIM: Final = re.compile(
-    rf"\b{_BOOKING_NOUN}\b[^.;]*?\b{_BOOKED_VERB}\b|\b{_BOOKED_VERB}\b[^.;]*?\b{_BOOKING_NOUN}\b",
-    re.I,
-)
-_HANDOVER_CLAIM: Final = re.compile(
-    r"\btransferr(?:ed|ing)\b|\b(?:connected|put\s+through|handed\s+(?:over|off))\b[^.;]*?\bto\b"
-    r"[^.;]*?\b(?:person|human|someone|somebody|staff|team|manager|owner|executive|"
-    r"representative|colleague|department|expert|specialist|advis[eo]r|member|sales|support)\b",
-    re.I,
-)
-_VERB: Final = re.compile(rf"\b{_BOOKED_VERB}\b", re.I)
+_NOT_A_CLAIM: Final = LivePattern(lambda: say("reading_truth._NOT_A_CLAIM"), re.I)
+
+
+def _booked_verb() -> str:
+    """The verbs that say something was put in a diary or a system."""
+    return f"(?:{say('reading_truth._BOOKED_VERB')})"
+
+
+def _claim(noun_key: str) -> str:
+    """A clause naming the noun of `noun_key` and a booked verb, in either order."""
+    noun, verb = f"(?:{say(noun_key)})", _booked_verb()
+    return rf"\b{noun}\b[^.;]*?\b{verb}\b|\b{verb}\b[^.;]*?\b{noun}\b"
+
+
+_CALLBACK_CLAIM: Final = LivePattern(lambda: _claim("reading_truth._CALLBACK_NOUN"), re.I)
+_BOOKING_CLAIM: Final = LivePattern(lambda: _claim("reading_truth._BOOKING_NOUN"), re.I)
+_HANDOVER_CLAIM: Final = LivePattern(lambda: say("reading_truth._HANDOVER_CLAIM"), re.I)
+_VERB: Final = LivePattern(lambda: rf"\b{_booked_verb()}\b", re.I)
 
 
 def claims(clause: str, facts: BookedFacts) -> frozenset[str]:
@@ -180,26 +170,10 @@ def callback_words(at: datetime | None) -> str:
 
 #: The words that only say WHEN in a "Call them back ..." step: what follows them is the
 #: call back's purpose ("to answer their question about the price"), which is kept.
-_WHEN_WORDS: Final = frozenset(
-    {
-        "on", "at", "by", "in", "this", "next", "tomorrow", "today", "tonight", "morning",
-        "afternoon", "evening", "night", "after", "before", "around", "about", "between", "the",
-        "a", "an", "week", "weekend", "day", "days", "later", "soon", "possible", "as", "when",
-        "they", "are", "is", "free", "convenient", "asked", "said", "requested", "hours", "hour",
-        "minutes", "minute", "o'clock", "am", "pm", "a.m.", "p.m.", "noon", "midday", "or", "and",
-        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue",
-        "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "january", "february", "march",
-        "april", "may", "june", "july", "august", "september", "october", "november", "december",
-        "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
-        "time", "same"
-    }
-)  # fmt: skip
-_CALL_BACK_STEP: Final = re.compile(
-    r"^\s*(?:call|ring|phone)\s+(?:back\s+)?(?:them|the\s+caller|the\s+person)?\s*(?:back)?",
-    re.I,
-)
-_LEADS_IN: Final = frozenset({"about", "and", "or", "as", "the", "a", "an"})
-_WHEN_TOKEN: Final = re.compile(r"^(?:\d{1,2}(?:[:.]\d{2})?(?:am|pm|st|nd|rd|th)?|[-,])$", re.I)
+_WHEN_WORDS: Final = Live(lambda: frozenset(words("reading_truth._WHEN_WORDS")))
+_CALL_BACK_STEP: Final = LivePattern(lambda: say("reading_truth._CALL_BACK_STEP"), re.I)
+_LEADS_IN: Final = Live(lambda: frozenset(words("reading_truth._LEADS_IN")))
+_WHEN_TOKEN: Final = LivePattern(lambda: say("reading_truth._WHEN_TOKEN"), re.I)
 
 
 def _call_back_purpose(step: str) -> str | None:
@@ -210,16 +184,17 @@ def _call_back_purpose(step: str) -> str | None:
     if found is None or "back" not in found.group(0).lower():
         return None
     words = step[found.end() :].strip().rstrip(".").split()
+    when, leads_in = _WHEN_WORDS(), _LEADS_IN()
     cut = 0
     while cut < len(words):
         word = words[cut].strip(",").lower()
-        if word in _WHEN_WORDS or _WHEN_TOKEN.match(word) or not word:
+        if word in when or _WHEN_TOKEN.match(word) or not word:
             cut += 1
             continue
         break
     # "about", "and" and an article belong to the time only inside it ("at about 6", "in
     # the evening"); at the end of the run they lead into the purpose ("about the visit").
-    while 0 < cut < len(words) and words[cut - 1].strip(",").lower() in _LEADS_IN:
+    while 0 < cut < len(words) and words[cut - 1].strip(",").lower() in leads_in:
         cut -= 1
     return " ".join(words[cut:]).strip(" ,")
 

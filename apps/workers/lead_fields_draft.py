@@ -183,7 +183,7 @@ def draft_fields(raw: dict[str, Any]) -> tuple[list[ExtractionField], list[str]]
     field (the core already has one), and a judgement of the call (`call_level_detail`: a
     status, progress, outcome, result or goal). Every agent reads where its calls got to
     from its steps and how they ended from its outcomes, so such a field only restates them,
-    and on the Rytu Khata call of 28 Nov 2026 "Installation Status" said "Not mentioned" of
+    and on a real call of 28 Nov 2026 "Installation Status" said "Not mentioned" of
     a step the step reading showed confirmed. Repeated choices are merged; an enum left with
     fewer than two becomes free text.
     """

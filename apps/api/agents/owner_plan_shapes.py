@@ -40,6 +40,7 @@ from calevate_shared.call_script import (
     SPECIAL_TARGETS,
     STAGE_TITLE_MAX,
 )
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.device_paths import (
     Platform,
     depends_on_device,
@@ -811,7 +812,7 @@ def _sets_up(step: PlanStep) -> bool:
 
 
 #: What is left of a one-device step's name once its device is taken off ("Install on").
-_DANGLING: Final = re.compile(r"(?:\s+(?:on|for|with|in|using|via|phone|steps?))+\s*$", re.I)
+_DANGLING: Final = LivePattern(lambda: say("owner_plan_shapes._DANGLING"), re.I)
 
 
 def _without_device(name: str) -> str:

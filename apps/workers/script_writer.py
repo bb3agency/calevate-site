@@ -25,7 +25,8 @@ The modes:
 Structure is code's, words are the model's: a step is written by its own small request
 (`workers/step_writer`), the script is assembled by one applier (`laid`), checked by one
 adapter (`checked`, the seam the check registry replaces), and only the steps a check names
-are written again, at most `REWRITE_ROUNDS` times, told exactly what failed. What still fails
+are written again, at most the console's `campaign_script_repair_rounds` times, told exactly
+what failed. What still fails
 is a warning on that step, never thrown away. Every paid or refused request is returned for
 the caller to meter (hard rule 7).
 """
@@ -58,6 +59,8 @@ from calevate_shared.call_script import (
     check_wait,
     is_example_led,
 )
+from calevate_shared.call_words import LivePattern, say
+from calevate_shared.config import setting_default
 from calevate_shared.device_paths import named_platforms
 from calevate_shared.opening_notices import OpeningNotices
 from calevate_shared.spoken_guard import (
@@ -138,6 +141,7 @@ from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_JOB_TIMEOUT_S
+from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.campaign_script_ask import (
@@ -176,12 +180,11 @@ log = get_logger(__name__)
 
 Mode = Literal["whole", "steps", "lines", "outcomes", "opening", "edit"]
 
-#: A step that fails its checks is written again at most this often (DESIGN §3.2).
-REWRITE_ROUNDS: Final = 2
 #: Repairs of an outline that drops or bundles the owner's tasks. The structure is fixed here,
 #: in one small request, before any step's words are written: a step written to a plan that
-#: lacks a task is rewritten in vain, since only a new plan adds the step.
-OUTLINE_REPAIR_ROUNDS: Final = 2
+#: lacks a task is rewritten in vain, since only a new plan adds the step. The console's
+#: `script_outline_repair_rounds`; this is its shipped default, read live at the request.
+OUTLINE_REPAIR_ROUNDS: Final[int] = setting_default("script_outline_repair_rounds")
 #: Steps written at once: parallel, without one account's model seeing a burst of twelve.
 STEP_CONCURRENCY: Final = 6
 #: One request's budget, at most: a step answer is short, so this is room, not a target.
@@ -688,10 +691,7 @@ _ALL_DONE: Final = re.compile(
 #: A step that has the person do something on a screen; at the close, after the owner's last
 #: task, it is a task nobody asked for (the 29 Nov 2026 draft's "Show Dashboard", after the
 #: goal step, ended the call).
-_HAS_THEM_DO: Final = re.compile(
-    r"\b(?:tap|type|open|show|enter|add|install|choose|select|press|go\s+to|look\s+at)\b",
-    re.IGNORECASE,
-)
+_HAS_THEM_DO: Final = LivePattern(lambda: say("script_writer._HAS_THEM_DO"), re.IGNORECASE)
 
 
 def outline_task_problems(raw: dict[str, Any], tasks: Sequence[str]) -> list[str]:
@@ -949,7 +949,7 @@ async def _ask_steps(
         max_tokens=TASK_STEPS_MAX_TOKENS,
         task="script_plan",
         timeout_s=timeout_s,
-        repair_rounds=OUTLINE_REPAIR_ROUNDS,
+        repair_rounds=get_settings().script_outline_repair_rounds,
     )
 
 
@@ -1444,10 +1444,11 @@ async def _rounds(
     only: Mapping[str, frozenset[str]] | None = None,
 ) -> _Checked:
     """Each target step checked, and a failing one written again alone with its exact
-    problems, at most `REWRITE_ROUNDS` times; the findings still there are returned."""
+    problems, at most the console's `campaign_script_repair_rounds` times (DESIGN §3.2); the
+    findings still there are returned."""
     spends: list[Spent] = []
     left = [p for p in check(script) if by_step([p], script).keys() & set(targets)]
-    for _round in range(REWRITE_ROUNDS):
+    for _round in range(get_settings().campaign_script_repair_rounds):
         failing = by_step([p for p in left if not _owners_instruction(p, plan, script)], script)
         keys = [k for k in targets if k in failing]
         if not keys or request_timeout(started) is None:
@@ -2231,7 +2232,6 @@ async def write_script(request: WriteRequest) -> WriteResult:
 
 __all__ = [
     "ADOPTION_OUTLINE_NOTE",
-    "REWRITE_ROUNDS",
     "Mode",
     "OutcomesAsk",
     "Spent",

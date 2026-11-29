@@ -27,21 +27,22 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Final
 
+from calevate_shared.call_words import LivePattern, say
+
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.company_training_draft import figures_in
 
-#: Numbers written as words. "one" is left out: it is everyday prose ("no one", "the one
-#: that"), and a count of one is still caught when a digit is used, which the prompt asks for.
-#: "percent" counts only where no digit is before it ("43 percent" is read as "43%").
-_NUMBER_WORDS: Final = (
-    "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
-    "sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|"
-    "ninety|hundreds?|thousands?|lakhs?|crores?|millions?|dozens?|half|halves|twice|"
-    "doubled?|tripled?|quarter|percent"
+#: Numbers written as words, the founder's list (`call_words.json`). "one" is left out: it is
+#: everyday prose ("no one", "the one that"), and a count of one is still caught when a digit
+#: is used, which the prompt asks for. "percent" counts only where no digit is before it
+#: ("43 percent" is read as "43%").
+_NUMBER_WORD: Final = LivePattern(
+    lambda: rf"\b({say('insight_check._NUMBER_WORDS')})\b", re.IGNORECASE
 )
-_NUMBER_WORD: Final = re.compile(rf"\b({_NUMBER_WORDS})\b", re.IGNORECASE)
 #: "43 percent" and "43 per cent" are read as the "43%" the facts hold.
-_SPOKEN_PERCENT: Final = re.compile(r"(\d)\s*(?:per\s?cent|percent)\b", re.IGNORECASE)
+_SPOKEN_PERCENT: Final = LivePattern(
+    lambda: rf"(\d)\s*(?:{say('insight_check._SPOKEN_PERCENT')})\b", re.IGNORECASE
+)
 
 
 def _plain(text: str) -> str:
