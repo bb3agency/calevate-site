@@ -1126,7 +1126,9 @@ async def recording_ref_for(session: AsyncSession, call_id: UUID) -> RecordingRe
 # --- leads --------------------------------------------------------------------
 
 
-_CAMPAIGN_FIELDS_SQL = "SELECT extraction_fields FROM campaigns WHERE id = :cid"
+# What it notes, then what it stopped noting (`campaigns/notes.retired_after`): its earlier
+# leads keep those values, so the columns keep them too.
+_CAMPAIGN_FIELDS_SQL = "SELECT extraction_fields || retired_fields FROM campaigns WHERE id = :cid"
 
 
 async def lead_columns(

@@ -522,6 +522,32 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     });
   });
 
+  it("offers to stop noting the details the owner's request leaves out, struck through", async () => {
+    const GONE = {
+      id: "00112233445566aa",
+      kind: "remove_fields" as const,
+      field_key: "",
+      field_label: "Not in your request's details",
+      values: ["Setup Progress", "Phone Type"],
+      field_type: null,
+      reason: "Your request lists the details these calls note, and these are not among them.",
+      source: "purpose" as const,
+      callers: 0,
+    };
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": withBhk(),
+      "/v1/inbound-lines/l1/notes": BHK_NOTES,
+      [BASE]: suggestions({ suggestions: [GONE, NEW] }),
+    });
+    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    expect(screen.getByText("Stop noting 2 details")).toBeTruthy();
+    const details = screen.getByRole("list", { name: "Details" });
+    expect(details.textContent).toContain("Setup Progress");
+    expect(screen.getByText("Phone Type").className).toContain("line-through");
+  });
+
   it("accepts all of them in one request", async () => {
     const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,

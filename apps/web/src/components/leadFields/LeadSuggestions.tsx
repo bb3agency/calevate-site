@@ -30,7 +30,13 @@ const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
 function title(s: LeadSuggestion): string {
   if (s.kind === "add_choices") return `Add to ${s.field_label}`;
   if (s.kind === "remove_choices") return `Remove from ${s.field_label}`;
+  if (s.kind === "remove_fields") return s.values.length === 1 ? "Stop noting 1 detail" : `Stop noting ${s.values.length} details`;
   return `New detail: ${s.field_label}`;
+}
+
+/** Struck through: the choices or details this change takes away. */
+function removes(s: LeadSuggestion): boolean {
+  return s.kind === "remove_choices" || s.kind === "remove_fields";
 }
 
 function evidence(s: LeadSuggestion): string {
@@ -176,12 +182,12 @@ function Row({
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-medium text-ink">{title(s)}</p>
           {s.values.length > 0 ? (
-            <ul aria-label="Choices" className="mt-1 flex flex-wrap gap-1">
+            <ul aria-label={s.kind === "remove_fields" ? "Details" : "Choices"} className="mt-1 flex flex-wrap gap-1">
               {s.values.map((value) => (
                 <li
                   key={value}
                   className={`rounded px-1.5 py-0.5 text-xs ${
-                    s.kind === "remove_choices" ? "bg-ink/[0.04] text-ink-muted line-through" : "bg-ink/[0.06] text-ink"
+                    removes(s) ? "bg-ink/[0.04] text-ink-muted line-through" : "bg-ink/[0.06] text-ink"
                   }`}
                 >
                   {value}

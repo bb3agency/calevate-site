@@ -36,7 +36,7 @@ from calevate_shared.extraction import (
     call_level_detail,
     is_phone_field,
 )
-from calevate_shared.lead_fields import CORE_KEYS, CORE_LEAD_FIELDS, OUTPUT_KEYS
+from calevate_shared.lead_fields import CORE_KEYS, CORE_LEAD_FIELDS, OUTPUT_KEYS, core_meaning
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
@@ -168,6 +168,7 @@ def fields_from_model(raw: dict[str, Any]) -> list[ExtractionField]:
         if (
             not label
             or call_level_detail(label)
+            or core_meaning(label) is not None
             or label.lower() in labels_seen
             or kind
             not in (

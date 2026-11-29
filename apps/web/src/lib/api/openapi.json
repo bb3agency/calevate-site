@@ -15025,7 +15025,7 @@
           "instruction": {
             "anyOf": [
               {
-                "maxLength": 4000,
+                "maxLength": 8000,
                 "type": "string"
               },
               {
@@ -41678,7 +41678,8 @@
             "enum": [
               "add_choices",
               "remove_choices",
-              "new_field"
+              "new_field",
+              "remove_fields"
             ],
             "title": "Kind",
             "type": "string"

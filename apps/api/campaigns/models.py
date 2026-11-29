@@ -207,6 +207,12 @@ class Campaign(PKMixin, TimestampMixin, Base):
     extraction_fields: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    #: The details that list no longer has, in the same shape (`campaigns/notes.save_notes`):
+    #: never asked or noted again, kept so what earlier calls noted under them keeps its name
+    #: and choices. The CHECK on its shape is migration e4c7a2f9d1b3's.
+    retired_fields: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     #: Suggested changes to that list (D-889, D-1029), `agents/field_suggestions.Suggestion`
     #: dicts waiting for the owner; NULL until a pass has run. The pass's state, inputs hash
     #: and time, and the fingerprints the owner turned down, sit beside it (`agents/

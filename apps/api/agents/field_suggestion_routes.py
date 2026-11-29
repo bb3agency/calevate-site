@@ -60,11 +60,13 @@ class _Out(BaseModel):
 
 class LeadSuggestionOut(_Out):
     id: str
-    kind: Literal["add_choices", "remove_choices", "new_field"]
-    #: The detail it changes, or for `new_field` the key the new detail will have.
+    kind: Literal["add_choices", "remove_choices", "new_field", "remove_fields"]
+    #: The detail it changes, or for `new_field` the key the new detail will have; empty for
+    #: `remove_fields`, which names several.
     field_key: str
     field_label: str
-    #: Choices to add or remove; for `new_field`, its choices (none for a free-text detail).
+    #: Choices to add or remove; for `new_field`, its choices (none for a free-text detail);
+    #: for `remove_fields`, the names of the details it stops noting.
     values: list[str]
     #: For `new_field`: whether it records a choice or free text.
     field_type: Literal["text", "enum"] | None = None

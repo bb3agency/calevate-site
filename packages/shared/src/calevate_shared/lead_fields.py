@@ -26,6 +26,7 @@ stay where they are and keep showing.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
@@ -184,6 +185,58 @@ def with_core(
     return [*core_fields(labels), *business_only(fields)]
 
 
+#: The names a business detail goes by when it means a core detail: "Preferred language" is
+#: the call's language, "Call back time" the preferred time, "Caller name" the name. Only the
+#: core concept with words that add no subject of their own: "App language", "Farm name" and
+#: "Shop number" each name something else and stay business details, and so does a
+#: "Preferred day" with choices of its own (a visit's weekday or Saturday). Matched against the
+#: label folded to lower-case words (`core_meaning`).
+_CORE_MEANINGS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
+    (
+        CALLER_LANGUAGE_KEY,
+        re.compile(
+            r"^(?:(?:preferred|caller|callers|customer|customers|their|call|spoken|"
+            r"speaking|conversation)\s+)*language(?:\s+(?:spoken|preferred|preference))?$"
+        ),
+    ),
+    (
+        "preferred_time",
+        re.compile(
+            r"^(?:(?:preferred|requested|best)\s+)?(?:call\s*back|callback)"
+            r"(?:\s+(?:time|day|date|day\s+and\s+time|date\s+and\s+time|request(?:ed)?))?$"
+            r"|^(?:best\s+time\s+to|when\s+to)\s+call(?:\s+back)?$"
+        ),
+    ),
+    (
+        "name",
+        re.compile(
+            r"^(?:(?:caller|callers|customer|customers|contact|person|persons|lead|their|"
+            r"full)\s+)*name$"
+        ),
+    ),
+    (
+        "other_number",
+        re.compile(
+            r"^(?:other|alternate|alternative|another|second|extra)\s+"
+            r"(?:phone\s+|mobile\s+|contact\s+)?(?:number|phone|mobile)$"
+        ),
+    ),
+)
+
+
+def core_meaning(label: str) -> str | None:
+    """The key of the core detail a business detail named `label` would duplicate, or None.
+
+    A business field for the call's language beside the core one showed "Language: Telugu"
+    and "Preferred Language: English" on one call, the second being the language the person
+    wanted an app in: two values under two names for what read as one detail."""
+    words = " ".join(re.sub(r"[^a-z0-9]+", " ", label.casefold().replace("'", "")).split())
+    for key, pattern in _CORE_MEANINGS:
+        if pattern.match(words):
+            return key
+    return None
+
+
 __all__ = [
     "CORE_KEYS",
     "CORE_LABEL_MAX_CHARS",
@@ -193,5 +246,6 @@ __all__ = [
     "business_only",
     "clean_core_labels",
     "core_fields",
+    "core_meaning",
     "with_core",
 ]
