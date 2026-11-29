@@ -101,10 +101,11 @@ SCRIPT = f"[IDENTITY] Sunrise Clinic receptionist\n{FACTS}\n[TASK FLOW]\nGreet, 
 #: 29 Nov 2026: an open question alone, a changed choice redone, "OK" not what they see,
 #: "anything else?" once a call, a call back at the caller's own day and time; later that day,
 #: the walk-through rules only for an agent that walks callers through, and a neutral list of
-#: facts never guessed.
+#: facts never guessed; then the layers read context first and rules last (the script and its
+#: facts before HOW TO SPEAK, the register and BUSINESS FACTS), no word changed.
 PINNED = (
-    "af3b900c5a5770150357c8c2fc65482e5ad46079706792830414a4179505356d",
-    "2f53d51d1541e16ff0bd2b3353435a3513aa40a8a11bed6e95de3042b79177fc",
+    "fddffd915edd3b575d5142315a2108ffd9a8d2b0d4d07c295cfaf49bce45ec69",
+    "0bba2f11376e0ccc2e62d47ad0cacdd1a1ea128aebdd6ee43b0d995161918f3a",
 )
 
 

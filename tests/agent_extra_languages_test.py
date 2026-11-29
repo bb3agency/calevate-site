@@ -106,9 +106,10 @@ def test_an_agent_with_extras_is_told_which_languages_it_may_answer_in() -> None
     assert "--- LANGUAGES ---" in prompt
     assert "Your main language is Telugu;" in prompt
     assert "Hindi and English" in prompt
-    # Platform-written, so OUTSIDE the client fence, after the speaking rules.
-    assert prompt.index("--- HOW TO SPEAK ---") < prompt.index("--- LANGUAGES ---")
+    # Platform-written, so OUTSIDE the client fence: context before the script, the speaking
+    # rules after it.
     assert prompt.index("--- LANGUAGES ---") < prompt.index(CLIENT_SCRIPT_OPEN)
+    assert prompt.index(CLIENT_SCRIPT_OPEN) < prompt.index("--- HOW TO SPEAK ---")
     # Hard rule 5: the floor is still the last word, in every language.
     assert without_this_call(prompt).endswith(truthful_answer_directive(call_is_recorded=True))
     assert TRUTHFUL_ANSWER_MARKER in prompt

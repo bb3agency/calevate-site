@@ -61,17 +61,18 @@ def test_every_agent_prompt_carries_the_voice_style_layer() -> None:
 
 
 def test_the_style_layer_frames_the_script_and_never_overrides_the_floor() -> None:
-    """Position is the design. The style block sits AFTER the platform preamble and BEFORE
-    the client script — so it frames how the model reads the script — and strictly before
-    the truthful-answer floor, which alone holds the overriding last position. A style rule
-    that drifted past the floor would be guidance sitting where the one inviolable rule must
-    be, which `prompt_fence_test.py` forbids and this pins from the other side."""
+    """Position is the design. The style block sits AFTER the client script, so the model
+    reads the rules over the script last (context first, rules last; D-1061), and strictly
+    before the truthful-answer floor, which alone holds the overriding last position. A
+    style rule that drifted past the floor would be guidance sitting where the one
+    inviolable rule must be, which `prompt_fence_test.py` forbids and this pins from the
+    other side."""
     prompt = compose_engine_prompt(_config("Book appointments for the clinic."))
     preamble_at = prompt.index(PLATFORM_RULES_PREAMBLE)
     style_at = prompt.index("--- HOW TO SPEAK ---")
     script_fence_at = prompt.index(CLIENT_SCRIPT_OPEN)
     floor_at = prompt.index(TRUTHFUL_ANSWER_MARKER)
-    assert preamble_at < style_at < script_fence_at < floor_at
+    assert preamble_at < script_fence_at < style_at < floor_at
     # The floor is untouched by this addition — the regression that would matter most.
     assert carries_truthful_answer_floor(prompt)
 

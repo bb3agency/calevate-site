@@ -59,12 +59,16 @@ platform's defaults, which forbid mentioning buttons.
 order: `[BUSINESS]` `[IDENTITY]` `[GOAL]` `[OPENING]` `[SPEAKING STYLE]` `[CONVERSATION]`
 (stages with "move on when") `[WHAT TO COLLECT]` (from the extraction schema) `[OBJECTIONS]`
 `[POLICIES]` `[ENDING]` `[QUICK FACTS]` (win over knowledge) `[EXAMPLE CALL]` (style only,
-in the call's language). Around it `compose_engine_prompt` adds, each said once: the
-role sentence and preamble, HOW TO SPEAK, LANGUAGES, SPOKEN REGISTER (per-language guidance and a
-formal-to-spoken word list, `spoken_style.json`), BUSINESS FACTS (names the search tool),
-the notices, caller memory (left out where the engine keeps it, see below), then after the
-script WHAT YOU CAN DO, CONFIDENTIALITY and the truthful-answer block, and last THIS CALL,
-which holds the values the engine fills per call. Instructions are in English; only what the
+in the call's language). Around it `compose_engine_prompt` adds, each said once, context
+first and rules last (`docs/evidence/ai-accuracy-2026-11-29/in-call-prompt.md`): the role sentence and preamble, LANGUAGES, the notices,
+caller memory (left out where the engine keeps it, see below), then the script with its
+facts, then BUSINESS FACTS (names the search tool, and is read right after the facts it
+governs), HOW TO SPEAK, SPOKEN REGISTER (per-language guidance and a formal-to-spoken word
+list, `spoken_style.json`), WHAT YOU CAN DO, CONFIDENTIALITY and the truthful-answer block,
+and last THIS CALL, which holds the values the engine fills per call. Google asks for the
+context first and the instructions at the end (aistudio.google.com/docs/prompting-strategies,
+read 29 Nov 2026), and rules read before the script were lost on the call of 29 Nov 2026
+(D-1061); `tests/in_call_prompt_golden_test.py` pins the order. Instructions are in English; only what the
 agent says is in the call's language. The v1 template below is kept for scripts saved before
 v2, which compile unchanged until they are saved again.
 
@@ -405,9 +409,9 @@ comment lists what each rule since D-856 added or paid back). A starter must lea
 owner's script and pinned facts, and the reference v2 prompt is held at 7,708 characters
 (`tests/agent_intelligence_test.py`; the whole-prompt target is 8,000). Prompt length is a cost and focus lever more than a latency one: ThinnestAI measures the
 model's first byte at about 0.9 s at 6k tokens and 1.2 s at 1k (VENDOR-STATED, 21 Oct 2026). The layers, in
-order: opening rules (role and fence framing), HOW TO SPEAK, LANGUAGES (extra languages
-only), SPOKEN REGISTER, BUSINESS FACTS, the notices, caller memory (off on ThinnestAI), the
-client script, WHAT YOU CAN DO, CONFIDENTIALITY, the truthful answers, THIS CALL (per-call
+order: opening rules (role and fence framing), LANGUAGES (extra languages only), the
+notices, caller memory (off on ThinnestAI), the client script, BUSINESS FACTS, HOW TO SPEAK,
+SPOKEN REGISTER, WHAT YOU CAN DO, CONFIDENTIALITY, the truthful answers, THIS CALL (per-call
 values only); `scripts/prompt_size.py --agent <uuid>` prints each one's length for a real
 agent. Telugu and Hindi text costs far more tokens per
 character than English (D-764 counts each non-ASCII character as one token, an assumption).
