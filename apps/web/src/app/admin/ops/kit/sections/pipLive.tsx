@@ -80,7 +80,7 @@ function script(t0: number): Scripted[] {
     { at: 7600, draft: { type: "line", line: { path: "stages.1.sounds_like", label: "Step 2 · what the agent says", text: CHANGES[3].after ?? "" } } },
     { at: 8600, draft: { type: "phase", phase: "checking", detail: null, at: t0 + 8600 } },
     { at: 9800, draft: { type: "phase", phase: "ready", detail: null, at: t0 + 9800 } },
-    { at: 9800, draft: { type: "diff", diff: { changes: CHANGES, proposal_id: "kit" } } },
+    { at: 9800, draft: { type: "diff", diff: { changes: CHANGES, proposal_id: "kit", left_out: [] } } },
     { at: 10000, run: { type: "end", stopped: false, now: t0 + 10000 } },
   ];
 }
@@ -209,7 +209,7 @@ export function PipLiveSection() {
         </KitDemo>
         <KitDemo label="Script draft · kept">
           <ScriptDraftView
-            state={{ ...EMPTY_DRAFT_STREAM, phase: "ready", diff: { changes: CHANGES, proposal_id: "k" } }}
+            state={{ ...EMPTY_DRAFT_STREAM, phase: "ready", diff: { changes: CHANGES, proposal_id: "k", left_out: [] } }}
             now={T0}
             reduced={false}
             outcome="kept"

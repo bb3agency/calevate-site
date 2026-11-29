@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass, script_checks
 from apps.api.agents.agent_pass import dead_sql
+from apps.api.agents.owner_plan_text import laid_out
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.script_structure import (
     ways_out_wired,
@@ -145,7 +146,9 @@ async def holder_lint_context(
             {"h": holder_id},
         )
     ).one_or_none()
-    owner_text = "\n".join(str(p) for p in (owned or ()) if p)
+    # Laid out as the writer reads them (`ScriptContext.owners_words`), so a main task under
+    # bare headings is cut into the same parts the script was written from.
+    owner_text = "\n".join(laid_out(str(p)) for p in (owned or ()) if p)
     return replace(
         lint,
         promo=False,

@@ -58,10 +58,23 @@ export interface DraftChange {
   after: string | null;
 }
 
+/**
+ * A part the draft kept as the owner had it, or a warning its repairs could not clear: the
+ * proposal's own `left_out` (`CampaignLeftOutOut`), named before Keep.
+ */
+export interface DraftLeftOut {
+  part: string;
+  label: string;
+  rule: string;
+  added: boolean;
+  unfixed: boolean;
+}
+
 /** `event: diff`: the saved script against the draft, in script order, once at `ready`. */
 export interface DraftDiff {
   changes: DraftChange[];
   proposal_id: string;
+  left_out: DraftLeftOut[];
 }
 
 export interface DraftStreamState {
@@ -178,7 +191,22 @@ export function draftAction(event: SseEvent): DraftStreamAction | null {
         after: text(change.after),
       });
     }
-    return { type: "diff", diff: { changes, proposal_id: proposalId } };
+    const leftOut: DraftLeftOut[] = [];
+    for (const raw of Array.isArray(payload.left_out) ? (payload.left_out as unknown[]) : []) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const part = raw as Record<string, unknown>;
+      const path = text(part.part);
+      const rule = text(part.rule);
+      if (!path || !rule) continue;
+      leftOut.push({
+        part: path,
+        label: text(part.label) ?? "",
+        rule,
+        added: part.added === true,
+        unfixed: part.unfixed === true,
+      });
+    }
+    return { type: "diff", diff: { changes, proposal_id: proposalId, left_out: leftOut } };
   }
   return null;
 }

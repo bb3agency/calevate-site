@@ -27,6 +27,7 @@ from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.capability_manifest import lint_context_for
 from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.agents.owner_plan import OwnerPlan, opening_folded, owner_plan
+from apps.api.agents.owner_plan_text import laid_out
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
@@ -129,8 +130,13 @@ class ScriptContext:
     @property
     def owners_words(self) -> str:
         """The holder in the owner's own words: a line taken from them word for word is
-        theirs, and a figure in them may be spoken."""
-        return "\n".join(p for p in (self.main_task.strip(), self.instruction.strip()) if p)
+        theirs, and a figure in them may be spoken.
+
+        The main task is laid out here as the request is where it is stored
+        (`owner_plan_text.laid_out`): it is saved as typed, and a first run's brief written
+        under bare headings ("OPENING" on its own line) would otherwise reach every step's
+        writer as one undivided paragraph."""
+        return "\n".join(p for p in (laid_out(self.main_task), self.instruction.strip()) if p)
 
     @property
     def grounding(self) -> str:

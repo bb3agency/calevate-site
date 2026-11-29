@@ -593,7 +593,9 @@ A `text/event-stream` following the campaign's Pip draft (`campaigns/script_draf
 * `line` · `{"path": "stages.2.sounds_like", "label": "Step 3 · Greeting", "text": "..."}`,
   every line of the written draft in script order, sent at `ready`.
 * `diff` · `{"changes": [{"path", "label", "op": "added"|"removed"|"changed"|"same",
-  "before", "after"}], "proposal_id": "<uuid>"}`, once, after the lines.
+  "before", "after"}], "proposal_id": "<uuid>", "left_out": [{"part", "label", "rule",
+  "added", "unfixed"}]}`, once, after the lines. `left_out` is the draft's warnings, the
+  proposal's own `left_out`, shown before Keep.
 
 The stream ends after `ready`, `failed` or `cancelled`. Opening it again replays the draft's
 current state; with no draft it answers 404, which stops the browser reconnecting.\

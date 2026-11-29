@@ -38,6 +38,7 @@ import type { CopilotStep } from "@/lib/copilot/types";
 import { useNow } from "@/lib/copilot/useNow";
 import {
   EMPTY_DRAFT_STREAM,
+  draftAction,
   draftStreamReducer,
   type DraftChange,
   type DraftStreamState,
@@ -526,7 +527,7 @@ function readyState(over: Partial<DraftStreamState> = {}): DraftStreamState {
       { phase: "writing", at: T0 + 4_000 },
       { phase: "ready", at: T0 + 30_000 },
     ],
-    diff: { changes: CHANGES, proposal_id: "p1" },
+    diff: { changes: CHANGES, proposal_id: "p1", left_out: [] },
     ...over,
   };
 }
@@ -554,6 +555,29 @@ describe("the draft view", () => {
     expect(within(screen.getByTestId("draft-lines")).getByText("Namaste, Sunrise Homes here.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop writing" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
+  });
+
+  it("names what the draft left out before Keep, an example line's warning included", () => {
+    const frame = draftAction({
+      event: "diff",
+      data: JSON.stringify({
+        changes: CHANGES,
+        proposal_id: "p1",
+        left_out: [
+          { part: "opening_line", label: "Opening line", rule: "Names a price.", added: false, unfixed: false },
+          { part: "stages.s1.examples.e1.turns.0", label: "Step “Greet”", rule: "Asks two things.", added: false, unfixed: true },
+          { part: "", label: "Nothing", rule: "Dropped." },
+        ],
+      }),
+    });
+    expect(frame?.type).toBe("diff");
+    const diff = frame?.type === "diff" ? frame.diff : null;
+    expect(diff?.left_out.map((part) => part.part)).toEqual(["opening_line", "stages.s1.examples.e1.turns.0"]);
+    render(<ScriptDraftView state={readyState({ diff })} now={T0} reduced keep={idle} discard={idle} outcome={null} />);
+    expect(screen.getByText("1 part kept as you had it")).toBeTruthy();
+    expect(screen.getByText(/Names a price\./)).toBeTruthy();
+    expect(screen.getByText(/Asks two things\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
   });
 
   it("replaces a line the writer sends again, in place", () => {

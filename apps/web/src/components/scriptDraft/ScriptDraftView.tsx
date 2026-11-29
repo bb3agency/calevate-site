@@ -10,6 +10,8 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { formatWorkTime } from "@/lib/copilot/liveEvents";
 import { isTerminalPhase, type DraftPhase, type DraftStreamState } from "@/lib/scriptDraft/stream";
 
+import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
+
 import { ScriptDiff } from "./ScriptDiff";
 
 /** A button's action and the state of its last press. */
@@ -266,6 +268,10 @@ export function ScriptDraftView({
       ) : null}
 
       {ready ? <ScriptDiff changes={diff.changes} /> : null}
+
+      {/* Keep puts the draft live, so what it left out is named before it, as the page's
+          part-by-part review names it. */}
+      {ready && diff.left_out.length > 0 ? <LeftOutNotice parts={diff.left_out} linesShown={false} /> : null}
 
       {phase === "failed" ? (
         <TimelineRow as="div" icon={<CircleMinus aria-hidden className="h-3.5 w-3.5" />}>

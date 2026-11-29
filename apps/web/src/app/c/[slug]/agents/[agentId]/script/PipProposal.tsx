@@ -17,10 +17,12 @@ type LeftOutPart = components["schemas"]["CampaignLeftOutOut"];
 /**
  * The parts Pip left as the owner had them because its words for them broke a call rule:
  * the rest of the draft is still offered, and these are named rather than dropped.
+ * `linesShown` is false where no review shows a warning on its own example line (the live
+ * draft view), so those are listed here too.
  */
-export function LeftOutNotice({ parts: all }: { parts: LeftOutPart[] }) {
+export function LeftOutNotice({ parts: all, linesShown = true }: { parts: LeftOutPart[]; linesShown?: boolean }) {
   // A warning on one line of a step's examples is shown on that line (`lineWarningsOf`).
-  const parts = all.filter((part) => !(part.unfixed && isExamplePath(part.part)));
+  const parts = linesShown ? all.filter((part) => !(part.unfixed && isExamplePath(part.part))) : all;
   // A warning Pip's repairs could not clear is in the draft itself, not a part kept as the
   // owner had it, so it is named apart (D-989).
   const unfixed = parts.filter((part) => part.unfixed);
