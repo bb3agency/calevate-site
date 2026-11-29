@@ -588,7 +588,7 @@ async def test_a_pass_over_its_time_budget_keeps_what_it_has_and_says_failed(
         if answered:
             await asyncio.sleep(3600)
         answered += 1
-        body = {"turns": [{"i": 0, "en": "Line zero."}], "summary_local": "సారాంశం"}
+        body = {"turns": [{"i": 0, "en": "Line 0."}], "summary_local": "సారాంశం"}
         return chat.ChatOutcome(content=json.dumps(body), finish_reason="stop", usage=None)
 
     monkeypatch.setattr(chat, "complete", _complete)
@@ -597,7 +597,7 @@ async def test_a_pass_over_its_time_budget_keeps_what_it_has_and_says_failed(
         api_key="k", language="te-IN", turns=turns, summary_en="Summary.", summary_local=""
     )
     assert done.failed is True
-    assert done.turns_en == {0: "Line zero."}
+    assert done.turns_en == {0: "Line 0."}
     assert done.summary_local == "సారాంశం"
 
 

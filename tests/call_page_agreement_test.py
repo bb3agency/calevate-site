@@ -227,7 +227,9 @@ async def test_the_language_pass_cleans_its_english_and_restates_the_call_langua
     async def fake_pass(**kwargs: Any) -> LanguagePass:
         asked.append(kwargs)
         if len(asked) == 1:
-            return LanguagePass(summary_en="The caller booked a visit. The caller was satisfied.")
+            return LanguagePass(
+                summary_en="The caller asked about a visit. The caller was satisfied."
+            )
         return LanguagePass(summary_local=restated)
 
     monkeypatch.setattr(call_translation.call_language, "run_language_pass", fake_pass)
@@ -241,8 +243,8 @@ async def test_the_language_pass_cleans_its_english_and_restates_the_call_langua
                 text("SELECT summary, summary_local FROM calls WHERE id = :c"), {"c": call_id}
             )
         ).one()
-    assert summary == "The caller booked a visit."
-    assert asked[1]["summary_en"] == "The caller booked a visit."
+    assert summary == "The caller asked about a visit."
+    assert asked[1]["summary_en"] == "The caller asked about a visit."
     assert local == restated
 
 

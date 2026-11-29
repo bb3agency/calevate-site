@@ -220,8 +220,14 @@ async def test_the_language_pass_asks_for_both_in_the_right_forms_and_drops_the_
         return chat.ChatOutcome(content=json.dumps(body), finish_reason="stop", usage=None)
 
     monkeypatch.setattr(chat, "complete", _right)
+    # The source carries only the facts the Telugu does: a translation that drops a figure
+    # of its source is refused (`call_language.unfaithful`).
     done = await call_language.run_language_pass(
-        api_key="k", language="te-IN", turns=[], summary_en=ENGLISH, summary_local=""
+        api_key="k",
+        language="te-IN",
+        turns=[],
+        summary_en="The caller wants a 5-bedroom house in Badangpet.",
+        summary_local="",
     )
     assert done.summary_local == TELUGU
     assert "never in Latin letters" in prompts[0]
