@@ -3,6 +3,15 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.4 — 30-Nov-2026
+
+A campaign's Calls open each call in place.
+
+- **Listen opens the call just under its row.** The recording, the conversation and what
+  was captured show right there, without leaving the campaign.
+- **Fold closes it** (the same button, or "Fold this call" under it), and the list is back
+  as it was. One call is open at a time; "Open on its own page" is still there.
+
 ## 0.9.3 — 30-Nov-2026
 
 Pip's script writer names only real screens and keeps each phone's path in one place

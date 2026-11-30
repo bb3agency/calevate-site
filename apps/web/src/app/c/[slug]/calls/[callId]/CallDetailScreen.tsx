@@ -104,6 +104,12 @@ const CONVERSATION_PANEL_CLASS =
   "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:sticky page-lg:top-0 " +
   "page-lg:max-h-[var(--conversation-h,calc(100dvh_-_16rem))] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
 
+/** Embedded under a list row there is no page to measure against: a fixed share of the
+ *  window, scrolling inside, beside the facts. */
+const EMBEDDED_CONVERSATION_CLASS =
+  "min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand " +
+  "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70vh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
+
 /** The panel never shrinks below this, however tall the header above it wraps. */
 const MIN_CONVERSATION_PX = 360;
 /** The space kept under the panel: `<main>`'s bottom padding from `lg` (`lg:py-8`). */
@@ -116,6 +122,7 @@ const BELOW_CONVERSATION_PX = 32;
  */
 function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolean) {
   useEffect(() => {
+    if (!ready) return;
     const panel = ref.current;
     const main = panel?.closest("main");
     if (!panel || !main) return;
@@ -136,11 +143,16 @@ export function CallDetailScreen({
   slug,
   callId,
   startAt = null,
+  embedded = false,
 }: {
   slug: string;
   callId: string;
   /** Seconds from a `?t=` link: where the recording starts once it is opened. */
   startAt?: number | null;
+  /** Opened under its row in another list (a campaign's Calls): no back link, no Pip
+   *  declaration of its own (the host page keeps its), and a conversation panel of fixed
+   *  height rather than one measured against the page. */
+  embedded?: boolean;
 }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href, viewAsRequested } = useClientRealm();
@@ -205,12 +217,13 @@ export function CallDetailScreen({
     setShowRaw(true);
     raw.mutate();
   };
+  const back = { href: href(`/c/${slug}/calls`), label: "All calls" };
   // Shared between the two panels: the player publishes where it is, the transcript
   // reads it to highlight the turn being spoken and writes back when a turn is clicked.
   const playerRef = useRef<CallAudioPlayerHandle>(null);
   const caps = useBusinessCapabilities();
   const conversationRef = useRef<HTMLDivElement>(null);
-  useConversationHeight(conversationRef, call.data != null);
+  useConversationHeight(conversationRef, !embedded && call.data != null);
   const [playhead, setPlayhead] = useState<number | null>(null);
   const seekToMs = useCallback((ms: number) => playerRef.current?.seekTo(ms / 1000), []);
   const audioLoaded = recording.data != null;
@@ -245,7 +258,7 @@ export function CallDetailScreen({
    * transcript there is, and whether the raw view is open. That is enough for "why does
    * this call have no recording" and nowhere near enough to identify anybody.
    */
-  useCopilotSurface({
+  useCopilotSurface(embedded ? null : {
     route: "/c/{slug}/calls/{callId}",
     title: "Call detail",
     realm: "client",
@@ -322,16 +335,16 @@ export function CallDetailScreen({
     ],
     apply: noFill,
   });
+  const header = embedded ? null : <PageHeader back={back} />;
 
   if (call.isLoading) return <CallDetailSkeleton />;
-  const back = { href: href(`/c/${slug}/calls`), label: "All calls" };
   // Only with nothing to show: the page polls while a call is live or its summary is on
   // the way, and a poll that fails after an answer must not take the call (and a playing
   // recording) off the screen. That case is a notice above the call instead.
   if (call.error && !call.data) {
     return (
       <div className="space-y-8 pb-12">
-        <PageHeader back={back} />
+        {header}
         <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
       </div>
     );
@@ -376,9 +389,9 @@ export function CallDetailScreen({
   const leadName = detail.lead_name?.trim();
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className={embedded ? "space-y-6" : "space-y-8 pb-12"}>
       {/* No <h1>: the app shell renders the page title from the nav list. */}
-      <PageHeader back={back} />
+      {header}
       {call.error ? <ProblemNotice error={call.error} onRetry={() => void call.refetch()} /> : null}
 
       <CallHeader
@@ -465,7 +478,7 @@ export function CallDetailScreen({
           tabIndex={0}
           role="region"
           aria-label="Conversation"
-          className={CONVERSATION_PANEL_CLASS}
+          className={embedded ? EMBEDDED_CONVERSATION_CLASS : CONVERSATION_PANEL_CLASS}
         >
         <CardBoundary name="The conversation">
         <TranscriptCard
