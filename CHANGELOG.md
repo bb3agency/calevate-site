@@ -3,6 +3,19 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.3 — 30-Nov-2026
+
+Pip's script writer names only real screens and keeps each phone's path in one place
+(D-1087).
+
+- **No invented buttons or screens.** A step that names a menu, tab, button or a phone fix
+  that your facts, knowledge, your words or your current script never mention goes back for
+  a rewrite, using the path your current script already has, or asking what the caller sees.
+- **One phone question, one place.** The step that asks "Android or iPhone?" holds each
+  phone's steps, so every caller follows their own phone.
+- **Steps finish their task.** Signing in ends when they have typed the OTP and are in.
+- **Progress is never asked.** How far a caller got is read after the call, not asked on it.
+
 ## 0.9.2 — 30-Nov-2026
 
 Nothing the new AI checks decide is fixed in code any more (D-1086).
