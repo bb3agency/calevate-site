@@ -28,7 +28,8 @@ those shapes for any business and any call language:
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
@@ -490,25 +491,106 @@ def repeated_action_problems(script: CallScript) -> list[str]:
 _STATES: Final = Live(
     lambda: tuple(
         (
+            key,
             re.compile(row["state"] or NEVER, re.IGNORECASE),
             re.compile(row["done"] or NEVER, re.IGNORECASE),
         )
-        for row in table("script_shape._STATES").values()
+        for key, row in table("script_shape._STATES").items()
     )
 )
 #: A state the text only says they spoke about ("said whether it is installed").
 _ONLY_SAID: Final = LivePattern(lambda: say("script_shape._ONLY_SAID"), re.IGNORECASE)
 
 
+@dataclass(frozen=True, slots=True)
+class _Task:
+    """What a step named for doing something must end in (`call_words.json`, keyed like
+    `_STATES`): the start of such a step's name, its finished outcome, and what a repair of a
+    step that stops short is told to go on to."""
+
+    task: re.Pattern[str]
+    finished: str
+    missing: str
+
+
+_TASKS: Final = Live(
+    lambda: {
+        key: _Task(re.compile(row["task"] or NEVER, re.IGNORECASE), row["finished"], row["missing"])
+        for key, row in table("script_shape._TASKS").items()
+    }
+)
+
+
+def state_of(state_text: str) -> str | None:
+    """The finished state (`_STATES` key) `state_text` names, the first in the founder's
+    order; None when it names none or only says they spoke about one."""
+    for key, state, _done in _STATES():
+        hit = state.search(state_text)
+        if hit is not None and not _ONLY_SAID.search(state_text[: hit.start()]):
+            return key
+    return None
+
+
 def finishes(state_text: str, action: str) -> bool | None:
     """Whether `action` does what `state_text` says is finished; None when the text names no
     finished state (`_STATES`) or only says they spoke about one."""
-    for state, done in _STATES():
-        hit = state.search(state_text)
-        if hit is None or _ONLY_SAID.search(state_text[: hit.start()]):
-            continue
-        return bool(done.search(action))
-    return None
+    key = state_of(state_text)
+    if key is None:
+        return None
+    done = next(done for k, _state, done in _STATES() if k == key)
+    return bool(done.search(action))
+
+
+def task_of(name: str) -> str | None:
+    """The finished state a step named `name` sets out to reach ("Sign in with mobile":
+    signed in), when its name starts with exactly one row's task (`_TASKS`); a name two rows
+    could start ("Add it to the home screen") is left to its outcome."""
+    found = [key for key, task in _TASKS().items() if task.task.search(" ".join(name.split()))]
+    return found[0] if len(found) == 1 else None
+
+
+def finished_outcome(name: str, outcome: str) -> str | None:
+    """The outcome a step named `name` must have instead of `outcome`, or None to keep it: a
+    step named for signing in whose outcome is "they have received the OTP" names a point on
+    the way, and a step held to that is never asked to sign them in (29 Nov 2026: the draft's
+    sign-in stopped at "get the OTP" through every repair round, its outcome read as an entry
+    to save). An outcome that only says they spoke about it is a check-in's, and kept."""
+    wanted = task_of(name)
+    if wanted is None or wanted not in _TASKS():
+        return None
+    text = " ".join(outcome.split())
+    for _key, state, _done in _STATES():
+        hit = state.search(text)
+        if hit is not None and _ONLY_SAID.search(text[: hit.start()]):
+            return None
+    if state_of(text) == wanted:
+        return None
+    return _TASKS()[wanted].finished
+
+
+def finished_outcomes(script: CallScript, *, owners: Collection[str] = ()) -> CallScript:
+    """`script` with each acting step's outcome that names a point on the way set to the
+    finished state its name sets out to reach (`finished_outcome`). Only a step the person
+    acts in (it has actions), and only its first stage's name: a device's scenario carries the
+    step's task, not its own. An outcome in `owners` is one the owner wrote in their laid-out
+    steps, and stays theirs (`owner_plan.with_owner_plan` pins it)."""
+    steps = stage_steps(script.stages)
+    first: dict[int, ConversationStage] = {}
+    for n, stage in zip(steps, script.stages, strict=True):
+        first.setdefault(n, stage)
+    acting = {n for n, stage in zip(steps, script.stages, strict=True) if stage.procedure}
+    outcomes = []
+    for row in script.step_outcomes:
+        home = first.get(row.step)
+        better = (
+            finished_outcome(home.name, row.outcome)
+            if home is not None and row.step in acting and row.outcome not in owners
+            else None
+        )
+        outcomes.append(row if better is None else row.model_copy(update={"outcome": better}))
+    if outcomes == list(script.step_outcomes):
+        return script
+    return script.model_copy(update={"step_outcomes": outcomes})
 
 
 def _acting_stages(script: CallScript, step: int) -> list[int]:
@@ -534,12 +616,20 @@ def unfinished_step_problems(script: CallScript) -> list[str]:
         for i in _acting_stages(script, outcome.step):
             last = script.stages[i].procedure[-1].action
             if finishes(outcome.outcome, last) is False:
+                task = _TASKS().get(state_of(outcome.outcome) or "")
+                # The state's own next actions, so the repair is told where to go on to: a
+                # sign-in repaired with "the button that saves it" kept stopping at the OTP.
+                missing = task.missing if task is not None and task.missing else _MISSING
                 found.append(
                     f'stages.{i}.procedure: the step must reach "{outcome.outcome}", but its '
-                    f'actions stop at "{last}"; carry them on to the action that does it: the '
-                    "last entry, then the button that saves or confirms it."
+                    f'actions stop at "{last}"; keep its actions and {missing}, one action '
+                    "each, until that is done."
                 )
     return found
+
+
+#: What a step that stops short of a state no `_TASKS` row describes is told to go on to.
+_MISSING: Final = "go on to the last entry, then the button that saves or confirms it"
 
 
 def goal_unreached_problems(script: CallScript, goal: str) -> list[str]:
@@ -753,6 +843,8 @@ __all__ = [
     "duplicate_instruction_problems",
     "echo_branches",
     "echo_problems",
+    "finished_outcome",
+    "finished_outcomes",
     "finishes",
     "fixed_ending_problems",
     "goal_unreached_problems",
@@ -762,7 +854,9 @@ __all__ = [
     "piled_problems",
     "records_claim_problems",
     "repeated_action_problems",
+    "state_of",
     "structure_problems",
+    "task_of",
     "trailing_problems",
     "uncovered_items",
     "unfinished_step_problems",

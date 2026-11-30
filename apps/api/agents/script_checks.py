@@ -346,10 +346,12 @@ def _known_labels(ctx: CheckContext) -> str:
     """What a screen name may come from: the owner's facts, task and sources, the main task
     and the owner's request for the script (`LintContext.owner_text`: "Profile" and "Select
     Language" were flagged on 28 Nov 2026 though the owner's request named both), the
-    agent's and business's names, and the platforms' own ways (`device_paths.json`)."""
+    agent's and business's names, the platforms' own ways (`device_paths.json`), and for the
+    writer the owner's current script (`LintContext.kept`)."""
     ways = " ".join(way for task in device_tasks() for way in task.ways.values())
+    lint = ctx.lint
     return " ".join(
-        (ctx.lint.facts, ctx.lint.owner_text, ctx.lint.business_name, ctx.lint.agent_name, ways)
+        (lint.facts, lint.owner_text, lint.kept, lint.business_name, lint.agent_name, ways)
     )
 
 

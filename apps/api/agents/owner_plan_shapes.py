@@ -890,6 +890,106 @@ def device_grouped(plan: ScriptPlan) -> ScriptPlan:
     return replace(plan, steps=tuple(_numbers_compacted(steps)))
 
 
+#: A step that asks which device the person has: an asking word and a device word, both the
+#: founder's (`call_words.json`), or two platforms named.
+_DEVICE_ASKING: Final = LivePattern(lambda: say("script_shape._ASKS_DEVICE"), re.I)
+_DEVICE_ASK: Final = LivePattern(lambda: say("owner_plan_shapes._DEVICE_ASK"), re.I)
+
+
+def asks_the_device(step: PlanStep) -> bool:
+    """Whether `step` asks which device the person has ("Ask device type") and does not yet
+    choose between devices by its ways out: a step of one device's path never does."""
+    text = f"{step.name} {step.intent}"
+    if step.side or len(named_platforms(step.name)) == 1 or _chooses_device(step):
+        return False
+    return bool(_DEVICE_ASKING.search(text)) and (
+        bool(_DEVICE_ASK.search(text)) or len(named_platforms(text)) > 1
+    )
+
+
+def _device_run(plan: ScriptPlan, asking: PlanStep) -> list[PlanStep]:
+    """The one-device steps that follow `asking`, each a different device: the numbered steps
+    right after it ("Android install guide", "iPhone install guide"), and a one-device side
+    step of one of them, reached by a way out such as "They say iPhone"."""
+    numbered = [s for s in plan.steps if not s.side]
+    run: list[PlanStep] = []
+    for step in numbered[numbered.index(asking) + 1 :]:
+        found = named_platforms(step.name)
+        if len(found) != 1 or found[0].id in {named_platforms(s.name)[0].id for s in run}:
+            break
+        run.append(step)
+    numbers = {s.number for s in run}
+    for step in plan.steps:
+        found = named_platforms(step.name)
+        if (
+            step.side
+            and step.number in numbers
+            and len(found) == 1
+            and found[0].id not in {named_platforms(s.name)[0].id for s in run}
+        ):
+            run.append(step)
+    return run if len(run) > 1 else []
+
+
+def device_scenarios(plan: ScriptPlan) -> ScriptPlan:
+    """`plan` with each step that asks the device (`asks_the_device`) given the one-device steps
+    after it (`_device_run`) as its scenarios: a way out per device to that device's step, which
+    becomes a side step of the asking step and goes on to the step after them. A way out from
+    one device's step to another's ("They say iPhone") is dropped, since the asking step has
+    already chosen. On 30 Nov 2026 "Ask device type" only had busy and not-interested ways, so
+    every caller went through the Android steps and reached the iPhone ones only from inside
+    them. Unlike `device_grouped`, the owner's own steps are regrouped too: their names, words
+    and order stay, and a device's steps walked by everyone is never what they asked for."""
+    for asking in [s for s in plan.steps if asks_the_device(s)]:
+        current = plan.step(asking.key)
+        run = _device_run(plan, current) if current is not None else []
+        if current is None or not run:
+            continue
+        keys = {s.key for s in run}
+        devices = [named_platforms(s.name)[0] for s in run]
+        own_ways = tuple(w for w in current.ways_out if w.to not in keys)
+        if len(run) + len(own_ways) > MAX_STAGE_BRANCHES:
+            continue
+        gone = {s.number for s in run if not s.side}
+        numbered = [s for s in plan.steps if not s.side]
+        after = next((s for s in numbered if s.number > max(gone)), None)
+        asked = replace(
+            current,
+            outcome=next((s.outcome for s in run if s.outcome), current.outcome),
+            ways_out=(
+                *(
+                    WayOut(f"They have {_article(d.label)} {d.label}", s.key)
+                    for d, s in zip(devices, run, strict=True)
+                ),
+                *own_ways,
+            ),
+        )
+        steps: list[PlanStep] = []
+        for step in plan.steps:
+            if step.key == current.key:
+                steps.append(asked)
+            elif step.key in keys:
+                steps.append(
+                    replace(
+                        step,
+                        number=current.number,
+                        side=True,
+                        ways_out=tuple(w for w in step.ways_out if w.to not in keys),
+                        otherwise=(
+                            step.otherwise
+                            if step.otherwise and step.otherwise not in keys
+                            else (after.key if after is not None else "")
+                        ),
+                    )
+                )
+            elif step.side and step.number in gone:
+                steps.append(replace(step, number=current.number))
+            else:
+                steps.append(step)
+        plan = replace(plan, steps=tuple(_numbers_compacted(steps)))
+    return plan
+
+
 #: What a step id may not hold (`call_script.SECTION_ID_PATTERN`).
 _KEY_CHARS: Final = re.compile(r"[^a-z0-9]+")
 
@@ -1125,7 +1225,9 @@ __all__ = [
     "adoption_framed",
     "adoption_in_place",
     "adoption_reason_field",
+    "asks_the_device",
     "device_grouped",
+    "device_scenarios",
     "device_split",
     "fitted_split",
     "join_name",

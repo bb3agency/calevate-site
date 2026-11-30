@@ -283,7 +283,14 @@ def test_the_owners_own_steps_are_never_reshaped() -> None:
     context = _context()
     assert script_writer.shaped(context, owners) == owners
     clinic = _context(main_task="Remind patients of tomorrow's appointment.")
-    assert script_writer.shaped(clinic, RYTU_OUTLINE) == RYTU_OUTLINE
+    reminder = script_writer.shaped(clinic, RYTU_OUTLINE)
+    # No adoption steps on a call that is not one. A step named for adding something gets
+    # the finished state as its outcome instead of "Add farm data done." (30 Nov 2026).
+    assert [(s.key, s.name, s.number, s.ways_out) for s in reminder.steps] == [
+        (s.key, s.name, s.number, s.ways_out) for s in RYTU_OUTLINE.steps
+    ]
+    changed = {s.name: s.outcome for s in reminder.steps if s not in RYTU_OUTLINE.steps}
+    assert changed == {"Add farm data": "What they entered is saved."}
 
 
 def test_the_check_step_never_says_why_again_or_greets() -> None:

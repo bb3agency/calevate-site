@@ -33,6 +33,7 @@ from calevate_shared.call_script import (
     stage_steps,
     without_fixed_ending,
 )
+from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import whole_call_detail
 from calevate_shared.spoken_guard import empty_title, without_empty_title
 
@@ -292,6 +293,36 @@ def without_echo_ways(script: CallScript, mine: set[str]) -> CallScript:
     return script.model_copy(update={"stages": stages})
 
 
+def without_device_hops(script: CallScript, mine: set[str]) -> CallScript:
+    """`script` without the ways out of Pip's one-device scenarios that go to another device's
+    scenario of the same step ("They say iPhone" from the Android path): the step that asked
+    the device has already chosen, so the hop only re-asks it. A step that states the hop in
+    its words gets it wired back as a way out (`ways_out_wired`), hence code removes it."""
+    steps = stage_steps(script.stages)
+    device: dict[str, tuple[int, str]] = {}
+    for stage, n in zip(script.stages, steps, strict=True):
+        found = named_platforms(stage.name)
+        if len(found) == 1:
+            device[stage.id] = (n, found[0].id)
+    stages = []
+    for stage, n in zip(script.stages, steps, strict=True):
+        own = device.get(stage.id)
+        if own is None or stage.id not in mine:
+            stages.append(stage)
+            continue
+        kept = [
+            b
+            for b in stage.branches
+            if not ((there := device.get(b.target)) and there[0] == n and there[1] != own[1])
+        ]
+        stages.append(
+            stage if kept == stage.branches else stage.model_copy(update={"branches": kept})
+        )
+    if stages == list(script.stages):
+        return script
+    return script.model_copy(update={"stages": stages})
+
+
 def _takes_call_back(stage: ConversationStage) -> bool:
     """Whether a step is where a call back is arranged: it asks for a later time. A step that
     only goes to the call back leaves the time to the call-back path, which asks it."""
@@ -437,6 +468,7 @@ def settled(
     out = time_taken(out, mine, context.call_back)
     out = ways_out_wired(out, mine, context.manifest)
     out = later_ways_given(out, mine, context.manifest)
+    out = without_device_hops(out, mine)
     out = pronounced(out, context)
     out = without_fixed_endings(out)
     return CallScript.model_validate(out.model_dump())
@@ -476,6 +508,7 @@ __all__ = [
     "settled",
     "time_taken",
     "ways_out_wired",
+    "without_device_hops",
     "without_echo_ways",
     "without_empty_titles",
     "without_fixed_endings",
