@@ -83,6 +83,7 @@ from apps.api.agents.owner_plan_shapes import (
     adoption_framed,
     adoption_in_place,
     device_grouped,
+    device_scenarios,
     fitted_split,
     owner_reason_answers,
     owner_reasons,
@@ -112,8 +113,10 @@ from apps.api.agents.retired_lines import retired_line_problem
 from apps.api.agents.script_lint import (
     LintContext,
     instruction_fields,
+    kept_step,
     offers_call_back,
     split_actions,
+    unbacked_screen_problems,
     unbacked_thing_problems,
     unsupported_answer_problems,
 )
@@ -131,6 +134,8 @@ from apps.api.agents.script_plan import (
 )
 from apps.api.agents.script_shape import (
     covers,
+    finished_outcome,
+    finished_outcomes,
     goal_unreached_problems,
     repeated_action_problems,
     structure_problems,
@@ -431,8 +436,14 @@ def example_problems(script: CallScript, context: ScriptContext) -> list[str]:
 
 
 def writer_lint(context: ScriptContext) -> LintContext:
-    """The holder's lint context with the owner's own words (`LintContext.owner_text`)."""
-    return replace(context.lint(), owner_text=context.owners_words)
+    """The holder's lint context with the owner's own words (`LintContext.owner_text`) and
+    their current script (`LintContext.kept`), whose screens and buttons are the real ones."""
+    return replace(
+        context.lint(),
+        owner_text=context.owners_words,
+        kept=context.kept_text,
+        kept_steps=context.kept_steps,
+    )
 
 
 def checked(
@@ -442,8 +453,9 @@ def checked(
     check registry's repairable findings (`script_checks.writer_findings`, with the holder's
     lint context and the owner's plan), a step answer no fact or source ties to
     (`script_lint.unsupported_answer_problems`), a password, fee, branch or document no fact
-    names (`script_lint.unbacked_thing_problems`), an instruction written in a call language's
-    letters, the ways out every placed call needs, the example turns' own
+    names (`script_lint.unbacked_thing_problems`), a screen, button or phone fix no source and
+    no current script gives (`script_lint.unbacked_screen_problems`), an instruction written
+    in a call language's letters, the ways out every placed call needs, the example turns' own
     (`example_problems`), and a step that does an earlier step again or stops before what it,
     or the call's goal, must reach (`script_shape`). Those last are read here rather than in
     the registry, which the healer of kept scripts also runs: they are fixed while Pip writes,
@@ -456,9 +468,11 @@ def checked(
         # Read here, not in the registry: a saved script is checked against the owner's
         # facts without the sources its answers may rest on.
         *unsupported_answer_problems(script, registry.lint),
-        # A password, fee, branch or document no fact names, in any line or action: read
-        # here for the same reason.
+        # A password, fee, branch or document no fact names, in any line or action, and a
+        # screen, button or phone fix no source or current script gives: read here for the
+        # same reason.
         *unbacked_thing_problems(script, registry.lint),
+        *unbacked_screen_problems(script, registry.lint),
         *(
             problem
             for path, text in instruction_fields(script)
@@ -813,6 +827,9 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     collect = tuple(c for c in lint.collect if c not in lint.judged and c not in lint.call_back)
     noted = {label.casefold(): label for label in lint.collect}
     reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
+    # A step that asks the device takes the one-device steps after it as its scenarios, the
+    # owner's plan too: as numbered steps every caller walked the first device's path.
+    plan = with_finished_plan_outcomes(device_scenarios(plan))
     if plan.source == "owner":
         # Their words and order stay; the reason detail they accepted still needs a step.
         if adopting(context) and reason:
@@ -837,6 +854,36 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
         plan = with_owner_routes(plan, context.owners_words)
     plan = fitted_split(device_grouped(plan), text, owner_text=context.owners_words)
     return with_noted_details(plan, collect)
+
+
+def with_finished_plan_outcomes(plan: ScriptPlan) -> ScriptPlan:
+    """`plan` with each numbered step's outcome that names a point on the way ("received the
+    OTP" for "Sign in with mobile") set to the finished state its name sets out to reach
+    (`script_shape.finished_outcome`), so the step is written to finish its task. An outcome
+    the owner wrote in their laid-out steps stays theirs; `finished_outcomes` runs again on the
+    script, after the owner's pins."""
+
+    def owners(step: PlanStep) -> bool:
+        # An owner's plan is read only where they gave outcomes (`owner_plan.owner_plan`).
+        return plan.source == "owner" and bool(step.outcome.strip())
+
+    steps = tuple(
+        replace(step, outcome=better)
+        if not step.side
+        and not owners(step)
+        and (better := finished_outcome(step.name, step.outcome)) is not None
+        else step
+        for step in plan.steps
+    )
+    return plan if steps == plan.steps else replace(plan, steps=steps)
+
+
+def _owners_outcomes(context: ScriptContext) -> frozenset[str]:
+    """The outcomes the owner wrote in their laid-out steps, word for word."""
+    plan = context.owner_plan
+    if plan is None:
+        return frozenset()
+    return frozenset(step.outcome for step in plan.fitting if step.outcome.strip())
 
 
 def outline_request(
@@ -1082,6 +1129,7 @@ def _ask(
         owner_actions=with_points(
             step.name, owner_steps(section), checkpoint_points(context.owners_words)
         ).actions,
+        kept=kept_step(step.name, context.kept_steps),
     )
 
 
@@ -1741,6 +1789,9 @@ async def _whole(request: WriteRequest) -> WriteResult:
     if frame is not None:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
     script = with_sensitive_rails(_settled(context, script, base=None), context.brief.fit)
+    # After the owner's pins, whose outcomes stay theirs: an acting step held to a point on the
+    # way is never repaired to finish its task (30 Nov 2026, a sign-in held to the OTP).
+    script = finished_outcomes(script, owners=_owners_outcomes(context))
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
     script, fixed = await _frame_fixed(context, done.script, started)
     script = _policies(context, script, base)

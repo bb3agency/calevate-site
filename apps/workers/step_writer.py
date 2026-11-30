@@ -219,6 +219,15 @@ def owner_actions_listed(actions: Sequence[OwnerAction]) -> str:
     )
 
 
+#: Introduces the actions of the owner's current script for the same step (`StepAsk.kept`):
+#: a whole rewrite is written from no base, and without them a 30 Nov 2026 draft chose the
+#: language under "Settings" for an app whose script the owner kept chose it under "Profile".
+KEPT_NOTE: Final = (
+    'The owner\'s current script, in its step "{name}", has these actions; its screens and '
+    "buttons are the app's real ones, so where this step does the same, name those and no "
+    "others:"
+)
+
 OWNERS_NOTE: Final = (
     "The owner wrote what this step does; their words are its instruction, kept word for "
     "word. Write the actions and turns that carry out every case and detail they name."
@@ -371,6 +380,9 @@ class StepAsk:
     #: The actions code read from that part (`owner_plan_text.owner_steps`), which become
     #: the step's procedure as they are; the turns are written for them.
     owner_actions: tuple[OwnerAction, ...] = ()
+    #: The step of the owner's current script that does what this one does, by name, with its
+    #: actions (`script_lint.kept_step`); None when there is none.
+    kept: tuple[str, tuple[str, ...]] | None = None
 
 
 def _after(plan: ScriptPlan, step: PlanStep) -> PlanStep | None:
@@ -432,6 +444,9 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"{OWNER_PART_NOTE} {' '.join(ask.owner_words.split())}")
     if ask.owner_actions:
         lines.append(OWNER_ACTIONS_NOTE + " " + owner_actions_listed(ask.owner_actions))
+    if ask.kept is not None and not ask.owner_actions:
+        name, actions = ask.kept
+        lines.append(KEPT_NOTE.format(name=name) + " " + "; ".join(actions))
     if guided := screen_note(ask):
         lines.append(guided)
     if step.outcome:

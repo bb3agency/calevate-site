@@ -28,7 +28,7 @@ from apps.api.agents.capability_manifest import lint_context_for
 from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.agents.owner_plan import OwnerPlan, opening_folded, owner_plan
 from apps.api.agents.owner_plan_text import laid_out
-from apps.api.agents.script_lint import LintContext
+from apps.api.agents.script_lint import LintContext, agent_lines, instruction_fields
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import workspace
@@ -155,6 +155,32 @@ class ScriptContext:
         if not asked or _folded(asked) in _folded(said):
             return said
         return f"{said}\n{asked}"
+
+    @property
+    def kept_text(self) -> str:
+        """The holder's saved script as the owner kept it, for the writer's checks: every
+        instruction, action, what-they-see and line. Its screens and buttons are the ones the
+        app really has, which a whole rewrite (written with no base) would otherwise not see."""
+        script = self.saved
+        if script is None or script.raw_override is not None:
+            return ""
+        return "\n".join(
+            text
+            for _path, text in (*instruction_fields(script), *agent_lines(script))
+            if text.strip()
+        )
+
+    @property
+    def kept_steps(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """Each step of the saved script the person acts in: its name and its actions."""
+        script = self.saved
+        if script is None or script.raw_override is not None:
+            return ()
+        return tuple(
+            (stage.name, tuple(p.action for p in stage.procedure))
+            for stage in script.stages
+            if stage.procedure
+        )
 
     @property
     def grounding(self) -> str:

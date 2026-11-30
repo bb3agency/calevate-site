@@ -39,6 +39,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import cache
 from typing import Final, Literal
 
 from calevate_shared.call_script import (
@@ -60,6 +61,7 @@ from calevate_shared.call_words import say as _say_entry
 from calevate_shared.call_words import table
 from calevate_shared.call_words import words as _word_list
 from calevate_shared.device_paths import named_browsers, named_platforms
+from calevate_shared.device_paths import tasks as device_tasks
 from calevate_shared.engine import NAME_VARIABLE
 from calevate_shared.spoken_guard import (
     empty_title,
@@ -216,6 +218,12 @@ class LintContext:
     #: is the one each device's step follows (`device_path_short`), and a place named there is
     #: where the owner says the business is (`place_conflict`).
     owner_text: str = ""
+    #: The holder's saved script as the owner kept it: its instructions, actions and lines,
+    #: whose screens and buttons are the app's real ones (`unbacked_screen_problems`), and
+    #: each acting step's name with its actions, the path a rewrite of that step is pointed
+    #: to. Set only by the writer, which rewrites it; a saved script is not its own source.
+    kept: str = ""
+    kept_steps: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 def _promo(text: str, context: LintContext) -> Finding | None:
@@ -1208,7 +1216,7 @@ def unbacked_thing_problems(script: CallScript, context: LintContext) -> list[st
     with everything it wrote from, as `unsupported_answer_problems` is: a saved script is
     checked against the owner's facts without the sources. The openings are their own
     writer's, and a way out's condition is the person's words."""
-    grounding = f"{context.facts} {context.owner_text}"
+    grounding = f"{context.facts} {context.owner_text} {context.kept}"
     names = (context.business_name, context.agent_name)
     fields = dict(
         (
@@ -1228,6 +1236,227 @@ def unbacked_thing_problems(script: CallScript, context: LintContext) -> list[st
                 "gives; take it out and say only what the facts give."
             )
     return found
+
+
+# --- screens and buttons nobody gave -----------------------------------------------------
+
+#: A verb that sends the person somewhere on the screen, then the capitalised name it sends
+#: them to ("Tap Settings", "go to Profile"). The verbs are the founder's (`call_words.json`);
+#: the name is case-sensitive, since a lower-case word after "open" is an ordinary object.
+_NAV_TARGET: Final = _LivePattern(
+    lambda: (
+        rf"(?i:\b(?:{_say_entry('script_lint._NAV_VERBS')})\b)\s+"
+        r"([A-Z][\w'&+-]*(?:\s+[A-Z][\w'&+-]*){0,3})"
+    )
+)
+#: A word for a place on the screen ("icon", "box", "tab"), English and the call languages'.
+_UI_NOUN: Final = _LivePattern(
+    lambda: rf"\b(?:{_say_entry('script_lint._UI_NOUNS')})\b", re.IGNORECASE
+)
+_UI_NOUN_NATIVE: Final = _LivePattern(
+    lambda: "|".join(v for v in table("script_lint._UI_NOUNS_NATIVE").values() if v) or _NEVER_MATCH
+)
+#: Up to two English words right before a screen-place word: that place's name.
+_BEFORE_NOUN: Final = re.compile(r"((?:[A-Za-z][A-Za-z0-9'&+-]*\s+){1,2})$")
+_PLAIN_PLACES: Final = _Live(lambda: frozenset(_word_list("script_lint._PLAIN_PLACES")))
+_SCREEN_FIXES: Final = _Live(
+    lambda: tuple(
+        re.compile(rf"\b(?:{fix})\b", re.IGNORECASE)
+        for fix in _word_list("script_lint._SCREEN_FIXES")
+        if fix
+    )
+)
+_LATIN_WORD: Final = re.compile(r"[A-Za-z][A-Za-z0-9'&+-]*")
+
+
+@cache
+def _language_names() -> frozenset[str]:
+    from calevate_shared.languages import LANGUAGES
+
+    return frozenset(row.english_name.casefold() for row in LANGUAGES.values())
+
+
+def _plain_stripped(label: str) -> list[str]:
+    """The words of `label` from the first that is not a plain word ("the next")."""
+    words = _LATIN_WORD.findall(label)
+    plain = _PLAIN_PLACES()
+    while words and words[0].casefold() in plain:
+        words = words[1:]
+    return words
+
+
+def _named_part(label: str) -> str:
+    """What names the element in `label`: its words without the leading plain words and its
+    own screen-place word ("the Profile tab": "Profile"); "" when nothing is left."""
+    words = _plain_stripped(label)
+    if len(words) == 1 and _UI_NOUN.fullmatch(words[0]):
+        # "the button", "the next screen": no element named.
+        return ""
+    if len(words) > 1 and _UI_NOUN.fullmatch(words[-1]):
+        words = words[:-1]
+    return " ".join(words)
+
+
+def screen_names(text: str) -> tuple[str, ...]:
+    """Every screen, menu, tab or button `text` names, as written: a quoted label, each side of
+    an arrow path and a capitalised name before a screen-place word (`named_labels`), the
+    capitalised name after a navigation verb ("Tap Settings"), the English words before a
+    screen-place word ("the search box"), and in a line in a call language's own letters each
+    capitalised English run and the English words before that language's word for a button."""
+    found = [*named_labels(text), *(m.group(1) for m in _NAV_TARGET.finditer(text))]
+    for noun in _UI_NOUN.finditer(text):
+        before = _BEFORE_NOUN.search(text[: noun.start()])
+        if before is not None:
+            found.append(f"{before.group(1).strip()} {noun.group(0)}")
+    if has_indic_letters(text):
+        found += [m.group(0) for m in _LATIN_LABEL.finditer(text)]
+        for noun in _UI_NOUN_NATIVE.finditer(text):
+            before = _BEFORE_NOUN.search(text[: noun.start()].rstrip() + " ")
+            if before is not None:
+                found.append(before.group(1).strip())
+    labels = (label.strip(" '\"\N{RIGHT SINGLE QUOTATION MARK}") for label in found)
+    return tuple(dict.fromkeys(label for label in labels if _named_part(label)))
+
+
+def _folded_text(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s'&+-]", " ", text).casefold().split())
+
+
+def _held(phrase: str, folded: str) -> bool:
+    return re.search(rf"(?<![\w]){re.escape(_folded_text(phrase))}(?![\w])", folded) is not None
+
+
+def kept_step(
+    name: str, kept: Sequence[tuple[str, tuple[str, ...]]]
+) -> tuple[str, tuple[str, ...]] | None:
+    """The step of the owner's current script that does what a step named `name` does (the
+    most shared words of their names, at least one), with its actions; None when none does."""
+    wanted = _answer_words(name)
+    best: tuple[str, tuple[str, ...]] | None = None
+    score = 0
+    for kept_name, actions in kept:
+        shared = len(wanted & _answer_words(kept_name))
+        if actions and shared > score:
+            best, score = (kept_name, actions), shared
+    return best
+
+
+def known_screen_names(known: str) -> frozenset[str]:
+    """The names `known` gives a screen or button, folded: each it names the way a line does
+    (`screen_names`, by what names the element), and each capitalised English word or run
+    ("Tap Profile", "Open Chrome"). A lower-case word is no name: "search the app's name" in
+    a store's way does not give an app a search box."""
+    found = {_folded_text(_named_part(label)) for label in screen_names(known)}
+    for run in _LATIN_LABEL.finditer(known):
+        words = run.group(0).split()
+        found.add(_folded_text(" ".join(words)))
+        found.update(_folded_text(word) for word in words)
+    return frozenset(found - {""})
+
+
+def unbacked_screen_name(
+    text: str,
+    known: str,
+    *,
+    skip: Iterable[str] = (),
+    names: frozenset[str] | None = None,
+) -> str | None:
+    """The first screen or button `text` names (`screen_names`) that nothing in `known` (the
+    facts, sources, owner's words, current script and the platforms' own ways) gives, or None.
+    A name is given where `known` holds it as written; a place named by a word before "tab",
+    "icon" or "box" also where `known` gives that word as a name (`known_screen_names`, or
+    `names` when already read): "Profile" backs "the Profile tab", and the "menu" of a
+    browser's "three-dot menu" backs no app's "menu icon". The platforms, their stores, words
+    every phone shows, the call's language names and `skip` (the business's and agent's
+    names) are never one."""
+    folded = _folded_text(known)
+    given = known_screen_names(known) if names is None else names
+    left_out = {w.casefold() for name in skip for w in _LATIN_WORD.findall(name)}
+    left_out |= _NOT_A_SCREEN | _language_names()
+    for label in screen_names(text):
+        named = _named_part(label)
+        words = [w.casefold() for w in _LATIN_WORD.findall(named)]
+        if not words or all(w in left_out for w in words):
+            continue
+        whole = " ".join(_plain_stripped(label))
+        if _held(whole, folded):
+            continue
+        placed = named != whole
+        generic = all(_UI_NOUN.fullmatch(w) for w in named.split())
+        if placed and (generic or _folded_text(named) not in given):
+            return whole
+        if not placed and not _held(named, folded):
+            return whole
+    return None
+
+
+def unbacked_fix(text: str, known: str) -> str | None:
+    """The first fix for a problem on the phone (`call_words.json` "script_lint._SCREEN_FIXES":
+    re-open the app, clear the cache, update the app) that `text` gives and `known` does not,
+    or None. A sentence that says not to do it guards rather than tells."""
+    for sentence in _THING_SENTENCE.split(text):
+        if _NEGATED.search(sentence):
+            continue
+        for fix in _SCREEN_FIXES():
+            hit = fix.search(sentence)
+            if hit is not None and fix.search(known) is None:
+                return hit.group(0)
+    return None
+
+
+#: The repair when no source gives the screen: the agent finds out rather than guesses.
+ASK_THE_SCREEN: Final = "ask what they see on the screen and guide from it"
+
+
+def unbacked_screen_problems(script: CallScript, context: LintContext) -> list[str]:
+    """Each step instruction, action, what-they-see and line that names a screen, menu or button
+    (`unbacked_screen_name`), or gives a fix for a phone problem (`unbacked_fix`), that no fact,
+    source, owner's word, the owner's current script (`LintContext.kept`) or the platforms'
+    own ways (`device_paths.json`) give. A 30 Nov 2026 draft sent the person to "the menu
+    icon, then Settings, then Language" for an app whose current script chose the language
+    under "Profile", and told a stuck caller to "tap Update App". The repair names the current
+    script's actions for that step where there are some, else has the agent ask what they see.
+    The writer's check, like `unbacked_thing_problems`: a saved script is checked without its
+    sources."""
+    ways = " ".join(way for task in device_tasks() for way in task.ways.values())
+    known = " ".join((context.facts, context.owner_text, context.kept, ways))
+    given = known_screen_names(known)
+    names = (context.business_name, context.agent_name)
+    found = []
+    for path, text in (*instruction_fields(script), *agent_lines(script)):
+        if path in OPENING_FIELDS or path.endswith(".when") or path.startswith("style."):
+            continue
+        stage = _stage_at(script, path)
+        if (fix := unbacked_fix(text, known)) is not None:
+            found.append(
+                f'{path}: tells them to "{fix}", a fix for a problem nobody named and no fact, '
+                f"source, owner's word or the current script gives; take it out, and where "
+                f"they are stuck {ASK_THE_SCREEN}."
+            )
+            continue
+        label = unbacked_screen_name(text, known, skip=names, names=given)
+        if label is None:
+            continue
+        kept = kept_step(stage.name, context.kept_steps) if stage is not None else None
+        way = (
+            f'use the actions the current script gives for "{kept[0]}" '
+            f"({'; '.join(kept[1])}), or {ASK_THE_SCREEN}"
+            if kept is not None
+            else f"name no screen or button nobody gave: {ASK_THE_SCREEN}"
+        )
+        found.append(
+            f'{path}: names "{label}" on their screen, which no fact, source, owner\'s word or '
+            f"the current script gives; {way}."
+        )
+    return found
+
+
+def _stage_at(script: CallScript, path: str) -> ConversationStage | None:
+    parts = path.split(".")
+    if len(parts) > 1 and parts[0] == "stages" and parts[1].isdigit():
+        index = int(parts[1])
+        return script.stages[index] if index < len(script.stages) else None
+    return None
 
 
 def markdown_problems(script: CallScript) -> list[str]:
@@ -3150,6 +3379,7 @@ def known_value_asked_problems(script: CallScript) -> list[str]:
 
 
 __all__ = [
+    "ASK_THE_SCREEN",
     "BRACKETED",
     "CONTACT_CHANNELS",
     "NAME_FIELD",
@@ -3186,6 +3416,8 @@ __all__ = [
     "instruction_fields",
     "instruction_problems",
     "judged_field_asked_problems",
+    "kept_step",
+    "known_screen_names",
     "known_value_asked_problems",
     "label_problem",
     "later_problem",
@@ -3223,6 +3455,7 @@ __all__ = [
     "same_opener_problems",
     "scenario_lines",
     "screen_labels",
+    "screen_names",
     "script_problems",
     "split_actions",
     "spoken_fields",
@@ -3241,8 +3474,11 @@ __all__ = [
     "unasked_details",
     "unasked_problems",
     "unbacked_assurance",
+    "unbacked_fix",
     "unbacked_offer",
     "unbacked_promise",
+    "unbacked_screen_name",
+    "unbacked_screen_problems",
     "unbacked_thing",
     "unbacked_thing_problems",
     "unknown_figure",

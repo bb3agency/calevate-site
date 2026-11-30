@@ -1,0 +1,100 @@
+{
+  "about": "English stand-ins for the founder's second regenerate of an app-onboarding campaign (30 Nov 2026) and for two other businesses: a clinic booking on its portal and a shop finishing an order in its app. Each draft invents screens and phone fixes that no fact, owner's word or current script gives, asks the device in its own step and then lays one numbered step per device, stops a step short of its task with an outcome that names a point on the way, and notes a detail that records how far the person got. 'kept' is the holder's current script, which the owner kept; 'invented' names, per stage id, the words each flagged action holds; 'repaired' is what a writer answers once told; 'progress' is the whole-call detail that must never be asked. Never one client's own words.",
+  "onboarding": {
+    "business_name": "Acme Ledger",
+    "facts": "Acme Ledger is a web app people add to the phone's home screen from acmeledger.in. It is free. People sign in with their mobile number and the OTP sent to it.",
+    "main_task": "Call people who registered for Acme Ledger but have not started. Help them add it to the phone, choose the app language, sign in, add their farm and record their first expense.",
+    "owner_words": "Keep these parts: installing the app on Android, installing it on iPhone, choosing the app language, signing in with the mobile number and OTP, adding the farm, and recording the first expense. Ask the device once before the install steps. One action per line. The goal is a saved expense.",
+    "kept": [
+      {"name": "Choose the app language", "actions": ["Tap Profile", "Tap 'Select Language'", "Tap the language they want"]},
+      {"name": "Sign in", "actions": ["Tap the Acme Ledger icon", "Type the mobile number", "Type the OTP"]},
+      {"name": "Install on Android", "actions": ["Open Chrome", "Type acmeledger.in and open it", "Tap the three dots at the top right", "Tap 'Add to Home screen'", "Tap 'Add'"]}
+    ],
+    "draft": [
+      {"id": "why", "name": "Why we called", "step": 1, "instruction": "Say we are checking whether they have started, then ask whether now is fine.", "outcome": "They have said whether they use it."},
+      {"id": "device", "name": "Ask device type", "step": 2, "instruction": "Ask whether they use an Android phone or an iPhone.", "branches": [{"when": "They are busy", "target": "call_back"}, {"when": "They are not interested", "target": "end"}], "outcome": "They have said which phone they use."},
+      {"id": "install-android", "name": "Android install guide", "step": 3, "instruction": "Guide them to add the app on Android.", "procedure": ["Open Chrome", "Type acmeledger.in and open it", "Tap the three dots at the top right", "Tap 'Add to Home screen'", "Tap 'Add'"], "branches": [{"when": "The person says iPhone", "target": "install-iphone"}], "outcome": "The Acme Ledger icon is on their home screen."},
+      {"id": "install-iphone", "name": "iPhone install guide", "step": 4, "instruction": "Guide them to add the app on iPhone.", "procedure": ["Open Safari", "Type acmeledger.in and open it", "Tap the Share button", "Tap 'Add to Home Screen'", "Tap 'Add'"], "outcome": "The Acme Ledger icon is on their home screen."},
+      {"id": "language", "name": "Choose language", "step": 5, "instruction": "Help them choose the app language.", "procedure": ["Tap the menu icon in the top corner", "Tap Settings", "Tap Language"], "outcome": "The app is in their language."},
+      {"id": "sign-in", "name": "Sign in with mobile", "step": 6, "instruction": "Help them sign in with their mobile number.", "procedure": ["Tap the Acme Ledger icon", "Type the mobile number", "Tap the button to get the OTP"], "outcome": "They confirm they have entered their mobile number and received the OTP."},
+      {"id": "going", "name": "How it is going", "step": 7, "instruction": "Ask how it is going and help with any trouble.", "procedure": ["Close the browser tab and re-open the app", "Go to Settings and tap Update App", "Type the person's name or number in the search box"]},
+      {"id": "close", "name": "Close", "step": 8, "instruction": "Thank them and end the call.", "otherwise": "end", "outcome": "They have been thanked."}
+    ],
+    "invented": {
+      "language": ["menu icon", "Settings"],
+      "going": ["re-open", "Update App", "search box"]
+    },
+    "kept_path": {"language": "Tap Profile"},
+    "native_lines": {"invented": "Settings బటన్ నొక్కండి", "kept": "Profile నొక్కండి"},
+    "repaired": {
+      "language": ["Tap Profile", "Tap 'Select Language'", "Tap the language they want"],
+      "going": ["Ask what they see on the screen", "Guide them from what they see"],
+      "sign-in": ["Tap the Acme Ledger icon", "Type the mobile number", "Tap the button to get the OTP", "Type the OTP"]
+    },
+    "device": {"asking": "device", "scenarios": ["install-android", "install-iphone"], "after": "language"},
+    "short": {"stage": "sign-in", "finished": "They are signed in.", "missing": "typing the code or OTP"},
+    "progress": {"key": "how_far_they_got", "label": "How far they got"}
+  },
+  "clinic": {
+    "business_name": "Lotus Clinic",
+    "facts": "Patients book on the Lotus Clinic portal at lotusclinic.in. They log in with their mobile number and the OTP sent by SMS. Consultations are with Dr. Rao and Dr. Mehta.",
+    "main_task": "Call patients who asked for an appointment and help them book it on the portal.",
+    "owner_words": "Keep these parts: logging in to the portal, choosing the doctor, choosing a slot and confirming the booking. One action per line.",
+    "kept": [
+      {"name": "Log in to the portal", "actions": ["Open lotusclinic.in", "Tap 'Login'", "Type the mobile number", "Type the OTP", "Tap 'Verify'"]},
+      {"name": "Book the appointment", "actions": ["Tap 'Book Appointment'", "Choose the doctor", "Choose a slot", "Tap 'Confirm Booking'"]}
+    ],
+    "draft": [
+      {"id": "doctor", "name": "Which doctor", "step": 1, "instruction": "Ask which doctor they want to see.", "outcome": "They have named the doctor they want."},
+      {"id": "login", "name": "Log in to the portal", "step": 2, "instruction": "Help them log in to the portal.", "procedure": ["Open lotusclinic.in", "Tap 'Login'", "Type the mobile number", "Tap the button that sends the OTP"], "outcome": "They have received the OTP."},
+      {"id": "book", "name": "Book the appointment", "step": 3, "instruction": "Help them book the slot they want.", "procedure": ["Tap the Appointments tab", "Go to My Account → Bookings", "Choose the doctor", "Choose a slot", "Tap 'Confirm Booking'"], "outcome": "The appointment is booked."},
+      {"id": "trouble", "name": "If the page will not load", "step": 4, "instruction": "Help when the portal does not open.", "procedure": ["Clear the browser cache", "Reload the page"]},
+      {"id": "close", "name": "Close", "step": 5, "instruction": "Thank them and end the call.", "otherwise": "end", "outcome": "They have been thanked."}
+    ],
+    "invented": {
+      "book": ["Appointments", "My Account"],
+      "trouble": ["Clear the browser cache", "Reload"]
+    },
+    "kept_path": {"book": "Tap 'Book Appointment'"},
+    "repaired": {
+      "book": ["Tap 'Book Appointment'", "Choose the doctor", "Choose a slot", "Tap 'Confirm Booking'"],
+      "trouble": ["Ask what they see on the screen", "Guide them from what they see"],
+      "login": ["Open lotusclinic.in", "Tap 'Login'", "Type the mobile number", "Tap the button that sends the OTP", "Type the OTP", "Tap 'Verify'"]
+    },
+    "device": null,
+    "short": {"stage": "login", "finished": "They are signed in.", "missing": "typing the code or OTP"},
+    "progress": {"key": "stage_reached", "label": "Stage reached"}
+  },
+  "shop": {
+    "business_name": "Bright Mart",
+    "facts": "Bright Mart has an app on Android phones and iPhones. An order is finished in the app: Cart, then Checkout, then Place order. Delivery is the same day.",
+    "main_task": "Call customers who left items in their Bright Mart cart and help them finish the order in the app.",
+    "owner_words": "Make sure it covers checking the cart, paying for the order and confirming it. Ask which phone once.",
+    "kept": [
+      {"name": "Check the cart", "actions": ["Open the Bright Mart app", "Tap 'Cart'"]},
+      {"name": "Pay for the order", "actions": ["Tap 'Checkout'", "Choose the delivery slot", "Tap 'Place order'"]}
+    ],
+    "draft": [
+      {"id": "cart", "name": "Check the cart", "step": 1, "instruction": "Help them check the items in their cart.", "procedure": ["Open the Bright Mart app", "Tap the Basket icon"], "outcome": "They have checked the items in their cart."},
+      {"id": "device", "name": "Ask which phone they use", "step": 2, "instruction": "Ask whether they use an Android phone or an iPhone.", "branches": [{"when": "They are busy", "target": "call_back"}]},
+      {"id": "open-android", "name": "Open the cart on Android", "step": 3, "instruction": "On Android, open the cart from the app.", "procedure": ["Open the Bright Mart app", "Tap 'Cart'"], "branches": [{"when": "They say they have an iPhone", "target": "open-iphone"}]},
+      {"id": "open-iphone", "name": "Open the cart on iPhone", "step": 4, "instruction": "On iPhone, open the cart from the app.", "procedure": ["Open the Bright Mart app", "Tap 'Cart'"]},
+      {"id": "pay", "name": "Pay for the order", "step": 5, "instruction": "Help them pay for the order.", "procedure": ["Tap 'Checkout'", "Choose the delivery slot"], "outcome": "They see the payment page."},
+      {"id": "stuck", "name": "If the app is stuck", "step": 6, "instruction": "Help when the app does not respond.", "procedure": ["Log out and log in again", "Restart the phone"]},
+      {"id": "close", "name": "Close", "step": 7, "instruction": "Thank them and end the call.", "otherwise": "end", "outcome": "They have been thanked."}
+    ],
+    "invented": {
+      "cart": ["Basket"],
+      "stuck": ["Log out", "Restart"]
+    },
+    "kept_path": {"cart": "Tap 'Cart'"},
+    "repaired": {
+      "cart": ["Open the Bright Mart app", "Tap 'Cart'"],
+      "stuck": ["Ask what they see on the screen", "Guide them from what they see"],
+      "pay": ["Tap 'Checkout'", "Choose the delivery slot", "Tap 'Place order'"]
+    },
+    "device": {"asking": "device", "scenarios": ["open-android", "open-iphone"], "after": "pay"},
+    "short": {"stage": "pay", "finished": "The order is placed.", "missing": "places the order"},
+    "progress": {"key": "dropped_off_at", "label": "Dropped off at"}
+  }
+}

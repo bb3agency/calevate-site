@@ -1071,7 +1071,7 @@
       },
       "signed_in": {
         "state": "\\b(?:signed|logged)\\s+in\\b|\\bregistered\\b|\\bverified\\b",
-        "done": "\\b(?:otp|code|password|pin|verify|sign\\s*in|log\\s*in|login|continue|submit)\\b"
+        "done": "\\b(?:type|enter|fill|paste)\\w*\\b[^.]{0,40}\\b(?:otp|code|password|pin)\\b|\\b(?:verify|sign\\s*in|log\\s*in|login|continue|submit)\\b"
       },
       "booked": {
         "state": "\\b(?:booked|scheduled|reserved)\\b",
@@ -1083,6 +1083,43 @@
       }
     },
     "script_shape._ONLY_SAID": "\\b(?:whether|if|why|how)\\b[^.]{0,40}$",
+    "script_shape._TASKS": {
+      "saved": {
+        "task": "^\\W*(?:add(?!\\s+(?:it\\s+|the\\s+app\\s+)?to\\b)|record|enter|save|create|fill|upload|submit)\\b",
+        "finished": "What they entered is saved.",
+        "missing": "go on to the last entry, then the button that saves or confirms it"
+      },
+      "installed": {
+        "task": "^\\W*(?:install|download)\\w*\\b|^\\W*add\\s+(?:it\\s+|the\\s+app\\s+)?to\\b",
+        "finished": "The app is on their home screen.",
+        "missing": "go on to the button that installs it or adds it to the home screen"
+      },
+      "signed_in": {
+        "task": "^\\W*(?:sign|log)\\s*(?:in|on)\\b|^\\W*login\\b|^\\W*register\\w*\\b|^\\W*verify\\b",
+        "finished": "They are signed in.",
+        "missing": "go on to typing the code or OTP they receive, then the button that signs them in"
+      },
+      "booked": {
+        "task": "^\\W*(?:book|schedule|reserve)\\w*\\b",
+        "finished": "It is booked.",
+        "missing": "go on to the button that confirms the booking"
+      },
+      "paid": {
+        "task": "^\\W*(?:pay\\b|place\\s+(?:the\\s+|an?\\s+|their\\s+)?order\\b|check\\s*out\\b)",
+        "finished": "The order is placed.",
+        "missing": "go on to the button that pays or places the order"
+      }
+    },
+    "owner_plan_shapes._DEVICE_ASK": "\\bdevices?\\b|\\b(?:phone|mobile)\\s+(?:type|kind|model|make)\\b|\\b(?:which|what)\\s+(?:kind\\s+of\\s+|type\\s+of\\s+)?(?:phone|mobile|handset)\\b",
+    "script_lint._NAV_VERBS": "(?:tap|press|click|touch)(?:\\s+on)?|select|choose|pick|open|go\\s+to|navigate\\s+to|head\\s+to|scroll\\s+to|switch\\s+to|look\\s+for|find",
+    "script_lint._UI_NOUNS": "icons?|buttons?|tabs?|menus?|box(?:es)?|bars?|fields?|options?|links?|screens?|pages?|sections?|toggles?|dropdowns?|banners?|tiles?",
+    "script_lint._UI_NOUNS_NATIVE": {
+      "te": "బటన్|ఐకాన్|మెనూ|మెను|ట్యాబ్|బాక్స్|స్క్రీన్|పేజీ|ఆప్షన్",
+      "hi": "बटन|आइकन|आइकॉन|मेनू|टैब|बॉक्स|स्क्रीन|पेज|ऑप्शन"
+    },
+    "script_lint._PLAIN_PLACES": ["the", "a", "an", "this", "that", "these", "those", "your", "their", "its", "same", "next", "previous", "new", "first", "last", "top", "bottom", "left", "right", "middle", "main", "other", "any", "each", "every", "one", "which", "what", "app", "phone", "mobile", "small", "big", "little", "whole", "home", "browser", "on", "in", "at", "of", "to", "from", "and", "or", "tap", "press", "click", "open", "select", "choose", "find", "see"],
+    "script_lint._SCREEN_FIXES": ["re-?open\\w*", "close\\s+(?:the\\s+|their\\s+|your\\s+)?(?:app|browser|tab|window)\\w*", "restart\\w*", "re-?boot\\w*", "re-?install\\w*", "uninstall\\w*", "re-?load\\w*", "refresh\\w*", "clear\\w*\\s+(?:the\\s+)?(?:browser\\s+)?(?:cache|data|history|cookies)", "update\\s+(?:the\\s+)?app", "(?:log|sign)\\s*(?:out|off)", "(?:switch|turn)\\s+(?:the\\s+phone\\s+|it\\s+)?off", "check\\s+(?:your\\s+|their\\s+|the\\s+)?(?:internet|network|connection|wi-?fi|mobile\\s+data)"],
+    "extraction._PROGRESS_DETAIL": "\\bhow\\s+far\\b|\\b(?:stage|step|point|part)\\s+(?:they\\s+)?(?:reached|got\\s+to|stopped\\s+at)\\b|\\b(?:stage|step)\\s+reached\\b|\\bwhere\\s+they\\s+(?:stopped|left\\s+off|got\\s+to|dropped\\s+off)\\b|\\bdropped\\s+(?:at|off|out)\\b|\\blast\\s+step\\b",
     "business_outcomes_draft._SYSTEM_MEANING": "\\b(?:call ?backs?|missed calls?|calls? (?:was )?(?:missed|dropped|disconnected)|dropped calls?|no answer|not answered|unanswered|hung up|hang up|voicemail|transferred to|handed (?:over|to)|needs? (?:a |the )?(?:person|human|staff|owner|manager)|wrong number)\\b",
     "insight_check._NUMBER_WORDS": "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|lakhs?|crores?|millions?|dozens?|half|halves|twice|doubled?|tripled?|quarter|percent",
     "insight_check._SPOKEN_PERCENT": "per\\s?cent|percent",
@@ -1148,6 +1185,14 @@
     "script_shape._ASKS_DEVICE": "Words of an instruction that has the agent ask which device, rather than go by an earlier answer (script_shape.device_order_problems). Ignoring case. Emptying it stops the 'asks which device again' and 'asks after a device's own steps' warnings.",
     "script_shape._STATES": "A finished state a step's outcome may name ('state': saved, installed, signed in, booked, paid) and what the step's last action must say to reach it ('done') (script_shape.finishes, read by the writer's unfinished-step and goal checks). The first row whose state matches decides; both patterns ignore case. English: step outcomes and actions are written in English. Emptying a row's state switches that state's check off; emptying its 'done' makes every action fall short of it.",
     "script_shape._ONLY_SAID": "Words before a state that only say they spoke about it ('said whether it is installed'), so it is not a state the step must reach (script_shape.finishes). Matched at the end of the text before the state, ignoring case. Emptying it makes such a mention a state to reach.",
+    "script_shape._TASKS": "What a step that has the person DO something must end in, by the step's name, keyed like script_shape._STATES (apps/api/agents/script_shape.py task_of, finished_outcome and unfinished_step_problems). 'task': the start of a step name that sets out to reach that state ('Sign in ...', 'Install ...'); a name matching two rows is left alone. 'finished': the step's outcome when its own outcome names a point on the way ('received the OTP' for signing in), set by code before the step is written and again after the owner's pins. 'missing': what the repair of a step that stops short is told to go on to. English: step names, outcomes and actions are written in English. Emptying a row's 'task' switches its outcome rewrite off. Added 30 Nov 2026 after a sign-in step stopped at 'get the OTP' and its outcome named that point on the way.",
+    "owner_plan_shapes._DEVICE_ASK": "A step that asks which device the person has, beside an asking word from script_shape._ASKS_DEVICE ('Ask device type', 'Ask which phone they use') (apps/api/agents/owner_plan_shapes.py device_scenarios): the one-device steps right after it become its scenarios, one per device. Two platforms named in the step count too. Matched ignoring case. Emptying it leaves only steps naming two platforms to group.",
+    "script_lint._NAV_VERBS": "Verbs that send the person to a place on their screen ('Tap Settings', 'Go to Profile'): the capitalised name after one is a screen or button the line names (apps/api/agents/script_lint.py screen_names, read by unbacked_screen_problems). English: actions are written in English; a label inside a Telugu or Hindi line is read by its English letters. Matched ignoring case.",
+    "script_lint._UI_NOUNS": "Words for a place on the screen ('menu icon', 'search box', 'Update button'): the words before one are a screen element's name, which some source must give (apps/api/agents/script_lint.py screen_names). English, matched ignoring case. Emptying it stops reading names from these words; quoted labels, arrows and navigation verbs are still read.",
+    "script_lint._UI_NOUNS_NATIVE": "The same words for a place on the screen as said in Telugu and Hindi letters ('Settings button' said with the Telugu for button): the English word before one is a screen element's name (apps/api/agents/script_lint.py screen_names). NEEDS NATIVE REVIEW.",
+    "script_lint._PLAIN_PLACES": "Words before a screen-place word that name no particular element ('the next screen', 'the app icon', 'the top menu'), so nothing has to back them (apps/api/agents/script_lint.py screen_names). Lower case, matched whole. Emptying it makes 'the next screen' a name a source must give.",
+    "script_lint._SCREEN_FIXES": "Fixes for a problem on the phone that a line may give only where the owner's facts, request, knowledge or current script give them: re-opening or closing the app or browser, restarting, re-installing, refreshing, clearing the cache, updating the app, logging out, checking the internet (apps/api/agents/script_lint.py unbacked_screen_problems). Each item one pattern, matched as a whole phrase ignoring case. Added 30 Nov 2026 after a draft's 'How it is going' step told people to 'close the browser tab and re-open the app' and 'tap Update App' though nothing named either. English: actions are written in English.",
+    "extraction._PROGRESS_DETAIL": "Words of a lead detail that records how far the person got through the call's steps ('How far they got', 'Stage reached', 'Dropped off at'): like a status or goal it is read from the whole call after it, so no step asks it and no 'no step asks for' warning names it (calevate_shared/extraction.py whole_call_detail and call_level_detail). English: detail labels are written in English. Matched ignoring case, on the detail's key and label. Added 30 Nov 2026.",
     "business_outcomes_draft._SYSTEM_MEANING": "An outcome the system already records on its own, whatever the business calls it (a missed or dropped call, a booked call back, a hand-over, a wrong number): a drafted outcome whose English label says one is dropped (apps/workers/business_outcomes_draft.py). Ignoring case. Emptying it lets such duplicates reach the owner's outcome list.",
     "insight_check._NUMBER_WORDS": "Numbers written as words, which a weekly summary may not use unless its facts do ('twelve', 'half', 'twice'); 'one' is left out as everyday prose (apps/workers/insight_check.py spelled_numbers). Matched as whole words, ignoring case. Emptying it lets a number in words past the check.",
     "insight_check._SPOKEN_PERCENT": "The words for percent after a digit ('43 percent'), read as the '43%' the facts hold (insight_check._plain). Ignoring case. Emptying it makes '43 percent' miss a fact of '43%'.",

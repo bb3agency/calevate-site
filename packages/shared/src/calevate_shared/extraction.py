@@ -204,6 +204,9 @@ class ExtractionSchemaSpec(BaseModel):
         return next((f for f in self.fields if f.key == key), None)
 
 
+#: The `call_words.json` entry naming a detail that records how far the call got.
+PROGRESS_DETAIL_KEY: Final = "extraction._PROGRESS_DETAIL"
+
 #: A detail read from how the whole call went, or a judgement of the call or the person,
 #: rather than one answer: a status, an outcome, progress, a result, a disposition, a
 #: sentiment, whether a goal was met, or how comfortable, interested, aware or engaged the
@@ -211,12 +214,17 @@ class ExtractionSchemaSpec(BaseModel):
 #: technical comfort level?", so a script never asks it, and no single line says it, so it
 #: gets no key-moment pin. The Rytu Khata call of 25 Nov 2026 asked a farmer for "your goal,
 #: your tech awareness and your interest" while only the first group was matched here. A
-#: rating or satisfaction the person states is theirs to say, so neither is one.
-_WHOLE_CALL_DETAIL: Final = re.compile(
-    r"\b(?:status|outcome|outcomes|progress|result|results|disposition|sentiment|"
-    r"goal|goals|comfort|interest|interests|awareness|familiarity|engagement|readiness|"
-    r"likelihood|intent|mood|savvy|"
-    r"(?:skill|knowledge|confidence|tech|technical|experience)\s+level)\b",
+#: rating or satisfaction the person states is theirs to say, so neither is one. How far the
+#: person got through the steps ("How far they got", "Stage reached") is the call's progress
+#: too; those wordings are the founder's (`PROGRESS_DETAIL_KEY`), on top of these.
+_WHOLE_CALL_DETAIL: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        r"\b(?:status|outcome|outcomes|progress|result|results|disposition|sentiment|"
+        r"goal|goals|comfort|interest|interests|awareness|familiarity|engagement|readiness|"
+        r"likelihood|intent|mood|savvy|"
+        r"(?:skill|knowledge|confidence|tech|technical|experience)\s+level)\b",
+        PROGRESS_DETAIL_KEY,
+    ),
     re.I,
 )
 
@@ -230,8 +238,12 @@ def whole_call_detail(key: str, label: str = "") -> bool:
 #: The agent's own line can show one ("Your expense is recorded"). A judgement of the person
 #: (comfort, interest, awareness) is also never asked, yet it still has to rest on what the
 #: caller said: an agent pitching expense tracking is not the caller's interest in it.
-_CALL_LEVEL_DETAIL: Final = re.compile(
-    r"\b(?:status|outcome|outcomes|progress|result|results|disposition|goal|goals)\b", re.I
+_CALL_LEVEL_DETAIL: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        r"\b(?:status|outcome|outcomes|progress|result|results|disposition|goal|goals)\b",
+        PROGRESS_DETAIL_KEY,
+    ),
+    re.I,
 )
 
 
