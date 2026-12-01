@@ -671,8 +671,9 @@ async def book_retry(
 
     `key` names the call-back of attempt n; a Follow-up's call step passes its own
     (`follow_ups.runner.callback_key`), and a call-back booked before D-940 keeps
-    `retry_key`."""
-    if lead_id is None or attempt >= plan.retry_attempts:
+    `retry_key`. `lead_id` may be None: a Follow-up run started from a call that filed no
+    lead still rings its number, and `retry_still_wanted` matches that number."""
+    if attempt >= plan.retry_attempts:
         return None
     moment = now or datetime.now(UTC)
     due = align(plan, moment + timedelta(minutes=plan.retry_interval_minutes))

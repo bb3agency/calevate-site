@@ -823,6 +823,33 @@ async def test_a_call_step_is_dialled_by_the_tick_and_retried_when_not_answered(
     assert (done["status"], done["end_reason"]) == ("done", "finished")
 
 
+async def test_a_call_step_of_a_run_with_no_lead_keeps_its_retries() -> None:
+    """A run started from a call that filed no lead still has the number it rings; the
+    step's retries are booked for it as for any other run."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=1, retry_minutes=30)
+    async with tenant_session(tenant_id) as session:
+        version_id = (await service.get(session, follow_up_id)).live_version_id
+        assert version_id is not None
+        live = await runner.version(session, version_id)
+        started = await runner.start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=live,
+            lead_id=None,
+            phone_e164=_phone(),
+            trigger_ref="manual:no-lead",
+        )
+    assert started.run is not None
+    run_id = started.run.id
+    await runner.drive(tenant_id, run_id)
+    outcome = await _tick(tenant_id)
+    assert outcome["dialled"] == 1, outcome
+    assert (runner.callback_key(run_id, "s1", 1), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    ), "the next try is booked when this one is dialled"
+
+
 async def test_a_booked_call_names_the_follow_up_that_booked_it() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id)
