@@ -25,6 +25,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.tenancy import closure
 from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -537,6 +538,27 @@ async def test_a_recharge_whose_approver_left_fails_and_counts(
     )
     assert code == "auto_recharge_needs_contact"
     assert await _notices(tenant_id, "recharge_failed") == 1
+
+
+async def test_a_closed_account_is_never_recharged(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Closed below its threshold with the mandate still on: its credit is forfeited and its
+    # owner cannot sign in to switch recharging off, so no card is debited.
+    tenant_id = await _tenant()
+    payer = await _member(tenant_id)
+    await _mandate(tenant_id, enabled=True, payer=payer)
+    async with tenant_session(tenant_id) as session:
+        await closure.close_account(session, tenant_id=tenant_id, reason="test", closed_by=None)
+
+    def _no_provider() -> Any:
+        raise AssertionError("a closed account's mandate is never debited")
+
+    monkeypatch.setattr(auto_recharge, "razorpay_api", _no_provider)
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == "closed"
+    charges = await _scalar(
+        tenant_id, "SELECT count(*) FROM auto_recharge_charges WHERE tenant_id = :t"
+    )
+    assert charges == 0
+    assert await _notices(tenant_id, "recharge_started") == 0
 
 
 async def _pending_charge(tenant_id: UUID, *, age: timedelta = timedelta()) -> tuple[UUID, str]:

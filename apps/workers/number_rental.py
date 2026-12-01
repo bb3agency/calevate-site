@@ -389,6 +389,12 @@ _RENEWING = (
 _RENEWAL_RETRY_AFTER_S = (60, 600)
 
 
+async def _tenant_renewing(tenant_id: UUID) -> list[Any]:
+    """One tenant's renewing numbers (`_RENEWING`), read under its own policy."""
+    async with tenant_session(tenant_id) as scoped:
+        return list((await scoped.execute(text(_RENEWING))).all())
+
+
 async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     """Daily. Collect each live client-priced number's CURRENT rental period, if not yet.
 
@@ -416,8 +422,17 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     budget = WalkBudget()
     async for tenant_id in resumed_walk("number_rental_renewal", tenants, budget):
         probed += 1
-        async with tenant_session(tenant_id) as scoped:
-            numbers = (await scoped.execute(text(_RENEWING))).all()
+        try:
+            numbers = await _tenant_renewing(tenant_id)
+        except Exception as exc:
+            # Counted like a number that failed, so the tick retries and then alarms; raised,
+            # it ended the walk and every account after this one went uncharged.
+            failed += 1
+            log.error(
+                "number_rental_renewal_failed",
+                extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
+            )
+            continue
         for number_id, created_at, inr_per_month, charged_from in numbers:
             try:
                 async with tenant_session(tenant_id) as scoped:
