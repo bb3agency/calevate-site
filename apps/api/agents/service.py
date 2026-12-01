@@ -5145,6 +5145,9 @@ async def _campaign_publishable(
     config = await campaign_config(
         session, tenant_id=tenant_id, campaign_id=holder.campaign_id, agent=agent
     )
+    # The campaign may speak a language of its own (`campaigns/settings`), which is the one
+    # its calls and notices are in.
+    refuse_unoffered_language(config.language_primary, tenant_id=tenant_id)
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     return agent, engine, config
