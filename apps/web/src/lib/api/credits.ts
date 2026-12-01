@@ -660,10 +660,14 @@ export function creditGrantConfirmation(amountInr: string): string {
   return `grant_credits:${toTwoDecimals(amountInr)}`;
 }
 
-/** `"5000"` / `"5000.0"` → `"5000.00"`, from the DIGITS. Never `Number().toFixed()`. */
+/**
+ * `"5000"` / `"5000.0"` / `"05000"` → `"5000.00"`, from the DIGITS. Never `Number().toFixed()`.
+ * Leading zeros go because the API's `to_paise` renders the parsed Decimal without them, and
+ * the amount fields accept them.
+ */
 export function toTwoDecimals(raw: string): string {
   const [whole = "0", fraction = ""] = raw.trim().split(".");
-  return `${whole || "0"}.${`${fraction}00`.slice(0, 2)}`;
+  return `${whole.replace(/^0+(?=\d)/, "") || "0"}.${`${fraction}00`.slice(0, 2)}`;
 }
 
 /**
