@@ -81,6 +81,9 @@ export function stepResults(step: CopilotStep): StepResults | null {
   return { kind, items: drawn, total: typeof total === "number" && total >= drawn.length ? total : drawn.length };
 }
 
+/** A backslash (read as a slash by some browsers) or a control character. */
+const UNSAFE_HREF = /[\\\u0000-\u001f\u007f]/;
+
 /**
  * A result's link, only when it is a path inside this console. The server builds `href`,
  * but a string that reaches `<a href>` is checked here anyway: `//host` and `javascript:`
@@ -91,7 +94,10 @@ export function consoleHref(href: string | null | undefined, slug: string | null
   // The server writes client links as templates (`/c/{slug}/campaigns/…`), as `navigate`
   // frames are; with no account to fill in, the title is drawn without a link.
   const path = slug === null ? href : href.split("{slug}").join(encodeURIComponent(slug));
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || path.includes("{")) return null;
+  // The URL parser drops tab and newline from an href, so `/\t/evil.example` would pass the
+  // `//` test below and still navigate to another origin.
+  if (UNSAFE_HREF.test(path)) return null;
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("{")) return null;
   return path;
 }
 
