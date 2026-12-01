@@ -437,8 +437,9 @@ RULES: tuple[Rule, ...] = (
     # `/v1/kb/sources`' sibling: each link is resolved through the egress guard and queued
     # for a fetch of a host the client names.
     Rule("/v1/kb/links", "costly", _m("POST")),
-    # A forced re-read fetches the client's link again or re-reads the PDF; nothing dedupes
-    # a repeat (`kb/reading.queue_read`), so each click is a fetch and a read job.
+    # A forced re-read fetches the client's link again or re-reads the PDF; a repeat while
+    # one is reading queues nothing (`kb/reading.queue_read`), but each click after it
+    # settles is a fetch and a read job.
     Rule("/v1/kb/uploads/*/read", "costly", _m("POST")),
     # Each queues a model pass with `force=True` (`field_suggestions.queue_pass`).
     Rule("/v1/campaigns/*/lead-suggestions/check", "costly", _m("POST")),
