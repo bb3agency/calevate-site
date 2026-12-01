@@ -516,7 +516,8 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
     """READ ONLY. Where the draft goes, whether it may be asked for there, then the
     allowance."""
     parsed = parse_args(_DraftArgs, args)
-    ask = _with_owners_words(_with_owners_steps(_ask(parsed), actor.said), actor.said)
+    said = () if actor.staged else actor.said
+    ask = _with_owners_words(_with_owners_steps(_ask(parsed), said), said)
     if len(ask.get("instruction", "")) > INSTRUCTION_MAX:
         raise WriteRefusedError(
             f"`instruction` holds at most {INSTRUCTION_MAX} characters. Put every change the "

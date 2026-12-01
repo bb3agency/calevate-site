@@ -189,6 +189,10 @@ class ToolActor:
     #: when no conversation is behind it (a confirm, an approval). Planners read it only as
     #: the owner's WORDING (`quotes.owners_wording`), never as permission for anything.
     said: tuple[str, ...] = ()
+    #: An approval's re-plan (`staged_approver`): `said` then holds the staged argument
+    #: values, not messages in order, so a planner that picks out "the person's latest
+    #: message" must use the words already signed into the arguments instead.
+    staged: bool = False
 
 
 def actor_for(principal: Principal) -> ToolActor | None:
@@ -241,7 +245,7 @@ def staged_approver(actor: ToolActor, pending_args: Mapping[str, Any]) -> ToolAc
             return [part for item in value for part in strings(item)]
         return []
 
-    return replace(actor, said=(*actor.said, *strings(pending_args)))
+    return replace(actor, said=(*actor.said, *strings(pending_args)), staged=True)
 
 
 def actor_realm(actor: ToolActor) -> str:

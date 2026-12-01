@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.compliance.audit import write_audit
 from apps.api.copilot import plans, write_tools
 from apps.api.copilot.actions import ToolActor, WriteRefusedError, actor_for, may_act
+from apps.api.copilot.consent import refuse_if_withdrawn
 from apps.api.copilot.plan_schemas import (
     CopilotPlanApproveIn,
     CopilotPlanOut,
@@ -179,6 +180,10 @@ async def approve_copilot_plan(
     actor = actor_for(principal)
     assert actor is not None  # `_user` refused a principal without an account
     plan = await plans.plan_of(session, plan_id, user_id=user_id)
+    if plan.origin == "pip":
+        # The card's Approve is the same decision as `/copilot/confirm` on that card, so it
+        # is refused on the same ground once the owner has turned Pip off (D-788).
+        await refuse_if_withdrawn(session, tenant_id=actor.tenant_id)
     await _may_act_or_refuse(session, actor, plan.tool)
     approved = await plans.approve(session, actor, plan_id=plan_id, expected_hash=payload.plan_hash)
     await write_audit(
