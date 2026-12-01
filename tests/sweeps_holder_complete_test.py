@@ -341,3 +341,49 @@ async def test_a_sound_test_copy_never_lifts_a_silence_another_route_still_earns
     with pytest.raises(_ReconciledError):
         await engine_reconciliation._reconcile_one(engine.name, candidate)
     assert seen == [None, True], "with every route sound, the copy's verdict may lift it"
+
+
+async def test_a_ref_less_agents_line_proven_sound_again_lifts_its_silence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ref-less agent has no route of its own whose verdict could lift a truthful-answer
+    silence, and its publish leaves the silence to its lines' sweep. A line route read back
+    sound once more is therefore what gives the numbers back; while the agent still holds an
+    engine agent of its own, that route's verdict does it instead."""
+    from types import SimpleNamespace
+
+    from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
+
+    engine = _fresh_engine()
+    tenant_id, agent_id, _ = await _live_agent()
+    line_id = await _line(tenant_id, agent_id)
+    line_ref = await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    await _sql(
+        tenant_id,
+        "UPDATE engine_agent_routes SET drift_state = :s WHERE engine_agent_ref = :r RETURNING 1",
+        s=TRUTHFUL_ANSWER_MISSING,
+        r=line_ref,
+    )
+
+    async def sound(**_: Any) -> Any:
+        return SimpleNamespace(state="applied", truthful_answer_applied=True)
+
+    seen: list[bool | None] = []
+
+    async def reconcile(_session: Any, _engine: Any, **kw: Any) -> str:
+        seen.append(kw["truthful_answer_applied"])
+        raise _ReconciledError
+
+    monkeypatch.setattr(engine_reconciliation, "engine_drift_for", sound)
+    monkeypatch.setattr(engine_reconciliation, "reconcile_inbound_truthful_answer", reconcile)
+    candidate = DriftCandidate(
+        tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=line_ref, drift_checked_at=None
+    )
+    with pytest.raises(_ReconciledError):
+        await engine_reconciliation._reconcile_one(engine.name, candidate)
+    assert seen == [None], "a line's verdict lifted a silence its agent's own route owns"
+
+    await _forget_own_ref(tenant_id, agent_id)
+    with pytest.raises(_ReconciledError):
+        await engine_reconciliation._reconcile_one(engine.name, candidate)
+    assert seen == [None, True], "nothing could ever lift a ref-less agent's silence"
