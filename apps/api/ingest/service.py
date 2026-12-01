@@ -68,6 +68,7 @@ from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
     MAINTENANCE_DRAIN_RULE,
+    PERSON_CONTACT_PACING_RULE,
     check_dispatch,
 )
 from apps.api.core.alerting import alert, record_speed_to_lead
@@ -882,12 +883,19 @@ async def ingest_lead(
         )
     if not decision.allowed:
         window_rule = decision.rule if decision.rule in WINDOW_REFUSALS else None
-        if window_rule is not None:
-            # The gate's own clock, so the slot is computed from the instant it refused on,
-            # then moved to the client's own next opening (never earlier).
-            due = await next_allowed_dial(
-                window_rule, now=compliance_service.ist_now().astimezone(UTC)
-            )
+        # The per-person cap (D-1046) lifts at a stated instant: the call waits until then,
+        # as a campaign contact does, rather than ending the lead's Follow-up for good.
+        paced_until = decision.opens_at if decision.rule == PERSON_CONTACT_PACING_RULE else None
+        if window_rule is not None or paced_until is not None:
+            if window_rule is not None:
+                # The gate's own clock, so the slot is computed from the instant it refused
+                # on, then moved to the client's own next opening (never earlier).
+                due = await next_allowed_dial(
+                    window_rule, now=compliance_service.ist_now().astimezone(UTC)
+                )
+            else:
+                assert paced_until is not None
+                due = next_window_opening(ist_wall_clock(paced_until)).astimezone(UTC)
             if timing.at is not None and timing.at > due:
                 due = timing.at
             due = align(plan, due) or due
@@ -897,7 +905,7 @@ async def ingest_lead(
                 agent_id=agent_id,
                 lead_id=resolved_lead,
                 phone=phone,
-                rule=window_rule,
+                rule=window_rule or PERSON_CONTACT_PACING_RULE,
                 due=due,
                 source_execution_id=run_key,
                 received_at=received_at,

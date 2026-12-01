@@ -293,3 +293,54 @@ async def test_a_lead_whose_dial_crossed_nine_pm_is_booked_for_nine_am(
     assert body["blocked"] == CALLING_HOURS_RULE
     rows = await _callbacks(tenant_id, "+919876507716")
     assert [(row[0], row[1]) for row in rows] == [(_utc_at_ist(2026, 10, 4, 9), "scheduled")]
+
+
+async def test_a_person_called_too_often_today_is_booked_for_when_the_cap_lifts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-1046's per-person cap is transient: it lifts when the oldest of the counted calls
+    is 24 hours old. A new lead from someone already rung that often waits until then, as a
+    campaign contact does, rather than having their Follow-up ended for good."""
+    from apps.api.compliance.pacing import PERSON_PACING_WINDOW
+    from apps.api.compliance.service import PERSON_CONTACT_PACING_RULE
+    from apps.api.core.settings import get_settings
+    from apps.api.db.base import uuid7
+    from apps.api.ingest.lead_policy import align, load_plan
+    from calevate_shared.calling_window import ist_wall_clock, next_window_opening
+
+    _pin_gate_clock(monkeypatch, _utc_at_ist(2026, 10, 3, 11))
+    dialled = _no_dial(monkeypatch)
+    tenant_id, agent_id, webhook_id = await _tenant_with_ingest()
+    phone = "+919876507717"
+    cap = get_settings().person_daily_call_cap
+    async with tenant_session(tenant_id) as session:
+        for hours_ago in range(cap, 0, -1):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "to_e164, status, created_at, updated_at) VALUES (:id, :tid, :aid, :ecid, "
+                    "'outbound', :to, 'completed', now() - make_interval(hours => :ago), now())"
+                ),
+                {
+                    "id": uuid7(),
+                    "tid": tenant_id,
+                    "aid": agent_id,
+                    "ecid": f"paced-{uuid7()}",
+                    "to": phone,
+                    "ago": hours_ago,
+                },
+            )
+        oldest = (
+            await session.execute(
+                text("SELECT min(created_at) FROM calls WHERE to_e164 = :p"), {"p": phone}
+            )
+        ).scalar_one()
+        plan = await load_plan(session)
+
+    body = await _post(webhook_id, "9876507717")
+
+    assert body["blocked"] == PERSON_CONTACT_PACING_RULE
+    assert dialled == []
+    lifts = next_window_opening(ist_wall_clock(oldest + PERSON_PACING_WINDOW)).astimezone(UTC)
+    rows = await _callbacks(tenant_id, phone)
+    assert [(row[0], row[1]) for row in rows] == [(align(plan, lifts) or lifts, "scheduled")]
