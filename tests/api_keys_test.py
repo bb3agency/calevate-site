@@ -238,6 +238,36 @@ async def test_a_key_never_holds_more_than_its_creator_does_today() -> None:
     del agent_id
 
 
+async def test_removing_a_member_revokes_their_keys_so_a_re_invitation_does_not_revive_them() -> (
+    None
+):
+    tenant_id, _agent, slug, owner = await _dialable_tenant()
+    colleague = await _member_of(tenant_id, slug, "owner")
+    colleague_id = uuid.UUID(colleague["Authorization"].rsplit(":", 1)[1])
+    secret = await make_key(colleague, slug)
+    async with _client() as http:
+        removed = await http.delete(f"/v1/members/{colleague_id}", headers=owner)
+    assert removed.status_code == 200, removed.text
+    async with tenant_session(tenant_id) as session:
+        revoked_by = (
+            await session.execute(
+                text("SELECT revoked_by FROM api_keys WHERE secret_sha256 = :d"),
+                {"d": tokens.digest(secret)},
+            )
+        ).scalar_one()
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role, created_at, updated_at) "
+                "VALUES (gen_random_uuid(), :tid, :uid, 'owner', now(), now())"
+            ),
+            {"tid": tenant_id, "uid": colleague_id},
+        )
+    assert revoked_by == uuid.UUID(owner["Authorization"].rsplit(":", 1)[1])
+    async with _client() as http:
+        back = await http.get("/api/v1/me", headers=bearer(secret))
+    assert back.status_code == 401 and back.json()["type"].endswith("api_key_revoked")
+
+
 async def test_a_request_from_a_web_page_is_refused() -> None:
     _tenant, _agent, slug, headers = await _dialable_tenant()
     secret = await make_key(headers, slug)
