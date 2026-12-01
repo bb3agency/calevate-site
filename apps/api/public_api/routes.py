@@ -651,7 +651,6 @@ async def create_lead(
     config = await load_config(session, payload.source_id)
     if config is None or config.source == META_SOURCE or portals.is_push_source(config.source):
         raise ProblemError.not_found("Lead source")
-    require_agent(call, config.agent_id)
     claim = await claim_inbox_event(
         session,
         provider=f"api:{payload.source_id}",
@@ -667,6 +666,7 @@ async def create_lead(
         payload=payload.lead,
         received_at=time.time(),
         provenance={"via_api_key": str(call.key.id)},
+        agent_allowed=lambda agent_id: require_agent(call, agent_id),
     )
     await mark_inbox_processed(session, row_id=claim.row_id)
     return s.PublicCreateLeadOut(
@@ -1024,6 +1024,16 @@ async def create_webhook(
     session: KeyDb,
     principal: Principal = Depends(requires_key("org:manage")),
 ) -> s.PublicWebhookOut:
+    if call.key.agent_ids is not None:
+        # An endpoint receives every event of the account and has no agent filter, so a
+        # key limited to some agents would read the others' leads and calls through it.
+        raise ProblemError(
+            kind="permission",
+            code="api_key_agent_refused",
+            title="Not with this key",
+            detail="This key is limited to certain agents; a webhook gets every agent's events.",
+            remediation="Use a key for all agents, or read this key's events from /api/v1/events.",
+        )
     created = await machine.create_machine_endpoint(
         session,
         actor=principal,
@@ -1075,7 +1085,9 @@ async def list_events(
     limit: int = Query(feed.FEED_PAGE_DEFAULT, ge=1, le=feed.FEED_PAGE_MAX),
     _: Principal = Depends(requires_key("org:read")),
 ) -> machine.FeedPageOut:
-    rows = await feed.list_events(session, after=after, event_type=type, limit=limit)
+    rows = await feed.list_events(
+        session, after=after, event_type=type, limit=limit, agents=bound_agents(call)
+    )
     return machine.feed_page(rows, tenant_id=call.key.tenant_id, raw_phone=False)
 
 
@@ -1092,7 +1104,13 @@ async def next_events(
     limit: int = Query(feed.FEED_PAGE_DEFAULT, ge=1, le=feed.FEED_PAGE_MAX),
     _: Principal = Depends(requires_key("org:read")),
 ) -> machine.FeedPageOut:
-    rows = await feed.next_events(session, consumer_id=call.key.id, event_type=type, limit=limit)
+    rows = await feed.next_events(
+        session,
+        consumer_id=call.key.id,
+        event_type=type,
+        limit=limit,
+        agents=bound_agents(call),
+    )
     return machine.feed_page(rows, tenant_id=call.key.tenant_id, raw_phone=False)
 
 
