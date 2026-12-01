@@ -68,9 +68,15 @@ self.addEventListener("notificationclick", (event) => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
       if (open) {
-        await open.focus();
-        if ("navigate" in open) await open.navigate(path);
-        return;
+        // `navigate` rejects for a window this worker does not control (a tab opened with a
+        // hard reload, or before the worker was installed); open the alert in a new one then.
+        try {
+          await open.focus();
+          await open.navigate(path);
+          return;
+        } catch {
+          // Falls through to a new window.
+        }
       }
       await self.clients.openWindow(path);
     })(),
