@@ -31,8 +31,9 @@
 # a hostname or a path. If you ever find yourself adding a `--set-secret` flag here, the
 # answer is the secrets manager, not this file.
 #
-# Production has been deployed by hand with this script since 22 Sep 2026; automatic deploys
-# are off and the rollback has never been drilled (DEPLOYMENT §4d).
+# A push to `production` runs this script through the Actions runner on the VPS, after the
+# pre-deploy backup and without waiting for CI (D-990, D-991; DEPLOYMENT §3a). Running it by
+# hand stays the fallback. The rollback is not recorded as drilled (DEPLOYMENT §4d step 7).
 #
 # Usage:
 #   scripts/vps-deploy.sh                       # deploy what changed since last deploy

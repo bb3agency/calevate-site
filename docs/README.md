@@ -120,8 +120,8 @@ Engineering companions:
 
 ## What still blocks a client going live
 
-Production runs `ENGINE=thinnest` (since 7 Oct 2026, D-678) on the VPS, deployed by hand
-(`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `calevate_shared.config`, is what
+Production runs `ENGINE=thinnest` (since 7 Oct 2026, D-678) on the VPS, deployed by a
+push to `production` through the Actions runner there (D-990, D-991; `docs/DEPLOYMENT.md` §3a); `ENGINE=fake`, the default in `calevate_shared.config`, is what
 local development and the test suite run against. What stands between that and a paying
 client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E):
 
