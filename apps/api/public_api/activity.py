@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.dnc import live_tenant_ids
 from apps.api.core.logging import get_logger
+from apps.api.core.ratelimit import PROFILES
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.public_api.models import RETENTION_DAYS
 
@@ -37,6 +39,13 @@ FLUSH_BATCH: Final = 1000
 #: Batches one flush tick moves at most, so a backlog drains over ticks.
 FLUSH_BATCHES: Final = 10
 SWEEP_BATCH: Final = 5000
+#: Deletes one account may take per nightly sweep: enough for a day of requests at the
+#: `public_api` account ceiling, so a busy account's log never outgrows its 30 days.
+SWEEP_MAX_BATCHES: Final = -(
+    -(PROFILES["public_api"].per_tenant or 0)
+    * (24 * 3600 // PROFILES["public_api"].window_s)
+    // SWEEP_BATCH
+)
 #: What the console's activity list shows, at most.
 ACTIVITY_LIMIT: Final = 100
 HEALTH_WINDOW: Final = timedelta(hours=24)
@@ -142,15 +151,20 @@ async def sweep_expired(*, now: datetime | None = None) -> int:
         tenants = await live_tenant_ids(directory)
     removed = 0
     for tenant_id in tenants:
-        async with tenant_session(tenant_id) as session:
-            result = await session.execute(
-                text(
-                    "DELETE FROM api_requests WHERE id IN (SELECT id FROM api_requests "
-                    "WHERE created_at < :cutoff ORDER BY created_at LIMIT :n)"
-                ),
-                {"cutoff": cutoff, "n": SWEEP_BATCH},
-            )
-            removed += int(getattr(result, "rowcount", 0) or 0)
+        for _ in range(SWEEP_MAX_BATCHES):
+            # One short transaction per batch, so a large backlog holds no long lock.
+            async with tenant_session(tenant_id) as session:
+                result = await session.execute(
+                    text(
+                        "DELETE FROM api_requests WHERE id IN (SELECT id FROM api_requests "
+                        "WHERE created_at < :cutoff ORDER BY created_at LIMIT :n)"
+                    ),
+                    {"cutoff": cutoff, "n": SWEEP_BATCH},
+                )
+            deleted = rowcount_of(result)
+            removed += deleted
+            if deleted < SWEEP_BATCH:
+                break
     return removed
 
 
