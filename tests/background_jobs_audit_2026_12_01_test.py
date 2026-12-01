@@ -162,3 +162,60 @@ async def test_a_truncated_restoration_is_finished_by_the_next_ticks(
             await redis.delete(
                 maintenance._RESTORE_CURSOR_KEY.format(window_id=window.id, step=step)
             )
+
+
+# --- 3. one account's error does not end a pass sweep for the rest ----------------------
+
+
+@pytest.mark.parametrize("module_name", ["script_heal", "step_outcomes"])
+async def test_one_failing_account_does_not_stop_the_pass_sweep(
+    monkeypatch: pytest.MonkeyPatch, module_name: str
+) -> None:
+    import importlib
+    from contextlib import asynccontextmanager
+    from typing import Any
+    from uuid import uuid4
+
+    from apps.api.agents import agent_pass
+    from apps.api.core.redis import get_redis
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    module = importlib.import_module(f"apps.workers.{module_name}")
+    tenants = [uuid4() for _ in range(3)]
+    rows = [(str(tenant), "campaign", str(uuid4())) for tenant in tenants]
+
+    class _Result:
+        def all(self) -> list[tuple[str, str, str]]:
+            return rows
+
+    class _Directory:
+        async def execute(self, *_args: Any, **_kwargs: Any) -> _Result:
+            return _Result()
+
+    @asynccontextmanager
+    async def _admin():  # type: ignore[no-untyped-def]
+        yield _Directory()
+
+    queued_for: list[UUID] = []
+
+    async def _queue(_session: Any, _slot: Any, *, tenant_id: UUID, row_id: UUID) -> bool:
+        if tenant_id == tenants[0]:
+            raise RuntimeError("lock timeout")
+        queued_for.append(tenant_id)
+        return True
+
+    async def _allowed(_session: Any, *, tenant_id: UUID) -> bool:
+        return True
+
+    monkeypatch.setattr(module, "admin_session", _admin)
+    monkeypatch.setattr(agent_pass, "queue", _queue)
+    monkeypatch.setattr(module, "account_content_may_reach_models", _allowed)
+    cursor = FLEET_CURSOR_KEY.format(walk=module.SWEEP_JOB)
+    await get_redis().delete(cursor)
+    try:
+        sweep = getattr(module, f"sweep_{module_name}")
+        outcome = await sweep({})
+    finally:
+        await get_redis().delete(cursor)
+    assert sorted(queued_for, key=str) == sorted(tenants[1:], key=str)
+    assert outcome.endswith("queued=2 failed=1")
