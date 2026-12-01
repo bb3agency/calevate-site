@@ -1089,24 +1089,38 @@ async def results(session: AsyncSession, follow_up_id: UUID) -> Results:
             {"fid": follow_up_id, "since": since},
         )
     ).one()
+    # Reached: every run with any event at the step (a run waiting on it has its `start`,
+    # `booked` or `waiting` there). Exits: each run's LAST outcome at the step, so a call
+    # step's earlier unanswered tries are not counted as leaving it.
+    reached_rows = (
+        await session.execute(
+            text(
+                "SELECT e.step_id, count(DISTINCT e.run_id) FROM follow_up_run_events e "
+                "JOIN follow_up_runs r ON r.id = e.run_id "
+                "WHERE r.follow_up_id = :fid AND r.started_at > :since GROUP BY e.step_id"
+            ),
+            {"fid": follow_up_id, "since": since},
+        )
+    ).all()
     events = (
         await session.execute(
             text(
-                "SELECT e.step_id, e.kind, e.result, count(DISTINCT e.run_id), count(*) "
+                "SELECT step_id, kind, result, count(*) FROM (SELECT DISTINCT ON "
+                "(e.run_id, e.step_id) e.step_id, e.kind, e.result "
                 "FROM follow_up_run_events e JOIN follow_up_runs r ON r.id = e.run_id "
                 "WHERE r.follow_up_id = :fid AND r.started_at > :since "
-                "AND e.kind = ANY(:kinds) GROUP BY e.step_id, e.kind, e.result"
+                "AND e.kind = ANY(:kinds) ORDER BY e.run_id, e.step_id, e.at DESC, e.id DESC"
+                ") last GROUP BY step_id, kind, result"
             ),
             {"fid": follow_up_id, "since": since, "kinds": list(_OUTCOME_KINDS)},
         )
     ).all()
     per_step: dict[str, dict[str, int]] = {}
-    reached: dict[str, int] = {}
-    for step_id, kind, result, runs, n in events:
+    reached = {str(step_id): int(n) for step_id, n in reached_rows}
+    for step_id, kind, result, n in events:
         exits = per_step.setdefault(str(step_id), {})
         name = _exit_of(str(kind), str(result))
         exits[name] = exits.get(name, 0) + int(n)
-        reached[str(step_id)] = max(reached.get(str(step_id), 0), int(runs))
     return Results(
         started=int(totals[0]),
         finished=int(totals[1]),

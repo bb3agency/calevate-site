@@ -850,6 +850,56 @@ async def test_a_call_step_of_a_run_with_no_lead_keeps_its_retries() -> None:
     ), "the next try is booked when this one is dialled"
 
 
+async def test_results_count_each_lead_once_per_step() -> None:
+    """A step's "reached" is every lead that got to it, and each lead leaves it by one exit:
+    a call answered on its retry is answered, not also not reached."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=1)
+    run_ids = []
+    for _ in range(3):
+        lead_id, _p = await _lead(tenant_id, agent_id)
+        run_ids.append(await _start_another(tenant_id, follow_up_id, lead_id))
+    async with tenant_session(tenant_id) as session:
+        runs = [await runner.load_run(session, r) for r in run_ids]
+        assert all(runs)
+        first, second, third = runs
+        assert first is not None and second is not None and third is not None
+        # One answered at once, one answered on its retry, one never reached.
+        await runner.record(session, first, step_id="s1", kind="call", result="answered")
+        await runner.record(session, second, step_id="s1", kind="call", result="no_answer")
+        await runner.record(
+            session, second, step_id="s1", kind="call", result="answered", attempt=1
+        )
+        await runner.record(session, third, step_id="s1", kind="call", result="no_answer")
+        await runner.record(
+            session, third, step_id="s1", kind="call", result="no_answer", attempt=1
+        )
+        found = await service.results(session, follow_up_id)
+    s1 = next(s for s in found.steps if s.step_id == "s1")
+    assert s1.reached == 3
+    assert s1.exits == {"answered": 2, "not_reached": 1}
+
+
+async def _start_another(tenant_id: UUID, follow_up_id: UUID, lead_id: UUID) -> UUID:
+    async with tenant_session(tenant_id) as session:
+        outcome = await service.start_leads(
+            session, follow_up_id, tenant_id=tenant_id, lead_ids=[lead_id]
+        )
+        assert outcome.started == 1
+        return UUID(
+            str(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT id FROM follow_up_runs WHERE follow_up_id = :f AND lead_id = :l"
+                        ),
+                        {"f": follow_up_id, "l": lead_id},
+                    )
+                ).scalar_one()
+            )
+        )
+
+
 async def test_a_booked_call_names_the_follow_up_that_booked_it() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id)
