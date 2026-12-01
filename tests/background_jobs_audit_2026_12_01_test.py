@@ -73,3 +73,92 @@ async def test_a_reading_still_owed_by_the_outbox_is_not_settled_as_failed(
     outcome = await interrupted_work.end_interrupted_work({})
     assert outcome.endswith("readings=1")
     assert (await _upload_row(tenant_id, waiting["id"]))["read_state"] in ("ready", "failed")
+
+
+# --- 2. a maintenance window's restoration carries on past one tick ---------------------
+
+
+class _Budget:
+    """Spent after `allow` checks; `allow=None` never spends."""
+
+    def __init__(self, allow: int | None) -> None:
+        self.allow = allow
+        self.exhausted = False
+
+    def spent(self) -> bool:
+        if self.allow is not None:
+            if self.allow <= 0:
+                self.exhausted = True
+            self.allow -= 1
+        return self.exhausted
+
+
+async def test_a_truncated_restoration_is_finished_by_the_next_ticks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Once a window is `completed` no tick reads it as open, so the agents a budget-cut
+    restore did not reach kept saying the platform was down, and the campaigns stayed
+    paused, for good."""
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from apps.api.core.redis import get_redis
+    from apps.workers import maintenance
+
+    tenants = sorted((uuid4() for _ in range(3)), key=str)
+    window = SimpleNamespace(id=uuid4(), state="active")
+    listing = ", ".join(f"'{tenant}'" for tenant in tenants)
+    monkeypatch.setattr(
+        maintenance,
+        "_CALLABLE_TENANTS_SQL",
+        text(f"SELECT unnest(CAST(ARRAY[{listing}] AS uuid[]))"),
+    )
+    opened: list[UUID] = []
+
+    @asynccontextmanager
+    async def _recording(tenant_id: UUID):  # type: ignore[no-untyped-def]
+        opened.append(tenant_id)
+        async with tenant_session(tenant_id) as session:
+            yield session
+
+    monkeypatch.setattr(maintenance, "tenant_session", _recording)
+
+    async def _no_open_window(_session: object) -> None:
+        return None
+
+    async def _the_window(_session: object, window_id: UUID) -> SimpleNamespace:
+        assert window_id == window.id
+        return window
+
+    monkeypatch.setattr(maintenance, "read_open_window", _no_open_window)
+    monkeypatch.setattr(maintenance, "read_window", _the_window)
+    redis = get_redis()
+    try:
+        await redis.set(maintenance.COMPLETION_OWED_KEY, str(window.id))
+        # Two tenants resumed, then the budget is gone: nothing is republished.
+        first = await maintenance._restore_fleet(
+            window,  # type: ignore[arg-type]
+            budget=_Budget(2),  # type: ignore[arg-type]
+            verb="completed",
+        )
+        assert first.endswith("finished=False")
+        assert opened == tenants[:2]
+        assert await redis.get(maintenance.COMPLETION_OWED_KEY) == str(window.id)
+
+        # The next tick has no open window and carries on where the first stopped.
+        opened.clear()
+        monkeypatch.setattr(maintenance, "WalkBudget", lambda: _Budget(None))
+        second = await maintenance.maintenance_tick({})
+        assert second.startswith("restoring") and second.endswith("finished=True")
+        # The third tenant's resume, then every tenant's republish walk.
+        assert opened[0] == tenants[2]
+        assert opened[1:] == tenants
+        assert await redis.get(maintenance.COMPLETION_OWED_KEY) is None
+        assert await maintenance.maintenance_tick({}) == "no_window"
+    finally:
+        await redis.delete(maintenance.COMPLETION_OWED_KEY)
+        for step in ("campaigns", "scripts"):
+            await redis.delete(
+                maintenance._RESTORE_CURSOR_KEY.format(window_id=window.id, step=step)
+            )
