@@ -34,6 +34,7 @@ import re
 import secrets
 import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -582,8 +583,14 @@ async def ingest_lead(
     received_at: float,
     require_form_consent: bool = False,
     provenance: dict[str, Any] | None = None,
+    agent_allowed: Callable[[UUID], None] | None = None,
 ) -> dict[str, Any]:
     """The whole flow, one transaction: lead row always, dial only if lawful.
+
+    `agent_allowed` is asked of the agent that will call, once `new_lead_caller` has chosen
+    it and before the lead row, and raises to refuse it. A public API key bound to agents
+    passes its binding here: the source's own agent is only the second choice, so checking
+    it at the door would let a bound key's lead be called by any agent.
 
     `require_form_consent` flips the default for sources where **the arrival of a
     record is not itself an assertion that the person may be telephoned**. On the
@@ -672,6 +679,9 @@ async def ingest_lead(
             "This agent has not been published to the voice platform yet.",
             remediation="Publish the agent from the admin console, then resend the lead.",
         )
+
+    if agent_allowed is not None:
+        agent_allowed(agent_id)
 
     # 1. THE LEAD ALWAYS LANDS. A compliance block or an engine failure below must
     # not lose the enquiry — the data is the client's either way.

@@ -90,3 +90,46 @@ async def test_a_key_adds_and_removes_only_its_own_destination() -> None:
         mine = await http.delete(f"/api/v1/webhooks/{created['id']}", headers=key)
     assert theirs.status_code == 403
     assert mine.status_code == 204, mine.text
+
+
+async def test_a_key_bound_to_one_agent_reads_only_its_agents_events() -> None:
+    """FAILS IF: the feed serves a key limited to some agents every agent's lead events, or
+    such a key may add a webhook, which would send it every agent's events (D-1047)."""
+    from tests.conftest import add_receptionist_for_tests
+    from tests.lead_dial_routes_test import _lead
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="clinic"
+    )
+    mine, _p1 = await _lead(tenant_id, agent_id)
+    theirs, _p2 = await _lead(tenant_id, other)
+    async with tenant_session(tenant_id) as session:
+        await service.enqueue_events(
+            session,
+            tenant_id=tenant_id,
+            event="lead.created",
+            rows=[
+                {"lead_id": str(lead), "phone": PHONE, "name": "Sita", "status": "new"}
+                for lead in (mine, theirs)
+            ],
+        )
+    bound = bearer(
+        await make_key(headers, slug, scopes=["org:read", "org:manage"], agent_ids=[str(agent_id)])
+    )
+    everyone = bearer(await make_key(headers, slug, scopes=["org:read"]))
+    async with _client() as http:
+        listed = await http.get("/api/v1/events", headers=bound)
+        pulled = await http.get("/api/v1/events/next", headers=bound)
+        all_listed = await http.get("/api/v1/events", headers=everyone)
+        hook = await http.post(
+            "/api/v1/webhooks",
+            json={"url": "https://example.com/hook", "events": ["*"]},
+            headers=bound,
+        )
+    for page in (listed, pulled):
+        assert page.status_code == 200, page.text
+        assert [e["data"]["lead_id"] for e in page.json()["events"]] == [str(mine)]
+    assert {e["data"]["lead_id"] for e in all_listed.json()["events"]} == {str(mine), str(theirs)}
+    assert hook.status_code == 403, hook.text
+    assert hook.json()["type"].endswith("api_key_agent_refused")

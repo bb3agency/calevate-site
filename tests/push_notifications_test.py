@@ -303,6 +303,53 @@ async def _queued_sends(tenant_id: UUID) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+async def test_accounts_past_the_per_tick_cap_are_reached_on_the_next_sweep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: every sweep takes the same first `PUSH_TENANTS_PER_TICK` accounts in id
+    order, so an account past the cap never hears a phone alert."""
+    from contextlib import asynccontextmanager
+
+    from apps.api.core.redis import get_redis
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    _configure(monkeypatch)
+    accounts = sorted(uuid.uuid4() for _ in range(3))
+    first = datetime.now(UTC) - timedelta(hours=1)
+
+    class _Directory:
+        async def execute(self, _sql: Any, params: dict[str, Any] | None = None) -> Any:
+            # Honours a LIMIT the scan may pass, as the database would.
+            rows = [(a, first) for a in accounts][: (params or {}).get("lim")]
+
+            class _Rows:
+                def all(self) -> list[tuple[UUID, datetime]]:
+                    return rows
+
+            return _Rows()
+
+    @asynccontextmanager
+    async def directory() -> Any:
+        yield _Directory()
+
+    reached: list[UUID] = []
+
+    async def sweep(tenant_id: UUID, **_: Any) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(push_alerts, "admin_session", directory)
+    monkeypatch.setattr(push_alerts, "sweep_one", sweep)
+    monkeypatch.setattr(push_alerts, "PUSH_TENANTS_PER_TICK", 2)
+    await get_redis().delete(FLEET_CURSOR_KEY.format(walk=push_alerts.WALK))
+
+    await push_alerts.sweep_phone_alerts({})
+    await push_alerts.sweep_phone_alerts({})
+
+    assert reached[:2] == accounts[:2]
+    assert reached[2] == accounts[2]
+
+
 async def test_a_new_alert_is_gated_once_and_sent_in_the_bells_words(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

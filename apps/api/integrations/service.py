@@ -720,6 +720,9 @@ async def with_delivery_time_fields(
     # endpoint was opted in is masked here once the owner has switched the opt-in off.
     if not endpoint.get("include_raw_phone"):
         data = lead_payload(data, include_raw_phone=False)
+    # Captured details likewise, against the endpoint's mapping as it is now.
+    if FIELDS_KEY in data and not captured_fields_opted_in(endpoint.get("mapping")):
+        data = {key: value for key, value in data.items() if key != FIELDS_KEY}
     if event not in RECORDING_LINK_EVENTS or not endpoint.get("include_recording_url"):
         return data
     call_id = data.get("call_id")
