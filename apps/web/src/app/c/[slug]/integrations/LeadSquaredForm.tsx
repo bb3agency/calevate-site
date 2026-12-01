@@ -159,7 +159,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
         </span>
       </label>
       {extras.map((extra, index) => (
-        <div key={index} className="grid gap-2 sm:grid-cols-2">
+        <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="block">
             <span className={FIELD_LABEL}>LeadSquared field {index + 2}</span>
             <input

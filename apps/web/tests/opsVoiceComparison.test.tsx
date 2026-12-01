@@ -197,7 +197,9 @@ describe("Ops > Voice comparison", () => {
           attempts += 1;
           return attempts === 1
             ? problem(503, { title: "Unavailable", status: 503 })
-            : new Response(new Blob(["RIFF"], { type: "audio/wav" }), {
+            : // Bytes, not a jsdom Blob: Node's Response cannot read one and throws,
+              // which the client reports as a failed load.
+              new Response(new TextEncoder().encode("RIFF"), {
                 status: 200,
                 headers: { "content-type": "audio/wav" },
               });
