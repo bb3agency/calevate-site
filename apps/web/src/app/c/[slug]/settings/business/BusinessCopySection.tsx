@@ -16,7 +16,7 @@ export const REFRESH_REQUEST = "Refresh my examples from my current business det
  * callers (each judgement must quote the owner's words): asking again would read the same
  * details, so the owner is pointed at the details instead. A save rewrites them by itself.
  */
-export const NEEDS_DETAILS = "Add what your business offers below. Your examples follow it.";
+export const NEEDS_DETAILS = "Add what your business offers below to get examples.";
 
 /**
  * YOUR EXAMPLES (D-827). The examples shown in empty fields across the dashboard, the

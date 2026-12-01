@@ -6,7 +6,7 @@ import { ClipboardPaste, Download, FileUp, Pencil, Plus, ShieldCheck, Trash2, X 
 import { SearchField } from "@/components/arc/search-field";
 import { FileDrop } from "@/components/fileDrop";
 import { asciiDigits } from "@/lib/phoneNumber";
-import { problemToast } from "@/components/arc/feedback";
+import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { ApiProblem } from "@/lib/api/client";
 import { contactsFromExcel } from "@/lib/api/campaignWorkspace";
 import { savedColumnsOf, useImportColumns, useSaveImportColumns } from "@/lib/api/importColumns";
@@ -97,6 +97,10 @@ export function ContactEditor({
   const [pending, setPending] = useState<PendingFile | null>(null);
   const savedColumns = savedColumnsOf(useImportColumns(session).data);
   const saveColumns = useSaveImportColumns(session);
+  // A refused save only costs the remembered columns, so it is a toast, not a block.
+  const saveColumnsFeedback = useActionFeedback(saveColumns, {
+    errorTitle: "Could not remember these columns",
+  });
 
   const checked = useMemo(() => checkContacts(entries), [entries]);
   const shown = useMemo(() => {
@@ -184,7 +188,7 @@ export function ContactEditor({
     const header = pending.table[0];
     const named = header.flatMap((cell, i) => (cell.trim() ? [{ header: cell.trim(), role: pending.roles[i] }] : []));
     // Remembering the choice is a convenience: a refused save never blocks the list.
-    if (named.length) saveColumns.mutate(named);
+    if (named.length) saveColumnsFeedback.run(named);
     const dropped = header.filter((cell, i) => cell.trim() !== "" && pending.roles[i] === "skip");
     addRows(rowsWithColumns(pending.table, pending.roles), pending.source, dropped);
     setPending(null);

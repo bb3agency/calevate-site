@@ -236,7 +236,7 @@ export function CallingPlan({
         <Group
           title="When to call"
           status={clockRange(draft.hours_start ?? "", draft.hours_end ?? "")}
-          hint="Campaigns use these too, unless one sets its own. Which agent calls new leads, the wait and the tries are in Follow-ups."
+          hint="Campaigns use these unless they set their own."
           open={problem !== null}
         >
           <div>
