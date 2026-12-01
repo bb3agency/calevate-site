@@ -9,6 +9,7 @@ import {
   creditGrantConfirmation,
   creditsPath,
   grantsPath,
+  topupRestatementConfirmation,
   type Credits,
   type GrantResult,
   type LedgerEntry,
@@ -501,6 +502,11 @@ describe("granting credit out of nothing", () => {
     // `credit_grant_confirmation` does — `5000` and `5000.00` are one grant.
     expect(post?.headers["X-Confirm-Action"]).toBe(creditGrantConfirmation("5000"));
     expect(creditGrantConfirmation("5000")).toBe("grant_credits:5000.00");
+    // The amount field accepts leading zeros and `to_paise` drops them on the server, so a
+    // header that kept them would never match the request it confirms.
+    expect(creditGrantConfirmation("05000")).toBe("grant_credits:5000.00");
+    expect(creditGrantConfirmation("0.50")).toBe("grant_credits:0.50");
+    expect(topupRestatementConfirmation("pay_1", "0100.5")).toBe("restate_topup:pay_1:100.50");
     expect(post?.headers["X-Impersonate-Org"]).toBeUndefined();
   });
 

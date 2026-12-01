@@ -64,13 +64,20 @@ export function messageLength(message: string): number {
   return [...normaliseMessage(message)].length;
 }
 
-/** The server's rule (`schemas._link`): an https address or a console path. */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+/**
+ * The server's rule (`schemas._link`): an https address or a console path. A browser drops
+ * tabs and newlines from a URL and reads `\` as `/`, so `/\host` and a path holding a
+ * control character are refused like `//host`.
+ */
 export function linkProblem(link: string): string | null {
   const value = link.trim();
   if (!value) return null;
   if (value.length > MAX_LINK_CHARS) return `Keep the link under ${MAX_LINK_CHARS} characters.`;
+  if (CONTROL_CHARS.test(value)) return "A link cannot contain tabs, line breaks or control characters.";
   if (value.startsWith("https://") && value.length > "https://".length) return null;
-  if (value.startsWith("/") && !value.startsWith("//")) return null;
+  if (value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")) return null;
   return "Use a full https:// address, or a console page starting with / (for example /billing).";
 }
 
