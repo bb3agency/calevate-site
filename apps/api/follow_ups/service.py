@@ -804,8 +804,11 @@ async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) 
             "WHERE c.status IN ('scheduled', 'dialing') AND "
             "left(c.source_execution_id, 10) = 'follow-up:' AND "
             "split_part(c.source_execution_id, ':', 2) = r.id::text) "
-            "AND NOT EXISTS (SELECT 1 FROM follow_up_run_events e WHERE e.run_id = r.id "
-            "AND e.step_id = r.step_id AND e.kind = 'held')"
+            # A lead still waiting in the release queue stays where it is; one the client
+            # already released had its booked call called off by the pause and is booked
+            # again like any other run.
+            "AND NOT EXISTS (SELECT 1 FROM lead_call_holds h WHERE h.lead_id = r.lead_id "
+            "AND h.status = 'held')"
         ),
         {"fid": row.id},
     )

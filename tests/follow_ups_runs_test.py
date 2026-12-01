@@ -1473,6 +1473,41 @@ async def test_a_queued_new_lead_run_keeps_the_after_hours_hold() -> None:
     ]
 
 
+async def test_a_released_lead_paused_before_its_call_is_called_on_resume() -> None:
+    """A held lead the client released has its call booked under the run's key. A pause
+    calls that booking off; the resume must book it again, as it does for any other run,
+    rather than leave the run waiting for a release that already happened."""
+    from apps.api.ingest import lead_policy
+
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    lead_id, _p = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    async with tenant_session(tenant_id) as session:
+        run = await runner.load_run(session, run_id)
+        assert run is not None
+        await session.execute(
+            text("UPDATE follow_up_runs SET wake_at = NULL WHERE id = :r"), {"r": run_id}
+        )
+        await runner.record(session, run, step_id="s1", kind="held", result="held_for_release")
+        hold_id = await lead_policy.hold_lead(
+            session, tenant_id=tenant_id, lead_id=lead_id, agent_id=agent_id, source="webhook"
+        )
+    assert hold_id is not None
+    async with tenant_session(tenant_id) as session:
+        await lead_policy.release_held(session, tenant_id=tenant_id, hold_id=hold_id, user_id=None)
+        await service.pause(session, follow_up_id)
+    assert await _callbacks_of(tenant_id, run_id) == [
+        (runner.callback_key(run_id, "s1", 0), "cancelled")
+    ]
+    async with tenant_session(tenant_id) as session:
+        await service.resume(session, follow_up_id, tenant_id=tenant_id)
+    await runner.drive(tenant_id, run_id)
+    booked = await _callbacks_of(tenant_id, run_id)
+    assert booked[-1][1] == "scheduled", booked
+    assert booked[-1][0].startswith(runner.callback_key(run_id, "s1", 0) + ":")
+
+
 async def test_a_lead_source_condition_needs_a_new_lead_trigger() -> None:
     from apps.api.follow_ups import definition as d
 
