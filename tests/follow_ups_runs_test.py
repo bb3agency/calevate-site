@@ -861,6 +861,49 @@ async def test_an_answered_call_takes_the_answered_exit_and_calls_off_the_retry(
     )
 
 
+async def test_a_repeated_call_ended_never_moves_the_next_call_step() -> None:
+    """The call-ended job can run twice for one call (a retry after its commit). The second
+    pass must not read the first step's call as an outcome of the call step it moved to."""
+    tenant_id, agent_id = await _dialable_tenant()
+    steps = [
+        {
+            "id": "s1",
+            "kind": "call",
+            "agent_id": str(agent_id),
+            "next": {"answered": "s2", "not_reached": None},
+        },
+        {
+            "id": "s2",
+            "kind": "call",
+            "agent_id": str(agent_id),
+            "next": {"answered": "s3", "not_reached": None},
+        },
+        {"id": "s3", "kind": "end", "goal": True},
+    ]
+    follow_up_id = await publish(tenant_id, steps=steps)
+    lead_id, _ = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    await _tick(tenant_id)
+    call_id = (await _run(tenant_id, follow_up_id))["waiting_call_id"]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'completed' WHERE id = :c"), {"c": call_id}
+        )
+        assert await runner.on_call_ended(session, call_id=call_id) == [run_id]
+    await runner.drive(tenant_id, run_id)
+    assert (runner.callback_key(run_id, "s2", 0), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    )
+    async with tenant_session(tenant_id) as session:
+        assert await runner.on_call_ended(session, call_id=call_id) == []
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"]) == ("waiting", "s2")
+    assert (runner.callback_key(run_id, "s2", 0), "scheduled") in await _callbacks_of(
+        tenant_id, run_id
+    ), "the second step's call is still booked"
+
+
 async def test_a_retry_after_they_answered_elsewhere_is_answered() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=1)
