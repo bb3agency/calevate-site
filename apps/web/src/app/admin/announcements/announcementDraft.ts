@@ -64,7 +64,6 @@ export function messageLength(message: string): number {
   return [...normaliseMessage(message)].length;
 }
 
-// eslint-disable-next-line no-control-regex -- matching control characters is the point.
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /**
