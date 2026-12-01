@@ -3769,9 +3769,17 @@ async def _advance_lead_status(
                 "UPDATE leads SET status = :target, status_set_by = 'system', "
                 "status_set_at = now(), updated_at = now() "
                 "WHERE id = :lid AND deleted_at IS NULL AND status_set_by = 'system' "
-                "AND status = ANY(:below)"
+                "AND status = ANY(:below) "
+                # An older call (a re-read, a re-drive) never raises the lead to Goal
+                # reached over its latest call's judged "no": that is the newer verdict
+                # `_withdraw_goal_stage` took the stage back on, and climbing over it would
+                # undo the withdrawal the moment the earlier call was read again.
+                "AND (CAST(:target AS text) <> 'hot' OR last_call_id IS NULL "
+                "OR last_call_id = :cid OR NOT EXISTS (SELECT 1 FROM calls lc "
+                "WHERE lc.id = leads.last_call_id AND lc.goal_reached = 'no' "
+                "AND lc.outcome_tag IS DISTINCT FROM 'hung_up_early'))"
             ),
-            {"lid": lead_id, "target": target, "below": below},
+            {"lid": lead_id, "target": target, "below": below, "cid": call_id},
         )
     )
     if moved:

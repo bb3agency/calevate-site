@@ -176,6 +176,33 @@ async def test_a_redrive_of_an_older_call_cannot_undo_a_newer_ones_goal() -> Non
     assert await _stage(tenant_id, lead_id) == ("hot", "system")
 
 
+async def test_an_older_call_read_again_cannot_climb_over_a_newer_calls_no() -> None:
+    """The failed-reading re-read reads an older call after a newer one was filed: its "yes"
+    must not raise the lead to Goal reached over the newer call's "no"."""
+    tenant_id, agent_id = await _seed_tenant(f"goalreread_{uuid.uuid4().hex[:10]}")
+    caller, now = _caller(), datetime.now(UTC)
+    _, lead_id = await _file_call(tenant_id, agent_id, caller=caller, started_at=now, goal="no")
+    assert lead_id is not None
+    assert await _stage(tenant_id, lead_id) == ("interested", "system")
+    await _file_call(
+        tenant_id, agent_id, caller=caller, started_at=now - timedelta(days=2), goal="yes"
+    )
+    assert await _stage(tenant_id, lead_id) == ("interested", "system")
+
+
+async def test_an_older_reached_call_still_raises_a_lead_whose_latest_call_did_not_judge() -> None:
+    tenant_id, agent_id = await _seed_tenant(f"goalolder_{uuid.uuid4().hex[:10]}")
+    caller, now = _caller(), datetime.now(UTC)
+    _, lead_id = await _file_call(
+        tenant_id, agent_id, caller=caller, started_at=now, goal="unclear"
+    )
+    assert lead_id is not None
+    await _file_call(
+        tenant_id, agent_id, caller=caller, started_at=now - timedelta(days=2), goal="yes"
+    )
+    assert await _stage(tenant_id, lead_id) == ("hot", "system")
+
+
 # --- the verdict itself, settled against the script's steps ---------------------------
 
 _GOAL = "Install the app, add a farm and record expenses"
