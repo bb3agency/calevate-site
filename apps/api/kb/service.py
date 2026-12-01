@@ -2834,13 +2834,17 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
 
     # Archive the previous active version of this named source, then activate this one.
     # Rollback (FLOWS §7) is re-running publish on the archived row, which is why the
-    # activation restores `status` as well as `is_active`.
+    # activation restores `status` as well as `is_active`. The name is read again here rather
+    # than taken from `name`: `store.rename_source` renames every version without the
+    # knowledge lock, and one landing during the engine calls above would leave the previous
+    # version live beside this one.
     await session.execute(
         text(
             "UPDATE kb_sources SET is_active = false, status = 'archived', updated_at = now() "
-            "WHERE tenant_id = :tid AND name = :name AND is_active = true AND id <> :sid"
+            "WHERE tenant_id = :tid AND is_active = true AND id <> :sid "
+            "AND name = (SELECT name FROM kb_sources WHERE id = :sid)"
         ),
-        {"tid": tenant_id, "name": name, "sid": source_id},
+        {"tid": tenant_id, "sid": source_id},
     )
     activated = await session.execute(
         text(
