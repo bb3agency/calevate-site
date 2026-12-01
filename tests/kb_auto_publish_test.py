@@ -735,3 +735,24 @@ async def test_a_link_removed_while_its_page_is_being_read_does_not_come_back(
         assert (
             await session.execute(text("SELECT count(*) FROM kb_uploads WHERE source_kind = 'url'"))
         ).scalar() == 0
+
+
+async def test_a_note_removed_before_its_publish_job_ran_stays_removed() -> None:
+    """The owner saves a note and removes it before the queued publish has run. Removing
+    archives the approved version; the job must not then put it on the phone, which only a
+    person's deliberate restore (`store.restore_note`) or rollback may do."""
+    from apps.api.kb import store
+
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    owner = await _member(tenant_id)
+    submitted = await _member_submission(tenant_id, agent_id, owner)
+    assert await _publish_jobs(submitted["id"]) == 1
+    async with tenant_session(tenant_id) as session:
+        await store.remove_note(session, tenant_id=tenant_id, source_id=submitted["id"])
+
+    await _publish(tenant_id, submitted["id"])
+
+    row = await _source(tenant_id, submitted["id"])
+    assert row.is_active is False, "a removed note went back on the agents"
+    assert row.status == "archived"
