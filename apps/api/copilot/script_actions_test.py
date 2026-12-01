@@ -356,3 +356,30 @@ async def test_staff_and_a_neighbours_campaign_get_no_draft() -> None:
     with pytest.raises(WriteRefusedError) as refused:
         await _propose_draft(tenant_id, token, {"holder_id": str(ours)}, role="staff")
     assert "role may not" in refused.value.reason
+
+
+async def test_an_approvals_re_plan_keeps_the_signed_words_and_invents_none() -> None:
+    """FAILS IF: the Approvals inbox's re-plan of a staged draft reads the staged argument
+    values as the person's messages, so a short instruction sent the writer the holder's
+    kind ("campaign") as the owner's words, and a short request signed at staging was
+    dropped."""
+    from apps.api.copilot.actions import staged_approver
+
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent_of(tenant_id)
+    campaign_id = await _campaign_of(tenant_id, agent_id, main_task="Renew every policy.")
+    actor = write_tools.actor_for(_principal(tenant_id, _user_of(token)))
+    assert actor is not None
+    base = {
+        "agent_id": str(agent_id),
+        "holder_id": str(campaign_id),
+        "holder_kind": "campaign",
+        "instruction": "Make the opening warmer.",
+        "tone": None,
+    }
+    for signed in (None, "Warmer opening, please."):
+        staged = {**base, "owner_words": signed}
+        async with tenant_session(tenant_id) as session:
+            plan = await script_actions._plan_draft(session, staged_approver(actor, staged), staged)
+        assert plan.args["owner_words"] == signed
+        assert plan.args["instruction"] == base["instruction"]
