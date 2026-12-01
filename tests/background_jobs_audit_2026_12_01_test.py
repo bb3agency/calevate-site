@@ -84,6 +84,7 @@ class _Budget:
     def __init__(self, allow: int | None) -> None:
         self.allow = allow
         self.exhausted = False
+        self.budget = timedelta(seconds=180)
 
     def spent(self) -> bool:
         if self.allow is not None:
@@ -354,3 +355,43 @@ async def test_the_api_activity_sweep_resumes_and_contains_one_failing_account(
         assert swept == [tenants[1], tenants[2]]
     finally:
         await get_redis().delete(cursor)
+
+
+# --- 7. a truncated weekly digest does not starve the same tail every week ---------------
+
+
+async def test_a_truncated_digest_week_resumes_after_the_last_agent_reached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import Any
+    from uuid import uuid4
+
+    from apps.api.core.redis import get_redis
+    from apps.workers import kb_aggregation
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    tenant = uuid4()
+    agents = sorted((uuid4() for _ in range(2)), key=str)
+    rows = ", ".join(f"(CAST('{tenant}' AS uuid), CAST('{agent}' AS uuid))" for agent in agents)
+    monkeypatch.setattr(
+        kb_aggregation,
+        "_LIVE_AGENTS_SQL",
+        f"SELECT * FROM (VALUES {rows}) v(t, a) ORDER BY a LIMIT :limit",
+    )
+    reached: list[UUID] = []
+
+    async def _digest(target: Any, **_: Any) -> str:
+        reached.append(target.agent_id)
+        return "skipped"
+
+    monkeypatch.setattr(kb_aggregation, "_digest_one", _digest)
+    monkeypatch.setattr(kb_aggregation, "alert", lambda *_a, **_k: None)
+    monkeypatch.setattr(kb_aggregation, "WalkBudget", lambda: _Budget(1))
+    cursor = FLEET_CURSOR_KEY.format(walk="kb_digest")
+    await get_redis().delete(cursor)
+    try:
+        await kb_aggregation._sweep(datetime.now(UTC))
+        await kb_aggregation._sweep(datetime.now(UTC))
+    finally:
+        await get_redis().delete(cursor)
+    assert reached == agents

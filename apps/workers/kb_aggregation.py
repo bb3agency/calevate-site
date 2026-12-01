@@ -86,7 +86,7 @@ from apps.api.kb.insights import insights_for_agent, render_digest
 from apps.api.kb.patterns import CallContentLeakError
 from apps.api.quality.sampling import ist_week_start
 from apps.workers.email_render import from_text
-from apps.workers.fleet_walk import WalkBudget
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -267,11 +267,12 @@ async def _sweep(now: datetime) -> str:
     reached = 0
     # STOPS ITSELF rather than being cancelled by arq mid-mailing — see
     # `KB_DIGEST_MAX_AGENTS` for why a cancellation here is a duplicate mailing and not
-    # merely a late one.
+    # merely a late one. Resumed after the last agent reached, so a truncated week does not
+    # leave the same tail without a digest every week.
     budget = WalkBudget()
-    for target in targets:
-        if budget.spent():
-            break
+    async for target in resumed_walk(
+        "kb_digest", targets, budget, key=lambda target: str(target.agent_id)
+    ):
         reached += 1
         outcome = await _digest_one(target, since=since, until=until)
         if outcome == "sent":
