@@ -78,6 +78,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session, user_session
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
+from apps.api.tenancy.closure import read_closure
 
 log = get_logger(__name__)
 
@@ -758,6 +759,12 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         row = await _settings_row(session, tenant_id, lock=True)
         if row is None or not row.enabled or row.token_id is None:
             return "off"
+        # A closed account keeps its mandate and its setting on, and its owner can no longer
+        # sign in to switch either off; credit it holds is forfeited, not refunded (D-699).
+        # Charging its card would take money it can never use. Restoring the account lets
+        # the next sweep recharge as before.
+        if (await read_closure(session, tenant_id=tenant_id)).is_closed:
+            return "closed"
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
         if balance >= Decimal(str(row.threshold_inr)):
             return "above_threshold"
