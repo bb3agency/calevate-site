@@ -45,6 +45,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.api_keys.service import revoke_keys_made_by
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.result import rowcount_of
@@ -387,6 +388,9 @@ async def remove_member(
     await session.execute(
         text("DELETE FROM push_subscriptions WHERE user_id = :u"), {"u": target_user_id}
     )
+    # Their API keys are revoked, not merely suspended by the missing membership: that check
+    # lifts if they are invited back, and the keys they hold would work again.
+    await revoke_keys_made_by(session, creator=target_user_id, revoked_by=actor_user_id)
     return role, int(still_assigned)
 
 
