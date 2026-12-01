@@ -121,6 +121,45 @@ def test_a_word_in_the_opening_never_drops_a_notice_switched_on(opening: str) ->
     assert _first(opening, ai=True, recording=True) == f"{opening} {AI} {RECORDING}"
 
 
+def test_woven_recording_words_cut_by_the_introduction_bring_the_stored_sentence_back() -> None:
+    """Telugu introduces the agent with the AI sentence (D-865) and drops a sentence of the
+    opening that names it again. The recording words woven into that sentence went with it,
+    and the stored recording sentence had already been dropped for them, so the first words
+    carried no recording notice."""
+    from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
+    from calevate_shared.engine import introduction_names
+    from calevate_shared.opening_notices import first_words_disclose
+
+    language = "te-IN"
+    posture = DisclosurePosture(
+        ai_disclosure_line=ai_disclosure_for(
+            language=language, business="Sri Estates", name="Anjali", gender=None
+        ),
+        ai_disclosure_enabled=True,
+        recording_notice_line=recording_notice_for(language=language),
+        recording_notice_enabled=True,
+        caller_memory_notice_line="",
+        caller_memory_enabled=False,
+    )
+    fields = notice_fields(posture, call_is_recorded=True)
+    woven = "ఈ కాల్ రికార్డ్ అవుతోంది"
+    said = SaidNotices(recording=woven)
+    first = join_first_words(
+        fields["opening_line"],
+        f"నేను Anjali, {woven}. మీకు ఇప్పుడు మాట్లాడటానికి వీలుందా?",
+        ai_notice=fields["ai_notice"],
+        language=language,
+        names=introduction_names(name="Anjali", business="Sri Estates", body=None),
+        said=said,
+    )
+    assert first_words_disclose(
+        first,
+        ai_notice=fields["ai_notice"],
+        recording_notice=recording_notice_for(language=language),
+        said=said,
+    )
+
+
 def test_woven_words_count_only_for_the_line_they_were_written_for() -> None:
     record = OpeningNotices(line=WOVEN, ai=WOVEN_AI_WORDS)
     assert said_in(record, WOVEN) == WOVEN_SAID

@@ -5010,6 +5010,9 @@ def join_first_words(
     """
     lead = ai_notice.strip()
     rest = notices.strip()
+    # The recording sentence dropped because the opening says it in woven words; said again
+    # below if the introduced order cuts those words out of the opening.
+    recording_in_opening = ""
     if not lead or rest.startswith(lead):
         recording = rest.removeprefix(lead).strip()
         if lead and said.says_ai_in(opening):
@@ -5017,7 +5020,7 @@ def join_first_words(
         # Only a remainder that is the recording sentence alone is dropped: one that says it
         # is an AI was not split from `ai_notice` and is kept whole.
         if recording and not says_ai(recording) and said.says_recorded_in(opening):
-            recording = ""
+            recording_in_opening, recording = recording, ""
         rest = _spoken_join(lead, recording)
     salutation = introduction_salutation(language)
     introduced = introduces_itself(ai_notice=lead, language=language) and rest.startswith(lead)
@@ -5025,6 +5028,10 @@ def join_first_words(
         return plain_joins(_spoken_join(opening.strip(), rest))
     others = rest.removeprefix(lead).strip().removeprefix(".").strip()
     line = _without_introduction(without_greeting(opening), names)
+    if recording_in_opening and not said.says_recorded_in(line):
+        # The woven words sat in the greeting or in a sentence naming the agent, both cut
+        # after the introduction: without this the call would carry no recording notice.
+        others = _spoken_join(others, recording_in_opening)
     return plain_joins(
         " ".join(part for part in (salutation, _spoken_join(lead, line, others)) if part)
     )
