@@ -64,6 +64,7 @@ from apps.api.healer.playbooks import (
     in_shadow,
     may_run,
 )
+from apps.api.ops.maintenance import read_open_window
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.engine_webhooks import ensure_agent_webhook
 from apps.api.reliability.service import read_dead_letter_queue, replay_dead_letters
@@ -687,6 +688,11 @@ async def _advance_due(tally: Counter[str]) -> None:
     async with untenanted_session() as session:
         due = await incidents.claim_due(session, limit=INCIDENT_BATCH)
         acted = await healer_watch.actions_recent(session) if due else 0
+        window = await read_open_window(session) if due else None
+    # A draining or active window has every answering agent speaking the maintenance message
+    # and refuses every publish (`agents/service`): a repair would either hold the line over
+    # that message or fail its publish and page a person for a refusal that is by design.
+    in_maintenance = window is not None and window.state in ("draining", "active")
     tripped = acted > get_settings().healer_action_breaker_count
     if tripped:
         alert(
@@ -706,6 +712,10 @@ async def _advance_due(tally: Counter[str]) -> None:
         if tripped and playbook.automatic and playbook.pausable:
             await _paused(incident, why="stopped by the action breaker")
             tally["breaker"] += 1
+            continue
+        if in_maintenance and playbook.automatic and playbook.pausable:
+            await _paused(incident, why="held for the maintenance window")
+            tally["maintenance"] += 1
             continue
         if (
             playbook.key not in (VOICE_FALLBACK, CALL_MISTAKE_FIX)

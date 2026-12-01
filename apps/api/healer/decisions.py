@@ -10,13 +10,15 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
+from apps.api.db.session import tenant_session
 from apps.api.healer import incidents, ledger
 from apps.api.healer.incidents import Incident
 from apps.api.healer.ledger import ActorType
-from apps.api.healer.playbooks import PLAYBOOK_BY_KEY, may_run
+from apps.api.healer.playbooks import PLAYBOOK_BY_KEY, VOICE_FALLBACK, may_run
 
 #: The playbooks that may be holding a client's line or pausing campaigns while open, so
 #: closing one gives them back. Every other incident closes with one UPDATE.
@@ -75,6 +77,8 @@ async def resolve(
         await restore_by_person(incident, actor_type=actor_type, actor_id=actor_id)
     else:
         await incidents.close_by_person(session, incident.id)
+    if incident.playbook == VOICE_FALLBACK:
+        await _stand_down_voice_switch(incident)
     await ledger.record(
         session,
         playbook=incident.playbook,
@@ -89,6 +93,35 @@ async def resolve(
         actor_id=actor_id,
     )
     return True
+
+
+async def _stand_down_voice_switch(incident: Incident) -> None:
+    """Settle the switch a closed voice incident left in force, as the owner choosing a
+    voice does (`workers/voice_fallback._stand_down`): the agent stays on the voice it has.
+
+    Left `switched`, the row would hold the agent's slot in `uq_agent_voice_switches_active`,
+    so the next failure's switch would publish a new voice and then fail its insert, and the
+    healer would re-run that publish every lease; and the owner's notice would stay open
+    with no step left to close it. Its own tenant session: both tables are tenant-scoped and
+    the caller's session may not be."""
+    if incident.tenant_id is None:
+        return
+    async with tenant_session(incident.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agent_voice_switches SET state = 'stood_down', settled_at = now(), "
+                "updated_at = now() WHERE incident_id = :iid "
+                "AND state IN ('switched', 'restored', 'held')"
+            ),
+            {"iid": incident.id},
+        )
+        await session.execute(
+            text(
+                "UPDATE heal_client_incidents SET state = 'resolved', resolved_at = now(), "
+                "updated_at = now() WHERE incident_id = :iid AND state = 'open'"
+            ),
+            {"iid": incident.id},
+        )
 
 
 __all__ = ["LINE_HOLDING", "resolve", "retry", "retry_refusal"]
