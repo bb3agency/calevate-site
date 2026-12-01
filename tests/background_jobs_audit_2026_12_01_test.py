@@ -395,3 +395,58 @@ async def test_a_truncated_digest_week_resumes_after_the_last_agent_reached(
     finally:
         await get_redis().delete(cursor)
     assert reached == agents
+
+
+# --- 8. tenants stuck owing a workspace do not hide the ones behind them ----------------
+
+
+async def test_the_workspace_sweep_rotates_past_tenants_that_stay_owed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+    from typing import Any
+    from uuid import uuid4
+
+    from apps.api.core.redis import get_redis
+    from apps.workers import engine_workspaces
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    tenants = sorted((uuid4() for _ in range(3)), key=str)
+
+    class _Result:
+        def all(self) -> list[tuple[UUID, bool]]:
+            return [(tenant, True) for tenant in tenants]
+
+    class _Directory:
+        async def execute(self, *_args: Any, **_kwargs: Any) -> _Result:
+            return _Result()
+
+    @asynccontextmanager
+    async def _admin():  # type: ignore[no-untyped-def]
+        yield _Directory()
+
+    async def _workspaces() -> list[SimpleNamespace]:
+        # Every tenant's provisioning keeps failing, so every tenant stays owed.
+        return [SimpleNamespace(tenant_id=tenant, status="failed") for tenant in tenants]
+
+    queued: list[UUID] = []
+
+    async def _queue(_session: Any, *, tenant_id: UUID) -> bool:
+        queued.append(tenant_id)
+        return True
+
+    monkeypatch.setattr(engine_workspaces, "engine_has_workspaces", lambda: True)
+    monkeypatch.setattr(engine_workspaces, "admin_session", _admin)
+    monkeypatch.setattr(engine_workspaces, "workspace_directory", _workspaces)
+    monkeypatch.setattr(engine_workspaces, "queue_workspace_provisioning", _queue)
+    monkeypatch.setattr(engine_workspaces, "PROVISION_SWEEP_BUDGET", 2)
+    cursor = FLEET_CURSOR_KEY.format(walk="engine_workspace_sweep")
+    await get_redis().delete(cursor)
+    try:
+        await engine_workspaces.retry_engine_workspaces({})
+        await engine_workspaces.retry_engine_workspaces({})
+    finally:
+        await get_redis().delete(cursor)
+    assert queued[:2] == tenants[:2]
+    assert queued[2] == tenants[2]
