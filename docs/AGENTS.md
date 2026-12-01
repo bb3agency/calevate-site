@@ -10,7 +10,9 @@ authoritative blueprint. Precedence: docs/ > AGENTS.md/CLAUDE.md > code comments
 its own numbers, telephony, STT, LLM, TTS and recording (D-678..D-682). `ENGINE` accepts
 `thinnest` and `fake` (tests only); our own Pipecat loop was removed by D-763 (13 Oct 2026)
 and the tag `pre-pipecat-removal` keeps it recoverable. There is no second engine: a bad
-release is rolled back by redeploying the previous image. D-687 and D-688 (8 Oct 2026):
+release is rolled back by redeploying the previous image. A push to `production` is a
+release (D-990, D-991): the VPS runner deploys it at once, without waiting for CI, so never
+push there without the founder's say-so for that push. D-687 and D-688 (8 Oct 2026):
 
 - **Clear** = ThinnestAI's speech-to-text and telephony, speaking the ThinnestAI voice band the
   console setting `thinnest_clear_voice_band` names: **Studio** (default, D-792; catalogue voices

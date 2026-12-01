@@ -68,6 +68,8 @@ the tag `pre-pipecat-removal` keeps it one checkout away. D-687 and D-688 (8 Oct
 
 `docs/THINNEST-INTEGRATION.md` is the engine's plan and build state. There is no second
 engine to fall back to: a bad release is rolled back by redeploying the previous image.
+**A push to `production` IS a release** (D-990, D-991): the VPS runner deploys it at once,
+without waiting for CI, so never push there without the founder's say-so for that push.
 
 ### Language models outside the call
 
