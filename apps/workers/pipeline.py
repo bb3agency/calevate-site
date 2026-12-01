@@ -41,6 +41,7 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
+from calevate_shared.call_script import CallScript, compile_call_script
 from calevate_shared.cut_off import UNHEARD_LABEL, likely_cut_off
 from calevate_shared.engine import (
     SARVAM_DEFAULT_LLM,
@@ -48,6 +49,7 @@ from calevate_shared.engine import (
     ExecutionSnapshot,
     ListingIncompleteReason,
     VoiceEngine,
+    said_notices,
 )
 from calevate_shared.events import (
     TERMINAL_STATUSES,
@@ -72,6 +74,7 @@ from calevate_shared.extraction import (
     without_feelings,
 )
 from calevate_shared.lead_fields import with_core
+from calevate_shared.opening_notices import NONE_SAID, SaidNotices
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1774,8 +1777,13 @@ async def _run_post_call_stages(
     # a model round trip with a 30-second timeout and a retry ladder behind it, and this
     # is a string match. A compliance record that is only written when the LLM answers is
     # a compliance record missing on exactly the calls somebody will ask about.
+    woven = await _woven_notices(tenant_id, call_id) if snapshot.transcript else ()
     with span("pipeline.disclosure", call_id=str(call_id)) as stage:
-        played = disclosure_spoken(snapshot.transcript or [], disclosure_line=disclosure_line)
+        played = notice_spoken(
+            snapshot.transcript or [],
+            notice_line=disclosure_line,
+            woven=tuple(said.ai for said in woven),
+        )
         await _record_disclosure(tenant_id, call_id, played)
         # The VERDICT, never the line and never a turn (hard rule 6).
         set_span_attributes(stage, disclosure_played=("unknown" if played is None else played))
@@ -1794,6 +1802,7 @@ async def _run_post_call_stages(
             snapshot,
             direction=direction,
             notice_line=recording_notice_line,
+            woven=tuple(said.recording for said in woven),
         )
         set_span_attributes(stage, recording_notice_filed=filed)
 
@@ -3921,8 +3930,12 @@ async def _record_recording_notice(
     *,
     direction: str,
     notice_line: str,
+    woven: Sequence[str] = (),
 ) -> bool:
     """File the `purpose='recording'` consent artefact for this call, if it is earned.
+
+    `woven` are the words the notice writer wove into the call's opening to say it (D-971),
+    which the engine speaks in place of `notice_line`; either is the notice.
 
     Returns whether a row was written. THREE CONDITIONS, all of them observed rather
     than assumed, and each one is a thing the row would otherwise be claiming falsely:
@@ -3952,9 +3965,17 @@ async def _record_recording_notice(
     if not notice_line or not snapshot.transcript:
         return False
     turns = snapshot.transcript
-    if disclosure_spoken(turns, disclosure_line=notice_line) is not True:
+    said = next(
+        (
+            words
+            for words in (notice_line, *woven)
+            if words.strip() and disclosure_spoken(turns, disclosure_line=words) is True
+        ),
+        None,
+    )
+    if said is None:
         return False
-    needle = normalize_utterance(notice_line)
+    needle = normalize_utterance(said)
     spoken_at = next(
         (
             turn.idx
@@ -4000,9 +4021,65 @@ async def _record_recording_notice(
                 # this artefact was written against a different one — without putting the
                 # wording, or anything derived far enough to reconstruct it, in a column
                 # the subject-access export reads back.
-                "notice_line_sha256_prefix": sha256(notice_line.encode("utf-8")).hexdigest()[:16],
+                "notice_line_sha256_prefix": sha256(said.encode("utf-8")).hexdigest()[:16],
             },
         )
+
+
+#: The scripts whose opening a call may have spoken: its agent's live body, and the script of
+#: the inbound line or campaign (its own dial or its Test call) that placed it (D-1003).
+_WOVEN_SOURCES_SQL: Final = (
+    "SELECT (SELECT pv.body FROM prompt_versions pv "
+    "  WHERE pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id)), "
+    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), "
+    "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
+    "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
+    "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1) "
+    "FROM calls c JOIN agents a ON a.id = c.agent_id "
+    "WHERE c.id = :cid AND c.tenant_id = :tid"
+)
+
+
+async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, ...]:
+    """The words each script this call may have opened with weaves its notices into (D-971),
+    in the taught form the engine speaks them (`said_notices`), both openings of each.
+
+    The engine speaks those words INSTEAD of the stored sentence (`engine.join_first_words`
+    drops the sentence while the opening holds them), so scoring the transcript against the
+    stored sentence alone read every such call as "disclosure not played". Accepting a
+    script's woven words is safe because the writer returns only words that say the notice,
+    never a word match ("not recorded" holds the word and says none)."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(text(_WOVEN_SOURCES_SQL), {"cid": call_id, "tid": tenant_id})
+        ).first()
+    if row is None:
+        return ()
+    agent_body, business, *holder_scripts = row
+    bodies = [str(agent_body)] if agent_body else []
+    for raw in holder_scripts:
+        if raw:
+            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    found = (
+        said_notices(body, business=str(business or ""), placed=placed)
+        for body in bodies
+        for placed in (False, True)
+    )
+    return tuple(said for said in found if said != NONE_SAID)
+
+
+def notice_spoken(
+    turns: Sequence[TranscriptTurn], *, notice_line: str, woven: Sequence[str] = ()
+) -> bool | None:
+    """`disclosure_spoken` against the stored sentence, or any of the words woven into the
+    opening to say the same notice. An empty `notice_line` (the switch off) stays None: a
+    notice nobody asked for is certified by nothing."""
+    verdict = disclosure_spoken(turns, disclosure_line=notice_line)
+    if verdict is False and any(
+        words.strip() and disclosure_spoken(turns, disclosure_line=words) is True for words in woven
+    ):
+        return True
+    return verdict
 
 
 async def _record_disclosure(tenant_id: UUID, call_id: UUID, spoken: bool | None) -> None:
