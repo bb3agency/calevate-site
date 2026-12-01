@@ -37,3 +37,56 @@ def test_a_save_of_a_call_setting_on_a_campaign_is_refused(key: str) -> None:
     with pytest.raises(ProblemError) as refused:
         clean_overrides({key: STORED[key]})
     assert refused.value.code == "campaign_setting_invalid"
+
+
+async def test_a_campaign_in_its_own_language_keeps_the_step_examples_written_in_it() -> None:
+    """The compile keeps only the step examples in the call's languages, so it must read the
+    campaign's language: compiled with the agent's, a Hindi campaign on a Telugu agent lost
+    its Hindi examples and carried Telugu ones its calls never speak."""
+    import json
+
+    from apps.api.agents.service import campaign_agent_row
+    from apps.api.db.session import tenant_session
+    from calevate_shared.call_script import CallScript, ConversationStage, StepExamples
+    from sqlalchemy import text
+    from tests.campaign_controls_test import _account, _campaign
+
+    hindi, telugu = (
+        "Namaste ji, aapka order kal aayega.",
+        "Namaskaram andi, mee order repu vastundi.",
+    )
+    stage = ConversationStage(
+        id="s",
+        name="Order",
+        instruction="Tell them when their order arrives.",
+        examples={
+            "hi-IN": StepExamples(turns=[hindi, "Haan ji.", "Dhanyavaad."]),
+            "te-IN": StepExamples(turns=[telugu, "Avunu andi.", "Dhanyavaadalu."]),
+        },
+    )
+    account = await _account()
+    campaign_id = await _campaign(account)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET language_primary = 'te-IN', languages_extra = '{}' WHERE id = :a"
+            ),
+            {"a": account.agent_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE campaigns SET script = CAST(:s AS jsonb), "
+                "settings_overrides = CAST(:o AS jsonb) WHERE id = :c"
+            ),
+            {
+                "s": CallScript(schema_version=2, stages=[stage]).model_dump_json(),
+                "o": json.dumps({"language_primary": "hi-IN"}),
+                "c": campaign_id,
+            },
+        )
+        row = await campaign_agent_row(
+            session, tenant_id=account.tenant_id, campaign_id=campaign_id
+        )
+    assert row["language_primary"] == "hi-IN"
+    assert hindi in row["prompt"]
+    assert telugu not in row["prompt"]

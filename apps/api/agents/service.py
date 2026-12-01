@@ -4936,7 +4936,13 @@ async def campaign_agent_row(
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
         script = asking_only_noted(script, collect)
-        body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+        # The campaign's languages, not the agent's: the compile keeps only the step examples
+        # in the call's languages, so a campaign set to speak another language would lose
+        # the examples written in it.
+        speaks = _call_languages(
+            cast(AgentRow, apply_overrides(dict(agent), camp.settings_overrides))
+        )
+        body = compile_call_script(script, collect=collect, languages=speaks)
         row = _line_agent_row(agent, script, body)
     held = cast(
         AgentRow,
