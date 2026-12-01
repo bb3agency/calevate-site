@@ -144,27 +144,34 @@ async def flush(*, batch: int = FLUSH_BATCH, batches: int = FLUSH_BATCHES) -> in
     return moved
 
 
-async def sweep_expired(*, now: datetime | None = None) -> int:
-    """Delete rows older than `RETENTION_DAYS`, account by account."""
-    cutoff = (now or datetime.now(UTC)) - timedelta(days=RETENTION_DAYS)
+def expiry_cutoff(now: datetime | None = None) -> datetime:
+    """Rows created before this instant are past `RETENTION_DAYS`."""
+    return (now or datetime.now(UTC)) - timedelta(days=RETENTION_DAYS)
+
+
+async def sweep_directory() -> list[UUID]:
+    """The accounts the nightly sweep walks (`workers/api_requests.sweep_api_requests`)."""
     async with admin_session() as directory:
-        tenants = await live_tenant_ids(directory)
+        return list(await live_tenant_ids(directory))
+
+
+async def sweep_tenant_expired(tenant_id: UUID, *, cutoff: datetime) -> int:
+    """Delete one account's rows created before `cutoff`, up to `SWEEP_MAX_BATCHES`."""
     removed = 0
-    for tenant_id in tenants:
-        for _ in range(SWEEP_MAX_BATCHES):
-            # One short transaction per batch, so a large backlog holds no long lock.
-            async with tenant_session(tenant_id) as session:
-                result = await session.execute(
-                    text(
-                        "DELETE FROM api_requests WHERE id IN (SELECT id FROM api_requests "
-                        "WHERE created_at < :cutoff ORDER BY created_at LIMIT :n)"
-                    ),
-                    {"cutoff": cutoff, "n": SWEEP_BATCH},
-                )
-            deleted = rowcount_of(result)
-            removed += deleted
-            if deleted < SWEEP_BATCH:
-                break
+    for _ in range(SWEEP_MAX_BATCHES):
+        # One short transaction per batch, so a large backlog holds no long lock.
+        async with tenant_session(tenant_id) as session:
+            result = await session.execute(
+                text(
+                    "DELETE FROM api_requests WHERE id IN (SELECT id FROM api_requests "
+                    "WHERE created_at < :cutoff ORDER BY created_at LIMIT :n)"
+                ),
+                {"cutoff": cutoff, "n": SWEEP_BATCH},
+            )
+        deleted = rowcount_of(result)
+        removed += deleted
+        if deleted < SWEEP_BATCH:
+            break
     return removed
 
 
@@ -234,9 +241,11 @@ __all__ = [
     "STREAM",
     "ActivityRow",
     "KeyHealth",
+    "expiry_cutoff",
     "flush",
     "key_health",
     "list_activity",
     "record",
-    "sweep_expired",
+    "sweep_directory",
+    "sweep_tenant_expired",
 ]

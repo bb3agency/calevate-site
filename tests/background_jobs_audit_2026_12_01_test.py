@@ -304,3 +304,53 @@ async def test_the_stall_probe_stops_inside_its_budget_and_counts_the_rest(
         await get_redis().delete(cursor)
     assert outcome == "stalled=0 unreached=2"
     assert alerts and "2 of 3 tenant(s) could not be probed" in alerts[0]
+
+
+# --- 6. the API activity retention sweep reaches the tail ------------------------------
+
+
+async def test_the_api_activity_sweep_resumes_and_contains_one_failing_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The nightly sweep walked every organization with no budget and no isolation: past
+    `job_timeout`, or on one account's error, the same tail kept its rows past 30 days."""
+    from typing import Any
+    from uuid import uuid4
+
+    from apps.api.core.redis import get_redis
+    from apps.api.public_api import activity
+    from apps.workers import api_requests
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    tenants = sorted((uuid4() for _ in range(3)), key=str)
+    swept: list[UUID] = []
+    alerts: list[str] = []
+
+    async def _directory() -> list[UUID]:
+        return tenants
+
+    async def _sweep(tenant_id: UUID, *, cutoff: datetime) -> int:
+        if tenant_id == tenants[0]:
+            raise RuntimeError("lock timeout")
+        swept.append(tenant_id)
+        return 1
+
+    def _alert(_stage: str, _code: str, *, detail: str = "", **_: Any) -> None:
+        alerts.append(detail)
+
+    monkeypatch.setattr(activity, "sweep_directory", _directory)
+    monkeypatch.setattr(activity, "sweep_tenant_expired", _sweep)
+    monkeypatch.setattr(api_requests, "alert", _alert)
+    monkeypatch.setattr(api_requests, "WalkBudget", lambda: _Budget(2))
+    cursor = FLEET_CURSOR_KEY.format(walk="api_requests_sweep")
+    await get_redis().delete(cursor)
+    try:
+        # The first night: the failing account, one more, then the budget is gone.
+        assert await api_requests.sweep_api_requests({}) == 1
+        assert swept == [tenants[1]]
+        assert alerts and "reached 2 of 3" in alerts[0] and "failed on 1" in alerts[0]
+        # The next night starts after the last account reached.
+        assert await api_requests.sweep_api_requests({}) == 1
+        assert swept == [tenants[1], tenants[2]]
+    finally:
+        await get_redis().delete(cursor)

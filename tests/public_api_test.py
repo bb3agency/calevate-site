@@ -316,7 +316,7 @@ async def test_the_nightly_sweep_clears_every_expired_request_not_one_batch(
                 {"id": uuid7(), "t": tenant_id, "k": key_id, "s": f"{uuid7()}-{n}", "at": old},
             )
     monkeypatch.setattr(activity, "SWEEP_BATCH", 2)
-    await activity.sweep_expired()
+    await activity.sweep_tenant_expired(tenant_id, cutoff=activity.expiry_cutoff())
     async with tenant_session(tenant_id) as session:
         left = (await session.execute(text("SELECT count(*) FROM api_requests"))).scalar_one()
     assert left == 0
