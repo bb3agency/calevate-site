@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 
 import { CampaignFlow } from "@/app/c/[slug]/campaigns/CampaignFlow";
 import { ScenarioFlow } from "@/app/c/[slug]/campaigns/ScenarioFlow";
@@ -88,6 +89,47 @@ const changed = (onChange: ReturnType<typeof vi.fn>) => {
   expect(discrete).toBe(true);
   return next;
 };
+
+describe("the right-click menu", () => {
+  it("leaves focus on the item the person moved to when the canvas re-renders", async () => {
+    let rerender = () => {};
+    function Host() {
+      const [, setTick] = useState(0);
+      rerender = () => setTick((n) => n + 1);
+      return (
+        <ScenarioFlow
+          agent={null}
+          direction="outbound"
+          hear={{ allowed: true, reason: null, unknown: false }}
+          script={LINKED}
+          limits={DEFAULT_LIMITS}
+          issues={[]}
+          languages={["te-IN"]}
+          selected={null}
+          readOnly={false}
+          wide
+          onSelect={() => {}}
+          onChange={() => {}}
+        />
+      );
+    }
+    await renderClientPage(
+      <ToastProvider>
+        <Host />
+      </ToastProvider>,
+      {},
+    );
+    fireEvent.contextMenu(await screen.findByRole("button", { name: /Reply 1\.1/ }));
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(document.activeElement).toBe(items[0]);
+    items[1].focus();
+    // The page above re-renders (a poll, a toast); nothing about the menu changed.
+    act(() => rerender());
+    expect(screen.getByRole("menu")).toBe(menu);
+    expect(document.activeElement).toBe(items[1]);
+  });
+});
 
 describe("unlinking on the canvas", () => {
   it("removes a link with its × and keeps the others", async () => {

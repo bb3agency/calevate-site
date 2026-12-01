@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import {
   forgetThisDevice,
+  otherBusinessUsesThisDevice,
   rememberThisDevice,
   subscribeThisDevice,
   thisDeviceId,
@@ -63,13 +64,16 @@ export function useTurnOnPhoneAlerts(session: Session) {
   });
 }
 
-/** Stop one device. On this device the browser's subscription is dropped too. */
+/**
+ * Stop one device. On this device the browser's subscription is dropped too, unless another
+ * business on this browser still sends alerts to it.
+ */
 export function useRemovePhoneDevice(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (deviceId: string) => {
       if (thisDeviceId(session.orgSlug) === deviceId) {
-        await unsubscribeThisDevice();
+        if (!otherBusinessUsesThisDevice(session.orgSlug)) await unsubscribeThisDevice();
         forgetThisDevice(session.orgSlug);
       }
       await apiRequest<void>(session, `${PUSH_PATH}/devices/${deviceId}`, { method: "DELETE" });

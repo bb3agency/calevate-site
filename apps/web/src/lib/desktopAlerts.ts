@@ -299,6 +299,26 @@ export function rememberThisDevice(slug: string, id: string): void {
   }
 }
 
+/**
+ * Whether another business on this browser still has phone alerts on. The push subscription
+ * belongs to the browser, not to a business, so every business this login turned alerts on
+ * for shares one endpoint; dropping it for one would silence the others.
+ */
+export function otherBusinessUsesThisDevice(slug: string): boolean {
+  try {
+    const storage = window.localStorage;
+    const prefix = DEVICE_KEY("");
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key !== null && key.startsWith(prefix) && key !== DEVICE_KEY(slug)) return true;
+    }
+    return false;
+  } catch {
+    // Storage unreadable: keep the subscription rather than risk another business's alerts.
+    return true;
+  }
+}
+
 export function forgetThisDevice(slug: string): void {
   try {
     window.localStorage.removeItem(DEVICE_KEY(slug));

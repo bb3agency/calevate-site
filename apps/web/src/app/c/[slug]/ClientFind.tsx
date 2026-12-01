@@ -164,7 +164,7 @@ function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
       out.push({ id: "ask-pip", group: PIP, label: `Ask ${ASSISTANT_NAME}: ${words}`, keywords: words, ask: words });
     }
     return out;
-  }, [found.data, term, query, agents.data, campaigns.data, lines.data, slug, people]);
+  }, [found.data, term, query, agents.data, campaigns.data, lines.data, slug, people, stageLabel]);
 
   const groups = [people, CALLS, AGENTS, CAMPAIGNS, LINES, SCREENS, PIP];
 
