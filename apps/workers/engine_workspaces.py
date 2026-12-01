@@ -88,6 +88,7 @@ from apps.api.tenancy.engine_workspace import (
     workspace_directory,
     workspaces_in_review,
 )
+from apps.workers.fleet_walk import WalkCursor
 from apps.workers.workspace_walk import WalkReport, walk_workspaces
 
 log = get_logger(__name__)
@@ -354,10 +355,21 @@ async def retry_engine_workspaces(ctx: dict[str, Any]) -> str:
         if (tenant_id not in rows and paid[tenant_id])
         or (tenant_id in rows and rows[tenant_id].status in OWED_STATES)
     ]
+    # Rotated from the last tenant queued: a `failed` or `plan_limit` row stays owed until it
+    # succeeds, so in id order more than a budget's worth of them would take every tick and
+    # the tenants behind them would never be queued.
+    cursor = WalkCursor("engine_workspace_sweep")
     queued = 0
-    for tenant_id in owed[:PROVISION_SWEEP_BUDGET]:
-        async with tenant_session(tenant_id) as session:
-            queued += await queue_workspace_provisioning(session, tenant_id=tenant_id)
+    for tenant_id in (await cursor.order(owed))[:PROVISION_SWEEP_BUDGET]:
+        try:
+            async with tenant_session(tenant_id) as session:
+                queued += await queue_workspace_provisioning(session, tenant_id=tenant_id)
+        except Exception as exc:
+            log.warning(
+                "engine_workspace_sweep_tenant_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
+        await cursor.reached(tenant_id)
     deferred = max(len(owed) - PROVISION_SWEEP_BUDGET, 0)
     log.info(
         "engine_workspace_sweep",

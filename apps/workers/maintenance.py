@@ -82,6 +82,7 @@ from apps.api.core.brand import PRODUCT
 from apps.api.core.loadshed import LoadShedMode, get_platform_status, set_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.redis import get_redis
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import get_engine
@@ -95,6 +96,7 @@ from apps.api.ops.maintenance import (
     claim_notice,
     complete_window,
     read_open_window,
+    read_window,
     record_probe,
 )
 from apps.api.reliability.service import enqueue_outbox
@@ -109,6 +111,17 @@ log = get_logger(__name__)
 #: is short. It costs one indexed read of a one-row table on the ticks where no window is
 #: open, which is every tick on almost every day; the probe only runs while draining.
 TICK_SECONDS = frozenset({0, 15, 30, 45})
+
+#: The completed window whose restoration (its campaigns resumed, its agents republished)
+#: one tick did not finish inside its `WalkBudget`. Once a window is `completed` no tick
+#: reads it as open, so without this the agents past the cut kept telling callers the
+#: platform was down and the campaigns past it stayed paused, for good. Ticks with no open
+#: window carry the restoration on from `_RESTORE_CURSOR_KEY` until it reaches the end.
+#: Redis, as a hint: losing it loses the continuation, never a step already done, and the
+#: truncation has already alerted.
+COMPLETION_OWED_KEY = "calevate:maintenance:completion-owed"
+_RESTORE_CURSOR_KEY = "calevate:maintenance:restore:{window_id}:{step}"
+_RESTORE_TTL_S = 7 * 24 * 3600
 
 #: The outbox job that mails one client. Named here because the enqueue and the
 #: registration in `settings.FUNCTIONS` must be the same string — `check_job_wiring`
@@ -187,6 +200,8 @@ class EngineScriptOutcome:
     applied: int
     failed: int
     unsupported: bool
+    #: Tenants the walk's budget did not reach.
+    unreached: int = 0
 
 
 async def probe_in_flight(budget: WalkBudget | None = None) -> InFlight:
@@ -349,8 +364,10 @@ async def _speak_maintenance(window: MaintenanceWindow, budget: WalkBudget) -> E
     failed = 0
     async with untenanted_session() as session:
         tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
-    for tenant_id in tenants:
+    unreached = 0
+    for index, tenant_id in enumerate(tenants):
         if budget.spent():
+            unreached = len(tenants) - index
             break
         async with tenant_session(tenant_id) as session:
             rows = (await session.execute(_ANSWERING_AGENTS_SQL)).all()
@@ -374,7 +391,9 @@ async def _speak_maintenance(window: MaintenanceWindow, budget: WalkBudget) -> E
                 log.warning("maintenance_script_failed", extra={"agent_id": str(row[0])})
             else:
                 applied += 1
-    return EngineScriptOutcome(applied=applied, failed=failed, unsupported=False)
+    return EngineScriptOutcome(
+        applied=applied, failed=failed, unsupported=False, unreached=unreached
+    )
 
 
 def _posture_of_row(row: Any) -> DisclosurePosture:
@@ -393,7 +412,7 @@ def _posture_of_row(row: Any) -> DisclosurePosture:
     )
 
 
-async def _restore_scripts(budget: WalkBudget) -> EngineScriptOutcome:
+async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> EngineScriptOutcome:
     """Put every live answering agent back to saying its own words.
 
     THROUGH `publish_agent`, NOT THROUGH THE OVERRIDE. The override is a partial write
@@ -409,10 +428,11 @@ async def _restore_scripts(budget: WalkBudget) -> EngineScriptOutcome:
 
     applied = 0
     failed = 0
-    async with untenanted_session() as session:
-        tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
-    for tenant_id in tenants:
+    tenants, cursor = await _restore_remaining(window, "scripts")
+    unreached = 0
+    for index, tenant_id in enumerate(tenants):
         if budget.spent():
+            unreached = len(tenants) - index
             break
         async with tenant_session(tenant_id) as session:
             agent_ids = [row[0] for row in (await session.execute(_ANSWERING_AGENTS_SQL)).all()]
@@ -425,16 +445,47 @@ async def _restore_scripts(budget: WalkBudget) -> EngineScriptOutcome:
                 log.warning("maintenance_restore_failed", extra={"agent_id": str(agent_id)})
             else:
                 applied += 1
-    return EngineScriptOutcome(applied=applied, failed=failed, unsupported=False)
+        await _restore_reached(cursor, tenant_id)
+    return EngineScriptOutcome(
+        applied=applied, failed=failed, unsupported=False, unreached=unreached
+    )
+
+
+async def _restore_remaining(window: MaintenanceWindow, step: str) -> tuple[list[UUID], str]:
+    """The tenants a restoration step of `window` has not reached yet, in id order, and
+    the cursor key it records progress under. Does not wrap round, unlike
+    `fleet_walk.resumed_walk`: a step that reaches the end is finished, and a pass that
+    wrapped would republish the head again instead of ending."""
+    cursor = _RESTORE_CURSOR_KEY.format(window_id=window.id, step=step)
+    try:
+        after = await get_redis().get(cursor)
+    except Exception as exc:
+        log.warning("maintenance_restore_cursor_unreadable", extra={"error": type(exc).__name__})
+        after = None
+    async with untenanted_session() as session:
+        tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
+    ordered = sorted(tenants, key=str)
+    if isinstance(after, str) and after:
+        ordered = [tenant_id for tenant_id in ordered if str(tenant_id) > after]
+    return ordered, cursor
+
+
+async def _restore_reached(cursor: str, tenant_id: UUID) -> None:
+    try:
+        await get_redis().set(cursor, str(tenant_id), ex=_RESTORE_TTL_S)
+    except Exception as exc:
+        log.warning("maintenance_restore_cursor_unwritable", extra={"error": type(exc).__name__})
 
 
 async def _pause_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> int:
-    """Pause every running campaign in the fleet, one audit row each."""
+    """Pause every running campaign in the fleet, one audit row each. A walk the budget
+    cut short alerts, naming how many tenants it did not reach."""
     paused = 0
     async with untenanted_session() as session:
         tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
-    for tenant_id in tenants:
+    for index, tenant_id in enumerate(tenants):
         if budget.spent():
+            _alert_unreached(window, step="campaign pause", unreached=len(tenants) - index)
             break
         async with tenant_session(tenant_id) as session:
             for campaign_id in await pause_campaigns_for_maintenance(session, window_id=window.id):
@@ -454,14 +505,25 @@ async def _pause_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> int
     return paused
 
 
-async def _resume_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> int:
-    """Put back exactly the campaigns this window paused."""
+def _alert_unreached(window: MaintenanceWindow, *, step: str, unreached: int) -> None:
+    alert(
+        "WORKER_STALL",
+        "maintenance_walk_truncated",
+        detail=(
+            f"the {step} for window {window.id} ran out of its time budget with "
+            f"{unreached} tenant(s) not reached"
+        ),
+    )
+
+
+async def _resume_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> tuple[int, int]:
+    """Put back exactly the campaigns this window paused. Returns how many, and how many
+    tenants the budget left for the next tick."""
     resumed = 0
-    async with untenanted_session() as session:
-        tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
-    for tenant_id in tenants:
+    tenants, cursor = await _restore_remaining(window, "campaigns")
+    for index, tenant_id in enumerate(tenants):
         if budget.spent():
-            break
+            return resumed, len(tenants) - index
         async with tenant_session(tenant_id) as session:
             for campaign_id in await resume_campaigns_after_maintenance(
                 session, window_id=window.id
@@ -476,7 +538,8 @@ async def _resume_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> in
                     summary={"reason": "platform_maintenance", "window_id": str(window.id)},
                 )
                 resumed += 1
-    return resumed
+        await _restore_reached(cursor, tenant_id)
+    return resumed, 0
 
 
 async def _open_tenants() -> list[UUID]:
@@ -542,7 +605,7 @@ async def maintenance_tick(ctx: dict[str, Any]) -> str:
     async with untenanted_session() as session:
         window = await read_open_window(session)
     if window is None:
-        return "no_window"
+        return await _continue_completion(budget)
 
     # THE AMENDMENT NOTICE, FROM EVERY OPEN STATE, and it is here rather than in
     # `_tick_scheduled` because the amendment an operator is most likely to make is the one
@@ -712,9 +775,31 @@ async def _complete(window: MaintenanceWindow, *, budget: WalkBudget) -> str:
         await _fan_out(session, window=window, kind="ended")
 
     await set_platform_status(mode=_restore_mode(window.restore_load_shed_mode), actor_id=None)
-    resumed = await _resume_campaigns(window, budget)
-    voice = await _restore_scripts(budget)
+    try:
+        await get_redis().set(COMPLETION_OWED_KEY, str(window.id), ex=_RESTORE_TTL_S)
+    except Exception as exc:
+        log.warning("maintenance_completion_unrecorded", extra={"error": type(exc).__name__})
+    return await _restore_fleet(window, budget=budget, verb="completed")
+
+
+async def _restore_fleet(window: MaintenanceWindow, *, budget: WalkBudget, verb: str) -> str:
+    """Resume the window's campaigns and republish its agents, from where the last tick
+    stopped. Clears `COMPLETION_OWED_KEY` once both steps have reached the end."""
+    resumed, campaigns_unreached = await _resume_campaigns(window, budget)
+    voice = await _restore_scripts(window, budget)
     _alert_engine_outcome(window, voice, edge="completed")
+    if campaigns_unreached:
+        _alert_unreached(window, step="campaign resume", unreached=campaigns_unreached)
+    finished = not campaigns_unreached and not voice.unreached
+    if finished:
+        try:
+            await get_redis().delete(
+                COMPLETION_OWED_KEY,
+                _RESTORE_CURSOR_KEY.format(window_id=window.id, step="campaigns"),
+                _RESTORE_CURSOR_KEY.format(window_id=window.id, step="scripts"),
+            )
+        except Exception as exc:
+            log.warning("maintenance_completion_uncleared", extra={"error": type(exc).__name__})
     log.info(
         "maintenance_completed",
         extra={
@@ -722,9 +807,24 @@ async def _complete(window: MaintenanceWindow, *, budget: WalkBudget) -> str:
             "from": window.state,
             "campaigns_resumed": resumed,
             "agents_restored": voice.applied,
+            "finished": finished,
         },
     )
-    return f"completed resumed={resumed} agents={voice.applied}"
+    return f"{verb} resumed={resumed} agents={voice.applied} finished={finished}"
+
+
+async def _continue_completion(budget: WalkBudget) -> str:
+    """Carry on a completed window's restoration that an earlier tick did not finish."""
+    try:
+        owed = await get_redis().get(COMPLETION_OWED_KEY)
+    except Exception as exc:
+        log.warning("maintenance_completion_unreadable", extra={"error": type(exc).__name__})
+        return "no_window"
+    if not owed:
+        return "no_window"
+    async with untenanted_session() as session:
+        window = await read_window(session, UUID(str(owed)))
+    return await _restore_fleet(window, budget=budget, verb="restoring")
 
 
 async def _tick_active(window: MaintenanceWindow, *, now: datetime, budget: WalkBudget) -> str:
@@ -761,6 +861,8 @@ def _alert_engine_outcome(
     fact for the operator to plan around before the next window; `failed` is N agents that
     did not take the write and is a thing to go and look at now.
     """
+    if outcome.unreached:
+        _alert_unreached(window, step=f"{edge} script change", unreached=outcome.unreached)
     if outcome.unsupported:
         alert(
             "CORE_LOGIC",

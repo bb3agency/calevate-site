@@ -35,6 +35,7 @@ from apps.api.agents.engine_settings import check_agent_settings
 from apps.api.agents.publishing import engine_drift_for
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
@@ -1367,7 +1368,14 @@ async def _probation_step(incident: Incident, *, now: datetime) -> None:
 async def restore_by_person(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> None:
     """A person gave the line back (console or the client's own button)."""
     if incident.scope == "platform":
-        await _restore_platform(incident, actor_type=actor_type, actor_id=actor_id)
+        failed = await _restore_platform(incident, actor_type=actor_type, actor_id=actor_id)
+        if failed:
+            # Not resolved: the incident is what lets the lines still held be given back.
+            raise ProblemError.conflict(
+                "outage_restore_incomplete",
+                f"{failed} line(s) could not be given back yet; the others were.",
+                remediation="Try again in a few minutes.",
+            )
     elif incident.agent_id is not None and incident.tenant_id is not None:
         await _restore(incident, actor_type=actor_type, actor_id=actor_id)
     async with untenanted_session() as session:
@@ -1441,14 +1449,24 @@ async def _engine_outage(incident: Incident) -> None:
         detail=f"platform_quiet={quiet}",
     )
     if not quiet:
-        await _advance(incident, state="mitigated", next_in_s=5 * 60)
+        # "held" re-arms the hold above, which a partial restore's "restoring" turned off.
+        await _advance(incident, state="mitigated", next_in_s=5 * 60, outcome="held")
         return
-    await _restore_platform(incident, actor_type="healer", actor_id=None)
+    if await _restore_platform(incident, actor_type="healer", actor_id=None):
+        # Lines still held: resolving would leave them held with nothing coming back.
+        await _advance(incident, state="mitigated", next_in_s=5 * 60, outcome="restoring")
+        return
     await _advance(incident, state="resolved", next_in_s=None, outcome="verified")
 
 
-async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> None:
-    restored = 0
+async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> int:
+    """Give back every line the outage held. Returns how many could not be given back.
+
+    Each agent in its own transaction: `restore_agent` publishes, and a publish one agent's
+    configuration refuses must neither roll back the agents restored before it nor leave
+    every account after it held. A failed agent keeps its open row, so the next attempt
+    picks up exactly the lines still held."""
+    restored = failed = 0
     for tenant_id in await _platform_tenants():
         async with tenant_session(tenant_id) as session:
             agents = [
@@ -1463,20 +1481,29 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
                     )
                 ).all()
             ]
-            for agent_id in agents:
-                await protection.restore_agent(
-                    session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
-                )
+        for agent_id in agents:
+            try:
+                async with tenant_session(tenant_id) as session:
+                    await protection.restore_agent(
+                        session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
+                    )
                 restored += 1
+            except Exception as exc:
+                failed += 1
+                log.warning(
+                    "healer_outage_restore_failed",
+                    extra={"agent_id": str(agent_id), "error": type(exc).__name__},
+                )
     await _record(
         playbook=incident.playbook,
         step="restore",
-        outcome="ok",
+        outcome="ok" if not failed else "failed",
         incident_id=incident.id,
-        detail=f"restored={restored}",
+        detail=f"restored={restored} failed={failed}",
         actor_type=actor_type,
         actor_id=actor_id,
     )
+    return failed
 
 
 _STEPS: Final[dict[str, Callable[[Incident], Awaitable[None]]]] = {
