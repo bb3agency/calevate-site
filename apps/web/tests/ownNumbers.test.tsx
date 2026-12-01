@@ -766,6 +766,33 @@ describe("a number on an Inbound line (D-1008)", () => {
   });
 });
 
+describe("a number whose agents did not load (§52)", () => {
+  it("never says a number on an agent has no agent", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        "/v1/campaigns/numbers": [
+          {
+            id: NUMBER_ID,
+            e164: "+918012345671",
+            series: "standard",
+            dlt_status: "registered",
+            supplied_by_us: true,
+            answerable: true,
+            agent_id: "agent-1",
+            direction: "both",
+            releasable: false,
+          },
+        ],
+        "/v1/agents": problem(500, { title: "Server error" }),
+      }),
+    );
+    expect(await screen.findByText("Server error")).toBeTruthy();
+    expect(screen.queryByText("No agent yet")).toBeNull();
+    expect(screen.queryByText("Pick an agent to use this number.")).toBeNull();
+  });
+});
+
 describe("white label", () => {
   it("names no vendor anywhere on the journey, the search or the confirmation", async () => {
     const { container } = await renderClientPage(

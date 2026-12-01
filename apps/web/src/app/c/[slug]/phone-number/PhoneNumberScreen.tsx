@@ -93,14 +93,23 @@ function CalevateNumbers() {
       {numbers.error && <ProblemNotice error={numbers.error} onRetry={() => numbers.refetch()} />}
       {numbers.isLoading || !rows ? (
         !numbers.error && <Skeleton rows={3} />
-      ) : none ? null : (
+      ) : none ? null : agents.isLoading ? (
+        <Skeleton rows={3} label="Loading your agents" />
+      ) : agents.data === undefined ? (
+        // Each card's state is read off its agent, so without the agents it would claim
+        // "No agent yet" for a number that has one.
+        <ProblemNotice
+          error={agents.error ?? new Error("Your agents did not load.")}
+          onRetry={() => void agents.refetch()}
+        />
+      ) : (
         <Section title="Your numbers">
           <div>
             {rows.map((number) => (
               <NumberCard
                 key={number.id}
                 number={number}
-                agent={agents.data?.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
+                agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
             ))}
