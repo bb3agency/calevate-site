@@ -2834,13 +2834,17 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
 
     # Archive the previous active version of this named source, then activate this one.
     # Rollback (FLOWS §7) is re-running publish on the archived row, which is why the
-    # activation restores `status` as well as `is_active`.
+    # activation restores `status` as well as `is_active`. The name is read again here rather
+    # than taken from `name`: `store.rename_source` renames every version without the
+    # knowledge lock, and one landing during the engine calls above would leave the previous
+    # version live beside this one.
     await session.execute(
         text(
             "UPDATE kb_sources SET is_active = false, status = 'archived', updated_at = now() "
-            "WHERE tenant_id = :tid AND name = :name AND is_active = true AND id <> :sid"
+            "WHERE tenant_id = :tid AND is_active = true AND id <> :sid "
+            "AND name = (SELECT name FROM kb_sources WHERE id = :sid)"
         ),
-        {"tid": tenant_id, "name": name, "sid": source_id},
+        {"tid": tenant_id, "sid": source_id},
     )
     activated = await session.execute(
         text(
@@ -2986,7 +2990,7 @@ SELECT EXISTS (
   SELECT 1 FROM kb_sources n
   WHERE n.tenant_id = s.tenant_id AND n.name = s.name AND n.version > s.version
     AND n.approved_at IS NOT NULL
-)
+), s.status = 'archived' AND NOT s.is_active
 FROM kb_sources s WHERE s.id = :sid
 """
 
@@ -3002,6 +3006,11 @@ async def publish_unless_superseded(
     v2 and put the older wording back on the phone. The admin route does NOT go through
     here, because publishing an older version on purpose is FLOWS §7's rollback.
 
+    A version archived before its job ran is not published either: `store.remove_note`
+    archives a note's queued version, and `publish_source` accepts an archived row because
+    that is how a person restores one (FLOWS §7), so publishing it here would put a note the
+    owner removed back on every agent.
+
     The check is made UNDER the tenant's knowledge lock, which `publish_source` then takes
     again (it is re-entrant), so no successor can be published in between.
     """
@@ -3009,6 +3018,8 @@ async def publish_unless_superseded(
     superseded = (await session.execute(text(_APPROVED_SUCCESSOR_SQL), {"sid": source_id})).first()
     if superseded is None:
         raise ProblemError.not_found("Knowledge source")
+    if superseded[1]:
+        return None
     if superseded[0]:
         # Never live and never going to be: archived, so no screen shows it as waiting and
         # it stays addressable as a FLOWS §7 rollback target.

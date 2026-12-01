@@ -25,14 +25,22 @@ async def queue_read(
     """Read one saved PDF or link into its copy. `force` reads one already read or failed.
 
     The row says `reading` from this transaction on, so the screen that asked shows the
-    reading at once and polls until the job settles it."""
-    await session.execute(
-        text(
-            "UPDATE kb_uploads SET read_state = 'reading', read_detail = NULL, "
-            "updated_at = now() WHERE source_id = :sid"
-        ),
-        {"sid": source_id},
-    )
+    reading at once and polls until the job settles it. A row already `reading` queues
+    nothing: a second job would read the same file beside the first and pay for its scanned
+    pages twice. A reading whose job died is settled by `workers/interrupted_work`, which
+    makes Read it again work once more."""
+    marked = (
+        await session.execute(
+            text(
+                "UPDATE kb_uploads SET read_state = 'reading', read_detail = NULL, "
+                "updated_at = now() WHERE source_id = :sid "
+                "AND read_state IS DISTINCT FROM 'reading' RETURNING id"
+            ),
+            {"sid": source_id},
+        )
+    ).first()
+    if marked is None:
+        return
     await enqueue_outbox(
         session,
         job=READ_KB_UPLOAD_JOB,

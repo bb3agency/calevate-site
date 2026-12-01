@@ -78,6 +78,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -243,7 +244,15 @@ class SupermemoryIndexer:
         withdrawn = await self._withdraw_orphans(
             tenant_id=tenant_id, source_id=source_id, limit=limit
         )
-        ingested = await self._ingest_stale(tenant_id=tenant_id, source_id=source_id, limit=limit)
+        # An ingest is an embedding plus the vendor's own model pass over the client's text,
+        # so it waits for the owner to turn Pip on (D-1011), as the embedding sweeps do; the
+        # chunks stay different from the ledger, so the first sweep after consent sends them.
+        # A withdrawal sends no content and is never held back.
+        ingested = 0
+        if await account_content_may_reach_models(self._session, tenant_id=tenant_id):
+            ingested = await self._ingest_stale(
+                tenant_id=tenant_id, source_id=source_id, limit=limit
+            )
         counts = IndexSyncCounts(ingested=ingested, withdrawn=withdrawn)
         if counts.total:
             # Ids and counts (hard rule 6). Never a chunk, never a source name.
