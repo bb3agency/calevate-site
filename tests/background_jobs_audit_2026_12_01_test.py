@@ -269,3 +269,38 @@ async def test_the_outage_restore_gives_back_every_line_it_can(
     )
     assert failed == 1
     assert restored == [second_agent]
+
+
+# --- 5. the stalled-pipeline alarm stops inside its budget and says so ------------------
+
+
+async def test_the_stall_probe_stops_inside_its_budget_and_counts_the_rest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import Any
+    from uuid import uuid4
+
+    from apps.api.core.redis import get_redis
+    from apps.workers import dispatcher
+    from apps.workers.fleet_walk import FLEET_CURSOR_KEY
+
+    tenants = [uuid4() for _ in range(3)]
+    alerts: list[str] = []
+
+    async def _tenants() -> list[UUID]:
+        return tenants
+
+    def _alert(_stage: str, _code: str, *, detail: str = "", **_: Any) -> None:
+        alerts.append(detail)
+
+    monkeypatch.setattr(dispatcher, "callable_tenants", _tenants)
+    monkeypatch.setattr(dispatcher, "WalkBudget", lambda: _Budget(1))
+    monkeypatch.setattr(dispatcher, "alert", _alert)
+    cursor = FLEET_CURSOR_KEY.format(walk="stalled_pipeline")
+    await get_redis().delete(cursor)
+    try:
+        outcome = await dispatcher.report_stalled_pipeline({})
+    finally:
+        await get_redis().delete(cursor)
+    assert outcome == "stalled=0 unreached=2"
+    assert alerts and "2 of 3 tenant(s) could not be probed" in alerts[0]
