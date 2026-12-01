@@ -60,6 +60,14 @@ describe("announcement draft rules", () => {
     );
   });
 
+  it("refuses a path a browser would read as another host, as the server does", () => {
+    const linkError = (linkUrl: string) => validateDraft({ ...EMPTY_DRAFT, message: "ok", linkUrl }).linkUrl;
+    expect(linkError("/\\evil.example")).toBeDefined();
+    expect(linkError("/\t/evil.example")).toBeDefined();
+    expect(linkError("/bil\nling")).toBeDefined();
+    expect(linkError("/billing")).toBeUndefined();
+  });
+
   it("sends IST times with the instant they mean, and an unchosen start as now", () => {
     const body = createInput({ ...EMPTY_DRAFT, message: "Hi", startsAt: "2026-10-25T09:00", endsAt: "" });
     expect(body.starts_at).toBe("2026-10-25T03:30:00.000Z");
