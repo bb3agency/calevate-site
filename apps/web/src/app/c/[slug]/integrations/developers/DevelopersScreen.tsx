@@ -183,12 +183,18 @@ export function DevelopersScreen() {
           ))}
           <FilterChip label="Refused only" active={failedOnly} onClick={() => setFailedOnly(!failedOnly)} />
         </div>
-        {activity.error && <ProblemNotice error={activity.error} onRetry={() => void activity.refetch()} />}
-        {activity.data && activity.data.requests.length === 0 && (
+        {activity.isLoading ? (
+          <Skeleton rows={3} label="Loading recent requests…" />
+        ) : activity.error || !activity.data ? (
+          <ProblemNotice
+            error={activity.error ?? new Error("Recent requests could not be loaded.")}
+            onRetry={() => void activity.refetch()}
+          />
+        ) : activity.data.requests.length === 0 ? (
           <p className="text-body text-ink-muted">Nothing yet.</p>
-        )}
+        ) : (
         <ul className="divide-y divide-line">
-          {(activity.data?.requests ?? []).map((row) => (
+          {activity.data.requests.map((row) => (
             <li key={row.id} className="py-2 text-meta">
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className={row.status >= 400 ? "font-medium text-danger" : "text-ink"}>{row.status}</span>
@@ -212,6 +218,7 @@ export function DevelopersScreen() {
             </li>
           ))}
         </ul>
+        )}
       </Section>
 
       <Section
