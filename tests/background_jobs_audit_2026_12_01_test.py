@@ -219,3 +219,53 @@ async def test_one_failing_account_does_not_stop_the_pass_sweep(
         await get_redis().delete(cursor)
     assert sorted(queued_for, key=str) == sorted(tenants[1:], key=str)
     assert outcome.endswith("queued=2 failed=1")
+
+
+# --- 4. one line the outage restore cannot give back does not hold every other ----------
+
+
+async def test_the_outage_restore_gives_back_every_line_it_can(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`restore_agent` publishes. One agent whose publish was refused ended the walk, so
+    every account after it stayed held, and the incident never resolved."""
+    from types import SimpleNamespace
+    from typing import Any
+
+    from apps.api.healer import protection
+    from apps.workers import healer
+    from tests.healer_flow_test import _incident, _org
+
+    first, first_agent, _ = await _org("w2l8a")
+    second, second_agent, _ = await _org("w2l8b")
+    incident_id = await _incident(tenant_id=first, agent_id=first_agent)
+    for tenant_id, agent_id in ((first, first_agent), (second, second_agent)):
+        async with tenant_session(tenant_id) as session:
+            await protection.client_incident(
+                session,
+                tenant_id=tenant_id,
+                incident_id=incident_id,
+                agent_id=agent_id,
+                kind="platform_outage",
+            )
+    restored: list[UUID] = []
+
+    async def _restore(_session: Any, *, tenant_id: UUID, incident_id: UUID, agent_id: UUID) -> Any:
+        if agent_id == first_agent:
+            raise RuntimeError("publish refused")
+        restored.append(agent_id)
+        return SimpleNamespace()
+
+    async def _tenants() -> list[UUID]:
+        return [first, second]
+
+    monkeypatch.setattr(protection, "restore_agent", _restore)
+    monkeypatch.setattr(healer, "_platform_tenants", _tenants)
+    incident = SimpleNamespace(id=incident_id, playbook="engine_outage")
+    failed = await healer._restore_platform(
+        incident,  # type: ignore[arg-type]
+        actor_type="healer",
+        actor_id=None,
+    )
+    assert failed == 1
+    assert restored == [second_agent]
