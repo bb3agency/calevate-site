@@ -263,7 +263,7 @@ async def _restore(
             summary={"version_id": str(brought.id), "owner_made": brought.owner_made},
         )
     if await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id, script=True)
+        await put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _workspace_out(session, campaign_id)
 
 
@@ -361,7 +361,7 @@ async def _put_script_live(tenant_id: UUID, campaign_id: UUID) -> str | None:
     )
 
 
-async def _put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: bool = False) -> None:
+async def put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: bool = False) -> None:
     """Put a committed edit on the campaign's engine agent. A refusal says the edit is kept,
     so the owner saves again rather than typing it again (`inbound/routes`' same step); an
     engine that is not answering queues it instead. `script`: the edit put a script in
@@ -449,7 +449,7 @@ async def _save_then_put_live(
             summary={"from_draft": proposal_id is not None},
         )
     if await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id, script=True)
+        await put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _workspace_out(session, campaign_id)
 
 
@@ -1268,7 +1268,7 @@ async def set_campaign_give_time(
             summary={"on": payload.on},
         )
     if moved and await workspace.holds_engine_agent(session, campaign_id):
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return holder_give_time_out(await give_callers_time.read_holder_give_time(session, holder))
 
 
@@ -1731,7 +1731,7 @@ async def save_campaign_settings(
         )
     out = await _settings_out(session, campaign_id)
     if out.applied_now:
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return out
 
 
@@ -1832,9 +1832,9 @@ async def campaign_notes_save(
             )
     out = await _notes_out(session, campaign_id)
     # Unchanged too, as the script and settings saves do: an unchanged save is the Save again
-    # that `_put_live_after_save`'s refusal asks for, the list already stored.
+    # that `put_live_after_save`'s refusal asks for, the list already stored.
     if out.applied_now:
-        await _put_live_after_save(principal.tenant_id, campaign_id)
+        await put_live_after_save(principal.tenant_id, campaign_id)
     return out
 
 

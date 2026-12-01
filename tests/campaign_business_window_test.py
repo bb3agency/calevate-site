@@ -74,9 +74,9 @@ def test_a_first_dial_on_a_business_holiday_moves_to_the_next_calling_day() -> N
     assert first_dial_not_before(tuesday_noon, window, holidays).astimezone(IST) == _ist(5, 10)
     # A holiday on Friday pushes past the weekend the window does not call on.
     friday_noon = _ist(6, 12).astimezone(UTC)
-    assert first_dial_not_before(friday_noon, window, {_ist(6, 0).date()}).astimezone(
-        IST
-    ) == _ist(9, 10)
+    assert first_dial_not_before(friday_noon, window, {_ist(6, 0).date()}).astimezone(IST) == _ist(
+        9, 10
+    )
 
 
 @pytest.mark.anyio
@@ -87,8 +87,10 @@ async def test_scheduling_a_start_on_a_holiday_answers_the_next_calling_day() ->
 
     tenant_id, agent_id = await _dialable_tenant()
     campaign_id = await _campaign(tenant_id, agent_id, status="draft")
-    start = (datetime.now(UTC) + timedelta(days=3)).astimezone(IST).replace(
-        hour=12, minute=0, second=0, microsecond=0
+    start = (
+        (datetime.now(UTC) + timedelta(days=3))
+        .astimezone(IST)
+        .replace(hour=12, minute=0, second=0, microsecond=0)
     )
     async with tenant_session(tenant_id) as session:
         await lead_policy.save_plan(
