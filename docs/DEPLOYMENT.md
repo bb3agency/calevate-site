@@ -1045,8 +1045,9 @@ one table is what makes it reviewable. A shared image does not change this; the 
 ### 4d. What a human must do before automatic deploys
 
 Stated here with pass conditions, the way §7 does for the backup drill. Steps 1–4 are done:
-production has been deployed by hand with `scripts/vps-deploy.sh` since 22 Sep 2026. Steps
-5–7 have not been run.
+production was deployed by hand with `scripts/vps-deploy.sh` from 22 Sep 2026. Step 6 was
+taken out of order by D-990/D-991 (15 Nov 2026): a push to `production` now deploys. Steps 5
+and 7 are not recorded as run.
 
 1. **Pin the images by digest.** ✅ Done: the uv `COPY --from=` line and both
    `python:3.12-slim-bookworm` `FROM` lines name a `sha256:` (`Dockerfile`), and the
@@ -1081,12 +1082,9 @@ production has been deployed by hand with `scripts/vps-deploy.sh` since 22 Sep 2
 > runner** (backup first, then this same script, without waiting for CI). The hand deploy below stays the
 > fallback.
 >
-> **Current state (28 Oct 2026).** Production runs on the Hostinger VPS, repository at
-> `/var/www/calevate`, deploy account `calevate`, deployed by hand from the `production`
-> branch (kept equal to `main`; its latest commit is `8dcdccae`, 28 Oct 2026). Automatic
-> deploys are still off (`VPS_DEPLOY_ENABLED` unset; every GitHub Deploy run is skipped), and
-> no Actions runner is installed, which §2b and the runbook §0a advise on this starter host.
-> A deploy is:
+> The hand deploy, for when the runner is down or paused: production runs on the Hostinger
+> VPS, repository at `/var/www/calevate`, deploy account `calevate`, checkout on the
+> `production` branch (D-991). A hand deploy is:
 >
 > ```
 > # only when the release ships a migration, as a sudo-capable login, first:
@@ -1101,8 +1099,8 @@ production has been deployed by hand with `scripts/vps-deploy.sh` since 22 Sep 2
 > four nginx exports (§9.4a) and the nginx install that needs a sudo-capable login, is in
 > `runbooks/first-deploy.md` "Deploying an update".
 
-Until step 6, **this repo has a deploy mechanism and no automatic deploys**. Step 7 is the
-one people skip; the first rollback should not be the first time anybody has seen one.
+Step 7 is the one people skip, and automatic deploys are now on without it; the first
+rollback should not be the first time anybody has seen one.
 
 ## 5. nginx + TLS + Cloudflare (raghava config, four adaptations)
 
@@ -1555,7 +1553,7 @@ working through §4d's six hand-first items →
 525 checklist → 7. install runner + repo Secrets/Variables **exactly as §3a lists them**,
 **the privileged scripts and
 the hygiene timer (9.7a)**, **and only now set `VPS_DEPLOY_ENABLED=true`** → 8. one full CD cycle
-(push → CI → auto-deploy) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
+(push to `production` → auto-deploy, D-991) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
 the one this order previously assumed away)** → 10. ~~configure Bolna per-agent webhook URLs and verify the source-IP
 allowlist~~ WITHDRAWN by D-639 (the Bolna adapter and the allowlist are deleted); the ThinnestAI engine's
 configuration is §12 and its first call is `runbooks/thinnest-first-live-call.md` → 11. pre-launch checklist (OPERATIONS §8).

@@ -1294,10 +1294,11 @@ Outbound requests, uploads and request headers
 - **Handover numbers are Indian.** Every number written to a handover roster (the client's
   PUT and the admin intake) must start `+91` (`agents/handoff.india_handoff_number`),
   because the India-only freeze applies to a handover leg too.
-- **Deploy workflow.** `.github/workflows/deploy.yml` runs only for a successful CI run
-  triggered by a `push` from this repository's own `main` (`workflow_run.event == 'push'`
-  and `head_repository.full_name == github.repository`), so a fork's pull-request run can
-  never reach the VPS runner.
+- **Deploy workflow.** `.github/workflows/deploy.yml` runs on a `push` to `production` or a
+  dispatch, and every job's `if` requires `github.ref == 'refs/heads/production'` and
+  `vars.VPS_DEPLOY_ENABLED == 'true'` (D-991). It has no `pull_request` trigger, so a fork's
+  pull request never reaches the VPS runner; pushing `production` or dispatching needs write
+  access to this repository. It does not wait for CI.
 - **Supply chain.** The server image's Python base is pinned by digest in both `FROM`
   lines of the `Dockerfile`, and `.github/dependabot.yml` carries a weekly `docker` block
   so base-image security fixes arrive as reviewed pull requests rather than silently on a

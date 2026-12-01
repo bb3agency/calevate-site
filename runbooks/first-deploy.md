@@ -7,7 +7,7 @@ Hostinger India VPS (D-180), with the domain and the vendor accounts already bou
 not the obvious one — the database roles (step 4) and the TLS certificates (step 9) — and
 getting either wrong is expensive to undo.
 
-> **Current state (7 Oct 2026).** Production runs on the Hostinger VPS: deployed by hand with `scripts/vps-deploy.sh` (22 Sep 2026 at `fc2987e0`, then 7 Oct 2026 at `e341b634`). Automatic deploys are still off (`VPS_DEPLOY_ENABLED` unset; every GitHub Deploy run is skipped), and no Actions runner is installed, which §2b and the runbook §0a advise on this starter host. The step-by-step for the next deploy, including the nginx install that needs a sudo-capable login because `calevate` has none, is in `runbooks/first-deploy.md` "Deploying an update".
+> **Current state (7 Oct 2026).** Production runs on the Hostinger VPS: deployed by hand with `scripts/vps-deploy.sh` (22 Sep 2026 at `fc2987e0`, then 7 Oct 2026 at `e341b634`). Since 15 Nov 2026 a push to `production` deploys itself through the Actions runner on the VPS, backup first and without waiting for CI (D-990, D-991; `docs/DEPLOYMENT.md` §3a). The step-by-step for a hand deploy, including the nginx install that needs a sudo-capable login because `calevate` has none, is in `runbooks/first-deploy.md` "Deploying an update".
 >
 > **STATUS — read it, it changes how you work.** No part of this has run on a real VPS.
 > Every command below was executed during the D-188 readiness audit
@@ -541,7 +541,7 @@ bypass "for testing", or weaken a Hard Rule to make something start.
 
 ## Deploying an update
 
-This is the routine path once the host is live, run by hand: automatic deploys are off on this host, as described in the status note at the top. It is the sequence that deployed `e341b634` on 7 Oct 2026.
+This is the hand path: a push to `production` normally deploys through the runner (D-990, D-991), so use this when the runner is down or paused. It is the sequence that deployed `e341b634` on 7 Oct 2026.
 
 1. **Back up the database** (as your sudo login). The dump holds customer data, so the folder is private to `postgres`:
 

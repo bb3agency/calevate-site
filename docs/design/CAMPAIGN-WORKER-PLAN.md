@@ -28,10 +28,9 @@ The research behind this plan is in rememory `5e127481`. Every file reference be
                               │
    ┌──────────────────────────┼───────────────────────────┐
  agent (voice)           campaign A                 inbound line (number)
- engine agent:           engine agent:              engine agent:
- training only           training + A's script      training + line brief
- (Make a call,           in agent X's voice         in agent Y's voice
-  tests, try chat)
+ no engine agent         engine agent:              engine agent:
+ (D-1019)                training + A's script      training + line brief
+                         in agent X's voice         in agent Y's voice
 ```
 
 Each engine agent is composed as:
@@ -45,12 +44,13 @@ Each engine agent is composed as:
 
 Hard rule 5, `CONFIDENTIALITY_RULE` and the speech rules are composed into every holder exactly as today.
 
-The agent keeps its own engine agent, holding the company training only, for:
-- "Make a call", which adds the why as call variables, as today;
-- test calls and try chat;
-- serving as the voice template its campaign and line agents copy.
-
-This keeps the existing persona machinery working.
+The agent holds no engine agent of its own; only its assignments do (D-1019, which
+replaced this plan's first shape, an agent engine agent holding the training). Direct calls
+("Make a call", call-back, call again, speed-to-lead, follow-ups) ring through an assignment
+(`agents/dial_through`): the producing campaign, the origin call's live line, a live line in
+the agent's voice, else refused as `no_assignment_to_call_through`. Plain agent tests and try
+chat run on our developer-workspace test copy. Agents published before D-1019 keep their ref
+until `agents/engine_retirement` hands it to a line or campaign or retires it.
 
 ## 3. Data
 

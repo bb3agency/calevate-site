@@ -4,7 +4,9 @@
 `bb3agency/raghava-organics-site` (read-only clone; teardown of its deploy path is
 `docs/evidence/raghava-deploy-teardown.md`).
 
-> **Current state (7 Oct 2026).** Production runs on the Hostinger VPS: deployed by hand with `scripts/vps-deploy.sh` (22 Sep 2026 at `fc2987e0`, then 7 Oct 2026 at `e341b634`). Automatic deploys are still off (`VPS_DEPLOY_ENABLED` unset; every GitHub Deploy run is skipped), and no Actions runner is installed, which §2b and the runbook §0a advise on this starter host. The step-by-step for the next deploy, including the nginx install that needs a sudo-capable login because `calevate` has none, is in `runbooks/first-deploy.md` "Deploying an update".
+> **Superseded 15 Nov 2026:** a push to `production` now deploys through the Actions runner, without waiting for CI (D-990, D-991; `docs/DEPLOYMENT.md` §3a). The note below is the 7 Oct state.
+>
+> **State on 7 Oct 2026.** Production runs on the Hostinger VPS: deployed by hand with `scripts/vps-deploy.sh` (22 Sep 2026 at `fc2987e0`, then 7 Oct 2026 at `e341b634`). Automatic deploys are still off (`VPS_DEPLOY_ENABLED` unset; every GitHub Deploy run is skipped), and no Actions runner is installed, which §2b and the runbook §0a advise on this starter host. The step-by-step for the next deploy, including the nginx install that needs a sudo-capable login because `calevate` has none, is in `runbooks/first-deploy.md` "Deploying an update".
 
 **Status in one line: this repo now has a complete push-to-deploy path and has never
 deployed anything.** No image has been built here, no container started, no migration
