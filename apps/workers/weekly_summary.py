@@ -112,15 +112,23 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
         ]
         summary, result, found = "", "composed", 0
         for attempt in range(1 + get_settings().weekly_summary_repairs):
-            async with provider_health.watch(
-                "weekly_summary", chat.provider_of(leg.leg), model=leg.leg.wire_model
-            ):
-                outcome, tier = await leg.complete(
-                    messages,
-                    timeout_s=SUMMARY_TIMEOUT_S,
-                    task="weekly_summary",
-                    max_tokens=SUMMARY_MAX_TOKENS,
-                )
+            try:
+                async with provider_health.watch(
+                    "weekly_summary", chat.provider_of(leg.leg), model=leg.leg.wire_model
+                ):
+                    outcome, tier = await leg.complete(
+                        messages,
+                        timeout_s=SUMMARY_TIMEOUT_S,
+                        task="weekly_summary",
+                        max_tokens=SUMMARY_MAX_TOKENS,
+                    )
+            except (httpx.HTTPError, TimeoutError):
+                if attempt == 0:
+                    raise
+                # A repair that fails must not roll back this transaction: the answers
+                # before it are paid for and metered in it (hard rule 7). Our own
+                # paragraph stands in, as for a repair that kept failing its check.
+                break
             await _meter(session, tenant_id=tenant_id, leg=leg, outcome=outcome, tier=tier)
             candidate = weekly_summary.clean_summary(outcome.content)
             problems = insight_check.problems(
