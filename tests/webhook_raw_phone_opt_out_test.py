@@ -143,3 +143,42 @@ async def test_full_numbers_are_not_switched_on_from_the_dashboard() -> None:
     assert again.status_code == 422, again.text
     assert _code(again) == "raw_phone_opt_in_with_us"
     assert listed.json()[0]["include_raw_phone"] is False
+
+
+async def test_queued_captured_details_are_withheld_once_the_opt_in_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a body queued while the endpoint took the agent's captured details still
+    carries them to the receiver (on a retry, a "Send again" or the breaker's replay) after
+    the owner stopped sending them, as the transcript and full-number opt-ins never do."""
+    from apps.api.integrations.payload import FIELDS_KEY
+
+    tenant_id, _slug, _token = await _make_tenant()
+    endpoint_id = await _opted_in_endpoint(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE outbound_webhooks SET mapping = CAST(:m AS jsonb) WHERE id = :id"),
+            {"id": endpoint_id, "m": json.dumps({"include_captured_fields": True})},
+        )
+        await service.enqueue_event(
+            session,
+            tenant_id=tenant_id,
+            event="lead.created",
+            data={"lead_id": str(uuid.uuid4()), "name": "Ravi", FIELDS_KEY: {"budget": "50"}},
+        )
+        queued = (
+            await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE payload->>'endpoint_id' = :e "
+                    "ORDER BY created_at DESC LIMIT 1"
+                ),
+                {"e": str(endpoint_id)},
+            )
+        ).scalar_one()
+        await session.execute(
+            text("UPDATE outbound_webhooks SET mapping = CAST('{}' AS jsonb) WHERE id = :id"),
+            {"id": endpoint_id},
+        )
+    assert queued["data"][FIELDS_KEY] == {"budget": "50"}, "the opt-in was on at fan-out"
+    delivered = await _deliver(monkeypatch, dict(queued))
+    assert FIELDS_KEY not in delivered
