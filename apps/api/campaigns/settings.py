@@ -17,8 +17,6 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from calevate_shared.languages import LANGUAGES
-
 from apps.api.agents.languages import MAX_REPLY_LANGUAGES, client_language_tags
 from apps.api.core.errors import ProblemError
 
@@ -40,15 +38,15 @@ def clean_overrides(raw: dict[str, Any]) -> dict[str, Any]:
     if unknown:
         raise _invalid(f"These cannot be set on a campaign: {', '.join(unknown)}.")
     out: dict[str, Any] = {}
+    allowed = client_language_tags()
     language = raw.get("language_primary")
     if language is not None:
-        if str(language) not in LANGUAGES:
+        if str(language) not in allowed:
             raise _invalid("Choose one of the languages offered.")
         out["language_primary"] = str(language)
     extra = raw.get("languages_extra")
     if extra is not None:
         tags = [str(tag) for tag in extra]
-        allowed = client_language_tags()
         if any(tag not in allowed for tag in tags):
             raise _invalid("Choose only the languages offered.")
         if len(set(tags)) != len(tags):

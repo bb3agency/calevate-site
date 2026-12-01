@@ -12,10 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.campaigns import improve, learning, notes_live, workspace
+from apps.api.campaigns import improve, learning, workspace
 from apps.api.campaigns.business_window import effective_hours_sql
-from apps.api.campaigns.engine_agent import put_campaign_live
 from apps.api.campaigns.service import retry_policy_view
+from apps.api.campaigns.workspace_routes import put_live_after_save
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -388,19 +388,14 @@ async def set_retry_spread(
 async def undo_opening(
     campaign_id: UUID, session: Session, request: Request, principal: Dispatcher
 ) -> CampaignInsightsOut:
-    """Saved in its own transaction, then put on the calls as any script save is."""
+    """Saved in its own transaction, then put on the calls through the script Save's own
+    put-live: past the script checks, and queued while the engine is not answering."""
     assert principal.tenant_id is not None
     async with tenant_session(principal.tenant_id) as own:
         await improve.undo_opening(own, campaign_id, made_by=principal.user_id)
         await _audited(own, principal, request, campaign_id, "campaign.opening_test_undone", {})
     if await workspace.holds_engine_agent(session, campaign_id):
-        try:
-            await put_campaign_live(
-                tenant_id=principal.tenant_id, campaign_id=campaign_id, require_holding=True
-            )
-        except ProblemError as exc:
-            notes_live.kept_not_live(exc)
-            raise
+        await put_live_after_save(principal.tenant_id, campaign_id, script=True)
     return await _insights(session, campaign_id)
 
 

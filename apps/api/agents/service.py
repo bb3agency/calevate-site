@@ -4936,7 +4936,13 @@ async def campaign_agent_row(
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
         script = asking_only_noted(script, collect)
-        body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+        # The campaign's languages, not the agent's: the compile keeps only the step examples
+        # in the call's languages, so a campaign set to speak another language would lose
+        # the examples written in it.
+        speaks = _call_languages(
+            cast(AgentRow, apply_overrides(dict(agent), camp.settings_overrides))
+        )
+        body = compile_call_script(script, collect=collect, languages=speaks)
         row = _line_agent_row(agent, script, body)
     held = cast(
         AgentRow,
@@ -5139,6 +5145,9 @@ async def _campaign_publishable(
     config = await campaign_config(
         session, tenant_id=tenant_id, campaign_id=holder.campaign_id, agent=agent
     )
+    # The campaign may speak a language of its own (`campaigns/settings`), which is the one
+    # its calls and notices are in.
+    refuse_unoffered_language(config.language_primary, tenant_id=tenant_id)
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     return agent, engine, config

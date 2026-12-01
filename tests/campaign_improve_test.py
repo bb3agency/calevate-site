@@ -722,3 +722,61 @@ async def test_a_due_retry_is_checked_against_the_dnc_list_before_it_dials() -> 
     await _quiesce(campaign_id)
     await dispatch_campaign_tick({})
     assert await _dialled(tenant_id, campaign_id) == ("dnc_blocked", [])
+
+
+# --- Undo of the opening reaches the calls the way a script Save does ----------------------
+
+
+async def test_undoing_the_opening_while_the_engine_is_down_is_queued_not_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The undo is a script save: with the engine not answering, the put-live is queued
+    (`notes_live.put_live_or_queue`) rather than refused with a "Save again" the Improve
+    tab has no Save for, which left the replaced opening on the calls."""
+    import httpx
+    from apps.api.campaigns import improve_routes, notes_live, workspace_routes
+    from apps.api.db.session import untenanted_session
+    from apps.api.engine.answering import SAVED_GOES_LIVE_LATER_CODE
+    from apps.api.engine.vendor_http import unreachable_error
+    from apps.api.main import app
+    from httpx import ASGITransport, AsyncClient
+
+    account = await _account()
+    campaign_id = await _campaign(account, status="running")
+    await _with_test(account, campaign_id)
+    await _opening_trial(account, campaign_id, side="a", answered=400, stayed=180, first=0)
+    await _opening_trial(account, campaign_id, side="b", answered=400, stayed=260, first=5000)
+    async with tenant_session(account.tenant_id) as session:
+        assert (await improve.run_improve(session, campaign_id)).opening_applied is True
+        await session.execute(
+            text("UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c"),
+            {"r": f"fakeagent_undo_{uuid.uuid4().hex[:8]}", "c": campaign_id},
+        )
+
+    async def down(**_: Any) -> str:
+        raise unreachable_error(httpx.ReadTimeout("slow"))
+
+    monkeypatch.setattr(workspace_routes, "put_campaign_live", down)
+    monkeypatch.setattr(improve_routes, "put_campaign_live", down, raising=False)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        undone = await http.post(
+            f"/v1/campaigns/{campaign_id}/opening-test/undo", headers=account.headers
+        )
+    assert undone.json()["type"].endswith(f"/{SAVED_GOES_LIVE_LATER_CODE}"), undone.text
+    row = await _one(account.tenant_id, "SELECT script FROM campaigns WHERE id = :c", c=campaign_id)
+    assert row[0]["opening_line"] == OWN_OPENING
+    async with untenanted_session() as session:
+        queued = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT payload FROM outbox_messages WHERE job = :job "
+                        "AND payload->>'tenant_id' = :tid"
+                    ),
+                    {"job": notes_live.PUT_LIVE_JOB, "tid": str(account.tenant_id)},
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert [q["jobs"] for q in queued] == [[{"kind": "campaign", "job_id": str(campaign_id)}]]
