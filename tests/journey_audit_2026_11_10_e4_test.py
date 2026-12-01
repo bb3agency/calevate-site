@@ -526,8 +526,11 @@ async def test_one_clients_money_walks_a_month_and_its_boundary_to_the_paisa(
     final = await _wallet_agrees(tenant_id)
     assert final == balance - Decimal("100.00")
     async with tenant_session(tenant_id) as session:
+        # The drawdown is a rolling 30-day window, not a month, and the ledger rows carry
+        # the wall clock. Measured from `roll`, a walk run on the 1st of a 31-day month
+        # puts every row before the window, so it is measured from the walk's start.
         after_refund = await read_wallet(
-            session, tenant_id=tenant_id, prepaid=True, outbound_stopped=False, now=roll
+            session, tenant_id=tenant_id, prepaid=True, outbound_stopped=False, now=now
         )
         page = await statement_page(session, tenant_id=tenant_id, limit=3, before=None, now=roll)
     assert after_refund.drawdown.refunded_inr == Decimal("100.00")

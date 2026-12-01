@@ -256,6 +256,8 @@ def progress(
         return "Own voice given back; watching its next calls"
     if outcome == "held":
         return "Every line held; waiting for 15 quiet minutes"
+    if outcome == "restoring":
+        return "Platform quiet again; giving lines back, the rest in 5 minutes"
     if outcome.startswith("held:"):
         return _HELD.get(outcome.removeprefix("held:"), "Line held") + "; checking every 15 minutes"
     if outcome == "probation":

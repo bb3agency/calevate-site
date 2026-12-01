@@ -1031,7 +1031,10 @@ async def create_webhook(
             kind="permission",
             code="api_key_agent_refused",
             title="Not with this key",
-            detail="This key is limited to certain agents; a webhook gets every agent's events.",
+            detail=(
+                "This key is limited to certain agents, and event delivery sends every "
+                "agent's events."
+            ),
             remediation="Use a key for all agents, or read this key's events from /api/v1/events.",
         )
     created = await machine.create_machine_endpoint(

@@ -351,6 +351,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The hourly sweep ran out of time before every account; the next run resumes after the
     # last one reached, so lapsed credit stays spendable an hour longer at most per pass.
     "credit_expiry_truncated": "attention",
+    # A maintenance window's pause or restore walk ran out of budget; the restore still owed
+    # is kept with its cursor and the next tick resumes it.
+    "maintenance_walk_truncated": "attention",
+    # The nightly API activity sweep missed some accounts; their rows past 30 days wait for
+    # a later night, which is late retention, not lost data.
+    "api_requests_sweep_incomplete": "attention",
     # An opted-in owner's daily summary reached no channel after every retry (D-944). The
     # dashboard still holds every figure.
     "owner_digest_incomplete": "attention",
