@@ -2649,6 +2649,49 @@ async def _erase_team_alert_reasons(session: AsyncSession, *, call_ids: Sequence
         await session.execute(text(_TEAM_ALERT_ERASE_SQL), {"ids": list(call_ids)})
 
 
+#: The owner alerts the gate recorded about these leads and calls (D-1048, D-1054). A phone
+#: alert's title is the bell's sentence, which names the caller ("A call from <name>
+#: failed"), and the email and WhatsApp rows carry the ids in `ref`. Every dedupe key names
+#: the lead or call it is about (`phone:lead_hot:<lead>`, `hot-lead:<lead>:<call>`), so the
+#: ids are the predicate, matched as text so a key shape added later is still found.
+_NOTIFICATION_SUBJECT_MATCH = """
+EXISTS (SELECT 1 FROM unnest(CAST(:ids AS text[])) AS i(id)
+        WHERE strpos(d.dedupe_key, i.id) > 0
+           OR strpos(COALESCE(d.href, ''), i.id) > 0
+           OR strpos(COALESCE(d.ref::text, ''), i.id) > 0)
+"""
+#: One still waiting for quiet hours or the daily cap is deleted: `release_held_alerts`
+#: would otherwise send the erased caller's name, or queue a WhatsApp alert for them, after
+#: the certificate.
+_NOTIFICATION_HELD_ERASE_SQL = f"""
+DELETE FROM notification_deliveries d
+WHERE d.state IN ('held', 'folded') AND {_NOTIFICATION_SUBJECT_MATCH}
+"""
+#: One already sent or released keeps its row, the gate's record that it went (and what
+#: stops the same alert going twice); the sentence and the ids go.
+_NOTIFICATION_SENT_ERASE_SQL = f"""
+UPDATE notification_deliveries d
+SET title = :mark, detail = NULL, href = NULL, ref = NULL, updated_at = now()
+WHERE d.state IN ('sent', 'released') AND d.title IS DISTINCT FROM :mark
+  AND {_NOTIFICATION_SUBJECT_MATCH}
+"""
+
+
+async def _erase_owner_alerts(
+    session: AsyncSession, *, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
+) -> int:
+    """Remove these leads' and calls' owner alerts from the alert gate's record. Returns
+    the row count."""
+    ids = [str(i) for i in (*lead_ids, *call_ids)]
+    if not ids:
+        return 0
+    held = await session.execute(text(_NOTIFICATION_HELD_ERASE_SQL), {"ids": ids})
+    sent = await session.execute(
+        text(_NOTIFICATION_SENT_ERASE_SQL), {"ids": ids, "mark": REDACTED_MARK}
+    )
+    return int(rowcount_of(held) or 0) + int(rowcount_of(sent) or 0)
+
+
 #: Pip's activity log names the lead or call it acted on in `object_id`, and its sentence,
 #: arguments and Undo states can carry that person's name ("Change this lead's name to
 #: ..."). Redaction on write removes digits, not names, so the ids are the predicate. A
@@ -3234,6 +3277,11 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # THE EVENTS FEED (D-1049): the same events, kept 30 days for a reader that pulls.
         await _erase_integration_events(
             session, phone=phone, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
+        )
+        # The owner's alerts about them, which name the caller and can still be waiting
+        # to go out (D-1048, D-1054).
+        await _erase_owner_alerts(
+            session, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
         )
 
         # THE DIALS ALREADY BOOKED AT THE VOICE PLATFORM to this person: `check_dispatch`
@@ -4208,6 +4256,12 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The client's escalation roster (D-695): staff names and mobiles, whose numbers end
         # with the engagement. `agent_handoff_members` cascades from it.
         await session.execute(text("DELETE FROM business_contacts"))
+        # The team addresses that hear about calls (D-904, D-967): staff emails and WhatsApp
+        # numbers, ending with the engagement as the roster does. The delivery records go
+        # first because they reference the address (RESTRICT), then the rules.
+        await session.execute(text("DELETE FROM team_alerts"))
+        await session.execute(text("DELETE FROM team_alert_rules"))
+        await session.execute(text("DELETE FROM team_alert_contacts"))
         # EVERY CALLER'S VECTORS AND EVERY REMEMBERED FACT (D-503). UNCONDITIONAL, for
         # `copilot_memories`' reason one line up: when the subject is "all of them" there is
         # nothing to match on, and a predicate would leave behind exactly the rows whose

@@ -261,6 +261,11 @@ async def build_subject_export(
                 "c.next_step, c.goal_reason, c.insights, ce.data, ce.unlisted FROM calls c "
                 "LEFT JOIN call_extractions ce ON ce.call_id = c.id "
                 "WHERE c.from_e164 = :phone OR c.to_e164 = :phone "
+                # The erasure's reach (`execute_deletion_request`): a forwarded call that
+                # showed the business's own number (`caller_id_hidden`, D-746) reaches this
+                # person only through the lead filed under the number they gave.
+                "OR c.lead_id IN (SELECT l.id FROM leads l WHERE l.phone_e164 = :phone "
+                "AND l.deleted_at IS NULL) "
                 "ORDER BY c.started_at ASC NULLS LAST, c.id ASC"
             ),
             {"phone": phone_e164},
