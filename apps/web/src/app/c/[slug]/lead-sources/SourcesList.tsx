@@ -24,9 +24,9 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { META_SOURCE, fieldsMenuLabel, isPushSource, sourceLabel, sourceLogo } from "./sourceKinds";
 
-/** One row's name, everywhere it is spoken: the kind plus the last eight characters of its id (uuid7 ids share their leading, time-ordered half). */
-export function rowName(source: LeadSource): string {
-  return `${sourceLabel(source.source)} · ${source.id.slice(-8)}`;
+/** One row's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
+export function rowName(source: Pick<LeadSource, "source" | "created_at">): string {
+  return source.created_at ? `${sourceLabel(source.source)} · added ${formatIST(source.created_at)}` : sourceLabel(source.source);
 }
 
 /**

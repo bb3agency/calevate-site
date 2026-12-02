@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { languageLabel } from "@/lib/languageNames";
 import { CalendarClock, CalendarDays, Hand, ShieldCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
@@ -9,8 +10,7 @@ import { ChoiceCards } from "@/components/console/choiceCards";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
-import { LANGUAGE_NAMES, canDialOut } from "@/lib/agentState";
-import { lookup } from "@/lib/lookup";
+import { canDialOut } from "@/lib/agentState";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities, type BusinessCapabilities } from "@/lib/businessCapabilities";
@@ -37,6 +37,8 @@ import { describeRepeat } from "./scheduleCopy";
 import { MAIN_TASK_MAX_CHARS, charCount } from "@/lib/textLimits";
 import { clockWords } from "@/lib/clock";
 import { PLATFORM_WINDOW } from "./callingWindow";
+import { TEMPLATE_STATUS_WORDS, callKindWord } from "./campaignStatus";
+import { wordsFor } from "@/lib/plainWords";
 
 /** A read a step is BUILT from: its failure is a dead picker, not an empty one. */
 export interface ListQuery<T> {
@@ -177,7 +179,7 @@ export function AgentChoice({
     label: agent.name,
     hint: (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span>{lookup(LANGUAGE_NAMES, agent.language_primary) ?? agent.language_primary}</span>
+        <span>{languageLabel(agent.language_primary)}</span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${canDialOut(agent) ? "bg-success" : "bg-warn"}`} />
           {agentReadiness(agent)}
@@ -514,7 +516,7 @@ export function BasicsStep({
               <option value="">No template</option>
               {(templates.data ?? []).map((option) => (
                 <option key={option.id} value={option.id}>
-                  {option.classification} — {option.status}
+                  {callKindWord(option.classification)} — {wordsFor(TEMPLATE_STATUS_WORDS, option.status)}
                 </option>
               ))}
             </select>

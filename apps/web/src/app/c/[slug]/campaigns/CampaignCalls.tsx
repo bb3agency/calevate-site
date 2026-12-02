@@ -21,15 +21,13 @@ import { useClientRealm } from "@/lib/api/session";
 import { CallDetailScreen } from "../calls/[callId]/CallDetailScreen";
 
 import { matchesWords } from "./matchWords";
+import type { CallSummary } from "@/lib/api/client";
+import { endingLabel, outcomeWords } from "@/lib/callReview";
 
-const OUTCOME: Record<string, string> = {
-  call_back_booked: "Call back booked",
-  needs_you: "Needs you",
-  answered: "Answered",
-  transferred: "Handed over",
-  hung_up_early: "Hung up early",
-  missed: "Not answered",
-};
+/** What the call came to, in the business's own outcome where it has one (D-836). */
+function ending(call: { outcome_tag?: CallSummary["outcome_tag"]; business_outcome_label?: string | null; status: string }): string {
+  return outcomeWords({ outcome_tag: call.outcome_tag ?? null, business_outcome_label: call.business_outcome_label ?? null }) ?? endingLabel(call.status);
+}
 
 export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: string }) {
   const { session, href } = useClientRealm();
@@ -55,7 +53,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
     return <p className="text-body text-ink-muted">No calls yet. They show here once it calls.</p>;
   }
   const shown = rows.filter((c) =>
-    matchesWords(query, [c.lead_name, c.headline, c.summary, c.agent_name, OUTCOME[c.outcome_tag ?? ""] ?? c.status]),
+    matchesWords(query, [c.lead_name, c.headline, c.summary, c.agent_name, ending(c)]),
   );
   return (
     <div className="space-y-4">
@@ -76,7 +74,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                   {call.headline || call.summary || "No summary yet"}
                 </p>
               </div>
-              <span className="text-meta text-ink-muted">{OUTCOME[call.outcome_tag ?? ""] ?? call.status}</span>
+              <span className="text-meta text-ink-muted">{ending(call)}</span>
               <span className="w-14 text-right text-meta text-ink-muted tabular-nums">{formatDuration(call.duration_s)}</span>
               <span className="text-meta text-ink-faint">{formatIST(call.started_at ?? call.created_at)}</span>
               <button

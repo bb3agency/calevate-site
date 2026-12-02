@@ -199,7 +199,7 @@ describe("what the list says may be undone", () => {
     ]);
 
     await screen.findByText(SHOWN);
-    expect(container.textContent).toContain("a_source_added_later");
+    expect(container.textContent).toContain("A source added later");
     expect(removeButtons()).toHaveLength(1);
   });
 

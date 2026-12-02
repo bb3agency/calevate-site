@@ -245,7 +245,6 @@ function CallMoments({
             <span className="sr-only">{CATEGORY_LABEL[moment.category]}: </span>
             <span className="min-w-0 flex-1 text-ink">
               {moment.label}
-              {moment.source === "model" && <span className="text-ink-faint"> · Suggested</span>}
             </span>
           </Link>
         </li>

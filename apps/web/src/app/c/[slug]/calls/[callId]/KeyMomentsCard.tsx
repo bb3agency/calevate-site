@@ -67,7 +67,6 @@ export function KeyMomentsCard({
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${CATEGORY_DOT[moment.category]}`}
                   />
                   {CATEGORY_LABEL[moment.category]}
-                  {moment.source === "model" && <span>· Suggested</span>}
                 </span>
               </span>
             </>

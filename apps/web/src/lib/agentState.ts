@@ -137,11 +137,6 @@ export const STATUS_COPY: Record<string, { label: string; hint: string }> = {
   },
 };
 
-/** A wire enum as a readable phrase, for the fallback arm every table above needs. */
-export function humanise(value: string): string {
-  return value.replace(/_/g, " ");
-}
-
 /**
  * WHICH LIFECYCLE MOVES ARE OFFERED from a given status.
  *

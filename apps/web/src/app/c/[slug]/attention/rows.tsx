@@ -7,6 +7,7 @@ import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import type { AttentionItem, AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * Per-kind label, dot, action and urgency. Plain words, not system nouns ("Call blocked",
@@ -65,7 +66,7 @@ export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
     <>
       <span className="inline-flex items-center gap-1.5 text-meta text-ink-muted">
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${copy?.dot ?? "bg-ink-faint"}`} />
-        {copy ? kindLabel(item.kind, stageLabel) : item.kind.replace(/_/g, " ")}
+        {copy ? kindLabel(item.kind, stageLabel) : plainWords(item.kind)}
         <span aria-hidden>·</span>
         <span className="whitespace-nowrap font-semibold text-ink">{formatIST(item.occurred_at)}</span>
       </span>

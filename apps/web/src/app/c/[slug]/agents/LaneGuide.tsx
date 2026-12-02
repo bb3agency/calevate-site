@@ -23,10 +23,10 @@ import {
   Skeleton,
   formatCallCap,
 } from "@/components/ui";
-import { humanise } from "@/lib/agentState";
 import type { Session } from "@/lib/api/client";
 import { useLanes, type Lane } from "@/lib/api/publishing";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /** The server's lane for the agent-level script (`agents/publishing.LANES`). */
 const AGENT_SCRIPT_FIELD = "script";
@@ -143,7 +143,7 @@ function LaneList({
               {/* Fails VISIBLE: an unnamed lane degrades to its own field name rather than
                   vanishing. `lookup` is what makes the `??` reachable — a bare index on a
                   prototype key returns a function, which is not nullish (lib/lookup.ts). */}
-              {lookup(FIELD_LABELS, lane.field) ?? humanise(lane.field)}
+              {lookup(FIELD_LABELS, lane.field) ?? plainWords(lane.field)}
             </p>
             <p className="text-xs text-ink-muted">{lane.why}</p>
           </li>

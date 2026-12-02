@@ -116,7 +116,7 @@ describe("the words for a lead", () => {
     expect(
       ["inbound_call", "outbound_call", "test_call", "campaign", "webhook", "manual"].map(sourceLabel),
     ).toEqual(["Incoming call", "Outgoing call", "Test call", "Campaign", "Website form", "Import"]);
-    expect(sourceLabel("whatsapp_chat")).toBe("whatsapp chat");
+    expect(sourceLabel("whatsapp_chat")).toBe("Whatsapp chat");
   });
 
   it("says how often a lead called instead of a repeat badge, and says nothing for one call", () => {

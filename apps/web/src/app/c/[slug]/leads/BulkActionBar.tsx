@@ -393,10 +393,9 @@ function BulkResultSummary({
           {failures.map((failure) => (
             <li key={failure.lead_id}>
               {/* Named where we can name it. A filter-scoped batch can fail on a row that
-                  is not on this page, and inventing a name for it would be worse than a
-                  truncated id — so the id is shown, and it is what support can search. */}
+                  is not on this page; it is said so rather than shown by its id. */}
               <span className="font-medium">
-                {nameFor(failure.lead_id) ?? `Lead ${failure.lead_id.slice(0, 8)}`}
+                {nameFor(failure.lead_id) ?? "A lead not on this page"}
               </span>{" "}
               — {failure.reason}
             </li>

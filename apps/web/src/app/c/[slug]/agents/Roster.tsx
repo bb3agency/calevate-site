@@ -16,6 +16,7 @@
  */
 
 import Link from "next/link";
+import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
@@ -47,7 +48,8 @@ import { useAccountReadiness, type AccountReadiness } from "@/lib/api/readiness"
 import { agentOwnTier } from "@/lib/api/llmModels";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
-import { DIRECTION_COPY, LANGUAGE_NAMES, agentGroup, humanise } from "@/lib/agentState";
+import { DIRECTION_COPY, agentGroup } from "@/lib/agentState";
+import { plainWords } from "@/lib/plainWords";
 
 import { LiveBadge, VoiceTierBadge } from "./AgentBadge";
 import { MOVE_COPY } from "./AgentLifecycle";
@@ -296,7 +298,7 @@ function AgentRow({
 }) {
   const { href } = useClientRealm();
   const direction = lookup(DIRECTION_COPY, agent.direction);
-  const language = lookup(LANGUAGE_NAMES, agent.language_primary) ?? agent.language_primary;
+  const language = languageLabel(agent.language_primary);
   const ownTier = agentOwnTier(agent);
   const open = href(`/c/${slug}/agents/${agent.id}`);
 
@@ -318,7 +320,7 @@ function AgentRow({
           {/* Short facts joined by dots, one line each: what it does, the language, how
               many numbers it answers, and its own model when it has one. */}
           <span className="block text-meta text-ink-muted">
-            {direction?.label ?? humanise(agent.direction)} · {language}
+            {direction?.label ?? plainWords(agent.direction)} · {language}
             {/* Inbound is a per-number binding, so this is the honest per-agent count of
                 calls it can answer at once; outbound concurrency is account-wide. */}
             {agent.direction !== "outbound" && (

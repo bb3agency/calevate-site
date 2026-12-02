@@ -16,7 +16,7 @@ export type MomentCategory = CallMoment["category"];
 export const MOMENT_LEAD_IN_MS = 2_000;
 
 export const CATEGORY_LABEL: Record<MomentCategory, string> = {
-  details: "Details",
+  details: "Caller detail",
   attention: "Needs attention",
   buying: "Next step",
 };

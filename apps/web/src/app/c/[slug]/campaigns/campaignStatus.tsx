@@ -2,6 +2,7 @@ import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { formatCount, type NoticeTone } from "@/components/ui";
 import type { PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 import { OUTAGE_WAIT, PAUSE_COPY } from "./blockerCopy";
 
@@ -60,9 +61,28 @@ export function CampaignStatusPill({
   );
 }
 
+/** The kind of call a campaign or message template is filed under, in an owner's words. */
+const CALL_KIND_WORDS: Record<string, string> = {
+  promotional: "Promotional calls",
+  service: "Service calls",
+  transactional: "Transactional calls",
+};
+
+export function callKindWord(classification: string): string {
+  return wordsFor(CALL_KIND_WORDS, classification);
+}
+
+/** A registered message template's review state. */
+export const TEMPLATE_STATUS_WORDS: Record<string, string> = {
+  draft: "Not sent yet",
+  submitted: "Being checked",
+  approved: "Approved",
+  rejected: "Turned down",
+};
+
 /** A status in the words the pill shows, for a place that has room for the word alone. */
 export function campaignStatusWord(status: string): string {
-  const label = lookup(WORDS, status) ?? status.replace(/_/g, " ");
+  const label = wordsFor(WORDS, status);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 

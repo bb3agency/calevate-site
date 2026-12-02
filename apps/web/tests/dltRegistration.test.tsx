@@ -264,7 +264,7 @@ describe("the client's DLT registration on Verify your business", () => {
     );
 
     await screen.findByText("Your DLT registration is not active yet.");
-    expect(container.textContent).toContain("under_appeal");
+    expect(container.textContent).toContain("Under appeal");
     expect(container.textContent).toContain(
       "Ask us what this state means for your campaigns.",
     );

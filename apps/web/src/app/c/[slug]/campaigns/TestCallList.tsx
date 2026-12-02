@@ -19,7 +19,6 @@ import { CallAudioPlayer } from "@/components/callAudioPlayer";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
-import { lookup } from "@/lib/lookup";
 import {
   useCampaignTestCalls,
   useEndCampaignTestCall,
@@ -29,6 +28,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 
 import { useRecordingLink } from "../calls/[callId]/transcriptAccess";
+import { wordsFor } from "@/lib/plainWords";
 
 const STATUS_WORDS: Record<string, string> = {
   queued: "Calling…",
@@ -155,7 +155,7 @@ function TestCallRow({
   const mine = end?.variables === call.call_id;
   const ending = mine && end?.isPending === true;
   const live = end != null && LIVE.includes(call.status) && !(mine && end.isSuccess);
-  const words = lookup(STATUS_WORDS, call.status) ?? call.status;
+  const words = wordsFor(STATUS_WORDS, call.status);
 
   return (
     <li className="py-3">

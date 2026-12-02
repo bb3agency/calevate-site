@@ -89,6 +89,7 @@ import { callColumns, liveOf, outcomeRowClass } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
 import { sourcePath } from "./callSource";
 import { endedReads, liveIds, withLive } from "./liveRows";
+import { wordsFor } from "@/lib/plainWords";
 
 /** Below `sm` the log is a swipeable list, not a table (different markup, so a query). */
 const PHONE = "(max-width: 639px)";
@@ -547,7 +548,7 @@ export function CallsScreen({ slug }: { slug: string }) {
     ...(inboundLineId
       ? [{ id: "line", label: lineName ? `Inbound line: ${lineName}` : "One Inbound line's calls", onRemove: () => setSource({}) }]
       : []),
-    ...(status ? [{ id: "status", label: `Only ${lookup(STATUS_WORDS, status) ?? status} calls`, onRemove: () => setStatus(undefined) }] : []),
+    ...(status ? [{ id: "status", label: `Only ${wordsFor(STATUS_WORDS, status)} calls`, onRemove: () => setStatus(undefined) }] : []),
   ];
 
   return (

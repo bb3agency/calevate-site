@@ -36,10 +36,10 @@ import { useCreditPacks } from "@/lib/api/billing";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { rupeeProblem } from "@/lib/api/credits";
-import { lookup } from "@/lib/lookup";
 import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
 
 import { Why } from "@/components/why";
+import { wordsFor } from "@/lib/plainWords";
 
 /** The approval's refusal while the approver's login has no mobile number. */
 const NEEDS_CONTACT = "auto_recharge_needs_contact";
@@ -238,7 +238,7 @@ export function AutoRechargePanel({
           <p className="text-body text-ink-muted">
             {confirmed && data.mandate_method
               ? `${methodName} approved, up to ${formatPayableINR(data.mandate_max_inr)} per top-up.`
-              : (lookup(MANDATE_STATUS_TEXT, data.mandate_status) ?? data.mandate_status)}
+              : wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}
           </p>
           {!available && <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>}
           {canManage && available && !confirmed && (
