@@ -1,0 +1,644 @@
+"""Changing the voice engine at any moment (D-1097): nothing in progress breaks, either way.
+
+Two in-memory engines whose handles are named like the real new ones (`bolna:…`, `pipecat:…`)
+stand in for them, so every rule about "whose handle is this" is the production one. Between
+them an account's agent, its live line and its running campaign are moved, moved back, moved
+while calls are up, while numbers stay behind, and while the new engine fails.
+
+SHARED DATABASE DISCIPLINE: every organisation is minted here. A run walks every agent not on
+the chosen engine, so each test's walk is started after this account's own place in the order.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
+from uuid import UUID
+
+import apps.api.engine as engine_module
+import pytest
+import pytest_asyncio
+from apps.api.agents import service as agents_service
+from apps.api.agents.engine_moves import kept_ref
+from apps.api.campaigns import engine_agent
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import acting_engine_name, engine_for, on_every_engine
+from apps.api.engine.fake import FakeEngine
+from apps.api.inbound import lines
+from apps.api.inbound.publish import put_line_live
+from apps.api.ops import engine_switch
+from apps.workers import engine_switch as walk
+from apps.workers import engine_workspaces as jobs
+from apps.workers import pipeline
+from arq import Retry
+from calevate_shared.call_script import CallScript
+from calevate_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
+from sqlalchemy import text
+from tests.agent_lifecycle_test import _move, _tenant, _write_script
+
+SCRIPT = CallScript(opening_line="Namaste. How can I help you today?")
+
+
+class NamedEngine(FakeEngine):
+    """An engine whose handles say whose they are, and which can be made to fail."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(name=name)
+        self.down = False
+        self.created: list[str] = []
+        self.deleted: list[str] = []
+        self.ended: list[str] = []
+
+    def _mine(self, ref: str) -> None:
+        assert ref.startswith(f"{self.name}:"), f"{self.name} was handed {ref}"
+
+    def _answer(self) -> None:
+        if self.down:
+            raise ProblemError(
+                kind="dependency",
+                code="engine_unreachable",
+                title="No answer",
+                detail="The voice platform did not answer.",
+            )
+
+    async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
+        self._answer()
+        raw = await super().create_agent(cfg)
+        self.created.append(raw)
+        return raw
+
+    def _stable_id(self, prefix: str, *parts: str) -> str:  # type: ignore[override]
+        return f"{self.name}:{FakeEngine._stable_id(prefix, *parts)}"
+
+    async def update_agent(self, ref: EngineAgentRef, cfg: AgentConfig) -> None:
+        self._mine(ref)
+        self._answer()
+        await super().update_agent(ref, cfg)
+
+    async def get_agent(self, ref: EngineAgentRef) -> Any:
+        self._mine(ref)
+        return await super().get_agent(ref)
+
+    async def delete_agent(self, ref: EngineAgentRef) -> None:
+        self._mine(ref)
+        self._answer()
+        self.deleted.append(ref)
+        await super().delete_agent(ref)
+
+    async def start_outbound_call(self, ref: EngineAgentRef, to: str, ctx: Any) -> str:
+        self._mine(ref)
+        return await super().start_outbound_call(ref, to, ctx)
+
+    async def get_execution(self, call_id: str) -> Any:
+        self._mine(call_id)
+        return await super().get_execution(call_id)
+
+    async def end_call(self, call_id: str) -> Any:
+        self._mine(call_id)
+        self.ended.append(call_id)
+        return await super().end_call(call_id)
+
+    async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
+        self._mine(ref)
+        await super().bind_inbound_number(ref, number)
+
+
+@pytest.fixture
+def engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, NamedEngine]]:
+    """Both engines in memory and in reach, `bolna` selected; nothing else is."""
+    held = {name: NamedEngine(name) for name in ("bolna", "pipecat")}
+    previous = dict(engine_module._instances)
+    engine_module._instances.update(held)
+    engine_module._built_from.clear()
+    monkeypatch.setattr(
+        engine_module,
+        "engines_holding_credentials",
+        lambda: [held[get_settings().engine], *(e for n, e in held.items() if n != _selected())],
+    )
+
+    async def nothing(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    async def none_connected(**_kw: Any) -> bool:
+        return False
+
+    async def no_actions(**_kw: Any) -> int:
+        return 0
+
+    # The vendors' own webhooks, in-call actions and prices: other modules' subject, and each
+    # would reach a network or an attested price this test has none of.
+    for name in ("ensure_agent_webhook", "ensure_agent_actions", "refuse_unpriced_engine"):
+        monkeypatch.setattr(agents_service, name, nothing)
+    monkeypatch.setattr(agents_service, "ensure_call_start_quietly", nothing)
+    monkeypatch.setattr(jobs, "call_connected_on", none_connected)
+    monkeypatch.setattr(jobs, "retire_in_call_actions", no_actions)
+    monkeypatch.setattr(jobs, "retire_agent_webhook", nothing)
+    monkeypatch.setattr(walk, "_reload", nothing)
+    _select(monkeypatch, "bolna")
+    yield held
+    engine_module._instances.clear()
+    engine_module._instances.update(previous)
+
+
+def _selected() -> str:
+    return get_settings().engine
+
+
+def _select(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setattr(get_settings(), "engine", name)
+
+
+class Account:
+    def __init__(self, tenant_id: UUID, agent_id: UUID, line_id: UUID, campaign_id: UUID) -> None:
+        self.tenant_id = tenant_id
+        self.agent_id = agent_id
+        self.line_id = line_id
+        self.campaign_id = campaign_id
+
+    async def refs(self) -> dict[str, str]:
+        async with tenant_session(self.tenant_id) as session:
+            row = (
+                await session.execute(
+                    text(
+                        "SELECT a.engine_agent_ref, l.engine_agent_ref, c.engine_agent_ref "
+                        "FROM agents a, inbound_lines l, campaigns c "
+                        "WHERE a.id = :a AND l.id = :l AND c.id = :c"
+                    ),
+                    {"a": self.agent_id, "l": self.line_id, "c": self.campaign_id},
+                )
+            ).one()
+        return {"agent": str(row[0]), "line": str(row[1]), "campaign": str(row[2])}
+
+    async def move(self, to: str) -> None:
+        assert await walk._move(self.tenant_id, self.agent_id, to)  # type: ignore[arg-type]
+
+    async def dial(self, *, through_campaign: bool = True) -> str:
+        via = (
+            await engine_agent.dial_for(tenant_id=self.tenant_id, campaign_id=self.campaign_id)
+            if through_campaign
+            else None
+        )
+        async with tenant_session(self.tenant_id) as session:
+            return await agents_service.dispatch_call(
+                session,
+                tenant_id=self.tenant_id,
+                agent_id=self.agent_id,
+                lead_id=None,
+                phone_e164=f"+9190{uuid.uuid4().int % 10**8:08d}",
+                campaign=via,
+            )
+
+
+async def _number_on(account: Account, engine: str, *, line: bool) -> str:
+    ref = f"{engine}:num{uuid.uuid4().hex[:10]}"
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO phone_numbers (id, tenant_id, agent_id, inbound_line_id, e164, "
+                "series, dlt_status, provider, direction, engine_number_ref, created_at, "
+                "updated_at) VALUES (:id, :t, :a, :l, :e, 'standard', 'registered', :p, 'both', "
+                ":r, now(), now())"
+            ),
+            {
+                "id": uuid7(),
+                "t": account.tenant_id,
+                "a": account.agent_id,
+                "l": account.line_id if line else None,
+                "e": f"+9180{uuid.uuid4().int % 10**8:08d}",
+                "p": engine,
+                "r": ref,
+            },
+        )
+    return ref
+
+
+@pytest_asyncio.fixture
+async def account(engines: dict[str, NamedEngine]) -> AsyncIterator[Account]:
+    """An agent live on `bolna`, with a live line and a running campaign of its own."""
+    tenant_id, agent_id, token = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'both' WHERE id = :a"), {"a": agent_id}
+        )
+    await _write_script(tenant_id, agent_id)
+    code, body = await _move(token, agent_id, "activate")
+    assert code == 200, body
+    campaign_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session, tenant_id=tenant_id, agent_id=agent_id, name="Front desk", created_by=None
+        )
+        await lines.save_script(session, line_id, SCRIPT, author="owner")
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, script, "
+                "status) VALUES (:id, :t, :a, 'Renewals', 'service', CAST(:s AS jsonb), 'running')"
+            ),
+            {"id": campaign_id, "t": tenant_id, "a": agent_id, "s": SCRIPT.model_dump_json()},
+        )
+    made = Account(tenant_id, agent_id, line_id, campaign_id)
+    await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    async with tenant_session(tenant_id) as session:
+        await agents_service.publish_campaign_agent(
+            session, tenant_id=tenant_id, campaign_id=campaign_id
+        )
+    yield made
+    async with tenant_session(tenant_id) as session:
+        # The walk and the line count read every client's routes; this account's are done.
+        await session.execute(
+            text("UPDATE engine_agent_routes SET active = false WHERE tenant_id = :t"),
+            {"t": tenant_id},
+        )
+        await session.execute(text("UPDATE calls SET status = 'completed'"))
+
+
+async def _retire(account: Account, ref: str, *, after_grace: bool = True) -> str:
+    """The owed deletion of what was left behind, as the outbox would run it."""
+    if after_grace:
+        async with tenant_session(account.tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE engine_agent_routes SET left_at = now() - interval '10 minutes' "
+                    "WHERE engine_agent_ref = :r AND left_at IS NOT NULL"
+                ),
+                {"r": ref},
+            )
+    payload = {
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+        "old_ref": ref,
+        "left": True,
+    }
+    return await jobs.retire_moved_engine_agent({"job_try": 3}, payload)
+
+
+def _all_on(refs: dict[str, str], engine: str) -> bool:
+    return all(ref.startswith(f"{engine}:") for ref in refs.values())
+
+
+async def test_an_agent_moves_with_its_line_and_campaign_and_back_again(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = await account.refs()
+    assert _all_on(before, "bolna")
+
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    moved = await account.refs()
+    assert _all_on(moved, "pipecat")
+    assert engines["pipecat"]._agents[moved["line"]].name.endswith("Front desk")
+    assert engines["bolna"].deleted == [], "an engine agent was deleted before its time"
+    # The address its results go to names the engine that will send them.
+    assert engines["pipecat"]._agents[moved["agent"]].webhook_url.endswith("/engine/pipecat")
+
+    # Back before anything was cleared up: the same engine agents, not a second set.
+    _select(monkeypatch, "bolna")
+    await account.move("bolna")
+    assert (await account.refs())["agent"] == before["agent"]
+    assert (await account.refs())["line"] == before["line"]
+    # The deletion owed by the first move finds them back in use, and leaves them.
+    for ref in (before["agent"], before["line"]):
+        assert await _retire(account, ref) == "held_again"
+    assert engines["bolna"].deleted == []
+    # What the second move left goes.
+    assert await _retire(account, moved["agent"]) == "retired"
+    assert moved["agent"] in engines["pipecat"].deleted
+
+
+async def test_the_old_engine_agent_waits_for_a_call_and_for_a_dial_about_to_start(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await account.dial(through_campaign=False)
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+
+    with pytest.raises(Retry):
+        await _retire(account, before["agent"], after_grace=False)
+    assert await _retire(account, before["agent"]) == "left_live"
+    assert engines["bolna"].deleted == []
+
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'completed' WHERE engine_call_id = :h"), {"h": handle}
+        )
+    assert await _retire(account, before["agent"]) == "retired"
+
+
+async def test_a_call_started_before_the_switch_is_read_and_ended_where_it_runs(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await account.dial()
+    assert handle.startswith("bolna:")
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+
+    assert (await engine_for(handle).get_execution(handle)).engine_call_id == handle
+    ran_on: list[str] = []
+
+    async def stages(engine: str, *_a: Any) -> str:
+        ran_on.append(f"{engine}/{acting_engine_name()}")
+        return "done"
+
+    monkeypatch.setattr(pipeline, "_ingest_stages", stages)
+    await pipeline.ingest_engine_event({}, {"engine": "bolna", "execution_id": handle})
+    assert ran_on == ["bolna/bolna"], "the old engine's call was settled on the new engine"
+
+
+async def test_a_dial_goes_out_on_the_engine_its_campaign_is_on(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Selected, not moved yet: the campaign goes on calling from the old engine, on its own
+    lines. A handle read just before the move still reaches the agent it was read for."""
+    via = await engine_agent.dial_for(tenant_id=account.tenant_id, campaign_id=account.campaign_id)
+    _select(monkeypatch, "pipecat")
+    assert (await account.dial()).startswith("bolna:")
+
+    await account.move("pipecat")
+    assert (await account.dial()).startswith("pipecat:")
+    async with tenant_session(account.tenant_id) as session:
+        late = await agents_service.dispatch_call(
+            session,
+            tenant_id=account.tenant_id,
+            agent_id=account.agent_id,
+            lead_id=None,
+            phone_e164="+919000000777",
+            campaign=via,
+        )
+    assert late.startswith("bolna:")
+
+
+async def test_lines_are_counted_per_engine(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Calls still running on the old engine take no line from the new one."""
+    for name in ("bolna", "pipecat"):
+        async with untenanted_session() as session:
+            # One line free on each, whatever other tests' calls still hold.
+            held = await session.execute(
+                text("SELECT outbound_lines_on_engine(:h, interval '1 day')"), {"h": f"^{name}:"}
+            )
+        monkeypatch.setattr(get_settings(), f"{name}_max_concurrent_calls", held.scalar_one() + 2)
+    monkeypatch.setattr(get_settings(), "inbound_reserved_lines", 1)
+    await account.dial()
+    with pytest.raises(ProblemError) as full:
+        await account.dial()
+    assert full.value.code == agents_service.LINES_BUSY_RULE
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    assert (await account.dial()).startswith("pipecat:")
+
+
+async def test_a_failing_new_engine_leaves_everything_working_where_it_was(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = await account.refs()
+    engines["pipecat"].down = True
+    _select(monkeypatch, "pipecat")
+    with pytest.raises(ProblemError):
+        await account.move("pipecat")
+    assert await account.refs() == before
+    assert (await account.dial()).startswith("bolna:")
+    async with tenant_session(account.tenant_id) as session:
+        left = await session.execute(
+            text(
+                "SELECT count(*) FROM engine_agent_routes WHERE tenant_id = :t "
+                "AND left_at IS NOT NULL"
+            ),
+            {"t": account.tenant_id},
+        )
+        assert left.scalar() == 0
+    # And it moves as if nothing had happened once the engine answers.
+    engines["pipecat"].down = False
+    await account.move("pipecat")
+    assert _all_on(await account.refs(), "pipecat")
+
+
+async def test_a_number_goes_on_being_answered_by_the_engine_that_holds_it(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = await _number_on(account, "bolna", line=False)
+    theirs = await _number_on(account, "bolna", line=True)
+    await put_line_live(tenant_id=account.tenant_id, line_id=account.line_id)
+    async with tenant_session(account.tenant_id) as session:
+        await agents_service.publish_agent(
+            session, tenant_id=account.tenant_id, agent_id=account.agent_id
+        )
+    before = await account.refs()
+    assert engines["bolna"].inbound_agent_for(own) == before["agent"]
+    assert engines["bolna"].inbound_agent_for(theirs) == before["line"]
+
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    # Still answered, by what stayed behind for exactly that, and it is not cleared up.
+    assert engines["bolna"].inbound_agent_for(own) == before["agent"]
+    assert engines["bolna"].inbound_agent_for(theirs) == before["line"]
+    assert await _retire(account, before["line"]) == "answers_a_number"
+
+    # A change made after the move reaches the callers of that number too.
+    async with tenant_session(account.tenant_id) as session:
+        changed = SCRIPT.model_copy(update={"opening_line": "Good evening, we are open late."})
+        await lines.save_script(session, account.line_id, changed, author="owner")
+    await put_line_live(tenant_id=account.tenant_id, line_id=account.line_id)
+    assert (
+        await walk.refresh_left_engine_agent(
+            {"job_try": 3},
+            {
+                "tenant_id": str(account.tenant_id),
+                "agent_id": str(account.agent_id),
+                "line_id": str(account.line_id),
+                "engine": "bolna",
+                "engine_agent_ref": before["line"],
+            },
+        )
+        == "refreshed"
+    )
+    assert "open late" in engines["bolna"]._agents[before["line"]].system_prompt
+
+    # A silence reaches it as well.
+    async with tenant_session(account.tenant_id) as session:
+        refs = await agents_service.answering_refs(
+            session,
+            row=(
+                await session.execute(
+                    text(agents_service._ONE_ANSWERING_AGENT_SQL), {"aid": account.agent_id}
+                )
+            ).one(),
+        )
+        assert before["line"] in refs and before["agent"] in refs
+
+    # The number given up, what answered it goes.
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE engine_number_ref = :r"),
+            {"r": theirs},
+        )
+    assert await _retire(account, before["line"]) == "retired"
+    async with tenant_session(account.tenant_id) as session:
+        assert await kept_ref(session, engine="bolna", like=(await account.refs())["line"]) is None
+
+
+async def test_a_number_on_the_new_engine_is_answered_there_once_moved(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = await _number_on(account, "pipecat", line=True)
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    assert engines["pipecat"].inbound_agent_for(ref) == (await account.refs())["line"]
+
+
+async def test_a_background_job_republishes_an_agent_where_it_is(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Between selecting an engine and moving this agent, a saved setting must reach its calls
+    and must not move it: a paused switch stays paused."""
+    from apps.api.agents.live_apply import converge_agent
+
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    assert (await converge_agent(tenant_id=account.tenant_id, agent_id=account.agent_id))[0] == (
+        "applied"
+    )
+    assert await account.refs() == before
+
+
+async def test_one_engines_failing_sweep_does_not_stop_the_other(
+    engines: dict[str, NamedEngine],
+) -> None:
+    seen: list[str] = []
+
+    async def sweep() -> str:
+        seen.append(acting_engine_name())
+        if acting_engine_name() == "bolna":
+            raise RuntimeError("down")
+        return "ok"
+
+    with pytest.raises(RuntimeError):
+        await on_every_engine(sweep)
+    assert sorted(seen) == ["bolna", "pipecat"]
+
+
+# --- the walk ------------------------------------------------------------------------------
+
+
+async def _run_from_here(account: Account, to: str) -> UUID:
+    """An open run whose cursor stands just before this account's agent, so the walk meets it
+    and nothing other tests left."""
+    async with untenanted_session() as session:
+        run = await engine_switch.open_run(
+            session,
+            from_engine="bolna" if to == "pipecat" else "pipecat",  # type: ignore[arg-type]
+            to=to,  # type: ignore[arg-type]
+            requested_by=uuid.uuid4(),
+        )
+        await session.execute(
+            text(
+                "UPDATE engine_switch_runs SET cursor_tenant_id = :t, "
+                "cursor_agent_id = '00000000-0000-0000-0000-000000000000' WHERE id = :id"
+            ),
+            {"t": account.tenant_id, "id": run.id},
+        )
+    return run.id
+
+
+async def _only_this_account(monkeypatch: pytest.MonkeyPatch, account: Account) -> None:
+    monkeypatch.setattr(
+        walk,
+        "_NEXT",
+        text(
+            "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
+            "WHERE active AND left_at IS NULL AND engine <> :to "
+            f"AND tenant_id = '{account.tenant_id}' "
+            "AND (CAST(:ct AS uuid) IS NULL OR (tenant_id, agent_id) > "
+            "(CAST(:ct AS uuid), CAST(:ca AS uuid))) ORDER BY tenant_id, agent_id LIMIT :n"
+        ),
+    )
+
+
+async def _run(run_id: UUID) -> engine_switch.Run:
+    async with untenanted_session() as session:
+        row = (
+            await session.execute(
+                text(f"SELECT {engine_switch._RUN_COLUMNS} FROM engine_switch_runs WHERE id = :i"),
+                {"i": run_id},
+            )
+        ).one()
+    return engine_switch._run(row)
+
+
+async def test_the_walk_moves_records_a_failure_and_tries_it_again(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    engines["pipecat"].down = True
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("done")
+    run = await _run(run_id)
+    assert [f.agent_id for f in run.failures] == [account.agent_id]
+    assert run.failures[0].code == "engine_unreachable" and run.moved == 0
+    assert _all_on(await account.refs(), "bolna")
+
+    engines["pipecat"].down = False
+    payload = {
+        "run_id": str(run_id),
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+    }
+    assert await walk.move_agent_to_engine({"job_try": 1}, payload) == "moved"
+    run = await _run(run_id)
+    assert run.failures == () and run.moved == 1
+    assert _all_on(await account.refs(), "pipecat")
+
+
+async def test_a_paused_or_reversed_run_moves_nobody(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    async with untenanted_session() as session:
+        await engine_switch.set_paused(session, paused=True)
+    assert await walk.move_agents_to_engine({}, {"run_id": str(run_id)}) == "not_claimed"
+    assert _all_on(await account.refs(), "bolna")
+    async with untenanted_session() as session:
+        await engine_switch.set_paused(session, paused=False)
+
+    # Changing one's mind half way: the first run is called off, its job does nothing more.
+    _select(monkeypatch, "bolna")
+    back = await _run_from_here(account, "bolna")
+    assert (await _run(run_id)).status == "cancelled"
+    assert await walk.move_agents_to_engine({}, {"run_id": str(run_id)}) == "not_claimed"
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(back)})).startswith("done")
+    assert _all_on(await account.refs(), "bolna")
+
+
+async def test_the_walk_stops_itself_when_the_new_engine_does_not_answer(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    raised: list[str] = []
+    monkeypatch.setattr(walk, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(walk, "STOP_AFTER_UNAVAILABLE", 1)
+    _select(monkeypatch, "pipecat")
+    engines["pipecat"].down = True
+    run_id = await _run_from_here(account, "pipecat")
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("paused")
+    assert (await _run(run_id)).status == "paused" and raised == ["engine_switch_paused"]
+    assert (await account.dial()).startswith("bolna:")
+
+
+async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
+    account: Account, engines: dict[str, NamedEngine]
+) -> None:
+    await _number_on(account, "bolna", line=True)
+    found = await engine_switch.preview("pipecat")
+    mine = next(a for a in found.agents if a.agent_id == account.agent_id)
+    assert (mine.lines, mine.campaigns) == (1, 1)
+    number = next(n for n in found.numbers if n.tenant_id == account.tenant_id)
+    assert (number.held_by, number.answered_by) == ("Bolna", "Front desk")
+    assert _all_on(await account.refs(), "bolna"), "a preview moved something"

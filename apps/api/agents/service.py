@@ -1626,7 +1626,8 @@ async def _apply_inbound_bindings(
     bound = released = failed = 0
     for number_id, e164, series, provider, engine_number_ref in rows:
         holder = engine_holding(provider)
-        if holder is not None and holder != engine.name and engine.name != "fake":
+        here = acting_engine_name()
+        if holder is not None and here not in (holder, "fake"):
             elsewhere = await _bind_on_its_own_engine(
                 session,
                 holder=cast(EngineName, holder),
@@ -1648,6 +1649,15 @@ async def _apply_inbound_bindings(
         if not routes_here:
             unsupported += 1
             continue
+        target = ref
+        if answers and _on_another_engine(ref):
+            # Its line has not been made on this engine yet: this publish does that next and
+            # routes the line's numbers again (`_route_moved_lines`), so nothing is bound to an
+            # engine agent this engine does not have.
+            target = await kept_ref(session, engine=here, like=ref) or ""
+            if not target:
+                unsupported += 1
+                continue
         # The DB's own CHECK constraint is what makes this cast safe: `phone_numbers.series`
         # is `IN ('140', '160', 'standard')`, which is `NumberSeries` exactly.
         spec = ProvisionedNumber(
@@ -1658,7 +1668,7 @@ async def _apply_inbound_bindings(
         )
         try:
             if answers:
-                await engine.bind_inbound_number(ref, spec)
+                await engine.bind_inbound_number(target, spec)
                 bound += 1
             else:
                 await engine.unbind_inbound_number(spec)
@@ -1742,6 +1752,25 @@ _LIVE_LINE_REFS_SQL: Final = (
     "SELECT engine_agent_ref FROM inbound_lines WHERE agent_id = :aid AND archived_at IS NULL "
     "AND published_at IS NOT NULL AND engine_agent_ref IS NOT NULL ORDER BY created_at, id"
 )
+
+
+async def _route_moved_lines(
+    session: AsyncSession,
+    engine: VoiceEngine,
+    *,
+    agent_id: UUID,
+    ref: str | None,
+    answers: bool,
+    lines_answer: bool,
+    before: Sequence[str],
+) -> None:
+    """Route the agent's numbers once more when this publish made its lines on another engine
+    (D-1097): the first routing ran while they were still on the old one. Nothing is sent on an
+    ordinary publish, whose lines keep the engine agents they had."""
+    if await live_line_refs(session, agent_id=agent_id) != list(before):
+        await route_inbound_numbers(
+            session, engine, agent_id=agent_id, ref=ref, answers=answers, lines_answer=lines_answer
+        )
 
 
 async def live_line_refs(session: AsyncSession, *, agent_id: UUID) -> list[str]:
@@ -2895,10 +2924,11 @@ async def _own_model_in_workspace(
     return config, own_rate
 
 
-def _on_another_engine(ref: str | None, engine: VoiceEngine) -> bool:
-    """Was this engine agent made by another engine than the one being published to? It cannot
-    be updated here; its holder is made again here and the old one left (`engine_moves`)."""
-    return bool(ref) and engine_of_handle(str(ref), selected=get_settings().engine) != engine.name
+def _on_another_engine(ref: str | None) -> bool:
+    """Was this engine agent made by another engine than the one being acted on? It cannot be
+    updated here; its holder is made again here and the old one left (`engine_moves`)."""
+    selected = get_settings().engine
+    return bool(ref) and engine_of_handle(str(ref), selected=selected) != acting_engine_name()
 
 
 def _moves_workspace(existing_ref: str | None, config: AgentConfig) -> bool:
@@ -3026,7 +3056,7 @@ def _refuse_adoption(adopt_ref: str, *, held: str | None, config: AgentConfig) -
     if (
         held not in (None, adopt_ref)
         or _moves_workspace(adopt_ref, config)
-        or _on_another_engine(adopt_ref, get_engine())
+        or _on_another_engine(adopt_ref)
     ):
         raise ProblemError.conflict(
             "engine_agent_not_adoptable",
@@ -3703,12 +3733,12 @@ async def publish_agent(
     # engine agent it left here before. The other engine's keeps answering until this
     # transaction commits, and after it while it has a call or a number.
     left: str | None = None
-    if isinstance(existing_ref, str) and _on_another_engine(existing_ref, engine):
+    if isinstance(existing_ref, str) and _on_another_engine(existing_ref):
         left = None if onto_test_copy else existing_ref
         existing_ref = (
             None
             if onto_test_copy
-            else await kept_ref(session, engine=engine.name, like=existing_ref)
+            else await kept_ref(session, engine=acting_engine_name(), like=existing_ref)
         )
     if isinstance(existing_ref, str) and _moves_workspace(existing_ref, config):
         moved_from, existing_ref = existing_ref, None
@@ -4004,7 +4034,17 @@ async def publish_agent(
         await republish_running_variants(session, tenant_id=tenant_id, agent_id=agent_id)
         # The agent's lines speak in its voice: a voice, setting, notice, action or
         # training change reaches the calls they answer too (D-997).
+        lines_before = await live_line_refs(session, agent_id=agent_id)
         await republish_lines(session, tenant_id=tenant_id, agent_id=agent_id)
+        await _route_moved_lines(
+            session,
+            engine,
+            agent_id=agent_id,
+            ref=ref,
+            answers=answers_inbound,
+            lines_answer=takes_calls,
+            before=lines_before,
+        )
         # And its running campaigns, each its own engine agent in this voice (D-1003).
         await republish_campaign_agents(session, tenant_id=tenant_id, agent_id=agent_id)
         # An opening put live without the notices switched on is rewritten to say them in
@@ -4086,7 +4126,17 @@ async def _publish_without_engine_agent(
         truthful_answer_proven=False,
     )
     await republish_running_variants(session, tenant_id=tenant_id, agent_id=agent_id)
+    lines_before = await live_line_refs(session, agent_id=agent_id)
     await republish_lines(session, tenant_id=tenant_id, agent_id=agent_id)
+    await _route_moved_lines(
+        session,
+        engine,
+        agent_id=agent_id,
+        ref=None,
+        answers=False,
+        lines_answer=takes_calls,
+        before=lines_before,
+    )
     await republish_campaign_agents(session, tenant_id=tenant_id, agent_id=agent_id)
     await queue_opening_notices(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
@@ -4361,7 +4411,7 @@ async def publish_variant(
     # is (D-693); the old arm is deleted after this transaction commits.
     moved_from: str | None = None
     if existing_ref and (
-        _on_another_engine(existing_ref, engine) or _moves_workspace(existing_ref, config)
+        _on_another_engine(existing_ref) or _moves_workspace(existing_ref, config)
     ):
         moved_from, existing_ref = existing_ref, None
     if existing_ref:
@@ -4754,10 +4804,10 @@ async def publish_line(
         existing_ref = adopt_ref
     moved_from: str | None = None
     left: str | None = None
-    if existing_ref and _on_another_engine(existing_ref, engine):
+    if existing_ref and _on_another_engine(existing_ref):
         # The line's engine agent on the engine it is leaving (D-1097), as `publish_agent`'s.
         left = existing_ref
-        existing_ref = await kept_ref(session, engine=engine.name, like=existing_ref)
+        existing_ref = await kept_ref(session, engine=acting_engine_name(), like=existing_ref)
     if existing_ref and (
         _moves_workspace(existing_ref, config)
         or (in_developer and scope_of(existing_ref) is not None)
@@ -5512,7 +5562,7 @@ async def publish_campaign_agent(
         existing_ref = adopt_ref
     moved_from: str | None = None
     if existing_ref and (
-        _on_another_engine(existing_ref, engine)
+        _on_another_engine(existing_ref)
         or _moves_workspace(existing_ref, config)
         or (in_developer and scope_of(existing_ref) is not None)
     ):
