@@ -203,15 +203,12 @@ CHANNEL = "whatsapp"
 # ladder: both are racing the same 2-minute hot-lead SLO.
 RETRY_BACKOFF_S: tuple[float, ...] = (15.0, 45.0)
 
-# The template body a human must submit for approval, kept next to the code that fills
-# it so the two cannot drift:
-#
-#     "Calevate: your AI agent flagged a call ({{1}}). Open your dashboard to see the
-#      details and follow up."
-#
-# The approved template on file before 5 Nov 2026 said "a hot lead just came in"; a business
-# that sells nothing has no hot leads, so the template above must be submitted for approval
-# and `whatsapp_template_hot_lead` pointed at it (an operator step).
+# The template body a human must submit for approval is
+# `apps/api/notifications/owner_whatsapp_templates.json` (`hot_lead`), whose variable count
+# `tests/owner_messages_guard_test.py` holds to this one. The approved template on file
+# before 5 Nov 2026 says "a hot lead just came in"; a business that sells nothing has no
+# hot leads, so the draft must be submitted and `whatsapp_template_hot_lead` pointed at it
+# (a founder step).
 #
 # ONE variable, no consumer name, no phone number, no call summary. Meta rejects
 # templates whose variables could be arbitrary content, and we would fail a DPDP

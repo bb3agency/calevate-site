@@ -67,6 +67,7 @@ from apps.api.authn import codes
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import label_or_key, shown_or
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
@@ -898,12 +899,12 @@ def reason_label(reason: dict[str, Any]) -> str:
     Follow-up's own `why`, never anything the caller said."""
     kind = reason.get("kind")
     if kind == "outcome":
-        return str(reason.get("label") or reason.get("key") or "")
+        return label_or_key(reason.get("label"), reason.get("key"))
     if kind == "field":
-        values = ", ".join(str(v) for v in reason.get("values") or [])
-        return f"{reason.get('label') or reason.get('key')}: {values}"
+        values = ", ".join(shown_or(v, "") for v in reason.get("values") or [])
+        return f"{label_or_key(reason.get('label'), reason.get('key'))}: {values}"
     if kind == "follow_up":
-        return str(reason.get("why") or "")
+        return shown_or(reason.get("why"), "")
     if kind == "in_call":
         return "Needs a person"
     return ""

@@ -31,6 +31,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.crm.service import redacted_summary
@@ -94,7 +95,7 @@ _ALERT_SQL: Final = (
     "COALESCE(l.name, (SELECT lp.name FROM leads lp WHERE lp.agent_id = ta.agent_id "
     "  AND lp.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END "
     "  AND lp.deleted_at IS NULL ORDER BY lp.updated_at DESC LIMIT 1)), "
-    "c.caller_id_hidden, l.phone_e164 "
+    "c.caller_id_hidden, l.phone_e164, (c.trial_call OR c.paid_test_call) "
     "FROM team_alerts ta "
     "JOIN team_alert_contacts tc ON tc.id = ta.contact_id "
     "JOIN calls c ON c.id = ta.call_id "
@@ -212,6 +213,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             caller_name,
             caller_hidden,
             lead_phone,
+            test_call,
         ) = row
         if status == "sent":
             return "duplicate"
@@ -237,7 +239,8 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         link = f"{CONSOLE_BASE}/c/{slug}/calls/{call_id}"
         if destination.channel == "whatsapp":
             why = "; ".join(
-                [line for line in (_reason_line(r) for r in reasons or []) if line]
+                ([TEST_CALL_WORDS] if test_call else [])
+                + [line for line in (_reason_line(r) for r in reasons or []) if line]
                 + ([f"Agent noted: {_one_line(problem)}"] if problem else [])
             )
             delivered = await _whatsapp(
@@ -245,7 +248,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
                 tenant_id,
                 destination,
                 {
-                    "name": _one_line(caller_name) or "not captured",
+                    "name": shown_or(caller_name, "not captured"),
                     "phone": phone or "not recorded",
                     "why": why or "Needs your team",
                     "link": link,
@@ -261,6 +264,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
                 problem=problem,
                 summary=redacted_summary(summary) if trigger != "in_call" else None,
                 link=link,
+                test_call=bool(test_call),
             )
             delivered = await _send(destination.address, body, business=str(business or ""))
         if delivered:
@@ -351,16 +355,23 @@ async def _finish(session: Any, alert_id: UUID, status: str, attempt: int) -> No
     )
 
 
+#: Said first about one of the business's own test calls, so the team does not ring back
+#: the owner who was testing.
+TEST_CALL_WORDS: Final = "This was a test call"
+
+
 def _reason_line(reason: dict[str, Any]) -> str | None:
+    """One reason as the team alert names it: the owner's words (`reason_label`) behind the
+    kind's own lead-in."""
     kind = reason.get("kind")
+    words = team_alert_service.reason_label(reason)
+    if not words or kind == "in_call":
+        return None
     if kind == "outcome":
-        return f"Call ended as: {_one_line(str(reason.get('label') or reason.get('key') or ''))}"
-    if kind == "field":
-        values = ", ".join(_one_line(str(v)) for v in reason.get("values") or [])
-        return f"{_one_line(str(reason.get('label') or reason.get('key') or ''))}: {values}"
+        return f"Call ended as: {words}"
     if kind == "follow_up":
-        return f"Follow-up: {_one_line(str(reason.get('why') or ''))}"
-    return None
+        return f"Follow-up: {words}"
+    return words
 
 
 def compose_alert(
@@ -373,6 +384,7 @@ def compose_alert(
     problem: str,
     summary: str | None,
     link: str,
+    test_call: bool = False,
 ) -> str:
     """The alert's text. `email_render.from_text` reads its structure: a blank line starts a
     paragraph and a paragraph that is one URL becomes the button, so every untrusted value is
@@ -380,8 +392,9 @@ def compose_alert(
     when = at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if at else "not recorded"
     lines = [
         f"{_one_line(agent_name)} needs someone from your team to follow up with a caller.",
+        *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
         "",
-        f"Name: {_one_line(caller_name) or 'not captured'}",
+        f"Name: {shown_or(caller_name, 'not captured')}",
         f"Phone: {phone or 'not recorded'}",
         f"Call time: {when}",
     ]

@@ -44,7 +44,6 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +53,7 @@ from apps.api.billing.service import plan_tier_of
 from apps.api.billing.trials import TrialState, read_trial
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
@@ -94,14 +94,6 @@ class Recipient:
     #: Not yet paid, so the trial is the test-calls-only kind (D-697,
     #: `compliance/trial_access.restricting_trial`): no inbound, no calls to leads.
     restricted: bool = False
-
-
-def ist_moment(instant: datetime) -> str:
-    """An instant as `10 Oct 2026, 10:58 pm IST`, the zone named because the reader may
-    not be in India."""
-    local = instant.astimezone(IST)
-    stamp = local.strftime("%d %b %Y, %I:%M %p")
-    return f"{stamp[:-2]}{stamp[-2:].lower()} IST"
 
 
 def _days(count: int) -> str:

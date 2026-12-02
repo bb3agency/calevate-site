@@ -72,7 +72,7 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 
 | # | Email | Trigger | Recipient | Subject today | Code |
 |---|---|---|---|---|---|
-| L1 | Hot lead | a call makes its lead hot or matches the agent's rule (2-minute SLO, D-967) | billing address, unless it is also a team address told about the call | Hot lead from your AI agent | `workers/notifications.py` |
+| L1 | Hot lead | a call makes its lead hot or matches the agent's rule (2-minute SLO, D-967) | billing address, unless it is also a team address told about the call | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | `workers/notifications.py` |
 | L2 | Caller needs your team | the same calls as L1, to the team half of the hot-lead list | every verified team address | A caller needs your team | `workers/team_alerts.py` |
 | L3 | Caller-alert address code | a team contact address is added (SEC sender: it is a code) | that address | Your code for caller alerts | `workers/team_alerts.py` |
 
@@ -173,7 +173,7 @@ Footer reason lines, by purpose:
 | N8b | Your number will be released on {date} | Your number will be released | Keep it by {action} before {date}. | Open phone numbers |
 | N8c | We released your phone number | Your number was released | {agent}'s number is no longer yours. | Open phone numbers |
 | N9 | What your callers asked this week | What your callers asked | {agent} took {n} calls. Here is what callers asked that the agent could not answer. | Add answers |
-| N11 | Today: {n} calls answered, {n} new leads | Your day on the phones | {n} calls answered and {n} missed today. · {n} new leads, {n} of them hot. · {n} call-backs waiting for you. Facts: spent today, cost per lead today, up to three hot leads by name with the number masked to its last two digits. Built on `product_email` already. | Open your dashboard |
+| N11 | Today: {n} calls answered, {n} new leads | Your day on the phones | {n} calls answered and {n} missed today. · {n} new leads, {n} of them at {goal stage name}. · {n} call-backs waiting for you. Facts: spent today, cost per lead today, up to three people at the goal stage by name, each under their call's outcome, with the number masked to its last two digits. Built on `product_email` already. | Open your dashboard |
 
 ### Billing
 
@@ -201,7 +201,7 @@ Facts block on every billing mail: Amount, Balance (where known), Date (IST).
 
 | # | Subject | Heading | Lines | Button |
 |---|---|---|---|---|
-| L1 | New hot lead from {agent} | A hot lead is waiting | {agent} marked a caller as a hot lead at {time}. Call them back soon. | Open the lead |
+| L1 | {the call's outcome}: a call your AI agent flagged | Someone is waiting for you | Your AI agent flagged this {lead noun} for you. Name, masked number, stage by the business's own name, why. | Open the lead |
 | L2 | A caller needs your team: {agent} | A caller needs your team | {agent} needs someone to follow up with {caller}. | Open the call |
 
 The hot-lead and team-alert bodies stay redacted exactly as today (`redact()`, no full
