@@ -14,6 +14,7 @@ from calevate_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
 )
+from calevate_shared.voice_session import HearingConfig, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
 from voice_worker import logs
@@ -21,8 +22,10 @@ from voice_worker.carrier import read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
+from voice_worker.providers import build_hearing, build_voice
 from voice_worker.recorder import Recorder
 
+from tests.conftest import session_for, worker_settings
 from tests.fake_carrier import claim_query
 
 # -- the claim ---------------------------------------------------------------------------------
@@ -195,3 +198,31 @@ def test_our_lines_come_in_the_calls_language_or_english() -> None:
     assert line_for("trouble", "te") == line_for("trouble", "te-IN")
     assert line_for("trouble", "ml-IN") == line_for("trouble", "en-IN")
     assert all(stand_in_voice())
+
+
+# -- what a provider is asked for ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("language", "asked"), [("te-IN", "te-IN"), (None, "auto")])
+async def test_sarvam_is_asked_to_decide_the_turns_at_the_phones_own_rate(
+    language: str | None, asked: str
+) -> None:
+    heard = HearingConfig(model="saaras:v4", language=language, keyterms=["Varsha"], silence_ms=250)
+    hearing = build_hearing(worker_settings("http://x"), heard, "k", a_ledger())
+    hearing._sample_rate = 8000
+    query = hearing._query_params()
+    assert query["language_code"] == asked
+    assert (query["stream_type"], query["endpointing"], query["silence_duration_ms"]) == (
+        "fast",
+        "vad",
+        250,
+    )
+    assert (query["sample_rate"], json.loads(query["keyterms"])) == (8000, ["Varsha"])
+
+
+def test_odia_is_spoken_under_the_name_sarvam_gives_it() -> None:
+    session = VoiceSession.model_validate(
+        session_for("k", "http://x", speaking={"language": "or-IN", "speed": 9.0})
+    )
+    voice = build_voice(worker_settings("http://x"), session, a_ledger())
+    assert (voice._settings.language, voice._settings.pace) == ("od-IN", 2.0)

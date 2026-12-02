@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import suppress
-from typing import Final, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 
 from calevate_shared.voice_session import EndReason, VoiceSession
 from loguru import logger
@@ -130,6 +130,7 @@ class Conductor:
         self._speech_lost = 0
         self._speech_sent_at = began
         self._tools = 0
+        self._tasks: set[asyncio.Task[None]] = set()
         self._written = asyncio.Event()
         self._written.set()
 
@@ -171,7 +172,7 @@ class Conductor:
     def person_spoke_first(self) -> None:
         """Whoever picked up has said something, which the opening was waiting for."""
         if not self._opened and self._ready is not None:
-            asyncio.get_running_loop().create_task(self._open())
+            self._spawn(self._open())
 
     def streamed(self) -> None:
         """A piece of the caller's audio arrived, whatever is in it."""
@@ -251,7 +252,13 @@ class Conductor:
         usable = bool(error.processor is None or error.processor.is_usable)
         kind = type(error.exception).__name__ if error.exception else ""
         logger.bind(part=part, usable=usable, error=kind).warning("provider_failed")
-        asyncio.get_running_loop().create_task(self._after_failure(part, usable))
+        self._spawn(self._after_failure(part, usable))
+
+    def _spawn(self, work: Coroutine[Any, Any, None]) -> None:
+        # Held until it is done: the event loop keeps only a weak reference to a task.
+        task = asyncio.get_running_loop().create_task(work)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
     async def _after_failure(self, part: ProviderPart, usable: bool) -> None:
         if part == "speaking":

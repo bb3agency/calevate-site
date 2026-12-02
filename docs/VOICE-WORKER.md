@@ -1,0 +1,180 @@
+# The call loop (`apps/voice-worker`)
+
+What answers and places our calls when `ENGINE=pipecat` (D-1097). One process takes a phone
+carrier's audio stream, hears through Sarvam, answers with our Gemini, speaks through Sarvam
+(Clear) or Cartesia (Studio), and tells our API what happened. Running it, deploying it and what its
+log lines mean: `runbooks/voice-worker.md`.
+
+**Evidence.** Everything below was run against local doubles of Sarvam, Gemini, Cartesia, both
+carriers and our API, which follow the pages under `own-loop-findings/2026-12-02/`. No real
+provider, carrier or phone has been used. What only a real account can show is the last section.
+
+## One call
+
+```
+carrier --wss--> serve.py or bot.py
+                  read the carrier's `start` and our claim from the address
+                  POST /v1/worker/voice/open        -> VoiceSession, or a refusal: close
+                  talk
+                  PUT the audio to the signed address
+                  POST /v1/worker/voice/{ref}/end   -> one CallReport
+```
+
+The process holds one standing secret, `WORKER_API_TOKEN`. The prompt, the voice, the provider keys,
+the tools and the manners of a call arrive in `VoiceSession` when it connects
+(`calevate_shared/voice_session.py`) and leave with it, so a change in the console reaches the next
+call. It holds no carrier credential: closing the stream ends the call on both carriers.
+
+```
+carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard -> voice
+           -> carrier out -> Mouth -> agent's turns
+```
+
+| File | Holds |
+|---|---|
+| `serve.py`, `bot.py` | Our own server (many calls, a cap, a drain); Pipecat Cloud's entry point (one call) |
+| `voice_worker/call.py` | One call from its socket to its report; the pipeline |
+| `voice_worker/carrier.py` | The two carriers' first message, our claim, the framing |
+| `voice_worker/api_client.py` | Our API: open, report, hand-over, tools, the recording |
+| `voice_worker/providers.py` | Sarvam, Gemini and Cartesia, and where Pipecat's own services are overridden |
+| `voice_worker/stages.py` | The three points where a call is watched |
+| `voice_worker/manners.py` | When it opens, waits, asks, recovers and hangs up: one clock |
+| `voice_worker/ledger.py` | What was really said, heard and spent |
+| `voice_worker/guard.py` | What the model wrote, made fit to be said |
+| `voice_worker/tools.py` | The business's tools, hang up, recorded message, hand-over |
+| `voice_worker/recorder.py` | Both sides of the call on disk, then one stereo file |
+| `voice_worker/lines.json` | The few sentences the loop says itself. **The Telugu and Hindi ones are machine drafts waiting for the founder** |
+
+It is a project of its own with its own `uv.lock`, not a member of the root workspace: Pipecat holds
+protobuf and numpy to ranges the API does not share. From `apps/voice-worker`:
+
+```
+uv sync
+uv run pytest -q          # whole calls in real time, about six minutes
+uv run mypy
+```
+
+## How it behaves
+
+- **Turns** are Sarvam's to decide (`saaras:v4`, its own detector, `stream_type=fast`). No local
+  detector runs: one not made for Indian lines holds turns open on a fan or a passing bus.
+- **Talking over the agent.** With `interrupt_words` above 1, that many words stop it. Fewer do not,
+  and stay in the transcript. A short answer spoken over the agent's last two seconds is answered
+  once it stops: "yes" over the end of a question is the answer.
+- **The opening** is said word for word. Until it has begun to sound, nothing the caller says takes
+  its place, because the notices are in it. After that it can be interrupted like any other line.
+- **What was heard is what is remembered.** A reply cut off is trimmed to the sound that had played,
+  in whole words, in the conversation the model sees and in the report. Where in the sentence the
+  sound had got to is an ESTIMATE from its length.
+- **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye, unless the caller speaks.
+- **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
+  closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
+  nudge.
+- **Limit.** Half a minute before `max_call_seconds` the model is told to finish. Six seconds before
+  it, the agent says it must stop, so the call ends inside the carrier's own limit.
+- **Recorded message.** On a call we place, the model may end it when it hears one
+  (`leave_on_voicemail`). It is told by what the voice says, not by a word list.
+
+## When something fails
+
+| What fails | What the caller hears |
+|---|---|
+| Gemini is slow | The filler line; a second request after 3 seconds |
+| Gemini errors or answers nothing | A second try at once; then "could you say it again?"; twice in a row, an apology and the end |
+| Sarvam's hearing drops | Nothing: it reopens, and up to 8 seconds spoken meanwhile are heard |
+| Hearing cannot be reached | An apology and the end |
+| The voice drops or makes no sound | The sentence again, on a new socket |
+| The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
+| A tool fails or takes over 6 seconds | The agent says it did not work; it is told never to say it was done |
+| The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
+| Our API is down when a call connects | The line closes |
+| Our API is down when it ends | The report is tried for about five minutes |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
+
+`failed_provider` on the report names the first part that failed badly enough for the caller to
+notice; a failure that was hidden leaves it empty.
+
+## The report
+
+- Times are milliseconds from the moment the carrier's stream started, and the recording keeps the
+  same clock. `first_token_ms` and `first_audio_ms` count from the caller's last sound: the silence
+  that ended the turn is inside them, as it is for the caller.
+- `spoken_characters` is every character sent to a voice, the spaces between sentences, fillers and
+  words nobody heard included, because that is what is billed. `heard_seconds` is the audio sent to
+  Sarvam. `input_tokens` includes `cached_input_tokens`. A model request abandoned before its first
+  words counts nothing, though Google may bill its input.
+- The recording is 16-bit stereo WAV at 8 kHz, the caller left and the agent right, about 2 MB a
+  minute, sent with `Content-Type: audio/wav`. An address signed for another type refuses it.
+- `prompt_sha256` is of the text the model service holds, read back from it.
+
+## Privacy
+
+Logs are one JSON line each and carry ids, counts and codes. A record from Pipecat or a provider's
+SDK keeps only its place, its level and the kind of exception: their warnings and errors quote
+speech, so no level is safe (`voice_worker/logs.py`). Nothing of a call stays on disk: its audio is
+deleted once uploaded, and what a killed process left is deleted when the next one starts.
+
+## How many calls
+
+Measured on 2 Dec 2026 with `scripts/load_voice_worker.py`: one process in a container with a CPU
+limit, recording on, every phone talking for the whole minute (nine turns). Every call in every row
+was reported, with no provider failure.
+
+| CPU limit | Calls at once | CPU used | Memory | Answer, median | Answer, 95th | Gaps in a minute of sound |
+|---|---|---|---|---|---|---|
+| 1 | 1 | 0.05 | 119 MB | 590 ms | too few turns | 0.0 |
+| 1 | 10 | 0.30 | 137 MB | 587 ms | 597 ms | 0.0 |
+| 1 | 20 | 0.47 | 162 MB | 595 ms | 614 ms | 0.0 |
+| 1 | 30 | 0.63 | 187 MB | 607 ms | 648 ms | 0.0 |
+| 1 | 40 | 0.83 | 211 MB | 633 ms | 953 ms | 5.91 |
+| 1 | 50 | 0.91 | 235 MB | 975 ms | 1372 ms | 14.43 |
+| 2 | 20 | 0.57 | 161 MB | 589 ms | 904 ms | 0.0 |
+| 2 | 30 | 0.58 | 187 MB | 604 ms | 637 ms | 0.0 |
+| 2 | 40 | 0.79 | 211 MB | 630 ms | 781 ms | 0.0 |
+| 2 | 50 | 0.91 | 237 MB | 745 ms | 984 ms | 2.09 |
+
+"Answer" is the caller's last sound to the agent's first, which includes 250 ms of silence that ends
+the turn and about 250 ms the doubles wait on purpose. A gap is sound over 80 ms behind the piece
+before it.
+
+**One process carries 30 calls on one CPU with no change the caller could hear; at 40 it starts to
+be late, and at 50 it is.** A second CPU barely helps, because Python runs one thread: more calls
+means more processes, one to a CPU. `MAX_CALLS` is 20 by default, a third below the measured figure,
+for what this leaves out: TLS on every socket, a slower server core than the one measured on, and
+calls all starting at once. The measuring machine (a 16-thread laptop running Docker) was also
+building images and running other work during some rows, so read them as about right and measure
+again on the real host before raising the cap:
+
+```
+python scripts/load_voice_worker.py --cpus 1 --calls 20,30,40
+```
+
+Two stalls found this way are gone (`voice_worker/warm_up.py`, `providers._gemini`): a full garbage
+collection held every call for about 110 ms, and building a Gemini client for each call for about 80.
+At 20 calls they were 11 gaps in a minute of sound, and are now none.
+
+## What other code must match
+
+- `POST .../hand-over` has no body. A 2xx means the carrier is moving the call; anything else and the
+  agent says nobody could be reached.
+- `POST .../open` is tried twice, so opening the same call again must return the same session. A 4xx
+  is taken as "no such call".
+- A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
+  must be a JSON object.
+- Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
+  door.
+- The speaking rules (`spoken_style.json`, `call_words.json`) are the ones in the image. A word the
+  founder edits in the console reaches calls through the prompt at once and through this guard at
+  the next build.
+
+## What only a real account can show
+
+1. That Plivo and Exotel reach the address, stream as their pages say and end the call when the
+   stream closes. Exotel's page gives 60 minutes as the longest stream.
+2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
+   first sound, on a Mumbai host, over a phone.
+3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms` and `interrupt_words` should be.
+4. That the model calls `end_call` and `voicemail_reached` when it should, and only then.
+5. How near the estimate of where a cut-off reply stopped is. Compare it with the recording.
+6. Pipecat Cloud: the image builds, starts and takes a call here on its own base image; their
+   gateway, scaling and deploy have not been used.

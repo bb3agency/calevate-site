@@ -181,6 +181,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # By its own name, so its records are known as ours (`voice_worker/logs.py`).
+    from serve import main as run
+
+    run()
 
 __all__ = ["Board", "DrainingServer", "build_app", "main", "make_server"]

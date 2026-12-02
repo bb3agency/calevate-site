@@ -18,7 +18,9 @@ from loguru import logger
 if TYPE_CHECKING:
     from loguru import Message, Record
 
-_OURS: Final = ("voice_worker", "bot", "serve", "__main__")
+#: `__main__` is not here: on Pipecat Cloud it is their program, which logs a failed call's
+#: exception text. `serve.py` names itself instead.
+_OURS: Final = ("voice_worker", "bot", "serve")
 
 
 def _is_ours(name: str | None) -> bool:
