@@ -20,7 +20,7 @@ from typing import Any, Final
 from calevate_shared.config import SELECTABLE_ENGINES
 from calevate_shared.engine import VoiceEngine
 
-from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES
+from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine
 from apps.api.engine.text_split import split_for_text_cap
 from apps.api.engine.thinnest import (
     CALL_SECONDS_MAX,
@@ -150,10 +150,9 @@ OWN_KEYS_LIMITS: Final = HostedAgentLimits(
 )
 
 _LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {
-    # Every engine but ThinnestAI runs real calls on our own keys.
-    **dict.fromkeys(SELECTABLE_ENGINES, OWN_KEYS_LIMITS),
+    # Every engine but ThinnestAI runs real calls on our own keys; `fake` runs none.
+    **dict.fromkeys(SELECTABLE_ENGINES - {"fake"}, OWN_KEYS_LIMITS),
     "thinnest": THINNEST_LIMITS,
-    "fake": NO_HOSTED_LIMITS,
 }
 
 #: The call-behaviour values every agent of an engine is published with that only a deploy
@@ -164,7 +163,7 @@ _LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {
 #: the worker-start republish instead of surfacing as drift on each one.
 PLATFORM_AGENT_VALUES: Final[dict[str, dict[str, Any]]] = {
     "thinnest": {**PLATFORM_VOICE_VALUES, **PLATFORM_AGENT_FIELDS},
-    "bolna": PLATFORM_DOCUMENT_VALUES,
+    BolnaEngine.name: PLATFORM_DOCUMENT_VALUES,
 }
 
 
@@ -240,7 +239,7 @@ _NUMBER_CONSOLE_BY_ENGINE: Final[dict[str, EngineNumberConsole]] = {
 
 
 #: Engines an operator knows by a name of their own and whose numbers need no console step.
-_LABELS: Final[dict[str, str]] = {"bolna": "Bolna", "pipecat": "our own call loop"}
+_LABELS: Final[dict[str, str]] = {BolnaEngine.name: "Bolna", "pipecat": "our own call loop"}
 
 
 def engine_platform_label(engine: VoiceEngine) -> str:
