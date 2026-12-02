@@ -3,6 +3,26 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.10.0 — 03-Dec-2026
+
+Two new voice engines beside ThinnestAI, and a switch between them (D-1097). Calls stay on
+ThinnestAI until the switch is pressed.
+
+- **Our own call loop.** Calls can run on our own program over Plivo or Exotel: the caller is
+  heard by Sarvam, answered by our Gemini, and Clear speaks on Sarvam, Studio on Cartesia.
+- **Bolna.** The same agents can run on Bolna with the same keys and voices, and a backup for
+  hearing, thinking and speaking.
+- **Switch engine (admin).** Each engine has a set-up page with every key, setting, price and
+  voice it needs, a check that asks each account whether it answers, and Try it with one
+  agent. A switch moves agents one at a time, can be paused, and goes back the same way.
+  Calls in progress finish where they are.
+- **Numbers (admin).** Add a number gives a client a spare number or buys one on the engine you
+  choose, before or after a switch. The free-trial number works on every engine.
+- **Agent page.** Settings the engine in use does not follow are no longer shown.
+- **Knowledge.** On the new engines agents look answers up in our own store during the call.
+- **Deletions by hand (admin).** A call record a company can only delete on request is listed
+  with the message to send and where to record the answer.
+
 ## 0.9.6 — 02-Dec-2026
 
 - **Mistakes on real calls.** A speaking habit the healer fixed now says so on the agent's
