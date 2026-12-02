@@ -229,8 +229,19 @@ class CallMistakeOut(Strict):
     turn_idx: int
     #: What has been done about it since: `repaired`, the line or campaign's script was
     #: repaired of what caused it after this call; `repairing`, Pip is repairing that script
-    #: now; `told`, no script repair reached it, so our team has it (`agents/script_heal`).
-    fix: Literal["repaired", "repairing", "told"]
+    #: now; `in_script`, a line of that script still causes it, so the owner can have it
+    #: fixed there (`script_heal.still_in_script`); `told`, no line of the script causes it,
+    #: so our team has it as a rule of how the agent speaks.
+    fix: Literal["repaired", "repairing", "in_script", "told"]
+
+
+class CallFixScriptOut(Strict):
+    """The script a fix of this call's mistakes goes in: the inbound line it rang through,
+    else its campaign (a campaign's Test call included)."""
+
+    kind: Literal["campaign", "inbound_line"]
+    id: UUID
+    name: str
 
 
 class CallProgressStepOut(Strict):
@@ -489,9 +500,13 @@ class CallDetailOut(CallSummaryOut):
     #: "Strong interest" for a business that sells nothing
     #: (`calevate_shared.extraction.interest_moments_label`).
     interest_moments_label: str
-    #: What the agent got wrong on this call, in call order (D-949). Required for
-    #: `moments`' reason.
+    #: What the agent got wrong on this call (D-949), most worth the owner's attention first
+    #: (`call_mistakes.call_rank`). Required for `moments`' reason.
     mistakes: list[CallMistakeOut]
+    #: How many of `mistakes` the page shows before "Show all" (`call_mistakes_shown`).
+    mistakes_shown: int
+    #: Where an `in_script` mistake is fixed; null when the call ran on no line or campaign.
+    mistakes_script: CallFixScriptOut | None
     #: Where the call got to against its script's step outcomes, in step order; empty for a
     #: call never judged. Required for `moments`' reason.
     steps: list[CallProgressStepOut]

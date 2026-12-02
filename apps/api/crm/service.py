@@ -40,7 +40,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import script_heal
 from apps.api.agents.business_hours import count_after_hours_calls
-from apps.api.agents.call_mistakes import StoredTurn, call_lookup_figures
+from apps.api.agents.call_mistakes import (
+    StoredTurn,
+    agent_kind_calls,
+    call_lookup_figures,
+    call_rank,
+)
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.agents.languages import platform_default_language
@@ -50,6 +55,7 @@ from apps.api.callbacks.service import booked_by as callbacks_booked_by
 from apps.api.callbacks.service import time_from as callbacks_time_from
 from apps.api.campaigns.notes import account_fields, call_job
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
@@ -77,6 +83,7 @@ from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
 from apps.api.crm.schemas import (
     CallCallbackOut,
     CallDetailOut,
+    CallFixScriptOut,
     CallGoalOut,
     CallHolderRefOut,
     CallMistakeOut,
@@ -478,30 +485,75 @@ async def _call_mistakes_out(
     session: AsyncSession,
     call_id: UUID,
     *,
+    agent_id: UUID,
     campaign_id: UUID | None,
     inbound_line_id: UUID | None,
     started_at: datetime | None,
-) -> list[CallMistakeOut]:
-    """The call's mistakes, each with what was done since: the script it was spoken from
-    repaired of it, being repaired, or else with our team (`script_heal.call_fix_states`).
+) -> tuple[list[CallMistakeOut], CallFixScriptOut | None]:
+    """The call's mistakes, most worth the owner's attention first (`call_mistakes.call_rank`),
+    each with what was done since: the script it was spoken from repaired of it, being
+    repaired, still causing it (the owner can have it fixed there), or else with our team
+    (`script_heal.call_fix_states`, `script_heal.still_in_script`); and that script.
 
     The script is the one `mistake_fixes.holder_of_latest_call` repairs: the line's when the
     call rang through a line (a campaign's call-back placed through a line carries both), else
     its campaign's, a campaign's Test call included, which `calls.campaign_id` leaves out."""
     mistakes = await read_call_mistakes(session, call_id)
     if not mistakes:
-        return []
+        return [], None
     if inbound_line_id is not None:
         campaign_id = None
     elif campaign_id is None:
         found = await call_job(session, call_id)
         campaign_id = found[1] if found is not None and found[0] == "campaign" else None
-    fixes = await script_heal.call_fix_states(
-        session,
-        campaign_id=campaign_id,
-        inbound_line_id=inbound_line_id,
-        call_started_at=started_at,
-        kinds=[m.kind for m in mistakes],
+    kinds = [m.kind for m in mistakes]
+    fixes: dict[str, str] = dict(
+        await script_heal.call_fix_states(
+            session,
+            campaign_id=campaign_id,
+            inbound_line_id=inbound_line_id,
+            call_started_at=started_at,
+            kinds=kinds,
+        )
+    )
+    holder: CallFixScriptOut | None = None
+    if campaign_id is not None or inbound_line_id is not None:
+        heal_kind: script_heal.HolderKind = "line" if inbound_line_id is not None else "campaign"
+        holder_id = inbound_line_id or campaign_id
+        assert holder_id is not None
+        name = (
+            await session.execute(
+                text(
+                    "SELECT name FROM inbound_lines WHERE id = :h"
+                    if heal_kind == "line"
+                    else "SELECT name FROM campaigns WHERE id = :h"
+                ),
+                {"h": holder_id},
+            )
+        ).scalar()
+        if name is not None:
+            holder = CallFixScriptOut(
+                kind="inbound_line" if heal_kind == "line" else "campaign",
+                id=holder_id,
+                name=str(name),
+            )
+            for kind in await script_heal.still_in_script(
+                session,
+                kind=heal_kind,
+                holder_id=holder_id,
+                agent_id=agent_id,
+                kinds=[k for k in kinds if k not in fixes],
+            ):
+                fixes[kind] = "in_script"
+    calls = await agent_kind_calls(session, call_id, kinds)
+    ranked = sorted(
+        mistakes,
+        key=lambda m: call_rank(
+            m.kind,
+            owner_fixes=fixes.get(m.kind) == "in_script",
+            calls=calls.get(m.kind, 0),
+            turn_idx=m.turn_idx,
+        ),
     )
     return [
         CallMistakeOut(
@@ -509,10 +561,10 @@ async def _call_mistakes_out(
             label=m.label,
             instead=m.instead,
             turn_idx=m.turn_idx,
-            fix=fixes.get(m.kind, "told"),
+            fix=fixes.get(m.kind, "told"),  # type: ignore[arg-type]
         )
-        for m in mistakes
-    ]
+        for m in ranked
+    ], holder
 
 
 #: The name on the call's lead, so a call row can say who rather than only a number. A
@@ -783,6 +835,14 @@ async def get_call(
         if isinstance(row[31], dict)
         else None
     )
+    mistakes, mistakes_script = await _call_mistakes_out(
+        session,
+        call_id,
+        agent_id=row[1],
+        campaign_id=row[52],
+        inbound_line_id=row[54],
+        started_at=row[7],
+    )
     return CallDetailOut(
         id=row[0],
         agent_id=row[1],
@@ -859,9 +919,9 @@ async def get_call(
             if row[49]
             else None
         ),
-        mistakes=await _call_mistakes_out(
-            session, call_id, campaign_id=row[52], inbound_line_id=row[54], started_at=row[7]
-        ),
+        mistakes=mistakes,
+        mistakes_shown=get_settings().call_mistakes_shown,
+        mistakes_script=mistakes_script,
         steps=[
             CallProgressStepOut(step=s.step, name=s.name, state=s.state, turn_idx=s.turn_idx)
             for s in (progress.steps if progress is not None else ())

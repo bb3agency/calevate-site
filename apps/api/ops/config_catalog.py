@@ -1572,6 +1572,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Each round uses the client's AI allowance. 0 checks the lines and shows the owner "
         "what is left, with no extra round.",
     ),
+    "call_mistakes_shown": _m(
+        "healer",
+        "script-fixes",
+        "Mistakes shown before Show all",
+        "How many mistakes a client's call page and agent list show before Show all.",
+        details="The ones the owner can fix in a script come first, then the most serious and "
+        "most frequent. How the agent speaks is said once for the rest.",
+    ),
     "healer_voice_probe_max_chars": _m(
         "healer",
         "voice-fallback",
@@ -2085,6 +2093,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),
     "script_mistake_repair_passes": ControlHint(unit="rounds"),
+    "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
     "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),

@@ -18458,6 +18458,8 @@ export interface components {
         AgentMistakesOut: {
             /** Items */
             items: components["schemas"]["AgentMistakeOut"][];
+            /** Shown */
+            shown: number;
             /** Window Days */
             window_days: number;
         };
@@ -20606,6 +20608,9 @@ export interface components {
             live_state?: ("live" | "unreported") | null;
             /** Mistakes */
             mistakes: components["schemas"]["CallMistakeOut"][];
+            mistakes_script: components["schemas"]["CallFixScriptOut"] | null;
+            /** Mistakes Shown */
+            mistakes_shown: number;
             /** Moments */
             moments: components["schemas"]["CallMomentOut"][];
             /** Next Step */
@@ -20683,6 +20688,25 @@ export interface components {
             answered?: string | null;
             /** Not Reached */
             not_reached?: string | null;
+        };
+        /**
+         * CallFixScriptOut
+         * @description The script a fix of this call's mistakes goes in: the inbound line it rang through,
+         *     else its campaign (a campaign's Test call included).
+         */
+        CallFixScriptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line";
+            /** Name */
+            name: string;
         };
         /** CallFollowUpIn */
         CallFollowUpIn: {
@@ -21091,7 +21115,7 @@ export interface components {
              * Fix
              * @enum {string}
              */
-            fix: "repaired" | "repairing" | "told";
+            fix: "repaired" | "repairing" | "in_script" | "told";
             /** Instead */
             instead: string;
             /** Kind */
@@ -22588,11 +22612,13 @@ export interface components {
          * Capability
          * @description One yes/no judgement about what the business does with its callers.
          *
-         *     `applies` is None only in the UNKNOWN profile (`Capabilities.unknown`): no run has judged
-         *     this account yet. A judged answer is always True or False with a reason
-         *     (`capability_problems`). `reason` comes before `applies` so the model writes its grounds
-         *     before its verdict: in JSON generated left to right, a reason written after the verdict
-         *     cannot inform it.
+         *     `applies` is None when nothing the business says shows it: no run has judged the account
+         *     yet (`Capabilities.unknown`), or the run found no words of the owner's that settle it, or
+         *     gave a verdict whose quoted evidence the code could not find in the owner's details
+         *     (`apps/workers/business_copy.ground_capabilities`). A verdict of True or False always
+         *     carries a reason (`capability_problems`). `reason` comes before `applies` so the model
+         *     writes its grounds before its verdict: in JSON generated left to right, a reason written
+         *     after the verdict cannot inform it.
          */
         Capability: {
             /** Applies */

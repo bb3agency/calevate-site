@@ -64,6 +64,8 @@ function detail(): CallDetail {
     disclosure_played: true,
     moments: [],
     mistakes: [],
+    mistakes_shown: 3,
+    mistakes_script: null,
     steps: [],
     quality: null,
     signals: [],

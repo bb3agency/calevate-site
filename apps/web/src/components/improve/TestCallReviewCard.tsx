@@ -12,7 +12,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { STEP_STATE } from "@/app/c/[slug]/calls/[callId]/CallStepsCard";
-import { callMistakeFix } from "@/lib/api/callMistakes";
+import { AGENT_SPEECH_LINE, callMistakeFix, isAgentSpeech } from "@/lib/api/callMistakes";
 import { useCall } from "@/lib/api/hooks";
 import { useHolderTestCalls, type Holder } from "@/lib/api/improve";
 import { useClientRealm } from "@/lib/api/session";
@@ -78,17 +78,27 @@ function Review({ slug, callId, placedAt }: { slug: string; callId: string; plac
           {mistakes.length === 0 ? (
             <p className="text-meta text-ink">No mistakes found.</p>
           ) : (
-            <ul className="space-y-1" aria-label="Mistakes on the test call">
-              {mistakes.map((m) => {
-                const fix = callMistakeFix(m.fix);
-                return (
-                  <li key={`${m.kind}-${m.turn_idx}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta">
-                    <span className="min-w-0 text-ink [overflow-wrap:anywhere]">{m.label}</span>
-                    <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <ul className="space-y-1" aria-label="Mistakes on the test call">
+                {mistakes.slice(0, Math.max(1, call.data.mistakes_shown)).map((m) => {
+                  const fix = callMistakeFix(m.fix);
+                  return (
+                    <li key={`${m.kind}-${m.turn_idx}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta">
+                      <span className="min-w-0 text-ink [overflow-wrap:anywhere]">{m.label}</span>
+                      {fix ? <StatusPill tone={fix.tone}>{fix.words}</StatusPill> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {mistakes.length > call.data.mistakes_shown ? (
+                <p className="text-meta text-ink-muted tabular-nums">
+                  {mistakes.length - call.data.mistakes_shown} more on the call
+                </p>
+              ) : null}
+              {mistakes.some((m) => isAgentSpeech(m.fix)) ? (
+                <p className="text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p>
+              ) : null}
+            </>
           )}
         </>
       )}

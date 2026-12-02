@@ -4028,6 +4028,10 @@
             "title": "Items",
             "type": "array"
           },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
           "window_days": {
             "title": "Window Days",
             "type": "integer"
@@ -4035,7 +4039,8 @@
         },
         "required": [
           "items",
-          "window_days"
+          "window_days",
+          "shown"
         ],
         "title": "AgentMistakesOut",
         "type": "object"
@@ -10531,6 +10536,20 @@
             "title": "Mistakes",
             "type": "array"
           },
+          "mistakes_script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallFixScriptOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mistakes_shown": {
+            "title": "Mistakes Shown",
+            "type": "integer"
+          },
           "moments": {
             "items": {
               "$ref": "#/components/schemas/CallMomentOut"
@@ -10764,6 +10783,8 @@
           "moments",
           "interest_moments_label",
           "mistakes",
+          "mistakes_shown",
+          "mistakes_script",
           "steps",
           "captured",
           "unclear_fields",
@@ -10911,6 +10932,36 @@
           }
         },
         "title": "CallExits",
+        "type": "object"
+      },
+      "CallFixScriptOut": {
+        "additionalProperties": false,
+        "description": "The script a fix of this call's mistakes goes in: the inbound line it rang through,\nelse its campaign (a campaign's Test call included).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "inbound_line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "CallFixScriptOut",
         "type": "object"
       },
       "CallFollowUpIn": {
@@ -12134,6 +12185,7 @@
             "enum": [
               "repaired",
               "repairing",
+              "in_script",
               "told"
             ],
             "title": "Fix",
@@ -16354,7 +16406,7 @@
       },
       "Capability": {
         "additionalProperties": false,
-        "description": "One yes/no judgement about what the business does with its callers.\n\n`applies` is None only in the UNKNOWN profile (`Capabilities.unknown`): no run has judged\nthis account yet. A judged answer is always True or False with a reason\n(`capability_problems`). `reason` comes before `applies` so the model writes its grounds\nbefore its verdict: in JSON generated left to right, a reason written after the verdict\ncannot inform it.",
+        "description": "One yes/no judgement about what the business does with its callers.\n\n`applies` is None when nothing the business says shows it: no run has judged the account\nyet (`Capabilities.unknown`), or the run found no words of the owner's that settle it, or\ngave a verdict whose quoted evidence the code could not find in the owner's details\n(`apps/workers/business_copy.ground_capabilities`). A verdict of True or False always\ncarries a reason (`capability_problems`). `reason` comes before `applies` so the model\nwrites its grounds before its verdict: in JSON generated left to right, a reason written\nafter the verdict cannot inform it.",
         "properties": {
           "applies": {
             "anyOf": [

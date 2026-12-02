@@ -1600,6 +1600,9 @@ class Settings(BaseSettings):
     # Repair rounds Pip may spend on a script it wrote, after its first draft, on the lines
     # the call-mistake checks still find. 0 checks and reports without repairing.
     script_mistake_repair_passes: int = Field(default=2, ge=0, le=5)
+    # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
+    # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
+    call_mistakes_shown: int = Field(default=3, ge=1, le=10)
     # Targeted repairs Pip may ask for when its edit of a script breaks a rule or comes back
     # in the wrong shape, before the parts still broken are put back as the owner had them.
     script_edit_repair_rounds: int = Field(default=2, ge=1, le=5)

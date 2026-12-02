@@ -1,5 +1,5 @@
 {
-  "about": "PLATFORM-OWNED. The business types (verticals) every picker offers, in picker order (it does not start with a clinic: no type is anybody's default). Read by calevate_shared/verticals.py, which every server reader and the business-types endpoint go through. Adding a type is an edit here and nowhere else: key (lower_snake_case, never reused or renamed, because accounts store it), label (what a picker shows), hint (what choosing the type does), health (true only for a business that gives health or medical care: cross-call memory is refused for it, compliance/caller_memory), fields (the lead details its agents start with, in the ExtractionField shape; an empty list means the business's own fields are drafted by AI from its details, as custom's are), starter (the words a ready-made agent uses until the business's own are written, agents/starters.Trade: capture must stay within fields plus the core every lead carries), facts (what its owner is asked for beyond the profile's common sections: key, label and hint as the Business details form shows them, question as the Questions to answer list asks it, and optionally topic, the caller-question topic it answers, so one subject is asked once; the owner adds facts of their own beside these), and optionally examples (the placeholders the admin console shows while it creates an account of this type; a type without them shows custom's neutral ones). custom must stay: it is the type any business that fits none runs as. A field's note is for the reader of this file and is sent nowhere.",
+  "about": "PLATFORM-OWNED. The business types (verticals) every picker offers, in picker order (it does not start with a clinic: no type is anybody's default). Read by calevate_shared/verticals.py, which every server reader and the business-types endpoint go through. Adding a type is an edit here and nowhere else: key (lower_snake_case, never reused or renamed, because accounts store it), label (what a picker shows), hint (what choosing the type does), health (true only for a business that gives health or medical care: cross-call memory is refused for it, compliance/caller_memory), fields (the lead details its agents start with, in the ExtractionField shape; an empty list means the business's own fields are drafted by AI from its details, as custom's are), starter (the words a ready-made agent uses until the business's own are written, agents/starters.Trade: capture must stay within fields plus the core every lead carries), facts (what its owner is asked for beyond the profile's common sections: key, label and hint as the Business details form shows them, question as the Questions to answer list asks it, and optionally topic, the caller-question topic it answers, so one subject is asked once, and needs, the capabilities (tenancy/business_copy.CAPABILITY_KEYS) any one of which makes the fact apply, so Questions to answer leaves it out once every one is judged False; the owner adds facts of their own beside these), and optionally examples (the placeholders the admin console shows while it creates an account of this type; a type without them shows custom's neutral ones). custom must stay: it is the type any business that fits none runs as. A field's note is for the reader of this file and is sent nowhere.",
   "types": [
     {
       "key": "retail",
@@ -259,7 +259,8 @@
           "key": "service_areas",
           "label": "Areas you cover",
           "hint": "Where you go to customers, if you do.",
-          "question": "Which areas do you cover?"
+          "question": "Which areas do you cover?",
+          "needs": ["has_premises", "takes_orders", "takes_bookings"]
         },
         {
           "key": "visit_charge",
@@ -1464,7 +1465,8 @@
           "key": "service_area",
           "label": "Where you serve",
           "hint": "The places you serve or deliver to.",
-          "question": "Which places do you serve?"
+          "question": "Which places do you serve?",
+          "needs": ["has_premises", "takes_orders", "takes_bookings"]
         },
         {
           "key": "payment_methods",
