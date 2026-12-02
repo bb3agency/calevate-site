@@ -34,6 +34,7 @@ from apps.api.compliance.processor_erasure import (
     overdue_tasks,
     record_answer,
     record_request_sent,
+    settle_voice_engine_task,
 )
 from apps.api.db.session import tenant_session
 from calevate_shared.engine import PIPECAT_REF_PREFIX
@@ -771,3 +772,61 @@ async def test_an_outcome_that_is_neither_confirmed_nor_refused_is_rejected() ->
             )
         ).scalar_one()
         assert status == "requested"
+
+
+async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_task() -> None:
+    """After an engine switch one person's calls may be on two platforms (D-1097). The one that
+    can only be asked in writing gets its own task, quoting its own id, and the proof never
+    says its copy is gone, whatever the other platform did."""
+    from apps.workers.retention import execute_deletion_request
+
+    tenant_id = await _tenant()
+    phone = f"+9197{uuid.uuid4().int % 100000000:08d}"
+    deletable, by_hand = str(uuid.uuid4()), str(uuid.uuid4())
+    async with tenant_session(tenant_id) as session:
+        for handle in (deletable, f"bolna:{by_hand}"):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    " status, from_e164, to_e164, started_at, created_at, updated_at) "
+                    "SELECT gen_random_uuid(), :t, id, :e, 'inbound', 'completed', :p, :p, "
+                    " now(), now(), now() FROM agents WHERE tenant_id = :t LIMIT 1"
+                ),
+                {"t": tenant_id, "e": handle, "p": phone},
+            )
+        request_id = (
+            await session.execute(
+                text(
+                    "INSERT INTO deletion_requests (id, tenant_id, phone_e164, subject_ref, "
+                    " scope, requested_at, created_at) "
+                    "VALUES (gen_random_uuid(), :t, :p, 'deadbeef', 'all', now(), now()) "
+                    "RETURNING id"
+                ),
+                {"t": tenant_id, "p": phone},
+            )
+        ).scalar()
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
+    async with tenant_session(tenant_id) as session:
+        tasks = await session.execute(
+            text(
+                "SELECT processor, status, vendor_refs FROM processor_erasure_tasks "
+                "WHERE request_ref = :r ORDER BY processor"
+            ),
+            {"r": request_id},
+        )
+        proof = (
+            await session.execute(
+                text("SELECT proof FROM deletion_requests WHERE id = :r"), {"r": request_id}
+            )
+        ).scalar_one()
+        held = await session.execute(
+            text("SELECT id FROM processor_erasure_tasks WHERE processor = 'voice_engine_manual'")
+        )
+        # Code that settles the other platform's half can never close this one.
+        assert not await settle_voice_engine_task(session, task_id=held.scalar_one())
+    assert [tuple(row) for row in tasks.all()] == [
+        ("voice_engine", "open", [deletable]),
+        ("voice_engine_manual", "open", [by_hand]),
+    ]
+    assert proof["engine_deletion"] == "unconfirmed_pending_vendor_api"
+    assert "not deleted yet" in proof["actions"]["voice_platform_by_hand"]

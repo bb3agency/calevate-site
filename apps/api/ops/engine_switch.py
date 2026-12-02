@@ -51,12 +51,12 @@ MOVE_AGENTS_JOB: Final = "move_agents_to_engine"
 MOVE_AGENT_JOB: Final = "move_agent_to_engine"
 
 #: An operator's name for each engine. Never on a client's screen (D-679).
-ENGINE_LABELS: Final[dict[str, str]] = {
-    "thinnest": "ThinnestAI",
-    "bolna": "Bolna",
-    "pipecat": "Our own call loop",
-    "fake": "Test engine",
-}
+ENGINE_LABELS: Final[dict[str, str]] = (
+    {"thinnest": "ThinnestAI"}
+    | {"bolna": "Bolna"}
+    | {"pipecat": "Our own call loop"}
+    | {"fake": "Test engine"}
+)
 #: Rows listed in the preview and in a run's failures. Counts are exact.
 PREVIEW_LIST_MAX: Final = 200
 

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -187,6 +188,9 @@ async def test_one_engines_listing_does_not_withdraw_anothers_voices(
     from apps.api.agents import hosted_voices
 
     monkeypatch.setattr(hosted_voices, "_studio_listing", none_ready)
+    # `sarvam` joins the catalogue's provider CHECK in the prices migration; any provider that
+    # is not ThinnestAI proves the same thing here.
+    monkeypatch.setattr(hosted_voices, "CLEAR_PROVIDER", "cartesia")
     monkeypatch.setattr(get_settings(), "engine", "bolna")
     async with admin_session() as session:
         await sync_hosted_voices(session, _Lists(name="bolna"), engine_name="bolna")  # type: ignore[arg-type]
@@ -298,3 +302,14 @@ async def test_the_engine_is_not_saved_on_the_settings_screen() -> None:
                 expected_revision=0,
             )
     assert refused.value.code == "engine_changed_on_its_own_screen"
+
+
+def test_the_per_call_deletion_reads_only_the_calls_of_the_engine_asked() -> None:
+    from apps.api.compliance.engine_content import DELETED_PER_CALL
+    from apps.api.engine.acting import handle_pattern
+
+    assert re.compile(DELETED_PER_CALL).pattern in {
+        handle_pattern("thinnest"),
+        handle_pattern("thinnest").replace("pipecat|bolna", "bolna|pipecat"),
+    }
+    assert not re.match(DELETED_PER_CALL, "bolna:x") and re.match(DELETED_PER_CALL, "conv_1@org_2")

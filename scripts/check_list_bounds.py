@@ -271,7 +271,20 @@ _API_KEY = BoundedByConstruction(
         "most MAX_CIDRS, each a CHECK on api_keys and a max_length on ApiKeyOut."
     )
 )
+_ENGINE_SWITCH = BoundedByConstruction(
+    by="the engines this build has, a fixed set of checks for each, and one run's failures, at "
+    "most `workers/engine_switch.MAX_FAILURES_KEPT` (200)."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
+    "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
+        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) agents and as many numbers, "
+        "with exact totals."
+    ),
     "GET /v1/notifications/preferences": _ALERT_PREFERENCES,
     "PUT /v1/notifications/preferences": _ALERT_PREFERENCES,
     "GET /v1/notifications/push": _PUSH_DEVICES,

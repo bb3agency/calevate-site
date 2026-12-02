@@ -286,6 +286,17 @@ async def test_an_agent_moves_with_its_line_and_campaign_and_back_again(
     before = await account.refs()
     assert _all_on(before, "bolna")
 
+    async with tenant_session(account.tenant_id) as session:
+        # A model of the old engine's own list must not refuse the new one (`_engine_choice`).
+        await session.execute(
+            text("UPDATE agents SET engine_model_id = 'gpt-5.4-nano' WHERE id = :a"),
+            {"a": account.agent_id},
+        )
+    monkeypatch.setattr(
+        engines["pipecat"],
+        "capabilities",
+        engines["pipecat"].capabilities.model_copy(update={"llm": "engine"}),
+    )
     _select(monkeypatch, "pipecat")
     await account.move("pipecat")
     moved = await account.refs()
@@ -347,6 +358,23 @@ async def test_a_call_started_before_the_switch_is_read_and_ended_where_it_runs(
     monkeypatch.setattr(pipeline, "_ingest_stages", stages)
     await pipeline.ingest_engine_event({}, {"engine": "bolna", "execution_id": handle})
     assert ran_on == ["bolna/bolna"], "the old engine's call was settled on the new engine"
+
+    async def after(_tenant: UUID, _call: UUID, execution_id: str, **_kw: Any) -> str:
+        ran_on.append(f"{execution_id}/{acting_engine_name()}")
+        return "done"
+
+    monkeypatch.setattr(pipeline, "_post_call_stages", after)
+    await pipeline.run_post_call_pipeline(
+        {},
+        {"tenant_id": str(uuid7()), "call_id": str(uuid7()), "execution_id": handle},
+    )
+    assert ran_on[1:] == [f"{handle}/bolna"], "its recording was looked for on the new engine"
+
+
+def test_a_number_our_own_loop_holds_is_its_own_whatever_carrier_it_is_on() -> None:
+    ref = "pipecat:plivo:+914012345678"
+    assert agents_service.number_holder("plivo", ref) == "pipecat"
+    assert agents_service.number_holder(None, ref) == "pipecat"
 
 
 async def test_a_dial_goes_out_on_the_engine_its_campaign_is_on(
@@ -633,8 +661,10 @@ async def test_the_walk_stops_itself_when_the_new_engine_does_not_answer(
 
 
 async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
-    account: Account, engines: dict[str, NamedEngine]
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Every other test's agents are listed too.
+    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
     await _number_on(account, "bolna", line=True)
     found = await engine_switch.preview("pipecat")
     mine = next(a for a in found.agents if a.agent_id == account.agent_id)

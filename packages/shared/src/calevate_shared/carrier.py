@@ -7,7 +7,9 @@ its own numbers (D-678). What remains here is the vocabulary rows and logs still
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Final, Literal
+from typing import Final, Literal, get_args
+
+from calevate_shared.config import SELECTABLE_ENGINES
 
 #: Who holds a recorded calling number (`phone_numbers.provider`), from which its CHECK
 #: constraint is built: the engine whose account it answers and calls on, or a client's own
@@ -17,15 +19,13 @@ NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
 #: The providers an operator may record a NEW number under: a client's own Plivo connection
 #: (Model B) or a number held on the engine.
-RecordableNumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
+RecordableNumberProvider = NumberProvider
 
 #: The provider a number must carry to be presented, or answered, on an engine: each dials and
 #: answers on its own account, so a number one of them holds does nothing on another (D-678,
 #: D-1097).
 ENGINE_NUMBER_PROVIDER: Final[Mapping[str, NumberProvider]] = {
-    "thinnest": "thinnest",
-    "bolna": "bolna",
-    "pipecat": "pipecat",
+    name: name for name in get_args(NumberProvider) if name in SELECTABLE_ENGINES
 }
 
 

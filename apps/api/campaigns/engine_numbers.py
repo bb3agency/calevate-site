@@ -618,13 +618,13 @@ async def sync_number_attachment(session: AsyncSession, *, number_id: UUID) -> S
     """
     row = (await session.execute(text(_ATTACHMENT_SQL), {"nid": number_id})).first()
     holder = engine_holding(row[1]) if row is not None else None
-    if row is None or not row[0] or holder not in WORKSPACE_ENGINES:
+    if row is None or not row[0] or row[1] is None:
         return "not_applicable"
-    if holder == acting_engine_name():
+    if row[1] == engine_number_provider():
         return await _sync_attachment(session, number_id=number_id, row=row)
     # A number of an engine we have left stays there, attached to what its holder left behind
     # to answer it (D-1097), for as long as that engine can be reached at all.
-    if reachable_among({holder}) is None:
+    if holder not in WORKSPACE_ENGINES or reachable_among({holder}) is None:
         return "not_applicable"
     with on_engine(cast(EngineName, holder)):
         return await _sync_attachment(session, number_id=number_id, row=row)

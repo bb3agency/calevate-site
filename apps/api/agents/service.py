@@ -6231,8 +6231,7 @@ CARRIER_SPELLINGS: Final[dict[str, str]] = {
     "thinnest": "thinnest",
     "thinnestai": "thinnest",
     "thinnest.ai": "thinnest",
-    "bolna": "bolna",
-    "pipecat": "pipecat",
+    **{engine: engine for engine in OWN_KEY_ENGINES},
 }
 
 

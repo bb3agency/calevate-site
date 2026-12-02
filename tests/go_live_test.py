@@ -348,18 +348,11 @@ async def test_owning_a_number_retires_the_test_copy(
     await _sweep(tenant_id)
     [job] = await _jobs("retire_moved_engine_agent", tenant_id)
     assert job["old_ref"] == old
+
     # The retirement deletes the vendor agent and forgets the copy.
-    from types import SimpleNamespace
-
-    async def _no_live_call(ref: str) -> bool:
-        return False
-
     async def _nothing(*_a: Any, **_k: Any) -> int:
         return 0
 
-    monkeypatch.setattr(
-        workspace_jobs, "thinnest_actions", lambda: SimpleNamespace(has_live_call=_no_live_call)
-    )
     monkeypatch.setattr(workspace_jobs, "retire_in_call_actions", _nothing)
     monkeypatch.setattr(workspace_jobs, "retire_agent_webhook", _nothing)
     with selected(engine):

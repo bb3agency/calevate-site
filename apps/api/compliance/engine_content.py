@@ -33,7 +33,6 @@ from apps.api.compliance.processor_erasure import (
 )
 from apps.api.core.logging import get_logger
 from apps.api.engine import reachable_among
-from apps.api.engine.acting import handle_pattern
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -53,8 +52,9 @@ CONTENT_DELETE_CHUNK: Final = 50
 #: judges a held erasure task's calls by, so the two agree.
 _READY_SQL: Final = CALL_READY_SQL
 #: A call held by the one engine asked to delete call by call; another engine's id would be
-#: asked of the wrong account (D-1097).
-DELETED_PER_CALL: Final = handle_pattern("thinnest")
+#: asked of the wrong account (D-1097). `acting.handle_pattern`'s answer for ThinnestAI,
+#: written out so `scripts/check_raw_sql` reads it; equal by test.
+DELETED_PER_CALL: Final = "^(?!(bolna|pipecat):)"
 _CANDIDATES_SQL: Final = (
     f"SELECT c.id, c.engine_call_id, {_READY_SQL} FROM calls c "
     "WHERE c.id = ANY(:ids) AND c.engine_call_id IS NOT NULL "
