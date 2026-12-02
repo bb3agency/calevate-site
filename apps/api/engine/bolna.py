@@ -117,6 +117,7 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.document import engine_document
 from apps.api.engine.own_stack import (
+    CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
     SpokenVoice,
@@ -251,7 +252,7 @@ _FIELD_RE: Final = re.compile(r"\{\{([A-Za-z_]\w*)\}\}|\{([A-Za-z_]\w*)\}")
 #: (`fallback-models.md`, "Checks when you save"), so the model is Sarvam's.
 _BACKUP_HEARING: Final = ("gemini", "gemini-3.5-transcribe-live")
 _BACKUP_MODEL: Final = ("sarvam", "sarvam-105b-conversations")
-_BACKUP_CLEAR_MODEL: Final = "bulbul:v3"
+_BACKUP_CLEAR_MODEL: Final = CLEAR_EVERY_LANGUAGE_MODEL
 #: The languages the hearing backup is offered in, as Bolna's codes (`gemini-transcriber.md`).
 _BACKUP_HEARING_LANGUAGES: Final = frozenset({"en", "hi", "ta", "te", "kn", "ml", "mr", "gu", "bn"})
 
@@ -1779,7 +1780,14 @@ class BolnaEngine:
         complete = True
         for tag in offered_language_tags():
             base = _base_language(tag, CLEAR_PROVIDER)
-            found, whole = await self._voices(CLEAR_PROVIDER, language=base)
+            found, whole = await self._voices(
+                CLEAR_PROVIDER, language=base, model=get_settings().own_stack_clear_tts_model
+            )
+            if not found and whole:
+                # The model the console names has no voice in this language.
+                found, whole = await self._voices(
+                    CLEAR_PROVIDER, language=base, model=CLEAR_EVERY_LANGUAGE_MODEL
+                )
             complete = complete and whole
             for model, row in found:
                 speaker = _text(row.get("voice_id"))

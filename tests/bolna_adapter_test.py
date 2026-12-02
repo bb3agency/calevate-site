@@ -146,6 +146,18 @@ async def test_a_refused_backup_never_costs_the_publish(
     assert set(raised) == {"engine_backups_refused"}
 
 
+@pytest.mark.parametrize(
+    ("model", "start"), [("bulbul:v4-flash", "sarvam-v4-"), ("bulbul:v3", "sarvam-v3-")]
+)
+async def test_the_console_chooses_which_clear_voices_bolna_lists(
+    monkeypatch: pytest.MonkeyPatch, model: str, start: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "own_stack_clear_tts_model", model)
+    voices = (await over(BolnaDouble()).list_hosted_voices()).voices
+    assert voices and all(voice.voice_id.startswith(start) for voice in voices)
+    assert {voice.band for voice in voices} == {"studio"}
+
+
 async def test_a_voice_bolna_does_not_list_is_refused_before_anything_is_made() -> None:
     vendor = BolnaDouble()
     with pytest.raises(ProblemError) as refused:

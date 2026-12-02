@@ -39,6 +39,26 @@ async def test_every_clear_voice_id_names_the_model_that_speaks_it() -> None:
         assert (voice.language is not None) == (spoken.model == "bulbul:v4-flash")
 
 
+@pytest.mark.parametrize("model", ["bulbul:v4-flash", "bulbul:v3"])
+async def test_the_console_chooses_which_clear_voices_are_listed(
+    monkeypatch: pytest.MonkeyPatch, model: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "own_stack_clear_tts_model", model)
+    voices = (await sarvam_voices.list_clear_voices()).voices
+    spoken = [clear_voice_of(voice.voice_id) for voice in voices]
+    assert {s.model for s in spoken if s is not None} == {model}
+    # The band the operator's Clear price is attested on.
+    assert {voice.band for voice in voices} == {"studio"}
+
+
+async def test_a_language_the_chosen_model_lacks_is_still_given_a_voice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sarvam_voices, "offered_language_tags", lambda: ("te-IN", "ml-IN"))
+    voices = (await sarvam_voices.list_clear_voices()).voices
+    assert {voice.language for voice in voices} == {"te-IN", None}
+
+
 async def test_a_clear_preview_speaks_the_voices_own_model_and_language() -> None:
     sent: list[httpx.Request] = []
 

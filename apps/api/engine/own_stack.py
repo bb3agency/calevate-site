@@ -69,6 +69,10 @@ def clear_voice_id(model: str, speaker: str) -> str | None:
     return None
 
 
+#: The generation whose voices speak every language, used where the chosen one has none.
+CLEAR_EVERY_LANGUAGE_MODEL: Final = "bulbul:v3"
+
+
 def clear_voice_of(voice_id: str | None) -> SpokenVoice | None:
     """The Bulbul voice one of our Clear ids names; None for an id that is not one."""
     matched = _CLEAR_ID.match(voice_id or "")
@@ -198,6 +202,7 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 
 __all__ = [
+    "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
     "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",

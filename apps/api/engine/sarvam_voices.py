@@ -28,6 +28,7 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.catalogue import HostedVoice, HostedVoiceListing, PreviewAudio
 from apps.api.engine.own_stack import (
+    CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     clear_voice_id,
     clear_voice_of,
@@ -90,13 +91,24 @@ def catalogue() -> dict[str, HostedVoice]:
 
 
 async def list_clear_voices() -> HostedVoiceListing:
-    """The voices that can speak a language we offer. Async because every listing of voices
-    is, so a Sarvam listing API needs no change in its callers."""
+    """The voices of the Clear model the console names that speak a language we offer, and the
+    every-language ones where it leaves an offered language without a voice. Async because
+    every listing of voices is, so a Sarvam listing API needs no change in its callers."""
     offered = set(offered_language_tags())
-    return HostedVoiceListing(
-        voices=[v for v in catalogue().values() if v.language is None or v.language in offered],
-        complete=True,
-    )
+    wanted = get_settings().own_stack_clear_tts_model
+    chosen = [v for v in _of_model(wanted) if v.language is None or v.language in offered]
+    spoken = {v.language for v in chosen}
+    if wanted != CLEAR_EVERY_LANGUAGE_MODEL and not offered <= spoken:
+        chosen += _of_model(CLEAR_EVERY_LANGUAGE_MODEL)
+    return HostedVoiceListing(voices=chosen, complete=True)
+
+
+def _of_model(model: str) -> list[HostedVoice]:
+    return [
+        voice
+        for voice_id, voice in catalogue().items()
+        if (spoken := clear_voice_of(voice_id)) is not None and spoken.model == model
+    ]
 
 
 async def speak(
