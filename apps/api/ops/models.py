@@ -1157,7 +1157,8 @@ class EngineSwitchRun(PKMixin, Base):
         ),
         Index(
             "uq_engine_switch_runs_open",
-            text("(status IN ('running', 'paused'))"),
+            # As Postgres prints it, which is what autogenerate compares.
+            text("(status = ANY (ARRAY['running'::text, 'paused'::text]))"),
             unique=True,
             postgresql_where=text("status IN ('running', 'paused')"),
         ),

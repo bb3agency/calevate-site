@@ -1083,7 +1083,7 @@ def test_the_scalars_an_engine_may_plausibly_send_still_survive() -> None:
     # hint is truncated at its call site. Folding either in gives the other the wrong
     # answer — which it did, for as long as it took this suite to say so.
     assert scalar_hint("x" * 5000) == "x" * 5000
-    assert extract({"execution_id": "exec_1", "status": "x" * 5000}) is None
+    assert extract({"execution_id": "exec_1", "status": "x" * 5000}, engine="fake") is None
 
 
 # --- 13. deeply nested JSON, on every field that is read ---------------------

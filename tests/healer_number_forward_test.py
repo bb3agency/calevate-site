@@ -425,14 +425,14 @@ def test_an_unexpected_source_is_served_and_alarmed_once_a_known_one_is_quiet(
     monkeypatch.setattr(engine_actions, "alert", lambda _s, code, **_k: raised.append(code))
     route = engine_actions.ActionRoute(tenant_id=uuid.uuid4(), agent_id=uuid.uuid4())
     monkeypatch.setattr(engine_actions, "client_request_ip", lambda _r: "34.47.220.98")
-    engine_actions.note_action_source(_request(), route)
+    engine_actions.note_action_source(_request(), "thinnest", route)
     assert raised == []
     monkeypatch.setattr(engine_actions, "client_request_ip", lambda _r: "203.0.113.9")
-    engine_actions.note_action_source(_request(), route)
+    engine_actions.note_action_source(_request(), "thinnest", route)
     assert raised == ["engine_action_source_unexpected"]
     # An address the edge cannot vouch for is not compared.
     monkeypatch.setattr(engine_actions, "client_request_ip", lambda _r: None)
-    engine_actions.note_action_source(_request(), route)
+    engine_actions.note_action_source(_request(), "thinnest", route)
     assert raised == ["engine_action_source_unexpected"]
 
 
@@ -442,5 +442,5 @@ def test_the_list_comes_from_the_live_setting(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(get_settings(), "thinnest_action_source_ips", "34.47.220.98, 203.0.113.9")
     monkeypatch.setattr(engine_actions, "client_request_ip", lambda _r: "203.0.113.9")
     route = engine_actions.ActionRoute(tenant_id=uuid.uuid4(), agent_id=uuid.uuid4())
-    engine_actions.note_action_source(_request(), route)
+    engine_actions.note_action_source(_request(), "thinnest", route)
     assert raised == []

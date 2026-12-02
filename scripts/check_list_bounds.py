@@ -299,6 +299,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/engine-setup/{engine}/agents": BoundedByConstruction(
         by="`ops/engine_switch.PREVIEW_LIST_MAX` (200), in the query."
     ),
+    "GET /v1/admin/numbers/accounts": BoundedByConstruction(
+        by="one row per voice platform this deployment holds a key for (`number_accounts`)."
+    ),
+    "GET /v1/ops/vendor-deletions": BoundedByConstruction(
+        by="500 tasks a client, unanswered first, in `processor_erasure_routes._TASKS`: an "
+        "erasure opens one per vendor that only a person can ask, and an answered one leaves "
+        "after `ANSWERED_SHOWN_DAYS`."
+    ),
     "GET /v1/notifications/preferences": _ALERT_PREFERENCES,
     "PUT /v1/notifications/preferences": _ALERT_PREFERENCES,
     "GET /v1/notifications/push": _PUSH_DEVICES,

@@ -146,7 +146,9 @@ _TASKS: Final = text(
     "SELECT id, processor, request_kind, status, vendor_refs, vendor_reference, note, "
     "opened_at, requested_at, answered_at FROM processor_erasure_tasks "
     "WHERE processor = ANY(:by_hand) AND (status IN ('open', 'requested') "
-    "OR answered_at > now() - make_interval(days => :shown)) ORDER BY opened_at, id LIMIT 500"
+    "OR answered_at > now() - make_interval(days => :shown)) "
+    # Unanswered first, so answers never push out a request somebody still has to send.
+    "ORDER BY answered_at IS NOT NULL, opened_at, id LIMIT 500"
 )
 
 
