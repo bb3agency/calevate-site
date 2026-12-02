@@ -44,13 +44,14 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine_scope import scope_of
+from calevate_shared.engine_scope import engine_of_handle, scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.first_payment import has_paid
 from apps.api.compliance.trial_access import ist_day_start
 from apps.api.core.settings import get_settings
+from apps.api.engine import acting_engine_name
 from apps.api.tenancy.engine_workspace import resolve_workspace
 
 DAILY_CAP_RULE: Final = "paid_test_daily_cap"
@@ -85,6 +86,38 @@ _CALLING_NUMBERS_SQL: Final = (
 )
 
 
+#: Where a client's agents and numbers live on an engine with no workspaces: our one account
+#: there (D-1097). Stands where a workspace id does below, so every test-call rule reads alike.
+OUR_ACCOUNT: Final = "our-account"
+#: The engines that keep every client in our one account and can place a test call from a
+#: client's own number.
+OWN_ACCOUNT_ENGINES: Final = frozenset({"bolna", "pipecat"})
+
+
+def shared_test_line_ready() -> bool:
+    """Is there a shared test number on the engine in use? It is a ThinnestAI number, so on
+    another engine a test call rings from the client's own number or not at all."""
+    return acting_engine_name() not in OWN_ACCOUNT_ENGINES and bool(
+        get_settings().trial_caller_number
+    )
+
+
+async def _test_place(session: AsyncSession, tenant_id: UUID) -> str | None:
+    """Where this client's own-number test calls are placed on the engine in use."""
+    if acting_engine_name() in OWN_ACCOUNT_ENGINES:
+        return OUR_ACCOUNT
+    return await resolve_workspace(session, tenant_id)
+
+
+def _is_in(ref: str | None, place: str | None) -> bool:
+    """Does this engine agent or number live in `place`?"""
+    if not ref or place is None:
+        return False
+    if place == OUR_ACCOUNT:
+        return engine_of_handle(ref, selected=get_settings().engine) == acting_engine_name()
+    return scope_of(ref) == place
+
+
 async def own_test_workspace(session: AsyncSession, *, tenant_id: UUID) -> str | None:
     """The client's own workspace when this account's test calls ring from its own number
     (D-1020, founder 18 Nov 2026): it has paid and holds at least one number there it can
@@ -97,13 +130,13 @@ async def own_test_workspace(session: AsyncSession, *, tenant_id: UUID) -> str |
 
     if not await has_paid(session, tenant_id=tenant_id):
         return None
-    workspace = await resolve_workspace(session, tenant_id)
+    workspace = await _test_place(session, tenant_id)
     if workspace is None:
         return None
     refs = (
         await session.execute(text(_CALLING_NUMBERS_SQL), {"carrier": outbound_number_provider()})
     ).scalars()
-    return workspace if any(scope_of(str(ref)) == workspace for ref in refs) else None
+    return workspace if any(_is_in(str(ref), workspace) for ref in refs) else None
 
 
 async def own_caller_number(
@@ -125,8 +158,12 @@ async def own_caller_number(
         return None
     lines = [
         line
-        for line in await caller_lines(session, agent_id=agent_id, workspace=workspace)
-        if line.engine_number_ref and scope_of(line.engine_number_ref) == workspace
+        for line in await caller_lines(
+            session,
+            agent_id=agent_id,
+            workspace=None if workspace == OUR_ACCOUNT else workspace,
+        )
+        if _is_in(line.engine_number_ref, workspace)
     ]
     preferred: set[UUID] = set()
     if line_id is not None:
@@ -183,7 +220,7 @@ async def rings_from(
         # It would ring from our test number, which the trial panel and the press both refuse
         # while none is set: said here in the same words, so no screen promises a ring.
         return RingsFrom() if trial_calling_ready() else RingsFrom(unavailable=NOT_READY_REASON)
-    workspace = await resolve_workspace(session, tenant_id)
+    workspace = await _test_place(session, tenant_id)
     if not await _needs_new_setup(
         session,
         tenant_id=tenant_id,
@@ -225,20 +262,20 @@ async def _needs_new_setup(
                 text("SELECT engine_agent_ref FROM campaigns WHERE id = :id"), {"id": campaign_id}
             )
         ).scalar_one_or_none()
-        return not (ref and scope_of(str(ref)) == workspace)
+        return not _is_in(None if ref is None else str(ref), workspace)
     if line_id is not None:
         ref = (
             await session.execute(
                 text("SELECT engine_agent_ref FROM inbound_lines WHERE id = :id"), {"id": line_id}
             )
         ).scalar_one_or_none()
-        return not (ref and scope_of(str(ref)) == workspace)
+        return not _is_in(None if ref is None else str(ref), workspace)
     row = (
         await session.execute(text(_AGENT_LINE_SQL), {"tid": tenant_id, "aid": agent_id})
     ).first()
     if row is not None and line_of(row, workspace) == "own_number":
         return False
-    return not (copy_ref and scope_of(copy_ref) == workspace)
+    return not _is_in(copy_ref, workspace)
 
 
 def own_number_call_seconds(max_call_duration_s: int | None) -> int:
@@ -281,17 +318,13 @@ def line_of(row: Any, workspace: str | None) -> PaidLine:
     if not ref:
         # Nothing of its own to ring from or to dial through (D-1019): its test copy.
         return "trial_line_copy"
-    if scope_of(str(ref)) is None:
+    if workspace != OUR_ACCOUNT and scope_of(str(ref)) is None:
         return "trial_line_own"
-    if (
-        workspace is not None
-        and scope_of(str(ref)) == workspace
-        and holds_a_number(
-            status=str(status),
-            direction=str(direction),
-            engine_agent_ref=ref,
-            number_refs=list(numbers or ()),
-        )
+    if _is_in(str(ref), workspace) and holds_a_number(
+        status=str(status),
+        direction=str(direction),
+        engine_agent_ref=ref,
+        number_refs=list(numbers or ()),
     ):
         return "own_number"
     return "trial_line_copy"
@@ -326,13 +359,13 @@ async def read_paid_test_access(
         ).first()
         # A missing agent is worded by the dial gate; nothing to add here.
         if row is not None:
-            line = line_of(row, await resolve_workspace(session, tenant_id))
+            line = line_of(row, await _test_place(session, tenant_id))
             if line == "own_number" or own_workspace is not None:
                 call_seconds = own_number_call_seconds(row[4])
     if (
         own_workspace is None
         and line in ("trial_line_own", "trial_line_copy")
-        and not settings.trial_caller_number
+        and not shared_test_line_ready()
     ):
         from apps.api.agents.trial_calls import NOT_READY_REASON, NOT_READY_RULE
 

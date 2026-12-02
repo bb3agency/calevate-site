@@ -201,6 +201,13 @@ from apps.workers.engine_signals import (
     ingest_engine_opt_out,
     ingest_engine_problem,
 )
+from apps.workers.engine_switch import (
+    move_agent_to_engine,
+    move_agents_to_engine,
+    refresh_left_engine_agent,
+    resume_engine_switch,
+    settle_left_engine_agents,
+)
 from apps.workers.engine_tenant_erasure import erase_tenant_at_engine
 from apps.workers.engine_webhooks import WEBHOOK_SWEEP_MINUTES, reconcile_engine_webhooks
 from apps.workers.engine_workspace_events import ingest_engine_workspace_event
@@ -585,6 +592,13 @@ FUNCTIONS: list[Any] = [
         # (`agents/live_apply.queue_live_apply`).
         apply_live_settings,
         apply_live_agent,
+        # D-1097. Every agent moved to the engine just selected, one at a time, one that could
+        # not be moved asked for again, and what a moved agent left answering a number on its
+        # old engine kept current. All from the outbox (`ops/engine_switch`,
+        # `agents/engine_moves`).
+        move_agents_to_engine,
+        move_agent_to_engine,
+        refresh_left_engine_agent,
         erase_engine_contact,
         # Calls' content deleted at the voice platform: retention and erasure (D-798).
         delete_engine_call_content,
@@ -1359,6 +1373,22 @@ CRON_JOBS = [
         walk=bounded("one read of at most 50 open runs, one enqueue each"),
         minute=set(range(3, 60, 5)),
         second={50},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1097. An engine switch that stopped moving is put back on the queue, and what moved
+    # agents left on another engine is cleared up once nothing answers there.
+    _cron(
+        traced_job(resume_engine_switch),
+        walk=bounded("one read of the open run, one enqueue"),
+        minute=set(range(4, 60, 5)),
+        second={20},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(settle_left_engine_agents),
+        walk=bounded("one read of at most 100 routes, one enqueue each"),
+        minute={37},
+        second={40},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-717. Every Studio client workspace verified on our Cartesia key, repaired when not;

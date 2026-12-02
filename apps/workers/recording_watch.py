@@ -41,7 +41,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
-from apps.api.engine import engine_for
+from apps.api.engine import acting_for, get_engine
 from apps.workers.engine_delivery import post_call_truth
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
@@ -268,13 +268,14 @@ async def recopy_call_recording(ctx: dict[str, Any], payload: dict[str, Any]) ->
         return target.refusal
     attempt = job_try(ctx)
     try:
-        snapshot = await post_call_truth(
-            engine_for(target.engine_call_id),
-            tenant_id=tenant_id,
-            call_id=call_id,
-            execution_id=target.engine_call_id,
-            delivery=None,
-        )
+        with acting_for(target.engine_call_id):
+            snapshot = await post_call_truth(
+                get_engine(),
+                tenant_id=tenant_id,
+                call_id=call_id,
+                execution_id=target.engine_call_id,
+                delivery=None,
+            )
     except Exception as exc:
         # arq retries only an `arq.Retry`; anything else would end the job on its first try.
         if _is_transient(exc) and attempt < WORKER_MAX_TRIES:
@@ -288,7 +289,9 @@ async def recopy_call_recording(ctx: dict[str, Any], payload: dict[str, Any]) ->
             },
         )
         raise
-    return await _copy_recordings(tenant_id, call_id, snapshot)
+    # The copy too: an engine that keeps the recording says where and how to fetch it.
+    with acting_for(target.engine_call_id):
+        return await _copy_recordings(tenant_id, call_id, snapshot)
 
 
 async def _request_recopies(found: list[tuple[UUID, MissingCopy]]) -> tuple[int, int, int]:

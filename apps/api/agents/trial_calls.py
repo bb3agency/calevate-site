@@ -46,6 +46,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.paid_test_calls import (
+    OWN_ACCOUNT_ENGINES,
     own_number_call_seconds,
     own_test_workspace,
     read_paid_test_access,
@@ -62,7 +63,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine
 from apps.api.engine.outage import counts_as_engine_down, dial_hold_refusal, note_dial_failure
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ingest.service import normalize_phone
@@ -81,6 +82,8 @@ TRIAL_CALL_ROUTE: Final = "/v1/trial/calls"
 
 #: Trial calls ring from a number held on ThinnestAI; no other engine carries them.
 TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"})
+#: The engines a paying client's test call can be placed on from its own number.
+TEST_CALL_ENGINES: Final = TRIAL_CALL_ENGINES | OWN_ACCOUNT_ENGINES
 
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
@@ -139,7 +142,7 @@ async def note_publish_failure(exc: BaseException) -> None:
 def trial_calling_ready() -> bool:
     """Is test calling set up on this deployment: the right engine and a shared number?"""
     settings = get_settings()
-    return settings.engine in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
+    return acting_engine_name() in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
 
 
 def _bad_number() -> ProblemError:
@@ -280,9 +283,7 @@ async def place_trial_call(
         or not paid_account
         or await _tests_on_shared_line(session, line_id=line_id, campaign_id=campaign_id)
     )
-    if not (
-        trial_calling_ready() if on_trial_line else get_settings().engine in TRIAL_CALL_ENGINES
-    ):
+    if not (trial_calling_ready() if on_trial_line else acting_engine_name() in TEST_CALL_ENGINES):
         return TrialCallResult(
             status="blocked", blocked_reason=NOT_READY_REASON, blocked_rule=NOT_READY_RULE
         )
@@ -754,6 +755,7 @@ __all__ = [
     "LINE_TEST_NO_NUMBER_RULE",
     "NOT_READY_REASON",
     "NOT_READY_RULE",
+    "TEST_CALL_ENGINES",
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",

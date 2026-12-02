@@ -44,14 +44,15 @@ from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.own_stack_chat import OWN_KNOWLEDGE_TOOL, chat_engine
 from apps.api.agents.paid_test_calls import copy_call_live, refresh_test_copy
 from apps.api.agents.test_conversations import readiness
 from apps.api.agents.test_window import send_test_message
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.core.errors import ProblemError
-from apps.api.engine import get_engine
+from apps.api.engine import acting_for, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
-from apps.api.engine.test_chat import RunsTestChat, TestChatTool
+from apps.api.engine.test_chat import TestChatTool, TestChatTurn
 from apps.api.reliability.engine_actions import (
     ACTION_NAMES,
     CALLBACK,
@@ -79,6 +80,26 @@ class ChatReply:
     cut_short: bool
 
 
+async def _say(
+    ref: str, *, agent_id: UUID, message: str, chat_session: str | None
+) -> tuple[TestChatTurn, str]:
+    """One line to the agent on the engine that holds it, which after an engine switch may not
+    be the selected one until the agent is moved; and the name its knowledge look-up goes by."""
+    with acting_for(ref):
+        engine = get_engine()
+        tried_on = chat_engine(engine)
+        if tried_on is None:
+            raise ProblemError.business_rule("try_chat_unavailable", CANNOT_CHAT)
+        turn = await send_test_message(
+            tried_on,
+            agent_id=agent_id,
+            engine_agent_ref=ref,
+            message=message,
+            session=chat_session,
+        )
+        return turn, hosted_agent_limits(engine).knowledge_tool or OWN_KNOWLEDGE_TOOL
+
+
 async def send(
     session: AsyncSession,
     *,
@@ -98,9 +119,8 @@ async def send(
         raise ProblemError.business_rule(
             "try_chat_too_long", f"Keep a message under {MAX_MESSAGE_CHARS} characters."
         )
-    engine = get_engine()
     if business:
-        if not isinstance(engine, RunsTestChat):
+        if chat_engine() is None:
             raise ProblemError.business_rule("try_chat_unavailable", CANNOT_CHAT)
         await require_ai_assist(session, tenant_id=tenant_id)
         ref, chat_session = await _business_copy(
@@ -111,8 +131,6 @@ async def send(
         if not ready.available:
             raise ProblemError.business_rule("try_chat_unavailable", ready.reason or CANNOT_CHAT)
         await require_ai_assist(session, tenant_id=tenant_id)
-        if not isinstance(engine, RunsTestChat):
-            raise ProblemError.business_rule("try_chat_unavailable", CANNOT_CHAT)
         own = (
             await session.execute(
                 text("SELECT engine_agent_ref FROM agents WHERE id = :id"), {"id": agent_id}
@@ -126,18 +144,13 @@ async def send(
             )
         else:
             ref = str(own)
-    turn = await send_test_message(
-        engine,
-        agent_id=agent_id,
-        engine_agent_ref=str(ref),
-        message=cleaned,
-        session=chat_session or None,
+    turn, knowledge_tool = await _say(
+        str(ref), agent_id=agent_id, message=cleaned, chat_session=chat_session or None
     )
-    knowledge_tool = hosted_agent_limits(get_engine()).knowledge_tool
     return ChatReply(
         session=turn.session,
         reply=turn.reply,
-        looked_up_knowledge=knowledge_tool is not None and knowledge_tool in turn.tools,
+        looked_up_knowledge=knowledge_tool in turn.tools,
         cut_short=turn.failed_part_way,
     )
 
@@ -368,8 +381,7 @@ async def rehearse(
             "try_chat_too_long", f"Keep a message under {MAX_MESSAGE_CHARS} characters."
         )
     row = await _holder_row(session, kind, holder_id)
-    engine = get_engine()
-    if not isinstance(engine, RunsTestChat):
+    if chat_engine() is None:
         raise ProblemError.business_rule("try_chat_unavailable", CANNOT_CHAT)
     await require_ai_assist(session, tenant_id=tenant_id)
     agent_id, ref, runs, chat_session = await _rehearsal_ref(
@@ -380,10 +392,9 @@ async def rehearse(
         holder_id=holder_id,
         chat_session=chat_session,
     )
-    turn = await send_test_message(
-        engine, agent_id=agent_id, engine_agent_ref=ref, message=cleaned, session=chat_session
+    turn, knowledge_tool = await _say(
+        ref, agent_id=agent_id, message=cleaned, chat_session=chat_session
     )
-    knowledge_tool = hosted_agent_limits(engine).knowledge_tool
     tools = turn.tool_results or tuple(TestChatTool(name=name) for name in turn.tools)
     return Rehearsed(
         session=turn.session,

@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.engine import engine_for
+from apps.api.engine import acting_for, get_engine
 from apps.api.engine.dial_lines import LIVE_LINE_HORIZON
 
 log = get_logger(__name__)
@@ -129,7 +129,8 @@ async def engine_live_status(
     ):
         return None
     try:
-        snapshot = await engine_for(handle).get_execution(handle)
+        with acting_for(handle):
+            snapshot = await get_engine().get_execution(handle)
     except Exception as exc:  # the row still answers; see the docstring
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         log.warning("call_live_status_unread", extra={"call_id": str(call_id), "code": code})

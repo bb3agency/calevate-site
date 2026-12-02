@@ -78,7 +78,7 @@ def _greeting() -> httpx.Response:
 
 @pytest.fixture
 def on_thinnest(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(dial_lines, "get_engine", lambda: SimpleNamespace(name="thinnest"))
+    monkeypatch.setattr(dial_lines, "acting_engine_name", lambda: "thinnest")
     monkeypatch.setenv("THINNEST_MAX_CONCURRENT_CALLS", "5")
     monkeypatch.setenv("INBOUND_RESERVE_RATIO", "0.3")
     monkeypatch.delenv("INBOUND_RESERVED_LINES", raising=False)
@@ -96,7 +96,7 @@ def test_on_thinnest_the_pool_is_its_ceiling_less_the_inbound_reserve(on_thinnes
 def test_the_carrier_pool_is_unchanged_on_any_other_engine(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(dial_lines, "get_engine", lambda: SimpleNamespace(name="fake"))
+    monkeypatch.setattr(dial_lines, "acting_engine_name", lambda: "fake")
     monkeypatch.setenv("CARRIER_CONCURRENCY", "3")
     monkeypatch.setenv("THINNEST_MAX_CONCURRENT_CALLS", "50")
     get_settings.cache_clear()
@@ -136,7 +136,7 @@ async def test_a_429_holds_every_dial_off_for_at_least_a_minute(
 async def test_the_hold_off_is_never_read_on_an_engine_without_a_ceiling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(dial_lines, "get_engine", lambda: SimpleNamespace(name="fake"))
+    monkeypatch.setattr(dial_lines, "acting_engine_name", lambda: "fake")
 
     def _no_redis() -> None:
         raise AssertionError("an engine without a ceiling must not read the hold-off")

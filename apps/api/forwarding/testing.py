@@ -47,6 +47,7 @@ from typing import Final, Literal
 from uuid import UUID
 
 from calevate_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
+from calevate_shared.engine import VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,7 +72,7 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_TODAY_SQL, IST_ZONE
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_named, get_engine, reachable_among
 from apps.api.engine.forwarding_probe import PlacesForwardingTests
 from apps.api.forwarding.service import (
     platform_caller_numbers,
@@ -613,9 +614,19 @@ async def meter_test_arrival(
 # --- ending and settling -------------------------------------------------------------------
 
 
+def _legs_engine() -> VoiceEngine:
+    """The engine a test under way was placed on. Only ThinnestAI places them, so after a switch
+    away its legs are still ended and settled there (D-1097)."""
+    selected = get_engine()
+    if isinstance(selected, PlacesForwardingTests):
+        return selected
+    left = reachable_among(ENGINES)
+    return selected if left is None else engine_named(left)
+
+
 async def hang_up_legs(tenant_id: UUID, test_id: UUID) -> int:
     """End every leg of the test that is still on the line. Idempotent."""
-    engine = get_engine()
+    engine = _legs_engine()
     if not isinstance(engine, PlacesForwardingTests):
         return 0
     async with untenanted_session() as session:
@@ -658,7 +669,7 @@ async def _price_leg_seconds(
 async def settle_test(tenant_id: UUID, test_id: UUID) -> str:
     """Read each leg back, hang up any still live, meter our legs, and record the verdict on
     the test and its line. CAS on `ringing`, so a second run settles nothing twice."""
-    engine = get_engine()
+    engine = _legs_engine()
     await hang_up_legs(tenant_id, test_id)
     async with untenanted_session() as session:
         legs = (

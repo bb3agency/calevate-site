@@ -16,13 +16,14 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from apps.api.agents.own_stack_chat import chat_engine
 from apps.api.agents.paid_test_calls import agent_test_ref
 from apps.api.agents.test_conversations import can_be_tested
 from apps.api.agents.test_window import send_test_message
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_for, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.test_chat import RunsTestChat
 from apps.api.teach.test_cases import RUN_CASES_JOB, queue_run
@@ -146,11 +147,12 @@ async def run_agent_test_cases(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             )
         ).first()
         version = int(agent[1]) if agent is not None and agent[1] is not None else None
-        if (
-            agent is None
-            or not can_be_tested(agent[0], agent[2])
-            or not isinstance(engine, RunsTestChat)
-        ):
+        if agent is not None and agent[0] is not None:
+            # Where the agent is, which after an engine switch may not be the selected one yet.
+            with acting_for(str(agent[0])):
+                engine = get_engine()
+        tried_on = chat_engine(engine)
+        if agent is None or not can_be_tested(agent[0], agent[2]) or tried_on is None:
             # Nothing can run: every queued test is told so at once.
             unavailable = (
                 await session.execute(
@@ -189,7 +191,7 @@ async def run_agent_test_cases(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     for case_id, lines in cases:
         try:
             turns = await run_case_lines(
-                engine,
+                tried_on,
                 ref,
                 [str(line) for line in lines],
                 agent_id=agent_id,

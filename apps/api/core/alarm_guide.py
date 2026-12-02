@@ -65,6 +65,15 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every client: no campaign, call-back or new-lead call is placed until it answers "
         "again. Nothing is marked failed and no attempt is spent; it resumes by itself.",
     ),
+    "engine_switch_paused": _s(
+        "The engine switch stopped itself",
+        "No client: every agent not moved yet still answers and calls on its old engine. "
+        "Resume once the new engine answers, or go back.",
+    ),
+    "left_engine_agent_not_refreshed": _s(
+        "A change did not reach one number's callers",
+        "One client: a number still on the old voice engine speaks the agent's previous script.",
+    ),
     "engine_agent_drift_detected": _s(
         "A live agent is running a script we did not publish",
         "One client's callers are hearing a script someone edited outside Calevate.",

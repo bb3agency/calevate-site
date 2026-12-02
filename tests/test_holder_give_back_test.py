@@ -464,14 +464,9 @@ async def test_the_deletion_job_deletes_a_holder_nobody_names_any_more(
     async with tenant_session(tenant_id) as session:
         await agents_service.retire_line_test_holder(session, tenant_id=tenant_id, line_id=line_id)
 
-    class _NoCalls:
-        async def has_live_call(self, _ref: str) -> bool:
-            return False
-
     async def _no_actions(*, agent_id: Any, ref: Any) -> int:
         return 0
 
-    monkeypatch.setattr(jobs, "thinnest_actions", lambda: _NoCalls())
     monkeypatch.setattr(jobs, "retire_in_call_actions", _no_actions)
     payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": ref}
     assert await jobs.retire_moved_engine_agent({"job_try": 1}, payload) == "retired"

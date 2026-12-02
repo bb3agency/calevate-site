@@ -67,6 +67,7 @@ import hashlib
 import json
 import re
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final, Literal, cast, get_args
@@ -90,6 +91,7 @@ from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
 from apps.api.agents.call_rules import OwnerRule, broken_rule_in, broken_rule_reason, owner_rules
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.agents.models import PUBLISHED_STATUSES
+from apps.api.agents.own_stack_chat import chat_engine
 from apps.api.agents.script_lint import CapabilityManifest, presumed_lines
 from apps.api.agents.test_fixes import choose_holder
 from apps.api.agents.trial_results import OWNERS, Owner, owner_of, result_owner
@@ -109,9 +111,8 @@ from apps.api.agents.turn_checks import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.engine import get_engine
+from apps.api.engine import acting_for, get_engine
 from apps.api.engine.capabilities import engine_capabilities
-from apps.api.engine.test_chat import RunsTestChat
 from apps.api.reliability.engine_actions import (
     ACTION_NAMES,
     CALLBACK,
@@ -1484,7 +1485,9 @@ async def readiness(session: AsyncSession, agent_id: UUID) -> TestReadiness:
     """Can this agent be tested now, and if not, the sentence that says why."""
     row = await _agent(session, agent_id)
     live_version = int(row.version) if row.version is not None else None
-    if not isinstance(get_engine(), RunsTestChat):
+    with acting_for(str(row.engine_agent_ref)) if row.engine_agent_ref else nullcontext():
+        tried_on = chat_engine(get_engine())
+    if tried_on is None:
         return TestReadiness(
             available=False,
             reason="Test conversations are not available on this calling system yet.",

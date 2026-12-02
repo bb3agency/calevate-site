@@ -5812,6 +5812,59 @@ async def retire_campaign_agent(
     return ref
 
 
+async def give_back_test_holders_elsewhere(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, engine: EngineName
+) -> int:
+    """Once this agent has moved to `engine`, give back what its test calls were rung through on
+    any other: its test copy, its draft lines' and its campaigns' not under way. The next test
+    call makes each again where the agent is now. Each deletion waits out a call still on it.
+    Returns how many."""
+    from apps.api.kb.service import release_test_copy_claims
+
+    selected = get_settings().engine
+    owed: list[tuple[str, UUID | None]] = []
+    for line_id, ref in (
+        await session.execute(
+            text(
+                "SELECT id, engine_agent_ref FROM inbound_lines WHERE agent_id = :aid "
+                "AND published_at IS NULL AND engine_agent_ref IS NOT NULL FOR UPDATE"
+            ),
+            {"aid": agent_id},
+        )
+    ).all():
+        if engine_of_handle(str(ref), selected=selected) != engine:
+            await _detach_line_holder(session, tenant_id=tenant_id, line_id=UUID(str(line_id)))
+            owed.append((str(ref), None))
+    for campaign_id, ref in (
+        await session.execute(
+            text(
+                "SELECT id, engine_agent_ref FROM campaigns WHERE agent_id = :aid "
+                "AND NOT (status = ANY(:holding)) AND engine_agent_ref IS NOT NULL FOR UPDATE"
+            ),
+            {"aid": agent_id, "holding": list(CAMPAIGN_HOLDING_STATUSES)},
+        )
+    ).all():
+        if engine_of_handle(str(ref), selected=selected) != engine:
+            held = UUID(str(campaign_id))
+            await _detach_campaign_agent(
+                session, tenant_id=tenant_id, campaign_id=held, ref=str(ref)
+            )
+            owed.append((str(ref), held))
+    copy_ref = await test_copy_ref(session, agent_id)
+    if copy_ref is not None and engine_of_handle(copy_ref, selected=selected) != engine:
+        await session.execute(
+            text("DELETE FROM agent_test_copies WHERE agent_id = :aid AND engine_agent_ref = :ref"),
+            {"aid": agent_id, "ref": copy_ref},
+        )
+        await release_test_copy_claims(session, tenant_id=tenant_id, agent_id=agent_id)
+        owed.append((copy_ref, None))
+    for ref, of_campaign in owed:
+        await _owe_holder_deletion(
+            session, tenant_id=tenant_id, agent_id=agent_id, ref=ref, campaign_id=of_campaign
+        )
+    return len(owed)
+
+
 async def retire_line_test_holder(
     session: AsyncSession,
     *,

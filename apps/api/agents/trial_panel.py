@@ -17,16 +17,17 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.paid_test_calls import read_paid_test_access
+from apps.api.agents.paid_test_calls import read_paid_test_access, shared_test_line_ready
 from apps.api.agents.trial_calls import (
     NOT_READY_REASON,
     NOT_READY_RULE,
-    TRIAL_CALL_ENGINES,
+    TEST_CALL_ENGINES,
     trial_calling_ready,
 )
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.trial_access import TRIAL_REFUSALS, read_trial_access
 from apps.api.core.settings import get_settings
+from apps.api.engine import acting_engine_name
 
 
 class TrialPanelOut(BaseModel):
@@ -124,10 +125,10 @@ async def _paid_panel(session: AsyncSession, *, tenant_id: UUID, at: datetime) -
     """A paid account's test calls (D-859), or the empty panel for an account that has
     neither paid nor a trial."""
     paid = await read_paid_test_access(session, tenant_id=tenant_id, at=at)
-    if paid is None or get_settings().engine not in TRIAL_CALL_ENGINES:
+    if paid is None or acting_engine_name() not in TEST_CALL_ENGINES:
         return TrialPanelOut(on_trial=False)
     unpledged = await pledge_blocker(session, tenant_id=tenant_id)
-    shared = bool(get_settings().trial_caller_number)
+    shared = shared_test_line_ready()
     has_number = bool((await session.execute(text(_CALLS_OUT_FROM_SQL))).scalar())
     needs_number = not shared and not has_number
     blocker: tuple[str, str] | None = None
