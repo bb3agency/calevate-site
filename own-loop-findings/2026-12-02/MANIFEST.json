@@ -57,6 +57,11 @@
   "plivo/voice_concepts_signature-validation.md": "96b0aef4fea0f48b41d81c4aad0143c7acb4eb8cc94b9647460f684f649c2356",
   "plivo/voice_use-cases_transfer-to-human-agent_did-forward.md": "010ef8328f97249aeddde0d48affebebae254e24f201fb9e6323da7ed9403d4c",
   "plivo/voice_xml_routing.md": "92c40e21a4f4c4545b72db11332a3f60c5db1f3397bfcbbf40b2ca223fa4f4e4",
-  "sarvam/pipecat-production-guide.md": "755af465307cb16232835844ef15ff27d3016f4e382ac29d841bc75901a112a0"
+  "sarvam/pipecat-production-guide.md": "755af465307cb16232835844ef15ff27d3016f4e382ac29d841bc75901a112a0",
+  "sarvam/text-to-speech_best-practices.md": "8be8cb88ca1268e5a9da57a29477f8b98ee45041b60677e38b625588ab0530d9",
+  "sarvam/text-to-speech_change-the-speaker-voice.md": "c71606cee28b78a2221d0e73b6fb782b0234cb2a0f36eb902c68fca9cb25b08d",
+  "sarvam/text-to-speech_choose-a-model.md": "8dc32c5dadea03ba2a2f0885e3870aba38062c7ce0923e5a6d7c42b1542c627e",
+  "sarvam/text-to-speech_rest-api.md": "d9d14e0711832ae80fabbeb6d9ecf714f210e89b37fa7c72f600850ff083a21d",
+  "sarvam/text-to-speech_voices.md": "079dcda9a39b819505fcb300a8a97a41230e90feded1432955b11387e1494192"
  }
 }

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 
+from calevate_shared import spoken_lines
 from calevate_shared.engine import (
     DETAILS_VARIABLE,
     NAME_VARIABLE,
@@ -36,6 +37,7 @@ from calevate_shared.engine import (
     said_first_values,
     today_value,
 )
+from calevate_shared.spoken_style import opening_in
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -66,6 +68,14 @@ def clear_voice_id(model: str, speaker: str) -> str | None:
     return None
 
 
+def clear_voice_of(voice_id: str | None) -> SpokenVoice | None:
+    """The Bulbul voice one of our Clear ids names; None for an id that is not one."""
+    matched = _CLEAR_ID.match(voice_id or "")
+    if matched is None:
+        return None
+    return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
+
+
 def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
     """The voice `cfg` names. Refused by name when it names none, or one of another engine's:
     sent on, either would speak a voice nobody chose and nobody priced."""
@@ -73,8 +83,8 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
         return SpokenVoice(
             STUDIO_PROVIDER, get_settings().own_stack_studio_tts_model, cfg.engine_byok_voice_id
         )
-    matched = _CLEAR_ID.match(cfg.engine_voice_id or "")
-    if matched is None:
+    voice = clear_voice_of(cfg.engine_voice_id)
+    if voice is None:
         raise ProblemError(
             kind="business_rule",
             code="engine_voice_not_in_catalogue",
@@ -82,7 +92,29 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
             detail="The agent's voice is not one this account's calls can be spoken in.",
             remediation="Choose a voice from the list on the agent's voice settings.",
         )
-    return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
+    return voice
+
+
+#: The longest line a preview speaks; each is charged to our key per character.
+PREVIEW_TEXT_MAX: Final = 200
+
+
+def preview_line(text: str | None, language: str | None) -> str:
+    """The words a preview speaks: `text`, else our greeting in `language`, else a fixed line
+    in English."""
+    words = (text or "").strip()
+    if len(words) > PREVIEW_TEXT_MAX:
+        raise ProblemError(
+            kind="validation",
+            code="engine_preview_text_too_long",
+            title="The preview line is too long",
+            detail=f"A preview line can be at most {PREVIEW_TEXT_MAX} characters.",
+            remediation="Shorten the line and play it again.",
+        )
+    if words:
+        return words
+    greeting = opening_in(language, "inbound") or spoken_lines.lines("handover")["en-IN"]
+    return greeting.replace("{business}", "Calevate").strip()
 
 
 def own_key_state() -> OwnVoiceKeyState:
@@ -136,12 +168,15 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 __all__ = [
     "CLEAR_PROVIDER",
+    "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
     "SpokenVoice",
     "call_variables",
     "clear_voice_id",
+    "clear_voice_of",
     "in_call_model",
     "missing_own_keys",
     "own_key_state",
+    "preview_line",
     "spoken_voice",
 ]
