@@ -1,0 +1,253 @@
+"""What a call costs us, and is sold as, on the engines that run on our own keys (D-1097)."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from apps.api.agents.engine_limits import refuse_unpriced_engine
+from apps.api.agents.own_model import own_model_on
+from apps.api.billing import own_stack_costs
+from apps.api.billing.credit_packs import card_margins
+from apps.api.billing.engine_minutes import (
+    attest_engine_minute_price,
+    billed_step_seconds,
+    client_rungs,
+    client_voice_tier,
+)
+from apps.api.billing.rates import cost_floor_inr_per_min, own_model_floor_inr_per_min
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.bolna import BolnaEngine
+from apps.api.ops.engine_minute_routes import _row
+from apps.workers import pipeline
+from calevate_shared.config import Settings
+from calevate_shared.engine import ExecutionSnapshot
+from calevate_shared.events import CallLlmUsage
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from tests.cost_floor_test import _inputs
+from tests.model_pricing_test import _purge_table
+from tests.smoke_pipeline_test import _seed_tenant
+from tests.thinnest_post_call_test import _operator, _usage
+
+_NOTE = "own-key-engine-money-test fixture"
+OWN_KEY = ("bolna", "pipecat")
+MODEL = "gemini-3.1-flash-lite"
+
+
+@pytest.fixture
+async def clean_prices() -> AsyncIterator[None]:
+    yield
+    owner_url = Settings().alembic_database_url
+    assert owner_url, "ALEMBIC_DATABASE_URL required: the price table is append-only"
+    engine = create_async_engine(owner_url)
+    try:
+        async with engine.begin() as conn:
+            await _purge_table(conn, "platform_engine_minute_prices", "source_note", [_NOTE])
+    finally:
+        await engine.dispose()
+
+
+async def _attest(engine: str, rate_key: str, inr: str) -> None:
+    actor = await _operator()
+    async with untenanted_session() as session:
+        await attest_engine_minute_price(
+            session,
+            engine=engine,
+            rate_key=rate_key,
+            inr_per_min=Decimal(inr),
+            effective_from=datetime.now(UTC) - timedelta(hours=1),
+            source_note=_NOTE,
+            actor_id=actor,
+        )
+
+
+async def _call_on(engine: str, rate_key: str) -> tuple[UUID, UUID, str]:
+    ref = f"{engine}:{uuid.uuid4()}"
+    tenant_id, agent_id = await _seed_tenant(ref)
+    call_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, engine_rate_key, engine_own_model, created_at, updated_at) VALUES "
+                "(:e, :ref, :t, :a, true, :k, :m, now(), now())"
+            ),
+            {"e": engine, "ref": ref, "t": tenant_id, "a": agent_id, "k": rate_key, "m": MODEL},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "created_at, updated_at) VALUES (:i, :t, :a, :e, 'outbound', 'completed', "
+                "now(), now())"
+            ),
+            {"i": call_id, "t": tenant_id, "a": agent_id, "e": f"{engine}:{call_id}"},
+        )
+    return tenant_id, call_id, ref
+
+
+def _snapshot(engine: str, ref: str, call_id: UUID, seconds: int) -> ExecutionSnapshot:
+    ended = datetime.now(UTC)
+    return ExecutionSnapshot(
+        engine_call_id=f"{engine}:{call_id}",
+        engine_agent_ref=ref,
+        direction="outbound",
+        status="completed",
+        raw_status="completed",
+        terminal=True,
+        billable_ready=True,
+        started_at=ended - timedelta(seconds=seconds),
+        ended_at=ended,
+        duration_s=seconds,
+        llm_usage=CallLlmUsage(input_tokens=9000, output_tokens=300, cached_input_tokens=0),
+        tts_characters=600,
+        engine=engine,
+    )
+
+
+# --- what is sold, and at which key ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_both_rungs_are_sold_and_the_platform_minute_is_not(engine: str) -> None:
+    assert client_rungs(engine) == {"studio": "clear", "byok_llm_voice": "studio"}
+    assert client_voice_tier(engine, "platform") is None
+
+
+def test_changing_thinnests_band_does_not_move_the_new_engines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "thinnest_clear_voice_band", "premium")
+    assert client_voice_tier("thinnest", "premium") == "clear"
+    assert client_voice_tier("bolna", "studio") == "clear"
+
+
+def test_the_new_engines_always_answer_on_our_model() -> None:
+    assert get_settings().thinnest_own_model is False
+    assert own_model_on(BolnaEngine(api_key="x"))
+
+
+# --- metering -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("engine", "rate_key", "minutes", "cost"),
+    [
+        # 65 seconds: two whole minutes at Bolna, three 30-second steps on our own loop.
+        ("bolna", "studio", "2", "7.80"),
+        ("pipecat", "studio", "1.5", "5.85"),
+        ("pipecat", "byok_llm_voice", "1.5", "5.85"),
+    ],
+)
+async def test_a_call_is_metered_at_the_attested_minute_and_our_models_tokens(
+    clean_prices: None, engine: str, rate_key: str, minutes: str, cost: str
+) -> None:
+    await _attest(engine, rate_key, "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, rate_key)
+
+    assert await pipeline._meter(tenant_id, call_id, _snapshot(engine, ref, call_id, 65)) > 0
+
+    rows = await _usage(tenant_id, call_id)
+    qty, unit, meta = rows["platform_min"]
+    assert Decimal(meta["billed_minutes"]) == Decimal(minutes)
+    # The wallet fee is ThinnestAI's; here what a top-up costs is inside the attested rate.
+    assert Decimal(meta["topup_fee"]) == 0
+    assert unit is not None
+    assert (qty * unit).quantize(Decimal("0.01")) == Decimal(cost)
+    assert meta["voice_tier"] == ("clear" if rate_key == "studio" else "studio")
+    assert rows["llm_ktok_in"][0] == Decimal(9)
+    assert rows["llm_ktok_out"][0] == Decimal("0.3")
+
+
+async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: None) -> None:
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    await pipeline._meter(tenant_id, call_id, _snapshot("bolna", ref, call_id, 65))
+    _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
+    assert unit is None
+    assert meta["inr_per_min"] is None
+
+
+# --- what an operator attests ---------------------------------------------------------------
+
+
+async def test_publishing_opens_on_the_clear_rate_and_takes_no_platform_rate(
+    clean_prices: None,
+) -> None:
+    engine = BolnaEngine(api_key="x")
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as refused:
+            await refuse_unpriced_engine(session, engine)
+    assert refused.value.code == "engine_minute_unpriced"
+    with pytest.raises(ProblemError) as unknown:
+        await _attest("bolna", "platform", "1.00")
+    assert unknown.value.code == "engine_minute_price_unknown_rate_key"
+    await _attest("bolna", "studio", "3.90")
+    async with untenanted_session() as session:
+        await refuse_unpriced_engine(session, engine)
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
+    inputs = _inputs()
+    clear = _row(engine, "studio", None, Decimal(0), inputs)
+    studio = _row(engine, "byok_llm_voice", None, Decimal(0), inputs)
+    line = _row(engine, "carrier", None, Decimal(0), inputs)
+    assert len(clear.published_parts) == len(studio.published_parts) + 1
+    assert clear.published_parts[-1].label == "Sarvam's voice"
+    assert line.published_total_inr == "0.3800"
+    assert all(part.source.startswith("https://") for part in clear.published_parts)
+    assert clear.billed_in_seconds == billed_step_seconds(engine, "studio")
+
+
+def test_thinnests_rates_list_no_parts() -> None:
+    row = _row("thinnest", "studio", None, Decimal(0), _inputs())
+    assert row.published_parts == []
+    assert row.published_total_inr is None
+
+
+# --- the floors a rate card is judged at ----------------------------------------------------
+
+
+def test_the_floors_are_the_published_parts_plus_our_model() -> None:
+    inputs = _inputs()
+    model = own_model_floor_inr_per_min(MODEL, prompt_tokens=4000)
+    bolna, loop = (
+        cost_floor_inr_per_min(
+            "clear", engine=engine, own_model=MODEL, own_model_prompt_tokens=4000, inputs=inputs
+        )
+        for engine in OWN_KEY
+    )
+    # Bolna: $0.02 at 95 + line 0.38 + hearing 0.49 + 540 characters at 2.00 a thousand.
+    assert bolna == (Decimal("3.85") + model).quantize(Decimal("0.0001"))
+    assert bolna - loop == Decimal("0.9500")
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_the_studio_floor_is_above_clears(engine: str) -> None:
+    inputs = _inputs()
+    clear = cost_floor_inr_per_min("clear", engine=engine, inputs=inputs)
+    assert cost_floor_inr_per_min("studio", engine=engine, inputs=inputs) > clear
+
+
+def test_a_floor_without_its_inputs_is_refused() -> None:
+    with pytest.raises(ValueError, match="FloorInputs"):
+        cost_floor_inr_per_min("clear", engine="pipecat")
+
+
+def test_a_voice_model_we_have_no_price_for_is_costed_at_the_dearest() -> None:
+    parts = own_stack_costs.minute_parts(
+        "pipecat", clear=True, inputs=_inputs(chars="1000"), clear_model="bulbul:v9"
+    )
+    assert parts[-1].inr_per_min == Decimal("3.00")
+
+
+def test_the_rate_card_is_scored_on_the_new_engines() -> None:
+    verdicts = card_margins(engine="pipecat", inputs=_inputs())
+    assert {voice for _pack, voice, _verdict in verdicts} == {"clear", "studio"}
