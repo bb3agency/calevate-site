@@ -11,3 +11,7 @@ infra/privileged/sbin/* text eol=lf
 
 # The vendored common-password list is hash-pinned in `authn/policy.py`; keep its bytes exact.
 apps/api/authn/blocklist/** -text
+
+# Vendor pages are evidence: kept byte for byte (hash-pinned in MANIFEST.json).
+own-loop-findings/** -text
+bolna-findings/snapshots/** -text
