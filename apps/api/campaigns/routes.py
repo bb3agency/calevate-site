@@ -28,6 +28,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.service import outbound_number_provider
 from apps.api.agents.workspace_slots import SLOTS_FULL_RESPONSES, SlotHolder
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
@@ -943,6 +944,7 @@ async def list_numbers(
         )
     ).all()
     engine = engine_numbers.engine_number_provider()
+    holding = outbound_number_provider()
     own_workspace: str | None = None
     if engine_has_workspaces() and any(r[9] == engine for r in rows):
         own_workspace = (await read_workspace_state(session, principal.tenant_id)).workspace_id
@@ -951,15 +953,19 @@ async def list_numbers(
     for r in rows:
         on_engine = engine is not None and r[9] == engine
         on_hold = r[0] in held
-        # Only a number the voice platform holds can be answered: it routes the number to
-        # the answering agent our record gives it.
-        answerable = on_engine and engine_numbers.answers_calls(
-            engine_number_ref=r[10],
-            agent_ref=r[11],
-            agent_status=r[12],
-            agent_direction=r[13],
-            agent_deleted=bool(r[14]),
-            held=on_hold,
+        # Only a number the voice platform in use holds can be answered: it routes the number
+        # to the answering agent our record gives it.
+        answerable = (
+            r[9] is not None
+            and r[9] == holding
+            and engine_numbers.answers_calls(
+                engine_number_ref=r[10],
+                agent_ref=r[11],
+                agent_status=r[12],
+                agent_direction=r[13],
+                agent_deleted=bool(r[14]),
+                held=on_hold,
+            )
         )
         out.append(
             NumberOut(

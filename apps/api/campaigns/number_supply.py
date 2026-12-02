@@ -40,10 +40,10 @@ sweep, which alarms on a bought, unreleased number attached to no agent.
 
 WHAT IS GATED AND WHAT IS NOT
 ------------------------------
-Every operation here calls `assert_number_supply_authorized()` — including SEARCH, which
-spends nothing. A search screen that works beside a buy button that refuses teaches an
-operator that the gate is a glitch, and the gate is not a glitch: it is the founder's own
-condition on this decision, sequenced rather than waived (`campaigns/provisioning.py`).
+Buying and SEARCH call `assert_number_supply_authorized()`, though a search spends nothing: a
+search screen that works beside a buy button that refuses teaches an operator that the gate is a
+glitch, and the gate is not a glitch: it is the founder's own condition on this decision,
+sequenced rather than waived (`campaigns/provisioning.py`). A release is not gated.
 """
 
 from __future__ import annotations
@@ -75,6 +75,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
+from apps.api.engine import engine_for
 
 log = get_logger(__name__)
 
@@ -123,6 +124,7 @@ async def buy_number(
     monthly_rental_usd: Decimal | None,
     agent_id: UUID | None,
     purpose: str | None,
+    direction: str = "inbound",
 ) -> BoughtNumber:
     """Buy `e164` for this tenant, then record it. **Irreversible at step two.**
 
@@ -220,6 +222,7 @@ async def buy_number(
             agent_id=agent_id,
             provider=bought.provider or provider,
             purpose=purpose,
+            direction=direction,
             engine_number_ref=ref,
             engine_owned=True,
             purchase_price_usd=bought.purchase_price_usd,
@@ -270,8 +273,17 @@ _NUMBER_FOR_RELEASE = (
 )
 
 
-async def release_number(session: AsyncSession, engine: VoiceEngine, *, number_id: UUID) -> None:
-    """Give a bought number back to the vendor and stop the rental. Offboarding only.
+async def release_number(
+    session: AsyncSession, engine: VoiceEngine, *, number_id: UUID, keep: bool = False
+) -> None:
+    """Take a number off this client. It goes back to the vendor and the rental stops, unless
+    `keep`: then it stays in our account, answering nobody, to be given to another client.
+
+    Acts on the engine whose handle the number carries, so a number on an engine we have left is
+    still given up there; `engine` is the one for a handle that names none.
+
+    NOT GATED on the permission to supply numbers: this ends a charge, and an operator who may no
+    longer buy must still be able to stop paying.
 
     UNBIND FIRST, THEN DELETE, THEN MARK. The order is the safety property: a number
     deleted at the vendor while still bound would leave our routing table pointing at a
@@ -302,7 +314,6 @@ async def release_number(session: AsyncSession, engine: VoiceEngine, *, number_i
             "voice workspace, not here.",
             remediation="Use Release on the number in the Numbers on the voice platform panel.",
         )
-    assert_number_supply_authorized()
     if not engine_owned:
         raise ProblemError.business_rule(
             "number_not_ours_to_release",
@@ -323,8 +334,12 @@ async def release_number(session: AsyncSession, engine: VoiceEngine, *, number_i
         engine_number_ref=engine_number_ref,
         series=series,
     )
-    await engine.unbind_inbound_number(spec)
-    await engine.release_number(spec)
+    ref = str(engine_number_ref or "")
+    here = ref.split(":", 1)[0] == engine.name or ":" not in ref
+    holder = engine if here else engine_for(ref)
+    await holder.unbind_inbound_number(spec)
+    if not keep:
+        await holder.release_number(spec)
     await session.execute(
         text(
             "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, "
@@ -332,7 +347,7 @@ async def release_number(session: AsyncSession, engine: VoiceEngine, *, number_i
         ),
         {"id": number_id},
     )
-    log.info("number_released", extra={"number_id": str(number_id)})
+    log.info("number_released", extra={"number_id": str(number_id), "kept": keep})
 
 
 async def _meter_purchase_month(

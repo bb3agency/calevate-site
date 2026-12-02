@@ -73,6 +73,8 @@ from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
+from apps.api.engine.hosted_platform import CallSetting, settings_not_followed
 
 Session = Annotated[AsyncSession, Depends(db)]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
@@ -97,6 +99,8 @@ class CallHandlingBoundsOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: Settings calls would ignore as they run now, whatever is saved. A screen offers none.
+    not_followed: list[CallSetting]
     turn_silence_min_ms: int
     turn_silence_max_ms: int
     platform_turn_silence_ms: int
@@ -142,6 +146,7 @@ class CallHandlingBoundsOut(BaseModel):
 def _bounds(own_turn_detection: TurnDetection | None = None) -> CallHandlingBoundsOut:
     platform = call_handling.platform_settings(own_turn_detection)
     return CallHandlingBoundsOut(
+        not_followed=sorted(settings_not_followed(get_engine())),
         turn_silence_min_ms=TURN_SILENCE_MIN_MS,
         turn_silence_max_ms=TURN_SILENCE_MAX_MS,
         platform_turn_silence_ms=call_handling.platform_turn_silence_ms(own_turn_detection),

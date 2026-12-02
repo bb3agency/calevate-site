@@ -59,7 +59,7 @@ from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_model_prompt import PromptBasis, floor_prompt_basis, tokens_of
 from apps.api.billing.plans import IST, ist_billing_month, ist_month_window, parse_billing_month
 from apps.api.billing.trials import start_new_account_trial, trial_overlaps
-from apps.api.campaigns import engine_numbers
+from apps.api.campaigns import engine_numbers, number_accounts
 from apps.api.campaigns import service as campaigns_service
 from apps.api.campaigns.engine_numbers import SyncOutcome
 from apps.api.campaigns.number_catalog import NumberDirection
@@ -82,7 +82,7 @@ from apps.api.core.schemas import MAX_OFFSET, Instant
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_on, known_engine, reachable_among
+from apps.api.engine import acting_on, reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
 from apps.api.tenancy.engine_workspace import engine_has_workspaces
@@ -2057,6 +2057,8 @@ class NumberCreatedOut(BaseModel):
     e164: str
     series: str
     dlt_status: str
+    #: The inbound line that answers it, where recording put it on one.
+    answered_by_line: str | None = None
 
 
 class NumberAgentIn(BaseModel):
@@ -2227,21 +2229,6 @@ class DltRegistrationOut(BaseModel):
     pe_id: str | None
 
 
-async def _number_held_on(engine: str, e164: str) -> str:
-    """The handle of a number an engine's account holds, read from its own list: a hand-typed
-    one is the value most likely to be wrong, and a number it does not hold answers nobody."""
-    adapter = known_engine(engine)
-    listed = [] if adapter is None else await adapter.list_engine_numbers()
-    found = next((n.engine_number_ref for n in listed if n.e164 == e164), None)
-    if found is None:
-        raise ProblemError.business_rule(
-            "engine_number_not_held",
-            "This number is not in the voice platform's account.",
-            remediation="Buy or import it there first, then record it here.",
-        )
-    return found
-
-
 @router.post(
     "/tenants/{tenant_id}/numbers",
     response_model=NumberCreatedOut,
@@ -2323,17 +2310,15 @@ async def provision_number(
                     )
                 ).number_id
         elif holder is not None:
-            held = await _number_held_on(holder, payload.e164)
-            number_id = await agents_service.provision_number(
+            number_id = await number_accounts.record_held_number(
                 scoped,
                 tenant_id=tenant_id,
+                provider=payload.provider,
                 e164=payload.e164,
                 series=payload.series,
-                agent_id=payload.agent_id,
-                provider=payload.provider,
                 direction=payload.direction,
+                agent_id=payload.agent_id,
                 purpose=payload.purpose,
-                engine_number_ref=held,
             )
         else:
             number_id = await agents_service.provision_number(
@@ -2358,8 +2343,22 @@ async def provision_number(
             # The series, never the number itself (hard rule 6).
             summary={"series": payload.series},
         )
+    line = (
+        await number_accounts.put_on_first_line(
+            tenant_id=tenant_id,
+            number_id=number_id,
+            engine=holder,
+            direction=payload.direction,
+        )
+        if holder is not None and not engine_has_workspaces(holder) and payload.agent_id is None
+        else None
+    )
     return NumberCreatedOut(
-        id=number_id, e164=payload.e164, series=payload.series, dlt_status="pending"
+        id=number_id,
+        e164=payload.e164,
+        series=payload.series,
+        dlt_status="pending",
+        answered_by_line=line,
     )
 
 

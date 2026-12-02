@@ -15,12 +15,13 @@ for every engine whose agents and numbers we manage ourselves.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Literal
 
-from calevate_shared.config import SELECTABLE_ENGINES
+from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from calevate_shared.engine import VoiceEngine
 
-from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine
+from apps.api.core.settings import get_settings
+from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine, plays_background_sound
 from apps.api.engine.text_split import split_for_text_cap
 from apps.api.engine.thinnest import (
     CALL_SECONDS_MAX,
@@ -174,6 +175,43 @@ def hosted_agent_limits(engine: VoiceEngine | str) -> HostedAgentLimits:
     return _LIMITS_BY_ENGINE.get(name, NO_HOSTED_LIMITS)
 
 
+#: A setting a client or an operator can make on an agent. Named by what it does on a call, so
+#: a screen can say what happens instead.
+CallSetting = Literal[
+    "background_sound",
+    "caller_memory",
+    "emotion",
+    "filler_lines",
+    "keeps_asking",
+    "loudness",
+    "reask",
+    "waits_for_hello",
+]
+#: What Bolna's agent document has no field for (`BolnaEngine._task_config`, `_synthesizer`):
+#: its opening plays at once, it asks "are you still there?" once per silence, and it takes no
+#: filler line, no re-ask, no loudness and no emotion.
+_BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
+    {"emotion", "filler_lines", "keeps_asking", "loudness", "reask", "waits_for_hello"}
+)
+#: What our loop does not do (`voice_session.CallManners`): no sound is mixed in, and an
+#: unanswered question is followed by the quiet-caller question instead of being repeated.
+_OWN_LOOP_LACKS: Final[frozenset[CallSetting]] = frozenset({"background_sound", "reask"})
+
+
+def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
+    """The settings a call on `engine` would ignore. A screen offers none of them: a control
+    that saves and changes nothing is worse than no control."""
+    name = engine if isinstance(engine, str) else engine.name
+    if name not in OWN_KEY_ENGINES:
+        return frozenset()
+    lacks: frozenset[CallSetting] = frozenset()
+    if not hosted_agent_limits(name).remembers_callers:
+        lacks |= {"caller_memory"}
+    if name == BolnaEngine.name:
+        return lacks | _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
+    return lacks | _OWN_LOOP_LACKS
+
+
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
     """What `engine` holds as an agent's greeting: the field the publish limits measure and
     the read-back compares. `first_words` (the notices and the opening line,
@@ -254,6 +292,32 @@ def engine_platform_label(engine: VoiceEngine) -> str:
     return _LABELS.get(engine.name, "the voice platform")
 
 
+def number_buying_place(engine: str) -> str | None:
+    """Where a new number is bought when our account there sells none through its API, as one
+    sentence for an operator; None where it can be bought from our console."""
+    cfg = get_settings()
+    if engine == BolnaEngine.name and cfg.bolna_telephony_provider == "trunk":
+        return "Buy the number from the phone company behind our trunk. It then shows here."
+    if engine == "pipecat" and cfg.carrier == "exotel":
+        # Its search states a rent in no named currency
+        # (`own-loop-findings/2026-12-02/exotel/exophones_api-reference_available-numbers.md`),
+        # and a number without a known rent is never bought.
+        return "Buy the number in the Exotel dashboard. It then shows here."
+    return None
+
+
+def incoming_calls_blocked(engine: str) -> str | None:
+    """Why an incoming call would reach nobody on any number of this account, as one sentence
+    for an operator; None when it would be answered."""
+    cfg = get_settings()
+    if engine == "pipecat" and cfg.carrier == "exotel" and not (cfg.exotel_flow_id or "").strip():
+        return (
+            "Incoming calls need one answering flow made by hand in Exotel. Make it, then save "
+            "its id under Voice engine in Platform configuration. Outgoing calls work without it."
+        )
+    return None
+
+
 def engine_number_console(engine: VoiceEngine | str) -> EngineNumberConsole | None:
     """The console steps for `engine`'s numbers, or `None` where we manage them ourselves.
 
@@ -270,11 +334,15 @@ __all__ = [
     "OWN_KNOWLEDGE_TOOL",
     "THINNEST_LIMITS",
     "THINNEST_NUMBER_CONSOLE",
+    "CallSetting",
     "EngineNumberConsole",
     "HostedAgentLimits",
     "engine_greeting",
     "engine_number_console",
     "engine_platform_label",
     "hosted_agent_limits",
+    "incoming_calls_blocked",
+    "number_buying_place",
+    "settings_not_followed",
     "split_for_text_cap",
 ]

@@ -1038,6 +1038,9 @@ async def lend_trial_line(agent_ref: str) -> bool:
     number = trial_number_ref()
     if number is None:
         return False
+    if engine_number_provider() is None:
+        # Our one account there: any of its agents presents any number it holds.
+        return True
     return await lend_platform_line(number, agent_ref)
 
 

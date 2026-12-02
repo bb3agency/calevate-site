@@ -26,13 +26,17 @@ its E.164 (hard rule 6).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import ProvisionedNumber
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NumberProvider, engine_holding
+from calevate_shared.engine import ProvisionedNumber, VoiceEngine
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
@@ -44,9 +48,10 @@ from apps.api.admin.engine_workspace_routes import (
     release_number_confirmation,
 )
 from apps.api.agents import service as agents_service
-from apps.api.agents.models import number_on_hold_sql
+from apps.api.agents.models import number_on_hold_sql, series_for_e164
 from apps.api.billing.number_rental import RentalOutcome
-from apps.api.campaigns import engine_numbers, number_supply
+from apps.api.campaigns import engine_numbers, number_accounts, number_supply
+from apps.api.campaigns.engine_number_purchase import forget_engine_number, release_engine_number
 from apps.api.campaigns.engine_numbers import SyncOutcome
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
@@ -59,12 +64,12 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
-from apps.api.engine.hosted_platform import engine_number_console
+from apps.api.engine import acting_on, get_engine, known_engine, reachable_among
+from apps.api.engine.hosted_platform import engine_number_console, engine_platform_label
 from apps.api.engine.thinnest_numbers import digits
 from apps.api.ops.config_service import current_revision, propagate, set_value
 from apps.api.ops.trial_number import recorded_number_digits
-from apps.api.tenancy.engine_workspace import resolve_workspace
+from apps.api.tenancy.engine_workspace import engine_has_workspaces, resolve_workspace
 
 router = APIRouter(prefix="/v1/admin/numbers", tags=["admin"])
 
@@ -110,6 +115,33 @@ class AvailableNumberOut(BaseModel):
     monthly_price_usd: str | None
 
 
+class NumberAccountOut(BaseModel):
+    """One account of ours a client can be given a number from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    engine: NumberProvider
+    label: str
+    #: New calls run here now.
+    in_use: bool
+    #: Why a new number cannot be bought from this screen, and what to do; null: it can.
+    buying_blocked: str | None
+    #: Why an incoming call would reach nobody yet; null: it would be answered.
+    answering_blocked: str | None
+
+
+class HeldNumberOut(BaseModel):
+    """A number our account holds that no client has."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    e164: str
+    series: Literal["140", "160", "standard"]
+    #: The phone company it is on, as the account names it.
+    provider: str | None
+    monthly_rental_usd: str | None
+
+
 class BuyNumberIn(BaseModel):
     """The exact number to buy, and the quote the operator accepted for it.
 
@@ -128,6 +160,9 @@ class BuyNumberIn(BaseModel):
     monthly_price_usd: Decimal = Field(gt=0, le=1000)
     agent_id: UUID | None = None
     purpose: str | None = Field(default=None, max_length=120)
+    #: The account to buy in; omitted, the voice platform in use.
+    engine: NumberProvider | None = None
+    direction: NumberDirection = "both"
 
 
 class BoughtNumberOut(BaseModel):
@@ -141,6 +176,11 @@ class BoughtNumberOut(BaseModel):
     provider: str | None
     purchase_price_usd: str | None
     monthly_rental_usd: str
+    #: What the client pays a month from today; null while no price is set.
+    client_inr_per_month: Decimal | None
+    #: The inbound line that answers it; null for a number that only makes calls, or while the
+    #: client has no line.
+    answered_by_line: str | None
 
 
 class EngineRefIn(BaseModel):
@@ -205,6 +245,11 @@ class TenantNumberCostOut(BaseModel):
     #: than the client's own: recorded for testing only, never rented in the client's name
     #: (D-693).
     platform_held: bool = False
+    #: Who holds it, as an operator knows them; null for a client's own connection.
+    held_by: str | None = None
+    #: The voice platform in use holds it, so new calls can answer and ring from it. False
+    #: after a switch to another platform, until the client is given a number there.
+    usable_now: bool = True
     #: Held by this deployment's voice platform: released from the voice-workspace panel
     #: (`engine_number_purchase.release_engine_number`), which this list's release refuses.
     on_engine: bool = False
@@ -217,6 +262,75 @@ class TenantNumberCostOut(BaseModel):
     #: Why a number set to an agent does not ring, in the operator's words; None when it
     #: rings, is released, or is set to nobody.
     silent_reason: str | None = None
+
+
+@router.get(
+    "/accounts",
+    response_model=list[NumberAccountOut],
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="The accounts of ours a client can be given a phone number from",
+    description=(
+        "Every voice platform this deployment holds a key for that keeps all clients' numbers "
+        "in one account, the one in use first: a client is given its number on the next "
+        "platform before a switch to it. Reads nothing from any platform. Empty where numbers "
+        "are rented in each client's own workspace."
+    ),
+)
+async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
+    return [
+        NumberAccountOut(
+            engine=ENGINE_NUMBER_PROVIDER[account.engine],
+            label=account.label,
+            in_use=account.in_use,
+            buying_blocked=account.buying_blocked,
+            answering_blocked=account.answering_blocked,
+        )
+        for account in number_accounts.number_accounts()
+    ]
+
+
+@router.get(
+    "/accounts/{engine}/held",
+    response_model=list[HeldNumberOut],
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="Numbers that account holds and no client has",
+    description=(
+        "Read live from the platform. Leaves out every number recorded for a client and the "
+        "ones Calevate's own test calls ring from."
+    ),
+)
+async def read_held_numbers(
+    engine: NumberProvider, _: NumberOperator, limit: int = Query(200, ge=1, le=500)
+) -> list[HeldNumberOut]:
+    account = number_accounts.account_of(engine)
+    return [
+        HeldNumberOut(
+            e164=number.e164,
+            series=_series_of(number.e164),
+            provider=number.provider,
+            monthly_rental_usd=(
+                str(number.monthly_rental_usd) if number.monthly_rental_usd is not None else None
+            ),
+        )
+        for number in (await number_accounts.free_numbers(account.engine))[:limit]
+    ]
+
+
+def _series_of(e164: str) -> Literal["140", "160", "standard"]:
+    found = series_for_e164(e164)
+    return "140" if found == "140" else "160" if found == "160" else "standard"
+
+
+@contextmanager
+def _in_account(engine: str | None) -> Iterator[VoiceEngine]:
+    """The engine of the account an operator named, acting for the block; the one in use when
+    none was."""
+    if engine is None:
+        yield get_engine()
+        return
+    account = number_accounts.account_of(engine)
+    with acting_on(account.engine):
+        yield get_engine()
 
 
 @router.get(
@@ -244,10 +358,12 @@ async def available_numbers(
     # shape `check_list_bounds` exists to refuse. Trimming is honest: an operator picks
     # one number from a list, and a longer list does not make the choice better.
     limit: int = Query(50, ge=1, le=200),
+    engine: Annotated[NumberProvider | None, Query(description="The account to search in.")] = None,
 ) -> list[AvailableNumberOut]:
-    offers = await number_supply.search_numbers(
-        get_engine(), country=country, pattern=pattern, provider=provider
-    )
+    with _in_account(engine) as adapter:
+        offers = await number_supply.search_numbers(
+            adapter, country=country, pattern=pattern, provider=provider
+        )
     return [
         AvailableNumberOut(
             e164=offer.e164,
@@ -323,41 +439,61 @@ async def buy_number(
                 "provider": payload.provider,
             },
         )
-    async with tenant_session(tenant_id) as scoped:
-        bought = await number_supply.buy_number(
-            scoped,
-            get_engine(),
-            tenant_id=tenant_id,
-            e164=payload.e164,
-            country=payload.country,
-            provider=payload.provider,
-            monthly_rental_usd=payload.monthly_price_usd,
-            agent_id=payload.agent_id,
-            purpose=payload.purpose,
-        )
-        try:
-            async with scoped.begin_nested():
-                await write_audit(
-                    scoped,
-                    action="number.bought",
-                    actor=principal,
-                    tenant_id=tenant_id,
-                    object_type="phone_number",
-                    object_id=str(bought.number_id),
-                    ip=client_request_ip(request),
-                    summary={
-                        "monthly_rental_usd": str(payload.monthly_price_usd),
-                        "provider": bought.provider,
+    with _in_account(payload.engine) as adapter:
+        async with tenant_session(tenant_id) as scoped:
+            bought = await number_supply.buy_number(
+                scoped,
+                adapter,
+                tenant_id=tenant_id,
+                e164=payload.e164,
+                country=payload.country,
+                provider=payload.provider,
+                monthly_rental_usd=payload.monthly_price_usd,
+                agent_id=payload.agent_id,
+                purpose=payload.purpose,
+                direction=payload.direction,
+            )
+            try:
+                async with scoped.begin_nested():
+                    await write_audit(
+                        scoped,
+                        action="number.bought",
+                        actor=principal,
+                        tenant_id=tenant_id,
+                        object_type="phone_number",
+                        object_id=str(bought.number_id),
+                        ip=client_request_ip(request),
+                        summary={
+                            "monthly_rental_usd": str(payload.monthly_price_usd),
+                            "provider": bought.provider,
+                        },
+                    )
+            except Exception as exc:
+                log.error(
+                    "number_bought_audit_not_written",
+                    extra={
+                        "tenant_id": str(tenant_id),
+                        "number_id": str(bought.number_id),
+                        "error": type(exc).__name__,
                     },
                 )
+    # The number is ours from here whatever fails below, so its record is already committed.
+    async with tenant_session(tenant_id) as scoped:
+        price = await _price_bought(scoped, tenant_id=tenant_id, number_id=bought.number_id)
+    line = None
+    if payload.agent_id is None:
+        try:
+            line = await number_accounts.put_on_first_line(
+                tenant_id=tenant_id,
+                number_id=bought.number_id,
+                engine=payload.engine or get_settings().engine,
+                direction=payload.direction,
+            )
         except Exception as exc:
+            # The screen then says nobody answers it yet, and the number's row fixes that.
             log.error(
-                "number_bought_audit_not_written",
-                extra={
-                    "tenant_id": str(tenant_id),
-                    "number_id": str(bought.number_id),
-                    "error": type(exc).__name__,
-                },
+                "number_bought_not_on_a_line",
+                extra={"number_id": str(bought.number_id), "error": type(exc).__name__},
             )
     return BoughtNumberOut(
         id=bought.number_id,
@@ -368,7 +504,28 @@ async def buy_number(
             str(bought.purchase_price_usd) if bought.purchase_price_usd is not None else None
         ),
         monthly_rental_usd=str(payload.monthly_price_usd),
+        client_inr_per_month=price,
+        answered_by_line=line,
     )
+
+
+async def _price_bought(
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID
+) -> Decimal | None:
+    """Charge the client for a number just bought. A failure leaves it unpriced, which the daily
+    number check prices from its next renewal, rather than failing a purchase that happened."""
+    try:
+        async with session.begin_nested():
+            priced = await number_accounts.price_from_today(
+                session, tenant_id=tenant_id, number_id=number_id
+            )
+            return priced.inr_per_month
+    except Exception as exc:
+        log.error(
+            "number_bought_not_priced",
+            extra={"number_id": str(number_id), "error": type(exc).__name__},
+        )
+        return None
 
 
 @router.post(
@@ -433,7 +590,8 @@ async def set_engine_ref(
         "connection the client holds in their own name — they cancel that with their own "
         "operator, and with `number_released_in_voice_workspace` for a number the voice "
         "platform holds, which is released from the client's voice workspace. Releasing an "
-        "already-released number succeeds and changes nothing."
+        "already-released number succeeds and changes nothing. With `keep=true` the number "
+        "leaves this client and stays in our account, so another client can be given it."
     ),
 )
 async def release_number(
@@ -443,6 +601,7 @@ async def release_number(
     request: Request,
     principal: NumberOperator,
     step_up: StepUpGate,
+    keep: bool = Query(False, description="Keep the number in our account."),
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> None:
     # Step-up first (D-731): a released number can be taken by someone else at once.
@@ -451,7 +610,7 @@ async def release_number(
     # rolled back safely: both vendor steps treat an absent number as success, so the
     # retry an operator makes after a failed audit completes rather than compounds.
     async with tenant_session(tenant_id) as scoped:
-        await number_supply.release_number(scoped, get_engine(), number_id=number_id)
+        released = await _release_where_held(scoped, tenant_id, number_id, keep=keep)
         await write_audit(
             scoped,
             action="number.released",
@@ -460,8 +619,35 @@ async def release_number(
             object_type="phone_number",
             object_id=str(number_id),
             ip=client_request_ip(request),
-            summary={},
+            summary={"kept": str(keep), "released": str(released)},
         )
+
+
+async def _release_where_held(
+    session: AsyncSession, tenant_id: UUID, number_id: UUID, *, keep: bool
+) -> bool:
+    """Release a number on the platform that holds it, whichever is in use.
+
+    One rented in a client's own workspace on a platform we have left goes through that
+    platform's own release, which checks the workspace; the panel that does it is not on screen
+    once another platform is selected."""
+    provider = (
+        await session.execute(
+            text("SELECT provider FROM phone_numbers WHERE id = :id"), {"id": number_id}
+        )
+    ).scalar()
+    holder = engine_holding(provider)
+    if (
+        holder is not None
+        and engine_has_workspaces(holder)
+        and holder != get_settings().engine
+        and reachable_among({holder}) is not None
+    ):
+        with acting_on(holder):
+            done = forget_engine_number if keep else partial(release_engine_number, by_admin=True)
+            return await done(session, tenant_id=tenant_id, number_id=number_id)
+    await number_supply.release_number(session, get_engine(), number_id=number_id, keep=keep)
+    return True
 
 
 # LEFT JOIN, not an inner one: a number attached to no agent is the row an operator most
@@ -569,6 +755,8 @@ async def tenant_numbers(
             monthly_rental_usd=str(row[9]) if row[9] is not None else None,
             released=row[10],
             platform_held=(row[4] == engine and engine_numbers.is_platform_held(row[11])),
+            held_by=_holder_label(row[4]),
+            usable_now=_usable_now(row[4]),
             on_engine=engine is not None and row[4] == engine,
             line_name=row[15],
             answers=answers,
@@ -576,6 +764,17 @@ async def tenant_numbers(
         )
         for row, (answers, silent) in zip(rows, ringing, strict=True)
     ]
+
+
+def _holder_label(provider: str | None) -> str | None:
+    holder = engine_holding(provider)
+    adapter = known_engine(holder) if holder is not None else None
+    return None if adapter is None else engine_platform_label(adapter)
+
+
+def _usable_now(provider: str | None) -> bool:
+    wanted = agents_service.outbound_number_provider()
+    return wanted is None or provider == wanted
 
 
 class EngineNumberOut(BaseModel):

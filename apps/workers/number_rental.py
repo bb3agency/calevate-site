@@ -90,10 +90,12 @@ from apps.api.billing.service import current_billing_month
 from apps.api.campaigns.engine_numbers import (
     alarm_lapsed_business_details,
     engine_number_provider,
+    is_platform_line,
+    price_recorded_number,
     read_business_details,
     reconcile_engine_number_attachments,
 )
-from apps.api.campaigns.provisioning import number_provisioning_capability
+from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -314,21 +316,26 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     holds, both ways, with each attachment put back to our binding, and the workspace's
     business-details application checked.
 
-    SKIPPED ENTIRELY where the deployment may not buy numbers: there is nothing to
-    reconcile, the vendor call would spend a rate-limit budget on a certain answer, and the
-    engine would refuse it by name anyway.
+    SKIPPED ENTIRELY on an engine that holds no numbers: there is nothing to reconcile. A
+    deployment that may not BUY one still holds the numbers already in its account.
     """
     if engine_number_provider() is not None:
         return await _reconcile_console_numbers()
-    if not number_provisioning_capability().available:
+    if not get_engine().capabilities.provisions(PURCHASABLE_SERIES):
         log.info("number_reconciliation_skipped", extra={"reason": "supply_unavailable"})
         return "skipped"
-    held = {number.engine_number_ref for number in await get_engine().list_engine_numbers()}
+    listed = await get_engine().list_engine_numbers()
+    held = {number.engine_number_ref for number in listed}
+    test_lines = {n.engine_number_ref for n in listed if is_platform_line(n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
     rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
     ours = {str(row[4]) for row in rows if row[4]}
-    unknown_to_us = {ref for ref in held if ref and ref not in ours}
+    for number_id, tenant_id, *_rest in rows:
+        # One given to a client before a monthly price was set is charged from its next renewal.
+        async with tenant_session(tenant_id) as scoped:
+            await price_recorded_number(scoped, number_id=number_id)
+    unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
     missing_at_vendor = ours - {ref for ref in held if ref}
     if unknown_to_us:
         alert(

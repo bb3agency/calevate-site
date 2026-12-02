@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Final, Literal
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from calevate_shared.extraction import ascii_digits
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
@@ -36,6 +37,9 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
+from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.tenancy.engine_workspace import engine_has_workspaces
 
 if TYPE_CHECKING:
     from apps.api.campaigns.engine_numbers import TrialLineState
@@ -58,6 +62,10 @@ class TrialNumberCandidate:
     #: out; None when nobody does, or the agent is not one of ours.
     answering_agent: str | None = None
     calling_agent: str | None = None
+
+
+def _engine_places_calls() -> bool:
+    return get_settings().engine in ENGINE_NUMBER_PROVIDER
 
 
 def _digits(value: str) -> str:
@@ -107,11 +115,15 @@ async def _agent_names(refs: set[str]) -> dict[str, str]:
 
 
 async def trial_number_candidates(*, with_names: bool = False) -> list[TrialNumberCandidate]:
-    """Numbers the developer workspace holds that no client has recorded. `with_names`
-    also reads each number's agents' names, for the operator choosing among them."""
+    """Numbers our own account on the platform in use holds that no client has recorded.
+    `with_names` also reads each number's agents' names, for the operator choosing among them."""
     from apps.api.campaigns.engine_numbers import vendor_numbers
 
-    held = await vendor_numbers(None)
+    held = (
+        await vendor_numbers(None)
+        if engine_has_workspaces()
+        else list(await get_engine().list_engine_numbers())
+    )
     recorded = await recorded_number_digits()
     free = [number for number in held if _digits(number.e164) not in recorded]
     refs = {
@@ -135,14 +147,14 @@ async def trial_number_candidates(*, with_names: bool = False) -> list[TrialNumb
 
 
 async def assert_trial_number_selectable(e164: str | None) -> None:
-    """Refuse a trial number the developer workspace does not hold, or that a client has
-    recorded. Clearing the setting (None) is always allowed."""
+    """Refuse a trial number our account on the platform in use does not hold, or that a client
+    has recorded. Clearing the setting (None) is always allowed."""
     if e164 is None:
         return
-    if get_settings().engine != "thinnest":
+    if not _engine_places_calls():
         raise ProblemError.business_rule(
-            "trial_number_engine_not_thinnest",
-            "The shared trial number is used only when the voice engine is ThinnestAI.",
+            "trial_number_engine_places_no_calls",
+            "The voice platform in use places no calls, so it has no shared trial number.",
             remediation="Switch the engine first, or leave this setting empty.",
         )
     wanted = _digits(e164)
@@ -151,8 +163,8 @@ async def assert_trial_number_selectable(e164: str | None) -> None:
         return
     raise ProblemError.business_rule(
         "trial_number_not_platform_held",
-        "That number is not one our developer workspace holds unrecorded on the voice "
-        "platform, so it cannot be the shared trial number.",
+        "That number is not one our own account holds unrecorded on the voice platform in "
+        "use, so it cannot be the shared trial number.",
         remediation=(
             "Pick one of the numbers listed under Shared trial number. A number recorded "
             "against a client must be released from that client first."
@@ -211,16 +223,19 @@ class TrialNumberOut(BaseModel):
 
     #: The number set now, or null.
     current: str | None
-    #: Whether the developer workspace still holds the current number unrecorded. Null
+    #: Whether our account on the platform in use still holds the current number unrecorded.
+    #: False after a switch to another platform, until a number held there is chosen. Null
     #: when nothing is set.
     current_held: bool | None
-    #: False when the engine in force is not ThinnestAI: no number is read, and none may be
-    #: chosen (`assert_trial_number_selectable`).
+    #: False on an engine that places no calls: no number is read, and none may be chosen
+    #: (`assert_trial_number_selectable`).
     engine_uses_it: bool
+    #: The platform whose account the numbers are read from, as an operator knows it.
+    platform: str
     #: What may be chosen: platform-held numbers no client has recorded.
     candidates: list[TrialNumberCandidateOut]
     #: What a caller ringing the number back hears (D-742); null when no number is set or
-    #: the engine is not ThinnestAI.
+    #: the platform in use answers a number only with an agent (every one but ThinnestAI).
     line: TrialLineOut | None
 
 
@@ -233,13 +248,14 @@ class TrialNumberOut(BaseModel):
 async def read_trial_number(principal: TrialNumberReader) -> TrialNumberOut:
     del principal
     current = get_settings().trial_caller_number
-    engine_uses_it = get_settings().engine == "thinnest"
+    engine_uses_it = _engine_places_calls()
     candidates = await trial_number_candidates(with_names=True) if engine_uses_it else []
     held = None if current is None else any(_digits(c.e164) == _digits(current) for c in candidates)
     return TrialNumberOut(
         current=current,
         current_held=held,
         engine_uses_it=engine_uses_it,
+        platform=engine_platform_label(get_engine()),
         candidates=[
             TrialNumberCandidateOut(
                 e164=c.e164,
@@ -251,7 +267,7 @@ async def read_trial_number(principal: TrialNumberReader) -> TrialNumberOut:
             )
             for c in candidates
         ],
-        line=await _current_line() if engine_uses_it and current else None,
+        line=await _current_line() if engine_has_workspaces() and current else None,
     )
 
 
@@ -287,7 +303,7 @@ async def set_up_trial_line(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> TrialLineOut:
     step_up.require(x_confirm_action, TRIAL_LINE_CONFIRMATION)
-    if get_settings().engine != "thinnest" or get_settings().trial_caller_number is None:
+    if not engine_has_workspaces() or get_settings().trial_caller_number is None:
         raise ProblemError.business_rule(
             "trial_line_no_number",
             "There is no shared trial number to set up.",
