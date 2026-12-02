@@ -179,6 +179,50 @@ async def forget_agent(ref: EngineAgentRef) -> None:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class AgentRoute:
+    """Who an engine agent is to us (`engine_agent_routes`), and the secret its tools present."""
+
+    agent_id: UUID
+    inbound_line_id: UUID | None
+    secret: str | None
+
+
+async def read_route(ref: EngineAgentRef, session: AsyncSession | None = None) -> AgentRoute | None:
+    """None for an agent that was never fully published, or is withdrawn."""
+    # Imported here: `reliability.engine_actions` reaches this package for its own clients.
+    from apps.api.core.envelope import envelope_from_row
+    from apps.api.reliability.engine_actions import open_action_secret
+
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        return None
+    if session is None:
+        async with joined_tenant_session(tenant_id) as own:
+            return await read_route(ref, own)
+    row = (
+        await session.execute(
+            text(
+                "SELECT agent_id, inbound_line_id, action_secret_ciphertext, action_secret_nonce, "
+                "action_secret_dek_wrapped, action_secret_dek_nonce, action_secret_kek_version "
+                "FROM engine_agent_routes WHERE engine = :engine AND engine_agent_ref = :ref "
+                "AND active"
+            ),
+            {"engine": ENGINE, "ref": ref},
+        )
+    ).first()
+    if row is None:
+        return None
+    envelope = envelope_from_row(tuple(row[2:7]))
+    return AgentRoute(
+        agent_id=UUID(str(row[0])),
+        inbound_line_id=UUID(str(row[1])) if row[1] is not None else None,
+        secret=open_action_secret(envelope, engine=ENGINE, engine_agent_ref=ref)
+        if envelope is not None
+        else None,
+    )
+
+
 # --- calls ------------------------------------------------------------------------------
 
 
@@ -394,6 +438,7 @@ async def live_call_on(ref: EngineAgentRef) -> bool:
 
 __all__ = [
     "ENGINE",
+    "AgentRoute",
     "CallFacts",
     "CallRow",
     "HeldAgent",
@@ -411,6 +456,7 @@ __all__ = [
     "parse_call_ref",
     "read_agent",
     "read_call",
+    "read_route",
     "save_agent",
     "scan_calls",
     "seal_facts",

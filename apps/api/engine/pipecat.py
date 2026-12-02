@@ -26,8 +26,6 @@ from uuid import UUID
 from calevate_shared.call_script import fill_spoken_line
 from calevate_shared.engine import (
     E164,
-    LAYER_SEPARATOR,
-    THIS_CALL_HEADER,
     AccountKBListing,
     AgentConfig,
     AgentSnapshot,
@@ -51,10 +49,6 @@ from calevate_shared.engine import (
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
-    call_instructions,
-    compose_engine_prompt,
-    compose_first_utterance,
-    without_this_call,
 )
 from calevate_shared.engine_scope import named_handle, vendor_id
 from calevate_shared.events import (
@@ -105,6 +99,7 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
 from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
 from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.engine.voice_sessions import call_prompt, first_words
 
 log = get_logger(__name__)
 
@@ -183,29 +178,6 @@ def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemErro
         title="This call could not be placed",
         detail=detail,
         remediation=remediation,
-    )
-
-
-def call_prompt(agent: records.HeldAgent) -> str:
-    """The instructions a call on this agent runs on, its `{{fields}}` still to be filled.
-
-    Our call frame (`call_instructions`) goes after every rule and before this call's values,
-    where the other engines read it too: late enough to weigh, and still ahead of what changes
-    per call, so the model's cached prefix covers it."""
-    if agent.override is not None:
-        return agent.override[1]
-    composed = compose_engine_prompt(agent.config)
-    rules = without_this_call(composed)
-    frame = f"{rules}{LAYER_SEPARATOR}{call_instructions(agent.config)}"
-    values = composed[len(rules) :]
-    assert not values or values.startswith(f"{LAYER_SEPARATOR}{THIS_CALL_HEADER}")
-    return f"{frame}{values}"
-
-
-def first_words(agent: records.HeldAgent) -> str:
-    """What this agent says before anybody speaks, unless the dial brings its own words."""
-    return (
-        agent.override[0] if agent.override is not None else compose_first_utterance(agent.config)
     )
 
 
@@ -859,8 +831,6 @@ __all__ = [
     "TIME_LIMIT_MARGIN_S",
     "PipecatEngine",
     "call_document",
-    "call_prompt",
-    "first_words",
     "needed_keys",
     "number_handle",
     "report_quality",

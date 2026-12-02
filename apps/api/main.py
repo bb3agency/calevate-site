@@ -314,6 +314,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.whatsapp.routes import router as whatsapp_router
     from apps.api.worker.engine_actions import router as engine_actions_router
     from apps.api.worker.engine_lookups import router as engine_lookups_router
+    from apps.api.worker.voice_routes import router as voice_worker_router
 
     application.include_router(tenancy_router)
     # D-170's first-party authentication. Mounted unconditionally and gated per request by
@@ -480,6 +481,9 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(engine_actions_router)
     # The caller lookup the same engine asks before its agent answers (D-716).
     application.include_router(engine_lookups_router)
+    # Our own call loop's door (D-1097), under the same prefix: it authenticates with its
+    # one standing secret, and the call with a claim we signed.
+    application.include_router(voice_worker_router)
     # The in-app AI copilot (`apps/api/copilot/`). Its own literal `/v1/copilot` prefix,
     # which collides with nothing above, so mount order is not load-bearing here — unlike
     # `engine_catalogue_router`, whose literal segment lives under `/v1/agents/`.

@@ -119,12 +119,11 @@ class PipecatActions:
     ) -> ActionTestResult:
         """One real request to the tool's public address with the agent's secret: what the loop
         would send, with no call to act on."""
-        from apps.api.worker.voice_tools import action_secret
-
         tool = next(
             (a for a in await self.list_actions(agent_ref) if a.action_id == action_id), None
         )
-        secret = await action_secret(agent_ref)
+        route = await records.read_route(agent_ref)
+        secret = route.secret if route is not None else None
         if tool is None or secret is None:
             raise records.absent()
         try:

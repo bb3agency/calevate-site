@@ -364,6 +364,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "credit_lapse_notice_promise_failed": "attention",
     "credit_lapse_notice_no_billing_email": "attention",
     "engine_agent_unmapped": "attention",
+    # Our own call loop (D-1097). The first two mean callers are hearing nothing or a busy tone
+    # now; a call on the wrong instructions may not be able to say it is an AI (hard rule 5).
+    "voice_call_not_answerable": "page",
+    "voice_loop_did_not_answer": "page",
+    "voice_prompt_mismatch": "page",
+    "voice_provider_failed": "page",
+    "voice_call_refused": "attention",
+    "voice_report_lost": "attention",
+    "voice_recording_lost": "attention",
+    "voice_calls_not_settled": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.
     "engine_ingest_abandoned": "page",
     # Every client's live agent is unwatched, so hard rule 5's "verified against the
