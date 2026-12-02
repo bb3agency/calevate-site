@@ -12,7 +12,7 @@ import { LIVE_STATUS, LiveDot } from "@/components/console/liveCalls";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import type { CallSummary } from "@/lib/api/client";
 import type { ReadAheadProps } from "@/lib/readAhead";
-import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue } from "@/lib/callReview";
+import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue, sentimentWord } from "@/lib/callReview";
 
 import { type CallSource, CallSourceLabel, callSource } from "./callSource";
 import { type LiveView, type LogCall, LiveLength, LiveMark, LiveSheen, liveLine, liveWords } from "./liveRows";
@@ -220,12 +220,6 @@ export function TestCallTag() {
       Test call
     </span>
   );
-}
-
-/** How the caller sounded, in a word; a dash until the call has been read. */
-export function sentimentWord(value: string | null | undefined): string {
-  if (!value) return "—";
-  return value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, " ");
 }
 
 /**

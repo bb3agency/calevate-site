@@ -37,6 +37,7 @@ import { useClientSession } from "@/lib/api/session";
 import { hasKey, lookup } from "@/lib/lookup";
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 /**
  * DELIVERIES ARE SHOWN, INCLUDING THE FAILURES. An integration that quietly stops is
@@ -321,14 +322,14 @@ export function DeliveryLog({
               <tr key={delivery.id} className={`${CARD.row} max-sm:px-0`}>
                 <td className={`py-2 ${CARD.title}`}>
                   <span className="text-meta text-ink">
-                    {delivery.event_type ? (eventLabel(delivery.event_type) ?? delivery.event_type) : "—"}
+                    {delivery.event_type ? (eventLabel(delivery.event_type) ?? plainWords(delivery.event_type.replace(/\./g, " "))) : "—"}
                   </span>
                   {delivery.is_test && <span className="ml-2 text-xs text-ink-muted">Test</span>}
                 </td>
                 <td data-label="Result" className={`py-2 ${CARD.field}`}>
                   <span className="max-sm:flex max-sm:flex-col max-sm:items-end">
-                  <StatusPill tone={lookup(STATUS_TONE, delivery.status) ?? "neutral"} className="capitalize">
-                    {delivery.status}
+                  <StatusPill tone={lookup(STATUS_TONE, delivery.status) ?? "neutral"}>
+                    {delivery.status ? wordsFor(STATUS_WORDS, delivery.status) : "—"}
                   </StatusPill>
                   {delivery.next_attempt_at && (
                     <span className="mt-1 block text-xs text-ink-muted">

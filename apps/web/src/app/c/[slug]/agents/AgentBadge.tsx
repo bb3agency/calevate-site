@@ -16,7 +16,8 @@
 
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
-import { humanise, isDeleted } from "@/lib/agentState";
+import { isDeleted } from "@/lib/agentState";
+import { plainWords } from "@/lib/plainWords";
 import type { Agent } from "@/lib/api/agents";
 import { useClientSession } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
@@ -90,7 +91,7 @@ export function liveState(agent: Agent, onTrial = false): LiveState {
      word rather than being described as working, and `agentGroup` has already kept it out
      of the roster's "Working right now" section for the same reason. */
   return {
-    label: humanise(agent.status),
+    label: plainWords(agent.status),
     tone: "neutral",
     detail: "We can't tell if it is taking calls. Ask us.",
   };

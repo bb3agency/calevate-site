@@ -15,6 +15,7 @@ import { lookup } from "@/lib/lookup";
 
 import { STATUS_TONES, STATUS_WORDS } from "./followUpCopy";
 import { NewFollowUpButton, Starters } from "./Starters";
+import { wordsFor } from "@/lib/plainWords";
 
 /**
  * FOLLOW-UPS (D-940).
@@ -100,7 +101,7 @@ export function FollowUpsScreen() {
       cell: (row) => (
         <span className="inline-flex flex-col items-end gap-0.5 sm:items-start">
           <StatusPill tone={lookup(STATUS_TONES, row.status) ?? "neutral"} dot={row.status === "draft" ? STATE_DOT.draft : undefined}>
-            {lookup(STATUS_WORDS, row.status) ?? row.status}
+            {wordsFor(STATUS_WORDS, row.status)}
           </StatusPill>
           {row.has_unpublished_changes && row.status !== "draft" && (
             <span className="text-meta text-ink-muted">Changes not published</span>

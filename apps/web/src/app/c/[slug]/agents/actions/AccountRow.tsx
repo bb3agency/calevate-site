@@ -20,10 +20,10 @@ import { PROVIDER_LABELS, useConnectionsStatus, useCredentials, type OAuthKind }
 import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 
 import { useAccountSignIn } from "../../integrations/useAccountSignIn";
 import type { CredKind } from "./params";
+import { wordsFor } from "@/lib/plainWords";
 
 const OAUTH: readonly CredKind[] = ["google_calendar", "google_sheets", "zoho_crm", "hubspot"];
 const isOAuth = (kind: CredKind): kind is OAuthKind & CredKind => OAUTH.includes(kind);
@@ -88,7 +88,7 @@ export function AccountRow({
     );
   }
 
-  const service = SERVICE[kind] ?? lookup(PROVIDER_LABELS, kind) ?? kind;
+  const service = SERVICE[kind] ?? wordsFor(PROVIDER_LABELS, kind);
   const oauth = isOAuth(kind);
   const available = !oauth || status.data?.[kind] === true;
   const connectButton = oauth ? (

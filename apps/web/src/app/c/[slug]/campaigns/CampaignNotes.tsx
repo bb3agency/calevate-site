@@ -421,7 +421,6 @@ function NotesEditor({
               disabled={disabled}
               validation={valid}
               noun="detail"
-              showKey={false}
               onChange={(patch) => patchRow(row.uid, patch)}
               onDelete={() => setRows((current) => current.filter((r) => r.uid !== row.uid))}
               onMoveUp={() => move(index, -1)}

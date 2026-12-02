@@ -43,6 +43,7 @@ import { lookup } from "@/lib/lookup";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import { windowWords } from "../campaigns/callingWindow";
+import { wordsFor } from "@/lib/plainWords";
 
 /**
  * THE CALL-BACKS PROMISED TO CALLERS AND LEADS (D-514, D-893).
@@ -305,7 +306,7 @@ export function CallbacksScreen() {
             dot={!row.held && row.status === "scheduled" ? STATE_DOT.waiting : undefined}
             wrap
           >
-            {row.held ? "On hold" : (lookup(HEADINGS, row.status) ?? row.status)}
+            {row.held ? "On hold" : wordsFor(HEADINGS, row.status)}
           </StatusPill>
           {row.explanation && <p className="text-meta text-ink-muted">{row.explanation}</p>}
           {/* Not "They said": the note is the agent's summary, a team member's note, or ours

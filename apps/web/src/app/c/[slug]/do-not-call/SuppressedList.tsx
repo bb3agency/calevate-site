@@ -29,6 +29,7 @@ import { lookup } from "@/lib/lookup";
 import { RestoreDialog } from "./RestoreDialog";
 import { SOURCE_COPY } from "./sources";
 import { DNC_COPY as COPY, entriesLabel, showingLatest } from "./copy";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * Every number this account will not dial, and the one control that takes one off.
@@ -131,7 +132,7 @@ export function SuppressedList({
       sort: { value: (entry) => lookup(SOURCE_COPY, entry.source)?.label ?? entry.source ?? "" },
       cell: (entry) => (
         <span className="text-ink-muted">
-          {lookup(SOURCE_COPY, entry.source)?.label ?? entry.source ?? COPY.unknownReason}
+          {lookup(SOURCE_COPY, entry.source)?.label ?? (entry.source ? plainWords(entry.source) : COPY.unknownReason)}
         </span>
       ),
     },

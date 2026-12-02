@@ -4,6 +4,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { Disclosure, MonoValue, formatIST } from "@/components/ui";
 import { peStatusCopy, tmLinkCopy, type PeRegistration } from "@/lib/api/dltRegistration";
 import { Term } from "@/lib/glossary";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * The DLT registration on Verify your business: whether the registrar has this business as
@@ -67,7 +68,7 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
         <dt className="font-semibold text-ink">
           Your business as a{" "}
           <Term id="pe" />
-          : {entity?.label ?? registration.status ?? "not filed"}
+          : {entity?.label ?? (registration.status ? plainWords(registration.status) : "not filed")}
         </dt>
         <dd className="text-ink-muted">
           {entity?.next ??

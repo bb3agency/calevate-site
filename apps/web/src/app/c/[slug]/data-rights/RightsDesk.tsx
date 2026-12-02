@@ -31,6 +31,7 @@ import { lookup } from "@/lib/lookup";
 
 import { WhyTip } from "../agreements/_ui/WhyTip";
 import { DESK_COPY as COPY, daysLeftLine } from "./deskCopy";
+import { wordsFor } from "@/lib/plainWords";
 
 type Kind = RightsRequest["kind"];
 type Channel = RightsRequest["channel"];
@@ -203,9 +204,9 @@ function DeskRow({
   return (
     <li className="space-y-2 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium text-ink">{lookup(KINDS, request.kind) ?? request.kind}</span>
+        <span className="font-medium text-ink">{wordsFor(KINDS, request.kind)}</span>
         <span className="text-meta text-ink-muted">
-          {COPY.asked(lookup(CHANNELS, request.channel) ?? request.channel, formatISTDate(request.received_at) ?? "—")}
+          {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}
         </span>
         <StatusPill tone={clockTone(request)}>
           {isOpen ? daysLeftLine(request.days_left ?? 0) : COPY.closed(request.status)}

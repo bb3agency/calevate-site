@@ -6,7 +6,7 @@
 
 import { formatIST, formatPhone } from "@/components/ui";
 import type { Lead } from "@/lib/api/leads";
-import { lookup } from "@/lib/lookup";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 /** Where a lead came from, in the owner's words (first-call review, F-7). */
 const SOURCE_LABELS: Record<Lead["source"], string> = {
@@ -20,7 +20,7 @@ const SOURCE_LABELS: Record<Lead["source"], string> = {
 
 /** An unknown source is shown as it came rather than dropped (`lookup`). */
 export function sourceLabel(source: string): string {
-  return lookup(SOURCE_LABELS, source) ?? source.replace(/_/g, " ");
+  return wordsFor(SOURCE_LABELS, source);
 }
 
 /** The name a lead goes by: its name, or its number when nobody has given one. */
@@ -67,12 +67,19 @@ export function capturedValue(field: { value?: unknown; type?: string }): string
   // A choice stored in its key form ("site_visit") is read as words (L3-11); a choice
   // written as words is shown as written.
   if (field.type === "enum" && typeof value === "string" && /^[a-z0-9]+(_[a-z0-9]+)+$/.test(value)) {
-    const words = value.replace(/_/g, " ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
+    return plainWords(value);
   }
   if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : null;
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return objectWords(value as Record<string, unknown>);
   return String(value);
+}
+
+/** A detail captured as several parts ("Date: 4 Dec · Time: 5 pm"), never as JSON. */
+function objectWords(value: Record<string, unknown>): string | null {
+  const parts = Object.entries(value)
+    .filter(([, part]) => part !== null && part !== undefined && part !== "")
+    .map(([key, part]) => `${plainWords(key)}: ${capturedValue({ value: part }) ?? ""}`);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 /**

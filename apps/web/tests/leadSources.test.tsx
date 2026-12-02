@@ -181,12 +181,18 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
 
 /**
  * A source's secondary actions live in its "⋯" menu since the round-2 redesign (they were
- * pickers and cards under the list). Rows are named "<kind> · <first 8 of the id>".
+ * pickers and cards under the list). Rows are named "<kind> · added <day>", never by id.
  */
+const ROW_NAME: Record<string, string> = {
+  [SOURCE_ID]: "Meta Lead Ads.* · added 01 Aug",
+  [SECOND_META_SOURCE_ID]: "Meta Lead Ads.* · added 02 Aug",
+  [FORM_SOURCE_ID]: "Website form · added ",
+};
+
 async function chooseRowAction(rowId: string, item: string): Promise<void> {
   fireEvent.click(
     await screen.findByRole("button", {
-      name: new RegExp(`More actions for .* · ${rowId.slice(-8)}$`),
+      name: new RegExp(`^More actions for ${ROW_NAME[rowId] ?? ".* · added "}`),
     }),
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
@@ -235,7 +241,7 @@ describe("the delivery log", () => {
     });
 
     await screen.findByText(NO_PHONE_SENTENCE);
-    expect(container.textContent).toContain("rejected");
+    expect(container.textContent).toContain("Turned away");
     // The dedupe column is the answer to "you got fifteen requests, why one call?".
     expect(retriesCell("Meta Lead Ads (Facebook / Instagram)")).toBe("15");
   });
@@ -525,7 +531,7 @@ describe("the leads we could not read", () => {
       [ACTIVITY_PATH]: { items: [stranded()] },
       [SOURCES_PATH]: sourceList(
         leadSource(),
-        leadSource({ id: SECOND_META_SOURCE_ID, source: "meta_lead_ads" }),
+        leadSource({ id: SECOND_META_SOURCE_ID, source: "meta_lead_ads", created_at: "2026-08-02T09:00:00Z" }),
       ),
       // Opening the second source's drawer reads its setup too.
       [`/v1/lead-sources/${SECOND_META_SOURCE_ID}/meta/setup`]: setup(),
@@ -642,7 +648,7 @@ describe("the dry run", () => {
     // One press: the drawer opens and sends this source's own sample.
     fireEvent.click(
       screen.getByRole("button", {
-        name: new RegExp(`Send test lead to .* · ${SOURCE_ID.slice(-8)}`),
+        name: /^Send test lead to Meta Lead Ads.* · added /,
       }),
     );
     return rendered;
@@ -895,7 +901,7 @@ describe("provisioning a lead source", () => {
     }
     fireEvent.click(
       screen.getByRole("button", {
-        name: new RegExp(`More actions for .* · ${SOURCE_ID.slice(-8)}$`),
+        name: /^More actions for Meta Lead Ads.* · added /,
       }),
     );
     const rotate = await screen.findByRole("menuitem", { name: /Issue a new secret/ });
@@ -1258,7 +1264,7 @@ describe("a portal or CRM that pushes to an address", () => {
     expect(screen.queryByRole("button", { name: /Copy the address for IndiaMART/ })).toBeNull();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: new RegExp(`More actions for .* · ${PUSH_ID.slice(-8)}$`),
+        name: /^More actions for IndiaMART · added /,
       }),
     );
     expect(await screen.findByRole("menuitem", { name: "Issue a new address" })).toBeTruthy();

@@ -22,8 +22,9 @@ import {
 import type { FormValidation } from "@/components/formValidation";
 import { hasKey } from "@/lib/lookup";
 
-import { FIELD_TYPE_COPY, effectiveKey, type DraftRow, type FieldType } from "./extractionDraft";
+import { FIELD_TYPE_COPY, type DraftRow, type FieldType } from "./extractionDraft";
 import type { VerticalExamples } from "@/lib/verticalExamples";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * One editable variable, as a stacked card so it works on a phone with no sideways scroll.
@@ -44,7 +45,6 @@ export function FieldEditorRow({
   eg,
   validation,
   noun = "variable",
-  showKey = true,
 }: {
   row: DraftRow;
   index: number;
@@ -74,8 +74,6 @@ export function FieldEditorRow({
   validation: FormValidation;
   /** What one row is called on this screen: "variable" on the agent, "detail" on Lead details. */
   noun?: string;
-  /** Show the storage id. The client's Lead details screen keeps it out of the way. */
-  showKey?: boolean;
 }) {
   const named = row.label.trim() || `this ${noun}`;
   const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
@@ -123,12 +121,6 @@ export function FieldEditorRow({
           <span className="block text-xs text-ink-muted">
             {typeLabel}
             {row.required ? " · Required" : ""}
-            {showKey && (
-              <>
-                {" · "}
-                <span className="font-mono">{row.key}</span>
-              </>
-            )}
           </span>
         </span>
         <button
@@ -188,7 +180,7 @@ export function FieldEditorRow({
           >
             {/* An unrecognised stored type (a value this build's union does not name) is
                 offered as itself, so opening the editor never silently retypes a column. */}
-            {!hasKey(FIELD_TYPE_COPY, row.type) && <option value={row.type}>{row.type}</option>}
+            {!hasKey(FIELD_TYPE_COPY, row.type) && <option value={row.type}>{plainWords(row.type)}</option>}
             {Object.entries(FIELD_TYPE_COPY).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -235,22 +227,6 @@ export function FieldEditorRow({
           disabled={disabled}
           onChange={(next) => onChange({ required: next })}
         />
-
-        {!showKey ? null : row.isNew ? (
-          <label className="block min-w-0">
-            <span className={FIELD_LABEL}>Column id</span>
-            <input
-              value={effectiveKey(row)}
-              disabled={disabled}
-              onChange={(event) => onChange({ key: event.target.value, keyTouched: true })}
-              className={`${FIELD} font-mono`}
-            />
-          </label>
-        ) : (
-          <span className="text-xs text-ink-muted">
-            Column id: <span className="font-mono text-ink">{row.key}</span>
-          </span>
-        )}
       </div>
     </li>
   );

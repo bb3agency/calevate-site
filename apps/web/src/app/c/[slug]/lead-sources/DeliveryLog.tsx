@@ -14,6 +14,13 @@ import { lookup } from "@/lib/lookup";
 import { sourceLabel } from "./sourceKinds";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
+import { wordsFor } from "@/lib/plainWords";
+
+const OUTCOME_WORDS: Record<string, string> = {
+  accepted: "Accepted",
+  rejected: "Turned away",
+  processing: "Working on it",
+};
 
 const OUTCOME_TONE: Record<string, NoticeTone> = {
   accepted: "ok",
@@ -59,9 +66,8 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
           <StatusPill
             tone={lookup(OUTCOME_TONE, item.outcome) ?? "neutral"}
             dot={item.outcome === "processing" ? STATE_DOT.waiting : undefined}
-            className="capitalize"
           >
-            {item.outcome}
+            {wordsFor(OUTCOME_WORDS, item.outcome)}
           </StatusPill>
           {item.error && <p className="text-meta text-danger">{deliveryProblem(item.error)}</p>}
           {/* SERVER-derived: only the server knows which reasons the re-drive acts on. */}

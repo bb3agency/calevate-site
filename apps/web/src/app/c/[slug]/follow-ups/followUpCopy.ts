@@ -11,6 +11,7 @@ import type {
   FollowUpTrigger,
 } from "@/lib/api/followUps";
 import { lookup } from "@/lib/lookup";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 export const STATUS_WORDS: Record<FollowUpStatus, string> = {
   draft: "Not published",
@@ -56,7 +57,7 @@ export function triggerWords(trigger: FollowUpTrigger): string {
         : `${Math.abs(offset)} ${Math.abs(offset) === 1 ? "day" : "days"} ${offset < 0 ? "before" : "after"}`;
     return `${when} the lead's ${field}`.replace(/^./, (c) => c.toUpperCase());
   }
-  return lookup(TRIGGER_WORDS, trigger.kind) ?? trigger.kind;
+  return wordsFor(TRIGGER_WORDS, trigger.kind);
 }
 
 const EXIT_WORDS: Record<string, string> = {
@@ -72,7 +73,7 @@ const EXIT_WORDS: Record<string, string> = {
 
 /** An exit key or a business outcome key, as a label. Outcomes are the agent's own keys. */
 export function exitWords(key: string): string {
-  return lookup(EXIT_WORDS, key) ?? humanise(key);
+  return wordsFor(EXIT_WORDS, key);
 }
 
 const RESULT_WORDS: Record<string, string> = {
@@ -133,7 +134,7 @@ export function resultWords(code: string | null): string {
   if (code.startsWith("branch:")) return `Went: ${exitWords(code.slice("branch:".length))}`;
   // `blocked:<rule>` carries the compliance gate's rule name, which is not owner wording.
   if (code.startsWith("blocked:")) return "Call not allowed";
-  return humanise(code.replace(":", ": "));
+  return plainWords(code.replace(":", ": "));
 }
 
 const RUN_STATUS_WORDS: Record<string, string> = {
@@ -144,13 +145,9 @@ const RUN_STATUS_WORDS: Record<string, string> = {
 };
 
 export function runStatusWords(status: string): string {
-  return lookup(RUN_STATUS_WORDS, status) ?? humanise(status);
+  return wordsFor(RUN_STATUS_WORDS, status);
 }
 
-function humanise(key: string): string {
-  const words = key.replaceAll("_", " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : key;
-}
 
 /** One line of the step tree: a step (or a pointer back to one already shown) at a depth. */
 export type StepLine =

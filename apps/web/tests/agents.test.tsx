@@ -755,11 +755,11 @@ describe("how changes take effect", () => {
     const immediate = (await screen.findByText("Applies straight away"))
       .parentElement;
     expect(immediate?.textContent).toContain("Its voice");
-    expect(immediate?.textContent).not.toContain("webhook");
+    expect(immediate?.textContent).not.toContain("Webhook");
     expect(container.textContent).toContain("Ask us");
     // The unnamed field still appears — a lane the client cannot see is worse than an ugly
-    // label (FIELD_LABELS falls through to the field's own name).
-    expect(container.textContent).toContain("webhook");
+    // label (FIELD_LABELS falls through to the field's name as words).
+    expect(container.textContent).toContain("Webhook");
   });
 });
 

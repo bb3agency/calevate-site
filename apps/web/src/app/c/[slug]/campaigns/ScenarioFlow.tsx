@@ -157,6 +157,9 @@ export function thenWords(item: Placed, steps: number, named: (id: string) => st
 
 const STAYS = "Otherwise stays on this step";
 
+/** A way out pointing at a step that is no longer in the script; never its stored id. */
+const MISSING_STEP = "A removed step";
+
 /** Each end point's mark on a way-out chip, so the three read apart before they are read. */
 const END_ICONS: Record<string, LucideIcon> = {
   [END]: PhoneOff,
@@ -199,7 +202,7 @@ function ExitChip({
   onGo?: () => void;
 }) {
   const Icon = self ? Repeat : (lookup(END_ICONS, target) ?? CornerDownRight);
-  const end = self ? "Stays on this step" : (scenario ?? lookup(END_NAMES, target) ?? target);
+  const end = self ? "Stays on this step" : (scenario ?? lookup(END_NAMES, target) ?? MISSING_STEP);
   const short = self ? "Stays" : (scenario ?? lookup(END_SHORT, target) ?? end);
   return (
     <li
@@ -400,7 +403,7 @@ export function ScenarioFlow({
     const p = items.find((q) => q.section.id === target);
     return p
       ? { short: p.label, full: `${p.label} ${p.section.name.trim() || "Untitled"}` }
-      : { short: "?", full: "?" };
+      : { short: MISSING_STEP, full: MISSING_STEP };
   };
 
   // The toast's Undo is the canvas's Undo, so it is offered only while the removal is still
@@ -1292,7 +1295,7 @@ function Stacked({
   writing: boolean;
 }) {
   const labelOf = (target: string) =>
-    lookup(END_NAMES, target) ?? items.find((p) => p.section.id === target)?.label ?? "?";
+    lookup(END_NAMES, target) ?? items.find((p) => p.section.id === target)?.label ?? MISSING_STEP;
   const openingOn = selected === OPENING_KEY;
   return (
     <div className="space-y-5">

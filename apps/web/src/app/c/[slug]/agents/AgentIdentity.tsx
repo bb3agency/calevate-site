@@ -30,6 +30,7 @@
  */
 
 import Link from "next/link";
+import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -57,7 +58,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { hasKey, lookup } from "@/lib/lookup";
+import { hasKey } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { DIRECTIONS, DirectionPicker } from "./DirectionChoice";
@@ -261,7 +262,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
               screen. Choosing it back is a no-op: `language` stays null and the patch never
               names the field. */}
           {!languageChoices.some((choice) => choice.value === mainLanguage) && (
-            <option value={mainLanguage}>{lookup(LANGUAGE_NAMES, mainLanguage) ?? mainLanguage}</option>
+            <option value={mainLanguage}>{languageLabel(mainLanguage)}</option>
           )}
           {languageChoices.map((choice) => (
             <option key={choice.value} value={choice.value}>
@@ -331,7 +332,7 @@ function OpeningLineOffer({
   const { session, href } = useClientRealm();
   const jobs = useAgentJobs(session, agentId);
   const slug = session.orgSlug;
-  const name = hasKey(LANGUAGE_NAMES, language) ? LANGUAGE_NAMES[language] : language;
+  const name = languageLabel(language);
   const listed = jobs.data ? jobs.data.jobs : null;
   const generic = jobs.isError || (listed != null && listed.length === 0);
   return (

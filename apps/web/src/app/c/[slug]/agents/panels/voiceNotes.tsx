@@ -8,17 +8,16 @@
  */
 
 import { Plus, X } from "lucide-react";
+import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
-import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useClientSession } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 import { useRetireVoiceNote, useTeachVoiceNote, useVoiceNotes } from "@/lib/api/voiceNotes";
 
 function languageOf(tag: string): string {
-  return tag ? (lookup(LANGUAGE_NAMES, tag) ?? tag) : "Every language";
+  return tag ? languageLabel(tag) : "Every language";
 }
 
 export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string; canWrite?: boolean }) {

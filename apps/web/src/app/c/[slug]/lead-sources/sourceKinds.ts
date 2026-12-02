@@ -1,4 +1,4 @@
-import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 /** What a client calls each `inbound_webhooks.source`. The API's enum is the contract;
  *  this is the only place it is turned into English. */
@@ -57,7 +57,7 @@ export function fieldsMenuLabel(source: string): string {
   return "Change field names";
 }
 
-export const sourceLabel = (source: string) => lookup(SOURCE_LABELS, source) ?? source;
+export const sourceLabel = (source: string) => wordsFor(SOURCE_LABELS, source);
 
 /** The one kind with its own receiver, its own secret and its own setup. */
 export const META_SOURCE = "meta_lead_ads" as const;

@@ -24,6 +24,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * The card every panel on every screen is made of.
@@ -666,15 +667,9 @@ export function StatusBadge({
   const tones = kind === "lead" ? LEAD_STATUS_TONES : CALL_STATUS_TONES;
   return (
     <StatusPill tone={lookup(tones, value) ?? "neutral"} dot={kind === "lead" ? lookup(LEAD_STAGE_DOT, value) : undefined}>
-      {kind === "lead" ? (label ?? stageLabel(value)) : sentenceCase(value)}
+      {kind === "lead" ? (label ?? stageLabel(value)) : plainWords(value)}
     </StatusPill>
   );
-}
-
-/** `no_answer` → "No answer": a call state reads like the outcome tag beside it. */
-function sentenceCase(value: string): string {
-  const words = value.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**

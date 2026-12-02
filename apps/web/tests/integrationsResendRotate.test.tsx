@@ -92,13 +92,13 @@ describe("a delivery that finally failed", () => {
 
   it("is not offered to a reader who cannot change integrations", async () => {
     await renderClientPage(page, routes(STAFF, [delivery()]));
-    expect(await screen.findByText("failed")).toBeTruthy();
+    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
   });
 
   it("is not offered once the server says it cannot be sent", async () => {
     await renderClientPage(page, routes(OWNER, [delivery({ resendable: false })]));
-    expect(await screen.findByText("failed")).toBeTruthy();
+    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
   });
 });

@@ -52,11 +52,11 @@ import {
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
-import { lookup } from "@/lib/lookup";
 
 import type { KeyKind } from "../agents/actions/params";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
+import { wordsFor } from "@/lib/plainWords";
 
 const SIGN_IN: { kind: OAuthKind; label: string; what: string }[] = [
   { kind: "google_calendar", label: "Google Calendar", what: "Book callers into free times." },
@@ -272,7 +272,7 @@ export function ConnectedAccounts({
                     <div className="min-w-0">
                       <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
                       <p className="text-meta text-ink-muted">
-                        {lookup(PROVIDER_LABELS, c.kind) ?? c.kind} · ····{c.last_four}
+                        {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
                       </p>
                     </div>
                   </div>

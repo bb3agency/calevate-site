@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { languageLabel } from "@/lib/languageNames";
 import { useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -310,7 +311,7 @@ export function BlankAgentFlow({ slug, onBack }: { slug: string; onBack?: () => 
               <dl className="divide-y divide-line border-y border-line text-sm">
                 <ReviewRow label="Does">{lookup(DIRECTION_COPY, direction)?.label ?? direction}</ReviewRow>
                 <ReviewRow label="Name">{trimmed}</ReviewRow>
-                <ReviewRow label="Speaks">{language ? (lookup(LANGUAGE_NAMES, language) ?? language) : ""}</ReviewRow>
+                <ReviewRow label="Speaks">{language ? languageLabel(language) : ""}</ReviewRow>
               </dl>
               <ComplianceFloor />
               <p className="text-xs text-ink-muted">{NEW_AGENT.createdOff}</p>
