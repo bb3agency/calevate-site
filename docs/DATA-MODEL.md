@@ -454,14 +454,28 @@ lead_call_holds(id, tenant_id, lead_id FK leads CASCADE, agent_id, source,
   -- Leads that arrived after hours on a "hold" plan (D-716); one open hold per lead
   -- (partial UNIQUE). Releasing books a `lead-release:` call back. No phone copied here.
   -- FORCEd RLS.
-pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id → agents RESTRICT,
-  variant_id → prompt_experiment_variants RESTRICT NULL, engine_agent_ref TEXT UNIQUE,
-  name, agent_config_version_id, resolved_config JSONB, created_at, updated_at)
-  -- NO LONGER WRITTEN (D-763); dropped next release. Our own engine's record of an agent
-  -- (D-592, migration e2f5a91c8d47), one per agent and per experiment arm
-  -- (ux_pipecat_agents_agent_variant, D-663). FORCEd tenant RLS until the drop.
+pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id, holder TEXT DEFAULT '',
+  engine_agent_ref TEXT UNIQUE, name, resolved_config JSONB, tools JSONB DEFAULT '[]',
+  script_override JSONB NULL, created_at, updated_at)
+  -- What `ENGINE=pipecat`, our own call loop, holds for an agent (D-1097, migration
+  -- f7b1d9c3a5e8): the whole `AgentConfig`, its dump-excluded fields included, and no secret.
+  -- One row per holder (the agent, a line, a campaign, a test copy or an experiment arm);
+  -- `engine_agent_ref` is derived from tenant, agent and holder. `script_override` is what a
+  -- stopped agent says until its next publish. `agent_config_version_id` and `variant_id` are
+  -- not written. FORCEd RLS.
   -- `agent_config_versions` and `agent_config_attestations` (append-only) and
-  -- `pipecat_kb_objects` were written only for that engine too and go in the same release.
+  -- `pipecat_kb_objects` were written only for the loop D-763 removed.
+voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
+  carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
+  answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,
+  hand_over_status, hand_over_s, reported_at, carrier_over_at, settled_at,
+  dial_sealed JSONB NULL, report_sealed JSONB NULL, created_at, updated_at,
+  UNIQUE(carrier_call_id, carrier) WHERE carrier_call_id IS NOT NULL)
+  -- One call of our own loop (D-1097), written before the phone rings. The two numbers, what
+  -- the dial carried and the loop's report (transcript included) are sealed envelopes bound to
+  -- the call. `workers/voice_calls` clears them 3 days after the call settles and deletes the
+  -- row after 30; both erasures clear them at once. FORCEd RLS, plus a SELECT of the one call
+  -- `app.voice_call_key` names (`db/session.voice_call_session`).
 phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, series ENUM[140,160,standard],
   provider, engine_number_ref, dlt_status ENUM[pending,registered,blocked], purpose TEXT,
   engine_owned BOOL NOT NULL DEFAULT false, purchase_price_usd NUMERIC(12,4),

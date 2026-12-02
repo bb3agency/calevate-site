@@ -169,7 +169,7 @@ def upgrade() -> None:
     op.create_index(
         "uq_voice_calls_carrier_call",
         CALLS,
-        ["carrier", "carrier_call_id"],
+        ["carrier_call_id", "carrier"],
         unique=True,
         postgresql_where=sa.text("carrier_call_id IS NOT NULL"),
     )
@@ -180,11 +180,11 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE POLICY voice_calls_key_read ON {CALLS} FOR SELECT "
-        f"USING (id::text = {_CALL_KEY} OR carrier_call_id = {_CALL_KEY})"
+        f"USING ({_TENANT} OR id::text = {_CALL_KEY} OR carrier_call_id = {_CALL_KEY})"
     )
     op.execute(
         "CREATE POLICY phone_numbers_dialled_read ON phone_numbers FOR SELECT "
-        f"USING (released_at IS NULL AND e164 = {_DIALLED})"
+        f"USING ({_TENANT} OR (released_at IS NULL AND e164 = {_DIALLED}))"
     )
     op.execute(_SCAN_SQL)
 

@@ -170,10 +170,4 @@ def pipecat_actions() -> PipecatActions:
     return _DEFAULT
 
 
-def set_pipecat_actions(client: PipecatActions | None) -> None:
-    """Test seam."""
-    global _DEFAULT
-    _DEFAULT = client
-
-
-__all__ = ["PipecatActions", "pipecat_actions", "set_pipecat_actions"]
+__all__ = ["PipecatActions", "pipecat_actions"]

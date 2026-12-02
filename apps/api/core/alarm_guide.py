@@ -69,6 +69,27 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A live agent is running a script we did not publish",
         "One client's callers are hearing a script someone edited outside Calevate.",
     ),
+    "voice_call_not_answerable": _s(
+        "Calls are hearing a busy line",
+        "Every client on our own call service: no call can start until its address is set.",
+    ),
+    "voice_loop_did_not_answer": _s(
+        "Our call service is not picking up",
+        "Every client on our own call service: people are connected to silence.",
+    ),
+    "voice_session_slow": _s(
+        "Our call service could not get a call ready in time",
+        "Callers on our own call service may hear nothing and be hung up on.",
+    ),
+    "voice_prompt_mismatch": _s(
+        "A call ran on instructions other than the ones we sent",
+        "Callers on our own call service may not get a truthful answer about the AI or the "
+        "recording.",
+    ),
+    "voice_provider_failed": _s(
+        "Speech, the model or the voice failed during a call",
+        "Callers on our own call service may be cut off until that account is working again.",
+    ),
     "supermemory_index_purge_failed": _s(
         "An account erasure is blocked",
         "One client's erasure request: nothing was erased and no certificate was issued.",

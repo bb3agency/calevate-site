@@ -370,6 +370,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_loop_did_not_answer": "page",
     "voice_prompt_mismatch": "page",
     "voice_provider_failed": "page",
+    "voice_session_slow": "page",
     "voice_call_refused": "attention",
     "voice_report_lost": "attention",
     "voice_recording_lost": "attention",

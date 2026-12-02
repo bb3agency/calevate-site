@@ -774,7 +774,7 @@ async def test_an_answered_call_whose_report_never_came_keeps_its_minutes(
     )
     await set_call(
         handle,
-        "carrier_over_at = now() - make_interval(mins => 10), "
+        "carrier_over_at = now() - make_interval(mins => 11), "
         "created_at = now() - make_interval(mins => 20)",
     )
     with alert_scope() as raised:

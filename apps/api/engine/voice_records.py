@@ -383,14 +383,18 @@ async def read_call(ref: str) -> CallRow:
 
 async def find_call(key: str) -> tuple[UUID, UUID] | None:
     """(tenant, call) of the call our id or the phone company's id names, whoever's it is."""
+    try:
+        own: UUID | None = UUID(key)
+    except ValueError:
+        own = None
     async with voice_call_session(key) as session:
         row = (
             await session.execute(
                 text(
                     "SELECT tenant_id, id FROM voice_calls "
-                    "WHERE id::text = :key OR carrier_call_id = :key LIMIT 1"
+                    "WHERE id = :own OR carrier_call_id = :key LIMIT 1"
                 ),
-                {"key": key},
+                {"own": own, "key": key},
             )
         ).first()
     return (UUID(str(row[0])), UUID(str(row[1]))) if row is not None else None

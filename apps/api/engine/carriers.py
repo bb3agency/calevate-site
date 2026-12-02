@@ -691,6 +691,7 @@ __all__ = [
     "CarrierEvent",
     "ExotelCarrier",
     "PlivoCarrier",
+    "callback_address",
     "carrier",
     "install_carrier",
     "plus",

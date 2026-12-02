@@ -1980,8 +1980,8 @@ class VoiceCall(TimestampMixin, Base):
         ),
         Index(
             "uq_voice_calls_carrier_call",
-            "carrier",
             "carrier_call_id",
+            "carrier",
             unique=True,
             postgresql_where=text("carrier_call_id IS NOT NULL"),
         ),

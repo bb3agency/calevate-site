@@ -43,8 +43,9 @@ from apps.api.worker.voice_service import queue_ingest, record_inbound_call
 log = get_logger(__name__)
 
 #: How long the loop's report may take once the phone company says the call is over. The loop
-#: retries its report with backoff for about two minutes (`apps/voice-worker`).
-REPORT_GRACE: Final = timedelta(minutes=4)
+#: puts the recording away first, then tries its report for about five minutes
+#: (`apps/voice-worker/voice_worker/api_client.py`).
+REPORT_GRACE: Final = timedelta(minutes=10)
 #: How long a dial nothing was heard of is left before the phone company is asked.
 UNHEARD_AFTER: Final = timedelta(seconds=RING_SECONDS * 4)
 #: How long past its own limit a call is left before the phone company is asked.

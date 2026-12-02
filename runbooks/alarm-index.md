@@ -107,6 +107,7 @@ the withheld ones.
 | `voice_call_not_answerable` | ROUTE_HANDLER | page | A call reached us and there is no address to send its audio to; the caller heard a busy line. | Set the call service's address in the ops console. See `runbooks/voice-worker.md`. |
 | `voice_loop_did_not_answer` | WORKER_TERMINAL | page | Somebody picked up, or rang in, and our call service never took the call. | Check the call service is running and reachable at its address. See `runbooks/voice-worker.md`. |
 | `voice_prompt_mismatch` | CORE_LOGIC | page | A call ran on instructions other than the ones we sent, so nothing proves the agent could say it is an AI. | Stop calls on our own call service and compare its image with this release. |
+| `voice_session_slow` | ROUTE_HANDLER | page | Our records took longer than the caller can wait while a call was being set up. | Check the database's load and slow statements; the call service retries once. |
 | `voice_provider_failed` | CORE_LOGIC | page | The speech, model or voice provider failed during a call. | Check that provider's key, balance and status page. |
 | `voice_call_refused` | ROUTE_HANDLER | attention | A call reached our call service and no agent may take it; the detail says why. | Follow the detail: point the number, publish the agent, or set the missing key. |
 | `voice_report_lost` | WORKER_TERMINAL | attention | Answered calls were never reported by our call service: minutes recorded, transcripts lost. | Check whether the call service restarted or ran out of memory while calls were live. |
