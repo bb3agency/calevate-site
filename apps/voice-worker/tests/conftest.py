@@ -134,7 +134,7 @@ def said_by(report: dict[str, Any], speaker: str) -> list[str]:
 
 async def _serving(server: uvicorn.Server) -> asyncio.Task[None]:
     task = asyncio.create_task(server.serve())
-    while not server.started:
+    while not server.started:  # noqa: ASYNC110 - uvicorn offers no event for it
         await asyncio.sleep(0.01)
     return task
 

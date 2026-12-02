@@ -26,7 +26,9 @@ from loguru import logger
 from voice_worker.api_client import ApiClient
 from voice_worker.call import Call, settle, talk
 from voice_worker.logs import set_up_logging
+from voice_worker.recorder import clear_left_over_audio
 from voice_worker.settings import WorkerSettings, settings
+from voice_worker.warm_up import warm_up
 
 #: After the drain: time for a goodbye and for the reports behind it.
 _LAST_CALLS_S: Final = 20.0
@@ -171,6 +173,8 @@ def make_server(cfg: WorkerSettings, host: str, port: int) -> DrainingServer:
 def main() -> None:
     cfg = settings()
     set_up_logging(cfg.log_level)
+    clear_left_over_audio()
+    warm_up()
     server = make_server(cfg, os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", 8080)))
     logger.bind(max_calls=cfg.max_calls).info("listening")
     server.run()

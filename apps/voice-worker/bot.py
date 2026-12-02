@@ -13,9 +13,13 @@ from voice_worker.api_client import ApiClient
 from voice_worker.call import settle, talk
 from voice_worker.logs import set_up_logging
 from voice_worker.settings import settings
+from voice_worker.warm_up import warm_up
 
 if TYPE_CHECKING:
     from pipecat.runner.types import WebSocketRunnerArguments
+
+# While the instance is being made ready, before it is given a call.
+warm_up()
 
 
 async def bot(runner_args: WebSocketRunnerArguments) -> None:

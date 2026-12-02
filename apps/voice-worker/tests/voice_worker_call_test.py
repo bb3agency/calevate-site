@@ -64,9 +64,9 @@ async def test_a_call_from_hello_to_its_report(stand: Stand, carrier: str, voice
     assert spend["spoken_characters"] == sum(map(len, call.spoken))
     assert (spend["input_tokens"], spend["cached_input_tokens"]) == (1000, 600)
     assert spend["output_tokens"] == 30
-    assert spend["heard_seconds"] == pytest.approx(
-        (report_seconds(report)), abs=1.5
-    ), "all of the caller's audio goes to the hearing and is counted"
+    assert spend["heard_seconds"] == pytest.approx((report_seconds(report)), abs=1.5), (
+        "all of the caller's audio goes to the hearing and is counted"
+    )
 
     # Both carriers' smallest message, and nothing smaller.
     assert phone.chunk_sizes == ({320} if carrier == "plivo" else {3200})

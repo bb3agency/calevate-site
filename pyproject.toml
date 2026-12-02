@@ -247,6 +247,9 @@ strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 mypy_path = "packages/shared/src"
+# The call loop is a project of its own with its own environment and its own mypy run
+# (`apps/voice-worker/pyproject.toml`, `.github/workflows/voice-worker.yml`).
+exclude = ["^apps/voice-worker/"]
 
 # `mypy apps packages` is the typed surface; `tests/` is not in it. A few in-package tests
 # (apps/api/copilot/*_test.py) import shared fixtures from `tests/`, and following those

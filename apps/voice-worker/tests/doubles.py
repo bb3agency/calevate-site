@@ -109,7 +109,7 @@ def _said(text: str) -> bytes:
 def build(world: World) -> FastAPI:
     app = FastAPI()
 
-    # -- our API ----------------------------------------------------------------------------
+    # -- our API -------------------------------------------------------------------------------
 
     @app.post("/v1/worker/voice/open")
     async def open_session(request: Request) -> Response:
@@ -153,7 +153,7 @@ def build(world: World) -> FastAPI:
         world.calls[key].recording_type = request.headers.get("content-type", "")
         return Response(status_code=200)
 
-    # -- Gemini -------------------------------------------------------------------------------
+    # -- Gemini --------------------------------------------------------------------------------
 
     @app.post("/v1beta/models/{model}:streamGenerateContent")
     async def generate(model: str, request: Request) -> Response:
@@ -190,7 +190,7 @@ def build(world: World) -> FastAPI:
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
-    # -- Sarvam hearing -------------------------------------------------------------------------
+    # -- Sarvam hearing ------------------------------------------------------------------------
 
     @app.websocket("/hearing")
     async def hearing(ws: WebSocket) -> None:
@@ -243,7 +243,7 @@ def build(world: World) -> FastAPI:
         except (WebSocketDisconnect, RuntimeError, KeyError):
             return
 
-    # -- Sarvam speech ----------------------------------------------------------------------------
+    # -- Sarvam speech -------------------------------------------------------------------------
 
     @app.websocket("/sarvam-speech")
     async def sarvam_speech(ws: WebSocket) -> None:
@@ -296,7 +296,7 @@ def build(world: World) -> FastAPI:
         call.spoken_http.append(body["text"])
         return JSONResponse({"audios": [base64.b64encode(_said(body["text"])).decode()]})
 
-    # -- Cartesia ------------------------------------------------------------------------------------
+    # -- Cartesia ------------------------------------------------------------------------------
 
     @app.websocket("/cartesia-speech")
     async def cartesia_speech(ws: WebSocket) -> None:
@@ -356,7 +356,7 @@ def build(world: World) -> FastAPI:
         call.spoken_http.append(body["transcript"])
         return Response(_said(body["transcript"]), media_type="audio/pcm")
 
-    # -- the load test's own controls -----------------------------------------------------------------
+    # -- the load test's own controls ----------------------------------------------------------
 
     @app.post("/control/calls")
     async def add_calls(request: Request) -> dict[str, int]:

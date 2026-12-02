@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-import time
 import wave
 
 import numpy as np
@@ -25,7 +25,7 @@ from voice_worker.recorder import Recorder
 
 from tests.fake_carrier import claim_query
 
-# -- the claim ----------------------------------------------------------------------------------
+# -- the claim ---------------------------------------------------------------------------------
 
 
 def test_the_claim_is_read_from_the_query_and_from_pipecat_clouds_object() -> None:
@@ -42,7 +42,7 @@ def test_anything_else_is_no_claim(body: object) -> None:
     assert read_claim(body) == ("", "")
 
 
-# -- the guard ----------------------------------------------------------------------------------
+# -- the guard ---------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -89,7 +89,7 @@ def test_the_rules_are_not_recited_and_the_business_and_the_truth_may_be() -> No
     assert not leak.names_our_parts("Write to us at my_shop@mail.in about it.")
 
 
-# -- what was heard -------------------------------------------------------------------------------
+# -- what was heard ----------------------------------------------------------------------------
 
 
 def a_ledger() -> CallLedger:
@@ -139,14 +139,14 @@ def test_words_said_before_a_tool_stay_in_front_of_it() -> None:
     assert [m.get("content") for m in ledger.context.messages] == ["book it", "one moment", None]  # type: ignore[union-attr]
 
 
-# -- the recording --------------------------------------------------------------------------------
+# -- the recording -----------------------------------------------------------------------------
 
 
 async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     recorder = Recorder()
     loud, ms20 = np.full(160, 9000, dtype=np.int16).tobytes(), 0.02
     recorder.add("caller", loud)
-    time.sleep(0.6)
+    await asyncio.sleep(0.6)
     recorder.add("agent", loud)
     path = await recorder.finish()
     assert path is not None
@@ -159,7 +159,7 @@ async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     assert not path.exists()
 
 
-# -- logs --------------------------------------------------------------------------------------------
+# -- logs --------------------------------------------------------------------------------------
 
 
 def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) -> None:
@@ -187,7 +187,7 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
     assert (rows[2]["tool"], rows[2]["exception"]) == ("book", "ValueError")
 
 
-# -- our own lines -------------------------------------------------------------------------------------
+# -- our own lines -----------------------------------------------------------------------------
 
 
 def test_our_lines_come_in_the_calls_language_or_english() -> None:

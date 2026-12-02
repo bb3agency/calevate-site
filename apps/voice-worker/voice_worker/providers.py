@@ -40,6 +40,7 @@ from pipecat.services.google.utils import GEMINI_API_VERSION
 from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
+from websockets.protocol import State
 
 from voice_worker.ledger import CallLedger, Kind
 from voice_worker.lines import stand_in_voice
@@ -47,7 +48,14 @@ from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 
 #: A dropped provider socket is reopened at once; these are the waits after a failed try.
 #: Pipecat's own start at four seconds, which on a phone is a dead line.
-_RECONNECT: Final = {"reconnect_backoff_min_wait": 0.3, "reconnect_backoff_max_wait": 1.5}
+#: The close is short because a hang-up passes through every provider's socket before it
+#: reaches the carrier's, and a voice in mid-sentence does not answer a close.
+_SOCKET: Final = {
+    "reconnect_backoff_min_wait": 0.3,
+    "reconnect_backoff_max_wait": 1.5,
+    "ws_close_timeout": 0.3,
+}
+_REOPEN_WAIT_S: Final = 3.0
 #: What the caller says while the hearing socket is down is kept this long and heard after it.
 _OUTAGE_AUDIO_BYTES: Final = BYTES_PER_SECOND * 8
 #: A reply whose first words have not come by now is asked for again; the second try gets as
@@ -71,6 +79,10 @@ def _tls() -> ssl.SSLContext:
     """One for the process: reading the certificate store takes tens of milliseconds, and a
     Sarvam voice reopens its socket every time the caller cuts in."""
     return ssl.create_default_context()
+
+
+def warm_tls() -> None:
+    _tls()
 
 
 class _SharedTls:
@@ -124,7 +136,7 @@ def build_hearing(
             stream_type="fast",
             silence_duration_ms=hearing.silence_ms,
         ),
-        **_RECONNECT,
+        **_SOCKET,
     )
 
 
@@ -217,6 +229,21 @@ class _Accounted(TTSService):
     _ledger: CallLedger
     _line: Line | None = None
     _anchor: int = 0
+    _websocket: Any
+    _receive_task: Any
+    _reconnect_in_progress: bool
+
+    async def _socket_settled(self) -> None:
+        """Until a socket being reopened is open. Pipecat's own answer to a closed one is to
+        open another from here, and the two then each close the other's."""
+        for _ in range(int(_REOPEN_WAIT_S / 0.05)):
+            socket = self._websocket
+            if socket is not None and socket.state is State.OPEN:
+                if not self._reconnect_in_progress:
+                    return
+            elif self._receive_task is None or self._receive_task.done():
+                return
+            await asyncio.sleep(0.05)
 
     async def _handle_tts_speak(self, frame: TTSSpeakFrame) -> None:
         self._line = frame if isinstance(frame, Line) else None
@@ -289,6 +316,7 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         if self._reopening is not None:
             with suppress(asyncio.CancelledError):
                 await asyncio.wait({self._reopening})
+        await self._socket_settled()
         self._account(text, context_id)
         async for frame in super().run_tts(text, context_id):
             yield frame
@@ -337,6 +365,7 @@ class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
         self._ledger = ledger
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
+        await self._socket_settled()
         self._account(text, context_id)
         async for frame in super().run_tts(text, context_id):
             yield frame
@@ -357,7 +386,7 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
         # Both voices join the pieces they are sent exactly as they came, and "six.Anything"
         # is one word to them.
         "append_trailing_space": True,
-        **_RECONNECT,
+        **_SOCKET,
     }
     if speaking.provider == "cartesia":
         if session.keys.cartesia is None:
@@ -499,4 +528,5 @@ __all__ = [
     "build_thinking",
     "build_voice",
     "last_words",
+    "warm_tls",
 ]

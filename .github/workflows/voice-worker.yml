@@ -1,0 +1,73 @@
+# The call loop's own gate (D-1097). It is a project apart from the root workspace, with its own
+# lock and its own Python environment, so none of `ci.yml`'s jobs can check it.
+#
+# Every action is pinned to a full commit SHA, as in `ci.yml` (hard rule 9).
+
+name: Voice worker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "apps/voice-worker/**"
+      - "packages/shared/**"
+      - "scripts/load_voice_worker.py"
+      - "compose.voice.yml"
+      - ".github/workflows/voice-worker.yml"
+
+concurrency:
+  group: voice-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/voice-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/voice-worker/uv.lock
+
+      - name: Install from the lock
+        run: uv sync --locked
+
+      - name: Lint
+        run: |
+          uv run ruff format --check --config ../../pyproject.toml . ../../scripts/load_voice_worker.py
+          uv run ruff check --config ../../pyproject.toml . ../../scripts/load_voice_worker.py
+
+      - name: Types
+        run: uv run mypy
+
+      - name: Whole calls against local doubles
+        # Real time, because a phone call is: about six minutes.
+        run: uv run pytest -q --show-capture=no
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the server image and see it answer
+        run: |
+          set -euo pipefail
+          docker build -f apps/voice-worker/Dockerfile --target server -t voice-worker:ci .
+          docker run -d --name loop --read-only --tmpfs /tmp --cap-drop ALL             -e WORKER_API_BASE_URL=http://127.0.0.1:1             -e WORKER_API_TOKEN=ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci             -p 127.0.0.1:8080:8080 voice-worker:ci
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:8080/healthz
+          # With no call on, a stop is an exit and not a wait.
+          timeout 15 docker stop -t 30 loop

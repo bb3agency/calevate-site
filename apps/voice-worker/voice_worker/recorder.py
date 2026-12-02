@@ -9,6 +9,7 @@ against the other and against the transcript's times.
 from __future__ import annotations
 
 import asyncio
+import shutil
 import tempfile
 import time
 import wave
@@ -22,13 +23,21 @@ from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 #: A gap shorter than this is the network's jitter, and filling it would stretch the audio.
 _JITTER_BYTES: Final = BYTES_PER_SECOND * 300 // 1000
 _COPY_FRAMES: Final = SAMPLE_RATE * 20
+_PREFIX: Final = "calevate-call-"
+
+
+def clear_left_over_audio() -> None:
+    """Remove what a process that was killed left on disk: a call's audio is kept only where
+    our API said to put it. Run before any call is taken."""
+    for folder in Path(tempfile.gettempdir()).glob(f"{_PREFIX}*"):
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 class Recorder:
     """Writes nothing until `start`, and nothing at all once `discard` or `finish` has run."""
 
     def __init__(self) -> None:
-        self._folder = tempfile.TemporaryDirectory(prefix="call-", ignore_cleanup_errors=True)
+        self._folder = tempfile.TemporaryDirectory(prefix=_PREFIX, ignore_cleanup_errors=True)
         root = Path(self._folder.name)
         self._files: dict[str, IO[bytes]] = {
             side: (root / f"{side}.pcm").open("wb", buffering=1 << 16)
@@ -92,4 +101,4 @@ class Recorder:
                 both.writeframes(stereo.tobytes())
 
 
-__all__ = ["Recorder"]
+__all__ = ["Recorder", "clear_left_over_audio"]

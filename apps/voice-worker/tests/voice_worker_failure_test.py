@@ -58,9 +58,7 @@ async def test_a_model_that_errors_or_says_nothing_is_tried_twice_and_owned_up_t
 
 
 async def test_a_model_that_stays_down_ends_the_call(stand: Stand) -> None:
-    key, call = stand.call(
-        *[Reply(status=503)] * 4, words=("are you open", "are you open")
-    )
+    key, call = stand.call(*[Reply(status=503)] * 4, words=("are you open", "are you open"))
     phone = await stand.phone(key)
     for _ in range(2):
         await phone.until_agent_stops()
@@ -217,9 +215,7 @@ async def test_stopping_lets_calls_finish_and_delivers_their_reports() -> None:
     server.handle_exit(15, None)
     await asyncio.sleep(0.1)
     async with httpx.AsyncClient() as http:
-        assert (
-            await http.get(stand.address.replace("ws", "http") + "/healthz")
-        ).status_code == 503
+        assert (await http.get(stand.address.replace("ws", "http") + "/healthz")).status_code == 503
     with pytest.raises(Exception, match="403"):
         await stand.phone(stand.call()[0])
     assert not second.closed.is_set(), "a call is not cut off by a deploy"

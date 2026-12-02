@@ -71,7 +71,7 @@ class CallLedger:
     timings: list[TurnTiming] = field(default_factory=list)
     _began: float = field(default_factory=time.monotonic)
     _speech: dict[str, Utterance] = field(default_factory=dict)
-    _playing: Utterance | None = None
+    _playing: str = ""
     _heard: list[_Heard] = field(default_factory=list)
     _speech_began_ms: int | None = None
     _turn_from_ms: int | None = None
@@ -147,10 +147,12 @@ class CallLedger:
             said.complete = True
 
     def playing(self, key: str | None) -> None:
-        self._playing = self._speech.get(key or "")
+        """The carrier's end reached this speech. Kept by name: its text may still be waiting
+        for a socket to reopen, and is not here yet."""
+        self._playing = key or ""
 
     def played(self, size: int) -> None:
-        said = self._playing
+        said = self._speech.get(self._playing)
         if said is None or said.over:
             return
         if said.started_ms is None:

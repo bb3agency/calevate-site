@@ -125,7 +125,9 @@ class FakePhone:
         was given."""
         sound = tone(seconds)
         size = len(_SILENCE)
-        self._speech.extend(sound[i : i + size].ljust(size, b"\0") for i in range(0, len(sound), size))
+        self._speech.extend(
+            sound[i : i + size].ljust(size, b"\0") for i in range(0, len(sound), size)
+        )
 
     @property
     def heard_seconds(self) -> float:
@@ -159,7 +161,8 @@ class FakePhone:
         self._tasks[0].cancel()
 
     async def hang_up(self) -> None:
-        await self._socket.close()
+        if self._socket is not None:
+            await self._socket.close()
         for task in self._tasks:
             task.cancel()
         self.closed.set()

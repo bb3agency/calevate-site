@@ -236,7 +236,9 @@ async def test_leaves_a_recorded_message_without_a_word(stand: Stand) -> None:
 
 async def test_what_the_model_writes_is_cleaned_before_it_is_said(stand: Stand) -> None:
     key, call = stand.call(
-        Reply(["**Sure!** \N{SMILING FACE WITH SMILING EYES} See [our site](https://www.shop.in/). "]),
+        Reply(
+            ["**Sure!** \N{SMILING FACE WITH SMILING EYES} See [our site](https://www.shop.in/). "]
+        ),
         Reply(["Your id is 0b9f3d1e-6c1f-4f5e-9a51-0d7a3c1b2f4e. ", "Anything else?"]),
         words=("hello there", "my id please"),
     )

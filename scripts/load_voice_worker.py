@@ -24,6 +24,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +65,7 @@ async def _one_phone(key: str, seconds: float) -> dict[str, float]:
             break
         await asyncio.sleep(0.7)
     await phone.hang_up()
-    spans = [(b - a) * 1000 for a, b in zip(arrivals, arrivals[1:], strict=False)]
+    spans = [(b - a) * 1000 for a, b in pairwise(arrivals)]
     inside = [s for s in spans if s < 600]
     return {"sound_s": phone.heard_seconds, "gaps": sum(s > GAP_MS for s in inside)}
 
@@ -102,16 +103,15 @@ def drive(calls: int, seconds: float, run: str) -> dict[str, Any]:
                 "pieces": ["We close at six in the evening, ", "and at two on a Sunday. ", "Okay?"],
                 "wait_s": 0.25,
             },
-            "sessions": {k: session_for(k, doubles) for k in keys},
+            # One model key for every call, as the platform has: its client is shared.
+            "sessions": {
+                k: session_for(k, doubles, keys={"google": "key-shared"}) for k in [*keys, "shared"]
+            },
         },
     )
     shares = [keys[i : i + PHONES_PER_PROCESS] for i in range(0, calls, PHONES_PER_PROCESS)]
     with ProcessPoolExecutor(len(shares)) as pool:
-        heard = [
-            row
-            for rows in pool.map(_phones, shares, [seconds] * len(shares))
-            for row in rows
-        ]
+        heard = [row for rows in pool.map(_phones, shares, [seconds] * len(shares)) for row in rows]
     time.sleep(3)
     with urllib.request.urlopen(f"{doubles}/control/calls", timeout=20) as answered:
         held = json.load(answered)
