@@ -148,6 +148,15 @@ async def _close_whole(
     )
 
 
+async def close_if_whole(session: AsyncSession, call_id: UUID) -> bool:
+    """Settle a transferred call once its last account is in. Asked after each of the three."""
+    row = await records.load_call(session, call_id, lock=True)
+    if row is None or not _all_in(row):
+        return False
+    await _close_whole(session, row)
+    return True
+
+
 async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
     """What became of the person a caller was put through to (`Dial` results,
     `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`)."""
@@ -171,9 +180,7 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
                 "seconds": int(seconds) if seconds.isdigit() else None,
             },
         )
-        row = await records.load_call(session, call_id, lock=True)
-        if row is not None and _all_in(row):
-            await _close_whole(session, row)
+        await close_if_whole(session, call_id)
     return f"person:{status or 'heard'}"
 
 
@@ -202,9 +209,7 @@ async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> st
         if row.opened_at is None:
             await _close_unopened(session, row, event)
             return "closed"
-        now_held = await records.load_call(session, call_id)
-        if now_held is not None and _all_in(now_held):
-            await _close_whole(session, now_held)
+        if await close_if_whole(session, call_id):
             return "closed_after_hand_over"
     # The loop's report, or word of the person, is on its way, or the sweep takes over.
     return "awaiting_report" if row.reported_at is None else "awaiting_person"
@@ -483,6 +488,7 @@ __all__ = [
     "ROW_KEPT",
     "SWEEP_MINUTES",
     "apply_event",
+    "close_if_whole",
     "prune_voice_calls",
     "settle_carrier_event",
     "sweep_voice_calls",

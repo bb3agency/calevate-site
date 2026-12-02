@@ -969,11 +969,11 @@ async def _somebody_on_duty(place: Place) -> None:
         )
 
 
-@pytest.mark.parametrize("last", ["caller", "person"])
+@pytest.mark.parametrize("last", ["caller", "person", "report"])
 async def test_a_caller_is_put_through_and_the_call_settles_when_the_person_hangs_up(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, last: str
 ) -> None:
-    """Whichever of the two endings arrives last settles it, once, at the caller's whole leg."""
+    """Whichever of the three accounts arrives last settles it, once, at the caller's whole leg."""
     await _somebody_on_duty(place)
     opened = await rings(loop, place.e164)
     handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
@@ -982,8 +982,9 @@ async def test_a_caller_is_put_through_and_the_call_settles_when_the_person_hang
     again = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
     assert (first.status_code, again.status_code) == (200, 200)
     assert carrier.handed_over == [{"id": call, "ref": handle, "to": STAFF, "from": place.e164}]
-    await report(loop, handle, end_reason="handed_over")
-    assert (await records.read_call(handle)).settled_at is None and await ingests(handle) == 0
+    if last != "report":
+        await report(loop, handle, end_reason="handed_over")
+        assert (await records.read_call(handle)).settled_at is None
     person = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "90"}
     over = {"CallUUID": call, "CallStatus": "completed", "Duration": "140", "AnswerTime": "x"}
     await callback(handle, {"DialALegUUID": call, "DialAction": "answer"}, kind="person")
@@ -991,9 +992,13 @@ async def test_a_caller_is_put_through_and_the_call_settles_when_the_person_hang
         await callback(handle, person, kind="person")
         assert await callback(handle, over) == "closed_after_hand_over"
     else:
-        assert await callback(handle, over) == "awaiting_person"
+        waiting = "awaiting_report" if last == "report" else "awaiting_person"
+        assert await callback(handle, over) == waiting
         assert await ingests(handle) == 0
         await callback(handle, person, kind="person")
+    if last == "report":
+        assert await ingests(handle) == 0
+        await report(loop, handle, end_reason="handed_over")
     snapshot = await PipecatEngine().get_execution(handle)
     assert snapshot.duration_s == 140 and snapshot.billable_ready
     assert snapshot.handoff is not None

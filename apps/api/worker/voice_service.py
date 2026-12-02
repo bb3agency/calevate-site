@@ -610,7 +610,11 @@ async def record_report(ref: str, report: CallReport) -> None:
                 "waiting": waiting,
             },
         )
-        if not waiting:
+        if waiting:
+            from apps.workers.voice_calls import close_if_whole
+
+            await close_if_whole(session, call_id)
+        else:
             await queue_ingest(session, row)
     _alarm_on(report, row, ids, recorded=recorded)
     log.info(
