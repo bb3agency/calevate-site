@@ -20,6 +20,8 @@ engine and to ask what it can do.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager, nullcontext
 from typing import cast, get_args
 
 from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
@@ -27,6 +29,7 @@ from calevate_shared.engine import EngineCapabilities, VoiceEngine
 from calevate_shared.engine_scope import engine_of_handle
 
 from apps.api.core.settings import get_settings
+from apps.api.engine.acting import acting_engine_name, named_acting_engine, on_engine
 from apps.api.engine.capabilities import (
     EngineCapabilityAbsentError,
     engine_capabilities,
@@ -42,6 +45,17 @@ from apps.api.engine.catalogue import (
 )
 
 _instances: dict[str, VoiceEngine] = {}
+#: What each instance above was built from, so a key saved in the console reaches the next
+#: call rather than the next restart: an adapter keeps the credential it was built with.
+_built_from: dict[str, tuple[str | None, ...]] = {}
+
+
+def _credentials_of(cfg: Settings, name: EngineName) -> tuple[str | None, ...]:
+    if name == "thinnest":
+        return (cfg.thinnest_api_key, cfg.thinnest_api_base_url)
+    if name == "bolna":
+        return (cfg.bolna_api_key,)
+    return ()
 
 
 def build_engine(cfg: Settings) -> VoiceEngine:
@@ -81,15 +95,21 @@ def build_engine(cfg: Settings) -> VoiceEngine:
 
 
 def get_engine(settings: Settings | None = None) -> VoiceEngine:
-    """The engine NEW work goes to: every publish, purchase and listing.
+    """The engine this code acts on: the selected one for NEW work (every publish, purchase
+    and listing), or the one an enclosing `on_engine` block named.
 
-    An existing call, published agent or knowledge handle is reached through `engine_for`,
-    never through this: an operator may have switched engines since it was made (D-1097).
+    An existing call, published agent or knowledge handle is reached through `engine_for`, or
+    inside a block that names its engine (`acting_for`): an operator may have switched engines
+    since it was made (D-1097).
     One adapter instance per engine name per process (httpx clients are reused)."""
+    if settings is None and (acting := named_acting_engine()) is not None:
+        return engine_named(acting)
     cfg = settings or get_settings()
     name = cfg.engine
-    if name not in _instances:
+    held = _credentials_of(cfg, name)
+    if name not in _instances or _built_from.get(name, held) != held:
         _instances[name] = build_engine(cfg)
+        _built_from[name] = held
     return _instances[name]
 
 
@@ -103,6 +123,19 @@ def engine_named(name: EngineName) -> VoiceEngine:
 def engine_for(handle: str) -> VoiceEngine:
     """The engine that issued `handle`: an agent, call, number or knowledge handle we hold."""
     return engine_named(engine_of_handle(handle, selected=get_settings().engine))
+
+
+def acting_for(handle: str) -> AbstractContextManager[None]:
+    """A block that acts on the engine that issued `handle`."""
+    return on_engine(engine_of_handle(handle, selected=get_settings().engine))
+
+
+def acting_on(name: str) -> AbstractContextManager[None]:
+    """A block that acts on the engine a job or row names. A name this build lacks acts on
+    the selected engine: an old row's, whose handle nothing here can reach anyway."""
+    if name not in SELECTABLE_ENGINES:
+        return nullcontext()
+    return on_engine(cast("EngineName", name))
 
 
 def known_engine(name: str) -> VoiceEngine | None:
@@ -122,6 +155,30 @@ def engines_holding_credentials() -> list[VoiceEngine]:
     cfg = get_settings()
     others = (name for name in get_args(EngineName) if name not in (cfg.engine, "fake"))
     return [get_engine(cfg), *(e for e in map(engine_named, others) if e.holds_credentials())]
+
+
+async def on_every_engine(sweep: Callable[[], Awaitable[str]]) -> str:
+    """Run `sweep` once acting on each engine in `engines_holding_credentials`, the selected
+    one first, so calls and agents on an engine being left are still looked after.
+
+    One engine's failure does not stop the others; the first is raised once all have run, so
+    the job still fails and retries. The summary names the engines only when there is more
+    than one, which is when a reader needs to know whose numbers they are."""
+    engines = engines_holding_credentials()
+    if len(engines) == 1:
+        return await sweep()
+    parts: list[str] = []
+    failed: Exception | None = None
+    for engine in engines:
+        try:
+            with acting_on(engine.name):
+                parts.append(f"{engine.name}: {await sweep()}")
+        except Exception as exc:
+            failed = failed or exc
+            parts.append(f"{engine.name}: {type(exc).__name__}")
+    if failed is not None:
+        raise failed
+    return "; ".join(parts)
 
 
 def missing_engine_credential_keys(cfg: Settings) -> tuple[str, ...]:
@@ -208,6 +265,7 @@ async def engine_catalogue(engine: VoiceEngine | None = None) -> EngineCatalogue
 def reset_engine_cache() -> None:
     """Tests switch engines between cases; production never calls this."""
     _instances.clear()
+    _built_from.clear()
 
 
 __all__ = [
@@ -215,6 +273,9 @@ __all__ = [
     "EngineCapabilities",
     "EngineCapabilityAbsentError",
     "EngineCatalogue",
+    "acting_engine_name",
+    "acting_for",
+    "acting_on",
     "all_credential_env_keys",
     "build_engine",
     "engine_capabilities",
@@ -227,6 +288,8 @@ __all__ = [
     "get_engine",
     "known_engine",
     "missing_engine_credential_keys",
+    "on_engine",
+    "on_every_engine",
     "on_selected_engine",
     "require_capability",
     "require_speech_leg",

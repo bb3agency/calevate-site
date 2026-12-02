@@ -10,17 +10,30 @@ from collections.abc import Mapping
 from typing import Final, Literal
 
 #: Who holds a recorded calling number (`phone_numbers.provider`), from which its CHECK
-#: constraint is built: an engine that rents and attaches numbers on its own account, or a
-#: client's own Plivo connection.
-NumberProvider = Literal["plivo", "thinnest"]
+#: constraint is built: the engine whose account it answers and calls on, or a client's own
+#: Plivo connection. `pipecat` is a number on the carrier account our own call loop runs on,
+#: whichever carrier that is (`Settings.carrier`); its handle says which.
+NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
 #: The providers an operator may record a NEW number under: a client's own Plivo connection
 #: (Model B) or a number held on the engine.
-RecordableNumberProvider = Literal["plivo", "thinnest"]
+RecordableNumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
-#: The provider a number must carry to be presented on an engine that dials on its own
-#: account. ThinnestAI calls go out only on ThinnestAI numbers (founder decision, D-678).
-ENGINE_NUMBER_PROVIDER: Final[Mapping[str, NumberProvider]] = {"thinnest": "thinnest"}
+#: The provider a number must carry to be presented, or answered, on an engine: each dials and
+#: answers on its own account, so a number one of them holds does nothing on another (D-678,
+#: D-1097).
+ENGINE_NUMBER_PROVIDER: Final[Mapping[str, NumberProvider]] = {
+    "thinnest": "thinnest",
+    "bolna": "bolna",
+    "pipecat": "pipecat",
+}
+
+
+def engine_holding(provider: str | None) -> str | None:
+    """The engine whose account holds a number recorded under `provider`, or None when it is
+    held outside every engine (a client's own connection)."""
+    return next((e for e, held in ENGINE_NUMBER_PROVIDER.items() if held == provider), None)
+
 
 #: The query parameter that carried a shared callback secret on the URLs registered with a
 #: carrier (D-673). Kept so the log redactor (`core/logging._URL_SECRET_PARAMS`) still masks
@@ -33,4 +46,5 @@ __all__ = [
     "ENGINE_NUMBER_PROVIDER",
     "NumberProvider",
     "RecordableNumberProvider",
+    "engine_holding",
 ]

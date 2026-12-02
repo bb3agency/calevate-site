@@ -2242,6 +2242,27 @@ class AgentMistakeFix(PKMixin, TimestampMixin, Base):
     )
 
 
+class AgentVoiceMove(PKMixin, TimestampMixin, Base):
+    """The voice that stands in for an agent's own on an engine that cannot speak it (D-1097,
+    `agents/engine_voices`). Read both ways: moving back gives the agent its own voice again,
+    unless somebody chose another one meanwhile. Catalogue voice ids only."""
+
+    __tablename__ = "agent_voice_moves"
+    __table_args__ = (
+        CheckConstraint("from_voice <> to_voice", name="moves"),
+        UniqueConstraint("agent_id", "from_voice", "to_voice", name="uq_agent_voice_moves_pair"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    agent_id: Mapped[UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    from_voice: Mapped[str] = mapped_column(Text, nullable=False)
+    to_voice: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 #: `agent_speech_heals.state` (D-1089): the block is in the agent's call rules and its next
 #: calls are being watched; it held; it was put back.
 SpeechHealState = Literal["watching", "fixed", "rolled_back"]

@@ -39,7 +39,9 @@ from arq import Retry
 from calevate_shared.backoff import jittered_delay_s, ladder_delay_s
 from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.engine_moves import LEAVE_GRACE, answers_a_number
 from apps.api.agents.service import retire_in_call_actions
 from apps.api.billing.first_payment import PAID_TENANT_SQL
 from apps.api.campaigns.engine_business_details import (
@@ -60,15 +62,16 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for, get_engine
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.thinnest_actions import thinnest_actions
+from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.thinnest_customers import PLAN_CUSTOMER_CAPS, thinnest_customers
 from apps.api.engine.thinnest_numbers import thinnest_numbers
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.go_live.moves import queue_agent_move
 from apps.api.kb.service import release_test_copy_claims
+from apps.api.reliability.engine_actions import call_connected_on
 from apps.api.reliability.engine_webhooks import retire_agent_webhook
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.call_lines import (
@@ -750,28 +753,81 @@ _HELD_AGAIN_SQL: Final = (
 )
 
 
+_LEFT_SQL: Final = text(
+    "SELECT r.agent_id, r.inbound_line_id, r.left_at IS NULL OR NOT r.active, "
+    "r.left_at > now() - make_interval(secs => :grace), "
+    "EXISTS (SELECT 1 FROM calls c WHERE c.engine_agent_ref = r.engine_agent_ref "
+    "AND c.status IN ('queued', 'ringing', 'in_progress') "
+    "AND c.created_at > now() - make_interval(secs => :horizon)) "
+    "FROM engine_agent_routes r WHERE r.engine = :engine AND r.engine_agent_ref = :ref"
+)
+
+
+async def _left_stays(session: AsyncSession, engine: str, ref: str) -> str | None:
+    """Why an engine agent left on `engine` is not to be deleted now, or None when it is:
+    back in use, left a moment ago, answering a number held there, or with a call on it."""
+    row = (
+        await session.execute(
+            _LEFT_SQL,
+            {
+                "engine": engine,
+                "ref": ref,
+                "grace": LEAVE_GRACE.total_seconds(),
+                "horizon": ENGINE_LINE_HORIZON.total_seconds(),
+            },
+        )
+    ).first()
+    if row is None or row[2]:
+        return "not_left"
+    if row[3]:
+        return "too_soon"
+    if await answers_a_number(
+        session,
+        engine=engine,
+        agent_id=UUID(str(row[0])),
+        line_id=None if row[1] is None else UUID(str(row[1])),
+    ):
+        return "answers_a_number"
+    return "left_live" if row[4] else None
+
+
 async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """Delete the vendor agent an agent was recreated FROM (D-693). Queued by the publish
-    that recreated it, so it runs only once the new agent is verified and committed. Waits
-    while the old agent still has a call connected."""
+    """Delete the vendor agent an agent was recreated FROM: in its client's own workspace
+    (D-693), or on another engine (D-1097, `left`). Queued by the publish that recreated it, so
+    it runs only once the new agent is verified and committed. Waits while the old agent still
+    has a call connected, on the engine that made it.
+
+    One left on another engine is also kept while it answers a number that engine holds, and
+    its failures raise no alarm: `engine_switch.settle_left_engine_agents` asks again every
+    hour and the switch screen counts what is still there, which matters because the usual
+    reason to leave an engine is that it has stopped answering."""
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
     old_ref = str(payload["old_ref"])
-    engine = get_engine()
+    left = bool(payload.get("left"))
+    engine = engine_for(old_ref)
     attempt = job_try(ctx)
     async with tenant_session(tenant_id) as session:
         held = (
             await session.execute(
-                text(_HELD_AGAIN_SQL), {"ref": old_ref, "scoped": scope_of(old_ref) is not None}
+                text(_HELD_AGAIN_SQL),
+                {"ref": old_ref, "scoped": left or scope_of(old_ref) is not None},
             )
         ).scalar()
+        stays = await _left_stays(session, engine.name, old_ref) if left and not held else None
     if held:
         log.info("engine_agent_retire_skipped_held_again", extra={"agent_id": str(agent_id)})
         return "held_again"
+    if stays == "too_soon":
+        raise Retry(defer=LEAVE_GRACE.total_seconds())
+    if stays is not None:
+        return stays
     try:
-        if await thinnest_actions().has_live_call(old_ref):
+        if await call_connected_on(engine=engine.name, engine_agent_ref=old_ref):
             if attempt < WORKER_MAX_TRIES:
                 raise Retry(defer=jittered_delay_s(_LIVE_CALL_RETRY_S, floor_s=_LIVE_CALL_RETRY_S))
+            if left:
+                return "left_live"
             alert(
                 "WORKER_TERMINAL",
                 "engine_agent_retire_failed",
@@ -802,6 +858,16 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
             raise Retry(
                 defer=jittered_delay_s(_LIVE_CALL_RETRY_S, floor_s=_LIVE_CALL_RETRY_S)
             ) from exc
+        if left:
+            log.warning(
+                "left_engine_agent_not_retired",
+                extra={
+                    "agent_id": str(agent_id),
+                    "engine": engine.name,
+                    "reason": exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
+                },
+            )
+            return "left_refused"
         _retry_or_give_up(exc, attempt)
         alert(
             "WORKER_TERMINAL",
@@ -822,6 +888,18 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
             ),
             {"engine": engine.name, "ref": old_ref},
         )
+        if left:
+            # Its knowledge copies went with it.
+            await session.execute(
+                text(
+                    "DELETE FROM engine_kb_routes k USING engine_agent_routes r "
+                    "WHERE r.engine_agent_ref = :ref AND k.tenant_id = r.tenant_id "
+                    "AND k.agent_id = r.agent_id AND k.engine = :engine "
+                    "AND k.variant_id IS NULL AND NOT k.test_copy AND k.campaign_id IS NULL "
+                    "AND k.inbound_line_id IS NOT DISTINCT FROM r.inbound_line_id"
+                ),
+                {"engine": engine.name, "ref": old_ref},
+            )
         # A retired test copy (D-859, option A) is gone, and its knowledge with it (D-964);
         # the next test call makes another, given every live source again.
         retired_copy = await session.execute(

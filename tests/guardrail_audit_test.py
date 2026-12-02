@@ -487,6 +487,9 @@ class TestRlsCoverage:
             # machinery read in the admin realm; a nullable tenant_id names the client a
             # tenant- or agent-scoped pass is about.
             "live_apply_runs",
+            # D-1097: one switch of the platform's voice engine and the walk across every
+            # client's agents. Platform state with no tenant_id, admin realm only.
+            "engine_switch_runs",
             # D-746: one outbound leg of a forwarding test. The shared trial number is one
             # line for the platform, so trial calls and tests count each other's live legs
             # across clients; the leg's report arrives before any tenant is known.
