@@ -1200,13 +1200,8 @@ def truthful_answer_unfalsifiable(roots: Iterable[Path] | None = None) -> list[s
         # A CALL, not a mention: an adapter that keeps the import and hand-rolls the
         # f-string underneath it is exactly the regression this section exists for, and a
         # substring search would report it clean.
-        composes = any(
-            isinstance(node, ast.Call) and _called_name(node) == registry.prompt_composer
-            for node in ast.walk(tree)
-        )
-        renders_agents = any(
-            isinstance(node, ast.Name) and node.id == "AgentConfig" for node in ast.walk(tree)
-        )
+        composes = _composes_prompt(tree, adapter, registry.prompt_composer)
+        renders_agents = _renders_agents(tree)
         hosts = bool(declared - {registry.external_hosting}) or not declared
         if renders_agents and hosts and not composes:
             failures.append(
@@ -1283,6 +1278,55 @@ def _declared_hosting(tree: ast.AST, registry: GateRegistry) -> set[str]:
             if keyword.arg == "agent_hosting" and isinstance(keyword.value, ast.Constant):
                 shapes.add(str(keyword.value.value))
     return shapes
+
+
+#: What an engine is handed an agent through: the two contract verbs that write one, and the
+#: session our own call loop speaks from.
+_AGENT_WRITERS = frozenset({"create_agent", "update_agent"})
+_CALL_SESSION = "VoiceSession"
+
+
+def _renders_agents(tree: ast.AST) -> bool:
+    """Does this module give an engine an agent to speak as?
+
+    Named by what it DOES, so a module that only reads an `AgentConfig` (its voice, its stored
+    row) is not asked for a prompt it never makes. Nothing escapes by moving the rendering into
+    such a module: the adapter it is moved out of still writes the agent, and still has to reach
+    the composer."""
+    if not any(isinstance(n, ast.Name) and n.id == "AgentConfig" for n in ast.walk(tree)):
+        return False
+    return any(_function_named(tree, name) is not None for name in _AGENT_WRITERS) or any(
+        isinstance(n, ast.Call) and _called_name(n) == _CALL_SESSION for n in ast.walk(tree)
+    )
+
+
+def _calls(tree: ast.AST, name: str) -> bool:
+    return any(isinstance(n, ast.Call) and _called_name(n) == name for n in ast.walk(tree))
+
+
+def _composes_prompt(tree: ast.AST, module: Path, composer: str) -> bool:
+    """Is the composer CALLED here, or by a function this module imports from the engine package
+    beside it and calls? One hop, and the called function itself has to hold the call: a module
+    that merely imports from one that composes is not composing."""
+    if _calls(tree, composer):
+        return True
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or not node.module:
+            continue
+        package, _, name = node.module.rpartition(".")
+        sibling = module.parent / f"{name}.py"
+        if package != "apps.api.engine" or not sibling.exists():
+            continue
+        beside = _parse(sibling)
+        for alias in node.names:
+            found = _function_named(beside, alias.name)
+            if (
+                found is not None
+                and _calls(found, composer)
+                and _calls(tree, alias.asname or alias.name)
+            ):
+                return True
+    return False
 
 
 def _function_named(tree: ast.AST, name: str) -> ast.AST | None:

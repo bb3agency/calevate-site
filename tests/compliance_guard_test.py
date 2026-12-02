@@ -428,6 +428,37 @@ class TestTruthfulAnswerIsNotSwitchable:
         offenders = guard.truthful_answer_unfalsifiable(roots=(root,))
         assert any("fake.py renders an agent without" in o for o in offenders), offenders
 
+    def test_catches_our_own_loop_when_the_module_it_composes_through_stops_composing(
+        self, tmp_path: Path
+    ) -> None:
+        """Our own loop's adapter reaches the composer through `voice_sessions.call_prompt`. Both
+        halves are asked: the adapter that writes the agent and the module that builds the session
+        a call runs on."""
+        root = _mirror(tmp_path, "apps/api/engine/pipecat.py", "apps/api/engine/voice_sessions.py")
+        assert guard.truthful_answer_unfalsifiable(roots=(root,)) == []
+        _edit(
+            root,
+            "apps/api/engine/voice_sessions.py",
+            "    composed = compose_engine_prompt(agent.config)\n",
+            "    composed = agent.config.system_prompt\n",
+        )
+        failures = guard.truthful_answer_unfalsifiable(roots=(root,))
+        assert any("pipecat.py renders an agent" in f for f in failures), failures
+        assert any("voice_sessions.py renders an agent" in f for f in failures), failures
+
+    def test_catches_an_adapter_that_imports_the_composing_function_and_never_calls_it(
+        self, tmp_path: Path
+    ) -> None:
+        root = _mirror(tmp_path, "apps/api/engine/pipecat.py", "apps/api/engine/voice_sessions.py")
+        _edit(
+            root,
+            "apps/api/engine/pipecat.py",
+            "system_prompt=call_prompt(agent),",
+            "system_prompt=cfg.system_prompt,",
+        )
+        failures = guard.truthful_answer_unfalsifiable(roots=(root,))
+        assert any("pipecat.py renders an agent" in f for f in failures), failures
+
     def test_it_does_not_cry_wolf_on_an_adapter_that_only_imports_the_composer(
         self, tmp_path: Path
     ) -> None:
