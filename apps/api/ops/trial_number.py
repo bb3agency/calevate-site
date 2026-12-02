@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Final, Literal
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.extraction import ascii_digits
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
@@ -120,9 +121,9 @@ async def trial_number_candidates(*, with_names: bool = False) -> list[TrialNumb
     from apps.api.campaigns.engine_numbers import vendor_numbers
 
     held = (
-        await vendor_numbers(None)
-        if engine_has_workspaces()
-        else list(await get_engine().list_engine_numbers())
+        list(await get_engine().list_engine_numbers())
+        if get_settings().engine in OWN_KEY_ENGINES
+        else await vendor_numbers(None)
     )
     recorded = await recorded_number_digits()
     free = [number for number in held if _digits(number.e164) not in recorded]

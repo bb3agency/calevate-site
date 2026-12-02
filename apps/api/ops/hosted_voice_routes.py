@@ -49,6 +49,7 @@ from datetime import date, datetime
 from typing import Annotated, Final, Literal, cast
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from fastapi import (
     APIRouter,
     Depends,
@@ -145,6 +146,7 @@ from apps.api.engine.catalogue import (
     OwnVoiceKeyState,
     VoiceCloneSample,
 )
+from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.ops.own_model_cache import call_cache_shares, current_fleet_cache_share
 from apps.api.tenancy.engine_workspace import active_workspaces, resolve_workspace
@@ -514,6 +516,11 @@ class StudioVoicesOut(Strict):
 class HostedVoicesOut(Strict):
     #: Does the selected voice platform host its own voices? False: this panel does not apply.
     available: bool
+    #: The voice platform, as an operator knows it.
+    platform: str
+    #: Every call there runs on our own keys: Clear speaks on Sarvam and Studio on Cartesia. No
+    #: client workspace to switch a key on in, and a voice is cloned in Cartesia, not here.
+    own_keys: bool
     scope: VoiceScope
     voices: list[HostedVoiceOut]
     #: Hosted voices synced altogether, added or not.
@@ -705,6 +712,8 @@ async def list_hosted(
     if not isinstance(engine, HostsVoices) or engine.capabilities.is_ours("tts"):
         return HostedVoicesOut(
             available=False,
+            platform=engine_platform_label(engine),
+            own_keys=engine.name in OWN_KEY_ENGINES,
             scope=scope,
             voices=[],
             cached=0,
@@ -732,6 +741,8 @@ async def list_hosted(
     listed = sum(bands.values())
     return HostedVoicesOut(
         available=True,
+        platform=engine_platform_label(engine),
+        own_keys=engine.name in OWN_KEY_ENGINES,
         scope=scope,
         voices=voices,
         cached=await count_hosted_voices(session),
@@ -1545,7 +1556,9 @@ async def _studio_out(
         ],
         live_studio_agents=await live_studio_agents(session, engine=engine.name),
         clients=await _client_options(),
-        explanation=STUDIO_SWITCH_EXPLAINED,
+        explanation=(
+            OWN_KEYS_STUDIO_EXPLAINED if engine.name in OWN_KEY_ENGINES else STUDIO_SWITCH_EXPLAINED
+        ),
         note=note,
     )
 
@@ -1617,6 +1630,11 @@ async def enable_studio(
 OWN_MODEL_ENABLE_CONFIRMATION: Final = "enable_own_model_workspace"
 #: The step-up string for switching our Google key on in our developer workspace (D-834).
 OWN_MODEL_DEVELOPER_CONFIRMATION: Final = "enable_own_model_developer"
+
+OWN_KEYS_STUDIO_EXPLAINED: Final = (
+    "Every call here carries our Cartesia key, so Studio needs no switching on per client: the "
+    "key, its two prices and the list of voices are all of it."
+)
 
 OWN_MODEL_EXPLAINED: Final = (
     "With our own model on, every agent, free-trial ones included, answers on our Google key: "

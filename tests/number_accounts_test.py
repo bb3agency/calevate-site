@@ -23,7 +23,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.main import app
-from calevate_shared.engine import ProvisionedNumber
+from calevate_shared.engine import AvailableNumber, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -182,6 +182,12 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     headers = await _headers()
+    sold = _e164()
+
+    async def searched(_query: Any) -> Sequence[AvailableNumber]:
+        return [AvailableNumber(e164=sold, provider="plivo", monthly_price_usd=Decimal("5"))]
+
+    monkeypatch.setattr(engines["pipecat"], "search_numbers", searched)
     async with _http() as http:
         accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
         assert all(a["buying_blocked"] for a in accounts)
@@ -194,7 +200,7 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
         offers = (
             await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
         ).json()
-        offer = next(o for o in offers if o["monthly_price_usd"])
+        (offer,) = offers
         bought = await http.post(
             f"/v1/admin/numbers/tenants/{account.tenant_id}/buy",
             json={

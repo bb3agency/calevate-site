@@ -3727,6 +3727,10 @@
             "title": "Agent Id",
             "type": "string"
           },
+          "from_our_store": {
+            "title": "From Our Store",
+            "type": "boolean"
+          },
           "holders": {
             "items": {
               "$ref": "#/components/schemas/HolderKnowledgeOut"
@@ -3737,6 +3741,7 @@
         },
         "required": [
           "agent_id",
+          "from_our_store",
           "holders"
         ],
         "title": "AgentKnowledgeOut",
@@ -4106,6 +4111,11 @@
           "caller_has_screen": {
             "default": false,
             "title": "Caller Has Screen",
+            "type": "boolean"
+          },
+          "caller_memory_available": {
+            "default": true,
+            "title": "Caller Memory Available",
             "type": "boolean"
           },
           "caller_memory_enabled": {
@@ -6847,6 +6857,31 @@
         "title": "AnswerQuestionIn",
         "type": "object"
       },
+      "AnsweredIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "confirmed",
+              "refused"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "note"
+        ],
+        "title": "AnsweredIn",
+        "type": "object"
+      },
       "AnswersIn": {
         "additionalProperties": false,
         "description": "The follow-up answers the owner gave. A question skipped is simply left out.",
@@ -8488,6 +8523,29 @@
         "additionalProperties": false,
         "description": "What was bought, and what it will cost every month until it is given back.",
         "properties": {
+          "answered_by_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Line"
+          },
+          "client_inr_per_month": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Inr Per Month"
+          },
           "e164": {
             "title": "E164",
             "type": "string"
@@ -8534,7 +8592,9 @@
           "engine_number_ref",
           "provider",
           "purchase_price_usd",
-          "monthly_rental_usd"
+          "monthly_rental_usd",
+          "client_inr_per_month",
+          "answered_by_line"
         ],
         "title": "BoughtNumberOut",
         "type": "object"
@@ -9740,12 +9800,39 @@
             "title": "Country",
             "type": "string"
           },
+          "direction": {
+            "default": "both",
+            "enum": [
+              "inbound",
+              "outbound",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
           "e164": {
             "maxLength": 20,
             "minLength": 8,
             "pattern": "^\\+[1-9][0-9]{7,18}$",
             "title": "E164",
             "type": "string"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plivo",
+                  "thinnest",
+                  "bolna",
+                  "pipecat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
           },
           "monthly_price_usd": {
             "anyOf": [
@@ -11333,6 +11420,23 @@
             "title": "Filler Lines Max",
             "type": "integer"
           },
+          "not_followed": {
+            "items": {
+              "enum": [
+                "background_sound",
+                "caller_memory",
+                "emotion",
+                "filler_lines",
+                "keeps_asking",
+                "loudness",
+                "reask",
+                "waits_for_hello"
+              ],
+              "type": "string"
+            },
+            "title": "Not Followed",
+            "type": "array"
+          },
           "nudge_after_max_s": {
             "title": "Nudge After Max S",
             "type": "integer"
@@ -11451,6 +11555,7 @@
           }
         },
         "required": [
+          "not_followed",
           "turn_silence_min_ms",
           "turn_silence_max_ms",
           "platform_turn_silence_ms",
@@ -18669,6 +18774,23 @@
             "title": "Emotions",
             "type": "array"
           },
+          "not_followed": {
+            "items": {
+              "enum": [
+                "background_sound",
+                "caller_memory",
+                "emotion",
+                "filler_lines",
+                "keeps_asking",
+                "loudness",
+                "reask",
+                "waits_for_hello"
+              ],
+              "type": "string"
+            },
+            "title": "Not Followed",
+            "type": "array"
+          },
           "previews_per_day": {
             "title": "Previews Per Day",
             "type": "integer"
@@ -18706,7 +18828,8 @@
           "volume_min",
           "volume_max",
           "emotions",
-          "previews_per_day"
+          "previews_per_day",
+          "not_followed"
         ],
         "title": "ClientVoiceTuningOptionsOut",
         "type": "object"
@@ -35447,6 +35570,55 @@
         "title": "HeldLeadsOut",
         "type": "object"
       },
+      "HeldNumberOut": {
+        "additionalProperties": false,
+        "description": "A number our account holds that no client has.",
+        "properties": {
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "monthly_rental_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Rental Usd"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "series": {
+            "enum": [
+              "140",
+              "160",
+              "standard"
+            ],
+            "title": "Series",
+            "type": "string"
+          }
+        },
+        "required": [
+          "e164",
+          "series",
+          "provider",
+          "monthly_rental_usd"
+        ],
+        "title": "HeldNumberOut",
+        "type": "object"
+      },
       "HeldTenantOut": {
         "additionalProperties": false,
         "description": "One account waiting on a human \u2014 and nothing about anyone at that account.",
@@ -36489,6 +36661,10 @@
             "title": "Offered",
             "type": "integer"
           },
+          "own_keys": {
+            "title": "Own Keys",
+            "type": "boolean"
+          },
           "plan_note": {
             "anyOf": [
               {
@@ -36499,6 +36675,10 @@
               }
             ],
             "title": "Plan Note"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
           },
           "scope": {
             "enum": [
@@ -36522,6 +36702,8 @@
         },
         "required": [
           "available",
+          "platform",
+          "own_keys",
           "scope",
           "voices",
           "cached",
@@ -46587,6 +46769,61 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "NumberAccountOut": {
+        "additionalProperties": false,
+        "description": "One account of ours a client can be given a number from.",
+        "properties": {
+          "answering_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answering Blocked"
+          },
+          "buying_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Blocked"
+          },
+          "engine": {
+            "enum": [
+              "plivo",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "label",
+          "in_use",
+          "buying_blocked",
+          "answering_blocked"
+        ],
+        "title": "NumberAccountOut",
+        "type": "object"
+      },
       "NumberAgentIn": {
         "additionalProperties": false,
         "description": "Which agent answers this number \u2014 or `null`, which detaches it.\n\nONE FIELD AND IT IS NULLABLE, rather than a route per direction. Attach and detach are\nthe same decision written two ways (\"who answers this number\"), and a `DELETE` beside a\n`POST` would be two implementations of one transition \u2014 the second of which is where\nthe drift starts. `null` is an ordinary value here, not an omission: `extra=\"forbid\"`\nplus a required field means an operator cannot detach by accident with an empty body.",
@@ -46675,6 +46912,17 @@
       "NumberCreatedOut": {
         "additionalProperties": false,
         "properties": {
+          "answered_by_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Line"
+          },
           "dlt_status": {
             "title": "Dlt Status",
             "type": "string"
@@ -62652,6 +62900,25 @@
         "title": "SendExits",
         "type": "object"
       },
+      "SentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "title": "SentIn",
+        "type": "object"
+      },
       "SentNowOut": {
         "additionalProperties": false,
         "description": "Everything else a publish of this holder sends now, from the adapter's own body.",
@@ -69125,6 +69392,17 @@
             "title": "Engine Owned",
             "type": "boolean"
           },
+          "held_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held By"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -69191,6 +69469,11 @@
               }
             ],
             "title": "Silent Reason"
+          },
+          "usable_now": {
+            "default": true,
+            "title": "Usable Now",
+            "type": "boolean"
           }
         },
         "required": [
@@ -72865,12 +73148,17 @@
                 "type": "null"
               }
             ]
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
           }
         },
         "required": [
           "current",
           "current_held",
           "engine_uses_it",
+          "platform",
           "candidates",
           "line"
         ],
@@ -75576,6 +75864,174 @@
         "title": "VariantOut",
         "type": "object"
       },
+      "VendorDeletionOut": {
+        "additionalProperties": false,
+        "description": "One copy a vendor was, or must be, asked to delete.",
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "holder": {
+            "title": "Holder",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "processor": {
+            "enum": [
+              "voice_engine_manual",
+              "telephony",
+              "speech",
+              "llm"
+            ],
+            "title": "Processor",
+            "type": "string"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "scope": {
+            "enum": [
+              "one_person",
+              "everything"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "requested",
+              "confirmed",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "vendor_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Reference"
+          },
+          "vendor_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Vendor Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "tenant_id",
+          "client",
+          "processor",
+          "holder",
+          "scope",
+          "ask",
+          "vendor_refs",
+          "status",
+          "opened_at",
+          "due_at",
+          "requested_at",
+          "vendor_reference",
+          "answered_at",
+          "note"
+        ],
+        "title": "VendorDeletionOut",
+        "type": "object"
+      },
+      "VendorDeletionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answered": {
+            "items": {
+              "$ref": "#/components/schemas/VendorDeletionOut"
+            },
+            "title": "Answered",
+            "type": "array"
+          },
+          "answered_shown_days": {
+            "title": "Answered Shown Days",
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/VendorDeletionOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting",
+          "answered",
+          "answered_shown_days"
+        ],
+        "title": "VendorDeletionsOut",
+        "type": "object"
+      },
       "VerificationAck": {
         "additionalProperties": false,
         "description": "What the provider is told. Deliberately says nothing about the tenant or the\nperson \u2014 an ack is read by whoever can reach the endpoint, which is everyone.",
@@ -76873,6 +77329,23 @@
             "title": "Models",
             "type": "array"
           },
+          "not_followed": {
+            "items": {
+              "enum": [
+                "background_sound",
+                "caller_memory",
+                "emotion",
+                "filler_lines",
+                "keeps_asking",
+                "loudness",
+                "reask",
+                "waits_for_hello"
+              ],
+              "type": "string"
+            },
+            "title": "Not Followed",
+            "type": "array"
+          },
           "old_model": {
             "title": "Old Model",
             "type": "string"
@@ -76917,7 +77390,8 @@
           "models",
           "old_model",
           "dictionary_id_pattern",
-          "preview_text_max_chars"
+          "preview_text_max_chars",
+          "not_followed"
         ],
         "title": "VoiceTuningOptionsOut",
         "type": "object"
@@ -84339,6 +84813,101 @@
         "x-calevate-permission": "admin:tenants"
       }
     },
+    "/v1/admin/numbers/accounts": {
+      "get": {
+        "description": "Every voice platform this deployment holds a key for that keeps all clients' numbers in one account, the one in use first: a client is given its number on the next platform before a switch to it. Reads nothing from any platform. Empty where numbers are rented in each client's own workspace.",
+        "operationId": "read_number_accounts_v1_admin_numbers_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NumberAccountOut"
+                  },
+                  "title": "Response Read Number Accounts V1 Admin Numbers Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The accounts of ours a client can be given a phone number from",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/numbers/accounts/{engine}/held": {
+      "get": {
+        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.",
+        "operationId": "read_held_numbers_v1_admin_numbers_accounts__engine__held_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "plivo",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HeldNumberOut"
+                  },
+                  "title": "Response Read Held Numbers V1 Admin Numbers Accounts  Engine  Held Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Numbers that account holds and no client has",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/numbers/available": {
       "get": {
         "description": "Searches the voice platform's own inventory. Read-only: nothing is reserved and nothing is charged. Refused with `number_resale_not_authorized` until a written reseller authorisation is recorded for this deployment, and with `number_provisioning_not_configured` on a voice platform that sells no numbers. Prices are the vendor's own, in USD; the rupee is struck when the rental is metered, at that month's published rate.",
@@ -84403,6 +84972,30 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The account to search in.",
+            "in": "query",
+            "name": "engine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "plivo",
+                    "thinnest",
+                    "bolna",
+                    "pipecat"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The account to search in.",
+              "title": "Engine"
             }
           }
         ],
@@ -84775,7 +85368,7 @@
     },
     "/v1/admin/numbers/tenants/{tenant_id}/{number_id}/release": {
       "post": {
-        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing.",
+        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it.",
         "operationId": "release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post",
         "parameters": [
           {
@@ -84796,6 +85389,18 @@
               "format": "uuid",
               "title": "Number Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Keep the number in our account.",
+            "in": "query",
+            "name": "keep",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Keep the number in our account.",
+              "title": "Keep",
+              "type": "boolean"
             }
           },
           {
@@ -123724,6 +124329,142 @@
           "ops"
         ],
         "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/vendor-deletions": {
+      "get": {
+        "description": "One row for each erasure and each vendor whose copy no API of ours can delete, with the sentence to send and the vendor's ids to quote. Deletions our code asks for and confirms itself are not here.",
+        "operationId": "read_vendor_deletions_v1_ops_vendor_deletions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorDeletionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Copies a vendor must be asked in writing to delete, and what was answered",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/answered": {
+      "post": {
+        "description": "`confirmed`: the vendor wrote that the data is deleted. `refused`: it said it cannot. Final: an answer is never edited. Refused until the request is marked sent.",
+        "operationId": "mark_answered_v1_ops_vendor_deletions__tenant_id___task_id__answered_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnsweredIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Record what the vendor answered, with the proof (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/sent": {
+      "post": {
+        "operationId": "mark_sent_v1_ops_vendor_deletions__tenant_id___task_id__sent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Record that the written deletion request was sent (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
       }
     },
     "/v1/ops/voice-comparison/rounds": {

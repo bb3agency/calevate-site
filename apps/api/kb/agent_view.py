@@ -82,6 +82,8 @@ class AgentKnowledge:
     agent_id: UUID
     #: Empty when nothing carries the agent to callers yet.
     holders: list[HolderKnowledge]
+    #: Calls are answered from our own store, so no platform holds a copy to compare.
+    from_our_store: bool = False
 
 
 _RECORDED_SQL = f"""
@@ -272,6 +274,9 @@ async def agent_knowledge(
     that holds none (D-1019) showed every live item as not sent while its lines and
     campaigns answered callers from their own copies."""
     holders = await _holders(session, tenant_id=tenant_id, agent_id=agent_id)
+    if not engine.capabilities.has("knowledge_base"):
+        # Every live item would read "not on it", which is how this engine works and no fault.
+        return AgentKnowledge(agent_id=agent_id, holders=[], from_our_store=True)
     return AgentKnowledge(
         agent_id=agent_id,
         holders=[
