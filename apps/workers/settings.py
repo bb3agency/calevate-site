@@ -402,6 +402,14 @@ from apps.workers.trial_notices import (
     send_trial_ending_notices,
 )
 from apps.workers.trials import sweep_trials
+from apps.workers.voice_calls import PRUNE_HOUR as VOICE_CALL_PRUNE_HOUR
+from apps.workers.voice_calls import PRUNE_MINUTE as VOICE_CALL_PRUNE_MINUTE
+from apps.workers.voice_calls import SWEEP_MINUTES as VOICE_CALL_SWEEP_MINUTES
+from apps.workers.voice_calls import (
+    prune_voice_calls,
+    settle_carrier_event,
+    sweep_voice_calls,
+)
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
 from apps.workers.voice_comparison_key import push_voice_comparison_key
 from apps.workers.wallet_alerts import notify_low_balance
@@ -620,6 +628,10 @@ FUNCTIONS: list[Any] = [
         # and by the operator's per-call action. Unregistered, both would report a re-copy
         # requested while nothing ran, until the platform deleted the only copy.
         recopy_call_recording,
+        # D-1097. What a phone company said about a call of our own loop, queued by
+        # voice-runtime's carrier callbacks. Unregistered, every call nobody answered
+        # would wait for the sweep.
+        settle_carrier_event,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -1007,6 +1019,21 @@ CRON_JOBS = [
         traced_job(report_stalled_pipeline),
         walk=fleet_wide("one tenant_session per callable tenant"),
         minute={5, 35},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1097. Calls of our own loop whose ending nobody reported, asked of the phone
+    # company, and the nightly clearing of what their rows hold about a person.
+    _cron(
+        traced_job(sweep_voice_calls),
+        walk=bounded("one scan function over open calls, capped, plus a read per due call"),
+        minute=VOICE_CALL_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(prune_voice_calls),
+        walk=bounded("one scan function over settled calls, capped per batch"),
+        hour={VOICE_CALL_PRUNE_HOUR},
+        minute={VOICE_CALL_PRUNE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE COPILOT'S SEMANTIC DISTILLATION (migration d4a9c17e6b02). Daily at 03:25 IST

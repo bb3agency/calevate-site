@@ -17,6 +17,7 @@ from calevate_shared.engine import (
     REPLY_TOKENS_MAX,
     REPLY_TOKENS_MIN,
 )
+from calevate_shared.events import CallStatus
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -1907,57 +1908,115 @@ class PlatformVoiceCatalogEntry(Base):
 
 
 class PipecatAgent(PKMixin, TimestampMixin, Base):
-    """The former owned-runtime engine's own agent record (migration `e2f5a91c8d47`). No
-    longer written; kept with its rows until the table is dropped (hard rule 8).
+    """One agent as our own call loop holds it (D-1097): one record per holder, which is an
+    agent, an inbound line, a campaign, a test copy or an experiment arm. Written only by
+    `engine/voice_records`; the loop's every session is built from it.
     """
 
     __tablename__ = "pipecat_agents"
     __table_args__ = (
         UniqueConstraint("engine_agent_ref", name="uq_pipecat_agents_engine_agent_ref"),
-        # ONE ENGINE RECORD PER AGENT AND PER EXPERIMENT ARM is the unique INDEX
-        # `ux_pipecat_agents_agent_variant` on `(agent_id, variant_id) NULLS NOT DISTINCT`
-        # (migration d9a6e2c85b41). Not declared here: the model-ahead direction is the one
-        # `orm_schema_fidelity_test` judges, and the database-only index is allowed.
+        Index("ix_pipecat_agents_agent_id", "agent_id"),
     )
 
-    # `RESTRICT` on all three, which is this repo's rule and not a preference:
-    # offboarding is an explicit workflow (FLOWS §9), never a cascade that silently
-    # destroys a client's data. It shipped without one and
-    # `orm_schema_fidelity_test::test_every_tenant_table_declares_its_organizations_
-    # foreign_key` caught it — an unspecified ON DELETE is NO ACTION, which refuses the
-    # same way today and says nothing about why, so the next reader cannot tell a decision
-    # from an omission.
     tenant_id: Mapped[UUID] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey("organizations.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
-    agent_id: Mapped[UUID] = mapped_column(
-        PgUUID(as_uuid=True), ForeignKey("agents.id", ondelete="RESTRICT"), nullable=False
+    #: The agent, or the experiment VARIANT for an arm, as `AgentConfig.agent_id` names it. No
+    #: foreign key for that reason; `engine_agent_routes` is what maps the ref to an agent.
+    agent_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
+    #: `AgentConfig.holder`, empty for the agent's own.
+    holder: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: `pipecat:<tenant>:<uuid>`, derived from tenant, agent and holder.
+    engine_agent_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The whole `AgentConfig` as published, its dump-excluded fields included.
+    resolved_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    #: What the agent can do during a call. Addresses and wording only: the secret it presents
+    #: stays sealed on `engine_agent_routes`.
+    tools: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
-    #: The experiment arm this record speaks, or NULL for the agent's own record. An arm
-    #: keeps its real `agent_id` so the call it takes settles against the agent.
+    #: The words a stopped agent says instead of its own (`override_call_script`).
+    script_override: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: Both belonged to the loop removed by D-763; no longer written, dropped in a later
+    #: release (hard rule 8).
     variant_id: Mapped[UUID | None] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey("prompt_experiment_variants.id", ondelete="RESTRICT"),
     )
-    #: `pipecat:<tenant>:<agent>`, the value `agents.engine_agent_ref` stored.
-    engine_agent_ref: Mapped[str] = mapped_column(Text, nullable=False)
-    #: What the console calls this agent — read back as `AgentSnapshot.name`, which has no
-    #: `_readable` tri-state because it carries no compliance claim.
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    #: The config version last published.
-    agent_config_version_id: Mapped[UUID] = mapped_column(
+    agent_config_version_id: Mapped[UUID | None] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey("agent_config_versions.id", ondelete="RESTRICT"),
-        nullable=False,
     )
-    #: The whole `AgentConfig` as published. It is here and not on `agent_config_versions`
-    #: because that table is content-addressed on two digests and writes
-    #: `ON CONFLICT DO NOTHING`, so a column not determined by those digests would make the
-    #: kept row describe the earlier publish — and `handoff` is exactly such a column.
-    resolved_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class VoiceCall(TimestampMixin, Base):
+    """One call our own loop placed or answered (D-1097). `id` is the call's `calls.id`, and
+    `pipecat:<tenant_id>:<id>` is what `calls.engine_call_id` holds.
+
+    Everything about the person on the line is in the two sealed columns, which are cleared
+    three days after the call settles (`workers/voice_calls`) and by every erasure.
+    """
+
+    __tablename__ = "voice_calls"
+    __table_args__ = (
+        CheckConstraint("direction IN ('inbound', 'outbound')", name="direction_enum"),
+        CheckConstraint("carrier IN ('plivo', 'exotel')", name="carrier_enum"),
+        CheckConstraint(f"status IN {get_args(CallStatus)!r}", name="status_enum"),
+        CheckConstraint(
+            "settled_at IS NULL OR status NOT IN ('queued', 'ringing', 'in_progress')",
+            name="settled_is_over",
+        ),
+        Index("ix_voice_calls_tenant_created", "tenant_id", "created_at"),
+        Index(
+            "ix_voice_calls_unsettled",
+            "tenant_id",
+            "engine_agent_ref",
+            postgresql_where=text("settled_at IS NULL"),
+        ),
+        Index(
+            "uq_voice_calls_carrier_call",
+            "carrier_call_id",
+            "carrier",
+            unique=True,
+            postgresql_where=text("carrier_call_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    engine_agent_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    direction: Mapped[str] = mapped_column(Text, nullable=False)
+    carrier: Mapped[str] = mapped_column(Text, nullable=False)
+    #: None until the phone company has named the call.
+    carrier_call_id: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    #: Why it ended: the loop's reason, else the phone company's. Never a person's words.
+    cause: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    time_limit_s: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: When the loop asked for its session: somebody was connected to the agent.
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_s: Mapped[int | None] = mapped_column(Integer)
+    #: The prompt the loop was given; its report must name the same one (hard rule 5).
+    prompt_sha256: Mapped[str | None] = mapped_column(Text)
+    recorded: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    handed_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hand_over_status: Mapped[str | None] = mapped_column(Text)
+    hand_over_s: Mapped[int | None] = mapped_column(Integer)
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    carrier_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Nothing more about this call is expected.
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dial_sealed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    report_sealed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 #: The two states an outbound-sender attestation can be in. A withdrawal is a NEW row

@@ -111,13 +111,11 @@ TENANT_TABLES = [
     # append-only (see APPEND_ONLY_TABLES).
     "agent_config_versions",
     "agent_config_attestations",
-    # THE FORMER OWNED RUNTIME'S OWN AGENT RECORD, no longer written (D-592, migration
-    # `e2f5a91c8d47`): what a rented vendor would hold for us — the handle, the config
-    # version last published to it and the resolved `AgentConfig` it was published from.
-    # Tenant-scoped with the plain FORCEd policy and NO exemption: every read of it is
-    # per-agent and therefore per-tenant, and the account-wide question belongs to
-    # `pipecat_kb_objects`, which carries the exemption and none of the content.
+    # Our own call loop's side of `ENGINE=pipecat` (D-1097, migration f7b1d9c3a5e8): what a
+    # vendor would hold for us. One agent record per holder with the whole `AgentConfig`, and
+    # one row per call, what it says about a person sealed.
     "pipecat_agents",
+    "voice_calls",
     # A/B script testing (ROADMAP M3, migration b3c8f27d41ae): the experiment, its two
     # arms, and the arm each call actually ran.
     "prompt_experiments",

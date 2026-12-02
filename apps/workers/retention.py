@@ -2649,6 +2649,21 @@ async def _erase_team_alert_reasons(session: AsyncSession, *, call_ids: Sequence
         await session.execute(text(_TEAM_ALERT_ERASE_SQL), {"ids": list(call_ids)})
 
 
+#: Our own loop's record of a call (D-1097): who was on it, what the dial carried and the
+#: loop's report, transcript included. The row stays as the call's times and cause until its
+#: own clock (`workers/voice_calls`); the sealed halves are the person's.
+_VOICE_CALL_ERASE_SQL = """
+UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now()
+WHERE id = ANY(:ids) AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
+"""
+
+
+async def _erase_voice_calls(session: AsyncSession, *, call_ids: Sequence[UUID]) -> None:
+    """`voice_calls.id` is the call's own `calls.id`, so the calls found are the rows."""
+    if call_ids:
+        await session.execute(text(_VOICE_CALL_ERASE_SQL), {"ids": list(call_ids)})
+
+
 #: Pip's activity log names the lead or call it acted on in `object_id`, and its sentence,
 #: arguments and Undo states can carry that person's name ("Change this lead's name to
 #: ..."). Redaction on write removes digits, not names, so the ids are the predicate. A
@@ -3104,6 +3119,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             # and why `destination_e164` is deliberately not touched.
             handoff_briefs_erased = await _erase_handoff_briefs(session, call_ids=list(calls))
             await _erase_team_alert_reasons(session, call_ids=list(calls))
+            await _erase_voice_calls(session, call_ids=list(calls))
             # Test cases saved from these calls hold the caller's lines (`teach/test_cases`),
             # a copy emptying the call does not reach. A test run that asked one of them
             # copied its lines into `scenarios` and `results`, so the run goes first, while
@@ -3814,6 +3830,7 @@ async def _erase_tenant_calls(
         # person, for a client that no longer exists.
         counts["handoff_briefs_erased"] += await _erase_handoff_briefs(session, call_ids=call_ids)
         await _erase_team_alert_reasons(session, call_ids=call_ids)
+        await _erase_voice_calls(session, call_ids=call_ids)
 
         counts["webhook_bodies_erased"] += await _erase_delivery_bodies(
             session,
@@ -4125,6 +4142,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM go_live_guides"))
         await session.execute(text("DELETE FROM agent_test_copies"))
         await session.execute(text("DELETE FROM agent_engine_retirements"))
+        # What our own call loop holds for this client (D-1097): the agents with their
+        # scripts and the staff number they hand over to, and its call rows.
+        await session.execute(text("DELETE FROM voice_calls"))
+        await session.execute(text("DELETE FROM pipecat_agents"))
         # THE UPLOADED FILES, WHICH TWO COMMENTS ASSERTED THIS ARM ALREADY SWEPT AND WHICH
         # IT DID NOT (18 Sep 2026). `kb/uploads.py` said an orphaned object sat in the
         # tenant's own prefix "so an offboarding still sweeps it up" and `storage.py` said

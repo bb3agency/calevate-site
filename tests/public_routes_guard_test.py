@@ -230,8 +230,14 @@ class TestWiring:
 
         RAISED 58 -> 59 for `GET /v1/public/partner-terms` (wave C, W11.4, D-1055): the public
         partner page states the reward, or that it is being finalised, before anyone signs
-        in. Its body is one console setting and one constant, identical for everyone."""
-        assert len(exempt) <= 59, sorted(exempt)
+        in. Its body is one console setting and one constant, identical for everyone.
+
+        RAISED 59 -> 62 for the three `/v1/worker/voice` routes our own call loop calls
+        (D-1097): open a call, report it, put its caller through. None has a person behind it;
+        each checks the loop's standing secret in constant time (`voice_service.verify_loop`)
+        before reading anything, takes no tenant or agent from the request, and acts only on a
+        call our own signed claim or id names."""
+        assert len(exempt) <= 62, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

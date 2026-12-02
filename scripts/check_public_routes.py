@@ -578,6 +578,36 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_agent_secret",
     ),
+    "POST /v1/worker/voice/open": PublicRoute(
+        why=(
+            "Our own call loop (`apps/voice-worker`, D-1097) asking for the session of a call "
+            "whose audio has just reached it. MUTATING (it marks the call answered). The "
+            "credential is the loop's one standing secret, `VOICE_WORKER_API_TOKEN`, compared in "
+            "constant time and refused while unset. It names no tenant: the call is known from a "
+            "claim we signed into the stream address, or from the phone company's own record, "
+            "and the work runs under that call's tenant RLS. The answer carries this one call's "
+            "provider keys and is never stored."
+        ),
+        credential="verify_loop",
+    ),
+    "POST /v1/worker/voice/{engine_call_id}/end": PublicRoute(
+        why=(
+            "The loop's one report of a finished call (D-1097). MUTATING, once per call: the "
+            "first report is kept and a repeat changes nothing. The same standing secret. The "
+            "tenant comes from the call id we minted, the report must name the same phone "
+            "company call as our row, and it is sealed before it is stored."
+        ),
+        credential="verify_loop",
+    ),
+    "POST /v1/worker/voice/{engine_call_id}/hand-over": PublicRoute(
+        why=(
+            "The loop asking for a live caller to be put through to a person (D-1097). MUTATING. "
+            "The same standing secret. It takes no number: the person rung is whoever the "
+            "client's roster has on duty at that minute, and only a call that is live on our own "
+            "row is moved."
+        ),
+        credential="verify_loop",
+    ),
     "GET /v1/public/rate-card": PublicRoute(
         why=(
             "The self-serve rate card for the public site (D-545): the live list rate, "
