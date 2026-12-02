@@ -38,8 +38,8 @@ export function moveOneConfirmation(engine: EngineName): string {
   return `move_agent_to_engine:${engine}`;
 }
 
-const voicesKey = (engine: EngineName) => ["admin", "ops", "engine-setup", engine, "voices"] as const;
-const agentsKey = (engine: EngineName) => ["admin", "ops", "engine-setup", engine, "agents"] as const;
+const voicesKey = (engine: EngineName) => ["admin", "ops", "engine-switch", "setup", engine, "voices"] as const;
+const agentsKey = (engine: EngineName) => ["admin", "ops", "engine-switch", "setup", engine, "agents"] as const;
 
 export function useSetupVoices(engine: EngineName): UseQueryResult<SetupVoices> {
   return useQuery({
