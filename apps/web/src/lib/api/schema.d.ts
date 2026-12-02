@@ -15105,7 +15105,7 @@ export interface paths {
         put?: never;
         /**
          * Attest one engine rate per billed minute (step-up confirmed, audited)
-         * @description Records the voice platform's posted rate per billed minute, before its wallet top-up fee, as a NEW effective-dated row. We add the attested fee when metering (each row's `topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.
+         * @description Records the voice platform's posted rate per billed minute, before its wallet top-up fee, as a NEW effective-dated row. On an engine that runs on our own keys the figure is what a minute of that rung costs us across its vendors, which `published_parts` lists. We add the attested fee when metering (each row's `topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.
          */
         post: operations["attest_engine_minute_v1_ops_engine_minute_prices__engine___rate_key__post"];
         delete?: never;
@@ -27306,6 +27306,10 @@ export interface components {
             inr_per_min: string | null;
             /** Inr Per Min With Fee */
             inr_per_min_with_fee: string | null;
+            /** Published Parts */
+            published_parts: components["schemas"]["MinutePartOut"][];
+            /** Published Total Inr */
+            published_total_inr: string | null;
             /** Rate Key */
             rate_key: string;
             /** Sold As */
@@ -27321,6 +27325,10 @@ export interface components {
             as_of: string;
             /** Costs */
             costs: components["schemas"]["CostAttestationOut"][];
+            /** Engine In Use */
+            engine_in_use: string;
+            /** Parts Read On */
+            parts_read_on: string;
             /** Prices */
             prices: components["schemas"]["EngineMinutePriceOut"][];
         };
@@ -33383,6 +33391,22 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /**
+         * MinutePartOut
+         * @description One vendor's published part of a minute on an engine that runs on our own keys.
+         */
+        MinutePartOut: {
+            /** Inr Per Min */
+            inr_per_min: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note: string | null;
+            /** Published */
+            published: string;
+            /** Source */
+            source: string;
         };
         /** MistakeFixIn */
         MistakeFixIn: {
