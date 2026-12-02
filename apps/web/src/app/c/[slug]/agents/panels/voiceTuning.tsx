@@ -323,36 +323,36 @@ export function ClientVoiceTuning({
           onChange={(speed) => set({ speed })}
         />
         {loudness && (
-            <Slider
-              id={`${id}-volume`}
-              label="Loudness"
-              slower="Quieter"
-              faster="Louder"
-              value={form.volume}
-              min={volumeMin}
-              max={volumeMax}
-              onChange={(volume) => set({ volume })}
-            />
+          <Slider
+            id={`${id}-volume`}
+            label="Loudness"
+            slower="Quieter"
+            faster="Louder"
+            value={form.volume}
+            min={volumeMin}
+            max={volumeMax}
+            onChange={(volume) => set({ volume })}
+          />
         )}
         {emotion && (
-            <div>
-              <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
-                Emotion
-              </label>
-              <select
-                id={`${id}-emotion`}
-                className={FIELD}
-                value={form.emotion}
-                onChange={(event) => set({ emotion: event.target.value })}
-              >
-                <option value="">None (the words decide)</option>
-                {options.emotions.map((emotion) => (
-                  <option key={emotion} value={emotion}>
-                    {emotionLabel(emotion)}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
+              Emotion
+            </label>
+            <select
+              id={`${id}-emotion`}
+              className={FIELD}
+              value={form.emotion}
+              onChange={(event) => set({ emotion: event.target.value })}
+            >
+              <option value="">None (the words decide)</option>
+              {options.emotions.map((emotion) => (
+                <option key={emotion} value={emotion}>
+                  {emotionLabel(emotion)}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {studio && (

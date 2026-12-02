@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { Drawer } from "@/components/console/drawer";
@@ -66,10 +66,10 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
             <ul className={HAIRLINE_LIST} aria-label="Deletions to ask for">
               {waiting.map((row) => (
                 <li key={row.task_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-                  <div className="min-w-0 flex-1 basis-60">
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-60">
                     <p className="text-body font-medium text-ink">{row.holder}</p>
                     <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                      {scopeWords(row)} · erased {formatISTDate(row.opened_at)}
+                      {sentenceCase(scopeWords(row))}. Erased here {formatISTDate(row.opened_at)}.
                     </p>
                   </div>
                   <StatusPill tone={stateOf(row).tone}>{stateOf(row).text}</StatusPill>
@@ -133,13 +133,19 @@ function messageOf(row: VendorDeletion): string {
 }
 
 function DeletionDrawer({ row, onClose }: { row: VendorDeletion; onClose: () => void }) {
+  const holder = row.holder.replace(/^The /, "the ");
   return (
-    <Drawer open onClose={onClose} title={`Ask ${row.holder}`} description={`Delete ${scopeWords(row)}.`}>
+    <Drawer
+      open
+      onClose={onClose}
+      title={row.status === "open" ? `Ask ${holder}` : `The answer from ${holder}`}
+      description={`About ${scopeWords(row)}.`}
+    >
       <div className="space-y-8">
         <section aria-labelledby="deletion-message" className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h3 id="deletion-message" className="text-body font-semibold text-ink">
-              What to send
+              {row.status === "open" ? "What to send" : "What was asked"}
             </h3>
             <CopyButton value={messageOf(row)} label="Copy the message" variant="text" />
           </div>
@@ -220,7 +226,7 @@ function AnswerStep({ row, onDone }: { row: VendorDeletion; onDone: () => void }
           { value: "refused", label: "Refused", hint: "They said they cannot. Tell the client." },
         ]}
         value={outcome}
-        onChange={(value) => setOutcome(value as VendorAnswer["outcome"])}
+        onChange={(value) => setOutcome(value === "confirmed" ? "confirmed" : "refused")}
       />
       <label className="block">
         <span className={FIELD_LABEL}>Proof</span>

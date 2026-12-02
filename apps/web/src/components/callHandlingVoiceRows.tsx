@@ -320,25 +320,27 @@ export function SilenceRow({
                   scale={[formatSeconds(bounds.nudge_after_min_s), formatSeconds(bounds.nudge_after_max_s)]}
                   onChange={(after) => set({ after })}
                 />
-                {keepsAsking && <div>
-                  <p className={FIELD_LABEL} aria-hidden>
-                    How many times
-                  </p>
-                  <SegmentedControl
-                    label="How many times"
-                    className="mt-1.5"
-                    options={Array.from(
-                      { length: bounds.nudge_count_max - bounds.nudge_count_min + 1 },
-                      (_, i) => {
-                        const n = bounds.nudge_count_min + i;
-                        return { value: String(n), label: String(n) };
-                      },
-                    )}
-                    value={String(count)}
-                    onValueChange={(value) => set({ count: Number(value) })}
-                  />
-                  <p className={FIELD_HINT}>{`Asks ${timesLabel(count)}, then hangs up if the silence goes on.`}</p>
-                </div>}
+                {keepsAsking && (
+                  <div>
+                    <p className={FIELD_LABEL} aria-hidden>
+                      How many times
+                    </p>
+                    <SegmentedControl
+                      label="How many times"
+                      className="mt-1.5"
+                      options={Array.from(
+                        { length: bounds.nudge_count_max - bounds.nudge_count_min + 1 },
+                        (_, i) => {
+                          const n = bounds.nudge_count_min + i;
+                          return { value: String(n), label: String(n) };
+                        },
+                      )}
+                      value={String(count)}
+                      onValueChange={(value) => set({ count: Number(value) })}
+                    />
+                    <p className={FIELD_HINT}>{`Asks ${timesLabel(count)}, then hangs up if the silence goes on.`}</p>
+                  </div>
+                )}
               </>
             )}
           </fieldset>

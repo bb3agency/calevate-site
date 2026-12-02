@@ -184,8 +184,8 @@ export function NumberRow({
           </p>
           {number.held_by && !number.usable_now && (
             <p className="text-meta text-ink-muted">
-              New calls do not run there now. It goes on ringing while {number.held_by} answers it,
-              and nobody can call out from it. Give this client a number where calls run.
+              Calls run elsewhere now, so nobody can call out from it. It rings only while{" "}
+              {number.held_by} answers it.
             </p>
           )}
           {attach.error && <ProblemNotice error={attach.error} />}

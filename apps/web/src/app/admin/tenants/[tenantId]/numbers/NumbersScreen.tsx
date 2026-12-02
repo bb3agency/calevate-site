@@ -174,12 +174,12 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         </ul>
       )}
 
-      {adding && (
+      {adding && accounts.data && engineNumbers.data && (
         <AddNumberDrawer
           tenantId={tenantId}
           clientName={tenant.data?.name ?? "this client"}
-          accounts={accounts.data ?? []}
-          workspacePlatform={engineHeld ? (engineNumbers.data?.platform ?? "The voice platform") : null}
+          accounts={accounts.data}
+          workspacePlatform={engineHeld ? (engineNumbers.data.platform ?? "The voice platform") : null}
           startOn={addOn}
           canWrite={write.allowed}
           onClose={() => setAdding(false)}

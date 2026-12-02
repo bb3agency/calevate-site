@@ -340,6 +340,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/engine-workspace",
     "admin/engine-workspaces",
     "admin/number-costs",
+    "admin/number-accounts",
     "admin/forwarding",
   ],
   dnc: ["dnc", "dnc-evidence", "campaign-check", "admin/ops/dnc-global"],
@@ -488,6 +489,7 @@ export const STATIC_FAMILIES: Record<string, string> = {
   // The phone service's state follows the dial hold, which a failed dial or a probe moves,
   // never a write anybody announces; both reads poll, faster while it is down.
   "client/phone-service": "whether the phone service answers, polled by the calls-paused banner",
+  "admin/ops/vendor-deletions": "an operator's own work list, re-read after each of its writes",
   "admin/ops/engine-health": "the voice platform's health, polled by the operations screen",
   public: "the public status page, read by people with no session to stream to",
   "voice-preview": "a rendered audio sample; it is fetched once when asked for",

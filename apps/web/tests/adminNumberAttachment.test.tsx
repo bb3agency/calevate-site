@@ -486,9 +486,8 @@ describe("a number from our own account", () => {
     await openDrawer();
     expect(await screen.findByText(/starts ringing when you switch/)).toBeTruthy();
     expect(screen.getByText("Incoming calls are not ready")).toBeTruthy();
-    fireEvent.click(await screen.findByRole("button", { name: "Buy a new one" }));
     expect(await screen.findByText("Buy the number in the Exotel dashboard. It then shows here.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Buy for/ })).toBeNull();
+    expect(screen.queryByText("Buy a new one")).toBeNull();
   });
 
   it("says when a number is held where calls no longer run", async () => {

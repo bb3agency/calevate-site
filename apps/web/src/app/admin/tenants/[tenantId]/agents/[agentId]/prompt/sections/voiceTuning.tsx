@@ -192,36 +192,40 @@ export function VoiceTuningPanel({
         />
         {studio && (
           <>
-            {loudness && <NumberField
-              label="Volume"
-              hint={`${range(options.volume_min, options.volume_max)}; raise it if calls sound quiet.`}
-              value={form.volume}
-              onChange={(volume) => set({ volume })}
-              optional
-              step={0.05}
-              largeStep={0.25}
-              min={tuningNumber(options.volume_min) ?? undefined}
-              max={tuningNumber(options.volume_max) ?? undefined}
-              disabled={disabled}
-            />}
-            {emotion && <Field id={`${id}-emotion`} label="Emotion" hint="Empty lets the words decide.">
-              {(props) => (
-                <select
-                  {...props}
-                  className={FIELD}
-                  value={form.emotion}
-                  disabled={disabled}
-                  onChange={(event) => set({ emotion: event.target.value })}
-                >
-                  <option value="">Let the words decide</option>
-                  {options.emotions.map((emotion) => (
-                    <option key={emotion} value={emotion}>
-                      {emotion}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>}
+            {loudness && (
+              <NumberField
+                label="Volume"
+                hint={`${range(options.volume_min, options.volume_max)}; raise it if calls sound quiet.`}
+                value={form.volume}
+                onChange={(volume) => set({ volume })}
+                optional
+                step={0.05}
+                largeStep={0.25}
+                min={tuningNumber(options.volume_min) ?? undefined}
+                max={tuningNumber(options.volume_max) ?? undefined}
+                disabled={disabled}
+              />
+            )}
+            {emotion && (
+              <Field id={`${id}-emotion`} label="Emotion" hint="Empty lets the words decide.">
+                {(props) => (
+                  <select
+                    {...props}
+                    className={FIELD}
+                    value={form.emotion}
+                    disabled={disabled}
+                    onChange={(event) => set({ emotion: event.target.value })}
+                  >
+                    <option value="">Let the words decide</option>
+                    {options.emotions.map((emotion) => (
+                      <option key={emotion} value={emotion}>
+                        {emotion}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            )}
             <Field
               id={`${id}-model`}
               label="Voice model"

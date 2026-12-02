@@ -117,6 +117,26 @@ describe("How it sounds", () => {
     expect(container.textContent ?? "").not.toMatch(/english/i);
   });
 
+  it("offers neither loudness nor emotion where calls ignore them, and sends neither", async () => {
+    let sent: unknown = null;
+    const base = tuning({ volume: "1.50", emotion: "calm" });
+    const held = { ...base, options: { ...base.options, not_followed: ["emotion", "loudness"] } };
+    const { calls } = await mount({
+      [`GET ${PATH}`]: held,
+      [`PATCH ${PATH}`]: () => {
+        sent = JSON.parse(calls[calls.length - 1].body ?? "{}");
+        return held;
+      },
+    });
+    expect(screen.queryByRole("slider", { name: "Loudness" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Emotion" })).toBeNull();
+    fireEvent.change(screen.getByRole("slider", { name: "Speed" }), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/The next call uses these/);
+    // What was held for a platform that follows them stays held.
+    expect(sent).toEqual({ speed: 1.5 });
+  });
+
   it("plays a sample of the settings on screen, unsaved", async () => {
     let sent: unknown = null;
     URL.createObjectURL = () => "blob:sample";

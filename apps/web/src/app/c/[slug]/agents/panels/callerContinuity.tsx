@@ -101,7 +101,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
       <section>
         <h3 className="text-heading text-ink">Remembering callers</h3>
         <p className="mt-1 text-body text-ink-muted">
-          Not available right now. Each call starts fresh. It still books call-backs.
+          Not available right now. Call-backs still work.
         </p>
       </section>
     );

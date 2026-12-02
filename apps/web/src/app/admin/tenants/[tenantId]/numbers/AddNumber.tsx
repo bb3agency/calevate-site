@@ -85,7 +85,8 @@ export function AddNumberDrawer({
     ...accounts.map((account) => ({ value: account.engine as string, label: sentence(account.label) })),
   ];
   const asked = places.find((place) => place.value === startOn)?.value;
-  const [place, setPlace] = useState(asked ?? places[0]?.value ?? "");
+  const [picked, setPicked] = useState<string | null>(null);
+  const place = picked ?? asked ?? places[0]?.value ?? "";
   const account = accounts.find((one) => one.engine === place);
 
   return (
@@ -101,7 +102,7 @@ export function AddNumberDrawer({
           </NoticeBox>
         )}
         {places.length > 1 && (
-          <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPlace} fill />
+          <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
         )}
         {place === CLIENT_WORKSPACE && workspacePlatform !== null && (
           <RecordTypedNumber
@@ -174,16 +175,18 @@ function FromAccount({
           ))}
         </select>
       </label>
-      <SegmentedControl
-        label="Which number"
-        options={[
-          { value: "held", label: "One we have" },
-          { value: "new", label: "Buy a new one" },
-        ]}
-        value={way}
-        onValueChange={(next) => setWay(next as Way)}
-        fill
-      />
+      {account.buying_blocked === null && (
+        <SegmentedControl
+          label="Which number"
+          options={[
+            { value: "held", label: "One we have" },
+            { value: "new", label: "Buy a new one" },
+          ]}
+          value={way}
+          onValueChange={(next) => setWay(next as Way)}
+          fill
+        />
+      )}
       {way === "held" ? (
         <HeldNumbers
           tenantId={tenantId}
@@ -194,8 +197,6 @@ function FromAccount({
           onDone={onDone}
           onBuy={() => setWay("new")}
         />
-      ) : account.buying_blocked ? (
-        <p className="text-body text-ink-muted">{account.buying_blocked}</p>
       ) : (
         <NewNumber
           tenantId={tenantId}
@@ -217,7 +218,7 @@ function answeredBy(line: string | null | undefined, direction: Direction): stri
 }
 
 function rent(usd: string | null): string | null {
-  return usd === null ? null : `$${usd} a month to us`;
+  return usd === null ? null : `Costs us $${usd} a month`;
 }
 
 function HeldNumbers({
@@ -253,11 +254,13 @@ function HeldNumbers({
     return (
       <EmptyState
         message="No spare number."
-        hint="Every number in this account is with a client."
+        hint={account.buying_blocked ?? "Every number in this account is with a client."}
         action={
-          <ActionButton variant="secondary-sm" onClick={onBuy}>
-            Buy a new one
-          </ActionButton>
+          account.buying_blocked === null ? (
+            <ActionButton variant="secondary-sm" onClick={onBuy}>
+              Buy a new one
+            </ActionButton>
+          ) : undefined
         }
       />
     );
@@ -294,6 +297,9 @@ function HeldNumbers({
       >
         Give it to {clientName}
       </ActionButton>
+      {account.buying_blocked && (
+        <p className="text-meta text-ink-muted">Need another? {account.buying_blocked}</p>
+      )}
     </div>
   );
 }

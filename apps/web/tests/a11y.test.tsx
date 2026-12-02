@@ -5062,6 +5062,11 @@ const ADMIN_SCREENS: Screen[] = [
     routes: {
       "/v1/admin/me": ADMIN_ME,
       "/v1/ops/platform": PLATFORM,
+      "/v1/ops/vendor-deletions": {
+        waiting: [{ task_id: "task-1", tenant_id: "t1", client: "Acme Motors", processor: "voice_engine_manual", holder: "Bolna", scope: "one_person", ask: "Please delete these calls.", vendor_refs: ["exec_one"], status: "open", opened_at: "2026-12-01T06:00:00Z", due_at: "2026-12-31T06:00:00Z", requested_at: null, vendor_reference: null, answered_at: null, note: null }],
+        answered: [],
+        answered_shown_days: 90,
+      },
       // The voice platform's business details (D-691), in the state that renders the most:
       // a rejected application with its review note.
       "/v1/admin/numbers/engine/business-details": {

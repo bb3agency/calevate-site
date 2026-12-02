@@ -12,11 +12,9 @@ its own surface: a tool that can write to a vendor on behalf of a compliance obl
 a blast radius rather than a control, and the wording of a deletion demand is a human's to
 write. This records what a human did.
 
-**Why a script and not an admin screen.** The population is tiny (one row per erasure per
-processor that holds a copy), the actor is an operator who has already been paged, and the
-alternative — a route, an OpenAPI regeneration, a typed client and a React view — is a
-product surface for a workflow that is three states long. If the volume ever justifies a
-screen, this module is the behaviour it would call.
+**The screen does the same work** for every task a person closes (Operations, *Deletions to ask
+for*; `apps/api/compliance/processor_erasure_routes.py`). This is the way in when the console
+cannot load, and the only one that lists the tasks our code closes itself.
 
 **`--tenant` is required and is not a convenience.** `processor_erasure_tasks` is FORCE-RLS'd
 (hard rule 1), so every statement here runs inside `tenant_session` and a missing tenant
