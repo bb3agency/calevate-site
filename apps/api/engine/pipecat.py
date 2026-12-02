@@ -399,6 +399,7 @@ class PipecatEngine:
     name: str = records.ENGINE
     capabilities: EngineCapabilities = cast("EngineCapabilities", _Capabilities())
     credential_env_keys: tuple[str, ...] = cast("tuple[str, ...]", _CredentialKeys())
+    listing_cap: int = LISTING_CAP
 
     def holds_credentials(self) -> bool:
         cfg = get_settings()
@@ -601,16 +602,16 @@ class PipecatEngine:
         return None
 
     async def list_executions(self, *, since: datetime) -> ExecutionListing:
-        wanted = await records.scan_calls("recent", since=since, cap=LISTING_CAP + 1)
+        wanted = await records.scan_calls("recent", since=since, cap=self.listing_cap + 1)
         by_tenant: dict[UUID, list[UUID]] = {}
-        for tenant_id, call_id in wanted[:LISTING_CAP]:
+        for tenant_id, call_id in wanted[: self.listing_cap]:
             by_tenant.setdefault(tenant_id, []).append(call_id)
         snapshots = [
             snapshot_of(call_document(row))
             for tenant_id, ids in by_tenant.items()
             for row in await records.load_calls(tenant_id, ids)
         ]
-        whole = len(wanted) <= LISTING_CAP
+        whole = len(wanted) <= self.listing_cap
         return ExecutionListing(
             snapshots=snapshots,
             complete=whole,

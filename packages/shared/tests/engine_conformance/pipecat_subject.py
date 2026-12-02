@@ -22,7 +22,6 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from apps.api.engine import pipecat
 from apps.api.engine import voice_records as records
 from apps.api.engine.pipecat import PipecatEngine
 from calevate_shared.engine import AgentConfig, CallContext, ExecutionListing
@@ -46,7 +45,8 @@ class PipecatSubject(PipecatEngine):
 
     def __init__(self, *, listing_cap: int | None = None) -> None:
         self.carrier = FakeCarrier()
-        self._listing_cap = listing_cap
+        self._overfull = listing_cap is not None
+        self.listing_cap = listing_cap or PipecatEngine.listing_cap
 
     def saturated(self) -> PipecatSubject:
         return PipecatSubject(listing_cap=1)
@@ -92,20 +92,14 @@ class PipecatSubject(PipecatEngine):
         await record_report(handle, a_report(await records.read_call(handle)))
 
     async def list_executions(self, *, since: datetime) -> ExecutionListing:
-        if self._listing_cap is None:
-            with configured(self.carrier):
-                return await super().list_executions(since=since)
-        ref = await self.create_agent(_bare_config())
-        for _ in range(self._listing_cap + 1):
-            await self.start_outbound_call(
-                ref, "+919876543210", CallContext(from_e164="+918000000009")
-            )
-        whole, pipecat.LISTING_CAP = pipecat.LISTING_CAP, self._listing_cap
-        try:
-            with configured(self.carrier):
-                return await super().list_executions(since=since)
-        finally:
-            pipecat.LISTING_CAP = whole
+        if self._overfull:
+            ref = await self.create_agent(_bare_config())
+            for _ in range(self.listing_cap + 1):
+                await self.start_outbound_call(
+                    ref, "+919876543210", CallContext(from_e164="+918000000009")
+                )
+        with configured(self.carrier):
+            return await super().list_executions(since=since)
 
 
 for _name in (
