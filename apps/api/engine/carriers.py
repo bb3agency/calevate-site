@@ -7,7 +7,8 @@ setting `carrier` and no caller knows.
 
 VERIFIED-VENDOR-DOCS, read 2 Dec 2026, under `own-loop-findings/2026-12-02/`: Plivo
 `plivo/voice_api_calls.md`, `plivo/numbers_*.md`, `plivo/account_api_application.md`;
-Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/exophones_api-reference_*.md`.
+Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/voice-v1_api-reference_*.md`,
+`exotel/exophones_api-reference_*.md`.
 
 WHO HANGS UP. Both carriers end a call when its audio stream closes: Plivo because
 `keepCallAlive` holds the call for the stream and nothing follows it in the document
@@ -17,18 +18,13 @@ stream is the whole call. So the loop needs no carrier credential: it closes its
 
 from __future__ import annotations
 
-import base64
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
-from urllib.parse import quote, urlencode
-from xml.sax.saxutils import escape, quoteattr
+from urllib.parse import quote
 
 import httpx
-from calevate_shared.carrier import CALLBACK_SECRET_PARAM
-from calevate_shared.config import Settings
 from calevate_shared.engine import (
     E164,
     AvailableNumber,
@@ -36,18 +32,19 @@ from calevate_shared.engine import (
     NumberSpec,
     ProvisionedNumber,
 )
-from calevate_shared.events import CallStatus
+from calevate_shared.events import CallDirection, CallStatus
 from calevate_shared.voice_session import CarrierName
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
-from apps.api.reliability.engine_intake_keys import engine_callback_secret, sign_call_claim
+from apps.api.reliability.call_claims import (
+    callback_address,
+    hand_over_address,
+    placed_claim,
+    stream_address,
+)
 
-#: Where carriers reach voice-runtime, under `Settings.webhook_base_url`.
-CARRIER_PATH: Final = "/hooks/v1/carrier"
-#: The claim of a call that came in: the carrier's own id, because nothing of ours exists yet.
-INBOUND_CLAIM: Final = "in"
 #: How long a dialled phone rings before it counts as unanswered.
 RING_SECONDS: Final = 30
 
@@ -60,73 +57,26 @@ class CarrierEvent:
     carrier_call_id: str
     status: CallStatus
     terminal: bool
-    #: Our own id of the call, when the address it posted to carried one.
-    engine_call_id: str | None = None
+    direction: CallDirection | None = None
     from_number: str = ""
     to_number: str = ""
+    #: Set only where the carrier states the zone: a bare clock time is nobody's instant.
     answered_at: datetime | None = None
     ended_at: datetime | None = None
     duration_s: int | None = None
     cause: str = ""
 
 
-def stream_address(
-    cfg: Settings, carrier: CarrierName, *, claim: str, sample_rate: int | None = None
-) -> str:
-    """The `wss://` address this one call's audio goes to. Pipecat Cloud's gateway and our own
-    server take the same path (`pipecat/pipecat-cloud_guides_regions.md`); the claim and its
-    signature ride in `body`, which the gateway hands to the loop unread."""
-    if not cfg.voice_worker_stream_url:
-        raise ProblemError(
-            kind="dependency",
-            code="voice_worker_not_configured",
-            title="Our call service has no address",
-            detail="VOICE_WORKER_STREAM_URL is not set, so a call's audio has nowhere to go.",
-            remediation="Set the call service address in the ops console.",
-        )
-    body = base64.urlsafe_b64encode(
-        json.dumps({"c": claim, "s": sign_call_claim(claim)}, separators=(",", ":")).encode()
-    ).decode()
-    query: dict[str, str] = {"body": body}
-    if cfg.voice_worker_service_host:
-        query["serviceHost"] = cfg.voice_worker_service_host
-    if sample_rate is not None:
-        query["sample-rate"] = str(sample_rate)
-    return f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/{carrier}?{urlencode(query)}"
-
-
-def plivo_stream_document(address: str) -> str:
-    """Plivo's answer: the whole call is one two-way stream."""
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        '<Stream bidirectional="true" keepCallAlive="true" '
-        f'contentType="audio/x-mulaw;rate=8000">{escape(address)}</Stream></Response>'
-    )
-
-
-def plivo_hand_over_document(*, to: E164, caller_id: E164) -> str:
-    """Put the caller through to a person, showing the number they rang."""
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f"<Dial callerId={quoteattr(caller_id)}><Number>{escape(to)}</Number></Dial></Response>"
-    )
-
-
-def callback_address(base: str, carrier: CarrierName, event: str, *, ref: str | None = None) -> str:
-    query = {CALLBACK_SECRET_PARAM: engine_callback_secret("pipecat")}
-    if ref:
-        query["ref"] = ref
-    return f"{base.rstrip('/')}{CARRIER_PATH}/{carrier}/{event}?{urlencode(query)}"
-
-
 def _instant(value: object) -> datetime | None:
+    """Plivo's call record states its offset ("2022-10-12 21:57:47+05:30"); its callbacks and
+    every Exotel time state none, so those are not read as instants."""
     if not isinstance(value, str) or not value.strip():
         return None
     try:
         parsed = datetime.fromisoformat(value.strip())
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC) if parsed.tzinfo else None
 
 
 def _seconds(value: object) -> int | None:
@@ -138,7 +88,7 @@ def _digits(e164: str) -> str:
     return "".join(ch for ch in e164 if ch.isdigit())
 
 
-def _plus(number: object) -> str:
+def plus(number: object) -> str:
     """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
     digits = _digits(str(number or ""))
     if not digits:
@@ -168,43 +118,76 @@ _STATUSES: Final[dict[str, CallStatus]] = {
 _OVER: Final = frozenset({"completed", "busy", "no_answer", "failed", "voicemail"})
 
 
-def read_event(
-    carrier: CarrierName, fields: Mapping[str, Any], *, ref: str | None
-) -> CarrierEvent | None:
+#: What Plivo's `HangupCauseName` says about a call nobody talked on
+#: (`plivo/voice_troubleshooting_hangup-causes.md`). Any other cause leaves the status as is.
+_PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
+    "busy line": "busy",
+    "busy everywhere": "busy",
+    "rejected": "busy",
+    "declined": "busy",
+    "no answer": "no_answer",
+    "ring timeout reached": "no_answer",
+    "destination out of service": "no_answer",
+}
+
+
+def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
+    """Plivo ends every call as `completed`, the unanswered ones too, and says what happened
+    in the cause."""
+    named = _PLIVO_CAUSES.get(cause.strip().lower())
+    if named is not None:
+        return named
+    return "no_answer" if stated == "completed" else stated
+
+
+def _direction(value: object) -> CallDirection | None:
+    word = str(value or "").lower()
+    if word.startswith("inbound"):
+        return "inbound"
+    return "outbound" if word.startswith("outbound") else None
+
+
+def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent | None:
     """One status callback; None when it names no call or no status we know."""
     if carrier == "plivo":
         call_id = str(fields.get("CallUUID") or fields.get("RequestUUID") or "")
-        stated = str(fields.get("CallStatus") or "").lower()
-        duration = _seconds(fields.get("BillDuration")) or _seconds(fields.get("Duration"))
-        answered, ended = _instant(fields.get("AnswerTime")), _instant(fields.get("EndTime"))
+        status = _STATUSES.get(str(fields.get("CallStatus") or "").lower())
+        duration = _seconds(fields.get("Duration")) or _seconds(fields.get("BillDuration"))
         cause = str(fields.get("HangupCauseName") or fields.get("HangupCause") or "")
+        if status in _OVER and not duration and not fields.get("AnswerTime"):
+            status = _plivo_unanswered(cause, status)
+        ended = None
     else:
         call_id = str(fields.get("CallSid") or "")
-        stated = str(fields.get("Status") or fields.get("CallStatus") or "").lower()
-        duration = _seconds(fields.get("ConversationDuration")) or _seconds(
-            fields.get("DialCallDuration")
-        )
-        answered, ended = _instant(fields.get("StartTime")), _instant(fields.get("EndTime"))
-        cause = ""
-    status = _STATUSES.get(stated)
+        status = _STATUSES.get(str(fields.get("Status") or fields.get("CallStatus") or "").lower())
+        duration = _exotel_duration(fields)
+        cause, ended = "", None
     if not call_id or status is None:
         return None
-    if status == "completed" and carrier == "plivo" and answered is None and not duration:
-        # Plivo ends an unanswered ring as `completed` when the far end cancels it.
-        status = "no_answer"
     return CarrierEvent(
         carrier=carrier,
         carrier_call_id=call_id,
         status=status,
         terminal=status in _OVER,
-        engine_call_id=ref,
-        from_number=_plus(fields.get("From") or fields.get("CallFrom")),
-        to_number=_plus(fields.get("To") or fields.get("CallTo")),
-        answered_at=answered,
+        direction=_direction(fields.get("Direction")),
+        from_number=plus(fields.get("From") or fields.get("CallFrom")),
+        to_number=plus(fields.get("To") or fields.get("CallTo")),
         ended_at=ended,
         duration_s=duration,
         cause=cause[:64],
     )
+
+
+def _exotel_duration(fields: Mapping[str, Any]) -> int | None:
+    """The answered seconds of the one leg these calls have. `ConversationDuration` is the time
+    BOTH parties were connected (`exotel/voice-v1_api-reference_status-callback.md`), which a
+    call into a stream may report as nothing, so the leg's own count is read after it."""
+    talked = _seconds(fields.get("ConversationDuration"))
+    legs = fields.get("Legs")
+    for leg in legs if isinstance(legs, list) else ():
+        inner = leg.get("Leg", leg) if isinstance(leg, dict) else {}
+        talked = talked or _seconds(inner.get("OnCallDuration"))
+    return talked or _seconds(fields.get("Duration")) or _seconds(fields.get("DialCallDuration"))
 
 
 class Carrier(Protocol):
@@ -218,7 +201,17 @@ class Carrier(Protocol):
 
     async def hang_up(self, carrier_call_id: str) -> bool: ...
 
-    async def hand_over(self, carrier_call_id: str, *, to: E164, caller_id: E164) -> None: ...
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164
+    ) -> None: ...
+
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """The carrier's own record of a call, live or over; None when it holds none."""
+        ...
+
+    async def ping(self) -> None:
+        """Raises unless the carrier answers our account."""
+        ...
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]: ...
 
@@ -323,6 +316,10 @@ class PlivoCarrier:
         """End a call that is ringing or live; False when it was already over. A dial still
         queued is cancelled through its request (`voice_api_calls.md`, "Cancel a Request")."""
         safe = quote(carrier_call_id, safe="")
+        if not safe:
+            # "If call_uuid is not specified, all ongoing calls in the account will be
+            # disconnected" (`plivo/voice_api_calls.md`, "Hang Up a Call").
+            raise ValueError("a call is hung up by its id")
         for path in (f"/Call/{safe}/", f"/Request/{safe}/"):
             try:
                 await self._request("DELETE", path, route=path.replace(safe, "{id}"))
@@ -333,13 +330,10 @@ class PlivoCarrier:
                 return True
         return False
 
-    async def hand_over(self, carrier_call_id: str, *, to: E164, caller_id: E164) -> None:
+    async def hand_over(self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164) -> None:
         """Move the caller's leg to a document that dials the person."""
-        address = callback_address(
-            get_settings().webhook_base_url,
-            "plivo",
-            "hand-over",
-            ref=f"{_digits(to)}.{_digits(caller_id)}",
+        address = hand_over_address(
+            get_settings().webhook_base_url, "plivo", ref=ref, to=to, caller_id=caller_id
         )
         safe = quote(carrier_call_id, safe="")
         await self._request(
@@ -349,6 +343,53 @@ class PlivoCarrier:
             json={"legs": "aleg", "aleg_url": address, "aleg_method": "POST"},
         )
 
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """The call record of one that is over, else the live call ("Retrieve a Call" and
+        "Retrieve a Live Call", `plivo/voice_api_calls.md`)."""
+        safe = quote(carrier_call_id, safe="")
+        record = await self._request(
+            "GET", f"/Call/{safe}/", route="/Call/{id}/", absent_is_success=True
+        )
+        if record.get("call_uuid"):
+            duration = _seconds(record.get("call_duration"))
+            cause = str(record.get("hangup_cause_name") or "")
+            answered = _instant(record.get("answer_time")) is not None or bool(duration)
+            status: CallStatus = "completed" if answered else _plivo_unanswered(cause, "completed")
+            return CarrierEvent(
+                carrier="plivo",
+                carrier_call_id=carrier_call_id,
+                status=status,
+                terminal=True,
+                direction=_direction(record.get("call_direction")),
+                from_number=plus(record.get("from_number")),
+                to_number=plus(record.get("to_number")),
+                answered_at=_instant(record.get("answer_time")),
+                ended_at=_instant(record.get("end_time")),
+                duration_s=duration,
+                cause=cause[:64],
+            )
+        live = await self._request(
+            "GET",
+            f"/Call/{safe}/",
+            route="/Call/{id}/?status=live",
+            params={"status": "live"},
+            absent_is_success=True,
+        )
+        if not live.get("call_uuid"):
+            return None
+        return CarrierEvent(
+            carrier="plivo",
+            carrier_call_id=carrier_call_id,
+            status=_STATUSES.get(str(live.get("call_status") or "").lower(), "in_progress"),
+            terminal=False,
+            direction=_direction(live.get("direction")),
+            from_number=plus(live.get("from")),
+            to_number=plus(live.get("to")),
+        )
+
+    async def ping(self) -> None:
+        await self._request("GET", "/", route="/")
+
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
         params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
         if query.pattern:
@@ -356,7 +397,7 @@ class PlivoCarrier:
         found = await self._request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
         return [
             AvailableNumber(
-                e164=_plus(row.get("number")),
+                e164=plus(row.get("number")),
                 provider="plivo",
                 region=str(row.get("city") or row.get("region") or "") or None,
             )
@@ -395,7 +436,7 @@ class PlivoCarrier:
             rows = [r for r in page.get("objects") or () if isinstance(r, dict)]
             held.extend(
                 ProvisionedNumber(
-                    e164=_plus(row.get("number")),
+                    e164=plus(row.get("number")),
                     provider="plivo",
                     engine_number_ref=_digits(str(row.get("number"))),
                     engine_owned=True,
@@ -494,7 +535,9 @@ class ExotelCarrier:
             data={
                 "From": to,
                 "CallerId": caller_id,
-                "StreamUrl": stream_address(cfg, "exotel", claim=ref, sample_rate=8000),
+                "StreamUrl": stream_address(
+                    cfg, "exotel", claim=placed_claim(ref), sample_rate=8000
+                ),
                 "StreamType": "bidirectional",
                 "TimeLimit": str(time_limit_s),
                 "CustomField": ref[:128],
@@ -514,11 +557,36 @@ class ExotelCarrier:
         ends a live one, and a ringing one stops at its ring limit."""
         return False
 
-    async def hand_over(self, carrier_call_id: str, *, to: E164, caller_id: E164) -> None:
+    async def hand_over(self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164) -> None:
         raise ProblemError.business_rule(
             "carrier_cannot_hand_over",
             "This phone line cannot put a caller through to a person.",
         )
+
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """`GET /v1/Accounts/{sid}/Calls/{CallSid}.json?details=true`
+        (`exotel/voice-v1_api-reference_call-details.md`)."""
+        found = await self._request(
+            "GET",
+            f"/Calls/{quote(carrier_call_id, safe='')}.json",
+            route="/Calls/{sid}.json",
+            params={"details": "true"},
+            absent_is_success=True,
+        )
+        row = found.get("Call")
+        if not isinstance(row, dict) or not row.get("Sid"):
+            return None
+        details = row.get("Details")
+        details = details if isinstance(details, dict) else {}
+        event = read_event(
+            "exotel", {**details, **row, "CallSid": row["Sid"], "Status": row.get("Status")}
+        )
+        if event is None:
+            raise _unusable("The phone company described a call in a status we do not know.")
+        return event
+
+    async def ping(self) -> None:
+        await self.numbers()
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
         params = {"Contains": query.pattern} if query.pattern else {}
@@ -531,7 +599,7 @@ class ExotelCarrier:
         )
         return [
             AvailableNumber(
-                e164=_plus(row.get("phone_number")),
+                e164=plus(row.get("phone_number")),
                 provider="exotel",
                 region=str(row.get("region") or "") or None,
             )
@@ -551,7 +619,7 @@ class ExotelCarrier:
         if not isinstance(ref, str) or not ref:
             raise _unusable("The number was bought without an identifier. Do not buy it again.")
         return ProvisionedNumber(
-            e164=_plus(bought.get("phone_number")) or str(spec.e164),
+            e164=plus(bought.get("phone_number")) or str(spec.e164),
             provider="exotel",
             engine_number_ref=ref,
             engine_owned=True,
@@ -575,7 +643,7 @@ class ExotelCarrier:
         )
         return [
             ProvisionedNumber(
-                e164=_plus(row.get("phone_number")),
+                e164=plus(row.get("phone_number")),
                 provider="exotel",
                 engine_number_ref=str(row["sid"]),
                 engine_owned=True,
@@ -618,17 +686,13 @@ def install_carrier(instance: Carrier | None) -> None:
 
 
 __all__ = [
-    "CARRIER_PATH",
-    "INBOUND_CLAIM",
+    "RING_SECONDS",
     "Carrier",
     "CarrierEvent",
     "ExotelCarrier",
     "PlivoCarrier",
-    "callback_address",
     "carrier",
     "install_carrier",
-    "plivo_hand_over_document",
-    "plivo_stream_document",
+    "plus",
     "read_event",
-    "stream_address",
 ]

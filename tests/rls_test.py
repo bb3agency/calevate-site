@@ -310,6 +310,8 @@ _READ_ONLY_WIDENING_GUCS: dict[str, str] = {
         "whatsapp_waba_session() — the one WhatsApp account a signed Meta webhook names"
     ),
     "app.api_key_sha256": "api_key_session() — the one API key whose secret the caller holds",
+    "app.dialled_number": "dialled_number_session() — the one number a caller rang",
+    "app.voice_call_key": "voice_call_session() — the one call an id names",
     "app.admin": "admin_session() — the tenant directory, enumerate only",
 }
 
