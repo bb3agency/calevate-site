@@ -65,6 +65,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
@@ -96,15 +97,21 @@ log = get_logger(__name__)
 HOT_LEAD_SUBJECT = "A call your AI agent flagged for you"
 
 
-def hot_lead_subject(words: CallerWords, outcome_label: str | None) -> str:
+#: Before the subject of an alert about one of the business's own test calls: the owner
+#: testing their agent is told about it, and told plainly that nobody is waiting.
+TEST_CALL_PREFIX: Final = "Test call: "
+
+
+def hot_lead_subject(
+    words: CallerWords, outcome_label: str | None, *, test_call: bool = False
+) -> str:
     """The alert's subject, in this business's words: the call's own outcome when the agent
     read one ("Wants a site visit: a call your AI agent flagged"), else `HOT_LEAD_SUBJECT`.
     `words` is kept for the body, which names the lead with the business's own noun."""
     del words
     label = _one_line(outcome_label)
-    if label:
-        return f"{label}: a call your AI agent flagged"
-    return HOT_LEAD_SUBJECT
+    subject = f"{label}: a call your AI agent flagged" if label else HOT_LEAD_SUBJECT
+    return f"{TEST_CALL_PREFIX}{subject}" if test_call else subject
 
 
 # The channel discriminator written into every `lead_events.notification` row this
@@ -145,7 +152,8 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             await session.execute(
                 text(
                     "SELECT l.name, l.phone_e164, l.status, COALESCE(c.summary, c.summary_local), "
-                    "o.billing_email, o.slug, c.business_outcome_label "
+                    "o.billing_email, o.slug, c.business_outcome_label, "
+                    "(c.trial_call OR c.paid_test_call) "
                     "FROM leads l JOIN calls c ON c.id = :cid "
                     "JOIN organizations o ON o.id = l.tenant_id WHERE l.id = :lid"
                 ),
@@ -157,10 +165,10 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # `slug` rides along on the SELECT that was already joining `organizations` for
         # the address — the deep link in the body needs it and a second round trip to
         # fetch one column would be one more thing to fail inside the 2-minute SLO.
-        name, phone, status, summary, billing_email, slug, outcome_label = row
+        name, phone, status, summary, billing_email, slug, outcome_label, test_call = row
         words = await caller_words_for(session, tenant_id)
 
-        subject = hot_lead_subject(words, outcome_label)
+        subject = hot_lead_subject(words, outcome_label, test_call=bool(test_call))
         if billing_email and await team_alerts.team_covers(
             session, call_id=call_id, channel=CHANNEL, address=billing_email
         ):
@@ -214,6 +222,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 lead_id=lead_id,
                 words=words,
                 stages=await stage_labels(session, tenant_id=tenant_id),
+                test_call=bool(test_call),
             )
             # INSIDE the transaction, DELIBERATELY, and the finding that produced the
             # `to_thread` above recommended moving it out as well. It is not moved, and
@@ -439,6 +448,7 @@ def _compose(
     lead_id: UUID,
     words: CallerWords | None = None,
     stages: Mapping[str, str] | None = None,
+    test_call: bool = False,
 ) -> str:
     """THE NUMBER STAYS MASKED HERE, AND D-436 IS THE REASON IT NEEDED RE-DECIDING.
 
@@ -491,8 +501,9 @@ def _compose(
     words = words or CallerWords()
     lines = [
         f"Your AI agent flagged this {words.lead} for you.",
+        *([f"This was a test call, so no {words.caller} is waiting."] if test_call else []),
         "",
-        f"Name: {_one_line(name) or 'not captured'}",
+        f"Name: {shown_or(name, 'not captured')}",
         f"Phone: {masked}",
         f"Stage: {stage_name(status, stages)}",
     ]

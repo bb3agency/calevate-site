@@ -44,12 +44,12 @@ from apps.api.billing.platform_fee import (
 )
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment, month_words
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import from_text
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
-from apps.workers.trial_notices import ist_moment
 
 log = get_logger(__name__)
 
@@ -84,19 +84,19 @@ def compose(notice: Notice, *, charge: FeeCharge, slug: str) -> str:
     unaffected, because that is the first thing an owner worries about."""
     amount = display_inr(charge.amount_inr)
     pause = ist_moment(charge.grace_ends_at)
+    month = month_words(charge.period)
     if notice == "issued":
         opening = (
-            f"Your platform fee for {charge.period} is {amount}. It is paid separately "
+            f"Your platform fee for {month} is {amount}. It is paid separately "
             "from your calling credit, which it never touches."
         )
         after = f"Please pay it by {pause}. After that, outgoing calls pause until it is paid."
     elif notice == "reminder":
-        opening = f"Your platform fee for {charge.period} ({amount}) is still unpaid."
+        opening = f"Your platform fee for {month} ({amount}) is still unpaid."
         after = f"Outgoing calls pause at {pause} unless it is paid before then."
     else:
         opening = (
-            f"Your platform fee for {charge.period} ({amount}) is unpaid, so outgoing "
-            "calls are paused."
+            f"Your platform fee for {month} ({amount}) is unpaid, so outgoing calls are paused."
         )
         after = "They resume as soon as the fee is paid."
     lines = [

@@ -19,11 +19,11 @@ from apps.api.billing.trial_routes import router as trial_router
 from apps.api.billing.trial_routes import start_trial_confirmation
 from apps.api.billing.trials import end_trial, read_trial, start_trial
 from apps.api.core.errors import install_error_handlers
+from apps.api.core.owner_text import ist_moment
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import trial_notices
 from apps.workers.trial_notices import (
     TRIAL_STARTED_NOTICE_JOB,
-    ist_moment,
     notify_ending_if_due,
     notify_trial_started,
 )

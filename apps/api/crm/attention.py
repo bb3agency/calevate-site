@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -44,7 +45,7 @@ from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
-from apps.api.integrations.service import DELIVERY_TIMEOUT_S
+from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
 
@@ -327,6 +328,20 @@ LEADSQUARED_FAILURE_REMEDIES: dict[str, str] = {
 }
 
 
+#: Where each kind of destination is, as the owner names it.
+_DELIVERY_PLACE: dict[str, str] = {
+    "google_sheets": "your spreadsheet",
+    "leadsquared": "LeadSquared",
+}
+
+
+def delivery_title(kind: str, event_type: str) -> str:
+    """`A new lead did not reach your spreadsheet`: the event in the owner's words
+    (`integrations.service.EVENT_WORDS`), never its wire name."""
+    what = EVENT_WORDS.get(event_type, "An update")
+    return f"{what} did not reach {_DELIVERY_PLACE.get(kind, 'your system')}"
+
+
 def _sheet_failure_detail(reason: str | None) -> str:
     """One sheets failure → one sentence. Unknown codes degrade to something honest.
 
@@ -423,15 +438,14 @@ async def failed_deliveries(
     ).all()
     items: list[AttentionItem] = []
     for delivery_id, event_type, attempts, last_at, source, kind, reason, _matched in rows:
+        title = delivery_title(str(kind), str(event_type))
         if kind == "google_sheets":
-            title = f"{event_type} did not reach your spreadsheet"
             detail = _sheet_failure_detail(reason)
             # `rule` is what the client-facing screens group and filter on. Naming the
             # reason here is what lets a support person see six identical
             # `sheet_not_shared` rows and fix one thing.
             rule = reason if reason in SHEET_FAILURE_REMEDIES else None
         elif kind == "leadsquared":
-            title = f"{event_type} did not reach LeadSquared"
             detail = LEADSQUARED_FAILURE_REMEDIES.get(
                 str(reason),
                 "LeadSquared did not accept it after several tries. We keep the lead here; "
@@ -439,7 +453,6 @@ async def failed_deliveries(
             )
             rule = reason if reason in LEADSQUARED_FAILURE_REMEDIES else None
         else:
-            title = f"{event_type} did not reach your system"
             detail = _webhook_failure_detail(source, reason, int(attempts or 1))
             rule = None
         items.append(
@@ -825,7 +838,8 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
     rows = (
         await session.execute(
             text(
-                "SELECT c.id, c.direction, l.name, c.created_at, count(*) OVER () AS matching "
+                "SELECT c.id, c.direction, l.name, c.created_at, "
+                "(c.trial_call OR c.paid_test_call), count(*) OVER () AS matching "
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE c.status = 'failed' "
                 # A dial refused because every line was in use never rang anybody; it is
@@ -838,10 +852,11 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
         )
     ).all()
     items: list[AttentionItem] = []
-    for call_id, direction, name, created_at, _matched in rows:
-        who = name or "a caller"
+    for call_id, direction, name, created_at, test_call, _matched in rows:
+        who = " ".join((name or "").split()) or "a caller"
+        call = "A test call" if test_call else "A call"
         title = (
-            f"A call to {who} failed" if direction == "outbound" else f"A call from {who} failed"
+            f"{call} to {who} failed" if direction == "outbound" else f"{call} from {who} failed"
         )
         items.append(
             AttentionItem(
@@ -966,6 +981,23 @@ async def caller_memory_paused(session: AsyncSession) -> AttentionSource:
 #: What the owner is told about a customer data request nearing its deadline (D-943).
 RIGHTS_REQUEST_DUE_DETAIL = "A customer asked about their data. Answer it on Data rights."
 
+#: A data request's kind (`compliance.models.RIGHTS_REQUEST_KINDS`) as the owner says it.
+RIGHTS_REQUEST_WORDS: dict[str, str] = {
+    "access": "request to see their data",
+    "correction": "request to correct their data",
+    "erasure": "request to delete their data",
+    "nomination": "request to name someone for their data",
+    "grievance": "complaint about their data",
+}
+
+
+def rights_request_title(kind: str, due_at: datetime) -> str:
+    """`Answer a customer's request to delete their data by 3 Dec`, the day in IST."""
+    what = RIGHTS_REQUEST_WORDS.get(kind, "request about their data")
+    day = due_at.astimezone(IST)
+    return f"Answer a customer's {what} by {day.day} {day:%b}"
+
+
 _RIGHTS_DUE_SQL = (
     "SELECT id, kind, due_at, count(*) OVER () AS matching FROM data_rights_requests "
     "WHERE status = 'open' AND due_at <= now() + make_interval(days => :days) "
@@ -987,7 +1019,7 @@ async def rights_requests_due(
             AttentionItem(
                 kind="rights_request_due",
                 id=str(row[0]),
-                title=f"Answer a customer's {row[1]} request by {row[2].astimezone(IST):%d %b}",
+                title=rights_request_title(str(row[1]), row[2]),
                 detail=RIGHTS_REQUEST_DUE_DETAIL,
                 rule=None,
                 occurred_at=row[2],

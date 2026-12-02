@@ -40,6 +40,7 @@ from apps.api.billing.credit_expiry import (
 from apps.api.billing.display import display_inr
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
@@ -47,7 +48,6 @@ from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import from_text
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
-from apps.workers.trial_notices import ist_moment
 
 log = get_logger(__name__)
 
