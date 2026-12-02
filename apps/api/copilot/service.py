@@ -84,6 +84,7 @@ from apps.api.copilot.identity import (
     question_touches_model_identity,
 )
 from apps.api.copilot.model_tiers import LONG_QUESTION_CHARS
+from apps.api.copilot.owner_egress import OwnerEgress
 from apps.api.copilot.owner_words import machine_words
 from apps.api.copilot.quotes import owners_wording, quoted_in
 from apps.api.copilot.sanitize import clean_value, strip_invisible
@@ -3727,6 +3728,38 @@ async def run_copilot(
         run_control.deactivate(token)
 
 
+class _AnswerEgress:
+    """The identity filter, then on the client realm the owner-words filter
+    (`owner_egress`): each fragment the first releases goes through the second."""
+
+    __slots__ = ("_identity", "_owner")
+
+    def __init__(self, identity: IdentityEgress, owner: OwnerEgress | None) -> None:
+        self._identity, self._owner = identity, owner
+
+    @property
+    def substituted(self) -> bool:
+        return self._identity.substituted
+
+    @property
+    def rewrites(self) -> int:
+        return self._owner.rewrites if self._owner is not None else 0
+
+    def feed(self, text: str) -> str:
+        released = self._identity.feed(text)
+        return self._owner.feed(released) if self._owner is not None and released else released
+
+    def flush_owner(self) -> str:
+        """What only the owner filter holds; the identity filter keeps its sentence."""
+        return self._owner.close() if self._owner is not None else ""
+
+    def close(self) -> str:
+        tail = self._identity.close()
+        if self._owner is None:
+            return tail
+        return (self._owner.feed(tail) if tail else "") + self._owner.close()
+
+
 async def _run_guarded(
     payload: CopilotAskIn,
     *,
@@ -3774,7 +3807,10 @@ async def _run_guarded(
         yield CopilotEvent(text=canned)
         return
 
-    egress = IdentityEgress(strict=question_touches_model_identity(payload.question))
+    egress = _AnswerEgress(
+        IdentityEgress(strict=question_touches_model_identity(payload.question)),
+        OwnerEgress() if realm == "client" else None,
+    )
     inner = _answer_stream(
         payload,
         tenant_leg=tenant_leg,
@@ -3813,6 +3849,12 @@ async def _run_guarded(
                 # above still meters these turns, and one that takes the spend never twice.
                 if paid is not None:
                     paid.turns = None
+            else:
+                # A step or a fill ends the text before it, so what the owner filter holds
+                # goes out first, in the order the model wrote it.
+                held = egress.flush_owner()
+                if held:
+                    yield CopilotEvent(text=held)
             yield event
     except Exception:
         # `Exception` AND NOT `BaseException`, which is not a stylistic choice: a browser
@@ -3838,6 +3880,9 @@ async def _run_guarded(
     remainder = egress.close()
     if remainder:
         yield CopilotEvent(text=remainder)
+    if egress.rewrites:
+        # A count only: what was removed is the text that must not travel (hard rule 6).
+        log.info("copilot_owner_egress_rewrote", extra={"realm": realm, "count": egress.rewrites})
     if egress.substituted:
         # An operator's line, not a person's. Ids and shapes only (hard rule 6): the
         # offending sentence is exactly the text this control exists to keep out of
