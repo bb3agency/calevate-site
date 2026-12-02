@@ -165,10 +165,16 @@ def callback_secret_matches(engine: str, presented: str | None, *, ring: KekRing
     )
 
 
+#: Half of SHA-256's output: 128 bits, the shortest truncation RFC 2104 section 5 allows for it,
+#: because the address this rides in has 256 characters in all (`call_claims.stream_address`).
+_CLAIM_SIGNATURE_BYTES: Final = 16
+
+
 def _claim_signature(key: Kek, claim: str) -> str:
-    return hmac.new(
-        key.material, b"calevate/call-claim/v1\x00" + claim.encode(), hashlib.sha256
-    ).hexdigest()
+    whole = hmac.new(
+        key.material, b"calevate/call-claim/v2\x00" + claim.encode(), hashlib.sha256
+    ).digest()
+    return base64.urlsafe_b64encode(whole[:_CLAIM_SIGNATURE_BYTES]).decode().rstrip("=")
 
 
 def sign_call_claim(claim: str) -> str:
@@ -177,12 +183,16 @@ def sign_call_claim(claim: str) -> str:
     return _claim_signature(intake_ring().active, claim)
 
 
-def call_claim_is_ours(claim: str, signature: str) -> bool:
+def call_claim_key(claim: str, signature: str) -> Kek | None:
+    """The key that signed this claim, the active one or one being rotated out; None for a claim
+    we did not write."""
     ring = intake_ring()
-    return bool(claim) and any(
-        hmac.compare_digest(_claim_signature(key, claim).encode(), signature.encode())
-        for key in (ring.active, *ring.retired)
-    )
+    if not claim:
+        return None
+    for key in (ring.active, *ring.retired):
+        if hmac.compare_digest(_claim_signature(key, claim).encode(), signature.encode()):
+            return key
+    return None
 
 
 # --- sealed deliveries ----------------------------------------------------------------
@@ -243,7 +253,7 @@ __all__ = [
     "INTAKE_KEK_ENV",
     "INTAKE_KEK_RETIRED_ENV",
     "build_intake_ring",
-    "call_claim_is_ours",
+    "call_claim_key",
     "callback_secret_matches",
     "delivery_context",
     "engine_callback_secret",

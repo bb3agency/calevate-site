@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,6 +16,7 @@ from calevate_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
 )
+from calevate_shared.languages import offered_language_tags, staged_language_tags
 from calevate_shared.voice_session import HearingConfig, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -22,7 +25,7 @@ from voice_worker.carrier import read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
-from voice_worker.providers import build_hearing, build_voice
+from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder
 
 from voice_worker_tests.conftest import session_for, worker_settings
@@ -220,9 +223,57 @@ async def test_sarvam_is_asked_to_decide_the_turns_at_the_phones_own_rate(
     assert (query["sample_rate"], json.loads(query["keyterms"])) == (8000, ["Varsha"])
 
 
-def test_odia_is_spoken_under_the_name_sarvam_gives_it() -> None:
-    session = VoiceSession.model_validate(
-        session_for("k", "http://x", speaking={"language": "or-IN", "speed": 9.0})
+PAGES = Path(__file__).parents[3] / "own-loop-findings/2026-12-02"
+#: The languages a client can have or is next to get (`calevate_shared.languages`).
+OFFERED = sorted({*offered_language_tags(), *staged_language_tags()})
+
+
+def codes_in(page: str, until: str = "") -> set[str]:
+    """Every language code a provider's own page lists, up to `until`."""
+    text = (PAGES / page).read_text(encoding="utf-8")
+    return set(re.findall(r"\b[a-z]{2,3}-IN\b", text.split(until)[0] if until else text))
+
+
+HEARS = codes_in("sarvam/speech-to-text_realtime-streaming.md", "**Odia's code changed.**")
+SPEAKS = codes_in("sarvam/text-to-speech_web-socket.md")
+CARTESIA = codes_in("cartesia/tts-websocket.md")
+
+
+def a_session(language: str, voice: str) -> VoiceSession:
+    return VoiceSession.model_validate(
+        session_for("k", "http://x", voice=voice, speaking={"language": language, "speed": 9.0})
     )
-    voice = build_voice(worker_settings("http://x"), session, a_ledger())
-    assert (voice._settings.language, voice._settings.pace) == ("od-IN", 2.0)
+
+
+@pytest.mark.parametrize("language", OFFERED)
+def test_each_language_we_offer_is_asked_for_under_the_providers_own_name(language: str) -> None:
+    cfg = worker_settings("http://x")
+    heard = HearingConfig(model="saaras:v4", language=language, silence_ms=250)
+    asked = build_hearing(cfg, heard, "k", a_ledger())._query_params()["language_code"]
+    assert asked == language and asked in HEARS
+
+    voice = build_voice(cfg, a_session(language, "sarvam"), a_ledger())
+    said = voice._settings.language
+    assert said == ("od-IN" if language == "or-IN" else language) and said in SPEAKS
+
+    studio = build_voice(cfg, a_session(language, "cartesia"), a_ledger())
+    assert isinstance(studio, CartesiaVoice)
+    message = json.loads(studio._build_msg(text="x", context_id="c"))
+    assert message["language"] == language and language in CARTESIA
+
+
+async def test_the_language_reaches_both_voices_sockets_as_it_is_set() -> None:
+    """The settings above are what is sent: Sarvam's `config`, whose field is `language_code`."""
+    sent: list[str] = []
+
+    class Socket:
+        async def send(self, message: str) -> None:
+            sent.append(message)
+
+    voice = build_voice(worker_settings("http://x"), a_session("or-IN", "sarvam"), a_ledger())
+    assert isinstance(voice, SarvamVoice)
+    voice._websocket = Socket()
+    await voice._send_config()
+    voice._websocket = None
+    data = json.loads(sent[0])["data"]
+    assert (data["language_code"], data["pace"]) == ("od-IN", 2.0)

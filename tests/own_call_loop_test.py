@@ -576,7 +576,10 @@ async def test_a_forged_or_moved_claim_opens_nothing(place: Place, loop: httpx.A
         return str(answer["reason"])
 
     assert await asked(signature="0" * 64) == "claim_not_ours"
-    assert await asked(claim=good.replace(mine, theirs)) == "claim_not_ours"
+    assert (
+        await asked(claim=placed_claim(theirs, carrier_call_id=row.carrier_call_id or ""))
+        == "claim_not_ours"
+    )
     assert await asked(carrier_call_id="somebody-elses") == "claim_not_ours"
     assert (await records.read_call(theirs)).opened_at is None
 
