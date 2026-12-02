@@ -277,3 +277,9 @@ async def test_the_language_reaches_both_voices_sockets_as_it_is_set() -> None:
     voice._websocket = None
     data = json.loads(sent[0])["data"]
     assert (data["language_code"], data["pace"]) == ("od-IN", 2.0)
+
+
+def test_a_token_that_is_too_short_is_refused_without_being_quoted() -> None:
+    with pytest.raises(ValueError, match="worker_api_token") as refused:
+        worker_settings("http://api", worker_api_token="short-secret")
+    assert "short-secret" not in str(refused.value)

@@ -1030,7 +1030,9 @@ Not a caveat — a mechanism, in one reviewable table (`components_for_paths`):
 | `apps/api/core/` | api, workers, workers-bulk, **voice-runtime** |
 | `apps/voice-runtime/` | voice-runtime |
 | `apps/workers/` | workers, workers-bulk |
-| `packages/shared/`, `uv.lock`, `pyproject.toml`, `Dockerfile`, `compose.prod.yml`, `alembic/` | every python service |
+| `packages/shared/` | every python service, and the call loop where it runs (§4e) |
+| `uv.lock`, `pyproject.toml`, `Dockerfile`, `compose.prod.yml`, `alembic/` | every python service |
+| `apps/voice-worker/`, `compose.voice.yml` | voice-worker, where it runs (§4e) |
 | `apps/web/`, `pnpm-lock.yaml` | web |
 | `infra/nginx/` | nginx |
 
@@ -1104,6 +1106,26 @@ production has been deployed by hand with `scripts/vps-deploy.sh` since 22 Sep 2
 Until step 6, **this repo has a deploy mechanism and no automatic deploys**. Step 7 is the
 one people skip; the first rollback should not be the first time anybody has seen one.
 
+### 4e. Our own call loop (`voice-worker`)
+
+Used when `ENGINE=pipecat` and the loop runs on our server. The other place for it is Pipecat Cloud.
+The steps for both are in `runbooks/voice-worker.md`.
+
+- **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
+  `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is
+  in no plan, holds no pointer back, and its public name is not rendered. When the loop's code changed,
+  one line says to deploy it on Pipecat Cloud if calls use it there.
+- **It is a Compose project of its own** (`compose.voice.yml`, `calevate-voice`), with its own image,
+  `calevate/voice-worker:<12-char sha>`, built from its own lock.
+- **A deploy drops no call.** `swap_service` recreates a container in place, which would end the calls
+  on it. Here the second of two services is started, must answer `/healthz`, and only then is the first
+  told to finish its calls and leave. The deploy does not wait for that.
+- **Its public name is `voice.<domain>`** (`infra/nginx/voice.conf.template`), behind Cloudflare and
+  the origin lock like the others. It needs a DNS record and a place on the certificate, and
+  `render_nginx` refuses a certificate it can read that does not hold the name.
+- **CPU and memory**: one CPU and 1 GB for each of the two while both run. Measure before putting it on
+  the §2b starter box: a loop short of CPU breaks up the speech of every call on it.
+
 ## 5. nginx + TLS + Cloudflare (raghava config, four adaptations)
 
 Reuse: `client.conf.template` structure (envsubst placeholders), per-route
@@ -1124,7 +1146,8 @@ templated config), `000-default.conf` with Cloudflare Origin CA cert on
 > lesson) and **`auth_request`**, which nothing here needs.
 
 Calevate adaptations:
-1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100.
+1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100. A server that runs our
+   own call loop has a fifth, `voice.` → :8200 and :8201, in a file of its own (§4e).
 2. **hooks.calevate.tech policy**: never maintenance-gated, never behind auth_request,
    generous webhook rate zone, `client_max_body_size` sized for transcript payloads.
    Same doctrine as their payments-webhook location: provider callbacks must land

@@ -20,7 +20,8 @@ BYTES_PER_SECOND: Final = SAMPLE_RATE * 2
 
 
 class WorkerSettings(BaseSettings):
-    model_config = SettingsConfigDict(extra="ignore")
+    # A value that does not fit is quoted in the error, and so in the log, unless it is hidden here.
+    model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
 
     worker_api_base_url: str = Field(pattern=r"^https?://\S+$")
     #: The same value as the API's `voice_worker_api_token`.
