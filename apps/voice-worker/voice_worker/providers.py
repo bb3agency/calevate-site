@@ -354,6 +354,9 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
     common: dict[str, Any] = {
         "sample_rate": SAMPLE_RATE,
         "stop_frame_timeout_s": _VOICE_QUIET_S,
+        # Both voices join the pieces they are sent exactly as they came, and "six.Anything"
+        # is one word to them.
+        "append_trailing_space": True,
         **_RECONNECT,
     }
     if speaking.provider == "cartesia":

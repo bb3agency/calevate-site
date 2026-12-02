@@ -73,6 +73,9 @@ class Ear(FrameProcessor):
             await self.push_frame(frame, direction)
             if isinstance(frame, InterruptionFrame):
                 self._cut = True
+            elif isinstance(frame, BotStartedSpeakingFrame):
+                # A turn taken while the agent was quiet cut nothing.
+                self._cut = False
             elif isinstance(frame, BotStoppedSpeakingFrame):
                 await self._agent_stopped()
             return

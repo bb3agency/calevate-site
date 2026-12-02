@@ -27,6 +27,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 RATE = 8000
 #: How fast the stand-in voices speak, in characters a second.
 VOICE_CHARS_PER_S = 20.0
+#: A voice makes 200 ms of sound in this long: faster than it is heard, as the real ones are.
+_PIECE_S = 0.12
 
 
 def tone(seconds: float, *, hertz: float = 300.0, loud: int = 8000) -> bytes:
@@ -259,7 +261,7 @@ def build(world: World) -> FastAPI:
                 if kind == "config":
                     call.speech_config = message["data"]
                 elif kind == "text":
-                    pending = f"{pending} {message['data']['text']}".strip()
+                    pending += message["data"]["text"]
                     if len(pending) < call.speech_config["min_buffer_size"]:
                         continue
                 elif kind != "flush":
@@ -279,7 +281,7 @@ def build(world: World) -> FastAPI:
                         piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
                         data = {"audio": piece, "content_type": "audio/pcm"}
                         await ws.send_json({"type": "audio", "data": data})
-                        await asyncio.sleep(0.01)
+                        await asyncio.sleep(_PIECE_S)
                 if kind == "flush":
                     await ws.send_json({"type": "event", "data": {"event_type": "final"}})
         except (WebSocketDisconnect, RuntimeError):
@@ -317,7 +319,7 @@ def build(world: World) -> FastAPI:
                             return
                         piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
                         await ws.send_json({"type": "chunk", "context_id": key, "data": piece})
-                        await asyncio.sleep(0.01)
+                        await asyncio.sleep(_PIECE_S)
                 if last and key not in stopped:
                     await ws.send_json({"type": "done", "context_id": key, "done": True})
 

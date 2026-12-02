@@ -252,7 +252,9 @@ class Call:
         return CallReport(
             engine_call_id=self._session.engine_call_id,
             carrier_call_id=self._stream.call_id,
-            end_reason=self.conductor.end_reason or "caller_hung_up",
+            # None only when the task running the call was cancelled from outside, which is
+            # how Pipecat Cloud stops a session.
+            end_reason=self.conductor.end_reason or "shut_down",
             answered_at=self.ledger.answered_at,
             ended_at=self._ended_at or datetime.now(UTC),
             prompt_sha256=hashlib.sha256(self._prompt.encode("utf-8")).hexdigest(),

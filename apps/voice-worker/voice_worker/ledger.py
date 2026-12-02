@@ -124,7 +124,7 @@ class CallLedger:
         if said is None:
             said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)
             self._speech[key] = said
-        said.text = f"{said.text} {text}".strip()
+        said.text = f"{said.text} {text.strip()}".strip()
         if kind == "filler":
             # A thinking sound is in the transcript and not in the conversation: the model
             # reads it as an answer it has already begun.
