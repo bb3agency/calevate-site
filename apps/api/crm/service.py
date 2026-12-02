@@ -80,6 +80,7 @@ from apps.api.crm.live_calls import LIVE_STATE_SQL, RUNNING_SQL, live_state_para
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
+from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
     CallCallbackOut,
     CallDetailOut,
@@ -325,7 +326,9 @@ async def list_calls(
             sentiment=r[10],
             # There is no raw variant of the LIST — no route, no permission, no audit
             # row — so this one is redacted unconditionally.
-            summary=redacted_summary(_shown_summary(r[11], r[13])),
+            # The list loads no step reading, so an earlier release's quoted-step sentence
+            # is dropped here rather than rebuilt; the call page rebuilds it.
+            summary=redacted_summary(summary_where(_shown_summary(r[11], r[13]), None)),
             lead_id=r[12],
             summary_state=_summary_state(r[11], r[13]),
             headline=r[14],
@@ -855,9 +858,9 @@ async def get_call(
         outcome_tag=normalise_outcome(row[9]),
         sentiment=row[10],
         summary=(
-            _shown_summary(row[11], row[15])
+            summary_where(_shown_summary(row[11], row[15]), progress)
             if raw
-            else redacted_summary(_shown_summary(row[11], row[15]))
+            else redacted_summary(summary_where(_shown_summary(row[11], row[15]), progress))
         ),
         lead_id=row[12],
         has_recording=bool(row[13]),
@@ -942,6 +945,7 @@ async def get_call(
             # spec gave it, where the list may fall back to the key for a field no longer
             # in any version.
             labels={field.key: field.label for field in captured if field.core},
+            types={field.key: field.type for field in captured},
         ),
         # Per-field "confirm before acting" advisories (P4). NOT on the redaction switch:
         # the reasons are PII-free by construction (the flagged value lives in `extraction`
@@ -961,16 +965,26 @@ def _call_language(turns: Sequence[Any], *, agent_language: str | None) -> str:
     )
 
 
-def _field_moment_label(item: dict[str, Any], labels: Mapping[str, str]) -> str | None:
-    """A "<field> captured" marker named by the field's label as the screen lists it, or
-    None to keep the stored one. The marker is written from the extraction spec, which
-    carries the platform's names for the core fields, while the details list shows the
-    client's own ("Notes captured" beside "Extra Details"); naming it here also corrects
-    markers already stored. The label is the client's, never a value (hard rule 6)."""
-    if item.get("kind") != "field_captured":
-        return None
-    name = " ".join((labels.get(str(item.get("field") or "")) or "").split())
-    return f"{name} captured" if name else None
+def _owner_moment_label(
+    item: dict[str, Any], stored: str, labels: Mapping[str, str], types: Mapping[str, str]
+) -> str:
+    """The sentence the owner reads for a marker (`crm/review_words`), whatever release
+    stored it.
+
+    A detail marker is named by the field's label as the details list shows it ("Gave their
+    phone type"): the worker writes from the extraction spec, which carries the platform's
+    names for the core fields, and markers stored before 2 Dec 2026 read "<label> captured".
+    A model suggestion of any other kind reads as its kind's sentence ("Asked to be called
+    back"), never the model's own phrasing ("Caller deferred installation steps to later",
+    1 Dec 2026), which stays stored and is what `corrected_moment_kind` reads. Labels and
+    kinds only, never a value (hard rule 6)."""
+    kind = str(item.get("kind") or "")
+    if kind == "field_captured":
+        key = str(item.get("field") or "")
+        return stored_field_said(stored, labels.get(key), types.get(key))
+    if item.get("source") == "model" and kind in MOMENT_KINDS:
+        return MOMENT_KINDS[kind][1]
+    return stored
 
 
 def _moments_out(
@@ -978,9 +992,11 @@ def _moments_out(
     *,
     raw: bool,
     labels: Mapping[str, str] | None = None,
+    types: Mapping[str, str] | None = None,
     play_from: Mapping[int, int | None] | None = None,
 ) -> list[CallMomentOut]:
-    """The stored markers, on the SAME redaction switch as the transcript above.
+    """The stored markers, on the SAME redaction switch as the transcript above, each in
+    the owner's words (`_owner_moment_label`).
 
     `raw=False` takes `label_redacted`, `raw=True` takes `label`. A marker's label can
     quote the caller — a model-authored one always does — so it has to move with the rest
@@ -1002,8 +1018,6 @@ def _moments_out(
         if not isinstance(item, dict):
             continue
         label = _label_for(item, raw=raw)
-        if label is not None and labels:
-            label = _field_moment_label(item, labels) or label
         if label is None or not label.strip():
             continue
         label = " ".join(label.split())
@@ -1017,6 +1031,7 @@ def _moments_out(
                     continue
                 if corrected != kind:
                     kind, item = corrected, {**item, "category": None}
+            label = _owner_moment_label({**item, "kind": kind}, label, labels or {}, types or {})
             turn_idx = item.get("turn_idx")
             importance = item.get("importance")
             # A stored `at_ms` on a caller line is when the vendor wrote the line, after the
@@ -1056,7 +1071,9 @@ async def _call_moments(
     rows = (await session.execute(text(_LEAD_CALL_MOMENTS_SQL), {"ids": list(call_ids)})).all()
     # The core fields' names as the account's details lists show them; a business field's
     # marker already carries its own label.
-    labels = {field.key: field.label for field in core_fields(await core_labels(session))}
+    core = core_fields(await core_labels(session))
+    labels = {field.key: field.label for field in core}
+    types = {field.key: field.type for field in core}
     out: dict[UUID, list[CallMomentOut]] = {}
     for row in rows:
         lines = [
@@ -1070,6 +1087,7 @@ async def _call_moments(
             times=line_times(lines, stored_timeline(row[4])),
             raw=False,
             labels=labels,
+            types=types,
             values=row[2] or {},
             turn_texts={int(t["idx"]): str(t.get("text") or "") for t in row[3] or []},
         )
@@ -1100,6 +1118,7 @@ def _key_moments(
     times: Mapping[int, LineTime],
     raw: bool,
     labels: Mapping[str, str],
+    types: Mapping[str, str] | None = None,
     values: Mapping[str, Any] | None = None,
     turn_texts: Mapping[int, str] | None = None,
 ) -> list[CallMomentOut]:
@@ -1117,6 +1136,7 @@ def _key_moments(
         ),
         raw=raw,
         labels=labels,
+        types=types,
         play_from={idx: t.play_from_ms for idx, t in times.items()},
     )
 
@@ -2931,10 +2951,19 @@ def _project_event(
     """
     if event_type == "status_change":
         status = _code(payload, "status")
+        # Why the after-call rules moved it, in the owner's words; the call it followed is
+        # linked so they can hear it (`workers/pipeline._withdraw_goal_stage`).
+        why = (
+            "The latest call did not reach the goal."
+            if _code(payload, "reason") == "goal_not_reached"
+            else "Moved after a call."
+            if _code(payload, "by") == "after_call_rules"
+            else None
+        )
         return (
-            f"Moved to {stage_name(status, stages)}" if status else "Status changed",
-            None,
-            None,
+            f"Moved to {stage_name(status, stages)}" if status else "Stage changed",
+            why,
+            _timeline_uuid(payload, "call_id") if why else None,
         )
 
     if event_type == "assignment":

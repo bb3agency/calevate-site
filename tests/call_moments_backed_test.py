@@ -102,7 +102,7 @@ def test_a_captured_field_suggested_on_an_agent_line_has_no_marker() -> None:
 def test_a_captured_field_on_the_callers_line_keeps_its_marker() -> None:
     placed = _suggest(MomentCandidate(line=5, kind="field_captured", field="notes"))
     assert [(m["turn_idx"], m["label"], m["source"]) for m in placed] == [
-        (4, "Notes captured", "model")
+        (4, "Gave their notes", "model")
     ]
 
 
@@ -121,7 +121,7 @@ def test_a_derived_marker_lands_on_the_callers_answer_not_the_agents_question() 
     moments = derive_moments(
         turns=turns, extraction={"preferred_location": "Kondapur"}, field_labels=LABELS
     )
-    assert [(m["turn_idx"], m["label"]) for m in moments] == [(1, "Location captured")]
+    assert [(m["turn_idx"], m["label"]) for m in moments] == [(1, "Gave their location")]
 
 
 def test_a_value_only_the_agent_said_has_no_derived_marker() -> None:

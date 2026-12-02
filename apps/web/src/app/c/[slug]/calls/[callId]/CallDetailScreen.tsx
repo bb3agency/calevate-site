@@ -455,7 +455,7 @@ export function CallDetailScreen({
             }
           />
           <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
-          <CardBoundary name="Captured details">
+          <CardBoundary name="What they told you">
             <CapturedDetails detail={detail} />
           </CardBoundary>
           <CardBoundary name="Team notes">

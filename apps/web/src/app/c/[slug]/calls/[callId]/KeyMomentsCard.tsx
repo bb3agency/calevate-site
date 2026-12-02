@@ -15,10 +15,10 @@ import {
  * same moments are markers on the recording's track and on their transcript lines; this
  * list is their readable, clickable form. Hidden when empty (the screen decides).
  *
- * Each row: the time, the moment in plain words, and underneath its group (details and
- * bookings, needs attention, buying signal) plus "Suggested" when the model chose it.
- * Model moments are suggestions because their quality is unscored (D-36); a derived one
- * was found by matching what the caller said.
+ * Each row: the time, the moment in the server's owner sentence, and underneath its group.
+ * Whether the model or a code match placed it is not shown: "Suggested" was our word, not
+ * the owner's (2 Dec 2026), and a model moment shows its kind's sentence, never the model's
+ * own phrasing (`crm/service._owner_moment_label`).
  *
  * A time with "~" is the voice platform's rough position for that line, not a point in the
  * audio. Pressing a row plays from a couple of seconds earlier so the moment is not missed,
@@ -80,9 +80,7 @@ export function KeyMomentsCard({
                 <button
                   type="button"
                   onClick={() => onPlay(start)}
-                  aria-label={`Play from ${spokenClock(moment.at_ms, moment.precision === "approximate")}: ${moment.label}${
-                    moment.source === "model" ? " (suggested)" : ""
-                  }`}
+                  aria-label={`Play from ${spokenClock(moment.at_ms, moment.precision === "approximate")}: ${moment.label}`}
                   aria-current={active ? "true" : undefined}
                   className={`${row} touch-manipulation transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand active:bg-ink/[0.05] motion-reduce:transition-none`}
                 >

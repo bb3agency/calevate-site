@@ -430,7 +430,7 @@ describe("the conversation", () => {
       ),
     );
     expect(await screen.findByText("Nobody spoke on this call")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Captured details" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "What they told you" })).toBeNull();
   });
 });
 

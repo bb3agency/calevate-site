@@ -267,7 +267,9 @@ class CallMomentOut(Strict):
 
     `source` says how much to trust the TURN: a `derived` marker was found by matching a
     captured value or the opt-out detector, a `model` one is a suggestion from an unscored
-    model (D-36) and the screen says "Suggested". `precision` says how much to trust the
+    model (D-36). The screen does not show it: `label` is the owner's sentence for the
+    moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
+    `precision` says how much to trust the
     TIME: `approximate` when the turn's time is the voice platform's rough position
     (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
     """

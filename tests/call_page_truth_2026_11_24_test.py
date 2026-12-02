@@ -201,7 +201,7 @@ async def test_a_call_stored_with_the_wrong_pins_no_longer_shows_them() -> None:
     async with tenant_session(tenant_id) as session:
         detail = await get_call(session, call_id, raw=False)
         lead_page = await _call_moments(session, {call_id})
-    assert [m.label for m in detail.moments] == ["Phone Type captured"]
+    assert [m.label for m in detail.moments] == ["Gave their phone type"]
     assert lead_page[call_id] == detail.moments
 
 

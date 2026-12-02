@@ -285,7 +285,7 @@ describe("the history a client can finally read", () => {
       "/c/acme/calls/call-9?t=64",
     ]);
     expect(links[0].textContent).toContain("~0:21");
-
+    expect(links.some((a) => /suggested/i.test(a.textContent ?? ""))).toBe(false);
   });
 
   it("keeps an event whose type this build does not recognise", async () => {

@@ -27,7 +27,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   if (!fields.length || (detail.status !== "completed" && !given.length)) return null;
   if (detail.summary_state === "pending" && !given.length) {
     return (
-      <Section title="Captured details">
+      <Section title="What they told you">
         <p className="text-body text-ink-muted">These are filled in once the call has been read.</p>
       </Section>
     );
@@ -37,7 +37,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   const unclear = new Set(unclearFields.map((field) => field.key));
   const unmentioned = fields.filter((field) => expectedButUnsaid(field, said(field)) && !unclear.has(field.key));
   return (
-    <Section title="Captured details">
+    <Section title="What they told you">
       {given.length === 0 ? (
         <p className="text-body text-ink-muted">The caller did not give any details on this call.</p>
       ) : (

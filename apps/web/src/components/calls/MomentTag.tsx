@@ -2,7 +2,7 @@ import { CATEGORY_DOT, CATEGORY_LABEL, type CallMoment } from "@/lib/callMoments
 
 /**
  * The marker under a transcript bubble that holds a key moment: a category dot and the
- * moment's label. Static text, not a control: the
+ * moment's owner sentence. Static text, not a control: the
  * bubble itself already seeks, and a second click target inside it would be ambiguous.
  * Renders nothing for an empty list, so a caller can pass `byTurn.get(idx) ?? []`.
  */

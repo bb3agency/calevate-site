@@ -243,9 +243,7 @@ function CallMoments({
               className={`h-1.5 w-1.5 shrink-0 translate-y-[-1px] self-center rounded-full ${CATEGORY_DOT[moment.category]}`}
             />
             <span className="sr-only">{CATEGORY_LABEL[moment.category]}: </span>
-            <span className="min-w-0 flex-1 text-ink">
-              {moment.label}
-            </span>
+            <span className="min-w-0 flex-1 text-ink">{moment.label}</span>
           </Link>
         </li>
       ))}

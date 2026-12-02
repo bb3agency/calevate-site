@@ -280,18 +280,21 @@ MomentKind = Literal[
     "claimed_not_done",
 ]
 
-#: Kind to category, and the plain label a kind falls back to when the model wrote none.
+#: Kind to category, and the owner's sentence for it: what a model suggestion shows (its own
+#: words are kept as data, never shown) and what a derived marker of the kind says. Said of
+#: the caller in the owner's words, so no "captured", no "caller" and no model phrasing
+#: reaches the screen (2 Dec 2026).
 MOMENT_KINDS: dict[str, tuple[MomentCategory, str]] = {
-    "field_captured": ("details", "Detail captured"),
-    "booking_agreed": ("details", "Booking agreed"),
-    "callback_agreed": ("details", "Call back agreed"),
-    "price_quoted": ("details", "Price quoted"),
+    "field_captured": ("details", "Gave a detail"),
+    "booking_agreed": ("details", "Agreed a booking"),
+    "callback_agreed": ("details", "Asked to be called back"),
+    "price_quoted": ("details", "Was told a price"),
     "asked_for_person": ("attention", "Asked for a person"),
     "could_not_answer": ("attention", "Agent could not answer"),
-    "complaint": ("attention", "Complaint or objection"),
-    "frustrated": ("attention", "Caller sounded frustrated"),
+    "complaint": ("attention", "Raised a complaint or doubt"),
+    "frustrated": ("attention", "Sounded upset"),
     "opt_out": ("attention", "Asked not to be called again"),
-    "strong_interest": ("buying", "Strong interest"),
+    "strong_interest": ("buying", "Sounded keen"),
     "asked_delivery_or_payment": ("buying", "Asked about delivery or payment"),
     "will_buy_or_visit": ("buying", "Said they will buy or visit"),
     "claimed_not_done": ("attention", "Agent said it was done, but no action ran"),

@@ -95,8 +95,6 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     disclosure_played: true,
     moments: [],
     mistakes: [],
-    mistakes_shown: 3,
-    mistakes_script: null,
     steps: [],
     quality: null,
     signals: [],
@@ -479,11 +477,21 @@ describe("key moments in the call", () => {
     );
     await screen.findByText(/^key moments$/i);
     expect(momentRows().map((li) => li.textContent)).toEqual([
-      "0:08Appointment slot capturedCaller detail",
+      "0:08Appointment slot capturedWhat they said",
       "~0:21Caller asked about paymentNext step",
       "0:34Caller asked not to be called againNeeds attention",
     ]);
     expect(screen.getByText(/~ means about/)).toBeTruthy();
+  });
+
+  it("never labels a moment with our own word for who placed it", async () => {
+    // "Suggested" was our word, not the owner's (2 Dec 2026): the row is the moment alone.
+    await renderClientPage(
+      page,
+      routes(detail({ moments: MOMENTS }), { [REC_PATH]: LINK }),
+    );
+    await screen.findByText(/^key moments$/i);
+    expect(momentRows().filter((li) => /suggested/i.test(li.textContent ?? ""))).toEqual([]);
   });
 
   it("seeks to an exact moment, and a couple of seconds early to an approximate one", async () => {
