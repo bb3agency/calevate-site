@@ -72,23 +72,6 @@ from apps.workers.optout import tool_signal
 log = get_logger(__name__)
 
 
-def refuse_wrong_engine() -> ProblemError:
-    """409 for an engine request reaching a deployment that is not running that engine.
-
-    The rows such a request would write are reconciled by the process-wide `ENGINE`, so
-    they would be unreadable; the caller's credential is not at fault, which is why this is
-    a conflict and not a 401.
-    """
-    return ProblemError.conflict(
-        "worker_engine_not_enabled",
-        "This deployment is not running the engine this call came from, so it cannot act on it.",
-        remediation=(
-            "An engine reaching an API configured for another engine is a deploy fault. "
-            "Point the engine at the deployment whose ENGINE is this one."
-        ),
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class ToolCall:
     """The call row a tool acts on, resolved once per request."""
@@ -544,6 +527,5 @@ __all__ = [
     "callback_booked_say",
     "cancel_callback_for",
     "record_opt_out_for",
-    "refuse_wrong_engine",
     "request_handoff_unplaced",
 ]

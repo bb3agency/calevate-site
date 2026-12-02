@@ -541,9 +541,9 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
     ),
     "POST /v1/worker/engine-actions/{engine}/{tool}": PublicRoute(
         why=(
-            "The four in-call tools (opt-out, call-back, call-back cancel, handoff) "
-            "called by a control-plane voice platform as its agent's custom actions (D-678 "
-            "phase 2). MUTATING. The credential is a per-vendor-agent secret we mint, hold "
+            "The in-call tools (opt-out, call-back, call-back cancel, handoff, and the "
+            "read-only search of the business's own knowledge) called by the engine running "
+            "the call as its agent's custom actions (D-678 phase 2, D-1097). MUTATING. The credential is a per-vendor-agent secret we mint, hold "
             "sealed on the agent's engine route and send as the action's header; the url "
             "names the agent, the header is compared in constant time, and an unknown "
             "agent, an inactive route and a wrong header are one 401. Writes run under the "
@@ -564,6 +564,16 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
             "a few short values from that route's tenant only, never a number or a note."
         ),
         credential="verify_lookup_signature",
+    ),
+    "GET /v1/worker/engine-lookups/bolna": PublicRoute(
+        why=(
+            "The same caller lookup as Bolna asks it (D-1097): a GET with the number, the "
+            "agent and the call in the query, and a bearer token. READ-ONLY. The token is "
+            "derived from the intake key, is written only into the agents we publish, and is "
+            "compared in constant time; a wrong or missing one is a 401 before anything is "
+            "read. The answer is the same few short values from that agent's tenant only."
+        ),
+        credential="verify_lookup_bearer",
     ),
     "POST /v1/worker/engine-actions/{engine}/client/{name}": PublicRoute(
         why=(

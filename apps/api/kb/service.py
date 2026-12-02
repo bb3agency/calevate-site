@@ -63,6 +63,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
 from apps.api.engine import get_engine, require_capability
 from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
+from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.pdf_render import (
     FONT_SCRIPTS,
@@ -2765,10 +2766,13 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
 
     engine = get_engine()
-    # BEFORE anything is attached (D-93): on an engine with no knowledge base every vendor
-    # call below refuses, and finding that out part-way would be worse than refusing here.
-    require_capability("knowledge_base", engine=engine)
-    targets = await vendor_targets(session, tenant_id=tenant_id)
+    # An engine whose agents ask us holds no copy to make (D-1097): the projection below IS
+    # what they answer from. On any other engine with no knowledge base every vendor call
+    # below refuses, and finding that out part-way would be worse than refusing here (D-93).
+    ours = hosted_agent_limits(engine).knowledge_is_ours
+    if not ours:
+        require_capability("knowledge_base", engine=engine)
+    targets = [] if ours else await vendor_targets(session, tenant_id=tenant_id)
 
     # Rendered once, before anything is touched: a renderer that refuses must do so while
     # the client's knowledge is still whole. One document serves every agent.
@@ -2886,6 +2890,13 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
+    if ours:
+        # The search is offered only while there is something to find, so a client's first
+        # document is what puts it on their agents.
+        from apps.api.reliability.engine_actions import sync_client_actions_now
+
+        for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
+            await sync_client_actions_now(session, agent_id=agent_id)
     await _rewrite_training(session, tenant_id=tenant_id, name=name)
     # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
     # is, it cannot fail the publish — the difference-driven sweep converges.

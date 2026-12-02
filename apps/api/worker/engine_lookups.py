@@ -1,5 +1,10 @@
 """`/v1/worker/engine-lookups/{engine}` — who is calling, asked before the agent answers (D-716).
 
+ONE ANSWER, THREE WAYS OF BEING ASKED (D-1097). `lookup_answer` is the answer on every engine.
+ThinnestAI POSTs a signed body (below); Bolna GETs the address in its agent's document with a
+bearer token (`bolna_caller_lookup`); our own loop calls `lookup_answer` in-process.
+
+THINNESTAI.
 ThinnestAI POSTs `{event: "call.started", callId, surface, agentId, from, to, direction:
 "inbound", contact, sentAt}` to an agent's `voice.callStartUrl` when an inbound phone or
 WhatsApp call is about to be answered, and waits up to two seconds for
@@ -36,14 +41,16 @@ import json
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
+from uuid import UUID
 
 from calevate_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
+    PLATFORM_CALL_VARIABLES,
     TODAY_VARIABLE,
     neutralise_markers,
     today_value,
 )
-from calevate_shared.engine_scope import raw_of
+from calevate_shared.engine_scope import named_handle, raw_of
 from calevate_shared.webhook_signature import (
     signed_time_is_fresh,
     timestamped_sha256_signature,
@@ -52,17 +59,21 @@ from calevate_shared.webhook_signature import (
 from fastapi import APIRouter, Path, Query, Request
 from fastapi.responses import JSONResponse
 
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
-from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.bolna import CALL_CLOCK
 from apps.api.engine.thinnest_actions import DELIVERED_AT_HEADER, SIGNATURE_HEADER, parse_call_start
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
 from apps.api.ingest.service import normalize_phone
+from apps.api.reliability.engine_intake_keys import callback_secret_matches, intake_ring
 from apps.api.reliability.engine_lookups import (
-    LOOKUP_ENGINES,
+    BOLNA,
     LOOKUPS_PATH,
+    REGISTERED_ENGINES,
+    lookup_route,
     read_call_start_secret,
 )
 
@@ -90,14 +101,18 @@ _UNAUTHORISED: Final = {"error": "unauthorised"}
 _UNAVAILABLE: Final = {"error": "unavailable"}
 
 
-def _answer_with(variables: dict[str, str]) -> JSONResponse:
-    """The lookup's answer: `variables` plus today's date, which no caller record decides.
+def _filled(variables: dict[str, str]) -> dict[str, str]:
+    """`variables` plus today's date, which no caller record decides.
 
     The engine fills these into the instructions, so each value passes the prompt's one
     marker gate (`neutralise_markers`): a lead name or a captured detail cannot write a
     platform section."""
     safe = {key: neutralise_markers(value) for key, value in variables.items()}
-    return JSONResponse({"variables": {**safe, TODAY_VARIABLE: today_value(datetime.now(UTC))}})
+    return {**safe, TODAY_VARIABLE: today_value(datetime.now(UTC))}
+
+
+def _answer_with(variables: dict[str, str]) -> JSONResponse:
+    return JSONResponse({"variables": _filled(variables)})
 
 
 def _empty() -> JSONResponse:
@@ -129,7 +144,7 @@ async def caller_lookup(
     raw = await request.body()
     secret = None
     tenant_id = agent_id = None
-    if engine in LOOKUP_ENGINES and agent and len(raw) <= _BODY_MAX:
+    if engine in REGISTERED_ENGINES and agent and len(raw) <= _BODY_MAX:
         try:
             async with asyncio.timeout(SECRET_BUDGET_S), untenanted_session() as session:
                 exists, secret, tenant_id, agent_id = await read_call_start_secret(
@@ -153,7 +168,7 @@ async def caller_lookup(
         log.warning("engine_lookup_unauthorised", extra={"engine": engine[:32]})
         return JSONResponse(_UNAUTHORISED, status_code=401)
     ids = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    if get_settings().engine != engine or not lookup.answerable:
+    if not lookup.answerable:
         log.info("engine_lookup_not_answered", extra={**ids, "outcome": "not_inbound"})
         return _empty()
     phone = normalize_phone(lookup.caller) if lookup.caller else None
@@ -161,25 +176,51 @@ async def caller_lookup(
         log.info("engine_lookup_not_answered", extra={**ids, "outcome": "no_number"})
         return _empty()
 
-    tid, aid, number = tenant_id, agent_id, phone
+    return _answer_with(
+        await lookup_answer(
+            engine,
+            agent,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            caller_e164=phone,
+            call_id=lookup.call_id,
+        )
+    )
+
+
+async def lookup_answer(
+    engine: str,
+    engine_agent_ref: str,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    caller_e164: str,
+    call_id: str | None,
+) -> dict[str, str]:
+    """What the agent may know about who is calling, inside `ANSWER_BUDGET_S`: the values that
+    fill its instructions, empty for somebody we do not know and for any failure, so the call
+    is answered either way. A repeat for one `call_id` gets the first answer.
+
+    `today` is not among them: the caller of this adds it beside the values it returns."""
+    ids = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
 
     async def _answer() -> dict[str, str]:
-        async with tenant_session(tid) as session:
+        async with tenant_session(tenant_id) as session:
             # A forwarded number (D-746): our own test arriving is recorded and gets no
             # variables; a call that shows the client's own published number instead of the
             # caller's tells the agent to ask for a call-back number, and is never looked up
             # as a caller (it would find the business's own records).
             verdict = await record_lookup_arrival(
-                session, tenant_id=tid, caller_e164=number, engine_call_id=lookup.call_id
+                session, tenant_id=tenant_id, caller_e164=caller_e164, engine_call_id=call_id
             )
             if verdict.test_id is None and not verdict.caller_hidden:
-                return await caller_variables(session, agent_id=aid, phone_e164=number)
+                return await caller_variables(session, agent_id=agent_id, phone_e164=caller_e164)
         if verdict.test_id is not None:
-            await queue_early_hang_up(tid, verdict.test_id)
+            await queue_early_hang_up(tenant_id, verdict.test_id)
             return {}
         return {CALLER_HIDDEN_VARIABLE: "yes"}
 
-    key = repeat_key(engine, agent, lookup.call_id) if lookup.call_id else None
+    key = repeat_key(engine, engine_agent_ref, call_id) if call_id else None
     claimed = await _claim(key)
     if claimed is False:
         repeated = await _first_answer(key)
@@ -187,26 +228,100 @@ async def caller_lookup(
             "engine_lookup_answered",
             extra={**ids, "outcome": "repeat", "count": len(repeated or {})},
         )
-        return _answer_with(repeated or {})
+        return repeated or {}
     try:
         variables = await asyncio.wait_for(_answer(), timeout=ANSWER_BUDGET_S)
     except TimeoutError:
         log.warning("engine_lookup_not_answered", extra={**ids, "outcome": "timeout"})
         await _keep(key, {})
-        return _empty()
+        return {}
     except Exception as exc:  # the call must go ahead whatever happened here
         log.warning(
             "engine_lookup_not_answered",
             extra={**ids, "outcome": "error", "error": type(exc).__name__},
         )
         await _keep(key, {})
-        return _empty()
+        return {}
     await _keep(key, variables)
     log.info(
         "engine_lookup_answered",
         extra={**ids, "outcome": "known" if variables else "unknown", "count": len(variables)},
     )
-    return _answer_with(variables)
+    return variables
+
+
+# --- Bolna -----------------------------------------------------------------------------
+
+
+def verify_lookup_bearer(header: str | None) -> bool:
+    """Bolna's credential: the token every agent we publish there carries (`source_auth_token`),
+    derived from the intake key and compared in constant time."""
+    scheme, _, token = (header or "").partition(" ")
+    if scheme.lower() != "bearer":
+        return False
+    try:
+        return callback_secret_matches(BOLNA, token.strip(), ring=intake_ring())
+    except ProblemError as exc:
+        log.error("engine_lookup_key_unusable", extra={"reason": exc.code})
+        return False
+
+
+def _caller_number(raw: str) -> str | None:
+    """`contact_number` as E.164. Bolna's page shows the `+` unescaped in the address, where a
+    query string reads it as a space (`customizations/identify-incoming-callers.md`)."""
+    digits = raw.strip()
+    return normalize_phone(digits if digits.startswith("+") else f"+{digits}") if digits else None
+
+
+def _bolna_body(variables: dict[str, str]) -> JSONResponse:
+    """Every top-level key fills the field of its name in the greeting and the instructions, and
+    one left out is one Bolna has to guess at, so every field we ever name is here, blank when
+    we have nothing to say. The clock is what makes the date it adds an Indian one."""
+    blank = dict.fromkeys(sorted(PLATFORM_CALL_VARIABLES), "")
+    return JSONResponse({**blank, **_filled(variables), **CALL_CLOCK})
+
+
+@router.get("/bolna", include_in_schema=False)
+async def bolna_caller_lookup(
+    request: Request,
+    agent_id: Annotated[str, Query(max_length=_REF_MAX)] = "",
+    contact_number: Annotated[str, Query(max_length=32)] = "",
+    execution_id: Annotated[str, Query(max_length=_REF_MAX)] = "",
+) -> JSONResponse:
+    """Who is calling, for an agent on Bolna, which waits three seconds (`customizations/
+    identify-incoming-callers.md`) and answers without us after that."""
+    if not verify_lookup_bearer(request.headers.get("authorization")):
+        log.warning("engine_lookup_unauthorised", extra={"engine": BOLNA})
+        return JSONResponse(_UNAUTHORISED, status_code=401)
+    route = None
+    if agent_id:
+        ref = named_handle(BOLNA, agent_id)
+        try:
+            async with asyncio.timeout(SECRET_BUDGET_S), untenanted_session() as session:
+                route = await lookup_route(session, engine=BOLNA, engine_agent_ref=ref)
+        except Exception as exc:  # the call must go ahead whatever happened here
+            log.warning(
+                "engine_lookup_not_answered",
+                extra={"outcome": "route_unread", "error": type(exc).__name__},
+            )
+    phone = _caller_number(contact_number)
+    if route is None or phone is None:
+        log.info(
+            "engine_lookup_not_answered",
+            extra={"outcome": "no_agent" if route is None else "no_number"},
+        )
+        return _bolna_body({})
+    tenant, agent = route
+    return _bolna_body(
+        await lookup_answer(
+            BOLNA,
+            named_handle(BOLNA, agent_id),
+            tenant_id=tenant,
+            agent_id=agent,
+            caller_e164=phone,
+            call_id=named_handle(BOLNA, execution_id) if execution_id else None,
+        )
+    )
 
 
 # --- one answer per call ---------------------------------------------------------------
@@ -278,8 +393,11 @@ __all__ = [
     "REDIS_BUDGET_S",
     "REPEAT_TTL_S",
     "SECRET_BUDGET_S",
+    "bolna_caller_lookup",
     "caller_lookup",
+    "lookup_answer",
     "repeat_key",
     "router",
+    "verify_lookup_bearer",
     "verify_lookup_signature",
 ]

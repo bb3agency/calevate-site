@@ -535,6 +535,18 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
+    # D-1097, Bolna on our own keys. A provider failing in the middle of calls is every call on
+    # that provider; an agent saved without its backups still takes calls.
+    "engine_own_key_failed": "page",
+    "engine_backups_refused": "attention",
+    # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
+    # its rates, until the old one is revoked.
+    "bolna_keys_not_installed": "page",
+    "bolna_keys_missing": "attention",
+    "bolna_keys_repaired": "attention",
+    # An engine stopped saying which call a tool request is about, so no opt-out and no booking
+    # is done on any of its calls.
+    "engine_action_call_unnamed": "page",
     # D-690. One calling number used its daily allowance: nothing rang, contacts wait for
     # tomorrow or another number, nothing is lost.
     "engine_number_daily_limit": "attention",

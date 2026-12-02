@@ -294,6 +294,14 @@ CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
 #: A number on our own carrier's trunk, told apart in our handle because its routes differ.
 _TRUNK_NUMBER: Final = "trunk-"
 
+#: What every agent's document carries that only a deploy changes, so a change here reaches
+#: the live agents (`hosted_platform.PLATFORM_AGENT_VALUES`).
+PLATFORM_DOCUMENT_VALUES: Final[dict[str, Any]] = {
+    "bolna_voice_buffer": _VOICE_BUFFER,
+    "bolna_backups": [*_BACKUP_HEARING, *_BACKUP_MODEL, _BACKUP_CLEAR_MODEL],
+    "bolna_call_id_line": _CALL_ID_LINE,
+}
+
 #: The human hand-over tool (`tool-calling/transfer-calls.md`).
 HANDOFF_TOOL_NAME: Final = "transfer_call_to_team"
 
@@ -682,6 +690,15 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     if raw == "completed" and talked_s == 0 and reason not in _REACHED_REASONS:
         return "no_answer"
     return _STATUS_MAP.get(raw, "failed")
+
+
+@dataclass(frozen=True, slots=True)
+class KeysInstalled:
+    """What putting our keys in Bolna's account came to, by setting name."""
+
+    installed: tuple[str, ...]
+    #: Not saved on our side, so Bolna's own is used and billed.
+    missing: tuple[str, ...]
 
 
 class BolnaEngine:
@@ -1075,15 +1092,19 @@ class BolnaEngine:
         """`PATCH /v2/agent/{id}` touches only what it names (`patch_update.md`), so the voice,
         the tools and the number stay. The placed version is left alone: a paused account's
         dials are refused by our own gate."""
-        await self.request(
-            "PATCH",
-            f"/v2/agent/{vendor_id(ref)}",
-            route="/v2/agent/{id}",
-            json={
-                "agent_config": {"agent_welcome_message": wire_text(opening_line.strip())},
-                "agent_prompts": {"task_1": {"system_prompt": wire_text(system_prompt)}},
-            },
-        )
+        raw = vendor_id(ref)
+        # Under the lock: a tool sync that read the agent before this would put the old words
+        # back.
+        async with writing_agent("bolna", raw):
+            await self.request(
+                "PATCH",
+                f"/v2/agent/{raw}",
+                route="/v2/agent/{id}",
+                json={
+                    "agent_config": {"agent_welcome_message": wire_text(opening_line.strip())},
+                    "agent_prompts": {"task_1": {"system_prompt": wire_text(system_prompt)}},
+                },
+            )
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         raw = vendor_id(ref)
@@ -1617,17 +1638,22 @@ class BolnaEngine:
         }
 
     async def install_own_keys(
-        self, values: Mapping[str, str] | None = None, *, replace_all: bool = True
-    ) -> tuple[str, ...]:
-        """Put our speech and model keys in Bolna's integrations and return the settings still
-        missing. A leg with no key of ours is billed at Bolna's own rates on top of its fee, so
-        a gap is reported rather than passed over.
+        self,
+        values: Mapping[str, str] | None = None,
+        *,
+        replace_settings: frozenset[str] | None = None,
+    ) -> KeysInstalled:
+        """Put our speech and model keys in Bolna's integrations. A leg with no key of ours is
+        billed at Bolna's own rates on top of its fee, so a gap is reported rather than passed
+        over.
 
         `values` are the keys by setting name, for a caller that read them newer than this
-        process's settings. `replace_all=False` leaves a key whose visible end is ours, because
-        replacing one is a delete and an add and a call between the two runs on Bolna's."""
+        process's settings. `replace_settings` names the ones to replace whatever is there; a
+        key outside it whose visible end is ours is left, because replacing one is a delete and
+        an add and a call between the two runs on Bolna's. None replaces all three."""
         settings = get_settings()
         held = await self.installed_keys()
+        installed: list[str] = []
         missing: list[str] = []
         for name, setting in _PROVIDER_KEYS.items():
             stored = values.get(setting) if values is not None else None
@@ -1637,7 +1663,8 @@ class BolnaEngine:
                 continue
             if name in held:
                 end = held[name].lstrip("x*")
-                if not replace_all and end and value.endswith(end):
+                asked = replace_settings is None or setting in replace_settings
+                if not asked and (not end or value.endswith(end)):
                     continue
                 await self.request(
                     "DELETE",
@@ -1651,7 +1678,8 @@ class BolnaEngine:
                 route="/providers",
                 json={"provider_name": name, "provider_value": value},
             )
-        return tuple(missing)
+            installed.append(setting)
+        return KeysInstalled(tuple(installed), tuple(missing))
 
     async def own_key_state(self) -> OwnVoiceKeyState:
         state = own_key_state()
@@ -1869,6 +1897,19 @@ class BolnaEngine:
         return _usd(data.get("wallet")), _int(_mapping(data.get("concurrency")).get("max"))
 
 
+async def install_keys(
+    values: Mapping[str, str], *, replace_settings: frozenset[str]
+) -> KeysInstalled | None:
+    """`install_own_keys` for a worker holding the stored keys, Bolna's own among them. None on
+    a deployment with no Bolna key."""
+    key = values.get("bolna_api_key") or get_settings().bolna_api_key
+    if not (key or "").strip():
+        return None
+    return await BolnaEngine(api_key=key).install_own_keys(
+        values, replace_settings=replace_settings
+    )
+
+
 __all__ = [
     "BOLNA_CAPABILITIES",
     "CALL_CLOCK",
@@ -1876,8 +1917,11 @@ __all__ = [
     "FIRST_WORDS_VARIABLE",
     "HANDOFF_TOOL_NAME",
     "PLACED_VERSION",
+    "PLATFORM_DOCUMENT_VALUES",
     "BolnaEngine",
+    "KeysInstalled",
     "held_tools",
+    "install_keys",
     "name_tag",
     "parse_llm_usage",
     "parse_quality",

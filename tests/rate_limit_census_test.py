@@ -199,6 +199,7 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/v1/public/rate-card", "GET", "public_read"),
         ("/v1/worker/engine-actions/{engine}/{tool}", "POST", "worker_api"),
         ("/v1/worker/engine-lookups/{engine}", "POST", "worker_api"),
+        ("/v1/worker/engine-lookups/bolna", "GET", "worker_api"),
     ],
 )
 def test_named_routes_land_in_the_profile_they_were_weighted_for(

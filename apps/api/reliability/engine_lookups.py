@@ -1,4 +1,11 @@
-"""The caller lookup: ThinnestAI asks our API who is ringing before its agent answers (D-716).
+"""The caller lookup: an engine asks our API who is ringing before its agent answers (D-716).
+
+THREE ENGINES, TWO WAYS OF ASKING. ThinnestAI's is a per-agent address with a secret the
+vendor mints, and everything below about registering and rotating is about it alone. Bolna's
+address and token are part of the agent's own document, written by every publish
+(`engine/bolna.BolnaEngine._agent_body`), and the token is derived from the intake key rather
+than stored, so there is nothing here to converge. Our own loop asks in-process
+(`worker/engine_lookups.lookup_answer`).
 
 ThinnestAI calls an agent's `voice.callStartUrl` when an inbound phone or WhatsApp call is
 about to be answered, and fills the agent's `{{...}}` placeholders from the answer
@@ -46,7 +53,11 @@ from apps.api.engine.thinnest_actions import ThinnestActions, thinnest_actions
 log = get_logger(__name__)
 
 THINNEST: Final = "thinnest"
-LOOKUP_ENGINES: Final = frozenset({THINNEST})
+BOLNA: Final = "bolna"
+#: Engines whose agents are told who is calling before they answer.
+LOOKUP_ENGINES: Final = frozenset({THINNEST, BOLNA, "pipecat"})
+#: The one whose lookup is registered per agent and kept in shape from here.
+REGISTERED_ENGINES: Final = frozenset({THINNEST})
 
 #: Under `/v1/worker/` for `engine_actions.ACTIONS_PATH`'s reason: a caller is waiting.
 LOOKUPS_PATH: Final = "/v1/worker/engine-lookups"
@@ -131,6 +142,23 @@ async def _store_secret(
     )
 
 
+async def lookup_route(
+    session: AsyncSession, *, engine: str, engine_agent_ref: str
+) -> tuple[UUID, UUID] | None:
+    """`(tenant, agent)` of an engine agent whose lookup is not registered per agent. A retired
+    route still answers: the call is already ringing on it."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT tenant_id, agent_id FROM engine_agent_routes "
+                "WHERE engine = :engine AND engine_agent_ref = :ref"
+            ),
+            {"engine": engine, "ref": engine_agent_ref},
+        )
+    ).first()
+    return (UUID(str(row[0])), UUID(str(row[1]))) if row is not None else None
+
+
 LookupOutcome = Literal[
     "not_applicable", "no_public_address", "in_sync", "set", "rotated", "left_to_sweep"
 ]
@@ -160,7 +188,7 @@ async def ensure_call_start(
     is locked so two publishes cannot both mint (and the second invalidate the first's).
     `replace_held=False` (the publish) leaves an address that moved while we hold its
     secret to the drift sweep, for the reason in the module docstring."""
-    if engine not in LOOKUP_ENGINES:
+    if engine not in REGISTERED_ENGINES:
         return "not_applicable"
     wanted = lookup_url(engine, engine_agent_ref)
     if wanted is None:
@@ -217,7 +245,7 @@ async def check_call_start(
 ) -> LookupDrift | None:
     """The drift sweep's leg: read `voice.callStartUrl` back and put it right. None when not
     applicable; `unchecked` when the vendor or our settings could not be read."""
-    if engine not in LOOKUP_ENGINES:
+    if engine not in REGISTERED_ENGINES:
         return None
     try:
         async with tenant_session(tenant_id) as session:
@@ -236,14 +264,17 @@ async def check_call_start(
 
 __all__ = [
     "AGENT_QUERY_PARAM",
+    "BOLNA",
     "LOOKUPS_PATH",
     "LOOKUP_ENGINES",
+    "REGISTERED_ENGINES",
     "LookupDrift",
     "LookupOutcome",
     "call_start_secret_context",
     "check_call_start",
     "ensure_call_start",
     "ensure_call_start_quietly",
+    "lookup_route",
     "lookup_url",
     "open_call_start_secret",
     "read_call_start_secret",
