@@ -695,7 +695,7 @@ describe("the call screen's layout and robustness", () => {
     delete old.mistakes;
     await renderClientPage(page, routes(old));
     expect(await screen.findByText("My number is [redacted].")).toBeTruthy();
-    expect(screen.getByText("Captured details")).toBeTruthy();
+    expect(screen.getByText("What they told you")).toBeTruthy();
   });
 
   it("names the card that failed by its own title, not a neighbour's", async () => {
@@ -729,8 +729,8 @@ describe("the call screen's layout and robustness", () => {
     // then the rest.
     const order = [...container.querySelectorAll("h2")].map((h) => h.textContent);
     const at = (title: string) => order.findIndex((t) => t?.startsWith(title));
-    expect(at("Captured details")).toBeGreaterThan(-1);
-    expect(at("Captured details")).toBeLessThan(at("Conversation"));
+    expect(at("What they told you")).toBeGreaterThan(-1);
+    expect(at("What they told you")).toBeLessThan(at("Conversation"));
   });
 });
 

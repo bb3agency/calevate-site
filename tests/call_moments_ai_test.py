@@ -278,7 +278,7 @@ def test_a_suggestion_lands_on_its_turn_with_our_label_for_a_captured_field() ->
         (2, 6_000, "model", "approximate"),
         (3, 11_000, "model", "approximate"),
     ]
-    assert placed[0]["label"] == placed[0]["label_redacted"] == "Product wanted captured", (
+    assert placed[0]["label"] == placed[0]["label_redacted"] == "Gave their product wanted", (
         "a captured-field label is ours, so no value the model wrote can reach it"
     )
     assert placed[1]["category"] == "details"
@@ -297,7 +297,7 @@ def test_a_suggestion_with_no_line_or_no_time_is_dropped() -> None:
 
 def test_an_empty_model_label_falls_back_to_the_plain_one() -> None:
     placed = _place([MomentCandidate(line=2, kind="strong_interest")])
-    assert placed[0]["label"] == "Strong interest"
+    assert placed[0]["label"] == "Sounded keen"
 
 
 def test_merged_moments_are_capped_at_eight() -> None:

@@ -21114,7 +21114,9 @@ export interface components {
          *
          *     `source` says how much to trust the TURN: a `derived` marker was found by matching a
          *     captured value or the opt-out detector, a `model` one is a suggestion from an unscored
-         *     model (D-36) and the screen says "Suggested". `precision` says how much to trust the
+         *     model (D-36). The screen does not show it: `label` is the owner's sentence for the
+         *     moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
+         *     `precision` says how much to trust the
          *     TIME: `approximate` when the turn's time is the voice platform's rough position
          *     (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
          */
@@ -22588,11 +22590,13 @@ export interface components {
          * Capability
          * @description One yes/no judgement about what the business does with its callers.
          *
-         *     `applies` is None only in the UNKNOWN profile (`Capabilities.unknown`): no run has judged
-         *     this account yet. A judged answer is always True or False with a reason
-         *     (`capability_problems`). `reason` comes before `applies` so the model writes its grounds
-         *     before its verdict: in JSON generated left to right, a reason written after the verdict
-         *     cannot inform it.
+         *     `applies` is None when nothing the business says shows it: no run has judged the account
+         *     yet (`Capabilities.unknown`), or the run found no words of the owner's that settle it, or
+         *     gave a verdict whose quoted evidence the code could not find in the owner's details
+         *     (`apps/workers/business_copy.ground_capabilities`). A verdict of True or False always
+         *     carries a reason (`capability_problems`). `reason` comes before `applies` so the model
+         *     writes its grounds before its verdict: in JSON generated left to right, a reason written
+         *     after the verdict cannot inform it.
          */
         Capability: {
             /** Applies */

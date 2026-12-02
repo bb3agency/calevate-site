@@ -43,6 +43,7 @@ from apps.workers.moments import (
     merge_moments,
 )
 from apps.workers.pipeline import _persist_extraction
+from calevate_shared.extraction import MOMENT_KINDS
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
 
@@ -139,7 +140,7 @@ def test_a_derived_label_names_the_field_and_never_the_value() -> None:
         field_labels={"phone": "Callback number", "slot": "Appointment slot"},
     )
     labels = [m["label"] for m in moments]
-    assert labels == ["Appointment slot captured", "Callback number captured"]
+    assert labels == ["Gave their appointment slot", "Gave their callback number"]
     for moment in moments:
         assert "9876543210" not in moment["label"]
         assert moment["label_redacted"] == moment["label"], (
@@ -182,7 +183,7 @@ def test_a_field_label_the_client_never_set_falls_back_readably() -> None:
     moments = derive_moments(
         turns=CALL, extraction={"appointment_slot": "Tuesday at four"}, field_labels={}
     )
-    assert moments[0]["label"] == "Appointment slot captured"
+    assert moments[0]["label"] == "Gave their appointment slot"
 
 
 # --- 3. merging, and which half gives way ------------------------------------
@@ -255,9 +256,9 @@ def test_model_markers_fill_only_the_room_the_cap_leaves() -> None:
 # --- 4. the read path: redaction, and degrading rather than exploding ---------
 
 
-def test_the_wire_label_follows_the_same_switch_as_the_transcript() -> None:
-    """Hard rule 5. A model label quotes the caller, so the redacted form is the default
-    and the raw one is reachable only through the endpoint that audits the read."""
+def test_a_model_label_is_never_shown_on_either_view() -> None:
+    """Hard rule 5 and the owner's words (2 Dec 2026). A model label quotes the caller and
+    is the model's phrasing, so neither view shows it: both read the kind's sentence."""
     stored = [
         {
             "at_ms": 21_000,
@@ -267,8 +268,8 @@ def test_the_wire_label_follows_the_same_switch_as_the_transcript() -> None:
             "source": "model",
         }
     ]
-    assert _moments_out(stored, raw=False)[0].label == "Caller gave [phone] as the callback"
-    assert _moments_out(stored, raw=True)[0].label == "Caller gave 9876543210 as the callback"
+    for raw in (False, True):
+        assert _moments_out(stored, raw=raw)[0].label == MOMENT_KINDS["complaint"][1]
 
 
 def test_a_marker_shape_a_later_release_retired_is_dropped_not_raised_on() -> None:
@@ -336,9 +337,9 @@ def test_a_captured_marker_is_named_as_the_details_list_names_its_field() -> Non
     ]
     for raw in (False, True):
         out = _moments_out(stored, raw=raw, labels={"notes": "Extra Details"})
-        assert [m.label for m in out] == ["Extra Details captured", "Asked not to be called"]
+        assert [m.label for m in out] == ["Gave their extra details", "Asked not to be called"]
     # A field the list does not name keeps the label it was stored with.
-    assert _moments_out(stored, raw=False, labels={"other": "X"})[0].label == "Notes captured"
+    assert _moments_out(stored, raw=False, labels={"other": "X"})[0].label == "Gave their notes"
 
 
 def test_the_wire_order_is_time_order_whatever_the_column_holds() -> None:
@@ -395,8 +396,8 @@ def test_a_model_moment_with_no_redacted_label_is_dropped_rather_than_leaked() -
         }
     ]
     assert _moments_out(leaky, raw=False) == []
-    # ...and the audited raw view still shows it, because that view is allowed to.
-    assert [m.label for m in _moments_out(leaky, raw=True)] == ["Caller gave 9876543210"]
+    # ...and the audited raw view shows the kind's sentence, never the caller's words.
+    assert [m.label for m in _moments_out(leaky, raw=True)] == [MOMENT_KINDS["complaint"][1]]
 
 
 def test_the_module_and_the_wire_agree_on_the_closed_sets() -> None:
@@ -480,7 +481,7 @@ async def test_a_marker_written_by_the_worker_is_read_back_by_the_api() -> None:
     async with tenant_session(tenant_id) as session:
         detail = await get_call(session, call_id, raw=False)
     assert [(m.at_ms, m.label, m.source) for m in detail.moments] == [
-        (8_000, "Appointment slot captured", "derived")
+        (8_000, "Gave their appointment slot", "derived")
     ]
 
 

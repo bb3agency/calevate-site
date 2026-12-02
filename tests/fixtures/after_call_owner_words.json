@@ -1,0 +1,87 @@
+{
+  "_about": "Calls as the owner reads them back: what our code writes about where a call got to and what a key moment says. tests/after_call_owner_words_test.py runs every case and holds each sentence to the owner's vocabulary (no quoted step name, no 'captured' or 'suggested', no field key, no id).",
+  "where_cases": [
+    {
+      "id": "dec01_stopped_at_two_of_seven",
+      "title": "1 Dec 2026: the call stopped at step 2 of 7 and the summary said it stopped before \"Dashboard\", the seventh",
+      "steps": ["Why we called", "Sign in", "Language", "Add a farm", "First entry", "Reports", "Dashboard"],
+      "reading": {"1": "reached", "2": "reached", "7": "not_reached"},
+      "old_summary": "The caller signed in and asked to finish the rest later. The call stopped before \"Dashboard\".",
+      "expect": "The call got as far as step 2 of 7, Sign in."
+    },
+    {
+      "id": "dec01_only_the_last_step_judged",
+      "title": "Every step unclear but the last, judged not reached: the last step is not where the call stopped",
+      "steps": ["Why we called", "Sign in", "Language", "Add a farm", "First entry", "Reports", "Dashboard"],
+      "reading": {"7": "not_reached"},
+      "old_summary": "The caller signed in. The call stopped before \"Dashboard\".",
+      "expect": "No step of the script was clearly done."
+    },
+    {
+      "id": "stopped_before_the_first_step",
+      "title": "The caller said no at the first step",
+      "steps": ["Why we called", "Book a visit"],
+      "reading": {"1": "not_reached", "2": "not_reached"},
+      "old_summary": "The caller was busy. The call stopped before \"Why we called\" or the step after it.",
+      "expect": "The call stopped before its first step, Why we called."
+    },
+    {
+      "id": "every_step",
+      "title": "A finished call",
+      "steps": ["Greeting", "Book a visit", "Close"],
+      "reading": {"1": "reached", "2": "reached", "3": "reached"},
+      "old_summary": "The caller booked a visit. The call reached \"Close\".",
+      "expect": "The call went through every step of the script."
+    },
+    {
+      "id": "side_step_not_needed",
+      "title": "A side step the call never went into is not a step it stopped short of",
+      "steps": ["Greeting", "side:Sign up first", "Sign in", "First entry"],
+      "reading": {"1": "reached", "3": "reached", "4": "not_reached"},
+      "old_summary": "The caller signed in. The call reached \"Sign in\" and did not reach \"First entry\".",
+      "expect": "The call got as far as step 3, Sign in."
+    }
+  ],
+  "field_labels": [
+    {"label": "Why not using yet", "type": "text", "expect": "Said why not using yet"},
+    {"label": "Phone Type", "type": "enum", "expect": "Gave their phone type"},
+    {"label": "PAN number", "type": "text", "expect": "Gave their PAN number"},
+    {"label": "Interested in a demo", "type": "bool", "expect": "Said whether interested in a demo"},
+    {"label": "Why not using yet captured", "type": null, "expect": "Said why not using yet"},
+    {"label": "  ", "type": null, "expect": "Gave a detail"}
+  ],
+  "stored_moments": [
+    {
+      "id": "dec01_field_marker_stored_before",
+      "title": "1 Dec 2026: \"Why not using yet captured\" under \"Details\" and \"Suggested\"",
+      "moment": {"at_ms": 21000, "turn_idx": 3, "kind": "field_captured", "category": "details", "label": "Why not using yet captured", "label_redacted": "Why not using yet captured", "source": "model", "precision": "approximate", "importance": 2, "field": "why_not_using"},
+      "labels": {},
+      "types": {"why_not_using": "text"},
+      "expect": "Said why not using yet"
+    },
+    {
+      "id": "dec01_model_tag_shown_raw",
+      "title": "1 Dec 2026: \"Caller deferred installation steps to later\", the model's own words",
+      "moment": {"at_ms": 52000, "turn_idx": 9, "kind": "callback_agreed", "category": "details", "label": "Caller deferred installation steps to later", "label_redacted": "Caller deferred installation steps to later", "source": "model", "precision": "approximate", "importance": 2},
+      "labels": {},
+      "types": {},
+      "expect": "Asked to be called back"
+    },
+    {
+      "id": "core_field_by_the_business_label",
+      "title": "A core field's marker is named as the details list names it",
+      "moment": {"at_ms": 8000, "turn_idx": 1, "kind": "field_captured", "category": "details", "label": "Notes captured", "label_redacted": "Notes captured", "source": "derived", "precision": "exact", "importance": 2, "field": "need"},
+      "labels": {"need": "What They Need"},
+      "types": {"need": "text"},
+      "expect": "Said what they need"
+    },
+    {
+      "id": "opt_out_derived",
+      "title": "A derived opt-out keeps its sentence",
+      "moment": {"at_ms": 30000, "turn_idx": 5, "kind": "opt_out", "category": "attention", "label": "Asked not to be called again", "label_redacted": "Asked not to be called again", "source": "derived", "precision": "exact", "importance": 3},
+      "labels": {},
+      "types": {},
+      "expect": "Asked not to be called again"
+    }
+  ]
+}

@@ -169,7 +169,7 @@ def test_without_a_reading_only_the_step_the_call_never_got_to_is_said() -> None
         TranscriptTurn(call_id=CALL_ID, idx=2, speaker="agent", text="Now record an expense."),
     ]
     facts = step_truth.facts_of(script, None, turns)
-    assert step_truth.where_it_got_to(facts) == 'The call did not get to "Record an expense".'
+    assert step_truth.where_it_got_to(facts) == "The call ended on step 3 of 3, Record an expense."
     finished = step_truth.facts_of(script, None, turns[:2])
     assert step_truth.where_it_got_to(finished) is None
 

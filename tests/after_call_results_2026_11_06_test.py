@@ -180,7 +180,7 @@ def _stored(label: Any, *, source: str = "model") -> dict[str, Any]:
 def test_a_stored_moment_with_no_words_is_not_sent() -> None:
     stored = [_stored(""), _stored("  "), _stored("Asked how to use the app")]
     for raw in (False, True):
-        assert [m.label for m in _moments_out(stored, raw=raw)] == ["Asked how to use the app"]
+        assert [m.label for m in _moments_out(stored, raw=raw)] == [MOMENT_KINDS["complaint"][1]]
 
 
 def test_a_new_moment_never_stores_blank_words() -> None:
@@ -209,7 +209,7 @@ def test_a_new_moment_never_stores_blank_words() -> None:
         assert marker["label"].strip() and marker["label_redacted"].strip()
     by_kind = {m["kind"]: m for m in placed}
     assert by_kind["complaint"]["label"] == MOMENT_KINDS["complaint"][1]
-    assert by_kind["field_captured"]["label"] == "Need captured"
+    assert by_kind["field_captured"]["label"] == "Gave their need"
 
 
 def test_a_label_redaction_empties_falls_back_to_the_kinds_words() -> None:

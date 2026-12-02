@@ -477,24 +477,21 @@ describe("key moments in the call", () => {
     );
     await screen.findByText(/^key moments$/i);
     expect(momentRows().map((li) => li.textContent)).toEqual([
-      "0:08Appointment slot capturedDetails",
-      "~0:21Caller asked about paymentNext step· Suggested",
+      "0:08Appointment slot capturedWhat they said",
+      "~0:21Caller asked about paymentNext step",
       "0:34Caller asked not to be called againNeeds attention",
     ]);
     expect(screen.getByText(/~ means about/)).toBeTruthy();
   });
 
-  it("marks only the model's moment as suggested", async () => {
-    // The provenance is the trust signal (D-36): a model moment is a suggestion.
+  it("never labels a moment with our own word for who placed it", async () => {
+    // "Suggested" was our word, not the owner's (2 Dec 2026): the row is the moment alone.
     await renderClientPage(
       page,
       routes(detail({ moments: MOMENTS }), { [REC_PATH]: LINK }),
     );
     await screen.findByText(/^key moments$/i);
-    const suggested = momentRows().filter((li) => li.textContent?.includes("Suggested"));
-    expect(suggested.map((li) => li.textContent)).toEqual([
-      "~0:21Caller asked about paymentNext step· Suggested",
-    ]);
+    expect(momentRows().filter((li) => /suggested/i.test(li.textContent ?? ""))).toEqual([]);
   });
 
   it("seeks to an exact moment, and a couple of seconds early to an approximate one", async () => {

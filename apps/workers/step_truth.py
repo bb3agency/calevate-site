@@ -42,6 +42,12 @@ from calevate_shared.call_script import CallScript
 from calevate_shared.events import TranscriptTurn
 from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec, whole_call_detail
 
+from apps.api.crm.review_words import (
+    step_phrase,
+    where_sentence,
+    with_where_sentence,
+    without_where,
+)
 from apps.api.crm.step_progress import StepProgress, progress_values, side_steps
 from apps.workers.redaction import redact
 from apps.workers.step_progress import step_names, steps_of
@@ -313,36 +319,32 @@ def _step_name(facts: StepFacts, step: int) -> str:
     return redact(" ".join(facts.names.get(step, "").split())).text.rstrip(".")
 
 
+def _main(facts: StepFacts) -> list[int]:
+    """The script's main steps: side steps and steps named for an absence are not the path a
+    call walks."""
+    return sorted(n for n in facts.names if n not in facts.branches)
+
+
+def _step_phrase(facts: StepFacts, step: int) -> str:
+    names = {n: _step_name(facts, n) for n in facts.names}
+    return step_phrase(step, _main(facts), names)
+
+
 def where_it_got_to(facts: StepFacts) -> str | None:
-    """The summary's code-built half: one English sentence saying how far the call got
-    through its script's main steps (side steps and steps named for an absence are not the
-    path a call walks). None when there is nothing the code can say.
+    """The summary's code-built half: one English sentence saying where the call stopped in
+    its script (`crm/review_words.where_sentence`). None when there is nothing the code can
+    say.
 
     Built rather than asked for because the model's own account was false twice running
     (27 and 28 Nov 2026: "confirmed completion of all steps" on calls that stopped two
     steps short), and scrubbing its words after the fact was widened twice and still
-    missed. From a reading: every main step reached, or the furthest reached and the first
-    one missed. From the words alone (no reading): only the first step the call did not
-    get to, because silence about a step is not evidence it was done."""
-    main = sorted(n for n in facts.names if n not in facts.branches)
-    if not main:
-        return None
-    missed = [n for n in main if n in facts.missed]
-    if facts.progress is None:
-        return f'The call did not get to "{_step_name(facts, missed[0])}".' if missed else None
-    reached = [n for n in main if n in facts.reached]
-    if reached and len(reached) == len(main):
-        return "The call went through every step of the script."
-    if not missed:
-        return f'The call reached "{_step_name(facts, reached[-1])}".' if reached else None
-    stop = next((n for n in missed if not reached or n > reached[-1]), missed[0])
-    left = sum(1 for n in main if n > stop and n not in facts.reached)
-    more = "" if not left else " or the step after it" if left == 1 else f" or the {left} after it"
-    if not reached or stop < reached[0]:
-        return f'The call stopped before "{_step_name(facts, stop)}"{more}.'
-    return (
-        f'The call reached "{_step_name(facts, reached[-1])}" and did not reach '
-        f'"{_step_name(facts, stop)}"{more}.'
+    missed."""
+    return where_sentence(
+        {n: _step_name(facts, n) for n in facts.names},
+        _main(facts),
+        facts.reached,
+        facts.missed,
+        judged=facts.progress is not None,
     )
 
 
@@ -351,13 +353,9 @@ def with_where_it_got_to(summary: str, facts: StepFacts) -> str:
     the whole job done taken out (`without_unreached`), then `where_it_got_to`. The prose
     is what the caller wanted and said; how far the call got is the code's. Empty prose
     stays empty: a summary still to be written in English (the language pass) is not
-    replaced by the clause alone. Composing twice adds the clause once."""
-    prose = _true_prose(summary, facts).strip()
-    clause = where_it_got_to(facts)
-    if not prose or clause is None or clause in prose:
-        return prose
-    end = "" if prose[-1:] in (".", "!", "?") else "."
-    return f"{prose}{end} {clause}"
+    replaced by the clause alone. Composing twice adds the clause once, and a summary
+    stored with an earlier release's sentence gets this one in its place."""
+    return with_where_sentence(_true_prose(without_where(summary), facts), where_it_got_to(facts))
 
 
 def _true_prose(text: str, facts: StepFacts) -> str:
@@ -482,7 +480,7 @@ def settle(
     update: dict[str, Any] = {}
     if changed:
         update["data"] = data
-    name = facts.names.get(goal_step, "") if goal_step is not None else ""
+    name = _step_phrase(facts, goal_step) if goal_step is not None else ""
     if extraction.goal_reached in ("yes", "unclear") and goal_missed:
         # The call came to the goal's step and it did not happen: by the end of the call the
         # goal is not met, which is `no`. `unclear` is for a call that never came to it, and
@@ -500,11 +498,11 @@ def settle(
         # not a goal the call never came to.
         update["goal_reached"] = "no"
         update["goal_reason"] = (
-            f"The call stopped before {name} and a call back was asked for to finish."
+            f"The call stopped before {name}, and a call back was asked for to finish."
         )
     elif extraction.goal_reached == "yes" and goal_judged and goal_step is not None:
         update["goal_reached"] = "unclear"
-        update["goal_reason"] = f"The call does not show that {name} was done."
+        update["goal_reason"] = f"The call does not show {name} as done."
     elif extraction.goal_reason:
         reason = without_unreached(extraction.goal_reason, facts)
         if reason != extraction.goal_reason:

@@ -4589,7 +4589,7 @@
       },
       "model_summary": "The caller installed the app and logged in with the agent's help. The call ended with the agent saying the setup was complete.",
       "engine_summary": "The caller completed the full app setup with the agent's guidance.",
-      "expect_clause": "The call reached \"Why we called\" and did not reach \"Dashboard\" or the step after it."
+      "expect_clause": "The call got as far as step 2 of 10, Why we called."
     },
     {
       "id": "founder_0048_all_steps_claimed",
@@ -4620,7 +4620,7 @@
       },
       "model_summary": "The caller agreed to install the app on their phone, including adding a branch, recording an entry and saving a sale. They confirmed completion of all steps and the app is now installed.",
       "engine_summary": "All steps of the setup were completed successfully.",
-      "expect_clause": "The call reached \"First entry\" and did not reach \"Dashboard\" or the step after it."
+      "expect_clause": "The call got as far as step 8, First entry."
     },
     {
       "id": "unclear_end_no_completion",
@@ -4638,7 +4638,7 @@
       },
       "model_summary": "The caller chose a plan and everything is done.",
       "engine_summary": "",
-      "expect_clause": "The call reached \"Reason\"."
+      "expect_clause": "The call got as far as step 2 of 5, Reason."
     },
     {
       "id": "finished_call_keeps_its_prose",
