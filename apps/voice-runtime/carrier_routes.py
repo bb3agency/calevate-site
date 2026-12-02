@@ -82,6 +82,12 @@ PERSON_RING_S: Final = 30
 _REF: Final = re.compile(r"^pipecat:[0-9a-f-]{36}:[0-9a-f-]{36}$")
 _LEG_FIELD: Final = re.compile(r"^Legs\[(\d{1,2})\]\[(\w{1,40})\]$")
 
+#: Which fields name the call and say what happened, for a call and for a transfer
+#: (`plivo/voice_xml_routing.md`, "Dial Action URL Parameters" and "Dial Callback URL
+#: Parameters"; Exotel's own names beside Plivo's).
+_CALL_FIELDS: Final = (("CallUUID", "CallSid", "RequestUUID"), ("CallStatus", "Status"))
+_PERSON_FIELDS: Final = (("DialALegUUID", "CallUUID"), ("DialAction", "DialStatus"))
+
 _XML: Final = "application/xml"
 _HANG_UP: Final = (
     '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup reason="busy"/></Response>'
@@ -107,7 +113,8 @@ def plivo_hand_over_document(*, to: str, caller_id: str, result_address: str) ->
     """Ring the person, showing the number the caller rang."""
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Dial callerId={quoteattr(caller_id)} timeout="{PERSON_RING_S}" redirect="false" '
+        f'<Dial callerId={quoteattr(caller_id)} timeout="{PERSON_RING_S}" '
+        f'timeLimit="{get_settings().hand_over_max_minutes * 60}" redirect="false" '
         f"action={quoteattr(result_address)} callbackUrl={quoteattr(result_address)}>"
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
@@ -367,8 +374,12 @@ async def _receive(
 ) -> dict[str, str]:
     _admit(request, carrier)
     fields = await carrier_fields(request)
-    call_id = _word(fields, "CallUUID", "CallSid", "DialALegUUID", "RequestUUID")
-    status = _word(fields, "CallStatus", "Status", "DialStatus", "DialAction").lower()
+    # A transfer's callbacks are told apart by their own words only. Any `CallStatus` beside them
+    # is the caller's, the same on each, and would make the one that carries the person's
+    # seconds a repeat of the one before it.
+    named, stated = _PERSON_FIELDS if kind == "person" else _CALL_FIELDS
+    call_id = _word(fields, *named)
+    status = _word(fields, *stated).lower()
     if not call_id or not status:
         alert("ROUTE_HANDLER", "webhook_unkeyable", engine=ENGINE)
         return acknowledge_ignored(

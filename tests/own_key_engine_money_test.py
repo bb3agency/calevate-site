@@ -28,7 +28,7 @@ from apps.api.engine.bolna import BolnaEngine
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from calevate_shared.config import Settings
-from calevate_shared.engine import ExecutionSnapshot
+from calevate_shared.engine import ExecutionSnapshot, HandoffLeg
 from calevate_shared.events import CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -164,6 +164,48 @@ async def test_a_call_is_metered_at_the_attested_minute_and_our_models_tokens(
     assert meta["voice_tier"] == ("clear" if rate_key == "studio" else "studio")
     assert rows["llm_ktok_in"][0] == Decimal(9)
     assert rows["llm_ktok_out"][0] == Decimal("0.3")
+
+
+async def test_a_transferred_call_costs_the_agents_minutes_and_then_two_lines(
+    clean_prices: None,
+) -> None:
+    """42 s with the agent, a caller on the line for 140 s and a person for 90 s. The client is
+    billed the caller's 140 s; we pay one agent minute, then the line: the caller's leg is two
+    and a half minutes of which the agent's minute holds one, and the person's is one and a
+    half."""
+    await _attest("pipecat", "studio", "3.90")
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _snapshot("pipecat", ref, call_id, 140).model_copy(
+        update={
+            "handoff": HandoffLeg(
+                outcome="connected", raw_status="completed", duration_s=90, engine_left_after_s=42
+            )
+        }
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["telephony_s"][0] == Decimal(140)
+    qty, unit, meta = rows["platform_min"]
+    assert Decimal(meta["billed_minutes"]) == 1 and Decimal(meta["line_minutes"]) == 3
+    assert unit is not None
+    assert (qty * unit).quantize(Decimal("0.01")) == Decimal("5.04")
+    # A late report runs the pipeline again and costs nothing again.
+    assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+
+
+async def test_a_transferred_call_with_no_line_price_is_unpriced_and_names_it(
+    clean_prices: None,
+) -> None:
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    leg = HandoffLeg(outcome="unknown", raw_status="", engine_left_after_s=42)
+    snapshot = _snapshot("pipecat", ref, call_id, 140).model_copy(update={"handoff": leg})
+    await pipeline._meter(tenant_id, call_id, snapshot)
+    _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
+    assert unit is None and meta["engine_rate_key"] == "carrier"
+    # Nobody said how long the person talked, so it is counted at the longest it can have been.
+    assert Decimal(meta["line_minutes"]) == Decimal("3.5")
 
 
 async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: None) -> None:

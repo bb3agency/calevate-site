@@ -38,7 +38,8 @@ from apps.api.engine.carriers import RING_SECONDS, CarrierEvent, carrier, read_e
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
-from apps.api.worker.voice_service import queue_ingest, record_inbound_call
+from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
+from apps.workers.storage import object_exists, recording_key
 
 log = get_logger(__name__)
 
@@ -109,6 +110,44 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     return await apply_event(*found, event)
 
 
+#: `DialAction` words that mean the person answered.
+_PERSON_PICKED_UP: Final = frozenset({"answer", "connected"})
+
+
+def _all_in(row: CallRow) -> bool:
+    """Everything about a reported call is in: the caller's leg and, when one was asked for, the
+    person's. Their callbacks race each other, so whichever is last closes it; the sweep closes
+    one whose last never comes."""
+    return (
+        row.settled_at is None
+        and row.reported_at is not None
+        and row.carrier_over_at is not None
+        and (row.handed_over_at is None or row.person_heard_of)
+    )
+
+
+async def _close_whole(
+    session: AsyncSession, row: CallRow, *, seconds: int | None = None, recorded: bool = False
+) -> None:
+    """Settle a transferred call at the caller's whole leg, the person's part included: what the
+    client is billed for, as on a line the other engine rents us
+    (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/phone-numbers.md`, "A
+    transferred call"). What our loop's part and each leg cost is `pipeline._transferred_line`."""
+    length = row.carrier_s or seconds
+    if length is None and row.answered_at is not None:
+        over = row.carrier_over_at or datetime.now(UTC)
+        length = max(0, round((over - row.answered_at).total_seconds()))
+    await _close(
+        session,
+        row,
+        status="completed",
+        cause=row.cause if row.reported_at is not None else "report_lost",
+        seconds=length or 0,
+        ended_at=row.carrier_over_at,
+        recorded=recorded,
+    )
+
+
 async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
     """What became of the person a caller was put through to (`Dial` results,
     `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`)."""
@@ -116,6 +155,8 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
         return "unknown"
     tenant_id, call_id = records.parse_call_ref(ref)
     status = str(fields.get("DialStatus") or "").lower() or None
+    if status is None and str(fields.get("DialAction") or "").lower() in _PERSON_PICKED_UP:
+        status = "completed"
     seconds = str(fields.get("DialBLegDuration") or "")
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -130,6 +171,9 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
                 "seconds": int(seconds) if seconds.isdigit() else None,
             },
         )
+        row = await records.load_call(session, call_id, lock=True)
+        if row is not None and _all_in(row):
+            await _close_whole(session, row)
     return f"person:{status or 'heard'}"
 
 
@@ -147,22 +191,23 @@ async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> st
         await session.execute(
             text(
                 "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()), "
+                "carrier_s = COALESCE(carrier_s, :seconds), "
                 "carrier_call_id = COALESCE(carrier_call_id, :ccid), updated_at = now() "
                 "WHERE id = :id"
             ),
-            {"id": call_id, "ccid": event.carrier_call_id},
+            {"id": call_id, "ccid": event.carrier_call_id, "seconds": event.duration_s or None},
         )
         if row.settled_at is not None:
             return "already_settled"
         if row.opened_at is None:
             await _close_unopened(session, row, event)
             return "closed"
-        if row.reported_at is not None:
-            # Handed over, and now the person's conversation is over too.
-            await _close(session, row, status="completed", cause=row.cause)
+        now_held = await records.load_call(session, call_id)
+        if now_held is not None and _all_in(now_held):
+            await _close_whole(session, now_held)
             return "closed_after_hand_over"
-    # Answered and unreported: the loop's account is on its way, or the sweep takes over.
-    return "awaiting_report"
+    # The loop's report, or word of the person, is on its way, or the sweep takes over.
+    return "awaiting_report" if row.reported_at is None else "awaiting_person"
 
 
 async def _progress(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
@@ -191,15 +236,17 @@ def _alarm_unanswered(row: CallRow) -> None:
 
 
 async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
-    """A call the loop never took: nobody picked up, or somebody did and met silence."""
-    silent = event.status == "completed"
-    if silent:
+    """A call the loop never took: nobody picked up, or somebody did and was refused, or met
+    silence. A refusal left its reason in `cause`, and only silence is an outage."""
+    connected = event.status == "completed"
+    refused = row.cause
+    if connected and not refused:
         _alarm_unanswered(row)
     await _close(
         session,
         row,
-        status="failed" if silent else event.status,
-        cause="loop_unreachable" if silent else event.cause,
+        status="failed" if connected else event.status,
+        cause=refused or ("loop_unreachable" if connected else event.cause),
     )
 
 
@@ -211,11 +258,12 @@ async def _close(
     cause: str,
     seconds: int | None = None,
     ended_at: datetime | None = None,
+    recorded: bool = False,
 ) -> None:
     done = await session.execute(
         text(
             "UPDATE voice_calls SET status = :status, cause = :cause, "
-            "duration_s = COALESCE(duration_s, :seconds), "
+            "duration_s = COALESCE(duration_s, :seconds), recorded = recorded OR :recorded, "
             "ended_at = COALESCE(ended_at, :ended, now()), settled_at = now(), updated_at = now() "
             "WHERE id = :id AND settled_at IS NULL"
         ),
@@ -225,6 +273,7 @@ async def _close(
             "cause": cause[:64],
             "seconds": seconds,
             "ended": ended_at,
+            "recorded": recorded,
         },
     )
     if rowcount_of(done):
@@ -251,29 +300,20 @@ async def _unopened_caller(event: CarrierEvent) -> str:
     tenant_id = UUID(str(number[0]))
     call_id = uuid7()
     async with tenant_session(tenant_id) as session:
-        # An account being erased or closed records nothing more (`retention._WITHDRAW_ROUTES_SQL`).
-        answerer = (
-            await session.execute(
-                text(
-                    "SELECT COALESCE(l.agent_id, a.id), l.id, "
-                    "COALESCE(l.engine_agent_ref, a.engine_agent_ref) FROM phone_numbers n "
-                    "JOIN organizations o ON o.id = n.tenant_id AND o.deleted_at IS NULL "
-                    "AND o.status <> 'churned' "
-                    "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id "
-                    "AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
-                    "LEFT JOIN agents a ON a.id = n.agent_id WHERE n.id = :id"
-                ),
-                {"id": number[1]},
-            )
-        ).first()
-        if answerer is None or not str(answerer[2] or "").startswith(f"{records.ENGINE}:"):
+        found_answer = await answering(session, UUID(str(number[1])))
+        # An account being erased or closed records nothing more (`retention._WITHDRAW_ROUTES_SQL`),
+        # and a call nothing of ours could have answered has nobody to record it against.
+        if (
+            found_answer.refusal == "account_closed"
+            or found_answer.agent_id is None
+            or found_answer.ref is None
+        ):
             return "unknown"
-        ref = str(answerer[2])
         fresh = await records.insert_call(
             session,
             call_id=call_id,
             tenant_id=tenant_id,
-            engine_agent_ref=ref,
+            engine_agent_ref=found_answer.ref,
             direction="inbound",
             carrier=event.carrier,
             carrier_call_id=event.carrier_call_id,
@@ -282,12 +322,16 @@ async def _unopened_caller(event: CarrierEvent) -> str:
             facts=CallFacts(person=event.from_number, ours=event.to_number),
         )
         if fresh:
+            await session.execute(
+                text("UPDATE voice_calls SET cause = :cause WHERE id = :id"),
+                {"id": call_id, "cause": found_answer.refusal or ""},
+            )
             await record_inbound_call(
                 session,
                 tenant_id=tenant_id,
-                agent_id=UUID(str(answerer[0])),
-                line_id=answerer[1],
-                ref=ref,
+                agent_id=found_answer.agent_id,
+                line_id=found_answer.line_id,
+                ref=found_answer.ref,
                 call_id=call_id,
                 person=event.from_number,
                 ours=event.to_number,
@@ -359,6 +403,11 @@ async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
 async def _settle_silent(row: CallRow, now: datetime) -> str:
     stated = await carrier(row.carrier).call(row.carrier_call_id) if row.carrier_call_id else None
     if stated is not None and not stated.terminal:
+        if row.opened_at is not None and row.handed_over_at is None and row.carrier_call_id:
+            # Past the agent's own limit and nobody has taken the caller: the loop has hung, and
+            # the phone company's limit leaves room for a transfer, so it would not end this.
+            await carrier(row.carrier).hang_up(row.carrier_call_id)
+            log.warning("voice_call_hung_up_overrun", extra={"call_id": str(row.id)})
         return "open"
     if stated is None and now - row.created_at < GIVE_UP_AFTER:
         # A dial whose answer was lost: its callback carries our id and may still be coming.
@@ -368,26 +417,30 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
             await apply_event(row.tenant_id, row.id, stated)
             return "closed"
         async with tenant_session(row.tenant_id) as session:
-            await _close(session, row, status="failed", cause="never_heard_of")
+            await _close(session, row, status="failed", cause=row.cause or "never_heard_of")
         return "closed"
+    # Asked before the lock: a store that does not answer leaves the call for the next sweep.
+    uploaded = row.recorded or await object_exists(recording_key(row.tenant_id, row.id))
     async with tenant_session(row.tenant_id) as session:
         held = await records.load_call(session, row.id, lock=True)
         if held is None or held.settled_at is not None:
             return "closed"
-        if held.reported_at is not None:
-            await _close(session, held, status="completed", cause=held.cause)
-            return "closed"
         seconds = stated.duration_s if stated is not None else None
-        ended = stated.ended_at if stated is not None else held.carrier_over_at
-        if seconds is None and ended is not None and held.answered_at is not None:
+        if held.handed_over_at is not None or held.reported_at is not None:
+            await _close_whole(session, held, seconds=seconds, recorded=uploaded)
+            return "closed" if held.reported_at is not None else "unreported"
+        ended = stated.ended_at if stated is not None else None
+        ended = ended or held.carrier_over_at
+        if not seconds and ended is not None and held.answered_at is not None:
             seconds = max(0, round((ended - held.answered_at).total_seconds()))
         await _close(
             session,
             held,
             status="completed",
             cause="report_lost",
-            seconds=seconds or 0,
+            seconds=seconds or held.carrier_s or 0,
             ended_at=ended,
+            recorded=uploaded,
         )
     return "unreported"
 

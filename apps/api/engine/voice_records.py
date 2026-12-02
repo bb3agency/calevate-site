@@ -257,6 +257,11 @@ def parse_call_ref(ref: str) -> tuple[UUID, UUID]:
         raise absent() from None
 
 
+#: The phone company's word for a person's leg that nobody picked up (`DialStatus`,
+#: `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`).
+PERSON_UNREACHED: Final = frozenset({"busy", "failed", "cancel", "timeout", "no-answer"})
+
+
 @dataclass(frozen=True, slots=True)
 class CallRow:
     id: UUID
@@ -277,6 +282,7 @@ class CallRow:
     handed_over_at: datetime | None
     hand_over_status: str | None
     hand_over_s: int | None
+    carrier_s: int | None
     reported_at: datetime | None
     carrier_over_at: datetime | None
     settled_at: datetime | None
@@ -291,6 +297,11 @@ class CallRow:
     @property
     def over(self) -> bool:
         return self.status in TERMINAL_STATUSES
+
+    @property
+    def person_heard_of(self) -> bool:
+        """Is it known what became of the person this caller was put through to?"""
+        return self.hand_over_s is not None or self.hand_over_status in PERSON_UNREACHED
 
     def facts(self) -> CallFacts:
         """Empty once cleared or erased."""
@@ -311,8 +322,8 @@ class CallRow:
 _COLUMNS: Final = (
     "id, tenant_id, engine_agent_ref, direction, carrier, carrier_call_id, status, cause, "
     "time_limit_s, opened_at, answered_at, ended_at, duration_s, prompt_sha256, recorded, "
-    "handed_over_at, hand_over_status, hand_over_s, reported_at, carrier_over_at, settled_at, "
-    "dial_sealed, report_sealed, created_at"
+    "handed_over_at, hand_over_status, hand_over_s, carrier_s, reported_at, carrier_over_at, "
+    "settled_at, dial_sealed, report_sealed, created_at"
 )
 _LOAD_SQL: Final = f"SELECT {_COLUMNS} FROM voice_calls WHERE id = :id"
 
@@ -424,6 +435,22 @@ async def load_calls(tenant_id: UUID, ids: Sequence[UUID]) -> list[CallRow]:
         return [CallRow(*row) for row in rows]
 
 
+async def may_hand_over(ref: EngineAgentRef) -> bool:
+    """Is this agent set to put callers through to a person, on duty now or not?"""
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        return False
+    async with joined_tenant_session(tenant_id) as session:
+        found = await session.execute(
+            text(
+                "SELECT a.handoff_enabled FROM pipecat_agents p JOIN agents a ON a.id = p.agent_id "
+                "WHERE p.engine_agent_ref = :ref"
+            ),
+            {"ref": ref},
+        )
+        return bool(found.scalar())
+
+
 async def live_call_on(ref: EngineAgentRef) -> bool:
     """Is anybody on the line with this agent now?"""
     tenant_id = tenant_of_pipecat_ref(ref)
@@ -442,6 +469,7 @@ async def live_call_on(ref: EngineAgentRef) -> bool:
 
 __all__ = [
     "ENGINE",
+    "PERSON_UNREACHED",
     "AgentRoute",
     "CallFacts",
     "CallRow",
@@ -457,6 +485,7 @@ __all__ = [
     "load_call",
     "load_calls",
     "load_config",
+    "may_hand_over",
     "parse_call_ref",
     "read_agent",
     "read_call",

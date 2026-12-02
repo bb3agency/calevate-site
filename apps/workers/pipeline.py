@@ -100,6 +100,7 @@ from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     TOPUP_FEE_META_KEY,
     MinuteCost,
+    TransferredLine,
     client_voice_tier,
     engine_minute_cost,
 )
@@ -4608,6 +4609,22 @@ def _owes_usage(snapshot: ExecutionSnapshot) -> bool:
     return snapshot.cost is not None or _metered_by_attested_minute(snapshot)
 
 
+def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> TransferredLine | None:
+    """The legs of a call a person took on our own account's line (D-1097), or None. The client
+    is billed the caller's whole leg, as on a line the engine rents us; this is what the part
+    after the engine left costs us. A person who was reached for a time nobody stated is
+    costed at the longest it can have been: the rest of the caller's leg."""
+    leg = snapshot.handoff
+    if leg is None or leg.engine_left_after_s is None:
+        return None
+    engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
+    if leg.duration_s is not None:
+        person_s = Decimal(leg.duration_s)
+    else:
+        person_s = Decimal(0) if leg.outcome == "unreached" else caller_s - engine_s
+    return TransferredLine(engine_s=engine_s, caller_s=caller_s, person_s=person_s)
+
+
 async def _engine_minute_cost(
     tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot
 ) -> MinuteCost:
@@ -4620,19 +4637,22 @@ async def _engine_minute_cost(
     unpriced means a rate was never attested or an agent outlived its withdrawal.
     """
     at = snapshot.ended_at or datetime.now(UTC)
+    seconds = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+    transferred = _transferred_line(snapshot, seconds)
     async with tenant_session(tenant_id) as session:
         priced = await engine_minute_cost(
             session,
             engine=snapshot.engine,
             tenant_id=tenant_id,
             call_id=call_id,
-            seconds=_billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id),
+            seconds=seconds if transferred is None else transferred.engine_s,
             at=at,
             carrier_only=snapshot.billing is not None and snapshot.billing.carrier_only,
             forwarded=snapshot.forwarded,
             engine_agent_ref=snapshot.engine_agent_ref,
             ran_keys=snapshot.billing.keys if snapshot.billing is not None else None,
             ran_voice_plan=snapshot.billing.voice_plan if snapshot.billing is not None else None,
+            transferred=transferred,
         )
     if not priced.priced:
         alert(
@@ -4973,6 +4993,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             return 0
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+        transferred = _transferred_line(snapshot, duration_s)
         # The call's instant, read ONCE: the rows' `occurred_at`, the IST month the counters
         # and rates resolve at all use it. With no `ended_at`, a second clock read could fall
         # past IST midnight on the 1st and count the call into a month its own usage rows
@@ -5082,6 +5103,17 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                         "inr_per_min": str(minute_cost.inr_per_min)
                         if minute_cost.inr_per_min is not None
                         else None,
+                        # The phone line alone, after a person took the call (D-1097).
+                        **(
+                            {
+                                "line_minutes": str(minute_cost.line_minutes),
+                                "line_inr_per_min": str(minute_cost.line_inr_per_min)
+                                if minute_cost.line_inr_per_min is not None
+                                else None,
+                            }
+                            if minute_cost.line_minutes
+                            else {}
+                        ),
                         **(
                             {TOPUP_FEE_META_KEY: str(minute_cost.topup_fee)}
                             if minute_cost.topup_fee is not None
@@ -5228,7 +5260,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 session,
                 month=ist_billing_month(occurred_at),
                 agent_chars=spoken_chars,
-                call_seconds=duration_s,
+                # A person's half of the call is not time the agent could have spoken in.
+                call_seconds=duration_s if transferred is None else transferred.engine_s,
             )
 
         # WHAT THE CLIENT OWES FOR THIS CALL, which is not what it cost us (P1.1/P1.3).

@@ -6346,6 +6346,11 @@ class HandoffLeg(BaseModel):
     #: The vendor's own word, kept verbatim for the operator. Not branched on.
     raw_status: str
     duration_s: int | None = None
+    #: How long the ENGINE was on the call before the person took the caller, on an engine
+    #: whose phone line is our own account's (D-1097). The call's `duration_s` is then the
+    #: caller's whole leg, and both legs after this are the line's price alone. None where the
+    #: engine bills the call to its end itself.
+    engine_left_after_s: int | None = None
     #: A SECOND recording of the same caller exists on the vendor's side.
     #:
     #: **IT IS NOW COPIED, RETAINED AND ERASED LIKE ANY OTHER RECORDING**, and this field

@@ -341,6 +341,7 @@ async def test_the_hand_over_document_rings_only_the_person_we_signed_for(
     address = hand_over_address("http://hooks", "plivo", ref=REF, to=STAFF, caller_id=OURS)
     document = (await hooks.post(address)).text
     assert f"<Number>{STAFF[1:]}</Number>" in document and f'callerId="{OURS[1:]}"' in document
+    assert f'timeLimit="{get_settings().hand_over_max_minutes * 60}"' in document
     moved = address.replace(REF.split(":")[2], str(uuid.uuid4()))
     unsigned = re.sub(r"signature=[^&]+", "signature=0", address)
     for wrong in (moved, unsigned):
@@ -394,9 +395,18 @@ async def test_exotels_callback_is_read_in_each_form_it_comes_in(
 async def test_the_persons_result_is_its_own_event(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
 ) -> None:
-    form = {"DialALegUUID": f"c-{uuid.uuid4()}", "DialStatus": "completed"}
-    await hooks.post(_at("plivo/hand-over-result", ref=REF), data=form)
-    assert (queued[0]["kind"], queued[0]["ref"]) == ("person", REF)
+    """Also when each carries the caller's own `CallStatus`, which is the same on all of them:
+    the one with the person's seconds must not be taken for a repeat."""
+    call = f"c-{uuid.uuid4()}"
+    theirs = {"DialALegUUID": call, "CallUUID": call, "CallStatus": "in-progress"}
+    for more in (
+        {"DialAction": "answer"},
+        {"DialAction": "hangup", "DialBLegDuration": "90"},
+        {"DialStatus": "completed"},
+    ):
+        await hooks.post(_at("plivo/hand-over-result", ref=REF), data={**theirs, **more})
+    assert [(job["kind"], job["ref"]) for job in queued] == [("person", REF)] * 3
+    assert len({job["key_id"] for job in queued}) == 1
 
 
 async def test_a_callback_naming_no_call_is_acknowledged_and_alarmed(

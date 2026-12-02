@@ -499,6 +499,10 @@ class MinuteCost:
     client_rate_key: str = ""
     #: The model of our own key the call answered with (D-764); None on the engine's own.
     own_model: str | None = None
+    #: Minutes of phone line alone in `cost`, at the carrier's attested price: both legs of a
+    #: call after a person took it on our own account's line (D-1097).
+    line_minutes: Decimal = Decimal(0)
+    line_inr_per_min: Decimal | None = None
 
     @property
     def priced(self) -> bool:
@@ -553,6 +557,25 @@ async def _on_brought_number(session: AsyncSession, *, tenant_id: UUID, call_id:
     return brought is True
 
 
+@dataclass(frozen=True, slots=True)
+class TransferredLine:
+    """A call put through to a person on our own account's line: the engine's part is billed at
+    its minute, and after it the line runs on for two legs."""
+
+    #: How long the engine was on the call, the caller's whole leg, and the person's.
+    engine_s: Decimal
+    caller_s: Decimal
+    person_s: Decimal
+
+    def line_minutes(self, *, pulse_s: int) -> Decimal:
+        """Line minutes the engine's own do not already hold. The caller's leg is one call, so
+        it is stepped whole, not from where the engine left it."""
+        beyond = billed_minutes(self.caller_s, pulse_s=pulse_s) - billed_minutes(
+            self.engine_s, pulse_s=pulse_s
+        )
+        return max(beyond, Decimal(0)) + billed_minutes(self.person_s, pulse_s=pulse_s)
+
+
 async def engine_minute_cost(
     session: AsyncSession,
     *,
@@ -566,6 +589,7 @@ async def engine_minute_cost(
     engine_agent_ref: str | None = None,
     ran_keys: str | None = None,
     ran_voice_plan: str | None = None,
+    transferred: TransferredLine | None = None,
 ) -> MinuteCost:
     """This call's supplier cost at the rate attested for its vendor agent's rate key, or
     for the carrier's fee when it ended before the agent spoke (`carrier_only`).
@@ -597,6 +621,10 @@ async def engine_minute_cost(
     model as one per-minute price (evaluation §2), and on our own keys the operator attests one
     figure for the rung, so splitting it across our per-leg rows would invent a breakdown nobody
     quoted. The wallet's top-up fee is added on top of the attested rate (module docstring).
+
+    `transferred` adds the phone line's own minutes, at the carrier's attested price, for a call
+    a person took on our account's line. With no carrier price attested the whole call is
+    unpriced and names that key: a cost with two legs missing would read as complete.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
@@ -656,7 +684,16 @@ async def engine_minute_cost(
                 currency_stated=True,
             ),
         )
-    price = (await attested_minute_prices(session, engine=engine, at=at)).get(rate_key)
+    prices = await attested_minute_prices(session, engine=engine, at=at)
+    price = prices.get(rate_key)
+    line_minutes = (
+        transferred.line_minutes(pulse_s=billed_step_seconds(engine, CARRIER_RATE_KEY))
+        if transferred is not None
+        else Decimal(0)
+    )
+    line = prices.get(CARRIER_RATE_KEY) if line_minutes else None
+    if line_minutes and line is None and price is not None:
+        rate_key, price = CARRIER_RATE_KEY, None
     if price is None or fee is None:
         return MinuteCost(
             rate_key=rate_key,
@@ -666,8 +703,10 @@ async def engine_minute_cost(
             inr_per_min=None if price is None else price.inr_per_min,
             topup_fee=fee,
             cost=CostBreakdown(total_inr=Decimal(0), source_currency="INR", currency_stated=True),
+            line_minutes=line_minutes,
         )
-    total = cost_with_fee(minutes * price.inr_per_min, fee=fee)
+    line_inr = line_minutes * line.inr_per_min if line is not None else Decimal(0)
+    total = cost_with_fee(minutes * price.inr_per_min + line_inr, fee=fee)
     return MinuteCost(
         rate_key=rate_key,
         client_rate_key=route_key,
@@ -678,6 +717,8 @@ async def engine_minute_cost(
         cost=CostBreakdown(
             total_inr=total, platform_inr=total, source_currency="INR", currency_stated=True
         ),
+        line_minutes=line_minutes,
+        line_inr_per_min=line.inr_per_min if line is not None else None,
     )
 
 
@@ -703,6 +744,7 @@ __all__ = [
     "EngineMinutePrice",
     "EngineRateKey",
     "MinuteCost",
+    "TransferredLine",
     "WalletFee",
     "attest_engine_minute_price",
     "attested_minute_prices",

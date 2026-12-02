@@ -2011,6 +2011,8 @@ class VoiceCall(TimestampMixin, Base):
     handed_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hand_over_status: Mapped[str | None] = mapped_column(Text)
     hand_over_s: Mapped[int | None] = mapped_column(Integer)
+    #: The phone company's count of the caller's whole leg, the person's part included.
+    carrier_s: Mapped[int | None] = mapped_column(Integer)
     reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     carrier_over_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Nothing more about this call is expected.

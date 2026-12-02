@@ -104,9 +104,12 @@ from apps.api.engine.voice_sessions import call_prompt, first_words
 
 log = get_logger(__name__)
 
-#: Seconds over the agent's own limit before the phone company ends a call: the loop closes
-#: first, with a goodbye, and this is what stops one whose loop has hung.
+#: Seconds over the agent's own limit before the phone company ends a call nobody can be put
+#: through on: the loop closes first, with a goodbye, and this stops one whose loop has hung.
 TIME_LIMIT_MARGIN_S: Final = 60
+#: The longest limit Plivo documents, its default for a call and for a transfer
+#: (`own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`, "Dial Attributes").
+CARRIER_LIMIT_MAX_S: Final = 14_400
 #: The most calls one reconciliation listing reads. Past it the caller is told there are more.
 LISTING_CAP: Final = 2000
 
@@ -189,6 +192,14 @@ def _iso(value: datetime | None) -> str | None:
     return value.astimezone(UTC).isoformat() if value is not None else None
 
 
+def _agent_seconds(row: CallRow, report: CallReport | None) -> int | None:
+    """How long our loop was on a call it put through to a person; None on any other."""
+    if row.handed_over_at is None or row.answered_at is None:
+        return None
+    left = report.ended_at if report is not None else row.handed_over_at
+    return max(0, round((left - row.answered_at).total_seconds()))
+
+
 def call_document(row: CallRow) -> dict[str, Any]:
     """Everything we hold about a call, as the archive keeps it. `snapshot_of` reads nothing
     else, so a call whose row has been pruned is still read from its archived copy."""
@@ -214,6 +225,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "handedOverAt": _iso(row.handed_over_at),
             "handOverStatus": row.hand_over_status,
             "handOverSeconds": row.hand_over_s,
+            "agentSeconds": _agent_seconds(row, report),
             "settledAt": _iso(row.settled_at),
         },
         "report": report.model_dump(mode="json") if report is not None else None,
@@ -279,11 +291,6 @@ def report_timeline(report: CallReport) -> CallTimeline | None:
     )
 
 
-#: The phone company's word for a person's leg that nobody picked up (`DialStatus`,
-#: `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`).
-_PERSON_UNREACHED: Final = frozenset({"busy", "failed", "cancel", "timeout", "no-answer"})
-
-
 def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
     if not call.get("handedOverAt"):
         return None
@@ -292,10 +299,15 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
         "connected"
         if status == "completed"
         else "unreached"
-        if status in _PERSON_UNREACHED
+        if status in records.PERSON_UNREACHED
         else "unknown"
     )
-    return HandoffLeg(outcome=outcome, raw_status=status, duration_s=call.get("handOverSeconds"))
+    return HandoffLeg(
+        outcome=outcome,
+        raw_status=status,
+        duration_s=call.get("handOverSeconds"),
+        engine_left_after_s=call.get("agentSeconds"),
+    )
 
 
 def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
@@ -516,6 +528,13 @@ class PipecatEngine:
         call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
         limit = ctx.max_call_seconds or agent.config.max_call_duration_s
         line = carrier()
+        line_limit = limit + TIME_LIMIT_MARGIN_S
+        if line.hands_over and await records.may_hand_over(ref):
+            # The limit covers the person's conversation too. The loop still ends its own part
+            # at `limit`, and `workers/voice_calls` hangs up a call whose loop has not.
+            line_limit = min(
+                line_limit + get_settings().hand_over_max_minutes * 60, CARRIER_LIMIT_MAX_S
+            )
         facts = CallFacts(person=to, ours=ctx.from_e164, opening=opening, values=values)
         handle = records.call_ref(tenant_id, call_id)
         # Its own transaction, committed before the dial: the caller's may roll back, and a
@@ -541,7 +560,7 @@ class PipecatEngine:
                 to=to,
                 caller_id=ctx.from_e164,
                 ref=handle,
-                time_limit_s=limit + TIME_LIMIT_MARGIN_S,
+                time_limit_s=line_limit,
             )
         except ProblemError as exc:
             if _nobody_rung(exc):

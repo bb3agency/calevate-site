@@ -995,6 +995,15 @@ class FakeS3:
             raise ClientError({"Error": {"Code": "NoSuchKey", "Message": "gone"}}, "GetObject")
         return {"Body": io.BytesIO(self.objects[Key])}
 
+    def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+        self._check()
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": "404", "Message": "gone"}}, "HeadObject")
+        return {}
+
+    def generate_presigned_url(self, operation: str, **_: Any) -> str:
+        return f"https://store.example.test/{operation}"
+
     def delete_objects(self, *, Bucket: str, Delete: dict[str, Any]) -> dict[str, Any]:
         self._check()
         for item in Delete["Objects"]:

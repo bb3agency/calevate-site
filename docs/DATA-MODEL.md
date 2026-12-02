@@ -468,7 +468,7 @@ pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id, holder TEXT D
 voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
   carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
   answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,
-  hand_over_status, hand_over_s, reported_at, carrier_over_at, settled_at,
+  hand_over_status, hand_over_s, carrier_s, reported_at, carrier_over_at, settled_at,
   dial_sealed JSONB NULL, report_sealed JSONB NULL, created_at, updated_at,
   UNIQUE(carrier_call_id, carrier) WHERE carrier_call_id IS NOT NULL)
   -- One call of our own loop (D-1097), written before the phone rings. The two numbers, what

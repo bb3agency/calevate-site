@@ -318,6 +318,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
+    # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
+    "hand_over_max_minutes": AppliesRule(LIVE),
     # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.

@@ -349,6 +349,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Calls at once across every client. Keep it within the carrier's and the loop's limit.",
         _OWN_LOOP,
     ),
+    "hand_over_max_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest conversation after a caller is put through",
+        "The carrier ends a transferred call after this long.",
+        _OWN_LOOP,
+        details="It stops a line left open by mistake. The agent's own time limit ends only the "
+        "agent's part of the call.",
+    ),
     "plivo_auth_id": _m(
         "voice-engine",
         "own-loop",
@@ -2343,6 +2352,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "thinnest_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
+    "hand_over_max_minutes": ControlHint(unit="minutes", help="5 to 240."),
     "thinnest_reply_length": ControlHint(unit="tokens"),
     "thinnest_interrupt_words": ControlHint(unit="words"),
     "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),

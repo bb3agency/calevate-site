@@ -35,6 +35,7 @@ from calevate_shared.voice_session import (
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY, handoff_spec, on_duty
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.agents.service import (
@@ -125,6 +126,7 @@ async def open_session(request: OpenSession) -> VoiceSession | RefusedSession:
             return await _open(request)
     except _RefusedError as refused:
         ids = {"carrier": request.carrier, **refused.ids}
+        await _note_refusal(refused)
         log.warning("voice_session_refused", extra={**ids, "reason": refused.reason})
         if (advice := _ALARMED.get(refused.reason)) is not None:
             alert(
@@ -142,6 +144,23 @@ async def open_session(request: OpenSession) -> VoiceSession | RefusedSession:
             title="The call could not be prepared in time",
             detail="Our records did not answer in time.",
         ) from None
+
+
+async def _note_refusal(refused: _RefusedError) -> None:
+    """Keep the reason on a call we already hold, so its ending is recorded as the refusal it
+    was and not as a loop that never answered. Not for a claim that was not ours: that says
+    nothing about the call it named."""
+    call_id = refused.ids.get("call_id")
+    if call_id is None or refused.reason in ("claim_not_ours", "call_over"):
+        return
+    async with tenant_session(UUID(refused.ids["tenant_id"])) as session:
+        await session.execute(
+            text(
+                "UPDATE voice_calls SET cause = :reason, updated_at = now() "
+                "WHERE id = :id AND opened_at IS NULL AND settled_at IS NULL"
+            ),
+            {"id": UUID(call_id), "reason": refused.reason},
+        )
 
 
 async def _open(request: OpenSession) -> VoiceSession:
@@ -179,6 +198,17 @@ async def _claim(request: OpenSession) -> CallClaim:
 
 
 # --- a call that came in --------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Answering:
+    """Who answers a number on our own loop, and why they may not."""
+
+    agent_id: UUID | None
+    line_id: UUID | None
+    #: The engine agent of ours that answers; None when nothing on our loop does.
+    ref: str | None
+    refusal: Refusal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,9 +290,10 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
     return tenant_id, call_id
 
 
-async def _answerer(session: AsyncSession, tenant_id: UUID, number_id: UUID) -> _Answerer:
+async def answering(session: AsyncSession, number_id: UUID) -> Answering:
     """The live line the number is on, else the agent that holds it, with every reason not to
-    answer asked in the order an operator would fix them."""
+    answer asked in the order an operator would fix them. One account of it for the call being
+    answered and for the one our loop never saw (`workers/voice_calls`)."""
     row = (
         await session.execute(
             text(
@@ -280,23 +311,48 @@ async def _answerer(session: AsyncSession, tenant_id: UUID, number_id: UUID) -> 
             {"id": number_id},
         )
     ).one()
-    ids = {"tenant_id": str(tenant_id), "agent_id": str(row.agent_id or "")}
+    held = str(row.line_ref or row.agent_ref or "")
+    ours: str | None = held or None
+    if held and engine_of_handle(held, selected=get_settings().engine) != records.ENGINE:
+        # The agent or line moved to another engine and this number, held by our carrier, did
+        # not. What it left here goes on answering it (`agents/engine_moves`).
+        ours = await kept_ref(session, engine=records.ENGINE, like=held)
+    refusal: Refusal | None = None
     if row.deleted_at is not None or row.account == "churned" or row.erasing:
-        raise _RefusedError("account_closed", **ids)
-    if row.held:
-        raise _RefusedError("number_held", **ids)
-    ref = row.line_ref or (row.agent_ref if row.direction in ("inbound", "both") else None)
-    if row.status is None or not ref:
-        raise _RefusedError("no_agent", **ids)
-    if row.status != "live":
-        raise _RefusedError("agent_off", **ids)
-    if row.silence == INBOUND_SILENCE_TRUTHFUL_ANSWER:
+        refusal = "account_closed"
+    elif row.held:
+        refusal = "number_held"
+    elif (
+        row.status is None
+        or not held
+        or (not row.line_ref and row.direction not in ("inbound", "both"))
+    ):
+        refusal = "no_agent"
+    elif row.status != "live":
+        refusal = "agent_off"
+    elif row.silence == INBOUND_SILENCE_TRUTHFUL_ANSWER:
         # Proved unable to tell a caller it is an AI: its numbers are unbound, and this is the
         # call that arrived before they were (hard rule 5).
-        raise _RefusedError("agent_unsafe", **ids)
-    if engine_of_handle(ref, selected=get_settings().engine) != records.ENGINE:
-        raise _RefusedError("agent_elsewhere", **ids)
-    return _Answerer(tenant_id, UUID(str(row.agent_id)), row.line_id, str(ref))
+        refusal = "agent_unsafe"
+    elif ours is None:
+        refusal = "agent_elsewhere"
+    return Answering(
+        agent_id=UUID(str(row.agent_id)) if row.status is not None else None,
+        line_id=row.line_id,
+        ref=ours,
+        refusal=refusal,
+    )
+
+
+async def _answerer(session: AsyncSession, tenant_id: UUID, number_id: UUID) -> _Answerer:
+    found = await answering(session, number_id)
+    if found.refusal is not None or found.agent_id is None or found.ref is None:
+        raise _RefusedError(
+            found.refusal or "no_agent",
+            tenant_id=str(tenant_id),
+            agent_id=str(found.agent_id or ""),
+        )
+    return _Answerer(tenant_id, found.agent_id, found.line_id, found.ref)
 
 
 async def _held_agent(ref: str, session: AsyncSession) -> HeldAgent:
@@ -485,7 +541,8 @@ async def _opened(
     await session.execute(
         text(
             "UPDATE voice_calls SET status = 'in_progress', carrier_call_id = :ccid, "
-            "opened_at = COALESCE(opened_at, now()), answered_at = COALESCE(answered_at, now()), "
+            "cause = '', opened_at = COALESCE(opened_at, now()), "
+            "answered_at = COALESCE(answered_at, now()), "
             "prompt_sha256 = :sha, updated_at = now() WHERE id = :id"
         ),
         {"id": row.id, "ccid": carrier_call_id, "sha": prompt_sha256},
@@ -519,20 +576,23 @@ async def record_report(ref: str, report: CallReport) -> None:
             )
         if row.reported_at is not None:
             return
+        recorded = report.recorded or await was_uploaded(row)
         ids = {"tenant_id": str(tenant_id), "call_id": str(call_id)}
         # A caller put through to a person is still on the line with them: the call settles when
-        # the phone company says that is over, so how the hand-over went is on the same record.
-        waiting = (
-            report.end_reason == "handed_over"
-            and row.settled_at is None
-            and row.carrier_over_at is None
-        )
+        # the phone company has said that is over and how it went, because the client is billed
+        # for the whole of it and our cost is both legs (`workers/voice_calls`).
+        handed = row.handed_over_at is not None
+        waiting = handed and row.settled_at is None
+        # What a call was settled and metered at stays what it lasted, whenever this arrives.
+        keep_length = handed or row.settled_at is not None
         ended = max(report.ended_at, report.answered_at)
         await session.execute(
             text(
                 "UPDATE voice_calls SET reported_at = now(), report_sealed = CAST(:report AS "
-                "jsonb), recorded = :recorded, cause = :cause, answered_at = :answered, "
-                "ended_at = :ended, duration_s = :seconds, "
+                "jsonb), recorded = recorded OR :recorded, cause = :cause, "
+                "answered_at = :answered, "
+                "ended_at = CASE WHEN :keep THEN ended_at ELSE :ended END, "
+                "duration_s = CASE WHEN :keep THEN duration_s ELSE :seconds END, "
                 "status = CASE WHEN :waiting THEN status ELSE :status END, "
                 "settled_at = CASE WHEN :waiting THEN NULL ELSE COALESCE(settled_at, now()) END, "
                 "updated_at = now() WHERE id = :id"
@@ -540,7 +600,8 @@ async def record_report(ref: str, report: CallReport) -> None:
             {
                 "id": call_id,
                 "report": records.seal_report(report, call_id),
-                "recorded": report.recorded,
+                "recorded": recorded,
+                "keep": keep_length,
                 "cause": report.end_reason,
                 "answered": report.answered_at,
                 "ended": ended,
@@ -551,7 +612,7 @@ async def record_report(ref: str, report: CallReport) -> None:
         )
         if not waiting:
             await queue_ingest(session, row)
-    _alarm_on(report, row, ids)
+    _alarm_on(report, row, ids, recorded=recorded)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},
@@ -573,7 +634,23 @@ async def queue_ingest(session: AsyncSession, row: CallRow) -> None:
     )
 
 
-def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str]) -> None:
+async def was_uploaded(row: CallRow) -> bool:
+    """Is this call's audio in our store, whatever the loop said of it? It puts the audio there
+    before it reports, so a lost answer or a loop that died between the two leaves a recording
+    no row names, which no retention clock or erasure would then reach."""
+    from apps.workers.storage import StorageUnavailableError, object_exists, recording_key
+
+    if row.opened_at is None:
+        return False
+    try:
+        return await object_exists(recording_key(row.tenant_id, row.id))
+    except StorageUnavailableError:
+        # The report is worth more than this answer; an erasure asks the store again itself.
+        log.warning("voice_recording_unchecked", extra={"call_id": str(row.id)})
+        return False
+
+
+def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, recorded: bool) -> None:
     if row.prompt_sha256 is not None and report.prompt_sha256 != row.prompt_sha256:
         alert(
             "CORE_LOGIC",
@@ -584,7 +661,7 @@ def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str]) -> None:
             **ids,
         )
     talked = (report.ended_at - report.answered_at).total_seconds()
-    if not report.recorded and talked >= RECORDING_EXPECTED_S:
+    if not recorded and talked >= RECORDING_EXPECTED_S:
         alert(
             "CORE_LOGIC",
             "voice_recording_lost",
@@ -692,8 +769,10 @@ async def _undo_attempt(session: AsyncSession, row: CallRow) -> None:
 
 __all__ = [
     "INGEST_JOB",
+    "Answering",
     "HandOverAnswer",
     "Refusal",
+    "answering",
     "hand_over",
     "open_session",
     "queue_ingest",

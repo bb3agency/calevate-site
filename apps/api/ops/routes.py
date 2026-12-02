@@ -1499,8 +1499,7 @@ _RECOPY_NOTES: Final[dict[str, str]] = {
     "already_copied": "Not queued: we already hold this call's recording.",
     "not_connected": "Not queued: this call never connected, so it has no recording.",
     "own_runtime": (
-        "Not queued: this call ran on our former voice runtime, which no platform holds a "
-        "recording for."
+        "Not queued: this call ran on our own call service, which put no recording away for it."
     ),
 }
 

@@ -2145,6 +2145,16 @@ CROSS JOIN LATERAL unnest(ARRAY[c.recording_url, c.transfer_recording_url]) AS k
 WHERE c.id = ANY(:ids) AND k.object_key IS NOT NULL
 """
 
+#: Calls of our own loop whose audio no pointer names (D-1097). The loop puts it at the call's
+#: fixed key before it reports, so one still being settled, or whose report was lost, may have
+#: audio `calls.recording_url` does not say. One already scheduled is not asked about again.
+_UNPOINTED_RECORDINGS_SQL = f"""
+SELECT c.id, v.settled_at IS NULL, {_CLOCK} + make_interval(days => :floor) AS lawful_at
+FROM calls c JOIN voice_calls v ON v.id = c.id
+WHERE c.id = ANY(:ids) AND c.recording_url IS NULL AND v.opened_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM recording_erasure_holds h WHERE h.call_id = c.id)
+"""
+
 # `ON CONFLICT DO NOTHING` on the (tenant_id, object_key) unique: a retried erasure — the
 # storage outage below rolls the whole transaction back and arq runs it again — must
 # re-record the same hold without failing on its own previous attempt. Nothing about a
@@ -2218,13 +2228,22 @@ async def _erase_recordings(
             {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS},
         )
     ).all()
-    if not rows:
+    unpointed = await session.execute(
+        text(_UNPOINTED_RECORDINGS_SQL), {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS}
+    )
+    found = [(row[0], row[1], row[2]) for row in rows]
+    for call_id, unsettled, lawful_at in unpointed.all():
+        key = storage.recording_key(tenant_id, UUID(str(call_id)))
+        # An unsettled call's audio may land after this, so its destruction is scheduled unseen.
+        if unsettled or await storage.object_exists(key):
+            found.append((call_id, key, lawful_at))
+    if not found:
         return 0, 0, None
 
     now = datetime.now(UTC)
     destroy_now: list[str] = []
     defer: list[tuple[UUID, str, datetime]] = []
-    for call_id, key, lawful_at in rows:
+    for call_id, key, lawful_at in found:
         if lawful_at <= now:
             destroy_now.append(str(key))
         else:
