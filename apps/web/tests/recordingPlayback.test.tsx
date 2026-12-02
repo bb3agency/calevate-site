@@ -95,6 +95,8 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     disclosure_played: true,
     moments: [],
     mistakes: [],
+    mistakes_script: null,
+    mistakes_shown: 3,
     steps: [],
     quality: null,
     signals: [],

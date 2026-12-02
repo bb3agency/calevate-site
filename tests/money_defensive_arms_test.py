@@ -145,7 +145,7 @@ async def test_a_receipt_for_an_unknown_organisation_is_a_404_not_a_crash() -> N
     with pytest.raises(ProblemError) as raised:
         await read_payment_receipt("pay_whatever", principal)
     assert raised.value.status == 404
-    assert "Organization" in str(raised.value.title) or "Organization" in str(raised.value.detail)
+    assert raised.value.title == "Business not found"
 
 
 # --- the top-up attempt we could not record must not take the order down with it --------

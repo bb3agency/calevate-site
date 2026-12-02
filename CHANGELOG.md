@@ -3,6 +3,15 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.6 — 02-Dec-2026
+
+- **Mistakes on real calls.** A speaking habit the healer fixed now says so on the agent's
+  list ("Fixed in your agent"), and the line under the list says "We fixed how the agent
+  speaks" once every habit has a fix in.
+- **Contacts file.** When your column choices can't be remembered, the screen says so.
+- **Plainer lines** on call handling, calling hours, business examples and one Ops setting;
+  the LeadSquared form and the call page fit phone screens.
+
 ## 0.9.5 — 02-Dec-2026
 
 Calls sound right and everything a business reads is in plain words (D-1088..D-1096).

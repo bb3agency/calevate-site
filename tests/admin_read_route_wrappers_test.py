@@ -352,9 +352,12 @@ async def test_the_topup_capability_reports_this_deployments_two_booleans() -> N
         )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert set(body) == {"online_payments_available", "provider_orders_available"}, (
-        "the response names OUR configuration state and must carry no reason code"
-    )
+    assert set(body) == {
+        "online_payments_available",
+        "provider_orders_available",
+        "min_topup_inr",
+        "max_topup_inr",
+    }, "the response names OUR configuration state and must carry no reason code"
     assert body["online_payments_available"] is False
     assert body["provider_orders_available"] is False
 
@@ -385,10 +388,9 @@ async def test_the_capability_answers_off_the_same_selector_every_other_surface_
             CAPABILITY, headers={"Authorization": f"Bearer {member}", "X-Org-Slug": slug}
         )
     assert response.status_code == 200, response.text
-    assert response.json() == {
-        "online_payments_available": True,
-        "provider_orders_available": False,
-    }
+    body = response.json()
+    assert body["online_payments_available"] is True
+    assert body["provider_orders_available"] is False
 
 
 async def test_staff_cannot_read_the_payment_capability() -> None:

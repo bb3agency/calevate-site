@@ -1591,8 +1591,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "speech-habits",
         "Calls a fixed habit may still show on",
-        "Of the watched calls, at most this many may still show a habit for it to count as "
-        "fixed; more puts the block back and hands the habit to our team.",
+        "Most watched calls a fixed habit may still show on. Above this, it goes to our team.",
     ),
     "speech_heal_worse_per_100_calls": _m(
         "healer",

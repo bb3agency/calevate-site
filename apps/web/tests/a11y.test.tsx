@@ -5286,6 +5286,7 @@ const ADMIN_SCREENS: Screen[] = [
           { kind: "opened_again", label: "Greeted the caller again in the middle of the call", calls_7d: 0, calls_30d: 1, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-01T04:30:00Z", fixed_at: "2026-08-05T04:30:00Z", fix_note: "Greet once.", fixed_by: null, state: "fixed" },
         ],
       },
+      "/v1/ops/call-mistakes/speech-heals?limit=101": { window_days: 30, items: [] },
       "/v1/ops/call-mistakes/fixes?limit=101": {
         window_days: 30,
         items: [

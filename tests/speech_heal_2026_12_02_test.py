@@ -525,8 +525,13 @@ async def test_the_call_page_says_fixed_in_your_agent(_on: None) -> None:
                 text("SELECT started_at FROM calls WHERE id = :c"), {"c": call_id}
             )
         ).scalar_one()
-        found = await crm._call_mistakes_out(
-            session, call_id, campaign_id=None, inbound_line_id=None, started_at=started
+        found, _script = await crm._call_mistakes_out(
+            session,
+            call_id,
+            agent_id=agent_id,
+            campaign_id=None,
+            inbound_line_id=None,
+            started_at=started,
         )
     assert [(m.kind, m.fix) for m in found] == [("same_opening", "agent_repaired")]
     async with tenant_session(tenant_id) as session:

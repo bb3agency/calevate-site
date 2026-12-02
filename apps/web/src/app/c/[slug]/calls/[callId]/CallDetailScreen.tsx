@@ -108,7 +108,7 @@ const CONVERSATION_PANEL_CLASS =
  *  window, scrolling inside, beside the facts. */
 const EMBEDDED_CONVERSATION_CLASS =
   "min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand " +
-  "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70vh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
+  "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70dvh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
 
 /** The panel never shrinks below this, however tall the header above it wraps. */
 const MIN_CONVERSATION_PX = 360;

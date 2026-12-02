@@ -159,6 +159,7 @@ describe("the Training tab's mistakes on real calls", () => {
       mistake({ kind: "d", label: "D", state: "agent_watching", fixed_at: "2026-12-02T10:00:00Z" }),
       mistake({ kind: "e", label: "E", state: "agent_fixed", clean_calls: 8, fixed_at: "2026-12-01T10:00:00Z" }),
     ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Show all 5" }));
     const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("Came back · we undid our change"),
@@ -171,6 +172,15 @@ describe("the Training tab's mistakes on real calls", () => {
       expect(r.textContent).not.toContain("Our team is fixing this");
       expect(within(r).queryByRole("button", { name: /Undo/ })).toBeNull();
     }
+  });
+
+  it("says the agent's speech was fixed once every habit has a fix in", async () => {
+    await renderCard([
+      mistake({ kind: "a", label: "A", state: "agent_watching", fixed_at: "2026-12-02T10:00:00Z" }),
+      mistake({ kind: "b", label: "B", state: "agent_fixed", clean_calls: 8, fixed_at: "2026-12-01T10:00:00Z" }),
+    ]);
+    expect(await screen.findByText("We fixed how the agent speaks.")).toBeTruthy();
+    expect(screen.queryByText("Our team is fixing how the agent speaks.")).toBeNull();
   });
 
   it("says a call's habit was fixed in the agent since (D-1089)", () => {

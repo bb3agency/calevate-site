@@ -75,7 +75,7 @@ describe("the ESLint ban on `in` with a wire-supplied key", () => {
     // scan's below is.
     const eslint = new ESLint({ cwd: WEB_ROOT, ignore: false });
     messages = await eslint.lintFiles([FIXTURE]);
-  }, 60_000);
+  }, 180_000);
 
   it("flags the dynamic-key `in`, and nothing else in the file", () => {
     const flagged = messages

@@ -140,9 +140,10 @@ async def test_an_old_charge_found_captured_is_credited_once_and_counts_against_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, fake = await _recharging_tenant(monkeypatch)
-    charge_id, order_id = await _pending_charge(
-        tenant_id, age=auto_recharge.CHARGE_ANSWER_WINDOW + timedelta(hours=2)
-    )
+    age = auto_recharge.CHARGE_ANSWER_WINDOW + timedelta(hours=2)
+    # The cap counts a charge in the month it was made, which is last month early in a month.
+    charged_at = datetime.now(UTC) - age
+    charge_id, order_id = await _pending_charge(tenant_id, age=age)
     captured = _payment(order_id, "captured", age=timedelta(days=2))
     fake.by_order[order_id] = [_payment(order_id, "failed", age=timedelta(days=3)), captured]
 
@@ -152,7 +153,7 @@ async def test_an_old_charge_found_captured_is_credited_once_and_counts_against_
     assert await _status(tenant_id, charge_id) == ("captured", None)
     assert await _topups(tenant_id, captured.payment_id) == [Decimal("2000.0000")]
     async with tenant_session(tenant_id) as session:
-        spent = await auto_recharge._month_spent(session, tenant_id, at=datetime.now(UTC))
+        spent = await auto_recharge._month_spent(session, tenant_id, at=charged_at)
     assert spent == Decimal("2000")
 
 

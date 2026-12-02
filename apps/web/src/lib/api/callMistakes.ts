@@ -289,6 +289,9 @@ export function callMistakeFix(fix: CallMistakeFix | undefined): {
 /** Said once under a list of mistakes when any of them is how the agent speaks (D-1091). */
 export const AGENT_SPEECH_LINE = "Our team is fixing how the agent speaks.";
 
+/** The same line once every one of them has a fix in (`FIXED_SPEECH_STATES`). */
+export const AGENT_SPEECH_FIXED_LINE = "We fixed how the agent speaks.";
+
 /** Whether a call's mistake is how the agent speaks: no line of a script causes it. */
 export function isAgentSpeech(fix: CallMistakeFix | undefined): boolean {
   return fix === undefined || fix === "told";
@@ -310,6 +313,21 @@ export const AGENT_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeSta
   "agent_watching",
   "agent_fixed",
   "agent_rolled_back",
+]);
+
+/** Of those, the ones with a fix in: a platform rule changed, or the agent's own call rules. */
+export const FIXED_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
+  "fixed",
+  "agent_watching",
+  "agent_fixed",
+]);
+
+/** Of those, the ones with nothing to tell the owner beyond `AGENT_SPEECH_LINE`. */
+export const WITH_OUR_TEAM_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
+  "fixing",
+  "back",
+  "with_team",
+  "no_job",
 ]);
 
 /**

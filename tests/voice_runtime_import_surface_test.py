@@ -200,6 +200,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         "apps.api.core.alarm_severity",
         "apps.api.core.alerting",
         "apps.api.core.bootstrap",
+        # `errors` words every client-facing problem through it: stdlib, `console_links` and
+        # one packaged JSON file, read once per process.
+        "apps.api.core.client_copy",
         # Constants only (console hostnames and the admin realm's path prefixes), no
         # imports. `bootstrap` and `middleware` read it to bind admin paths to the admin
         # console's origin; the prefixes live here rather than in `core.rbac` so that

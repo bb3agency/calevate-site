@@ -16,9 +16,12 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import {
+  AGENT_SPEECH_FIXED_LINE,
   AGENT_SPEECH_LINE,
   AGENT_SPEECH_STATES,
+  FIXED_SPEECH_STATES,
   FOUND_IN_SCRIPT,
+  WITH_OUR_TEAM_STATES,
   callsLine,
   clientStateLine,
   useAgentMistakes,
@@ -97,7 +100,7 @@ export function CallMistakes({
   // The owner's own (a fix in their script) as rows, at most `shown`; how the agent speaks,
   // which our team fixes, as one line. Every row, in the server's order, behind "Show all".
   const own = items.filter((m) => !AGENT_SPEECH_STATES.has(m.state));
-  const speech = items.length - own.length;
+  const speech = items.filter((m) => AGENT_SPEECH_STATES.has(m.state));
   const visible = all ? items : own.slice(0, Math.max(1, shown));
   const more = all || items.length > visible.length;
   return (
@@ -124,8 +127,10 @@ export function CallMistakes({
             </ul>
           ) : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            {speech > 0 ? (
-              <p className="text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p>
+            {speech.length > 0 ? (
+              <p className="text-meta text-ink-muted">
+                {speech.every((m) => FIXED_SPEECH_STATES.has(m.state)) ? AGENT_SPEECH_FIXED_LINE : AGENT_SPEECH_LINE}
+              </p>
             ) : (
               <span />
             )}
@@ -178,8 +183,8 @@ function MistakeRow({
             <span className="tabular-nums">
               {mistake.found_in_script ? FOUND_IN_SCRIPT : callsLine(mistake.calls, windowDays)}
             </span>
-            {/* How the agent speaks is said once under the list, not beside each row. */}
-            {AGENT_SPEECH_STATES.has(mistake.state) && mistake.state !== "fixed" ? null : (
+            {/* What our team is still fixing is said once under the list, not beside each row. */}
+            {WITH_OUR_TEAM_STATES.has(mistake.state) ? null : (
               <StatusPill tone={STATE_TONES[mistake.state]} wrap>
                 {clientStateLine(
                   mistake.state,
