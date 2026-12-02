@@ -10,6 +10,9 @@
  * minute; `standard` / `premium` / `studio` are the voice bands it bills separately. Until a
  * key is attested its minutes are not sold and its voices show as unavailable.
  *
+ * An engine that runs on our own keys has no posted price for a whole minute, so its rows
+ * carry the vendors' published parts (`published_parts`) to add up from the invoices.
+ *
  * `inr_per_min` is an exact decimal STRING both ways and is never turned into a number.
  */
 

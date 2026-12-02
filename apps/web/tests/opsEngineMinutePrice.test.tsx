@@ -45,6 +45,8 @@ function row(overrides: Partial<EngineMinutePrice>): EngineMinutePrice {
     sold_as: null,
     topup_fee_percent: "2.36",
     inr_per_min_with_fee: null,
+    published_parts: [],
+    published_total_inr: null,
     ...overrides,
   };
 }
@@ -100,7 +102,7 @@ const ALLOWED = { allowed: true, reason: null };
 describe("EngineMinutePricePanel", () => {
   it("warns that nothing is sold while the platform minute is unrecorded", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(
       await screen.findByText("No platform rate recorded. No minute on it can be sold"),
@@ -111,7 +113,7 @@ describe("EngineMinutePricePanel", () => {
 
   it("records a rate as a decimal string under the route's step-up", async () => {
     const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
       [`POST ${ENGINE_MINUTE_PRICES_PATH}/thinnest/platform`]: row({
         inr_per_min: "1.000000",
         billable: true,
@@ -143,7 +145,7 @@ describe("EngineMinutePricePanel", () => {
   it("disables recording for an operator without the permission, and says why", async () => {
     renderAdminPage(
       <EngineMinutePricePanel access={{ allowed: false, reason: "Needs platform:config." }} />,
-      { [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, as_of: "2026-10-07T06:30:00Z" } },
+      { [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" } },
     );
     const buttons = await screen.findAllByRole("button", { name: /Record a/ });
     for (const button of buttons) expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -154,7 +156,7 @@ describe("EngineMinutePricePanel", () => {
 describe("the top-up fee and the costs beside the minute", () => {
   it("says the rate is posted before the fee, names the attested fee, shows the all-in figure", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(
       await screen.findByText(/posted rate per billed minute, before its wallet top-up fee — we add the fee \(2\.36%\)/),
@@ -178,7 +180,7 @@ describe("the top-up fee and the costs beside the minute", () => {
 
   it("records the gateway fee in percent under its own step-up", async () => {
     const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
       [`POST ${COST_ATTESTATIONS_PATH}/razorpay_topup_fee`]: { ...COSTS[1], value: "2" },
     });
     const buttons = await screen.findAllByRole("button", { name: "Record a figure" });
@@ -196,6 +198,43 @@ describe("the top-up fee and the costs beside the minute", () => {
       source_note: "Razorpay settlement, Oct 2026",
     });
     expect(post?.headers["X-Confirm-Action"]).toBe(attestCostConfirmation("razorpay_topup_fee"));
+  });
+});
+
+describe("the engines that run on our own keys", () => {
+  const clear = row({
+    engine: "pipecat",
+    rate_key: "studio",
+    sold_as: "Clear",
+    topup_fee_percent: "0",
+    published_parts: [
+      {
+        label: "The phone line",
+        published: "₹0.38 a minute on Plivo, in 30-second steps",
+        inr_per_min: "0.3800",
+        source: "https://www.plivo.com/voice/pricing/in/",
+        note: null,
+      },
+    ],
+    published_total_inr: "0.3800",
+  });
+
+  it("lists the engine in use first, and the parts to add up under its rate", async () => {
+    renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
+      [ENGINE_MINUTE_PRICES_PATH]: {
+        prices: [...ROWS, clear],
+        costs: COSTS,
+        engine_in_use: "pipecat",
+        parts_read_on: "2026-12-02",
+        as_of: "2026-12-02T06:30:00Z",
+      },
+    });
+    expect(await screen.findByText("Our own call loop · in use")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 4 })[0].textContent).toContain("Our own call loop");
+    expect(screen.getByText("Clear minute, Sarvam's voice included")).toBeTruthy();
+    expect(screen.getByText("The phone line")).toBeTruthy();
+    // ThinnestAI's unrecorded platform minute is no warning once calls run elsewhere.
+    expect(screen.queryByText(/No platform rate recorded/)).toBeNull();
   });
 });
 

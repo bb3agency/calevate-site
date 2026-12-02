@@ -180,12 +180,12 @@ def test_a_retired_key_in_env_file_is_refused_with_the_fix(tmp_path: Path) -> No
     the same line: the generic `extra_forbidden` said none of the three."""
     secret = "leftover-vendor-secret"
     with (
-        _dotenv_only({**_DEPLOY_ENV, "BOLNA_API_KEY": secret}, tmp_path),
+        _dotenv_only({**_DEPLOY_ENV, "BOLNA_LLM_CREDENTIAL_NAME": secret}, tmp_path),
         pytest.raises(ValidationError) as caught,
     ):
         Settings()
     [(key, message)] = _retired_errors(caught.value)
-    assert key == "BOLNA_API_KEY"
+    assert key == "BOLNA_LLM_CREDENTIAL_NAME"
     assert RETIRED_ENV_KEYS[key] in message
     assert "Delete it from the dotenv file" in message
     assert all(error["type"] == RETIRED_ENV_KEY_ERROR for error in caught.value.errors())

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Final, cast, get_args
 
-from calevate_shared.config import EngineName
+from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES, EngineName
 
 SCOPE_SEPARATOR: Final = "@"
 
@@ -28,7 +28,7 @@ WORKSPACE_PREFIX: Final = "org_"
 
 #: Engines whose handles carry no name of their own: every handle stored before D-1097 is
 #: ThinnestAI's, and `fake` mints whatever a test needs.
-_UNNAMED_HANDLES: Final[frozenset[str]] = frozenset({"fake", "thinnest"})
+_UNNAMED_HANDLES: Final[frozenset[str]] = SELECTABLE_ENGINES - OWN_KEY_ENGINES
 ENGINE_SEPARATOR: Final = ":"
 
 

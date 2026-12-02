@@ -595,11 +595,15 @@ function CartesiaVolumeNotice({ volume }: { volume: CartesiaVolume }) {
  * How many characters an agent speaks in a call-minute turns a per-character voice price into
  * a per-minute cost. On ThinnestAI that is Studio's Cartesia characters only — a Clear minute
  * is ThinnestAI's band price per minute, whatever the agent says — so the block says that
- * rather than the base engine's per-character Clear floor. Elsewhere it also prices Clear.
+ * rather than the base engine's per-character Clear floor. On the engines that run on our own
+ * keys it prices both voices, and the floor already moves with it.
  *
  * The rendered arm is `null`-guarded for `CartesiaVolumeNotice`'s reason: an API older than
  * 9 Sep 2026 sends no such field, and the generated type cannot describe an older deployment.
  */
+/** The engines whose calls run on our own provider keys (`calevate_shared.config`). */
+const OWN_KEY_ENGINES: ReadonlySet<string> = new Set(["bolna", "pipecat"]);
+
 function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: string }) {
   const measured = rate.measured ? (
     <>
@@ -623,6 +627,18 @@ function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: stri
           </span>
           . {measured}. A Clear minute is ThinnestAI&apos;s price per minute, so it does not
           depend on this.
+        </p>
+      </div>
+    );
+  }
+  if (OWN_KEY_ENGINES.has(engine)) {
+    return (
+      <div className="space-y-2 border-l-2 border-line py-1 pl-3 text-meta">
+        <p className="text-ink">
+          <span className="font-semibold">
+            How much an agent talks sets what both voices cost a minute
+          </span>
+          . {measured}.
         </p>
       </div>
     );
@@ -915,8 +931,7 @@ export function breakevenText(cell: RateCardCell): string {
   const tier = cell.voice_tier;
   if (!isVoiceTier(tier)) return "unknown rung";
   switch (tier) {
-    // Clear carries no monthly fee (a per-minute price on ThinnestAI), so there is nothing
-    // to break even against.
+    // Clear carries no monthly fee, so there is nothing to break even against.
     case "clear":
       return "";
     // Studio is a monthly subscription with an included allotment, so its per-minute cost

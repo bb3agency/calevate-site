@@ -36,6 +36,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Final, Literal, get_args
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,13 +59,20 @@ FRACTION_SUBJECTS: Final = frozenset({"thinnest_topup_fee", "razorpay_topup_fee"
 WALLET_TOPUP_FEE_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
     {"thinnest": "thinnest_topup_fee"}
 )
-#: The monthly rent of a number rented in each engine's own console.
+
+
+def _number_rent_subject(engine: str) -> CostSubject:
+    if engine == "thinnest":
+        return "thinnest_number_month"
+    if engine == "bolna":
+        return "bolna_number_month"
+    # Our own call loop rents from the phone carrier it runs on.
+    return "carrier_number_month"
+
+
+#: The monthly rent of a number rented for each engine: in its own console, or from the carrier.
 ENGINE_NUMBER_RENT_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
-    {
-        "thinnest": "thinnest_number_month",
-        "bolna": "bolna_number_month",
-        "pipecat": "carrier_number_month",
-    }
+    {engine: _number_rent_subject(engine) for engine in sorted(SELECTABLE_ENGINES - {"fake"})}
 )
 #: The payment gateway's fee on a client's top-up.
 GATEWAY_FEE_SUBJECT: Final[CostSubject] = "razorpay_topup_fee"

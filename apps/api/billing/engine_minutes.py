@@ -59,7 +59,7 @@ from types import MappingProxyType
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
+from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from calevate_shared.engine import CostBreakdown
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -113,13 +113,15 @@ PRICED_RATE_KEYS: Final[tuple[str, ...]] = (*ENGINE_RATE_KEYS, CARRIER_RATE_KEY)
 #: so one step for both can overstate a short call's cost and never understate it. Our own loop
 #: is stepped by the carrier: Plivo's pulse is 30 seconds (https://www.plivo.com/voice/pricing/
 #: in/, read 2 Dec 2026).
-PULSE_SECONDS: Final[dict[str, int]] = {"thinnest": 30, "bolna": 60, "pipecat": 30}
+PULSE_SECONDS: Final[dict[str, int]] = {
+    engine: 60 if engine == "bolna" else 30 for engine in sorted(SELECTABLE_ENGINES - {"fake"})
+}
 ATTESTED_MINUTE_ENGINES: Final = frozenset(PULSE_SECONDS)
 #: The carrier's block a carrier-only call is charged in, in seconds: 30 on ThinnestAI
 #: (get-call.md:1236-1243, "charged in 30-second blocks (₹0.19 each)"), so a 4-second call
 #: bills 30 seconds (ThinnestAI email of 18 Oct 2026). A length, not a price. The others are
 #: `PULSE_SECONDS`' sources.
-CARRIER_BLOCK_SECONDS: Final[dict[str, int]] = {"thinnest": 30, "bolna": 60, "pipecat": 30}
+CARRIER_BLOCK_SECONDS: Final[dict[str, int]] = dict(PULSE_SECONDS)
 
 
 def billed_step_seconds(engine: str, rate_key: str) -> int:

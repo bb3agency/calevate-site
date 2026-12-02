@@ -7,10 +7,28 @@ authoritative blueprint. Precedence: docs/ > AGENTS.md/CLAUDE.md > code comments
 ## Engine: `ENGINE=thinnest`
 
 **Production runs `ENGINE=thinnest` (deployed 7 Oct 2026).** ThinnestAI hosts the whole call:
-its own numbers, telephony, STT, LLM, TTS and recording (D-678..D-682). `ENGINE` accepts
-`thinnest` and `fake` (tests only); our own Pipecat loop was removed by D-763 (13 Oct 2026)
-and the tag `pre-pipecat-removal` keeps it recoverable. There is no second engine: a bad
-release is rolled back by redeploying the previous image. D-687 and D-688 (8 Oct 2026):
+its own numbers, telephony, STT, LLM, TTS and recording (D-678..D-682). A bad release is rolled
+back by redeploying the previous image, and a bad engine by switching back.
+
+**ThinnestAI switches off on 31 Dec 2026, so two more engines are built beside it (D-1097, founder,
+2 Dec 2026, reversing D-639 and D-763).** `ENGINE` is an operator's console setting: `thinnest`,
+`bolna`, `pipecat` or `fake` (tests only), and switching it must break nothing.
+
+- **`bolna`**: Bolna hosts the call. **`pipecat`**: our own call program, `apps/voice-worker`, on a
+  phone carrier (Plivo or Exotel), on Pipecat Cloud or our own server.
+- **Both run on our own keys** (`calevate_shared.config.OWN_KEY_ENGINES`, `engine/own_stack.py`):
+  Sarvam hears, our Gemini answers, Clear speaks on Sarvam Bulbul, Studio on Cartesia.
+- **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
+  `pipecat:<tenant>:<id>`; ThinnestAI's and `fake`'s carry no name (`engine_scope.py`). Use
+  `get_engine()` for NEW work only, and `engine_for(handle)` for anything we already hold.
+- **Money**: the operator attests what a minute of each rung costs us, `studio` (Clear) and
+  `byok_llm_voice` (Studio), beside the vendors' published parts (`billing/own_stack_costs.py`).
+  Gemini tokens and Cartesia characters are metered apart.
+- **Knowledge** stays in our own store, asked by an in-call lookup tool (`knowledge_base=False`).
+- Nothing here has carried a real call yet: OPERATIONS §2's E-series lists what only a real account
+  can prove. Runbooks: `engine-switch.md`, `bolna.md`, `carriers.md`, `voice-worker.md`.
+
+On ThinnestAI, D-687 and D-688 (8 Oct 2026):
 
 - **Clear** = ThinnestAI's speech-to-text and telephony, speaking the ThinnestAI voice band the
   console setting `thinnest_clear_voice_band` names: **Studio** (default, D-792; catalogue voices

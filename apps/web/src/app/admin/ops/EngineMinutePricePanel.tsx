@@ -45,6 +45,29 @@ const KEY_LABELS: Record<string, string> = {
   byok_llm_voice: "Our voice and our model (Studio on our model)",
 };
 
+/** The same keys on an engine that runs on our own keys, where each is one rung's minute. */
+const OWN_KEY_LABELS: Record<string, string> = {
+  studio: "Clear minute, Sarvam's voice included",
+  byok_llm_voice: "Studio minute, without Cartesia's characters",
+  carrier: "Phone line only (a call that ended before the agent spoke)",
+};
+
+function rateLabel(row: EngineMinutePrice): string {
+  const own = row.published_parts.length > 0 ? lookup(OWN_KEY_LABELS, row.rate_key) : undefined;
+  return own ?? lookup(KEY_LABELS, row.rate_key) ?? row.rate_key;
+}
+
+/** The rows of each engine, the one in use first. */
+export function byEngine(
+  rows: readonly EngineMinutePrice[],
+  inUse: string,
+): { engine: string; rows: EngineMinutePrice[] }[] {
+  const engines = [...new Set(rows.map((row) => row.engine))].sort(
+    (a, b) => Number(b === inUse) - Number(a === inUse),
+  );
+  return engines.map((engine) => ({ engine, rows: rows.filter((row) => row.engine === engine) }));
+}
+
 /**
  * What a client is sold on this rate, from the server's `sold_as` (D-681). The platform
  * minute is never sold on its own, but it has to be recorded: it opens the platform at all.
@@ -125,19 +148,20 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
 
   const rows = prices.data ? prices.data.prices : null;
   const fees = prices.data ? feeSentence(prices.data.costs) : null;
-  const steps = rows ? stepSentence(rows) : null;
+  const inUse = prices.data?.engine_in_use ?? "";
+  const groups = rows ? byEngine(rows, inUse) : [];
   const platformUnpriced = Boolean(
-    rows?.some((row) => row.rate_key === "platform" && !row.billable),
+    rows?.some((row) => row.rate_key === "platform" && row.engine === inUse && !row.billable),
   );
 
   return (
     <Section title="Per-minute rates">
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
-          For a voice platform that reports no cost for a call: the voice platform&apos;s
-          posted rate per billed minute, before its wallet top-up fee — we add the fee
-          {fees ? ` (${fees})` : ""}.{steps ? ` ${steps}` : ""} Type the figure from the
-          platform&apos;s price page or your invoice.
+          What a minute costs us on each engine. Type the figure from a price page or your
+          invoice. On ThinnestAI that is its posted rate per billed minute, before its wallet
+          top-up fee — we add the fee{fees ? ` (${fees})` : ""}. On the others, add up the parts
+          listed under each rate. Record an engine&apos;s rates before you switch to it.
         </p>
 
         {prices.isLoading ? (
@@ -161,15 +185,18 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
           </NoticeBox>
         )}
 
-        {rows && rows.length > 0 && (
-          <ul className="divide-y divide-line border-y border-line">
-            {rows.map((row) => (
+        {groups.map((group) => (
+          <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
+            <h4 className="text-body font-semibold text-ink">
+              {providerLabel(group.engine)}
+              {group.engine === inUse ? " · in use" : ""}
+            </h4>
+            <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
+            <ul className="divide-y divide-line border-y border-line">
+            {group.rows.map((row) => (
               <li key={rowId(row)} className="flex flex-wrap items-start gap-3 px-3 py-2.5 text-body">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-ink">
-                    {providerLabel(row.engine)} ·{" "}
-                    {lookup(KEY_LABELS, row.rate_key) ?? row.rate_key}
-                  </p>
+                  <p className="font-medium text-ink">{rateLabel(row)}</p>
                   <p className="text-meta text-ink-muted">{saleNote(row)}</p>
                   {row.inr_per_min ? (
                     <p className="text-meta text-ink-muted">
@@ -183,6 +210,7 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
                       Not recorded — not sold
                     </p>
                   )}
+                  <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
                 </div>
                 <ActionButton
                   variant="secondary-sm"
@@ -200,7 +228,8 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
               </li>
             ))}
           </ul>
-        )}
+          </section>
+        ))}
 
         {attest.error && <WriteFailure error={attest.error} actionLabel="Record the rate" />}
         {attest.isSuccess && !editing && (
@@ -235,8 +264,7 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
             })}
           >
             <p className="text-body font-medium text-ink">
-              {providerLabel(editing.engine)} ·{" "}
-              {lookup(KEY_LABELS, editing.rate_key) ?? editing.rate_key}
+              {providerLabel(editing.engine)} · {rateLabel(editing)}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block">
@@ -253,11 +281,13 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
                 />
                 {valid.error("inr_per_min")}
                 <span className={FIELD_HINT}>
-                  The posted rate, before the top-up fee
-                  {editing.topup_fee_percent && editing.topup_fee_percent !== "0"
-                    ? `; we add ${editing.topup_fee_percent}%`
-                    : ""}
-                  .
+                  {editing.published_total_inr
+                    ? `The published parts add up to ${formatRupeeRateExact(editing.published_total_inr)}. Type what your invoices say.`
+                    : `The posted rate, before the top-up fee${
+                        editing.topup_fee_percent && editing.topup_fee_percent !== "0"
+                          ? `; we add ${editing.topup_fee_percent}%`
+                          : ""
+                      }.`}
                 </span>
               </label>
               <label className="block sm:col-span-2">
@@ -270,7 +300,7 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
                   value={source}
                   onChange={(e) => setSource(e.target.value)}
                   disabled={!access.allowed}
-                  placeholder="e.g. 'ThinnestAI invoice, Oct 2026'"
+                  placeholder="e.g. 'Plivo and Sarvam invoices, Dec 2026'"
                   className={FIELD}
                 />
                 {valid.error("source_note")}
@@ -304,6 +334,31 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
         {prices.data && <CostInputs costs={prices.data.costs} access={access} />}
       </div>
     </Section>
+  );
+}
+
+/** What the vendors publish for this minute, part by part, with where each was read. */
+function PublishedParts({ row, readOn }: { row: EngineMinutePrice; readOn: string }) {
+  if (row.published_parts.length === 0 || !row.published_total_inr) return null;
+  return (
+    <details className="mt-1.5 text-meta text-ink-muted">
+      <summary className="cursor-pointer text-ink">
+        Published parts: {formatRupeeRateExact(row.published_total_inr)} a minute
+      </summary>
+      <ul className="mt-1.5 space-y-1.5">
+        {row.published_parts.map((part) => (
+          <li key={part.label}>
+            <span className="text-ink">{part.label}</span>: {part.published},{" "}
+            {formatRupeeRateExact(part.inr_per_min)} here.{" "}
+            <a className="underline" href={part.source} target="_blank" rel="noreferrer">
+              Price page
+            </a>
+            {part.note ? <span className="block">{part.note}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5">Read on {readOn}. Our language model is charged separately.</p>
+    </details>
   );
 }
 

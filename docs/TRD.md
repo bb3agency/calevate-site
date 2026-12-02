@@ -117,16 +117,18 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   Dependabot + secret scanning + SAST.
 
 ## 3. Voice Stack (locked, with verification gates)
-> **The engine is ThinnestAI (D-678..D-682; production since 7 Oct 2026).** `ENGINE` accepts
-> `thinnest` and `fake` (tests). ThinnestAI hosts the whole call — its own numbers, telephony,
-> STT, LLM, TTS and recording — and `docs/THINNEST-INTEGRATION.md` is the engine's plan and
-> build state. Bolna was deleted by D-639 and our own call engine by D-763; there is no
-> second engine, and rollback is redeploying the previous image. Everything below that
-> describes Bolna — its API, webhooks, source-IP allowlist, KB, pricing and pilot gates — is
-> the record of the engine this section was written for, not an instruction: do not
-> configure, call or buy from Bolna on its strength. What still binds from it is the dashboard
-> AI and first post-call extraction legs of the LLM bullet, which do not run in the engine.
-> do not configure, call or buy from Bolna on its strength.
+> **The engine in production is ThinnestAI (D-678..D-682; since 7 Oct 2026), which its vendor
+> switches off on 31 Dec 2026.** D-1097 (2 Dec 2026) builds two engines to replace it, chosen by an
+> operator with `ENGINE`: Bolna, and our own call loop on a phone carrier. §5.0 is what they share
+> and how they differ. The stack on both: Sarvam `saaras:v4` hears, our Gemini answers, Clear speaks
+> on Sarvam `bulbul:v4-flash`, Studio on Cartesia `sonic-3.6`, all on our own keys.
+> `docs/THINNEST-INTEGRATION.md` is ThinnestAI's plan and build state.
+>
+> Everything below that describes Bolna was written for the adapter D-639 deleted. The one that
+> exists now was written from the 2 Dec 2026 documentation
+> (`bolna-findings/snapshots/2026-12-02/`): where the two differ, the snapshot and
+> `apps/api/engine/bolna.py` are right. What still binds from below is the dashboard AI and first
+> post-call extraction legs of the LLM bullet, which do not run in the engine.
 
 Primary engine: **Bolna** (api.bolna.ai, Bearer auth; agent CRUD under /v2 — legacy
 unversioned paths are deprecated, never call them; the adapter's typed models are read
@@ -590,13 +592,45 @@ establish is what IS achievable, measured, and that number does not exist yet.
 
 ## 5. VoiceEngine Adapter (the portability contract)
 
-> **The engine is ThinnestAI (D-678; `apps/api/engine/thinnest.py`).** `ENGINE` accepts
-> `thinnest` and `fake`; `docs/THINNEST-INTEGRATION.md` §2 maps this protocol onto
-> ThinnestAI's API method by method. Bolna was deleted by D-639 and our own call engine,
-> with its carrier seam, by D-763. Everything below that describes Bolna — its API,
-> webhooks, source-IP allowlist, KB, pricing and pilot gates — is the record of the engine
-> this section was written for, not an instruction: do not configure, call or buy from Bolna
-> on its strength.
+### 5.0 Three engines, one switch (D-1097)
+
+`ENGINE` names where NEW work goes: `thinnest`, `bolna`, `pipecat` (our own call loop) or `fake`
+(tests). It is an operator's console setting and may change at any moment.
+
+**What makes a switch safe.**
+
+- **A handle says who made it.** Bolna's and our loop's agents, calls, numbers and knowledge are
+  stored as `bolna:<id>` and `pipecat:<tenant>:<id>`; ThinnestAI's and `fake`'s carry no name
+  (`calevate_shared/engine_scope.py`). `engine_for(handle)` is how anything we already hold is
+  reached, so a call in progress, its recording and its bill stay with the engine it started on.
+- **`get_engine()` is for new work**: a publish, a purchase, a listing. `engine_named(name)` and
+  `known_engine(name)` are for a job or a row that carries a name, and
+  `engines_holding_credentials()` for a sweep that must also cover an engine still finishing calls.
+- **Agents move one at a time**: made on the new engine, checked, and only then taken over
+  (`runbooks/engine-switch.md`).
+
+**What differs.**
+
+| | `thinnest` | `bolna` | `pipecat` |
+|---|---|---|---|
+| Runs the conversation | ThinnestAI | Bolna | Our `apps/voice-worker` |
+| Hears, thinks, speaks | Theirs, or our Gemini and Cartesia | Our Sarvam, Gemini, and Sarvam or Cartesia | The same |
+| Phone line | Theirs | Theirs, or our Plivo or Exotel account | Our Plivo or Exotel account |
+| Knowledge in a call | Their knowledge base | Our store, by a lookup tool | Our store, by a lookup tool |
+| Proof an event is theirs | A signature | Source address and a secret in our address | A secret in our address, and a signed ticket for each call's audio |
+| Result of a call | Signed delivery | Read back by id | The loop's one report (`voice_session.CallReport`), else the carrier's facts |
+| Cost | Attested minute per voice band, plus wallet fee | Attested minute per rung, in whole minutes | Attested minute per rung, in 30-second steps |
+| Client workspaces, trial line, forwarding tests | Yes | No | No |
+
+**Our own loop, end to end.** Carrier → `voice-runtime /hooks/v1/carrier/{plivo|exotel}/…` answers
+with the loop's address and a signed ticket → the loop opens `POST /v1/worker/voice/open` and is
+given everything one call needs, keys included (`VoiceSession`) → the call → one report to
+`POST /v1/worker/voice/{ref}/end`. The loop holds one standing secret, decides nothing about money
+or tenants, and is deployed apart from the rest (`docs/VOICE-WORKER.md`).
+
+`docs/THINNEST-INTEGRATION.md` §2 maps the protocol below onto ThinnestAI's API method by method.
+Everything below that describes Bolna was written for the adapter D-639 deleted: the current one is
+`apps/api/engine/bolna.py`, from `bolna-findings/snapshots/2026-12-02/`.
 
 Nothing outside `engine/` may import a vendor SDK or see a vendor payload shape.
 
@@ -1643,6 +1677,34 @@ does for a model.
 **Client billing is separate** (D-681): the client is billed in the same 30-second steps on
 the rung of the agent that took the call (`billing/rates.py::client_billed_minutes`), at the
 rate frozen on the credit lot being spent (BRD §6.1).
+
+### 10.0a What a call costs us on our own keys (D-1097)
+
+On Bolna and on our own loop nobody sells us a whole minute. An operator attests what one costs, per
+rung, and the meter multiplies it by the call's billed minutes; Gemini's tokens, and on Studio
+Cartesia's characters, are metered at their own attested prices. `unit_cost_paid` has no other source
+(hard rule 7). The parts below are VENDOR-PUBLISHED, each read on its vendor's page on 2 Dec 2026,
+live in `billing/own_stack_costs.py`, feed the cost floors and are listed on the price screen.
+
+| Part | Published | ₹ a minute at ₹95 a dollar |
+|---|---|---|
+| Bolna's platform fee, all three legs on our keys (its FAQ, "Call pricing") | $0.02 a minute | 1.90 |
+| Pipecat Cloud, `agent-1x` active (daily.co/pricing/pipecat-cloud) | $0.01 a minute | 0.95 |
+| Plivo line, in or out, streaming included, 30-second steps (plivo.com/voice/pricing/in) | ₹0.38 a minute | 0.38 |
+| Sarvam speech to text (sarvam.ai/api-pricing) | ₹0.49 a minute | 0.49 |
+| Sarvam Bulbul v4 Flash, Clear only (the same page) | ₹2.00 per 1,000 characters | 1.08 at 540 characters |
+
+| | Attested key | Parts, before our model | Billing step |
+|---|---|---|---|
+| Clear on Bolna | `studio` | 3.85 | 60 s |
+| Clear on our loop, Pipecat Cloud | `studio` | 2.90 | 30 s |
+| Studio on Bolna, before Cartesia | `byok_llm_voice` | 2.77 | 60 s |
+| Studio on our loop, before Cartesia | `byok_llm_voice` | 1.82 | 30 s |
+
+On our own server the hosting part is that server's monthly bill over the month's minutes; the floor
+keeps Pipecat Cloud's figure, the dearer one. Exotel publishes no price: its line is read off a quote.
+Bolna rounds only the phone line to whole minutes, so metering its whole minute at 60 seconds can
+overstate a short call's cost and never understate it.
 
 ### 10.1 Stack cost, computed from published rates (Aug 2026)
 

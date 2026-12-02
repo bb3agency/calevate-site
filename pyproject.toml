@@ -149,7 +149,9 @@ source_modules = [
     "apps.workers",
 ]
 forbidden_modules = [
+    "apps.api.engine.bolna",
     "apps.api.engine.fake",
+    "apps.api.engine.pipecat",
     "apps.api.engine.thinnest",
 ]
 # DIRECT imports only. The factory in `apps.api.engine` obviously imports the adapters —

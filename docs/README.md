@@ -12,8 +12,10 @@ file.
 2. **TRD.md** — how: architecture and deployables, locked stack, voice stack + latency
    budget, VoiceEngine adapter contract, RAG tiers, schema-driven extraction, metering,
    cost model with phase-2/3 triggers.
-   - **THINNEST-INTEGRATION.md** (read with it) — the plan and build state of the engine we
-     run: ThinnestAI hosts the whole call (D-678), and this maps our `VoiceEngine` protocol,
+   - **VOICE-WORKER.md** (read with it) — our own call loop, one of the two engines built beside
+     ThinnestAI (D-1097; TRD §5.0 is how the three differ).
+   - **THINNEST-INTEGRATION.md** (read with it) — the plan and build state of the engine in
+     production, which its vendor switches off on 31 Dec 2026: ThinnestAI hosts the whole call (D-678), and this maps our `VoiceEngine` protocol,
      workspaces, voices, in-call actions, webhooks and billing onto it.
 3. **DATA-MODEL.md** — full Postgres schema with RLS pattern, extraction-schema JSON
    shape, append-only ledgers, compliance tables.
