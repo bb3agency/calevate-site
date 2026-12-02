@@ -20,9 +20,11 @@ engine and to ask what it can do.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import Awaitable, Callable, Container
 from contextlib import AbstractContextManager, nullcontext
-from typing import cast, get_args
+from functools import wraps
+from typing import Any, Final, cast, get_args
 
 from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
@@ -157,9 +159,26 @@ def engines_holding_credentials() -> list[VoiceEngine]:
     return [get_engine(cfg), *(e for e in map(engine_named, others) if e.holds_credentials())]
 
 
+def reachable_among(names: Container[str]) -> EngineName | None:
+    """The engine of `names` this deployment can still reach: the selected one first. For work
+    that only one kind of engine has and that outlives a switch away from it: closing a client's
+    workspace there, erasing what it holds, its own do-not-call list."""
+    return next(
+        (cast("EngineName", e.name) for e in engines_holding_credentials() if e.name in names),
+        None,
+    )
+
+
+#: A sweep's later engines are left for its next tick once this much of it has gone, so two
+#: engines never take one job past `WORKER_JOB_TIMEOUT_S`. The order alternates every ten
+#: minutes, so a slow engine cannot keep the other from ever being reached.
+_SWEEP_SHARE_S: Final = 120.0
+_SWEEP_TURN_S: Final = 600
+
+
 async def on_every_engine(sweep: Callable[[], Awaitable[str]]) -> str:
-    """Run `sweep` once acting on each engine in `engines_holding_credentials`, the selected
-    one first, so calls and agents on an engine being left are still looked after.
+    """Run `sweep` once acting on each engine in `engines_holding_credentials`, so calls and
+    agents on an engine being left are still looked after.
 
     One engine's failure does not stop the others; the first is raised once all have run, so
     the job still fails and retries. The summary names the engines only when there is more
@@ -167,9 +186,14 @@ async def on_every_engine(sweep: Callable[[], Awaitable[str]]) -> str:
     engines = engines_holding_credentials()
     if len(engines) == 1:
         return await sweep()
+    turn = int(time.time()) // _SWEEP_TURN_S % len(engines)
+    began = time.monotonic()
     parts: list[str] = []
     failed: Exception | None = None
-    for engine in engines:
+    for engine in (*engines[turn:], *engines[:turn]):
+        if parts and time.monotonic() - began > _SWEEP_SHARE_S:
+            parts.append(f"{engine.name}: next tick")
+            continue
         try:
             with acting_on(engine.name):
                 parts.append(f"{engine.name}: {await sweep()}")
@@ -179,6 +203,40 @@ async def on_every_engine(sweep: Callable[[], Awaitable[str]]) -> str:
     if failed is not None:
         raise failed
     return "; ".join(parts)
+
+
+type _Sweep = Callable[[dict[str, Any]], Awaitable[str]]
+type _Job = Callable[[dict[str, Any], dict[str, Any]], Awaitable[str]]
+
+
+def sweeps_every_engine(sweep: _Sweep) -> _Sweep:
+    """A cron job whose one tick covers every engine in reach (`on_every_engine`)."""
+
+    @wraps(sweep)
+    async def every(ctx: dict[str, Any]) -> str:
+        return await on_every_engine(lambda: sweep(ctx))
+
+    return every
+
+
+def on_the_jobs_engine(job: _Job) -> _Job:
+    """A job about something an engine told us or holds, acting on that engine whichever is
+    selected when it runs: the one its payload names, else the one that issued the call it
+    names."""
+
+    @wraps(job)
+    async def named(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+        engine, call = payload.get("engine"), payload.get("execution_id")
+        if isinstance(engine, str) and engine:
+            scope = acting_on(engine)
+        elif isinstance(call, str) and call:
+            scope = acting_for(call)
+        else:
+            scope = nullcontext()
+        with scope:
+            return await job(ctx, payload)
+
+    return named
 
 
 def missing_engine_credential_keys(cfg: Settings) -> tuple[str, ...]:
@@ -291,7 +349,10 @@ __all__ = [
     "on_engine",
     "on_every_engine",
     "on_selected_engine",
+    "on_the_jobs_engine",
+    "reachable_among",
     "require_capability",
     "require_speech_leg",
     "reset_engine_cache",
+    "sweeps_every_engine",
 ]

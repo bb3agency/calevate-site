@@ -54,7 +54,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for
 from apps.api.engine.hang_up import HangsUpCalls
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
@@ -1536,7 +1536,7 @@ async def end_campaign_test_call(
         raise ProblemError.not_found("Test call")
     if str(row[1]) not in _LIVE_CALL_STATUSES:
         return
-    engine = get_engine()
+    engine = engine_for(str(row[0]))
     if not isinstance(engine, HangsUpCalls):
         raise ProblemError.business_rule(
             "call_not_endable", "This call can't be ended from here. Hang up on your phone."

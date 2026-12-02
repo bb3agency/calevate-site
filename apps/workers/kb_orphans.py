@@ -57,7 +57,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, sweeps_every_engine
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.kb.orphans import KbOrphanReport, reconcile_account_kb
 from apps.api.tenancy.engine_workspace import engine_has_workspaces
@@ -166,6 +166,7 @@ async def _sweep() -> str:
     return f"objects={report.accounted + report.findings} findings={report.findings}"
 
 
+@sweeps_every_engine
 async def sweep_kb_orphans(ctx: dict[str, Any]) -> str:
     """THE JOB. One account listing, scored against every claim we hold. Deletes nothing.
 

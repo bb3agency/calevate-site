@@ -633,13 +633,15 @@ async def _answers_also_on(agent_id: UUID, refs: tuple[str, ...]) -> list[str] |
     """Where else the engine says any of these engine agents answers (drift the settings
     sweep repairs, D-753), or None when it cannot say for one of them."""
     from apps.api.agents.engine_settings import ReportsAnswerSurfaces
-    from apps.api.engine import get_engine
+    from apps.api.engine import engine_for
 
-    engine = get_engine()
-    if not refs or not isinstance(engine, ReportsAnswerSurfaces):
+    if not refs:
         return None
     found: list[str] = []
     for ref in refs:
+        engine = engine_for(ref)
+        if not isinstance(engine, ReportsAnswerSurfaces):
+            return None
         try:
             surfaces = await engine.answer_surfaces(ref)
         except ProblemError:

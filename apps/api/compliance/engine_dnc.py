@@ -30,7 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.envelope import seal_to_fields
-from apps.api.core.settings import get_settings
+from apps.api.engine import reachable_among
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.engine_workspace import own_workspace
 
@@ -55,7 +55,7 @@ async def queue_engine_dnc_push(
 ) -> bool:
     """Queue the push of these tenant-scoped suppressions, in the caller's transaction.
     False, and nothing queued, off the engine or while the tenant has no own workspace."""
-    if not phones or get_settings().engine not in DNC_PUSH_ENGINES:
+    if not phones or reachable_among(DNC_PUSH_ENGINES) is None:
         return False
     if await own_workspace(tenant_id) is None:
         return False
@@ -81,7 +81,7 @@ async def queue_engine_dnc_removal(
     """Queue taking one removed or restored number off the client's own workspace list, in the
     caller's transaction. False, and nothing queued, off the engine or while the tenant has
     no own workspace."""
-    if get_settings().engine not in DNC_PUSH_ENGINES:
+    if reachable_among(DNC_PUSH_ENGINES) is None:
         return False
     if await own_workspace(tenant_id) is None:
         return False

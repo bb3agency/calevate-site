@@ -49,7 +49,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, on_the_jobs_engine
 from apps.api.engine.catalogue import RunsOwnModel
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
@@ -261,6 +261,7 @@ async def _abandon(payload: dict[str, Any], exc: Exception, attempt: int) -> NoR
     raise exc
 
 
+@on_the_jobs_engine
 async def ingest_engine_workspace_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Attribute one `contact.erased` or `byok.changed` to its client and act on it."""
     attempt = job_try(ctx)

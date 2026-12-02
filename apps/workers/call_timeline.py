@@ -29,7 +29,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for
 from apps.workers.engine_outage import engine_unavailable
 
 log = get_logger(__name__)
@@ -78,7 +78,7 @@ async def _report_landed(execution_id: str) -> bool:
     Call's `quality.turns` stops being null with the report the timeline is written from
     (ThinnestAI, email of 28 Oct 2026, VENDOR-STATED). A read that fails says not yet."""
     try:
-        snapshot = await get_engine().get_execution(execution_id)
+        snapshot = await engine_for(execution_id).get_execution(execution_id)
     except ProblemError:
         return False
     return snapshot.quality is not None and snapshot.quality.turns is not None
@@ -121,7 +121,7 @@ async def fetch_call_timeline(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         return "already_stored"
 
     try:
-        timeline = await get_engine().get_call_timeline(execution_id)
+        timeline = await engine_for(execution_id).get_call_timeline(execution_id)
     except ProblemError as exc:
         # A 5xx is the engine failing, not refusing: read here as a verdict, one 502 lost
         # the call's timeline for good.

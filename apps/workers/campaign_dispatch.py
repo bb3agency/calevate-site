@@ -155,7 +155,7 @@ from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_on, engine_for, engines_holding_credentials, get_engine
 from apps.api.engine.dial_lines import (
     ENGINE_BACKOFF_DEFAULT_S,
     dial_backoff_remaining_s,
@@ -636,8 +636,11 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # what finished. A hold scoped to one client's workspace or one calling number is asked
     # per campaign before its claim (`_dispatch_for_campaign`), since it holds no other
     # client's dials. Always 0.0 on an engine without its own ceiling.
+    # While agents are still on another engine, only a hold on every engine stops the tick: one
+    # engine failing must not stop the calls the other is placing (D-1097). A campaign on a
+    # held engine claims nobody (`campaign_dial_backoff_s`).
     if global_budget and (engine_down or await dial_backoff_remaining_s() > 0):
-        global_budget = 0
+        global_budget = global_budget if await _another_engine_dials() else 0
     # Just after the hold lifted, half the lines: a held backlog is spread over ticks.
     global_budget = await resume_budget(global_budget)
 
@@ -1895,6 +1898,26 @@ async def _settle_unconfirmed_dial(
     await _exhaust_contact(session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id)
 
 
+async def _another_engine_dials() -> bool:
+    """Is some engine other than the selected one still placing calls: in reach, with an agent
+    or campaign of ours not moved off it, and not held?"""
+    for engine in engines_holding_credentials()[1:]:
+        async with untenanted_session() as session:
+            used = await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM engine_agent_routes WHERE engine = :engine "
+                    "AND active AND left_at IS NULL)"
+                ),
+                {"engine": engine.name},
+            )
+        if not used.scalar():
+            continue
+        with acting_on(engine.name):
+            if not await hold_is_on() and await dial_backoff_remaining_s() == 0:
+                return True
+    return False
+
+
 def _finds_placed_calls() -> bool:
     """Can the engine say, after the fact, whether it placed a dial we lost the answer to?"""
     return isinstance(get_engine(), FindsPlacedCalls)
@@ -1906,7 +1929,8 @@ UNCONFIRMED_RESOLVE_PER_VISIT: Final = 5
 
 #: A campaign's contacts still `dialing` on a dial whose answer we lost.
 _UNCONFIRMED_CONTACTS_SQL = text(
-    "SELECT cc.id, c.id FROM campaign_contacts cc JOIN calls c ON c.id = cc.last_call_id "
+    "SELECT cc.id, c.id, c.engine_agent_ref FROM campaign_contacts cc "
+    "JOIN calls c ON c.id = cc.last_call_id "
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' AND c.status = 'queued' "
     "AND c.engine_call_id LIKE :unconfirmed "
     "AND c.created_at < now() - make_interval(secs => :after) "
@@ -1968,10 +1992,11 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
                 },
             )
         ).all()
-    engine = get_engine()
     settled = 0
-    for contact_id, call_id in rows:
+    for contact_id, call_id, dialled_ref in rows:
         call = UUID(str(call_id))
+        # Where the dial went out, which after a switch may be the engine being left (D-1097).
+        engine = engine_for(str(dialled_ref)) if dialled_ref else get_engine()
         try:
             handle = await _placed_call_handle(cast(FindsPlacedCalls, engine), tenant_id, call)
         except Exception as exc:

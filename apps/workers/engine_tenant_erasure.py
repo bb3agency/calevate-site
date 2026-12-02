@@ -35,7 +35,6 @@ from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 
 from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
-from apps.api.compliance.engine_content import deletes_call_content
 from apps.api.compliance.engine_tenant_erasure import (
     CONTACTS_UNREACHED,
     ENGINE_ERASURE_OWED,
@@ -43,6 +42,7 @@ from apps.api.compliance.engine_tenant_erasure import (
 )
 from apps.api.compliance.processor_erasure import (
     CALL_READY_SQL,
+    VOICE_PLATFORM_DELETING_ENGINES,
     held_contacts,
     mark_task_requested,
     record_answer,
@@ -53,9 +53,13 @@ from apps.api.core.envelope import open_fields
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import (
+    acting_engine_name,
+    engines_holding_credentials,
+    on_engine,
+    reachable_among,
+)
 from apps.api.engine.thinnest_customer_data import thinnest_customer_data
 from apps.api.engine.thinnest_customers import thinnest_customers
 from apps.api.engine.thinnest_workspace import tenant_erasure_in_developer_workspace
@@ -133,7 +137,7 @@ async def _shared_elsewhere(tenant_id: UUID, phones: list[str]) -> set[str]:
             UUID(str(t))
             for t in (
                 await session.execute(
-                    text(_OTHER_TENANTS_SQL), {"engine": get_settings().engine, "tid": tenant_id}
+                    text(_OTHER_TENANTS_SQL), {"engine": acting_engine_name(), "tid": tenant_id}
                 )
             ).scalars()
         ]
@@ -176,17 +180,17 @@ async def _find_contacts(tenant_id: UUID, request_id: UUID, sealed: list[Any]) -
 
 
 async def _delete_agents(tenant_id: UUID, deleted_workspace: str | None) -> int:
-    """Step 3. An agent in a workspace already deleted is skipped: that delete took it."""
-    engine = get_engine()
+    """Step 3, on every engine in reach: an account may have agents on two after a switch
+    (D-1097). An agent in a workspace already deleted is skipped: that delete took it."""
+    held = []
     async with tenant_session(tenant_id) as session:
-        handles = [
-            str(ref)
-            for ref in (
-                await session.execute(text(_AGENTS_SQL), {"tid": tenant_id, "engine": engine.name})
-            ).scalars()
-        ]
+        for engine in engines_holding_credentials():
+            refs = await session.execute(
+                text(_AGENTS_SQL), {"tid": tenant_id, "engine": engine.name}
+            )
+            held += [(engine, str(ref)) for ref in refs.scalars()]
     deleted = 0
-    for handle in handles:
+    for engine, handle in held:
         if deleted_workspace is not None and scope_of(handle) == deleted_workspace:
             continue
         try:
@@ -247,10 +251,16 @@ async def erase_tenant_at_engine(ctx: dict[str, Any], payload: dict[str, Any]) -
     """Delete an erased account's agents, developer-workspace contacts and own workspace at
     the voice platform, and confirm its `voice_engine` task. Idempotent: every step is a
     delete whose repeat answers 404 or 410, and the task records what is done."""
+    engine = reachable_among(VOICE_PLATFORM_DELETING_ENGINES)
+    if engine is None:
+        return "not_applicable"
+    with on_engine(engine):
+        return await _erase(ctx, payload)
+
+
+async def _erase(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     request_id = UUID(str(payload["request_id"]))
-    if not deletes_call_content():
-        return "not_applicable"
     task = await _read_task(request_id, tenant_id)
     if task is None:
         return "no_task"

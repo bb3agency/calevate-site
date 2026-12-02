@@ -62,7 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version
-from apps.api.agents.service import publish_agent
+from apps.api.agents.service import engine_of_agent, publish_agent
 from apps.api.agents.t0_block import (
     T0_HEADER,
     T0_KNOWLEDGE_MARKER,
@@ -72,6 +72,7 @@ from apps.api.agents.t0_block import (
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.engine import on_engine
 from apps.api.tenancy.business_profile import profile_fact_lines
 
 log = get_logger(__name__)
@@ -306,7 +307,9 @@ async def recompile_t0(
 
     live = is_published(agent.status) and applies_now
     if live:
-        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        # Where the agent is: what it knows changed, not its engine (D-1097).
+        with on_engine(await engine_of_agent(session, agent_id=agent_id)):
+            await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
 
     # Ids and counts only: the block is the client's own prices, staff names and FAQ
     # answers (hard rule 6). `chars` is what an operator needs to see the budget being

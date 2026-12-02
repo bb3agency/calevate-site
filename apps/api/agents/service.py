@@ -138,6 +138,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.engine_scope import (
     SCOPE_SEPARATOR,
+    UNNAMED_HANDLES,
     engine_of_handle,
     is_customer_workspace,
     scope_of,
@@ -2063,6 +2064,28 @@ async def _override_answering(
         )
 
 
+_AGENT_REF_SQL: Final = text(
+    "SELECT COALESCE(a.engine_agent_ref, (SELECT l.engine_agent_ref FROM inbound_lines l "
+    "WHERE l.agent_id = a.id AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
+    "AND l.engine_agent_ref IS NOT NULL ORDER BY l.created_at, l.id LIMIT 1), "
+    "(SELECT c.engine_agent_ref FROM campaigns c WHERE c.agent_id = a.id "
+    "AND c.archived_at IS NULL AND c.engine_agent_ref IS NOT NULL "
+    "ORDER BY c.created_at DESC, c.id LIMIT 1)) FROM agents a WHERE a.id = :aid"
+)
+
+
+async def engine_of_agent(session: AsyncSession, *, agent_id: UUID) -> EngineName:
+    """The engine this agent is on now: the issuer of the engine agent it, or else one of its
+    lines or campaigns, holds. The selected engine for one that holds none yet.
+
+    What a background job acts on when it puts an agent back as it should be (a saved setting,
+    the end of a credit stop or of maintenance): the agent stays where it is, and only the
+    switch, or somebody's own publish, moves it (D-1097)."""
+    ref = (await session.execute(_AGENT_REF_SQL, {"aid": agent_id})).scalar_one_or_none()
+    selected = get_settings().engine
+    return engine_of_handle(str(ref), selected=selected) if ref else selected
+
+
 def _adapter_of(ref: str, engine: VoiceEngine) -> VoiceEngine:
     """`engine`, or the engine that issued `ref` when that is another one."""
     issuer = engine_of_handle(ref, selected=get_settings().engine)
@@ -2222,7 +2245,8 @@ async def reconcile_inbound_answering(
                 else:
                     # `publish_agent` clears the stamp itself through
                     # `_settle_inbound_silence`, so there is no second writer of the column.
-                    await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+                    with on_engine(await engine_of_agent(session, agent_id=agent_id)):
+                        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
             if exhausted:
                 silenced += 1
             else:
@@ -2404,7 +2428,8 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
         await clear_agent_forwards(session, tenant_id=tenant_id, agent_id=agent_id)
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
-    await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+    with on_engine(await engine_of_agent(session, agent_id=agent_id)):
+        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
     return True
 
 
@@ -4908,6 +4933,15 @@ async def refresh_left_agent(
             detail=verdict.detail,
             remediation="Callers still hear what they heard before. Try again.",
         )
+    await _publish_business_facts(
+        engine,
+        session,
+        agent_id=agent_id,
+        ref=ref,
+        reclaim=False,
+        script=agent["prompt"],
+        inbound_line_id=line_id,
+    )
     await _hold_line_if_silenced(session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref)
 
 
@@ -6104,6 +6138,15 @@ def carrier_of_provider(provider: str | None) -> str | None:
     if provider is None:
         return None
     return CARRIER_SPELLINGS.get(provider.strip().lower())
+
+
+def number_holder(provider: str | None, engine_number_ref: str | None) -> str | None:
+    """Who holds a number being recorded. A handle that names its engine says so itself,
+    whatever carrier the engine bought the number on; otherwise the recorded name does."""
+    issuer = engine_of_handle(engine_number_ref or "", selected=get_settings().engine)
+    if issuer not in UNNAMED_HANDLES:
+        return ENGINE_NUMBER_PROVIDER.get(issuer)
+    return carrier_of_provider(provider)
 
 
 def outbound_number_provider() -> str | None:
@@ -7811,7 +7854,7 @@ async def provision_number(
                 "s": series,
                 # The column holds a carrier name or NULL (migration c8f5d1b74a30); any other
                 # operator's name is NULL, which the dial gate reads as "not on our carrier".
-                "prov": carrier_of_provider(provider),
+                "prov": number_holder(provider, engine_number_ref),
                 "direction": direction,
                 "purpose": purpose,
                 "ref": engine_number_ref,

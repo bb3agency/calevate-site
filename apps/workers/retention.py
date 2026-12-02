@@ -108,6 +108,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.engine_content import (
+    DELETED_PER_CALL,
     deletes_call_content,
     queue_engine_content_deletion,
 )
@@ -1080,6 +1081,7 @@ _ENGINE_CONTENT_DUE_SQL = f"""
 SELECT c.id FROM calls c
 WHERE c.engine_call_id IS NOT NULL AND c.engine_content_delete_requested_at IS NULL
   AND c.engine_call_id NOT LIKE :own_runtime_refs
+  AND c.engine_call_id ~ '{DELETED_PER_CALL}'
   AND {_CLOCK} < :cutoff
 ORDER BY {_CLOCK} LIMIT :batch
 """

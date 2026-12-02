@@ -62,7 +62,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.engine import engine_for, get_engine
+from apps.api.engine import engine_for, get_engine, on_engine, reachable_among
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.thinnest_customers import PLAN_CUSTOMER_CAPS, thinnest_customers
@@ -82,6 +82,7 @@ from apps.api.tenancy.call_lines import (
 from apps.api.tenancy.engine_retention import queue_retention_sync
 from apps.api.tenancy.engine_workspace import (
     OWED_STATES,
+    WORKSPACE_ENGINES,
     engine_has_workspaces,
     external_ref_for,
     is_own_workspace,
@@ -628,10 +629,17 @@ _ROUTES_SQL: Final = (
 
 
 async def offboard_engine_workspace(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """Release the closed account's numbers, delete its agents, delete its customer."""
-    tenant_id = UUID(str(payload["tenant_id"]))
-    if not engine_has_workspaces():
+    """Release the closed account's numbers, delete its agents, delete its customer, on the
+    engine that has workspaces, whether or not it is still the selected one."""
+    engine = reachable_among(WORKSPACE_ENGINES)
+    if engine is None:
         return "not_applicable"
+    with on_engine(engine):
+        return await _offboard(ctx, payload)
+
+
+async def _offboard(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    tenant_id = UUID(str(payload["tenant_id"]))
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
