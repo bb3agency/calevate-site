@@ -227,7 +227,8 @@ async def account(engines: dict[str, NamedEngine]) -> AsyncIterator[Account]:
         await session.execute(
             text("UPDATE agents SET direction = 'both' WHERE id = :a"), {"a": agent_id}
         )
-    await _write_script(tenant_id, agent_id)
+    # An engine of ours speaks an opening line on every call it places.
+    await _write_script(tenant_id, agent_id, opening=SCRIPT.opening_line)
     code, body = await _move(token, agent_id, "activate")
     assert code == 200, body
     campaign_id = uuid7()
