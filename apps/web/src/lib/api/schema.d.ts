@@ -15151,6 +15151,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which voice engine runs, whether each other one is ready, and the switch under way */
+        get: operations["read_engine_switch_v1_ops_engine_switch_get"];
+        put?: never;
+        /**
+         * Switch the voice engine, or go back, and start moving every agent (step-up, audited)
+         * @description New work goes to the chosen engine at once. Calls in progress finish where they are, and each agent is moved on its own, staying on its present engine until it is made and checked on the new one. Requires `X-Confirm-Action: switch_engine:<engine>`.
+         */
+        post: operations["start_engine_switch_v1_ops_engine_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop moving agents; every agent goes on working where it is (step-up, audited) */
+        post: operations["pause_engine_switch_v1_ops_engine_switch_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What switching to this engine would move, and which numbers it cannot answer */
+        get: operations["preview_engine_switch_v1_ops_engine_switch_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go on moving the agents that are left (step-up, audited) */
+        post: operations["resume_engine_switch_v1_ops_engine_switch_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try again to move one agent, or every agent that could not be moved (audited) */
+        post: operations["retry_engine_switch_v1_ops_engine_switch_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/fx-rate": {
         parameters: {
             query?: never;
@@ -27511,6 +27600,29 @@ export interface components {
             /** Voice Applied */
             voice_applied: boolean | null;
         };
+        /** EngineSwitchIn */
+        EngineSwitchIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "fake" | "thinnest" | "bolna" | "pipecat";
+        };
+        /** EngineSwitchOut */
+        EngineSwitchOut: {
+            /** Engines */
+            engines: components["schemas"]["SwitchEngineOut"][];
+            /** Locked By Environment */
+            locked_by_environment: boolean;
+            run: components["schemas"]["SwitchRunOut"] | null;
+            /**
+             * Selected
+             * @enum {string}
+             */
+            selected: "fake" | "thinnest" | "bolna" | "pipecat";
+        };
         /** EntryChangeIn */
         EntryChangeIn: {
             /**
@@ -36074,7 +36186,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "plivo" | "thinnest";
+            provider: "plivo" | "thinnest" | "bolna" | "pipecat";
             /** Purpose */
             purpose?: string | null;
             /**
@@ -41273,10 +41385,197 @@ export interface components {
             /** Phone */
             phone: string | null;
         };
+        /** SwitchAgentOut */
+        SwitchAgentOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Blocked */
+            blocked: string | null;
+            /** Campaigns */
+            campaigns: number;
+            /** Client */
+            client: string;
+            /** Lines */
+            lines: number;
+            /** New Voice */
+            new_voice: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Voice */
+            voice: string | null;
+        };
+        /** SwitchCheckOut */
+        SwitchCheckOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "engine_key" | "own_keys" | "speech_data_use" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            /** Fix Path */
+            fix_path: string | null;
+            /** Label */
+            label: string;
+            /** Missing */
+            missing: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** SwitchEngineOut */
+        SwitchEngineOut: {
+            /** Agents */
+            agents: number;
+            /** Checks */
+            checks: components["schemas"]["SwitchCheckOut"][];
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** Held */
+            held: boolean;
+            /** Held Since */
+            held_since: string | null;
+            /** Label */
+            label: string;
+            /** Left Behind */
+            left_behind: number;
+            /** Ready */
+            ready: boolean;
+            /** Selected */
+            selected: boolean;
+        };
+        /** SwitchFailureOut */
+        SwitchFailureOut: {
+            /** Agent */
+            agent: string | null;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
         /** SwitchIn */
         SwitchIn: {
             /** On */
             on: boolean;
+        };
+        /** SwitchNumberOut */
+        SwitchNumberOut: {
+            /** Answered By */
+            answered_by: string | null;
+            /** Client */
+            client: string;
+            /** E164 */
+            e164: string;
+            /** Held By */
+            held_by: string;
+            /**
+             * Number Id
+             * Format: uuid
+             */
+            number_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** SwitchPreviewOut */
+        SwitchPreviewOut: {
+            /** Agents */
+            agents: components["schemas"]["SwitchAgentOut"][];
+            /** Agents Total */
+            agents_total: number;
+            /** Calls Running */
+            calls_running: number;
+            /** Numbers */
+            numbers: components["schemas"]["SwitchNumberOut"][];
+            /** Numbers Total */
+            numbers_total: number;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** To Label */
+            to_label: string;
+        };
+        /** SwitchRetryIn */
+        SwitchRetryIn: {
+            /** Agent Id */
+            agent_id?: string | null;
+        };
+        /** SwitchRetryOut */
+        SwitchRetryOut: {
+            /** Queued */
+            queued: number;
+        };
+        /** SwitchRunOut */
+        SwitchRunOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failures */
+            failures: components["schemas"]["SwitchFailureOut"][];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * From Engine
+             * @enum {string}
+             */
+            from_engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** From Label */
+            from_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Moved */
+            moved: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "paused" | "done" | "cancelled";
+            /**
+             * To Engine
+             * @enum {string}
+             */
+            to_engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** To Label */
+            to_label: string;
+            /** Total */
+            total: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** TeachItemIO */
         TeachItemIO: {
@@ -74090,6 +74389,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineModelBandOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_engine_switch_v1_ops_engine_switch_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    start_engine_switch_v1_ops_engine_switch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pause_engine_switch_v1_ops_engine_switch_pause_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    preview_engine_switch_v1_ops_engine_switch_preview_get: {
+        parameters: {
+            query: {
+                to: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPreviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resume_engine_switch_v1_ops_engine_switch_resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_engine_switch_v1_ops_engine_switch_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchRetryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchRetryOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

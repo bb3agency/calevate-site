@@ -1,0 +1,100 @@
+"use client";
+
+/**
+ * The operator's engine switch (D-1097, `apps/api/ops/engine_switch_routes.py`).
+ *
+ * The server decides everything shown here: which engine is ready, what a switch would move,
+ * how far it has got. The confirmation strings are built in one place so a change on either
+ * side fails a test rather than leaving the screen sending a header the API refuses.
+ */
+
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+
+import { adminSession, confirmedAdminRequest } from "./admin";
+import { apiRequest } from "./client";
+import { untilRefused } from "./queryRetry";
+
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export const ENGINE_SWITCH_PATH = "/v1/ops/engine-switch";
+export const ENGINE_SWITCH_QUERY_KEY = ["admin", "ops", "engine-switch"] as const;
+
+export type EngineSwitch = Schemas["EngineSwitchOut"];
+export type SwitchEngine = Schemas["SwitchEngineOut"];
+export type SwitchRun = Schemas["SwitchRunOut"];
+export type SwitchPreview = Schemas["SwitchPreviewOut"];
+export type EngineName = EngineSwitch["selected"];
+
+export function switchConfirmation(to: EngineName): string {
+  return `switch_engine:${to}`;
+}
+export const PAUSE_CONFIRMATION = "pause_engine_switch";
+export const RESUME_CONFIRMATION = "resume_engine_switch";
+
+/** Polled every five seconds while agents are moving, so the count is watched, not guessed. */
+export function useEngineSwitch(): UseQueryResult<EngineSwitch> {
+  return useQuery({
+    queryKey: ENGINE_SWITCH_QUERY_KEY,
+    queryFn: () => apiRequest<EngineSwitch>(adminSession(), ENGINE_SWITCH_PATH),
+    refetchInterval: untilRefused((query) =>
+      query.state.data?.run?.status === "running" ? 5_000 : 60_000,
+    ),
+  });
+}
+
+/** What switching to `to` would move. Read when asked for: it looks at every client. */
+export function useSwitchPreview(to: EngineName): UseQueryResult<SwitchPreview> {
+  return useQuery({
+    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "preview", to],
+    queryFn: () => apiRequest<SwitchPreview>(adminSession(), `${ENGINE_SWITCH_PATH}/preview?to=${to}`),
+    staleTime: 0,
+  });
+}
+
+function useSettled() {
+  const client = useQueryClient();
+  return (state: EngineSwitch) => {
+    client.setQueryData(ENGINE_SWITCH_QUERY_KEY, state);
+  };
+}
+
+export function useStartSwitch() {
+  const settle = useSettled();
+  return useMutation({
+    mutationFn: ({ to, reason }: { to: EngineName; reason: string }) =>
+      confirmedAdminRequest<EngineSwitch>(
+        ENGINE_SWITCH_PATH,
+        { method: "POST", body: { to, reason }, confirmAction: switchConfirmation(to) },
+        "Switching the voice engine.",
+      ),
+    onSuccess: settle,
+  });
+}
+
+export function usePauseSwitch() {
+  const settle = useSettled();
+  return useMutation({
+    mutationFn: (paused: boolean) =>
+      confirmedAdminRequest<EngineSwitch>(
+        `${ENGINE_SWITCH_PATH}/${paused ? "pause" : "resume"}`,
+        { method: "POST", confirmAction: paused ? PAUSE_CONFIRMATION : RESUME_CONFIRMATION },
+        paused ? "Pausing the engine switch." : "Resuming the engine switch.",
+      ),
+    onSuccess: settle,
+  });
+}
+
+/** Try one agent again, or every one that was not moved. */
+export function useRetrySwitch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (agentId: string | null) =>
+      apiRequest<Schemas["SwitchRetryOut"]>(adminSession(), `${ENGINE_SWITCH_PATH}/retry`, {
+        method: "POST",
+        body: agentId === null ? {} : { agent_id: agentId },
+      }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY }),
+  });
+}

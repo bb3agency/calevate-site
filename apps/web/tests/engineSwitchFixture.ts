@@ -1,0 +1,107 @@
+import type { EngineSwitch, SwitchPreview } from "@/lib/api/engineSwitch";
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const AGENT = "22222222-2222-4222-8222-222222222222";
+
+/** The engine in use down, a paused switch with one agent not moved, one engine ready. */
+export const ENGINE_SWITCH: EngineSwitch = {
+  selected: "bolna",
+  locked_by_environment: false,
+  engines: [
+    {
+      engine: "bolna",
+      label: "Bolna",
+      selected: true,
+      ready: true,
+      checks: [],
+      agents: 3,
+      left_behind: 0,
+      held: true,
+      held_since: "2026-12-02T10:00:00Z",
+    },
+    {
+      engine: "thinnest",
+      label: "ThinnestAI",
+      selected: false,
+      ready: true,
+      checks: [],
+      agents: 1,
+      left_behind: 2,
+      held: false,
+      held_since: null,
+    },
+    {
+      engine: "pipecat",
+      label: "Our own call loop",
+      selected: false,
+      ready: false,
+      checks: [
+        {
+          code: "carrier",
+          label: "Phone carrier",
+          ok: false,
+          missing: "Missing the Plivo token.",
+          fix_path: "/admin/ops/config?section=voice-engine",
+        },
+      ],
+      agents: 0,
+      left_behind: 0,
+      held: false,
+      held_since: null,
+    },
+  ],
+  run: {
+    id: "33333333-3333-4333-8333-333333333333",
+    from_engine: "thinnest",
+    from_label: "ThinnestAI",
+    to_engine: "bolna",
+    to_label: "Bolna",
+    status: "paused",
+    total: 4,
+    moved: 3,
+    failures: [
+      {
+        tenant_id: TENANT,
+        agent_id: AGENT,
+        agent: "Front desk",
+        code: "engine_has_no_voice_for_agent",
+        detail: "None of the voices on offer can speak this agent's language right now.",
+        at: "2026-12-02T10:05:00Z",
+      },
+    ],
+    created_at: "2026-12-02T09:55:00Z",
+    updated_at: "2026-12-02T10:05:00Z",
+    finished_at: null,
+  },
+};
+
+export const SWITCH_PREVIEW: SwitchPreview = {
+  to: "thinnest",
+  to_label: "ThinnestAI",
+  agents: [
+    {
+      tenant_id: TENANT,
+      client: "Asha Stores",
+      agent_id: AGENT,
+      agent: "Front desk",
+      lines: 1,
+      campaigns: 0,
+      voice: "Kavitha",
+      new_voice: "Meera",
+      blocked: null,
+    },
+  ],
+  agents_total: 1,
+  numbers: [
+    {
+      number_id: "44444444-4444-4444-8444-444444444444",
+      tenant_id: TENANT,
+      client: "Asha Stores",
+      e164: "+918012345678",
+      held_by: "Bolna",
+      answered_by: "Front desk",
+    },
+  ],
+  numbers_total: 1,
+  calls_running: 2,
+};

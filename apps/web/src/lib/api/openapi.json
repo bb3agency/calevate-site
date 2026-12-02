@@ -29238,6 +29238,77 @@
         "title": "EngineStateOut",
         "type": "object"
       },
+      "EngineSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "to": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "reason"
+        ],
+        "title": "EngineSwitchIn",
+        "type": "object"
+      },
+      "EngineSwitchOut": {
+        "additionalProperties": false,
+        "properties": {
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchEngineOut"
+            },
+            "title": "Engines",
+            "type": "array"
+          },
+          "locked_by_environment": {
+            "title": "Locked By Environment",
+            "type": "boolean"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Selected",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selected",
+          "locked_by_environment",
+          "engines",
+          "run"
+        ],
+        "title": "EngineSwitchOut",
+        "type": "object"
+      },
       "EntryChangeIn": {
         "additionalProperties": false,
         "properties": {
@@ -53562,7 +53633,9 @@
           "provider": {
             "enum": [
               "plivo",
-              "thinnest"
+              "thinnest",
+              "bolna",
+              "pipecat"
             ],
             "title": "Provider",
             "type": "string"
@@ -67025,6 +67098,268 @@
         "title": "SupportContactOut",
         "type": "object"
       },
+      "SwitchAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "campaigns": {
+            "title": "Campaigns",
+            "type": "integer"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "new_voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Voice"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "client",
+          "agent_id",
+          "agent",
+          "lines",
+          "campaigns",
+          "voice",
+          "new_voice",
+          "blocked"
+        ],
+        "title": "SwitchAgentOut",
+        "type": "object"
+      },
+      "SwitchCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "engine_key",
+              "own_keys",
+              "speech_data_use",
+              "carrier",
+              "stream_address",
+              "callback_address",
+              "price",
+              "voices"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "fix_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Path"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "ok",
+          "missing",
+          "fix_path"
+        ],
+        "title": "SwitchCheckOut",
+        "type": "object"
+      },
+      "SwitchEngineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "title": "Agents",
+            "type": "integer"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "engine": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "held_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Since"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "left_behind": {
+            "title": "Left Behind",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "label",
+          "selected",
+          "ready",
+          "checks",
+          "agents",
+          "left_behind",
+          "held",
+          "held_since"
+        ],
+        "title": "SwitchEngineOut",
+        "type": "object"
+      },
+      "SwitchFailureOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "agent_id",
+          "agent",
+          "code",
+          "detail",
+          "at"
+        ],
+        "title": "SwitchFailureOut",
+        "type": "object"
+      },
       "SwitchIn": {
         "additionalProperties": false,
         "properties": {
@@ -67037,6 +67372,244 @@
           "on"
         ],
         "title": "SwitchIn",
+        "type": "object"
+      },
+      "SwitchNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "held_by": {
+            "title": "Held By",
+            "type": "string"
+          },
+          "number_id": {
+            "format": "uuid",
+            "title": "Number Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number_id",
+          "tenant_id",
+          "client",
+          "e164",
+          "held_by",
+          "answered_by"
+        ],
+        "title": "SwitchNumberOut",
+        "type": "object"
+      },
+      "SwitchPreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchAgentOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "agents_total": {
+            "title": "Agents Total",
+            "type": "integer"
+          },
+          "calls_running": {
+            "title": "Calls Running",
+            "type": "integer"
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchNumberOut"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "numbers_total": {
+            "title": "Numbers Total",
+            "type": "integer"
+          },
+          "to": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "To",
+            "type": "string"
+          },
+          "to_label": {
+            "title": "To Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "to_label",
+          "agents",
+          "agents_total",
+          "numbers",
+          "numbers_total",
+          "calls_running"
+        ],
+        "title": "SwitchPreviewOut",
+        "type": "object"
+      },
+      "SwitchRetryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          }
+        },
+        "title": "SwitchRetryIn",
+        "type": "object"
+      },
+      "SwitchRetryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "SwitchRetryOut",
+        "type": "object"
+      },
+      "SwitchRunOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchFailureOut"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "from_engine": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "From Engine",
+            "type": "string"
+          },
+          "from_label": {
+            "title": "From Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "paused",
+              "done",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "to_engine": {
+            "enum": [
+              "fake",
+              "thinnest",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "To Engine",
+            "type": "string"
+          },
+          "to_label": {
+            "title": "To Label",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_engine",
+          "from_label",
+          "to_engine",
+          "to_label",
+          "status",
+          "total",
+          "moved",
+          "failures",
+          "created_at",
+          "updated_at",
+          "finished_at"
+        ],
+        "title": "SwitchRunOut",
         "type": "object"
       },
       "TeachItemIO": {
@@ -120552,6 +121125,264 @@
           "ops"
         ],
         "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/engine-switch": {
+      "get": {
+        "operationId": "read_engine_switch_v1_ops_engine_switch_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Which voice engine runs, whether each other one is ready, and the switch under way",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      },
+      "post": {
+        "description": "New work goes to the chosen engine at once. Calls in progress finish where they are, and each agent is moved on its own, staying on its present engine until it is made and checked on the new one. Requires `X-Confirm-Action: switch_engine:<engine>`.",
+        "operationId": "start_engine_switch_v1_ops_engine_switch_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Switch the voice engine, or go back, and start moving every agent (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/pause": {
+      "post": {
+        "operationId": "pause_engine_switch_v1_ops_engine_switch_pause_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stop moving agents; every agent goes on working where it is (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/preview": {
+      "get": {
+        "operationId": "preview_engine_switch_v1_ops_engine_switch_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What switching to this engine would move, and which numbers it cannot answer",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/resume": {
+      "post": {
+        "operationId": "resume_engine_switch_v1_ops_engine_switch_resume_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Go on moving the agents that are left (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/retry": {
+      "post": {
+        "operationId": "retry_engine_switch_v1_ops_engine_switch_retry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchRetryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchRetryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Try again to move one agent, or every agent that could not be moved (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
       }
     },
     "/v1/ops/fx-rate": {

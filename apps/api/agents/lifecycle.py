@@ -67,6 +67,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -530,7 +531,12 @@ async def _check_engine_choice(
         session,
         get_engine(),
         voice_id=voice[1] if voice[0] else held[0],
-        model_id=model[1] if model[0] else held[1],
+        # The held model is the engine's own only where the engine has models of its own.
+        model_id=model[1]
+        if model[0]
+        else None
+        if get_engine().name in OWN_KEY_ENGINES
+        else held[1],
         held_voice_id=held[0],
     )
 

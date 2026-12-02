@@ -127,7 +127,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, on_every_engine
 from apps.api.engine.charges import EngineCharge, ReportsCharges
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.workers.engine_outage import OutageStreak, engine_unavailable
@@ -989,6 +989,10 @@ async def _compare(engine: str, charge: EngineCharge, tally: _Tally) -> None:
 
 
 async def reconcile_engine_charges(ctx: dict[str, Any], *, now: datetime | None = None) -> str:
+    return await on_every_engine(lambda: _reconcile_charges(now))
+
+
+async def _reconcile_charges(now: datetime | None) -> str:
     engine = get_engine()
     if not isinstance(engine, ReportsCharges) or not engine.holds_credentials():
         return "engine_without_charges"

@@ -112,7 +112,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, sweeps_every_engine
 from apps.api.kb.reconciliation import (
     KB_DRIFT_STATES_OUT_OF_SYNC,
     NOT_HELD,
@@ -439,6 +439,7 @@ async def _sweep() -> str:
     return f"checked={checked} drifted={drifted}"
 
 
+@sweeps_every_engine
 async def sweep_kb_drift(ctx: dict[str, Any]) -> str:
     """THE JOB. Read the stalest live agents' knowledge back off the engine; record it.
 

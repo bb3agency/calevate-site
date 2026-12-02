@@ -41,7 +41,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, on_the_jobs_engine
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.forwarding.service import published_numbers
 from apps.api.healer.playbooks import AGENT_VOICE_FAILED
@@ -231,6 +231,7 @@ async def _abandon(payload: dict[str, Any], exc: Exception, attempt: int) -> NoR
     raise exc
 
 
+@on_the_jobs_engine
 async def ingest_engine_opt_out(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """File a `contact.opted_out` delivery on the hearing client's do-not-call list."""
     attempt = job_try(ctx)
@@ -301,6 +302,7 @@ async def _notice(payload: dict[str, Any]) -> str:
     return notice.kind
 
 
+@on_the_jobs_engine
 async def ingest_engine_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Normalise, attribute and record one `lead.captured` / `conversation.escalated`.
 
@@ -513,6 +515,7 @@ async def _problem(payload: dict[str, Any]) -> str:
     return problem.kind
 
 
+@on_the_jobs_engine
 async def ingest_engine_problem(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """File one `call.problem` on its call, and alarm the kinds an operator must act on."""
     attempt = job_try(ctx)

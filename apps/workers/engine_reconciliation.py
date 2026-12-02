@@ -105,7 +105,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, sweeps_every_engine
 from apps.api.engine.catalogue import HostsVoices, RunsOwnModel
 from apps.api.reliability.engine_actions import check_agent_actions
 from apps.api.reliability.engine_lookups import check_call_start
@@ -658,6 +658,7 @@ async def _sweep() -> str:
     return f"checked={checked} drifted={drifted}"
 
 
+@sweeps_every_engine
 async def sweep_engine_drift(ctx: dict[str, Any]) -> str:
     """THE JOB. Read the stalest live agents back off the engine, record what they hold.
 

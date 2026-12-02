@@ -15,9 +15,10 @@ message in the transaction that saved the change. Three jobs carry it out:
   without progress (a worker restart, a lost continuation, a maintenance window). It is
   what makes the outbox's at-least-once delivery enough.
 
-Which agents: the active engine's routes (`engine_agent_routes`, readable from an untenanted
-session), each confirmed live or ready (D-838, D-876) under its own tenant session before it
-is touched.
+Which agents: the routes of every engine in reach (`engine_agent_routes`, readable from an
+untenanted session; two engines while a switch is under way), each confirmed live or ready
+(D-838, D-876) under its own tenant session before it is touched, and converged on the engine
+it is on.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import refresh
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials
 from apps.api.engine.answering import still_not_answering
 from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
@@ -77,7 +78,7 @@ _CLAIM: Final = text(
 )
 
 _ROUTES: Final = (
-    "FROM engine_agent_routes WHERE active AND engine = :engine AND agent_id IS NOT NULL "
+    "FROM engine_agent_routes WHERE active AND engine = ANY(:engines) AND agent_id IS NOT NULL "
     "AND (CAST(:tid AS uuid) IS NULL OR tenant_id = CAST(:tid AS uuid)) "
     "AND (CAST(:aid AS uuid) IS NULL OR agent_id = CAST(:aid AS uuid))"
 )
@@ -197,12 +198,12 @@ async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     # founder's published spoken style (D-744), which is not a setting.
     await refresh()
     await refresh_spoken_style()
-    engine = get_engine().name
+    engines = [engine.name for engine in engines_holding_credentials()]
     async with untenanted_session() as session:
         run = (await session.execute(_CLAIM, {"id": run_id, "lease": LEASE_S})).first()
         if run is None:
             return "not_claimed"
-        params = {**_ids(run), "engine": engine}
+        params = {**_ids(run), "engines": engines}
         if run[5] is None:
             total = int((await session.execute(_COUNT, params)).scalar() or 0)
             await session.execute(

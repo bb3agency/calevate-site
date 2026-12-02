@@ -552,6 +552,9 @@ TENANT_TABLES = [
     # FORCE-RLS'd; NOT append-only, a switch moves through its states on one row.
     "agent_voice_history",
     "agent_voice_switches",
+    # Which voice stands in for an agent's own after an engine switch (D-1097). Voice ids only;
+    # FORCE-RLS'd; NOT append-only, a pair used again moves its `updated_at`.
+    "agent_voice_moves",
     # What a campaign works from (D-992): its documents, links and notes, including notes
     # learned from its own calls. FORCE-RLS'd; archived, never deleted. Retired by
     # `campaign_sources`, the sources a campaign picks from What your agents know (ids only).
@@ -1136,6 +1139,14 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "walks every client and would let a client's session read the operator's apply "
         "history. No personal data: ids, setting keys, counts, our refusal codes and an "
         "agent's display name."
+    ),
+    "engine_switch_runs": (
+        "platform-scoped, admin realm only (D-1097). One switch of the deployment's voice "
+        "engine and the walk that moves every client's agents across. It carries no tenant_id "
+        "because the engine is one platform fact and the walk crosses every client from an "
+        "untenanted worker session; each agent is moved under its own tenant session. No "
+        "personal data: engine names, counts, and for an agent that could not be moved its "
+        "ids, its display name and our own refusal code and words."
     ),
     "platform_alerts": (
         "platform-scoped, admin realm only (D-591). ONE EPISODE OF ONE ALARM: what "

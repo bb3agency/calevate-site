@@ -99,7 +99,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine, sweeps_every_engine
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -116,7 +116,9 @@ _LIVE_BOUGHT = (
 #: Such a number carries no USD quote: the engine charges its rent from the wallet, so it is
 #: metered at the operator-attested rent with the wallet's top-up fee (D-840).
 _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
-    provider: engine for engine, provider in ENGINE_NUMBER_PROVIDER.items()
+    provider: engine
+    for engine, provider in ENGINE_NUMBER_PROVIDER.items()
+    if engine in ENGINE_NUMBER_RENT_SUBJECTS
 }
 
 
@@ -286,6 +288,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
     return str(summary)
 
 
+@sweeps_every_engine
 async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     """Compare the vendor's own number list against ours, and alarm on either direction.
 
@@ -321,7 +324,9 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         log.info("number_reconciliation_skipped", extra={"reason": "supply_unavailable"})
         return "skipped"
     held = {number.engine_number_ref for number in await get_engine().list_engine_numbers()}
-    rows = await _bought_numbers()
+    # Only the numbers the engine being asked holds: another's are not missing from its list.
+    here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
+    rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
     ours = {str(row[4]) for row in rows if row[4]}
     unknown_to_us = {ref for ref in held if ref and ref not in ours}
     missing_at_vendor = ours - {ref for ref in held if ref}

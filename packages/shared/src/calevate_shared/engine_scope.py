@@ -28,7 +28,7 @@ WORKSPACE_PREFIX: Final = "org_"
 
 #: Engines whose handles carry no name of their own: every handle stored before D-1097 is
 #: ThinnestAI's, and `fake` mints whatever a test needs.
-_UNNAMED_HANDLES: Final[frozenset[str]] = SELECTABLE_ENGINES - OWN_KEY_ENGINES
+UNNAMED_HANDLES: Final[frozenset[str]] = SELECTABLE_ENGINES - OWN_KEY_ENGINES
 ENGINE_SEPARATOR: Final = ":"
 
 
@@ -45,15 +45,15 @@ def engine_of_handle(handle: str, *, selected: EngineName) -> EngineName:
     """The engine that issued `handle`. A handle with no name is the selected engine's when
     that engine names none of its own, else ThinnestAI's, the only other that names none."""
     head, separator, _rest = handle.partition(ENGINE_SEPARATOR)
-    if separator and head in get_args(EngineName) and head not in _UNNAMED_HANDLES:
+    if separator and head in get_args(EngineName) and head not in UNNAMED_HANDLES:
         return cast("EngineName", head)
-    return selected if selected in _UNNAMED_HANDLES else "thinnest"
+    return selected if selected in UNNAMED_HANDLES else "thinnest"
 
 
 def vendor_id(handle: str) -> str:
     """The id as the vendor of a named handle spells it."""
     head, separator, rest = handle.partition(ENGINE_SEPARATOR)
-    if separator and head in get_args(EngineName) and head not in _UNNAMED_HANDLES:
+    if separator and head in get_args(EngineName) and head not in UNNAMED_HANDLES:
         return rest
     return handle
 
@@ -96,6 +96,7 @@ def raw_of(handle: str) -> str:
 
 __all__ = [
     "SCOPE_SEPARATOR",
+    "UNNAMED_HANDLES",
     "WORKSPACE_PREFIX",
     "engine_of_handle",
     "is_customer_workspace",

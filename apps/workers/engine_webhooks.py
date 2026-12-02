@@ -41,9 +41,9 @@ from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
-from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import acting_engine_name, sweeps_every_engine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.engine_webhooks import WEBHOOK_ENGINES, ensure_agent_webhook
 from apps.workers.engine_outage import OutageStreak
@@ -169,8 +169,9 @@ async def _stamp_visited(tenant_id: UUID, engine: str, ref: str) -> None:
         )
 
 
+@sweeps_every_engine
 async def reconcile_engine_webhooks(ctx: dict[str, Any]) -> str:
-    engine = get_settings().engine
+    engine = acting_engine_name()
     if engine not in WEBHOOK_ENGINES:
         return "engine_without_webhooks"
     async with untenanted_session() as session:

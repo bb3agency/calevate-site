@@ -50,7 +50,7 @@ from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine
 from apps.api.engine.health import SPIKE_WINDOW_MINUTES
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE
@@ -79,17 +79,18 @@ RESUME_RAMP_S: Final = 120.0
 #: The reference the probe asks about. No dial carries it: ours are `calls.id` uuids.
 PROBE_REFERENCE: Final = "calevate-dial-hold-probe"
 
-#: One set of keys for the platform: a deployment runs one engine (`ENGINE`).
+#: One set of keys per engine: while a switch is under way calls go out on two, and one of
+#: them failing must not hold the other's dials.
 _PREFIX: Final = "calevate:engine:outage"
 _PARTS: Final = ("failures", "hold", "probe", "resumed")
 
 
 def _key(part: str) -> str:
-    return f"{_PREFIX}:{part}"
+    return f"{_PREFIX}:{acting_engine_name()}:{part}"
 
 
 def state_keys() -> tuple[str, ...]:
-    """Every Redis key the hold keeps."""
+    """Every Redis key the hold keeps for the acting engine."""
     return tuple(_key(part) for part in _PARTS)
 
 
@@ -140,7 +141,7 @@ async def note_dial_failure() -> None:
         log.warning("engine_dial_hold_unavailable", extra={"error": type(exc).__name__})
         return
     if tripped:
-        log.warning("engine_dial_hold_started", extra={"engine": get_engine().name})
+        log.warning("engine_dial_hold_started", extra={"engine": acting_engine_name()})
         alert(
             "CORE_LOGIC",
             "engine_dial_hold",
@@ -149,7 +150,7 @@ async def note_dial_failure() -> None:
                 "platform, so every outbound dial is held. Contacts wait with their attempts "
                 f"refunded; a read probe every {int(PROBE_INTERVAL_S)}s lifts the hold"
             ),
-            engine=get_engine().name,
+            engine=acting_engine_name(),
         )
 
 
@@ -204,7 +205,7 @@ async def _lift() -> None:
     redis = get_redis()
     await redis.delete(_key("hold"), _key("failures"))
     await redis.set(_key("resumed"), "1", px=int(RESUME_RAMP_S * 1000))
-    log.warning("engine_dial_hold_lifted", extra={"engine": get_engine().name})
+    log.warning("engine_dial_hold_lifted", extra={"engine": acting_engine_name()})
     resolve_alert("CORE_LOGIC", "engine_dial_hold")
 
 

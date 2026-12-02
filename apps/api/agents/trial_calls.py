@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, TypeVar
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,7 +63,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine
 from apps.api.engine.outage import counts_as_engine_down, dial_hold_refusal, note_dial_failure
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ingest.service import normalize_phone
@@ -136,10 +137,15 @@ async def note_publish_failure(exc: BaseException) -> None:
         await note_dial_failure()
 
 
+def own_number_calls_placeable() -> bool:
+    """Can the engine in use place a paying client's test call from the client's own number?"""
+    return acting_engine_name() in TRIAL_CALL_ENGINES | OWN_KEY_ENGINES
+
+
 def trial_calling_ready() -> bool:
     """Is test calling set up on this deployment: the right engine and a shared number?"""
     settings = get_settings()
-    return settings.engine in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
+    return acting_engine_name() in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
 
 
 def _bad_number() -> ProblemError:
@@ -280,9 +286,7 @@ async def place_trial_call(
         or not paid_account
         or await _tests_on_shared_line(session, line_id=line_id, campaign_id=campaign_id)
     )
-    if not (
-        trial_calling_ready() if on_trial_line else get_settings().engine in TRIAL_CALL_ENGINES
-    ):
+    if not (trial_calling_ready() if on_trial_line else own_number_calls_placeable()):
         return TrialCallResult(
             status="blocked", blocked_reason=NOT_READY_REASON, blocked_rule=NOT_READY_RULE
         )
@@ -757,6 +761,7 @@ __all__ = [
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",
+    "own_number_calls_placeable",
     "place_trial_call",
     "trial_calling_ready",
 ]

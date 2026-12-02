@@ -169,6 +169,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "action_tools": "agents",
     "action_invocations": "agents",
     "live_apply_runs": "agents",
+    "agent_voice_moves": "agents",
     # numbers
     "phone_numbers": "numbers",
     # A request for more calls at once: the client's tile, its bell and the operators' bell.
@@ -255,6 +256,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "platform_list_rate_cancellations": "platform",
     "platform_list_rates": "platform",
     "platform_maintenance_windows": "platform",
+    # The operator's engine switch (D-1097), beside the other platform controls.
+    "engine_switch_runs": "platform",
     "platform_model_prices": "platform",
     "platform_secrets": "platform",
     "platform_settings": "platform",

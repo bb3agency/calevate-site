@@ -1493,7 +1493,8 @@ class ProcessorErasureTask(PKMixin, Base):
     __table_args__ = (
         CheckConstraint("request_kind IN ('subject', 'tenant')", name="request_kind_is_known"),
         CheckConstraint(
-            "processor IN ('voice_engine', 'speech', 'llm')", name="processor_is_known"
+            "processor IN ('voice_engine', 'voice_engine_manual', 'speech', 'llm', 'telephony')",
+            name="processor_is_known",
         ),
         CheckConstraint(
             "status IN ('open', 'requested', 'confirmed', 'refused')", name="status_is_known"

@@ -36,6 +36,7 @@ recorded (`studio_voices.studio_open_to`, D-806).
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
@@ -45,7 +46,7 @@ from uuid import UUID
 
 from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.languages import find_language, language_of_tag
-from sqlalchemy import ColumnElement, func, select, text, update
+from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -76,6 +77,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceBand,
@@ -147,6 +149,24 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
     if not separator or source is None or not vendor_id:
         return None
     return HostedVoiceRef(source=source, vendor_id=vendor_id)
+
+
+#: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
+#: it. Bolna and our own loop speak these; ThinnestAI speaks only voices of its own.
+_OWN_STACK_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
+
+
+def is_own_stack_clear(voice_id: str | None) -> bool:
+    return _OWN_STACK_CLEAR.match(voice_id or "") is not None
+
+
+def speaks_here(engine: str, voice_id: str | None) -> bool:
+    """Can `engine` speak this hosted voice? Studio voices are ours on every engine; a Clear
+    voice belongs to the engines that list it. The fake speaks whatever a test gives it."""
+    ref = parse_hosted_voice_id(voice_id)
+    if ref is None or ref.source == "byok" or engine == "fake":
+        return True
+    return is_own_stack_clear(voice_id) == (engine in OWN_KEY_ENGINES)
 
 
 def sold_hosted_band() -> HostedVoiceBand:
@@ -379,10 +399,14 @@ def _row_values(voice: HostedVoice, *, provider: str, stamp: datetime) -> dict[s
     }
 
 
-def _still_listed(source: HostedVoiceSource) -> ColumnElement[bool]:
-    return PlatformVoiceCatalogEntry.voice_id.startswith(
-        f"{source}{_SEPARATOR}"
-    ) & PlatformVoiceCatalogEntry.withdrawn_at.is_(None)
+def _still_listed(source: HostedVoiceSource, provider: str) -> ColumnElement[bool]:
+    """This source's rows still on offer from `provider`: one engine's listing says nothing
+    about the Clear voices another engine lists, so it may not withdraw them."""
+    return and_(
+        PlatformVoiceCatalogEntry.voice_id.startswith(f"{source}{_SEPARATOR}"),
+        PlatformVoiceCatalogEntry.provider == provider,
+        PlatformVoiceCatalogEntry.withdrawn_at.is_(None),
+    )
 
 
 async def _apply_listing(
@@ -420,12 +444,14 @@ async def _apply_listing(
     # A short listing (`complete` False: the own-key list when the voice provider was slow)
     # leaves out voices that still exist, and withdrawing them would take voices clients
     # chose off their agents; the caller alarms instead.
-    if not listing.complete:
+    # Two engines on our own keys list the same provider's voices, so only the one in use
+    # decides that a voice is gone; the other's listing may lag or leave one out.
+    if not listing.complete or acting_engine_name() != get_settings().engine:
         return len(rows), 0
     result = await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(
-            _still_listed(source),
+            _still_listed(source, provider),
             PlatformVoiceCatalogEntry.voice_id.not_in([str(row["voice_id"]) for row in rows]),
         )
         .values(withdrawn_at=stamp)
@@ -601,7 +627,7 @@ async def sync_hosted_voices(
         )
         written += added
         pruned += dropped
-        if not bands.get(sold_hosted_band()):
+        if name not in OWN_KEY_ENGINES and not bands.get(sold_hosted_band()):
             alert(
                 "CORE_LOGIC",
                 "voice_catalogue_no_studio_band",
@@ -761,15 +787,23 @@ class HostedVoiceRow:
 
     @property
     def sold(self) -> bool:
-        """In a band we sell: an own-key voice, or one of the engine's in the sold band."""
-        return band_is_sold(self.source, self.band)
+        """In a band we sell: an own-key voice, or one of the engine's in the sold band. The
+        band setting picks among ThinnestAI's bands, so it says nothing about a Clear voice on
+        our own keys, which is always sold."""
+        return is_own_stack_clear(self.voice_id) or band_is_sold(self.source, self.band)
 
     @property
     def keepable(self) -> bool:
         """An agent already on this voice may keep it and be republished on it (D-880):
-        sold, still listed, and, for a person's clone, consented to and renamed. Whether an
-        operator still OFFERS it does not matter to an agent that chose it while it was."""
-        return self.sold and self.withdrawn_at is None and self.clone_cleared
+        sold, still listed, spoken by the engine in use, and, for a person's clone, consented
+        to and renamed. Whether an operator still OFFERS it does not matter to an agent that
+        chose it while it was."""
+        return (
+            self.sold
+            and self.withdrawn_at is None
+            and self.clone_cleared
+            and speaks_here(acting_engine_name(), self.voice_id)
+        )
 
     @property
     def offered(self) -> bool:
@@ -1394,6 +1428,7 @@ __all__ = [
     "hosted_refresh_note",
     "hosted_voice_id",
     "hosted_voice_unofferable_reason",
+    "is_own_stack_clear",
     "language_note",
     "list_hosted_voices",
     "live_studio_agents",
@@ -1415,6 +1450,7 @@ __all__ = [
     "set_voice_tags",
     "sold_hosted_band",
     "source_rate_key",
+    "speaks_here",
     "studio_listing_workspace",
     "studio_voices_listed",
     "sync_hosted_voices",

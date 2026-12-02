@@ -32,7 +32,7 @@ from apps.api.compliance.processor_erasure import (
     VOICE_PLATFORM_DELETING_ENGINES,
 )
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
+from apps.api.engine import reachable_among
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -51,13 +51,19 @@ CONTENT_DELETE_CHUNK: Final = 50
 #: the floor has passed. `processor_erasure.CALL_READY_SQL`, the rule the overdue alarm
 #: judges a held erasure task's calls by, so the two agree.
 _READY_SQL: Final = CALL_READY_SQL
+#: A call held by the one engine asked to delete call by call; another engine's id would be
+#: asked of the wrong account (D-1097). `acting.handle_pattern`'s answer for ThinnestAI,
+#: written out so `scripts/check_raw_sql` reads it; equal by test.
+DELETED_PER_CALL: Final = "^(?!(bolna|pipecat):)"
 _CANDIDATES_SQL: Final = (
     f"SELECT c.id, c.engine_call_id, {_READY_SQL} FROM calls c "
-    "WHERE c.id = ANY(:ids) AND c.engine_call_id IS NOT NULL ORDER BY c.id"
+    "WHERE c.id = ANY(:ids) AND c.engine_call_id IS NOT NULL "
+    f"AND c.engine_call_id ~ '{DELETED_PER_CALL}' ORDER BY c.id"
 )
 _TENANT_CANDIDATES_SQL: Final = (
     f"SELECT c.id, c.engine_call_id, {_READY_SQL} FROM calls c "
     "WHERE c.tenant_id = :tid AND c.engine_call_id IS NOT NULL "
+    f"AND c.engine_call_id ~ '{DELETED_PER_CALL}' "
     f"AND {CALL_OUTSTANDING_SQL} ORDER BY c.id"
 )
 #: The same rule over a `voice_engine` task's calls (its raw vendor ids), for the contact
@@ -75,8 +81,11 @@ _MARK_SQL: Final = (
 
 
 def deletes_call_content(engine: str | None = None) -> bool:
-    """Does `engine` (this deployment's by default) delete one call's content on request?"""
-    return (engine or get_settings().engine) in VOICE_PLATFORM_DELETING_ENGINES
+    """Does `engine` delete one call's content on request? By default: does any engine in
+    reach, because calls placed before an engine switch are still held where they ran."""
+    if engine is None:
+        return reachable_among(VOICE_PLATFORM_DELETING_ENGINES) is not None
+    return engine in VOICE_PLATFORM_DELETING_ENGINES
 
 
 async def queue_engine_content_deletion(
@@ -147,6 +156,7 @@ async def calls_awaiting_our_copy(
 
 __all__ = [
     "CONTENT_DELETE_CHUNK",
+    "DELETED_PER_CALL",
     "ENGINE_CONTENT_DELETE_JOB",
     "calls_awaiting_our_copy",
     "deletes_call_content",

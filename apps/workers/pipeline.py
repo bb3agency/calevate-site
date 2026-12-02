@@ -173,13 +173,15 @@ from apps.api.core.logging import get_logger
 from apps.api.core.observability import set_span_attributes, span, tracing_enabled
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_the_jobs_engine, sweeps_every_engine
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.forwarding.save_number import queue_if_booked
@@ -565,6 +567,7 @@ def _ingest_target(payload: dict[str, Any]) -> tuple[str, str, Any]:
         ) from exc
 
 
+@on_the_jobs_engine
 async def ingest_engine_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Enqueued by the voice-runtime receiver and by the reconciliation poller.
 
@@ -1059,6 +1062,7 @@ async def _abandon_post_call(
     raise exc
 
 
+@on_the_jobs_engine
 async def run_post_call_pipeline(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """The heavy half, behind the retry ladder `WorkerSettings.max_tries` promises.
 
@@ -1131,14 +1135,20 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     vendor's OWN charge for the transferred leg is a different and still-open question —
     `handoff_attempts.leg_cost_reported` and OPERATIONS §2 gate 46c.
     """
-    # An engine that serves its own recording (ThinnestAI) names the address and the rules
-    # for fetching it; for that engine the snapshot's link is not used, because a call
-    # settled from the call list carries none. Every other engine is unchanged.
-    describe = getattr(get_engine(), "recording_source", None)
-    engine_source: EngineRecordingSource | None = describe(snapshot) if callable(describe) else None
+    # An engine that serves its own recording names the address and the rules for fetching
+    # it; for that engine the snapshot's link is not used, because a call settled from the
+    # call list carries none. It may do the same for the leg a person took. A leg the engine
+    # does not describe is fetched from the snapshot's link.
+    engine = get_engine()
+    describers = {
+        "call": getattr(engine, "recording_source", None),
+        "transfer": getattr(engine, "transfer_recording_source", None),
+    }
     outcomes: list[str] = []
     for leg, column in _RECORDING_LEGS:
-        if leg == "call" and callable(describe):
+        describe = describers[leg]
+        if callable(describe):
+            engine_source: EngineRecordingSource | None = describe(snapshot)
             outcomes.append(
                 await _copy_recording_once(
                     tenant_id,
@@ -6354,7 +6364,7 @@ _EXPIRED_CALLS_SQL = (
     "WHERE COALESCE(c.started_at, c.created_at) <= now() - :horizon "
     "AND COALESCE(c.started_at, c.created_at) > now() - :horizon - :window "
     "AND c.status <> ALL(:terminal) "
-    "AND c.engine_call_id NOT LIKE :unconfirmed "
+    "AND c.engine_call_id NOT LIKE :unconfirmed AND c.engine_call_id ~ :handles "
     "AND NOT (CAST(c.id AS text) = ANY(CAST(:set_aside AS text[]))) "
     "ORDER BY COALESCE(c.started_at, c.created_at) LIMIT :cap"
 )
@@ -6393,6 +6403,8 @@ _OUTSTANDING_CALLS_SQL = (
     # path and `campaign_dispatch._reap_stuck_dialing`. The engine is asked about it by our
     # reference instead (`_UNCONFIRMED_DIALS_SQL`).
     "AND c.engine_call_id NOT LIKE :unconfirmed "
+    # Only the calls of the engine being asked: another's id means nothing to it (D-1097).
+    "AND c.engine_call_id ~ :handles "
     "ORDER BY began LIMIT :cap"
 )
 
@@ -6426,6 +6438,8 @@ _UNCONFIRMED_DIALS_SQL = (
     "SELECT c.id FROM calls c "
     "WHERE c.engine_call_id LIKE :unconfirmed AND c.status = 'queued' "
     "AND c.direction = 'outbound' AND c.created_at < now() - :after "
+    # Its own id is our placeholder, so the agent it rang through says which engine to ask.
+    "AND coalesce(c.engine_agent_ref, '') ~ :handles "
     "AND NOT (c.engine_call_id = ANY(CAST(:set_aside AS text[]))) "
     "AND NOT EXISTS (SELECT 1 FROM campaign_contacts cc "
     "  WHERE cc.last_call_id = c.id AND cc.status = 'dialing') "
@@ -6486,6 +6500,7 @@ async def _settle_lost_dial(
     return bool(closed)
 
 
+@sweeps_every_engine
 async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     """Ask the engine about every call whose ending we never heard about.
 
@@ -6508,6 +6523,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     # An engine that cannot be asked about a dial by our reference leaves placeholder rows
     # alone: without that answer, closing one would be a guess about whether a person was rung.
     finder = engine if isinstance(engine, FindsPlacedCalls) else None
+    handles = handle_pattern(acting_engine_name())
     repaired = 0
     unreached = 0
     abandoned = 0
@@ -6526,7 +6542,10 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     expired: list[tuple[UUID, UUID]] = []
     # Resumed after the last tenant a sweep finished, so a truncated sweep does not leave
     # the same tail of the ordering unprobed every half hour.
-    cursor = WalkCursor("outstanding_calls")
+    # One engine's walk must not move the place another's left off at.
+    cursor = WalkCursor(
+        "outstanding_calls" + ("" if engine.name == get_settings().engine else f":{engine.name}")
+    )
     for tenant_id in await cursor.order(await callable_tenants()):
         stopped = truncated or streak.stopped
         try:
@@ -6541,6 +6560,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                                 "horizon": OUTSTANDING_PROBE_HORIZON,
                                 "window": EXPIRED_REPORT_WINDOW,
                                 "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                                "handles": handles,
                                 "set_aside": reported,
                                 "cap": OUTSTANDING_PROBE_PER_TENANT,
                             },
@@ -6565,6 +6585,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                             "cap": OUTSTANDING_PROBE_PER_TENANT,
                             "set_aside": excluded,
                             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                            "handles": handles,
                         },
                     )
                 ).all()
@@ -6577,6 +6598,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                             {
                                 "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
                                 "after": UNCONFIRMED_DIAL_PROBE_AFTER,
+                                "handles": handles,
                                 "set_aside": excluded,
                                 "cap": UNCONFIRMED_DIAL_PROBE_PER_TENANT,
                             },
@@ -6921,6 +6943,7 @@ async def _listing_over_workspaces(
     )
 
 
+@sweeps_every_engine
 async def reconcile_executions(ctx: dict[str, Any]) -> str:
     """The guarantee of record (D-31), not a safety net.
 

@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { PageHeader } from "@/components/console/pageHeader";
+import {
+  NoticeBox,
+  PRIMARY_BUTTON,
+  ProblemNotice,
+  SECONDARY_BUTTON,
+  Skeleton,
+  formatCountOf,
+  formatIST,
+} from "@/components/ui";
+import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
+
+import { SwitchDrawer } from "./SwitchDrawer";
+import { SwitchProgress } from "./SwitchProgress";
+
+/**
+ * Which voice engine runs, and changing it.
+ *
+ * One question leads: what is running now, and is it answering. Then the switch under way, if
+ * there is one, and then each other engine with what it still needs.
+ */
+export function EngineSwitchScreen() {
+  const query = useEngineSwitch();
+  // A read that fails keeps the last answer; it is withheld, because "ready" from a minute ago
+  // is exactly what nobody should switch on.
+  const state = query.error === null ? query.data : undefined;
+  return (
+    <div className={ADMIN_PAGE}>
+      <PageHeader description="One engine places and answers every call. Calls in progress finish where they are." />
+      {query.error !== null && (
+        <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+      )}
+      {query.isLoading ? (
+        <Skeleton rows={5} label="Loading the engines" />
+      ) : (
+        state !== undefined && <Board state={state} />
+      )}
+    </div>
+  );
+}
+
+function Board({ state }: { state: EngineSwitch }) {
+  const [choosing, setChoosing] = useState<SwitchEngine | null>(null);
+  const inUse = state.engines.find((engine) => engine.selected);
+  const others = state.engines.filter((engine) => !engine.selected);
+  const open = state.run?.status === "running" || state.run?.status === "paused";
+  const ready = others.find((engine) => engine.ready && !engine.held);
+  return (
+    <>
+      {state.locked_by_environment && (
+        <NoticeBox tone="warn" title="The server's own settings name the engine">
+          <p className="mt-1">Remove ENGINE from the server&apos;s .env file, then switch here.</p>
+        </NoticeBox>
+      )}
+
+      {inUse && (
+        <section aria-labelledby="engine-in-use" className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="engine-in-use" className="text-heading text-ink">
+              {inUse.label}
+            </h2>
+            <StatusPill tone={inUse.held ? "stop" : "ok"}>
+              {inUse.held ? "Not answering" : "In use"}
+            </StatusPill>
+          </div>
+          <p className="text-body text-ink-muted">{agentsLine(inUse)}</p>
+          {inUse.held && (
+            <NoticeBox
+              tone="stop"
+              title={`${inUse.label} is not answering${
+                inUse.held_since ? ` since ${formatIST(inUse.held_since)}` : ""
+              }`}
+              action={
+                ready &&
+                !open &&
+                !state.locked_by_environment && (
+                  <button
+                    type="button"
+                    className={PRIMARY_BUTTON}
+                    onClick={() => setChoosing(ready)}
+                  >
+                    Switch to {ready.label}
+                  </button>
+                )
+              }
+            >
+              <p className="mt-1">
+                Outgoing calls wait and start again by themselves.
+                {ready ? ` ${ready.label} is ready if you would rather not wait.` : ""}
+              </p>
+            </NoticeBox>
+          )}
+        </section>
+      )}
+
+      {state.run && (
+        <SwitchProgress
+          run={state.run}
+          goBack={others.find((engine) => engine.engine === state.run?.from_engine) ?? null}
+          onGoBack={setChoosing}
+        />
+      )}
+
+      <section aria-labelledby="engine-others" className="space-y-3">
+        <h2 id="engine-others" className="text-heading text-ink">
+          Other engines
+        </h2>
+        <ul className={HAIRLINE_LIST}>
+          {others.map((engine) => (
+            <EngineRow
+              key={engine.engine}
+              engine={engine}
+              locked={state.locked_by_environment}
+              onChoose={() => setChoosing(engine)}
+            />
+          ))}
+        </ul>
+      </section>
+
+      {choosing && <SwitchDrawer engine={choosing} onClose={() => setChoosing(null)} />}
+    </>
+  );
+}
+
+function agentsLine(engine: SwitchEngine): string {
+  const here = `${formatCountOf(engine.agents, "agent")} on it.`;
+  if (engine.left_behind === 0) return here;
+  return `${here} ${engine.left_behind} more only finishing a call or answering a number it holds.`;
+}
+
+function EngineRow({
+  engine,
+  locked,
+  onChoose,
+}: {
+  engine: SwitchEngine;
+  locked: boolean;
+  onChoose: () => void;
+}) {
+  const missing = engine.checks.filter((check) => !check.ok);
+  return (
+    <li className="space-y-3 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-body font-semibold text-ink">{engine.label}</h3>
+            <StatusPill tone={engine.ready ? "ok" : "neutral"}>
+              {engine.ready ? "Ready" : "Not ready"}
+            </StatusPill>
+          </div>
+          {(engine.agents > 0 || engine.left_behind > 0) && (
+            <p className="text-meta text-ink-muted">{agentsLine(engine)}</p>
+          )}
+        </div>
+        {engine.ready && (
+          <button type="button" className={SECONDARY_BUTTON} onClick={onChoose} disabled={locked}>
+            Switch to this
+          </button>
+        )}
+      </div>
+      {missing.length > 0 && (
+        <ul className="space-y-2">
+          {missing.map((check) => (
+            <li
+              key={check.code}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+            >
+              <span className="min-w-0 text-body text-ink-muted">
+                <span className="text-ink">{check.label}.</span> {check.missing}
+              </span>
+              {check.fix_path && (
+                <Link
+                  href={check.fix_path}
+                  className="text-body font-medium text-ink underline underline-offset-4"
+                  aria-label={`Fix: ${check.label}, ${engine.label}`}
+                >
+                  Fix
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

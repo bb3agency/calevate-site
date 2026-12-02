@@ -115,6 +115,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # is nothing for an operator to do. A wall of these on the console is a signal
     # (someone is hammering us); one of them is not.
     "rate_limited": "record",
+    "test_chat_not_answered": "record",
     # An account spent its day of API-placed calls (D-1047): the budget working.
     "api_daily_call_budget": "record",
     # The limiter could not reach Redis on a spend or bulk route and refused rather than let
@@ -326,6 +327,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A line or campaign left on its previous config while its agent's change went out:
     # after a notice switch, its calls may say a notice that is off or miss one that is on.
     "holder_republish_failed": "attention",
+    # An engine switch stopped itself because the new engine does not answer (D-1097). Every
+    # agent not moved still works on its old engine; a person resumes or goes back.
+    "engine_switch_paused": "page",
+    # Callers of one number still on a moved agent's old engine hear its previous script.
+    "left_engine_agent_not_refreshed": "attention",
     # An agent's own engine agent the adoption job could not hand over (D-1019): its legacy
     # paths keep working, so an operator acts on it during the day.
     "agent_engine_agent_held": "attention",

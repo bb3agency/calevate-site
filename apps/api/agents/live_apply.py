@@ -37,6 +37,7 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -605,9 +606,15 @@ class SettingsNotHeldError(Exception):
         self.drifted = drifted
 
 
-async def converge_agent(*, tenant_id: UUID, agent_id: UUID) -> tuple[Outcome, str | None]:
+async def converge_agent(
+    *, tenant_id: UUID, agent_id: UUID, onto: EngineName | None = None
+) -> tuple[Outcome, str | None]:
     """Republish one published agent, as it stands, from our rows and read its settings
     back. (outcome, name).
+
+    On the engine it is on: a saved setting reaches every live agent where it is, and an
+    engine switch in progress is not hurried by it. `onto` moves it instead
+    (`workers/engine_switch`).
 
     Raises the publish's or the read-back's `ProblemError`; the caller decides whether a
     retry can help. A ready agent stays ready (`take_calls=False`); a draft, archived or
@@ -617,15 +624,18 @@ async def converge_agent(*, tenant_id: UUID, agent_id: UUID) -> tuple[Outcome, s
     from apps.api.agents.service import (
         CAMPAIGN_HOLDING_STATUSES,
         HOLDER_REFUSALS_KEY,
+        engine_of_agent,
         publish_agent,
     )
     from apps.api.db.session import tenant_session
+    from apps.api.engine import acting_for, on_engine
 
     async with tenant_session(tenant_id) as session:
         name = (await session.execute(_PUBLISHED_AGENT, {"aid": agent_id})).scalar()
         if name is None:
             return "not_live", None
-        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        with on_engine(onto or await engine_of_agent(session, agent_id=agent_id)):
+            await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         refused: list[BaseException] = session.info.pop(HOLDER_REFUSALS_KEY, [])
         refs = (
             await session.execute(
@@ -640,9 +650,10 @@ async def converge_agent(*, tenant_id: UUID, agent_id: UUID) -> tuple[Outcome, s
     if refused:
         raise refused[0]
     for ref in holders:
-        checked = await check_agent_settings(
-            tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
-        )
+        with acting_for(ref):
+            checked = await check_agent_settings(
+                tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
+            )
         if checked is not None and checked.drifted and not checked.repaired:
             raise SettingsNotHeldError(checked.drifted)
     return "applied", str(name)

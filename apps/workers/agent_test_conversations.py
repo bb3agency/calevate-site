@@ -31,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from dataclasses import replace
 from typing import Any, Final, cast
 from uuid import UUID
@@ -45,6 +46,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import script_proposals, test_fixes, trial_results
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.mistake_fixes import DRAFT_OPEN_CODE, Holder, read_holder
+from apps.api.agents.own_stack_chat import chat_engine
 from apps.api.agents.paid_test_calls import agent_test_ref
 from apps.api.agents.service import AgentRow, in_call_model
 from apps.api.agents.specimen_scenarios import specimen_scenarios
@@ -101,7 +103,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_for, get_engine
 from apps.api.engine.catalogue import HoldsCatalogue
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.test_chat import RunsTestChat, TestChatMode, TestChatTool
@@ -731,8 +733,10 @@ async def run_agent_test_conversations(
     (agent_id, own_ref, round_no, retest_of, version, trials, practice, stored, agent_status) = (
         claimed
     )
-    engine = get_engine()
-    if not isinstance(engine, RunsTestChat) or not can_be_tested(own_ref, agent_status):
+    with acting_for(str(own_ref)) if own_ref is not None else nullcontext():
+        engine = get_engine()
+    tried_on = chat_engine(engine)
+    if tried_on is None or not can_be_tested(own_ref, agent_status):
         await _finish(tenant_id, run_id, status="failed", results=None, failure="unavailable")
         return "failed"
     try:
@@ -767,7 +771,7 @@ async def run_agent_test_conversations(
         scenarios = [s for s in scenarios if wrong.keeps(s)]
         modes: set[TestChatMode | None] = set()
         conversations = await talk(
-            engine,
+            tried_on,
             agent_id=agent_id,
             engine_agent_ref=str(engine_agent_ref),
             scenarios=scenarios,

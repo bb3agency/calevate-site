@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Lock } from "lucide-react";
 
@@ -218,6 +219,15 @@ function RowAction({
   onReset: () => void;
 }) {
   if (!field.editable || tag === null) return null;
+  // The engine in use is changed on its own screen, which checks the new one and moves every
+  // agent; the server refuses it here.
+  if (field.key === "engine") {
+    return (
+      <Link href="/admin/ops/engine" className={TEXT_ACTION}>
+        Switch engine
+      </Link>
+    );
+  }
   return (
     <div className="flex shrink-0 items-baseline gap-4">
       {canReset(field) && (

@@ -39,11 +39,14 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.config import EngineName
 from calevate_shared.engine import AgentConfig, KBSourceRef, VoiceEngine
 from calevate_shared.invisible_text import TAG_BLOCK
 from calevate_shared.languages import find_language
@@ -51,6 +54,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_facts import recorded_facts_handles
+from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.hot_facts import request_recompute
 from apps.api.agents.languages import client_language_tags
 from apps.api.agents.llm_tiers import client_model_label
@@ -61,9 +65,8 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
-from apps.api.engine import get_engine, require_capability
+from apps.api.engine import acting_for, engine_for, engine_named, get_engine
 from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
-from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.pdf_render import (
     FONT_SCRIPTS,
@@ -1144,8 +1147,9 @@ async def _link_of(session: AsyncSession, source_id: UUID) -> str | None:
 def _engine_name() -> str:
     """WHICH vendor account holds the object this claim names — recorded, never keyed on.
 
-    The PROCESS-WIDE selection (`get_engine()`), not `agents.engine`: `get_engine` does
-    not consult that column, so the adapter that actually performed an attach is this one.
+    The engine being acted on (`get_engine()`), not `agents.engine`: the adapter that actually
+    performed an attach is this one, which after an engine switch may not be the selected one
+    (`acting_for` around each holder, D-1097).
     `engine_agent_routes` is written from the same value (`agents/service.py`).
 
     IT IS DELIBERATELY NOT PART OF ANY LOOKUP, and that is a decision rather than an
@@ -2765,18 +2769,21 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # BEFORE the first read of `is_active` and before the first engine call.
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
 
-    engine = get_engine()
-    # An engine whose agents ask us holds no copy to make (D-1097): the projection below IS
-    # what they answer from. On any other engine with no knowledge base every vendor call
-    # below refuses, and finding that out part-way would be worse than refusing here (D-93).
-    ours = hosted_agent_limits(engine).knowledge_is_ours
-    if not ours:
-        require_capability("knowledge_base", engine=engine)
-    targets = [] if ours else await vendor_targets(session, tenant_id=tenant_id)
+    # An engine with no knowledge base holds no copy: the agent looks the answer up in OUR
+    # store, which `project_chunks` fills below (D-1097). Agents still on an engine that has
+    # one, during a switch, are given their copies as before.
+    live = await vendor_targets(session, tenant_id=tenant_id)
+    targets = [
+        target
+        for target in live
+        if engine_for(target.engine_ref).capabilities.has("knowledge_base")
+    ]
 
     # Rendered once, before anything is touched: a renderer that refuses must do so while
     # the client's knowledge is still whole. One document serves every agent.
-    document, source_url, digest = await _publish_payload(session, source_id, name=name)
+    kb_holder = targets[0].engine_ref if targets else None
+    with acting_for(kb_holder) if kb_holder else nullcontext():
+        document, source_url, digest = await _publish_payload(session, source_id, name=name)
     payload = _Payload(
         chunks=await _chunks_of(session, source_id),
         document=document,
@@ -2787,24 +2794,25 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     rollovers: list[_Rollover] = []
     for target in targets:
         try:
-            rollovers.append(
-                await _attach_to_agent(
-                    session,
-                    engine,
-                    tenant_id=tenant_id,
-                    target=target,
-                    source_id=source_id,
-                    name=name,
-                    payload=payload,
+            with acting_for(target.engine_ref):
+                rollovers.append(
+                    await _attach_to_agent(
+                        session,
+                        get_engine(),
+                        tenant_id=tenant_id,
+                        target=target,
+                        source_id=source_id,
+                        name=name,
+                        payload=payload,
+                    )
                 )
-            )
         except Exception as exc:
             if target.test_copy:
                 _skip_test_copy(target, source_id=source_id, exc=exc)
                 continue
             for done in rollovers:
                 await _undo_attach(
-                    engine,
+                    engine_for(done.target.engine_ref),
                     done.target.engine_ref,
                     agent=done.config,
                     attached_ref=done.minted,
@@ -2816,9 +2824,10 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     first_failure: Exception | None = None
     for rollover in rollovers:
         try:
-            await _complete_on_agent(
-                session, engine, rollover, source_id=source_id, digest=payload.digest
-            )
+            with acting_for(rollover.target.engine_ref):
+                await _complete_on_agent(
+                    session, get_engine(), rollover, source_id=source_id, digest=payload.digest
+                )
         except Exception as exc:
             if rollover.target.test_copy:
                 _skip_test_copy(rollover.target, source_id=source_id, exc=exc)
@@ -2864,14 +2873,14 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
         log.error("kb_publish_source_vanished", extra={"source_id": str(source_id)})
         for done in completed:
             await _undo_attach(
-                engine,
+                engine_for(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 attached_ref=done.minted,
                 source_id=source_id,
             )
             await _restore_withdrawn(
-                engine,
+                engine_for(done.target.engine_ref),
                 done.target.engine_ref,
                 agent=done.config,
                 withdrawn=done.withdrawn_chunks,
@@ -2890,13 +2899,13 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
-    if ours:
-        # The search is offered only while there is something to find, so a client's first
-        # document is what puts it on their agents.
+    # An agent that asks us is offered the search only while there is something to find, so a
+    # client's first document is what puts it on their agents.
+    asking_us = sorted({target.agent_id for target in live if target not in targets})
+    if asking_us:
         from apps.api.reliability.engine_actions import sync_client_actions_now
-
-        for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
-            await sync_client_actions_now(session, agent_id=agent_id)
+    for agent_id in asking_us:
+        await sync_client_actions_now(session, agent_id=agent_id)
     await _rewrite_training(session, tenant_id=tenant_id, name=name)
     # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
     # is, it cannot fail the publish — the difference-driven sweep converges.
@@ -3076,6 +3085,20 @@ async def _holder_ref(
     return str(value) if value else None
 
 
+async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | None:
+    """The engine agent whose knowledge a holder's claims name: the one it uses, or, when that
+    engine keeps no knowledge, the one it left on an engine that does and which still answers
+    a number there (D-1097, `agents/engine_moves`). None when no copy can exist."""
+    if not ref or engine_for(ref).capabilities.has("knowledge_base"):
+        return ref
+    for name in ENGINE_NUMBER_PROVIDER:
+        if engine_named(cast(EngineName, name)).capabilities.has("knowledge_base") and (
+            kept := await kept_ref(session, engine=name, like=ref)
+        ):
+            return kept
+    return None
+
+
 async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> bool:
     """Take one source off every agent: withdraw each vendor copy and stop it being live.
 
@@ -3103,9 +3126,8 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
 
     routes = await _routes_of_source(session, source_id)
-    engine = get_engine() if routes else None
     for route in routes:
-        ref = await _holder_ref(
+        holder_ref = await _holder_ref(
             session,
             route.agent_id,
             route.variant_id,
@@ -3113,7 +3135,8 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
             inbound_line_id=route.inbound_line_id,
             campaign_id=route.campaign_id,
         )
-        if engine is None or not ref:
+        ref = await _ref_holding_copies(session, holder_ref)
+        if not ref:
             # No vendor agent any more: its knowledge went with it at the vendor.
             await _remember_engine_kb_ref(
                 session,
@@ -3126,7 +3149,7 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
                 campaign_id=route.campaign_id,
             )
             continue
-        require_capability("knowledge_base", engine=engine)
+        engine = engine_for(ref)
         try:
             await _detach_superseded(
                 session,
@@ -3573,9 +3596,10 @@ async def _withdraw_held(
         inbound_line_id=inbound_line_id,
         campaign_id=campaign_id,
     )
-    engine = get_engine()
-    if not ref or not engine.capabilities.has("knowledge_base"):
+    ref = await _ref_holding_copies(session, ref)
+    if not ref:
         return 0
+    engine = engine_for(ref)
     attached = await _listing_or_none(engine, ref, agent_id=agent_id)
     withdrawn = 0
     for source_id, handle in routes:
@@ -3659,20 +3683,20 @@ async def catch_up_agent(
         targets.append(KbTarget(agent_id=agent_id, engine_ref=copy_ref, test_copy=True))
     targets.extend(await running_lines(session, agent_id=agent_id))
     targets.extend(await running_campaigns(session, agent_id=agent_id))
-    engine = get_engine()
     total = CatchUp()
     for target in targets:
-        done = await converge_agent_knowledge(
-            session,
-            engine,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            ref=target.engine_ref,
-            variant_id=target.variant_id,
-            test_copy=target.test_copy,
-            inbound_line_id=target.inbound_line_id,
-            campaign_id=target.campaign_id,
-        )
+        with acting_for(target.engine_ref):
+            done = await converge_agent_knowledge(
+                session,
+                get_engine(),
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                ref=target.engine_ref,
+                variant_id=target.variant_id,
+                test_copy=target.test_copy,
+                inbound_line_id=target.inbound_line_id,
+                campaign_id=target.campaign_id,
+            )
         total = CatchUp(
             attached=total.attached + done.attached,
             replaced=total.replaced + done.replaced,
