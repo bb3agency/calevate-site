@@ -535,10 +535,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
-    # D-1097, Bolna on our own keys. A provider failing in the middle of calls is every call on
-    # that provider; an agent saved without its backups still takes calls.
-    "engine_own_key_failed": "page",
+    # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",
+    # Two changes to one agent at once; the second is refused and its caller tries again.
+    "engine_agent_busy": "record",
     # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
     # its rates, until the old one is revoked.
     "bolna_keys_not_installed": "page",

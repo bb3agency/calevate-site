@@ -40,6 +40,7 @@ from typing import Final, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,7 +56,7 @@ log = get_logger(__name__)
 THINNEST: Final = "thinnest"
 BOLNA: Final = "bolna"
 #: Engines whose agents are told who is calling before they answer.
-LOOKUP_ENGINES: Final = frozenset({THINNEST, BOLNA, "pipecat"})
+LOOKUP_ENGINES: Final = frozenset(SELECTABLE_ENGINES) - {"fake"}
 #: The one whose lookup is registered per agent and kept in shape from here.
 REGISTERED_ENGINES: Final = frozenset({THINNEST})
 

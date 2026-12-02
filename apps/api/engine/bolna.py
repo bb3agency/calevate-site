@@ -117,9 +117,11 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.document import engine_document
 from apps.api.engine.own_stack import (
+    CALL_CLOCK,
     CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
+    KeysInstalled,
     SpokenVoice,
     call_variables,
     clear_voice_id,
@@ -289,9 +291,6 @@ _VOICE_BUFFER: Final = 150
 #: asks for (`bolna_actions`). Ours alone, so it comes off again when the prompt is read back.
 EXECUTION_VARIABLE: Final = "execution_id"
 _CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
-
-#: The zone Bolna works out the date and time of a call in, sent with every call's values.
-CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
 
 #: A number on our own carrier's trunk, told apart in our handle because its routes differ.
 _TRUNK_NUMBER: Final = "trunk-"
@@ -692,15 +691,6 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     if raw == "completed" and talked_s == 0 and reason not in _REACHED_REASONS:
         return "no_answer"
     return _STATUS_MAP.get(raw, "failed")
-
-
-@dataclass(frozen=True, slots=True)
-class KeysInstalled:
-    """What putting our keys in Bolna's account came to, by setting name."""
-
-    installed: tuple[str, ...]
-    #: Not saved on our side, so Bolna's own is used and billed.
-    missing: tuple[str, ...]
 
 
 class BolnaEngine:
@@ -1931,31 +1921,15 @@ class BolnaEngine:
         return _usd(data.get("wallet")), _int(_mapping(data.get("concurrency")).get("max"))
 
 
-async def install_keys(
-    values: Mapping[str, str], *, replace_settings: frozenset[str]
-) -> KeysInstalled | None:
-    """`install_own_keys` for a worker holding the stored keys, Bolna's own among them. None on
-    a deployment with no Bolna key."""
-    key = values.get("bolna_api_key") or get_settings().bolna_api_key
-    if not (key or "").strip():
-        return None
-    return await BolnaEngine(api_key=key).install_own_keys(
-        values, replace_settings=replace_settings
-    )
-
-
 __all__ = [
     "BOLNA_CAPABILITIES",
-    "CALL_CLOCK",
     "EXECUTION_VARIABLE",
     "FIRST_WORDS_VARIABLE",
     "HANDOFF_TOOL_NAME",
     "PLACED_VERSION",
     "PLATFORM_DOCUMENT_VALUES",
     "BolnaEngine",
-    "KeysInstalled",
     "held_tools",
-    "install_keys",
     "name_tag",
     "parse_llm_usage",
     "parse_quality",

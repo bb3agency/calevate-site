@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from calevate_shared.engine import VoiceEngine
 
 from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES
@@ -149,9 +150,10 @@ OWN_KEYS_LIMITS: Final = HostedAgentLimits(
 )
 
 _LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {
+    # Every engine but ThinnestAI runs real calls on our own keys.
+    **dict.fromkeys(SELECTABLE_ENGINES, OWN_KEYS_LIMITS),
     "thinnest": THINNEST_LIMITS,
-    "bolna": OWN_KEYS_LIMITS,
-    "pipecat": OWN_KEYS_LIMITS,
+    "fake": NO_HOSTED_LIMITS,
 }
 
 #: The call-behaviour values every agent of an engine is published with that only a deploy

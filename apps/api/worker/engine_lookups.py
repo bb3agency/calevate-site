@@ -64,7 +64,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.bolna import CALL_CLOCK
+from apps.api.engine.own_stack import CALL_CLOCK
 from apps.api.engine.thinnest_actions import DELIVERED_AT_HEADER, SIGNATURE_HEADER, parse_call_start
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
 from apps.api.ingest.service import normalize_phone

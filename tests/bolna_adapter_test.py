@@ -429,7 +429,7 @@ async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
         return await engine.install_own_keys(values, replace_settings=replace_settings)
 
     monkeypatch.setattr(bolna_keys, "_stored", stored)
-    monkeypatch.setattr(bolna_keys, "install_keys", install)
+    monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
     monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
     await bolna_keys.push_bolna_keys({}, {"key": "bolna_api_key"})
     assert raised == []

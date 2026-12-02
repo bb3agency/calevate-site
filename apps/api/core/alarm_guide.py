@@ -158,26 +158,9 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every call through the refused agent or number fails, test calls included, until the "
         "set-up is fixed.",
     ),
-    "engine_own_key_failed": _s(
-        "One of our voice, hearing or model accounts failed during a call",
-        "Calls that use it end early or run on the backup until its key, quota or balance is "
-        "fixed.",
-    ),
-    "engine_backups_refused": _s(
-        "An agent was saved without its backup models",
-        "That agent's calls end if its voice, hearing or model provider fails mid-call.",
-    ),
     "bolna_keys_not_installed": _s(
         "Our keys did not reach the Bolna account",
         "Calls on Bolna use the previous keys, or Bolna's own at its rates.",
-    ),
-    "bolna_keys_missing": _s(
-        "A key Bolna's calls run on is not saved",
-        "Our margin: that part of every call is billed at Bolna's own rate.",
-    ),
-    "bolna_keys_repaired": _s(
-        "Our keys were missing from the Bolna account and were put back",
-        "Our margin: calls placed meanwhile ran on Bolna's own accounts at its rates.",
     ),
     "engine_action_call_unnamed": _s(
         "Agents' actions arrive without saying which call they are for",

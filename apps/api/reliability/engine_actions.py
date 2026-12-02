@@ -47,7 +47,7 @@ from typing import Final, Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from calevate_shared.config import EngineName
+from calevate_shared.config import SELECTABLE_ENGINES, EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,7 +70,7 @@ THINNEST: Final = "thinnest"
 
 #: Engines whose in-call tools are requests to our API: every engine that runs real calls.
 #: `fake` runs none.
-ACTION_ENGINES: Final = frozenset({THINNEST, "bolna", "pipecat"})
+ACTION_ENGINES: Final = frozenset(SELECTABLE_ENGINES) - {"fake"}
 
 #: Where the actions land: `/v1/worker/` is already the in-call write surface (its rate
 #: profile, its load-shed exemption and its nginx zone are what a caller waiting on a tool

@@ -27,7 +27,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import untenanted_session
-from apps.api.engine.bolna import KeysInstalled, install_keys
+from apps.api.engine.own_stack import KeysInstalled, install_bolna_keys
 from apps.api.ops.secret_service import resolve_secrets
 
 log = get_logger(__name__)
@@ -73,7 +73,7 @@ async def push_bolna_keys(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     rotated = str(payload.get("key") or "")
     attempt = job_try(ctx)
     try:
-        done = await install_keys(await _stored(), replace_settings=frozenset({rotated}))
+        done = await install_bolna_keys(await _stored(), replace_settings=frozenset({rotated}))
     except ProblemError as exc:
         permanent = exc.kind in ("validation", "business_rule")
         if not permanent and attempt < WORKER_MAX_TRIES:
@@ -91,7 +91,7 @@ async def check_bolna_keys(ctx: dict[str, Any]) -> str:
     """Hourly: the keys Bolna holds are ours, or are made so."""
     del ctx
     try:
-        done = await install_keys(await _stored(), replace_settings=frozenset())
+        done = await install_bolna_keys(await _stored(), replace_settings=frozenset())
     except ProblemError as exc:
         # The next hour asks again; a platform that is down has its own alarm.
         log.warning("bolna_keys_unchecked", extra={"reason": exc.code})

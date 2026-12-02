@@ -15,6 +15,7 @@ that could disagree with it.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
@@ -43,6 +44,34 @@ from calevate_shared.spoken_style import opening_in
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.catalogue import OwnVoiceKeyState
+
+#: The zone an engine works out the date and time of a call in, sent with a call's values.
+CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
+
+
+@dataclass(frozen=True, slots=True)
+class KeysInstalled:
+    """What putting our keys in an engine's account came to, by setting name."""
+
+    installed: tuple[str, ...]
+    #: Not saved on our side, so the engine's own is used and billed.
+    missing: tuple[str, ...]
+
+
+async def install_bolna_keys(
+    values: Mapping[str, str], *, replace_settings: frozenset[str]
+) -> KeysInstalled | None:
+    """`BolnaEngine.install_own_keys` for a worker holding the stored keys, Bolna's own among
+    them. None on a deployment with no Bolna key."""
+    from apps.api.engine.bolna import BolnaEngine
+
+    key = values.get("bolna_api_key") or get_settings().bolna_api_key
+    if not (key or "").strip():
+        return None
+    return await BolnaEngine(api_key=key).install_own_keys(
+        values, replace_settings=replace_settings
+    )
+
 
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
@@ -202,17 +231,20 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 
 __all__ = [
+    "CALL_CLOCK",
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
     "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
+    "KeysInstalled",
     "SpokenVoice",
     "call_variables",
     "clear_voice_id",
     "clear_voice_of",
     "hearing_terms",
     "in_call_model",
+    "install_bolna_keys",
     "missing_own_keys",
     "nudge_line",
     "own_key_state",
