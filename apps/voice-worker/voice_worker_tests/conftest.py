@@ -109,9 +109,13 @@ class Stand:
         return key, world
 
     async def phone(
-        self, key: str, carrier: Literal["plivo", "exotel"] = "plivo", query: str | None = None
+        self,
+        key: str,
+        carrier: Literal["plivo", "exotel"] = "plivo",
+        query: str | None = None,
+        parameters: dict[str, str] | None = None,
     ) -> FakePhone:
-        phone = FakePhone(self.address, key, carrier=carrier, query=query)
+        phone = FakePhone(self.address, key, carrier=carrier, query=query, parameters=parameters)
         self.phones.append(phone)
         await phone.connect()
         return phone

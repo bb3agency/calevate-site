@@ -9,12 +9,14 @@ known from a claim we signed (`worker/voice_service`). The wire shapes are
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any, Final
 
 from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Body, Depends, Header, Path
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, ValidationError
 
 from apps.api.core.errors import ProblemError
 from apps.api.worker import voice_service as service
@@ -50,15 +52,33 @@ def session_json(answer: BaseModel) -> dict[str, Any]:
     return revealed
 
 
+def _from_the_loop[M: BaseModel](model: type[M]) -> Callable[[dict[str, Any]], M]:
+    """A body from the loop, unknown fields ignored. The loop may be a newer build than this API,
+    and FastAPI's own reading would answer 422 to a report with one field more, which is the
+    call's transcript lost."""
+
+    def read(body: Annotated[dict[str, Any], Body()]) -> M:
+        try:
+            return model.model_validate(body, extra="ignore")
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors()) from exc
+
+    return read
+
+
+_Opened = Annotated[OpenSession, Depends(_from_the_loop(OpenSession))]
+_Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
+
+
 @router.post("/open", include_in_schema=False)
-async def open_call(body: OpenSession, authorization: _Bearer = None) -> JSONResponse:
+async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONResponse:
     _require_loop(authorization)
     return JSONResponse(session_json(await service.open_session(body)), headers=_NO_STORE)
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)
 async def end_call(
-    engine_call_id: _Ref, body: CallReport, authorization: _Bearer = None
+    engine_call_id: _Ref, body: _Reported, authorization: _Bearer = None
 ) -> JSONResponse:
     _require_loop(authorization)
     await service.record_report(engine_call_id, body)

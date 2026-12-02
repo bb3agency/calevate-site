@@ -22,6 +22,9 @@ from calevate_shared.events import CallDirection, Speaker
 #: The loop's routes on the API.
 SESSIONS_PATH: Final = "/v1/worker/voice"
 
+#: Strict for whoever WRITES one of these, so a misspelt field fails where it was written. Whoever
+#: RECEIVES one validates with `extra="ignore"`: the loop and the API are deployed apart, and a
+#: field only one of them knows must not cost a call or its report.
 _STRICT = ConfigDict(extra="forbid")
 
 CarrierName = Literal["plivo", "exotel"]

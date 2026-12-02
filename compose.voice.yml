@@ -1,53 +1,69 @@
 # The call loop on our own server. Its own file and project, so a deploy of the API never
 # restarts a process with callers on it (hard rule 3's reason, for the same line).
 #
-#   docker compose -f compose.voice.yml up -d --build
+# A server uses this file when `.env.voice` is beside it, and `scripts/vps-deploy.sh` then
+# deploys it as `voice-worker`. `.env.voice` holds WORKER_API_BASE_URL and WORKER_API_TOKEN, is
+# placed by hand and is never in git. The steps are in runbooks/voice-worker.md.
 #
-# `.env.voice` beside this file holds WORKER_API_BASE_URL and WORKER_API_TOKEN and is never in
-# git. nginx terminates TLS in front of it: carriers connect to `wss://` only. The steps, and how
-# to run more than one, are in runbooks/voice-worker.md.
+# TWO SERVICES, ONE RUNNING. A deploy starts the one that is not, waits for it, and then tells
+# the other to finish its calls and leave. nginx sends a call to whichever takes it
+# (infra/nginx/voice.conf.template). Both carry a profile, so a bare `up -d` starts neither.
 
 name: calevate-voice
 
+x-voice-worker: &voice-worker
+  # One image per commit: a rollback is the older tag, started without building
+  # (`scripts/vps-deploy.sh --checkout <sha> voice-worker`).
+  image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: apps/voice-worker/Dockerfile
+    target: server
+  env_file: [.env.voice]
+  environment:
+    # Measured with a margin for one CPU (docs/VOICE-WORKER.md, "How many calls").
+    MAX_CALLS: ${VOICE_MAX_CALLS:-20}
+    DRAIN_SECONDS: ${VOICE_DRAIN_SECONDS:-600}
+  # One process is one thread of Python: a second CPU buys it nothing.
+  cpus: 1.0
+  mem_limit: 1g
+  restart: unless-stopped
+  init: true
+  # Longer than DRAIN_SECONDS and the last reports after it, or Docker cuts the calls off.
+  stop_grace_period: ${VOICE_STOP_GRACE:-720s}
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "10"}
+
 services:
-  voice-worker:
-    image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}
-    build:
-      context: .
-      dockerfile: apps/voice-worker/Dockerfile
-      target: server
-    env_file: [.env.voice]
-    environment:
-      # Measured with a margin for one CPU (docs/VOICE-WORKER.md, "How many calls").
-      MAX_CALLS: ${VOICE_MAX_CALLS:-20}
-      DRAIN_SECONDS: ${VOICE_DRAIN_SECONDS:-600}
-    # One process is one thread of Python: a second CPU buys it nothing.
-    cpus: 1.0
-    mem_limit: 1g
-    ports: ["127.0.0.1:${VOICE_PORT:-8200}:8080"]
-    restart: unless-stopped
-    init: true
-    # Longer than DRAIN_SECONDS and the last reports after it, or Docker cuts the calls off.
-    stop_grace_period: ${VOICE_STOP_GRACE:-720s}
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    read_only: true
+  voice-a:
+    <<: *voice-worker
+    profiles: [a]
+    ports: ["127.0.0.1:8200:8080"]
     # A call's audio is spooled here until it is uploaded: about 2 MB a minute for both sides,
-    # twice that for the moment they are joined.
-    volumes: ["recordings:/tmp"]
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "10"}
+    # twice that for the moment they are joined. One volume each, because a starting process
+    # clears what it finds.
+    volumes: ["recordings-a:/tmp"]
+
+  voice-b:
+    <<: *voice-worker
+    profiles: [b]
+    ports: ["127.0.0.1:8201:8080"]
+    volumes: ["recordings-b:/tmp"]
 
 volumes:
-  recordings:
+  recordings-a:
+  recordings-b:

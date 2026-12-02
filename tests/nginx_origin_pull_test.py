@@ -16,7 +16,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 INFRA = ROOT / "infra" / "nginx"
-SITE = (INFRA / "calevate.conf.template").read_text(encoding="utf-8")
+SITE = "\n".join(
+    (INFRA / name).read_text(encoding="utf-8")
+    for name in ("calevate.conf.template", "voice.conf.template")
+)
 SNIPPETS = INFRA / "snippets"
 DEPLOY = (ROOT / "scripts" / "vps-deploy.sh").read_text(encoding="utf-8")
 

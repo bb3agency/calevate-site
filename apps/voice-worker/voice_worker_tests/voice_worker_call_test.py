@@ -13,6 +13,7 @@ import pytest
 
 from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
 from voice_worker_tests.doubles import Reply
+from voice_worker_tests.fake_carrier import short_claim
 
 
 @pytest.mark.parametrize(
@@ -114,3 +115,36 @@ async def test_two_calls_at_once_do_not_meet(stand: Stand) -> None:
         "Reply to the first.",
         "Reply to the second.",
     ]
+
+
+@pytest.mark.parametrize("stripped", [True, False])
+async def test_an_exotel_call_is_known_from_its_first_message(stand: Stand, stripped: bool) -> None:
+    """Exotel may take the parameters off the address and give them back in `start`."""
+    key, call = stand.call()
+    query = "" if stripped else "c=somebody-elses.signed"
+    phone = await stand.phone(key, "exotel", query=query, parameters=short_claim(key))
+    await phone.until_agent_speaks()
+    await phone.hang_up()
+    await report_of(call)
+    assert (call.opened[0]["claim"], call.opened[0]["signature"]) == (key, "signed")
+
+
+async def test_what_a_newer_api_adds_costs_no_call(stand: Stand) -> None:
+    key, call = stand.call()
+    call.session["weather"] = "fine"
+    call.session["manners"]["hum"] = True
+    call.session["tools"] = [
+        {
+            "name": "book",
+            "description": "Book.",
+            "properties": {},
+            "required": [],
+            "url": "http://x",
+            "headers": {},
+            "colour": "red",
+        }
+    ]
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    assert said_by(await report_of(call), "agent") == [OPENING]
