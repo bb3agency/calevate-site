@@ -148,6 +148,7 @@ from calevate_shared.extraction import (
     validate_extraction,
 )
 from calevate_shared.lead_fields import core_meaning
+from calevate_shared.said_choice import catch_all, named_choices
 
 from apps.api.core import provider_health
 from apps.api.core.alerting import record_extraction_failure
@@ -1502,14 +1503,7 @@ class OfflineExtractor:
                     data[field.key] = name
                 continue
             if field.type == "enum" and field.enum_values:
-                mentions = [
-                    mention
-                    for enum_value in field.enum_values
-                    for mention in self._mentions(
-                        caller_turns, _word_pattern(enum_value), _always(enum_value)
-                    )
-                ]
-                value = self._settled(mentions)
+                value = said_choice(field.enum_values, caller_turns)
                 if value:
                     data[field.key] = value
 
@@ -1535,6 +1529,54 @@ class OfflineExtractor:
             "out_of_scope": False,
             "callback_requested": callback,
         }
+
+
+def said_choice(
+    choices: Sequence[str], caller_turns: list[str], *, catch_alls: bool = True
+) -> str | None:
+    """The listed choice the caller left standing, said in any script or spelling
+    (`calevate_shared.said_choice`); None when they named none. `catch_alls=False` leaves
+    the "something else" choices out, for asking whether a listed one was said at all."""
+    named = [named_choices(turn, choices) for turn in caller_turns]
+    return OfflineExtractor._settled(
+        [
+            mention
+            for choice in choices
+            if catch_alls or not catch_all(choice)
+            for mention in OfflineExtractor._mentions(named, _word_pattern(choice), _always(choice))
+        ]
+    )
+
+
+def heard_choices(
+    data: dict[str, Any], spec: ExtractionSchemaSpec, raw_unlisted: object, transcript: str
+) -> dict[str, str]:
+    """The choice fields a reading filed under a catch-all ("Other"), or as an unlisted
+    answer, while the caller named one of the listed choices, each with that choice.
+
+    A reader comparing letters files a choice said in the caller's script as "Other" or as
+    words no choice fits (1 Dec 2026 call: Android said in Telugu read "Other"). A real
+    choice already filed and a field left empty with nothing unlisted are never touched: a
+    reading that heard nothing is not overruled into a value. An unlisted answer is judged
+    on its own words, since the model said those words were the answer."""
+    unlisted = raw_unlisted if isinstance(raw_unlisted, dict) else {}
+    # Labelled caller lines only: the agent's "Android or iPhone?" is nobody's answer.
+    turns = _caller_lines(transcript)
+    fixes: dict[str, str] = {}
+    for field in spec.fields:
+        if field.type != "enum" or not field.enum_values:
+            continue
+        value = data.get(field.key)
+        words = unlisted.get(field.key)
+        if value is None and isinstance(words, str) and words.strip():
+            heard = said_choice(field.enum_values, [words], catch_alls=False)
+        elif isinstance(value, str) and catch_all(value):
+            heard = said_choice(field.enum_values, turns, catch_alls=False)
+        else:
+            continue
+        if heard is not None and heard != value:
+            fixes[field.key] = heard
+    return fixes
 
 
 def get_extractor() -> Extractor:
@@ -2731,6 +2773,13 @@ async def extract_call(
                     },
                 }
             )
+    heard = heard_choices(outcome.data, spec, raw.get("unlisted"), transcript)
+    if heard:
+        log.info(
+            "extraction_choice_heard",
+            extra={"model": runner.model_name, "fields": sorted(heard)},
+        )
+        outcome = outcome.model_copy(update={"data": outcome.data | heard})
     unheard = unheard_numbers(outcome.data, spec, caller_lines=_caller_lines(transcript))
     if unheard:
         log.info(
@@ -2825,11 +2874,13 @@ __all__ = [
     "extract_call",
     "get_extractor",
     "google_extractor",
+    "heard_choices",
     "ladder_deadlines",
     "model_answered",
     "refused_after_spend",
     "request_timeout",
     "run_assist",
+    "said_choice",
     "time_left",
     "usage_from_body",
 ]

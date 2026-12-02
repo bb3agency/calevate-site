@@ -33,13 +33,16 @@ writes the call-language summary from the checked English (`call_translation`).
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Final
+from datetime import date, datetime, time
+from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.calling_window import IST
+from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from calevate_shared.lead_fields import core_meaning
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -157,15 +160,73 @@ def checked(text: str, facts: BookedFacts) -> str:
     return without_clauses(softened, lambda clause: "handover" in claims(clause, facts))
 
 
-def callback_words(at: datetime | None) -> str:
-    """The booked call back for the owner, in IST (D-709): "Call back booked for Sun 30 Nov,
-    6:00 pm". No closing mark, so a purpose can follow."""
-    if at is None:
-        return "Call back booked"
+def day_words(day: date) -> str:
+    """A day as the owner reads one: "Mon 7 Dec"."""
+    return f"{day:%a} {day.day} {day:%b}"
+
+
+def slot_words(at: datetime) -> str:
+    """An instant as the owner reads one, in IST (D-709): "Mon 7 Dec, 12:30 pm"."""
     local = at.astimezone(IST)
     hour = local.hour % 12 or 12
     half = "am" if local.hour < 12 else "pm"
-    return f"Call back booked for {local:%a} {local.day} {local:%b}, {hour}:{local:%M} {half}"
+    return f"{day_words(local.date())}, {hour}:{local:%M} {half}"
+
+
+def callback_words(at: datetime | None) -> str:
+    """The booked call back for the owner: "Call back booked for Sun 30 Nov, 6:00 pm". No
+    closing mark, so a purpose can follow."""
+    if at is None:
+        return "Call back booked"
+    return f"Call back booked for {slot_words(at)}"
+
+
+def _callback_field(field: ExtractionField, *, asked: bool) -> bool:
+    """Does this field hold when to call the person back? A field named for it ("Call back
+    time", `core_meaning`), or the core preferred time on a call where a call back was asked
+    for or booked: there the time the caller named is the call back's."""
+    if field.type not in ("text", "date"):
+        return False
+    named = core_meaning(field.label) == "preferred_time"
+    return named or (asked and field.key == "preferred_time")
+
+
+def callback_times(
+    data: Mapping[str, Any],
+    spec: ExtractionSchemaSpec,
+    facts: BookedFacts,
+    *,
+    asked: bool,
+    requested_day: str | None,
+    requested_clock: str | None,
+) -> dict[str, Any]:
+    """The call-back fields the caller filled, each as the day and time it resolves to.
+
+    The caller's words ("this Monday") read as a time only on the day of the call; the owner
+    reads the field days later. So a field that holds when to call back is the booked call
+    back's IST slot when this call booked one, else the day (and time) the reading worked out
+    from the call's IST date (`requested_callback_date`/`_time`, D-1079), in the owner's
+    format ("Mon 7 Dec, 12:30 pm"). A date field takes the ISO day. A field the caller left
+    empty stays empty, and words with no resolvable day are kept as said."""
+    asked = asked or facts.callback_booked
+    out: dict[str, Any] = {}
+    for field in spec.fields:
+        value = data.get(field.key)
+        if value in (None, "") or not _callback_field(field, asked=asked):
+            continue
+        if facts.callback_at is not None:
+            local = facts.callback_at.astimezone(IST)
+            out[field.key] = local.date().isoformat() if field.type == "date" else slot_words(local)
+        elif requested_day is not None:
+            day = date.fromisoformat(requested_day)
+            if field.type == "date":
+                out[field.key] = day.isoformat()
+            elif requested_clock is not None:
+                hour, minute = (int(part) for part in requested_clock.split(":"))
+                out[field.key] = slot_words(datetime.combine(day, time(hour, minute), IST))
+            else:
+                out[field.key] = day_words(day)
+    return {key: value for key, value in out.items() if value != data.get(key)}
 
 
 #: The words that only say WHEN in a "Call them back ..." step: what follows them is the
@@ -226,11 +287,14 @@ def checked_headline(headline: str | None, facts: BookedFacts) -> str | None:
 __all__ = [
     "COMPLETED_ACTION_STATUSES",
     "BookedFacts",
+    "callback_times",
     "callback_words",
     "checked",
     "checked_headline",
     "checked_next_step",
     "claims",
+    "day_words",
     "load_booked_facts",
+    "slot_words",
     "unsupported",
 ]
