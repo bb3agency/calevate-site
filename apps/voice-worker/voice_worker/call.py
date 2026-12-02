@@ -1,0 +1,329 @@
+"""One phone call, from the carrier's socket to the report our API settles it by.
+
+    shake hands -> open the session -> run the pipeline -> upload the audio -> report once
+
+Nothing here is shared between calls but the HTTP clients and the certificate store, so a call
+that breaks breaks alone.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from calevate_shared.voice_session import CallReport, RefusedSession, VoiceSession
+from fastapi import WebSocket
+from loguru import logger
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.turns.user_start import ExternalUserTurnStartStrategy, MinWordsUserTurnStartStrategy
+from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
+from pipecat.workers.runner import WorkerRunner
+
+from voice_worker.api_client import ApiClient, ApiUnavailableError
+from voice_worker.carrier import (
+    CarrierStream,
+    NotACallError,
+    framing,
+    open_request,
+    shake_hands,
+)
+from voice_worker.guard import LeakCheck, SpokenGuard
+from voice_worker.ledger import CallLedger
+from voice_worker.lines import line_for
+from voice_worker.manners import Conductor, ProviderPart
+from voice_worker.providers import build_hearing, build_thinking, build_voice, last_words
+from voice_worker.recorder import Recorder
+from voice_worker.settings import SAMPLE_RATE, WorkerSettings
+from voice_worker.stages import Ear, Mouth, Turns
+from voice_worker.tools import CallTools
+
+#: The wait for a second piece of one utterance; Sarvam has already waited out the silence.
+_PIECES_S: Final = 0.2
+#: A turn that began on a sound and never became words is given up after this.
+_WORDLESS_TURN_S: Final = 3.0
+#: A provider that cannot be reached holds the pipeline back this long and no longer.
+_SETUP_S: Final = 8.0
+_TEARDOWN_S: Final = 5.0
+
+
+class Call:
+    """A connected call with its session, run once."""
+
+    def __init__(
+        self,
+        websocket: WebSocket,
+        stream: CarrierStream,
+        session: VoiceSession,
+        cfg: WorkerSettings,
+        api: ApiClient,
+    ) -> None:
+        self._websocket = websocket
+        self._stream = stream
+        self._session = session
+        self._cfg = cfg
+        self._api = api
+        self._context = LLMContext()
+        self.ledger = CallLedger(self._context)
+        self._recorder = Recorder() if session.recording_url is not None else None
+        self.conductor = Conductor(
+            session,
+            self.ledger,
+            say_over_http=lambda text: last_words(cfg, session, text),
+            hang_up=self._hang_up,
+        )
+        self._worker: PipelineWorker | None = None
+        self._prompt = ""
+        self._ended_at: datetime | None = None
+
+    @property
+    def engine_call_id(self) -> str:
+        return self._session.engine_call_id
+
+    async def _hang_up(self) -> None:
+        """End the pipeline, which closes the carrier's stream, which ends the call."""
+        if self._worker is not None:
+            await self._worker.cancel(reason="call over")
+
+    async def run(self) -> None:
+        """Talk until the line closes. Returns whatever happened; never raises."""
+        clock: asyncio.Task[None] | None = None
+        tools = CallTools(self._session, self._api, self.conductor)
+        try:
+            self._worker = self._build(tools)
+            runner = WorkerRunner(handle_sigint=False, check_dangling_tasks=False)
+            await runner.add_workers(self._worker)
+            clock = asyncio.create_task(self.conductor.run(), name="call-clock")
+            await runner.run()
+        except Exception as exc:
+            logger.opt(exception=exc).error("call_failed")
+            self.conductor.end_reason = self.conductor.end_reason or "provider_failed"
+        finally:
+            if clock is not None:
+                clock.cancel()
+            tools.stop()
+            self.ledger.close()
+            # Uploading the audio is not part of the call.
+            self._ended_at = datetime.now(UTC)
+
+    def _build(self, tools: CallTools) -> PipelineWorker:
+        session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
+        manners, language = session.manners, session.speaking.language
+
+        transport = FastAPIWebsocketTransport(
+            websocket=self._websocket,
+            params=FastAPIWebsocketParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                audio_in_sample_rate=SAMPLE_RATE,
+                audio_out_sample_rate=SAMPLE_RATE,
+                audio_out_10ms_chunks=self._stream.out_steps,
+                audio_out_end_silence_secs=0,
+                serializer=framing(self._stream, conductor.caller_gone),
+                # A carrier sends no Origin, and what may connect is decided by the claim.
+                allowed_origins=[],
+            ),
+        )
+        hearing = build_hearing(
+            cfg, session.hearing, session.keys.sarvam.get_secret_value(), ledger
+        )
+        model = build_thinking(cfg, session, ledger)
+        voice = build_voice(cfg, session, ledger)
+        self._prompt = model.held_prompt()
+        self._context.set_tools(tools.schema())
+        tools.register(model)
+
+        ear = Ear(
+            ledger=ledger,
+            conductor=conductor,
+            recorder=self._recorder,
+            silence_ms=session.hearing.silence_ms,
+            interrupt_words=manners.interrupt_words,
+        )
+        turns = LLMContextAggregatorPair(
+            self._context,
+            user_params=LLMUserAggregatorParams(
+                # Sarvam's own detector decides who is speaking. A local one is not tuned for
+                # Indian lines and holds turns open on noise (production guide, section 4).
+                user_turn_strategies=UserTurnStrategies(
+                    start=[
+                        ExternalUserTurnStartStrategy()
+                        if manners.interrupt_words == 1
+                        else MinWordsUserTurnStartStrategy(min_words=manners.interrupt_words)
+                    ],
+                    stop=[ExternalUserTurnStopStrategy(timeout=_PIECES_S)],
+                ),
+                user_turn_stop_timeout=_WORDLESS_TURN_S,
+            ),
+        )
+        guard = SpokenGuard(
+            ledger=ledger,
+            leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
+            language=language,
+            cannot_share=line_for("cannot_share", language),
+            on_start=conductor.reply_started,
+            on_speech=conductor.reply_speaks,
+            on_end=conductor.reply_ended,
+        )
+        worker = PipelineWorker(
+            Pipeline(
+                [
+                    transport.input(),
+                    hearing,
+                    ear,
+                    turns.user(),
+                    Turns(ledger=ledger, conductor=conductor, ear=ear),
+                    model,
+                    guard,
+                    voice,
+                    transport.output(),
+                    Mouth(ledger=ledger, conductor=conductor, recorder=self._recorder),
+                    turns.assistant(),
+                ]
+            ),
+            params=PipelineParams(
+                audio_in_sample_rate=SAMPLE_RATE,
+                audio_out_sample_rate=SAMPLE_RATE,
+                enable_metrics=True,
+                enable_usage_metrics=True,
+            ),
+            # The conductor decides when a call is over, by rules the client set.
+            idle_timeout_secs=None,
+            enable_rtvi=False,
+            enable_turn_tracking=False,
+            check_dangling_tasks=False,
+            setup_timeout_secs=_SETUP_S,
+            cancel_timeout_secs=_TEARDOWN_S,
+        )
+        conductor.connect(voice=voice, model=model, speaker=transport.output())
+        self._listen(worker, transport, {"hearing": hearing, "thinking": model, "speaking": voice})
+        return worker
+
+    def _listen(
+        self,
+        worker: PipelineWorker,
+        transport: FastAPIWebsocketTransport,
+        providers: dict[ProviderPart, Any],
+    ) -> None:
+        conductor = self.conductor
+
+        @worker.event_handler("on_pipeline_started")
+        async def started(_worker: Any, _frame: Any) -> None:
+            conductor.ready()
+
+        @worker.event_handler("on_setup_timeout")
+        async def stuck(_worker: Any) -> None:
+            conductor.end_reason = conductor.end_reason or "provider_failed"
+
+        @transport.event_handler("on_client_disconnected")
+        async def gone(_transport: Any, _socket: Any) -> None:
+            await conductor.caller_gone()
+
+        for part, provider in providers.items():
+
+            def failed(_service: Any, error: Any, part: ProviderPart = part) -> None:
+                conductor.provider_failed(part, error)
+
+            provider.add_event_handler("on_error", failed)
+
+    async def report(self) -> CallReport:
+        """Upload the audio and write the call's one report."""
+        recorded = False
+        if self._recorder is not None and self._session.recording_url is not None:
+            try:
+                audio = await self._recorder.finish()
+                if audio is not None:
+                    address = self._session.recording_url.get_secret_value()
+                    recorded = await self._api.put_recording(address, audio)
+            except Exception as exc:
+                logger.opt(exception=exc).error("recording_lost")
+            finally:
+                await asyncio.to_thread(self._recorder.discard)
+        return CallReport(
+            engine_call_id=self._session.engine_call_id,
+            carrier_call_id=self._stream.call_id,
+            # None only when the task running the call was cancelled from outside, which is
+            # how Pipecat Cloud stops a session.
+            end_reason=self.conductor.end_reason or "shut_down",
+            answered_at=self.ledger.answered_at,
+            ended_at=self._ended_at or datetime.now(UTC),
+            prompt_sha256=hashlib.sha256(self._prompt.encode("utf-8")).hexdigest(),
+            turns=self.ledger.turns(),
+            timings=self.ledger.timings[:2000],
+            spend=self.ledger.spend,
+            interruptions=self.ledger.interruptions,
+            failed_provider=self.conductor.failed,
+            recorded=recorded,
+        )
+
+
+async def talk(
+    websocket: WebSocket,
+    body: Any,
+    cfg: WorkerSettings,
+    api: ApiClient,
+    *,
+    on_connected: Callable[[Call], None] = lambda call: None,
+) -> Call | None:
+    """Answer one accepted carrier socket and stay until the line closes. None when there was
+    no call to take; otherwise the caller of this owes it a `settle`."""
+    try:
+        stream = await shake_hands(websocket)
+        request = open_request(stream, body)
+    except NotACallError:
+        logger.warning("not_a_call")
+        await _close(websocket)
+        return None
+    log = logger.bind(carrier=stream.carrier, carrier_call_id=stream.call_id)
+    try:
+        session = await api.open(request)
+    except (ApiUnavailableError, ValueError) as exc:
+        log.bind(error=type(exc).__name__).error("call_not_opened")
+        await _close(websocket)
+        return None
+    if isinstance(session, RefusedSession):
+        log.bind(reason=session.reason).info("call_refused")
+        await _close(websocket)
+        return None
+    call = Call(websocket, stream, session, cfg, api)
+    with logger.contextualize(engine_call_id=session.engine_call_id):
+        log.info("call_started")
+        on_connected(call)
+        await call.run()
+    return call
+
+
+async def settle(call: Call, api: ApiClient) -> None:
+    """Upload the call's audio and deliver its one report."""
+    with logger.contextualize(engine_call_id=call.engine_call_id):
+        report = await call.report()
+        logger.bind(
+            reason=report.end_reason,
+            seconds=round((report.ended_at - report.answered_at).total_seconds()),
+            turns=len(report.turns),
+            failed=report.failed_provider,
+            recorded=report.recorded,
+        ).info("call_ended")
+        if not await api.report(report):
+            # The API settles the call from the carrier's own facts after a grace period.
+            logger.error("report_lost")
+
+
+async def _close(websocket: WebSocket) -> None:
+    try:
+        await websocket.close()
+    except RuntimeError:
+        logger.debug("socket_already_closed")
+
+
+__all__ = ["Call", "settle", "talk"]

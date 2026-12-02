@@ -1,0 +1,159 @@
+"""A carrier's audio stream: who is calling, whose call the address says it is, and the framing.
+
+VERIFIED-VENDOR-DOCS, read 2 Dec 2026, under `own-loop-findings/2026-12-02/`:
+`plivo/voice-agents_audio-streaming_concepts_audio-streaming-reference.md` and
+`exotel/agentstream_websocket-protocol.md`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import json
+from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
+from dataclasses import dataclass
+from typing import Any, Final
+
+from calevate_shared.voice_session import CarrierName, OpenSession
+from fastapi import WebSocket, WebSocketDisconnect
+from pipecat.frames.frames import Frame
+from pipecat.serializers.base_serializer import FrameSerializer
+from pipecat.serializers.exotel import ExotelFrameSerializer
+from pipecat.serializers.plivo import PlivoFrameSerializer
+from pydantic import ValidationError
+
+#: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
+HANDSHAKE_TIMEOUT_S: Final = 5.0
+#: Exotel greets with `connected` before `start`; nothing sends more than that.
+_HANDSHAKE_MESSAGES: Final = 4
+#: Audio out, in 10 ms steps per message. Exotel takes 3,200 bytes at the least, which at this
+#: rate is 200 ms; Plivo has no such floor, and smaller is quicker to cut off.
+_OUT_STEPS: Final[dict[CarrierName, int]] = {"plivo": 2, "exotel": 20}
+
+OnStop = Callable[[], Awaitable[None]]
+
+
+class NotACallError(Exception):
+    """The socket did not open the way a carrier opens one."""
+
+
+@dataclass(frozen=True, slots=True)
+class CarrierStream:
+    carrier: CarrierName
+    stream_id: str
+    call_id: str
+    from_number: str = ""
+    to_number: str = ""
+
+    @property
+    def out_steps(self) -> int:
+        return _OUT_STEPS[self.carrier]
+
+
+def read_claim(body: Any) -> tuple[str, str]:
+    """The claim and signature our API put in the stream address (`apps/api/engine/carriers.
+    stream_address`): the `body` query value as it stands, or the object Pipecat Cloud's
+    gateway made of it. Two empty strings when there is none; the API decides what that means."""
+    if isinstance(body, str) and body:
+        try:
+            padded = body + "=" * (-len(body) % 4)
+            body = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        except (binascii.Error, ValueError):
+            return "", ""
+    if not isinstance(body, Mapping):
+        return "", ""
+    return str(body.get("c") or ""), str(body.get("s") or "")
+
+
+def _started(message: Mapping[str, Any]) -> CarrierStream | None:
+    start = message.get("start")
+    if message.get("event") != "start" or not isinstance(start, Mapping):
+        return None
+    if start.get("callId") and start.get("streamId"):
+        return CarrierStream("plivo", str(start["streamId"]), str(start["callId"]))
+    stream_id = start.get("stream_sid") or message.get("stream_sid")
+    if start.get("call_sid") and stream_id:
+        return CarrierStream(
+            "exotel",
+            str(stream_id),
+            str(start["call_sid"]),
+            str(start.get("from") or "")[:32],
+            str(start.get("to") or "")[:32],
+        )
+    return None
+
+
+async def shake_hands(websocket: WebSocket) -> CarrierStream:
+    """Read up to the carrier's `start`. Which carrier it is comes from the message, because
+    Pipecat Cloud hands over the socket without the path it was opened on."""
+    try:
+        async with asyncio.timeout(HANDSHAKE_TIMEOUT_S):
+            for _ in range(_HANDSHAKE_MESSAGES):
+                message = json.loads(await websocket.receive_text())
+                stream = _started(message) if isinstance(message, dict) else None
+                if stream is not None:
+                    return stream
+    except (TimeoutError, WebSocketDisconnect, ValueError, KeyError, RuntimeError) as exc:
+        raise NotACallError from exc
+    raise NotACallError
+
+
+def open_request(stream: CarrierStream, body: Any) -> OpenSession:
+    claim, signature = read_claim(body)
+    try:
+        return OpenSession(
+            carrier=stream.carrier,
+            carrier_call_id=stream.call_id,
+            claim=claim,
+            signature=signature,
+            from_number=stream.from_number,
+            to_number=stream.to_number,
+        )
+    except ValidationError as exc:
+        raise NotACallError from exc
+
+
+class _Plivo(PlivoFrameSerializer):
+    """Plivo's framing, without its hang-up request: closing the stream ends the call
+    (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), so the loop holds
+    no carrier credential."""
+
+    def __init__(self, stream: CarrierStream) -> None:
+        super().__init__(
+            stream_id=stream.stream_id,
+            call_id=stream.call_id,
+            params=PlivoFrameSerializer.InputParams(auto_hang_up=False),
+        )
+
+
+class _Exotel(ExotelFrameSerializer):
+    """Exotel's framing. It says `stop` when the call is over and may leave the socket open."""
+
+    def __init__(self, stream: CarrierStream, on_stop: OnStop) -> None:
+        super().__init__(stream_sid=stream.stream_id, call_sid=stream.call_id)
+        self._on_stop = on_stop
+
+    async def deserialize(self, data: str | bytes) -> Frame | None:
+        # Only a short message is parsed twice; the rest is audio.
+        if len(data) < 1000:
+            with suppress(ValueError, AttributeError):
+                if json.loads(data).get("event") == "stop":
+                    await self._on_stop()
+                    return None
+        return await super().deserialize(data)
+
+
+def framing(stream: CarrierStream, on_stop: OnStop) -> FrameSerializer:
+    return _Plivo(stream) if stream.carrier == "plivo" else _Exotel(stream, on_stop)
+
+
+__all__ = [
+    "CarrierStream",
+    "NotACallError",
+    "framing",
+    "open_request",
+    "read_claim",
+    "shake_hands",
+]

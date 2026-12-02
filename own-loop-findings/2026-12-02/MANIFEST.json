@@ -62,6 +62,10 @@
   "plivo/voice_troubleshooting_hangup-causes.md": "8fe86d37d02b3fc3e328c058b305c07fb6d766afde0efaf0de11e4f6f6c2ffee",
   "plivo/voice_use-cases_transfer-to-human-agent_did-forward.md": "010ef8328f97249aeddde0d48affebebae254e24f201fb9e6323da7ed9403d4c",
   "plivo/voice_xml_routing.md": "92c40e21a4f4c4545b72db11332a3f60c5db1f3397bfcbbf40b2ca223fa4f4e4",
-  "sarvam/pipecat-production-guide.md": "755af465307cb16232835844ef15ff27d3016f4e382ac29d841bc75901a112a0"
+  "sarvam/api-reference_speech-to-text_realtime_ws.md": "d8a368d1058496ad3eb13a50294568871dc0053477bd1f0299f138480dd6f6bf",
+  "sarvam/api-reference_text-to-speech_convert.md": "6822d5c1db77c03c93a73a740bea6439c0dae4f4b4550914174f134aa15a50bc",
+  "sarvam/pipecat-production-guide.md": "755af465307cb16232835844ef15ff27d3016f4e382ac29d841bc75901a112a0",
+  "sarvam/speech-to-text_realtime-streaming.md": "78ec0bb8c634b998b5aa893e30245d70b50c6dcb0042a6dd661201757da185ea",
+  "sarvam/text-to-speech_web-socket.md": "458c433f3b75ea419155b200cef8e39d9f29feb2577287f333d493e971187f97"
  }
 }

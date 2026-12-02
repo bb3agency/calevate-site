@@ -1,0 +1,532 @@
+"""Hearing, thinking and speaking: Pipecat's services for our providers, made fit for a phone.
+
+Built from `own-loop-findings/2026-12-02/sarvam/pipecat-production-guide.md` (Sarvam's VAD
+drives the turns, `stream_type="fast"`, 8 kHz throughout, the smallest speech buffer) and
+pipecat-ai 1.17.0's source, whose methods are overridden here by name. What each subclass adds
+is one of: the count of what the provider bills for, and a wait a caller would have heard.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import ssl
+from collections.abc import AsyncGenerator
+from contextlib import suppress
+from dataclasses import dataclass
+from functools import cache
+from typing import Any, Final
+
+import aiohttp
+import google.genai as genai
+import httpx
+from calevate_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
+from google.genai.types import HttpOptions
+from loguru import logger
+from pipecat.frames.frames import (
+    AggregatedTextFrame,
+    Frame,
+    InterruptionFrame,
+    TTSAudioRawFrame,
+    TTSSpeakFrame,
+    TTSStoppedFrame,
+)
+from pipecat.metrics.metrics import LLMTokenUsage
+from pipecat.processors.frame_processor import FrameDirection
+from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
+from pipecat.services.google.llm import GoogleLLMService
+from pipecat.services.google.utils import GEMINI_API_VERSION
+from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+from pipecat.services.sarvam.tts import SarvamTTSService
+from pipecat.services.tts_service import TTSService
+from websockets.protocol import State
+
+from voice_worker.ledger import CallLedger, Kind
+from voice_worker.lines import stand_in_voice
+from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
+
+#: A dropped provider socket is reopened at once; these are the waits after a failed try.
+#: Pipecat's own start at four seconds, which on a phone is a dead line.
+#: The close is short because a hang-up passes through every provider's socket before it
+#: reaches the carrier's, and a voice in mid-sentence does not answer a close.
+_SOCKET: Final = {
+    "reconnect_backoff_min_wait": 0.3,
+    "reconnect_backoff_max_wait": 1.5,
+    "ws_close_timeout": 0.3,
+}
+_REOPEN_WAIT_S: Final = 3.0
+#: What the caller says while the hearing socket is down is kept this long and heard after it.
+_OUTAGE_AUDIO_BYTES: Final = BYTES_PER_SECOND * 8
+#: A reply whose first words have not come by now is asked for again; the second try gets as
+#: long again, and every later piece this long after the one before.
+FIRST_WORDS_S: Final = 3.0
+NEXT_WORDS_S: Final = 4.0
+#: No sound for this long and the voice has finished, or failed if there was none at all.
+_VOICE_QUIET_S: Final = 3.0
+#: The least text Sarvam gathers before it speaks (`sarvam/text-to-speech_web-socket.md`).
+_SARVAM_MIN_BUFFER: Final = 30
+#: `sarvam/text-to-speech_web-socket.md`, "config": pace and loudness.
+_SARVAM_SPEED: Final = (0.5, 2.0)
+_SARVAM_VOLUME: Final = (0.1, 2.5)
+#: The version `cartesia/tts-bytes.md` requires on every request.
+_CARTESIA_VERSION: Final = "2026-08-14"
+LAST_WORDS_TIMEOUT_S: Final = 4.0
+
+
+@cache
+def _tls() -> ssl.SSLContext:
+    """One for the process: reading the certificate store takes tens of milliseconds, and a
+    Sarvam voice reopens its socket every time the caller cuts in."""
+    return ssl.create_default_context()
+
+
+def warm_tls() -> None:
+    _tls()
+
+
+class _SharedTls:
+    """Opens this service's socket with the process's certificate store."""
+
+    async def _websocket_connect(self, uri: str, **kwargs: Any) -> Any:
+        if uri.startswith("wss://"):
+            kwargs.setdefault("ssl", _tls())
+        return await super()._websocket_connect(uri, **kwargs)  # type: ignore[misc]
+
+
+# -- hearing ------------------------------------------------------------------------------
+
+
+class Hearing(_SharedTls, SarvamRealtimeSTTService):
+    def __init__(self, ledger: CallLedger, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._ledger = ledger
+
+    async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None, None]:
+        """Keeps what is said during an outage. Pipecat drops it, so a caller who answered in
+        the half second a socket took to reopen was not heard."""
+        if audio and not self._is_websocket_open():
+            self._audio_buffer.extend(audio)
+            if len(self._audio_buffer) > _OUTAGE_AUDIO_BYTES:
+                del self._audio_buffer[:-_OUTAGE_AUDIO_BYTES]
+            yield None
+            return
+        async for frame in super().run_stt(audio):
+            yield frame
+
+    async def _send_audio_chunk(self, chunk: bytes) -> None:
+        await super()._send_audio_chunk(chunk)
+        self._ledger.spend.heard_seconds += len(chunk) / BYTES_PER_SECOND
+
+
+def build_hearing(
+    cfg: WorkerSettings, hearing: HearingConfig, key: str, ledger: CallLedger
+) -> Hearing:
+    return Hearing(
+        ledger,
+        api_key=key,
+        base_url=cfg.hearing_url,
+        endpointing="vad",
+        sample_rate=SAMPLE_RATE,
+        keyterms=hearing.keyterms or None,
+        settings=Hearing.Settings(
+            model=hearing.model,
+            language=hearing.language,
+            mode="transcribe",
+            stream_type="fast",
+            silence_duration_ms=hearing.silence_ms,
+        ),
+        **_SOCKET,
+    )
+
+
+# -- thinking -------------------------------------------------------------------------------
+
+
+@cache
+def _gemini(key: str, address: str) -> genai.Client:
+    """One client for a key, kept for the life of the process: building one reads the
+    certificate store twice and blocks every call while it does, and a new one per call pays
+    Google's handshake on that call's first answer."""
+    connector = aiohttp.TCPConnector(limit=0, keepalive_timeout=120)
+    return genai.Client(
+        api_key=key,
+        http_options=HttpOptions(
+            api_version=GEMINI_API_VERSION,
+            base_url=address or None,
+            aiohttp_client=aiohttp.ClientSession(connector=connector, read_bufsize=1 << 20),
+        ),
+    )
+
+
+class Thinking(GoogleLLMService):
+    def __init__(self, ledger: CallLedger, *, address: str, **kwargs: Any) -> None:
+        self._address = address
+        super().__init__(**kwargs)
+        self._ledger = ledger
+
+    def create_client(self) -> None:
+        self._client = _gemini(self._api_key, self._address)
+
+    async def _close_client(self) -> None:
+        """The client outlives the call."""
+
+    async def start_llm_usage_metrics(self, tokens: LLMTokenUsage) -> None:
+        """Called at the end of every request, an interrupted one too, with what Google had
+        counted by then."""
+        spend = self._ledger.spend
+        spend.input_tokens += tokens.prompt_tokens
+        spend.cached_input_tokens += tokens.cache_read_input_tokens or 0
+        spend.output_tokens += tokens.completion_tokens
+        await super().start_llm_usage_metrics(tokens)
+
+    def held_prompt(self) -> str:
+        """The instructions the model is given, read from the service that sends them."""
+        held: Any = self._settings
+        return str(held.system_instruction or "")
+
+
+def build_thinking(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Thinking:
+    return Thinking(
+        ledger,
+        address=cfg.thinking_url,
+        api_key=session.keys.google.get_secret_value(),
+        # `thinking` is left out: Pipecat then sends the least the model allows, which is none
+        # on 2.5 Flash and a level on the models that cannot switch it off.
+        settings=Thinking.Settings(
+            model=session.thinking.model,
+            temperature=session.thinking.temperature,
+            max_tokens=session.thinking.max_tokens,
+            system_instruction=session.system_prompt,
+        ),
+        retry_on_timeout=True,
+        retry_timeout_secs=FIRST_WORDS_S,
+        stream_idle_timeout_secs=NEXT_WORDS_S,
+    )
+
+
+# -- speaking -------------------------------------------------------------------------------
+
+
+@dataclass
+class Sentence(AggregatedTextFrame):
+    """A sentence of the model's, with where its reply belongs in the conversation."""
+
+    anchor: int = 0
+
+
+@dataclass
+class Line(TTSSpeakFrame):
+    """Words the loop says itself: the opening, a nudge, a filler."""
+
+    kind: Kind = "line"
+    anchor: int | None = None
+
+
+class _Accounted(TTSService):
+    """Tells the ledger what went to the voice and what came back."""
+
+    _ledger: CallLedger
+    _line: Line | None = None
+    _anchor: int = 0
+    _websocket: Any
+    _receive_task: Any
+    _reconnect_in_progress: bool
+
+    async def _socket_settled(self) -> None:
+        """Until a socket being reopened is open. Pipecat's own answer to a closed one is to
+        open another from here, and the two then each close the other's."""
+        for _ in range(int(_REOPEN_WAIT_S / 0.05)):
+            socket = self._websocket
+            if socket is not None and socket.state is State.OPEN:
+                if not self._reconnect_in_progress:
+                    return
+            elif self._receive_task is None or self._receive_task.done():
+                return
+            await asyncio.sleep(0.05)
+
+    async def _handle_tts_speak(self, frame: TTSSpeakFrame) -> None:
+        self._line = frame if isinstance(frame, Line) else None
+        try:
+            await super()._handle_tts_speak(frame)
+        finally:
+            self._line = None
+
+    async def _handle_aggregated_text(
+        self, src_frame: AggregatedTextFrame, context_id: str | None = None
+    ) -> None:
+        if isinstance(src_frame, Sentence):
+            self._anchor = src_frame.anchor
+        await super()._handle_aggregated_text(src_frame, context_id)
+
+    def _account(self, text: str, context_id: str) -> None:
+        line = self._line
+        if line is None:
+            self._ledger.sent(
+                context_id, text, kind="reply", anchor=self._anchor, interruptible=True
+            )
+            return
+        anchor = line.anchor if line.anchor is not None else self._ledger.anchor()
+        self._ledger.sent(
+            context_id, text, kind=line.kind, anchor=anchor, interruptible=line.interruptible
+        )
+
+    async def append_to_audio_context(self, context_id: str | None, frame: Any) -> None:
+        if isinstance(frame, TTSAudioRawFrame):
+            self._ledger.received(context_id, len(frame.audio))
+        elif isinstance(frame, TTSStoppedFrame):
+            self._ledger.synthesis_done(context_id)
+        await super().append_to_audio_context(context_id, frame)
+
+    async def on_audio_context_completed(self, context_id: str) -> None:
+        self._ledger.synthesis_done(context_id)
+        await super().on_audio_context_completed(context_id)
+
+
+class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
+    def __init__(self, ledger: CallLedger, *, dictionary_id: str | None, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._ledger = ledger
+        self._dictionary_id = dictionary_id
+        self._reopening: asyncio.Task[None] | None = None
+
+    async def _send_config(self) -> None:
+        """Sarvam's documented `config` fields (`sarvam/text-to-speech_web-socket.md`).
+        Pipecat sends the language under its SDK's name for it and no dictionary."""
+        if not self._websocket:
+            raise ConnectionError("no voice socket")
+        held: Any = self._settings
+        data: dict[str, Any] = {
+            "language_code": held.language,
+            "speaker": held.voice,
+            "speech_sample_rate": self._speech_sample_rate,
+            "output_audio_codec": "linear16",
+            "enable_preprocessing": True,
+            "min_buffer_size": held.min_buffer_size,
+            "max_chunk_length": held.max_chunk_length,
+            "pace": held.pace,
+        }
+        if isinstance(held.loudness, int | float):
+            data["loudness"] = held.loudness
+        if self._dictionary_id:
+            data["dict_id"] = self._dictionary_id
+        await self._websocket.send(json.dumps({"type": "config", "data": data}))
+
+    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
+        if self._reopening is not None:
+            with suppress(asyncio.CancelledError):
+                await asyncio.wait({self._reopening})
+        await self._socket_settled()
+        self._account(text, context_id)
+        async for frame in super().run_tts(text, context_id):
+            yield frame
+
+    async def _handle_interruption(
+        self, frame: InterruptionFrame, direction: FrameDirection
+    ) -> None:
+        """Drop the socket and reopen it behind the interruption, not before it.
+
+        Bulbul cannot be told to stop one utterance, so its socket has to go. Pipecat closes
+        and reopens it before passing the interruption on, and the caller hears the agent for
+        that long after cutting in."""
+        mid_speech = self._bot_speaking or self._tts_started
+        open_now = [
+            self._tts_contexts[c] for c in self.get_audio_contexts() if c in self._tts_contexts
+        ]
+        only_uninterruptible = bool(open_now) and all(not c.interruptible for c in open_now)
+        self._bot_speaking = False
+        self._tts_started = False
+        await TTSService._handle_interruption(self, frame, direction)
+        if not mid_speech or only_uninterruptible:
+            return
+        self._disconnecting = True
+        await self._stop_reopening()
+        if self._receive_task:
+            await self.cancel_task(self._receive_task)
+            self._receive_task = None
+        await self._cancel_keepalive_task()
+        # Clearing it aborts the connection, with no closing handshake to wait for.
+        self._websocket = None
+        self._reopening = self.create_task(self._connect(), "reopen")
+
+    async def _stop_reopening(self) -> None:
+        task, self._reopening = self._reopening, None
+        if task is not None and not task.done():
+            await self.cancel_task(task)
+
+    async def _disconnect(self) -> None:
+        await self._stop_reopening()
+        await super()._disconnect()
+
+
+class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
+    def __init__(self, ledger: CallLedger, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._ledger = ledger
+
+    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
+        await self._socket_settled()
+        self._account(text, context_id)
+        async for frame in super().run_tts(text, context_id):
+            yield frame
+
+
+Voice = SarvamVoice | CartesiaVoice
+
+
+def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
+    return None if value is None else min(max(value, bounds[0]), bounds[1])
+
+
+def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
+    speaking = session.speaking
+    common: dict[str, Any] = {
+        "sample_rate": SAMPLE_RATE,
+        "stop_frame_timeout_s": _VOICE_QUIET_S,
+        # Both voices join the pieces they are sent exactly as they came, and "six.Anything"
+        # is one word to them.
+        "append_trailing_space": True,
+        **_SOCKET,
+    }
+    if speaking.provider == "cartesia":
+        if session.keys.cartesia is None:
+            raise ValueError("a Cartesia voice needs a Cartesia key")
+        return CartesiaVoice(
+            ledger,
+            api_key=session.keys.cartesia.get_secret_value(),
+            url=cfg.cartesia_speech_url,
+            settings=CartesiaVoice.Settings(
+                model=speaking.model,
+                voice=speaking.voice,
+                language=speaking.language,
+                generation_config=GenerationConfig(
+                    speed=speaking.speed, volume=speaking.volume, emotion=speaking.emotion
+                ),
+                pronunciation_dict_id=speaking.dictionary_id,
+            ),
+            **common,
+        )
+    return SarvamVoice(
+        ledger,
+        dictionary_id=speaking.dictionary_id,
+        api_key=session.keys.sarvam.get_secret_value(),
+        url=cfg.sarvam_speech_url,
+        settings=SarvamVoice.Settings(
+            model=speaking.model,
+            voice=speaking.voice,
+            language=speaking.language,
+            pace=_within(speaking.speed, _SARVAM_SPEED) or 1.0,
+            loudness=_within(speaking.volume, _SARVAM_VOLUME),
+            min_buffer_size=_SARVAM_MIN_BUFFER,
+        ),
+        **common,
+    )
+
+
+# -- last words -------------------------------------------------------------------------------
+
+
+def _sarvam_language(tag: str) -> str:
+    """Sarvam's speech endpoints call Odia `od` (`text-to-speech_web-socket.md`, "config")."""
+    return "od-IN" if tag.split("-")[0].lower() == "or" else tag
+
+
+async def _cartesia_bytes(
+    http: httpx.AsyncClient, cfg: WorkerSettings, key: str, speaking: SpeakingConfig, text: str
+) -> bytes:
+    answered = await http.post(
+        cfg.cartesia_speech_http_url,
+        headers={"X-API-Key": key, "Cartesia-Version": _CARTESIA_VERSION},
+        json={
+            "model_id": speaking.model,
+            "transcript": text,
+            "voice": {"mode": "id", "id": speaking.voice},
+            "language": speaking.language.split("-")[0],
+            "output_format": {
+                "container": "raw",
+                "encoding": "pcm_s16le",
+                "sample_rate": SAMPLE_RATE,
+            },
+        },
+    )
+    answered.raise_for_status()
+    return answered.content
+
+
+async def _sarvam_bytes(
+    http: httpx.AsyncClient,
+    cfg: WorkerSettings,
+    key: str,
+    *,
+    model: str,
+    speaker: str,
+    language: str,
+    text: str,
+) -> bytes:
+    answered = await http.post(
+        cfg.sarvam_speech_http_url,
+        headers={"api-subscription-key": key},
+        json={
+            "text": text,
+            "language_code": _sarvam_language(language),
+            "speaker": speaker,
+            "model": model,
+            "speech_sample_rate": SAMPLE_RATE,
+            "output_audio_codec": "linear16",
+        },
+    )
+    answered.raise_for_status()
+    return base64.b64decode(answered.json()["audios"][0])
+
+
+async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> bytes | None:
+    """`text` as sound, over plain HTTP, for a call whose voice socket has failed: in the
+    agent's own voice if its provider still answers, else in a stand-in from Sarvam. None when
+    neither does, and the line then closes without a word."""
+    speaking, keys = session.speaking, session.keys
+    sarvam_key = keys.sarvam.get_secret_value()
+    async with httpx.AsyncClient(timeout=LAST_WORDS_TIMEOUT_S / 2, verify=_tls()) as http:
+        try:
+            if speaking.provider == "cartesia" and keys.cartesia is not None:
+                return await _cartesia_bytes(
+                    http, cfg, keys.cartesia.get_secret_value(), speaking, text
+                )
+            return await _sarvam_bytes(
+                http,
+                cfg,
+                sarvam_key,
+                model=speaking.model,
+                speaker=speaking.voice,
+                language=speaking.language,
+                text=text,
+            )
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            logger.bind(error=type(exc).__name__).warning("last_words_failed")
+        model, speaker = stand_in_voice()
+        try:
+            return await _sarvam_bytes(
+                http,
+                cfg,
+                sarvam_key,
+                model=model,
+                speaker=speaker,
+                language=speaking.language,
+                text=text,
+            )
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            logger.bind(error=type(exc).__name__).error("last_words_failed")
+    return None
+
+
+__all__ = [
+    "Hearing",
+    "Line",
+    "Sentence",
+    "Thinking",
+    "Voice",
+    "build_hearing",
+    "build_thinking",
+    "build_voice",
+    "last_words",
+    "warm_tls",
+]

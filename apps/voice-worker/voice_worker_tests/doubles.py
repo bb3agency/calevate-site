@@ -1,0 +1,389 @@
+"""Local stand-ins for everything a call talks to, on one port, speaking each side's real wire.
+
+Each provider's messages follow its page under `own-loop-findings/2026-12-02/`. A call is told
+apart by its provider key (`key-<call>`), so one process of doubles serves any number of calls
+at once, which the load test needs. The caller "speaks" a tone; `Hearing` finds it by its
+loudness and answers with the words the test queued for it.
+
+Run alone for the load test: `python -m voice_worker_tests.doubles 9000`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import math
+import struct
+import sys
+from collections import defaultdict, deque
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any
+
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse, StreamingResponse
+
+RATE = 8000
+#: What our API says when a hand-over finds nobody.
+NOBODY_FREE = "Nobody is free to take the call now. Offer a call back."
+#: How fast the stand-in voices speak, in characters a second.
+VOICE_CHARS_PER_S = 20.0
+#: A voice makes 200 ms of sound in this long: faster than it is heard, as the real ones are.
+_PIECE_S = 0.12
+
+
+def tone(seconds: float, *, hertz: float = 300.0, loud: int = 8000) -> bytes:
+    count = int(RATE * seconds)
+    step = 2 * math.pi * hertz / RATE
+    return struct.pack(f"<{count}h", *(int(loud * math.sin(step * i)) for i in range(count)))
+
+
+def loud(pcm: bytes) -> bool:
+    """Whether a chunk holds the caller's tone. Every eighth sample is plenty."""
+    samples = struct.unpack(f"<{len(pcm) // 2}h", pcm[: len(pcm) // 2 * 2])[::8]
+    return max((abs(s) for s in samples), default=0) > 1000
+
+
+@dataclass
+class Reply:
+    """One answer of the model: its text in pieces, then what it calls."""
+
+    pieces: list[str] = field(default_factory=list)
+    calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    #: Before the first piece, and between pieces.
+    wait_s: float = 0.05
+    gap_s: float = 0.02
+    status: int = 200
+
+
+@dataclass
+class CallWorld:
+    """What the test decides about one call and what the doubles saw of it."""
+
+    session: dict[str, Any]
+    words: deque[str] = field(default_factory=deque)
+    replies: deque[Reply] = field(default_factory=deque)
+    tool_answers: dict[str, Any] = field(default_factory=dict)
+    tool_wait_s: float = 0.0
+    hand_over_status: int = 200
+    hand_over_wait_s: float = 0.0
+    #: Failures, each consumed as it happens.
+    drop_hearing: int = 0
+    refuse_hearing: bool = False
+    silent_speech: int = 0
+    drop_speech: int = 0
+    refuse_speech: bool = False
+    refuse_speech_http: bool = False
+
+    opened: list[dict[str, Any]] = field(default_factory=list)
+    reports: list[dict[str, Any]] = field(default_factory=list)
+    report_failures: int = 0
+    asked: list[dict[str, Any]] = field(default_factory=list)
+    tools: list[tuple[str, dict[str, Any], dict[str, str]]] = field(default_factory=list)
+    handed_over: int = 0
+    spoken: list[str] = field(default_factory=list)
+    spoken_http: list[str] = field(default_factory=list)
+    speech_config: dict[str, Any] = field(default_factory=dict)
+    hearing_query: dict[str, str] = field(default_factory=dict)
+    hearing_sockets: int = 0
+    speech_sockets: int = 0
+    cancelled: list[str] = field(default_factory=list)
+    recording: bytes = b""
+    recording_type: str = ""
+
+
+class World:
+    def __init__(self) -> None:
+        self.calls: dict[str, CallWorld] = {}
+        #: Answers a call nobody scripted, for the load test.
+        self.default_reply: Reply | None = None
+        self.default_words = ""
+        self.sse_chunks = 0
+
+    def by_key(self, key: str) -> CallWorld:
+        return self.calls[key.removeprefix("key-")]
+
+
+def _said(text: str) -> bytes:
+    return tone(max(0.1, len(text) / VOICE_CHARS_PER_S), hertz=500)
+
+
+def build(world: World) -> FastAPI:
+    app = FastAPI()
+
+    # -- our API -------------------------------------------------------------------------------
+
+    @app.post("/v1/worker/voice/open")
+    async def open_session(request: Request) -> Response:
+        if request.headers.get("authorization") != f"Bearer {'t' * 32}":
+            return JSONResponse({"title": "no"}, status_code=401)
+        body = await request.json()
+        call = world.calls.get(body["claim"] or body["carrier_call_id"])
+        if call is None or (body["claim"] and body["signature"] != "signed"):
+            return JSONResponse({"refused": True, "reason": "claim_not_ours"})
+        call.opened.append(body)
+        return JSONResponse(call.session)
+
+    @app.post("/v1/worker/voice/{ref}/end")
+    async def end(ref: str, request: Request) -> Response:
+        call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        if call.report_failures:
+            call.report_failures -= 1
+            return JSONResponse({"title": "later"}, status_code=503)
+        call.reports.append(await request.json())
+        return JSONResponse({"status": "recorded"})
+
+    @app.post("/v1/worker/voice/{ref}/hand-over")
+    async def hand_over(ref: str) -> Response:
+        call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        call.handed_over += 1
+        await asyncio.sleep(call.hand_over_wait_s)
+        connecting = call.hand_over_status == 200
+        answer = {"status": "connecting" if connecting else "unavailable", "say": NOBODY_FREE}
+        return JSONResponse(answer, status_code=call.hand_over_status)
+
+    @app.post("/tools/{key}/{name}")
+    async def tool(key: str, name: str, request: Request) -> Response:
+        call = world.calls[key]
+        call.tools.append((name, await request.json(), dict(request.headers)))
+        await asyncio.sleep(call.tool_wait_s)
+        answer = call.tool_answers.get(name, {"status": "ok", "say": "Done."})
+        if isinstance(answer, int):
+            return JSONResponse({}, status_code=answer)
+        return JSONResponse(answer)
+
+    @app.put("/recordings/{key}")
+    async def recording(key: str, request: Request) -> Response:
+        world.calls[key].recording = await request.body()
+        world.calls[key].recording_type = request.headers.get("content-type", "")
+        return Response(status_code=200)
+
+    # -- Gemini --------------------------------------------------------------------------------
+
+    @app.post("/v1beta/models/{model}:streamGenerateContent")
+    async def generate(model: str, request: Request) -> Response:
+        call = world.by_key(request.headers["x-goog-api-key"])
+        body = await request.json()
+        call.asked.append({"model": model, **body})
+        reply = call.replies.popleft() if call.replies else world.default_reply or Reply(["Okay."])
+        if reply.status != 200:
+            return JSONResponse(
+                {"error": {"code": reply.status, "message": "no", "status": "UNAVAILABLE"}},
+                status_code=reply.status,
+            )
+
+        def event(parts: list[dict[str, Any]], *, last: bool = False) -> str:
+            world.sse_chunks += 1
+            candidate: dict[str, Any] = {"content": {"role": "model", "parts": parts}, "index": 0}
+            if last:
+                candidate["finishReason"] = "STOP"
+            usage = {
+                "promptTokenCount": 1000,
+                "cachedContentTokenCount": 600,
+                "candidatesTokenCount": 10 * len(reply.pieces),
+                "totalTokenCount": 1000 + 10 * len(reply.pieces),
+            }
+            return f"data: {json.dumps({'candidates': [candidate], 'usageMetadata': usage})}\n\n"
+
+        async def stream() -> AsyncIterator[str]:
+            await asyncio.sleep(reply.wait_s)
+            for piece in reply.pieces:
+                yield event([{"text": piece}])
+                await asyncio.sleep(reply.gap_s)
+            calls = [{"functionCall": {"name": n, "args": a}} for n, a in reply.calls]
+            yield event(calls or [{"text": ""}], last=True)
+
+        return StreamingResponse(stream(), media_type="text/event-stream")
+
+    # -- Sarvam hearing ------------------------------------------------------------------------
+
+    @app.websocket("/hearing")
+    async def hearing(ws: WebSocket) -> None:
+        call = world.by_key(ws.headers["api-subscription-key"])
+        call.hearing_query = dict(ws.query_params)
+        if call.refuse_hearing:
+            await ws.close()
+            return
+        await ws.accept()
+        call.hearing_sockets += 1
+        await ws.send_json({"event": "session.begin", "request_id": f"r{call.hearing_sockets}"})
+        quiet_ms = float(ws.query_params["silence_duration_ms"])
+        speaking, quiet, partial_at = False, 0.0, 0.0
+        heard_ms, words = 0.0, ""
+        try:
+            while True:
+                message = await ws.receive_json()
+                if message["event"] == "end":
+                    await ws.send_json({"event": "session.end"})
+                    await ws.close()
+                    return
+                if message["event"] != "audio_input":
+                    continue
+                pcm = base64.b64decode(message["audio"])
+                span = len(pcm) / (RATE * 2) * 1000
+                if loud(pcm):
+                    quiet = 0.0
+                    heard_ms += span
+                    if not speaking:
+                        speaking, heard_ms = True, span
+                        words = call.words.popleft() if call.words else world.default_words
+                        partial_at = 150.0
+                        await ws.send_json({"event": "vad.speech_start"})
+                        if call.drop_hearing:
+                            call.drop_hearing -= 1
+                            await ws.close(code=1011)
+                            return
+                    if words and heard_ms >= partial_at:
+                        partial_at += 300.0
+                        said = words.split()
+                        part = said[: max(1, min(len(said), int(heard_ms / 250)))]
+                        await ws.send_json({"event": "transcript.partial", "text": " ".join(part)})
+                elif speaking:
+                    quiet += span
+                    if quiet >= quiet_ms:
+                        speaking = False
+                        await ws.send_json({"event": "vad.speech_end"})
+                        await asyncio.sleep(0.03)
+                        await ws.send_json({"event": "transcript.final", "text": words})
+        except (WebSocketDisconnect, RuntimeError, KeyError):
+            return
+
+    # -- Sarvam speech -------------------------------------------------------------------------
+
+    @app.websocket("/sarvam-speech")
+    async def sarvam_speech(ws: WebSocket) -> None:
+        call = world.by_key(ws.headers["api-subscription-key"])
+        if call.refuse_speech:
+            await ws.close()
+            return
+        await ws.accept()
+        call.speech_sockets += 1
+        pending = ""
+        try:
+            while True:
+                message = await ws.receive_json()
+                kind = message["type"]
+                if kind == "config":
+                    call.speech_config = message["data"]
+                elif kind == "text":
+                    pending += message["data"]["text"]
+                    if len(pending) < call.speech_config["min_buffer_size"]:
+                        continue
+                elif kind != "flush":
+                    continue
+                if pending:
+                    call.spoken.append(pending)
+                    if call.drop_speech:
+                        call.drop_speech -= 1
+                        await ws.close(code=1011)
+                        return
+                    if call.silent_speech:
+                        call.silent_speech -= 1
+                        pending = ""
+                        continue
+                    sound, pending = _said(pending), ""
+                    for at in range(0, len(sound), RATE // 5 * 2):
+                        piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
+                        data = {"audio": piece, "content_type": "audio/pcm"}
+                        await ws.send_json({"type": "audio", "data": data})
+                        await asyncio.sleep(_PIECE_S)
+                if kind == "flush":
+                    await ws.send_json({"type": "event", "data": {"event_type": "final"}})
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
+    @app.post("/sarvam-speech-http")
+    async def sarvam_http(request: Request) -> Response:
+        call = world.by_key(request.headers["api-subscription-key"])
+        body = await request.json()
+        if call.refuse_speech_http:
+            return JSONResponse({}, status_code=503)
+        call.spoken_http.append(body["text"])
+        return JSONResponse({"audios": [base64.b64encode(_said(body["text"])).decode()]})
+
+    # -- Cartesia ------------------------------------------------------------------------------
+
+    @app.websocket("/cartesia-speech")
+    async def cartesia_speech(ws: WebSocket) -> None:
+        call = world.by_key(ws.headers["x-api-key"])
+        if call.refuse_speech:
+            await ws.close()
+            return
+        await ws.accept()
+        call.speech_sockets += 1
+        stopped: set[str] = set()
+        work: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        tasks: set[asyncio.Task[None]] = set()
+
+        async def speak(key: str, text: str, last: bool) -> None:
+            async with work[key]:
+                if text.strip():
+                    sound = _said(text)
+                    for at in range(0, len(sound), RATE // 5 * 2):
+                        if key in stopped:
+                            return
+                        piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
+                        await ws.send_json({"type": "chunk", "context_id": key, "data": piece})
+                        await asyncio.sleep(_PIECE_S)
+                if last and key not in stopped:
+                    await ws.send_json({"type": "done", "context_id": key, "done": True})
+
+        try:
+            while True:
+                message = await ws.receive_json()
+                key = message["context_id"]
+                if message.get("cancel"):
+                    stopped.add(key)
+                    call.cancelled.append(key)
+                    continue
+                text = message.get("transcript", "")
+                if text:
+                    call.speech_config = message
+                    call.spoken.append(text)
+                    if call.silent_speech:
+                        call.silent_speech -= 1
+                        stopped.add(key)
+                        error = {"type": "error", "context_id": key, "error": "bad voice"}
+                        await ws.send_json(error)
+                        continue
+                task = asyncio.create_task(speak(key, text, not message["continue"]))
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
+    @app.post("/cartesia-speech-http")
+    async def cartesia_http(request: Request) -> Response:
+        call = world.by_key(request.headers["x-api-key"])
+        body = await request.json()
+        if call.refuse_speech_http:
+            return JSONResponse({}, status_code=503)
+        call.spoken_http.append(body["transcript"])
+        return Response(_said(body["transcript"]), media_type="audio/pcm")
+
+    # -- the load test's own controls ----------------------------------------------------------
+
+    @app.post("/control/calls")
+    async def add_calls(request: Request) -> dict[str, int]:
+        body = await request.json()
+        world.default_words = body["words"]
+        world.default_reply = Reply(**body["reply"])
+        for key, session in body["sessions"].items():
+            world.calls[key] = CallWorld(session=session)
+        return {"calls": len(world.calls)}
+
+    @app.get("/control/calls")
+    async def all_calls() -> dict[str, Any]:
+        return {
+            key: {"reports": call.reports, "opened": len(call.opened)}
+            for key, call in world.calls.items()
+        }
+
+    return app
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(build(World()), host="0.0.0.0", port=int(sys.argv[1]), log_level="warning")

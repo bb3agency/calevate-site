@@ -1,0 +1,53 @@
+# The call loop on our own server. Its own file and project, so a deploy of the API never
+# restarts a process with callers on it (hard rule 3's reason, for the same line).
+#
+#   docker compose -f compose.voice.yml up -d --build
+#
+# `.env.voice` beside this file holds WORKER_API_BASE_URL and WORKER_API_TOKEN and is never in
+# git. nginx terminates TLS in front of it: carriers connect to `wss://` only. The steps, and how
+# to run more than one, are in runbooks/voice-worker.md.
+
+name: calevate-voice
+
+services:
+  voice-worker:
+    image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/voice-worker/Dockerfile
+      target: server
+    env_file: [.env.voice]
+    environment:
+      # Measured with a margin for one CPU (docs/VOICE-WORKER.md, "How many calls").
+      MAX_CALLS: ${VOICE_MAX_CALLS:-20}
+      DRAIN_SECONDS: ${VOICE_DRAIN_SECONDS:-600}
+    # One process is one thread of Python: a second CPU buys it nothing.
+    cpus: 1.0
+    mem_limit: 1g
+    ports: ["127.0.0.1:${VOICE_PORT:-8200}:8080"]
+    restart: unless-stopped
+    init: true
+    # Longer than DRAIN_SECONDS and the last reports after it, or Docker cuts the calls off.
+    stop_grace_period: ${VOICE_STOP_GRACE:-720s}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # A call's audio is spooled here until it is uploaded: about 2 MB a minute for both sides,
+    # twice that for the moment they are joined.
+    volumes: ["recordings:/tmp"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "10"}
+
+volumes:
+  recordings:

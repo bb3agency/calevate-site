@@ -1,0 +1,211 @@
+"""The loop's side of `/v1/worker/voice`, and the in-call tools our API answers.
+
+A phone caller is waiting on every request here except the last one, so `open`, a tool and a
+hand-over are short and bounded. The report and the recording go out after the line has closed
+and are tried for minutes: without the report a call is settled from the carrier's facts alone,
+with no transcript.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import suppress
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final, Literal
+from urllib.parse import quote
+
+import httpx
+from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.voice_session import (
+    SESSIONS_PATH,
+    CallReport,
+    OpenSession,
+    RefusedSession,
+    SessionTool,
+    VoiceSession,
+)
+from loguru import logger
+
+from voice_worker.settings import WorkerSettings
+
+#: The API answers `open` in well under a second; the second try covers one dropped connection.
+#: Opening twice returns the same session.
+OPEN_TIMEOUT_S: Final = 3.0
+#: How long the caller hears nothing but "one moment" before the agent says it did not work.
+TOOL_TIMEOUT_S: Final = 6.0
+HAND_OVER_TIMEOUT_S: Final = 8.0
+REPORT_TIMEOUT_S: Final = 15.0
+#: The waits between tries of the report: about five minutes in all, longer than a deploy.
+REPORT_WAITS_S: Final = (0.5, 1, 2, 5, 10, 20, 40, 60, 60, 60)
+RECORDING_TIMEOUT_S: Final = 90.0
+RECORDING_WAITS_S: Final = (1.0, 4.0)
+
+
+@dataclass(frozen=True, slots=True)
+class HandOverAnswer:
+    connecting: bool
+    #: What to tell the caller when nobody can take them; empty when the API did not say.
+    say: str = ""
+
+
+class ApiUnavailableError(Exception):
+    """Our API did not answer, so the call has no configuration to run on."""
+
+
+async def _tried[T](
+    attempt: Callable[[], Awaitable[T | None]], waits: tuple[float, ...], what: str
+) -> T | None:
+    """`attempt` until it returns something, waiting the ladder between tries."""
+    for number in range(len(waits) + 1):
+        got = await attempt()
+        if got is not None:
+            return got
+        if number < len(waits):
+            await asyncio.sleep(ladder_delay_s(waits, number + 1))
+    logger.bind(what=what, tries=len(waits) + 1).error("gave_up")
+    return None
+
+
+class ApiClient:
+    def __init__(self, cfg: WorkerSettings, *, client: httpx.AsyncClient | None = None) -> None:
+        self._base = cfg.worker_api_base_url.rstrip("/")
+        self._auth = {"Authorization": f"Bearer {cfg.worker_api_token.get_secret_value()}"}
+        # Kept alive between calls: the handshake would be most of the time `open` takes.
+        self._http = client or httpx.AsyncClient(
+            limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=60)
+        )
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def open(self, request: OpenSession) -> VoiceSession | RefusedSession:
+        answered: httpx.Response | None = None
+        for _ in range(2):
+            try:
+                answered = await self._http.post(
+                    f"{self._base}{SESSIONS_PATH}/open",
+                    headers=self._auth,
+                    json=request.model_dump(mode="json"),
+                    timeout=OPEN_TIMEOUT_S,
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("open_failed")
+                continue
+            if answered.status_code < 500:
+                break
+        if answered is None or answered.status_code >= 500:
+            raise ApiUnavailableError
+        if answered.status_code >= 400:
+            # A claim our API did not sign, or one already used: there is no call here.
+            return RefusedSession(reason=f"http_{answered.status_code}")
+        body = answered.json()
+        if body.get("refused"):
+            return RefusedSession.model_validate(body)
+        return VoiceSession.model_validate(body)
+
+    async def run_tool(self, tool: SessionTool, values: Mapping[str, Any]) -> dict[str, Any]:
+        """The tool's answer, or one that tells the model it did not happen."""
+        failed = {
+            "status": "failed",
+            "say": "This did not work. Say so plainly, and never say it was done.",
+        }
+        try:
+            answered = await self._http.post(
+                tool.url,
+                headers={k: v.get_secret_value() for k, v in tool.headers.items()},
+                json=dict(values),
+                timeout=TOOL_TIMEOUT_S,
+            )
+            body = answered.json() if answered.is_success else None
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.bind(tool=tool.name, error=type(exc).__name__).warning("tool_failed")
+            return failed
+        if not isinstance(body, dict):
+            logger.bind(tool=tool.name, status=answered.status_code).warning("tool_failed")
+            return failed
+        return body
+
+    async def hand_over(self, engine_call_id: str) -> HandOverAnswer:
+        """Ask the API to move this call to the person on duty (`apps/api/worker/voice_routes`):
+        200 once the carrier is moving it, 409 when nobody can take it, with what the agent says
+        instead. The carrier then takes the call off our stream.
+
+        Asked again after a lost answer, because the caller may already be on their way and the
+        API answers a second asking with the first one's 200."""
+        address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/hand-over"
+        for _ in range(2):
+            try:
+                answered = await self._http.post(
+                    address, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("hand_over_failed")
+                continue
+            if answered.is_success:
+                return HandOverAnswer(connecting=True)
+            logger.bind(status=answered.status_code).warning("hand_over_refused")
+            say = ""
+            if answered.status_code == 409:
+                with suppress(ValueError, AttributeError):
+                    say = str(answered.json().get("say") or "")
+            return HandOverAnswer(connecting=False, say=say)
+        return HandOverAnswer(connecting=False)
+
+    async def report(self, report: CallReport) -> bool:
+        """Deliver the call's one report. `end` is idempotent, so a try whose answer was lost
+        is safe to repeat."""
+        address = f"{self._base}{SESSIONS_PATH}/{quote(report.engine_call_id, safe='')}/end"
+        body = report.model_dump_json()
+
+        async def attempt() -> Literal["taken", "refused"] | None:
+            try:
+                answered = await self._http.post(
+                    address,
+                    headers={**self._auth, "Content-Type": "application/json"},
+                    content=body,
+                    timeout=REPORT_TIMEOUT_S,
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("report_failed")
+                return None
+            if answered.is_success:
+                return "taken"
+            # Asking again cannot change a 4xx, save the two that mean "later".
+            if answered.status_code < 500 and answered.status_code not in (408, 429):
+                logger.bind(status=answered.status_code).error("report_refused")
+                return "refused"
+            logger.bind(status=answered.status_code).warning("report_failed")
+            return None
+
+        return await _tried(attempt, REPORT_WAITS_S, "report") == "taken"
+
+    async def put_recording(self, address: str, path: Path) -> bool:
+        """Upload the call's audio to the address the API signed for it."""
+        size = (await asyncio.to_thread(path.stat)).st_size
+
+        async def attempt() -> Literal[True] | None:
+            async def body() -> AsyncIterator[bytes]:
+                with path.open("rb") as audio:
+                    while chunk := await asyncio.to_thread(audio.read, 1 << 16):
+                        yield chunk
+
+            try:
+                answered = await self._http.put(
+                    address,
+                    content=body(),
+                    headers={"Content-Type": "audio/wav", "Content-Length": str(size)},
+                    timeout=RECORDING_TIMEOUT_S,
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("recording_failed")
+                return None
+            if not answered.is_success:
+                logger.bind(status=answered.status_code).warning("recording_failed")
+            return True if answered.is_success else None
+
+        return await _tried(attempt, RECORDING_WAITS_S, "recording") is not None
+
+
+__all__ = ["ApiClient", "ApiUnavailableError", "HandOverAnswer"]
