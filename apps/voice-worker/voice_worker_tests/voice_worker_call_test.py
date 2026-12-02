@@ -11,8 +11,8 @@ import wave
 
 import pytest
 
-from tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
-from tests.doubles import Reply
+from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
+from voice_worker_tests.doubles import Reply
 
 
 @pytest.mark.parametrize(

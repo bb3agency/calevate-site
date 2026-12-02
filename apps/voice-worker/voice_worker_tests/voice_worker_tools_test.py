@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from tests.conftest import OPENING, Stand, report_of, said_by
-from tests.doubles import Reply
+from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
+from voice_worker_tests.doubles import NOBODY_FREE, Reply
 
 
 def booking(stand: Stand, key: str, **over: Any) -> list[dict[str, Any]]:
@@ -176,4 +176,25 @@ async def test_a_hand_over_that_fails_is_owned_up_to(stand: Stand) -> None:
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "agent")[-1].endswith("Nobody is free, can we call you back?")
+    assert NOBODY_FREE in json.dumps(call.asked[1]["contents"]), "in our API's own words"
     assert report["end_reason"] == "caller_hung_up"
+
+
+@pytest.mark.parametrize(("status", "reason"), [(200, "handed_over"), (409, "caller_hung_up")])
+async def test_a_stream_that_closes_before_the_answer_waits_for_it(
+    stand: Stand, status: int, reason: str
+) -> None:
+    key, call = stand.call(Reply(calls=[("transfer_call_to_team", {})]), words=("a person",))
+    call.session["hand_over"] = {"trigger": "When they ask.", "say_before": "Connecting you."}
+    call.hand_over_status, call.hand_over_wait_s = status, 1.5
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=0.2)
+    async with asyncio.timeout(5):
+        while not call.handed_over:  # noqa: ASYNC110 - the double counts, it does not signal
+            await asyncio.sleep(0.02)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert report["end_reason"] == reason
+    assert report["recorded"] is True and call.recording, "the audio was there before the report"

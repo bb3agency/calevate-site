@@ -34,6 +34,12 @@ _TOOL_LIMIT_S: Final = 9.0
 #: How long "I am putting you through" may take to say.
 _SAY_BEFORE_S: Final = 12.0
 
+#: When our API did not say what to tell them.
+_NOBODY: Final = (
+    "Nobody could be reached and the call was not put through. Say so plainly, and offer a call "
+    "back instead."
+)
+
 _QUIETLY: Final = FunctionCallResultProperties(run_llm=False)
 
 
@@ -164,14 +170,13 @@ class CallTools:
             await self._conductor.say(say_before, interruptible=False)
             await asyncio.sleep(0.3)
         await self._conductor.quiet(_SAY_BEFORE_S)
-        if await self._api.hand_over(self._session.engine_call_id):
-            self._conductor.put_through()
-            return
+        with self._conductor.asking_to_put_through():
+            answer = await self._api.hand_over(self._session.engine_call_id)
+            if answer.connecting:
+                self._conductor.put_through()
+                return
         self._conductor.handing_over(False)
-        self._conductor.note(
-            "Nobody could be reached and the call was not put through. Say so plainly, and "
-            "offer a call back instead."
-        )
+        self._conductor.note(answer.say or _NOBODY)
         await self._conductor.ask_model()
 
     def stop(self) -> None:

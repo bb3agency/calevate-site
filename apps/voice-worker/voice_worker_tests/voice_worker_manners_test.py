@@ -7,8 +7,8 @@ import time
 
 import pytest
 
-from tests.conftest import OPENING, Stand, report_of, said_by
-from tests.doubles import VOICE_CHARS_PER_S, Reply
+from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
+from voice_worker_tests.doubles import VOICE_CHARS_PER_S, Reply
 
 LONG = (
     "We open at nine in the morning and close at six in the evening on every day of the week "

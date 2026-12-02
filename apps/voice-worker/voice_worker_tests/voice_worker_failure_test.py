@@ -10,8 +10,8 @@ import httpx
 import pytest
 from voice_worker.lines import line_for
 
-from tests.conftest import OPENING, Stand, report_of, said_by, start_stand
-from tests.doubles import Reply
+from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, start_stand
+from voice_worker_tests.doubles import Reply
 
 SAY_AGAIN = line_for("say_again", "te-IN")
 TROUBLE = line_for("trouble", "te-IN")

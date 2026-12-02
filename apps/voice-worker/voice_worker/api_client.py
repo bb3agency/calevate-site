@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 from urllib.parse import quote
@@ -39,6 +41,13 @@ REPORT_TIMEOUT_S: Final = 15.0
 REPORT_WAITS_S: Final = (0.5, 1, 2, 5, 10, 20, 40, 60, 60, 60)
 RECORDING_TIMEOUT_S: Final = 90.0
 RECORDING_WAITS_S: Final = (1.0, 4.0)
+
+
+@dataclass(frozen=True, slots=True)
+class HandOverAnswer:
+    connecting: bool
+    #: What to tell the caller when nobody can take them; empty when the API did not say.
+    say: str = ""
 
 
 class ApiUnavailableError(Exception):
@@ -118,21 +127,31 @@ class ApiClient:
             return failed
         return body
 
-    async def hand_over(self, engine_call_id: str) -> bool:
-        """Ask the API to move this call to the person on duty. The carrier then takes the
-        call off our stream, which is how we learn it worked."""
-        try:
-            answered = await self._http.post(
-                f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/hand-over",
-                headers=self._auth,
-                timeout=HAND_OVER_TIMEOUT_S,
-            )
-        except httpx.HTTPError as exc:
-            logger.bind(error=type(exc).__name__).warning("hand_over_failed")
-            return False
-        if not answered.is_success:
+    async def hand_over(self, engine_call_id: str) -> HandOverAnswer:
+        """Ask the API to move this call to the person on duty (`apps/api/worker/voice_routes`):
+        200 once the carrier is moving it, 409 when nobody can take it, with what the agent says
+        instead. The carrier then takes the call off our stream.
+
+        Asked again after a lost answer, because the caller may already be on their way and the
+        API answers a second asking with the first one's 200."""
+        address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/hand-over"
+        for _ in range(2):
+            try:
+                answered = await self._http.post(
+                    address, headers=self._auth, timeout=HAND_OVER_TIMEOUT_S
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("hand_over_failed")
+                continue
+            if answered.is_success:
+                return HandOverAnswer(connecting=True)
             logger.bind(status=answered.status_code).warning("hand_over_refused")
-        return answered.is_success
+            say = ""
+            if answered.status_code == 409:
+                with suppress(ValueError, AttributeError):
+                    say = str(answered.json().get("say") or "")
+            return HandOverAnswer(connecting=False, say=say)
+        return HandOverAnswer(connecting=False)
 
     async def report(self, report: CallReport) -> bool:
         """Deliver the call's one report. `end` is idempotent, so a try whose answer was lost
@@ -189,4 +208,4 @@ class ApiClient:
         return await _tried(attempt, RECORDING_WAITS_S, "recording") is not None
 
 
-__all__ = ["ApiClient", "ApiUnavailableError"]
+__all__ = ["ApiClient", "ApiUnavailableError", "HandOverAnswer"]

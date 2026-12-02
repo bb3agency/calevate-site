@@ -31,6 +31,8 @@ class WorkerSettings(BaseSettings):
     #: How long a stopping process lets its calls finish. Whoever stops the process (Docker,
     #: systemd) must wait at least this long before killing it.
     drain_seconds: int = Field(default=600, ge=0, le=7200)
+    host: str = "0.0.0.0"
+    port: int = Field(default=8080, ge=1, le=65535)
     log_level: str = Field(default="INFO", pattern=r"^(DEBUG|INFO|WARNING|ERROR)$")
 
     # The providers' addresses, so the end-to-end tests and the load test can put a local

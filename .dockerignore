@@ -93,4 +93,4 @@ dump.rdb
 *.pdf
 apps/web/.next-build
 apps/web/.next-prev
-apps/voice-worker/tests
+apps/voice-worker/voice_worker_tests

@@ -25,8 +25,8 @@ from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.providers import build_hearing, build_voice
 from voice_worker.recorder import Recorder
 
-from tests.conftest import session_for, worker_settings
-from tests.fake_carrier import claim_query
+from voice_worker_tests.conftest import session_for, worker_settings
+from voice_worker_tests.fake_carrier import claim_query
 
 # -- the claim ---------------------------------------------------------------------------------
 

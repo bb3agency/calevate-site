@@ -43,7 +43,7 @@ GAP_MS = 80.0
 
 
 async def _one_phone(key: str, seconds: float) -> dict[str, float]:
-    from tests.fake_carrier import FakePhone
+    from voice_worker_tests.fake_carrier import FakePhone
 
     phone = FakePhone(f"ws://{WORKER}:8080", key)
     arrivals: list[float] = []
@@ -91,7 +91,7 @@ def _post(url: str, body: Any) -> Any:
 
 
 def drive(calls: int, seconds: float, run: str) -> dict[str, Any]:
-    from tests.conftest import session_for
+    from voice_worker_tests.conftest import session_for
 
     doubles = f"http://{DOUBLES}:9000"
     keys = [f"{run}-{i}" for i in range(calls)]
@@ -168,7 +168,7 @@ def measure(venv: str, cpus: float, calls: int, seconds: int) -> dict[str, Any]:
         "THINKING_URL": http,
     }
     _docker("rm", "-f", WORKER, DOUBLES, check=False)
-    _start(DOUBLES, venv, "python -m tests.doubles 9000")
+    _start(DOUBLES, venv, "python -m voice_worker_tests.doubles 9000")
     flags = [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
     _start(WORKER, venv, "python serve.py", "--cpus", str(cpus), *flags)
     time.sleep(12)

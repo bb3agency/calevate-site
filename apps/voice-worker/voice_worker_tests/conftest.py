@@ -15,8 +15,8 @@ import uvicorn
 from serve import Board, DrainingServer, build_app
 from voice_worker.settings import WorkerSettings
 
-from tests.doubles import CallWorld, Reply, World, build
-from tests.fake_carrier import FakePhone
+from voice_worker_tests.doubles import CallWorld, Reply, World, build
+from voice_worker_tests.fake_carrier import FakePhone
 
 PROMPT = "You answer the phone for a shop. Keep replies short."
 OPENING = "Hello, this is the shop. How can I help you today?"

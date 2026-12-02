@@ -14,7 +14,6 @@ has been delivered. Whatever stops it must wait longer than that (`compose.voice
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from types import FrameType
@@ -153,12 +152,12 @@ class DrainingServer(uvicorn.Server):
         self.should_exit = True
 
 
-def make_server(cfg: WorkerSettings, host: str, port: int) -> DrainingServer:
+def make_server(cfg: WorkerSettings) -> DrainingServer:
     board = Board(cfg.max_calls)
     config = uvicorn.Config(
         build_app(cfg, board),
-        host=host,
-        port=port,
+        host=cfg.host,
+        port=cfg.port,
         log_config=None,
         access_log=False,
         # A carrier that answers no ping is not a dead line: the caller's own audio is the
@@ -175,7 +174,7 @@ def main() -> None:
     set_up_logging(cfg.log_level)
     clear_left_over_audio()
     warm_up()
-    server = make_server(cfg, os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", 8080)))
+    server = make_server(cfg)
     logger.bind(max_calls=cfg.max_calls).info("listening")
     server.run()
 

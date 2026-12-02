@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 import websockets
 from pipecat.audio import g711
 
-from tests.doubles import RATE, tone
+from voice_worker_tests.doubles import RATE, tone
 
 _SILENCE = bytes(RATE * 2 // 50)
 

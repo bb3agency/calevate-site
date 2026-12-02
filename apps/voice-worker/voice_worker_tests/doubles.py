@@ -5,7 +5,7 @@ apart by its provider key (`key-<call>`), so one process of doubles serves any n
 at once, which the load test needs. The caller "speaks" a tone; `Hearing` finds it by its
 loudness and answers with the words the test queued for it.
 
-Run alone for the load test: `python -m tests.doubles 9000`.
+Run alone for the load test: `python -m voice_worker_tests.doubles 9000`.
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
 RATE = 8000
+#: What our API says when a hand-over finds nobody.
+NOBODY_FREE = "Nobody is free to take the call now. Offer a call back."
 #: How fast the stand-in voices speak, in characters a second.
 VOICE_CHARS_PER_S = 20.0
 #: A voice makes 200 ms of sound in this long: faster than it is heard, as the real ones are.
@@ -65,6 +67,7 @@ class CallWorld:
     tool_answers: dict[str, Any] = field(default_factory=dict)
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
+    hand_over_wait_s: float = 0.0
     #: Failures, each consumed as it happens.
     drop_hearing: int = 0
     refuse_hearing: bool = False
@@ -118,7 +121,7 @@ def build(world: World) -> FastAPI:
         body = await request.json()
         call = world.calls.get(body["claim"] or body["carrier_call_id"])
         if call is None or (body["claim"] and body["signature"] != "signed"):
-            return JSONResponse({"title": "unknown"}, status_code=403)
+            return JSONResponse({"refused": True, "reason": "claim_not_ours"})
         call.opened.append(body)
         return JSONResponse(call.session)
 
@@ -129,13 +132,16 @@ def build(world: World) -> FastAPI:
             call.report_failures -= 1
             return JSONResponse({"title": "later"}, status_code=503)
         call.reports.append(await request.json())
-        return JSONResponse({})
+        return JSONResponse({"status": "recorded"})
 
     @app.post("/v1/worker/voice/{ref}/hand-over")
     async def hand_over(ref: str) -> Response:
         call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
         call.handed_over += 1
-        return JSONResponse({}, status_code=call.hand_over_status)
+        await asyncio.sleep(call.hand_over_wait_s)
+        connecting = call.hand_over_status == 200
+        answer = {"status": "connecting" if connecting else "unavailable", "say": NOBODY_FREE}
+        return JSONResponse(answer, status_code=call.hand_over_status)
 
     @app.post("/tools/{key}/{name}")
     async def tool(key: str, name: str, request: Request) -> Response:

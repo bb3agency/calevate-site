@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Coroutine
-from contextlib import suppress
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from contextlib import contextmanager, suppress
 from typing import Any, Final, Literal, Protocol
 
 from calevate_shared.voice_session import EndReason, VoiceSession
@@ -59,6 +59,8 @@ WRAP_UP_S: Final = 30.0
 TIME_UP_S: Final = 6.0
 #: After our API agreed to a hand-over, how long the carrier has to take the call.
 HAND_OVER_S: Final = 30.0
+#: How long a call whose stream has closed waits for that agreement: both tries of the request.
+PUT_THROUGH_ANSWER_S: Final = 17.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
@@ -138,6 +140,8 @@ class Conductor:
         self._warned = False
         self._handing_over: float | None = None
         self._put_through = False
+        self._asked_over = asyncio.Event()
+        self._asked_over.set()
         self._closing_at: float | None = None
         self._last_line: str | None = None
         self._last_line_over_http = False
@@ -304,6 +308,16 @@ class Conductor:
         self._handing_over = self._now() if under_way else None
         self._awaiting = None
 
+    @contextmanager
+    def asking_to_put_through(self) -> Iterator[None]:
+        """While our API is asked. The carrier may take the caller before the API has answered,
+        and only the answer tells that from a caller who hung up."""
+        self._asked_over.clear()
+        try:
+            yield
+        finally:
+            self._asked_over.set()
+
     def put_through(self) -> None:
         """Our API agreed. The carrier takes the call off this stream next."""
         self._put_through = True
@@ -394,6 +408,8 @@ class Conductor:
 
     async def caller_gone(self) -> None:
         """The carrier closed the stream: the caller hung up, or the call was put through."""
+        with suppress(TimeoutError):
+            await asyncio.wait_for(self._asked_over.wait(), PUT_THROUGH_ANSWER_S)
         if self.end_reason is None:
             self.end_reason = "handed_over" if self._put_through else "caller_hung_up"
         await self._close()

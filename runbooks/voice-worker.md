@@ -93,8 +93,8 @@ Logs are one JSON line each and hold ids, never words or numbers:
 |---|---|---|
 | Calls connect and drop at once; `call_not_opened` | Our API did not answer, or answered something the loop cannot read | Is the API up? Were the API and the loop deployed from different versions of `voice_session.py`? |
 | `call_refused`, reason `http_401` | The two tokens differ | Set `WORKER_API_TOKEN` to the console's value and restart |
-| `call_refused`, reason `http_403` or `http_404` | The stream address had no claim of ours, or one for a call that is over | One: somebody found the address, nothing to do. All: the API and the loop disagree; check `VOICE_WORKER_STREAM_URL` |
-| `call_refused` with any other reason | Our API's own answer: no credit, a paused line, no agent | Nothing is wrong with the loop |
+| `call_refused`, reason `claim_not_ours`, `claim_expired` or `call_over` | The stream address had no claim of ours, or one for a call that is over | One: somebody found the address, nothing to do. All: the API and the loop disagree; check `VOICE_WORKER_STREAM_URL` |
+| `call_refused` with any other reason | Our API's own answer (`number_unknown`, `no_agent`, `agent_off`, `not_published`, `not_set_up`) | Nothing is wrong with the loop. Where something of ours is, the API raised an alarm that says what to do |
 | `call_refused_full` | `MAX_CALLS` reached | "More calls at once" |
 | `not_a_call` | Something opened the socket and did not speak as a carrier | A few are scanners. Every call: the carrier changed its first message |
 | `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam or Cartesia refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |

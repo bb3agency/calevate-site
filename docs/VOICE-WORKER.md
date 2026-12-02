@@ -155,8 +155,11 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
 ## What other code must match
 
-- `POST .../hand-over` has no body. A 2xx means the carrier is moving the call; anything else and the
-  agent says nobody could be reached.
+- `POST .../hand-over` has no body. 200 means the carrier is moving the call; 409 means nobody can
+  take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
+  that closes while it is being asked waits for the answer before the report names the end.
+- The recording is put at its address before the report is sent, so `recorded` is true only when the
+  audio is already there.
 - `POST .../open` is tried twice, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
