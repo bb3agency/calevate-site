@@ -187,10 +187,10 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
 
         {groups.map((group) => (
           <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
-            <h4 className="text-body font-semibold text-ink">
+            <h3 className="text-body font-semibold text-ink">
               {providerLabel(group.engine)}
               {group.engine === inUse ? " · in use" : ""}
-            </h4>
+            </h3>
             <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
             <ul className="divide-y divide-line border-y border-line">
             {group.rows.map((row) => (

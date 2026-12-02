@@ -158,6 +158,18 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every call through the refused agent or number fails, test calls included, until the "
         "set-up is fixed.",
     ),
+    "engine_own_key_failed": _s(
+        "A speech, model or voice account of ours failed during calls",
+        "Every client on that account. Their calls end early or never get an answer.",
+    ),
+    "carrier_not_configured": _s(
+        "The phone carrier account is not set up",
+        "Every client whose calls run on our own call loop. None can be placed.",
+    ),
+    "voice_worker_not_configured": _s(
+        "Our call loop has no address",
+        "Every client whose calls run on our own call loop. A call connects to nothing.",
+    ),
     "engine_agent_settings_drifted": _s(
         "A live agent's settings are wrong and could not be repaired",
         "One client's agent may be able to dial, message or transfer outside our controls.",

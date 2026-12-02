@@ -535,6 +535,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
+    # Our own provider keys run every call on Bolna and on our own loop (D-1097).
+    "engine_own_key_failed": "page",
+    "carrier_not_configured": "page",
+    "voice_worker_not_configured": "page",
     # D-690. One calling number used its daily allowance: nothing rang, contacts wait for
     # tomorrow or another number, nothing is lost.
     "engine_number_daily_limit": "attention",

@@ -230,7 +230,7 @@ describe("the engines that run on our own keys", () => {
       },
     });
     expect(await screen.findByText("Our own call loop · in use")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 4 })[0].textContent).toContain("Our own call loop");
+    expect(screen.getAllByRole("heading", { level: 3 })[0].textContent).toContain("Our own call loop");
     expect(screen.getByText("Clear minute, Sarvam's voice included")).toBeTruthy();
     expect(screen.getByText("The phone line")).toBeTruthy();
     // ThinnestAI's unrecorded platform minute is no warning once calls run elsewhere.

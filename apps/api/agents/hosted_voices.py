@@ -485,6 +485,12 @@ def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
             f"was changed and the cached voices stand ({offered} offered to clients). Check the "
             "account on the voice platform, then refresh again."
         )
+    elif get_settings().engine in OWN_KEY_ENGINES:
+        note = (
+            f"{result.engine_listed} Clear voice(s) listed. {result.pruned} withdrawn; {offered} "
+            "offered to clients. A newly seen voice must be added and enabled before a client "
+            "can choose it."
+        )
     elif result.sold_band_missing:
         note = (
             f"{no_sold_band_sentence(result.engine_listed)} Listed: "
