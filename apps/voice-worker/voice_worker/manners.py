@@ -1,0 +1,539 @@
+"""How the agent behaves on the line: when it opens, waits, asks, recovers and hangs up.
+
+ONE CLOCK, NOT TWENTY TIMERS. Every rule here is "this long since that", so the moments are
+kept as plain times and one loop asks all the questions ten times a second. Timers that each
+rule started and cancelled for itself left a call silent whenever two of them disagreed about
+whose turn it was.
+
+THE CALLER NEVER HEARS NOTHING. Whatever fails, one of three things happens inside a few
+seconds: the work is tried again, the agent says a short line, or the agent says it cannot go
+on and the line closes with the reason on the report.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from typing import Final, Literal, Protocol
+
+from calevate_shared.voice_session import EndReason, VoiceSession
+from loguru import logger
+from pipecat.frames.frames import (
+    ErrorFrame,
+    Frame,
+    LLMContextFrame,
+    TTSAudioRawFrame,
+    TTSStartedFrame,
+    TTSStoppedFrame,
+)
+
+from voice_worker.ledger import CallLedger, Kind
+from voice_worker.lines import LineKey, line_for
+from voice_worker.providers import Line
+from voice_worker.settings import SAMPLE_RATE
+
+ProviderPart = Literal["hearing", "thinking", "speaking"]
+
+TICK_S: Final = 0.1
+#: A reply this late has been lost somewhere no provider reported. Above the model's own two
+#: tries (`providers.FIRST_WORDS_S`), so it is only ever the backstop.
+REPLY_LOST_S: Final = 12.0
+#: Speech sent to the voice with no sound by now, and no error either.
+SPEECH_LOST_S: Final = 7.0
+REPLY_WRITTEN_S: Final = 1.0
+#: The quiet after a goodbye in which the caller may still say something.
+GOODBYE_WAIT_S: Final = 1.5
+#: A nudge is a question, so the line is not closed on silence straight after one.
+NUDGE_ANSWER_S: Final = 4.0
+#: Both carriers stream the caller without a pause, silence included, so this long with
+#: nothing means the line is gone and the socket has not noticed.
+STREAM_LOST_S: Final = 20.0
+#: The carrier still holds a moment of sound when our last piece has been sent.
+LAST_SOUND_S: Final = 0.5
+#: A last line that has not been said by now will not be.
+LAST_LINE_S: Final = 15.0
+#: How long before the limit the model is told to finish, and the last line begins.
+WRAP_UP_S: Final = 30.0
+TIME_UP_S: Final = 6.0
+#: After our API agreed to a hand-over, how long the carrier has to take the call.
+HAND_OVER_S: Final = 30.0
+#: Replies lost one after another before the call is given up.
+_REPLIES_LOST: Final = 2
+_SPEECH_LOST: Final = 2
+
+_WRAP_UP_NOTE: Final = (
+    "The call must end within half a minute. Finish what you are doing, tell the person the "
+    "next step in one short sentence, and say goodbye."
+)
+
+
+class _Queue(Protocol):
+    async def queue_frame(self, frame: Frame) -> None: ...
+
+
+class Conductor:
+    """The state of one conversation and the decisions made on it.
+
+    The pipeline's stages (`stages.py`) and the tools (`tools.py`) tell it what happened; it
+    speaks through the voice, asks the model again, and closes the line. It holds no lock:
+    everything runs on the event loop's thread.
+    """
+
+    def __init__(
+        self,
+        session: VoiceSession,
+        ledger: CallLedger,
+        *,
+        say_over_http: Callable[[str], Awaitable[bytes | None]],
+        hang_up: Callable[[], Awaitable[None]],
+        now: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._session = session
+        self._manners = session.manners
+        self._ledger = ledger
+        self._say_over_http = say_over_http
+        self._hang_up = hang_up
+        self._now = now
+        self._voice: _Queue | None = None
+        self._model: _Queue | None = None
+        self._speaker: _Queue | None = None
+
+        self.end_reason: EndReason | None = None
+        self.failed: ProviderPart | Literal[""] = ""
+
+        began = now()
+        self._answered = began
+        self._ready: float | None = None
+        self._opened = False
+        self._opening_heard = False
+
+        self._streamed_at = began
+        self._caller_speaking = False
+        self._agent_speaking = False
+        self._agent_stopped_at = began
+        self._last_sound = began
+        #: Since when the caller has had the floor and said nothing.
+        self._silent_from = began
+        self._nudges = 0
+        self._nudging = False
+        self._nudged_at: float | None = None
+
+        #: Goes up with every turn and every cut, so a reply to a turn that is over is known.
+        self._turn = 0
+        self._awaiting: float | None = None
+        self._asked_again = False
+        self._filler_said = False
+        self._fillers = 0
+        self._replies_lost = 0
+        self._speech_lost = 0
+        self._speech_sent_at = began
+        self._tools = 0
+        self._written = asyncio.Event()
+        self._written.set()
+
+        self._goodbye = False
+        self._warned = False
+        self._handing_over: float | None = None
+        self._put_through = False
+        self._closing_at: float | None = None
+        self._last_line: str | None = None
+        self._last_line_over_http = False
+        self._hung_up = False
+
+    def connect(self, *, voice: _Queue, model: _Queue, speaker: _Queue) -> None:
+        """The stages it speaks through. `speaker` is the carrier's end of the pipeline, for
+        sound the voice did not make."""
+        self._voice, self._model, self._speaker = voice, model, speaker
+
+    # -- what the stages report --------------------------------------------------
+
+    def ready(self) -> None:
+        """The pipeline runs and every provider has been reached or given up on."""
+        self._ready = self._silent_from = self._last_sound = self._now()
+
+    @property
+    def waiting_to_open(self) -> bool:
+        return not self._opened
+
+    @property
+    def opening_unheard(self) -> bool:
+        """The opening has not begun to sound. What is said until then cannot cut it off: the
+        "hello?" of somebody picking up would otherwise be answered in its place, and the
+        notices an opening carries would never be said."""
+        return not self._opening_heard
+
+    @property
+    def agent_speaking(self) -> bool:
+        return self._agent_speaking
+
+    def person_spoke_first(self) -> None:
+        """Whoever picked up has said something, which the opening was waiting for."""
+        if not self._opened and self._ready is not None:
+            asyncio.get_running_loop().create_task(self._open())
+
+    def streamed(self) -> None:
+        """A piece of the caller's audio arrived, whatever is in it."""
+        self._streamed_at = self._now()
+
+    def caller_started(self) -> None:
+        self._caller_speaking = True
+        self._last_sound = self._now()
+
+    def caller_stopped(self) -> None:
+        self._caller_speaking = False
+        self._last_sound = self._now()
+
+    def caller_said(self) -> None:
+        self._silent_from = self._last_sound = self._now()
+        self._nudges = 0
+
+    def agent_started(self) -> None:
+        self._agent_speaking = True
+        self._opening_heard = True
+        self._speech_lost = 0
+
+    def agent_stopped(self) -> None:
+        self._agent_speaking = False
+        self._agent_stopped_at = self._last_sound = self._now()
+        if self._nudging:
+            self._nudging, self._nudged_at = False, self._last_sound
+        else:
+            self._silent_from = self._last_sound
+
+    def takes_turns(self) -> bool:
+        """Whether what the caller says is answered: not while the line is closing or the call
+        is being put through."""
+        return self._closing_at is None and self._handing_over is None
+
+    def turn_began(self, caller_stopped_ms: int) -> None:
+        self._turn += 1
+        self._awaiting = self._now()
+        self._asked_again = self._filler_said = self._goodbye = False
+        self._ledger.turn_began(caller_stopped_ms)
+
+    def cut(self) -> None:
+        """The caller took the turn from the agent, or from a reply still being made."""
+        self._turn += 1
+        self._awaiting = None
+
+    def reply_started(self) -> int:
+        self._written.clear()
+        return self._turn
+
+    def reply_speaks(self, reply: int) -> None:
+        self._speech_sent_at = self._now()
+        if reply == self._turn:
+            self._awaiting = None
+
+    async def reply_written(self) -> None:
+        """Until the reply that called a tool has been written to its end. A tool starts while
+        the last sentence of the same reply is still on its way to the voice."""
+        with suppress(TimeoutError):
+            await asyncio.wait_for(self._written.wait(), REPLY_WRITTEN_S)
+
+    async def reply_ended(self, reply: int, spoke: bool, called: bool) -> None:
+        self._written.set()
+        if reply != self._turn or self._closing_at is not None:
+            return
+        if spoke:
+            self._replies_lost = 0
+        elif called:
+            # The answer comes after the tool's, so the wait starts again.
+            self._awaiting = self._now()
+        else:
+            await self._reply_lost()
+
+    def provider_failed(self, part: ProviderPart, error: ErrorFrame) -> None:
+        """A provider's error, from the service that met it. Handled in a task of its own,
+        because the service reports from inside the work that failed."""
+        usable = bool(error.processor is None or error.processor.is_usable)
+        kind = type(error.exception).__name__ if error.exception else ""
+        logger.bind(part=part, usable=usable, error=kind).warning("provider_failed")
+        asyncio.get_running_loop().create_task(self._after_failure(part, usable))
+
+    async def _after_failure(self, part: ProviderPart, usable: bool) -> None:
+        if part == "speaking":
+            await self._voice_failed(usable)
+        elif not usable:
+            self.failed = self.failed or part
+            await self.finish("provider_failed", "trouble")
+        # A model request that failed ends its reply with nothing said (`reply_ended`), and a
+        # hearing socket that dropped is being reopened by its own service.
+
+    # -- what the tools ask for --------------------------------------------------
+
+    def tool_started(self) -> None:
+        self._tools += 1
+
+    def tool_ended(self) -> None:
+        self._tools -= 1
+        if self._awaiting is not None:
+            self._awaiting = self._now()
+
+    @property
+    def spoke_this_turn(self) -> bool:
+        return self._awaiting is None
+
+    def after_goodbye_hang_up(self) -> None:
+        self._goodbye = True
+
+    def note(self, text: str) -> None:
+        """Tell the model something that is not the caller's words, without asking it to
+        answer."""
+        self._ledger.context.add_message({"role": "developer", "content": text})
+
+    async def ask_model(self) -> None:
+        """Have the model speak next, on the conversation as it stands."""
+        assert self._model is not None
+        self._turn += 1
+        self._awaiting = self._now()
+        self._asked_again = False
+        await self._model.queue_frame(LLMContextFrame(self._ledger.context))
+
+    def handing_over(self, under_way: bool) -> None:
+        """While a call is being put through nobody is answered but the person it goes to."""
+        self._handing_over = self._now() if under_way else None
+        self._awaiting = None
+
+    def put_through(self) -> None:
+        """Our API agreed. The carrier takes the call off this stream next."""
+        self._put_through = True
+        self._handing_over = self._now()
+
+    # -- speaking --------------------------------------------------
+
+    async def say(
+        self,
+        text: str,
+        *,
+        kind: Kind = "line",
+        interruptible: bool = True,
+        anchor: int | None = None,
+    ) -> None:
+        assert self._voice is not None
+        self._speech_sent_at = self._now()
+        line = Line(text=text, append_to_context=False, kind=kind, anchor=anchor)
+        line.interruptible = interruptible
+        await self._voice.queue_frame(line)
+
+    async def quiet(self, limit_s: float) -> None:
+        """Until the agent has finished everything it was saying, or `limit_s` at the most."""
+        for _ in range(int(limit_s / TICK_S)):
+            if not self._agent_speaking and not self._ledger.speech_open():
+                return
+            await asyncio.sleep(TICK_S)
+
+    async def _open(self) -> None:
+        if self._opened:
+            return
+        self._opened = True
+        self._silent_from = self._now()
+        first = self._session.first_words.strip()
+        if first:
+            await self.say(first)
+            return
+        self._opening_heard = True
+        self.note("The call has connected. Greet the person and begin.")
+        await self.ask_model()
+
+    # -- ending --------------------------------------------------
+
+    async def finish(self, reason: EndReason, line: LineKey | None = None) -> None:
+        """Say `line`, if any, then close the line. The first reason given is the one kept."""
+        if self._closing_at is not None:
+            return
+        self.end_reason = self.end_reason or reason
+        self._closing_at = self._now()
+        self._turn += 1
+        self._awaiting = None
+        if line is None:
+            await self._close()
+            return
+        self._last_line = line_for(line, self._session.speaking.language)
+        if self.failed == "speaking":
+            await self._last_words()
+        else:
+            await self.say(self._last_line, interruptible=False)
+
+    async def _last_words(self) -> None:
+        """The last line without the voice socket."""
+        if self._last_line is None or self._last_line_over_http:
+            return
+        self._last_line_over_http = True
+        sound = await self._say_over_http(self._last_line)
+        if sound is None or self._speaker is None:
+            await self._close()
+            return
+        key = "last-words"
+        self._ledger.sent(
+            key, self._last_line, kind="line", anchor=self._ledger.anchor(), interruptible=False
+        )
+        self._ledger.received(key, len(sound))
+        self._ledger.synthesis_done(key)
+        for frame in (
+            TTSStartedFrame(context_id=key),
+            TTSAudioRawFrame(sound, SAMPLE_RATE, 1, context_id=key),
+            TTSStoppedFrame(context_id=key),
+        ):
+            frame.interruptible = False
+            await self._speaker.queue_frame(frame)
+
+    async def _close(self) -> None:
+        if not self._hung_up:
+            self._hung_up = True
+            await self._hang_up()
+
+    async def caller_gone(self) -> None:
+        """The carrier closed the stream: the caller hung up, or the call was put through."""
+        if self.end_reason is None:
+            self.end_reason = "handed_over" if self._put_through else "caller_hung_up"
+        await self._close()
+
+    # -- failures --------------------------------------------------
+
+    async def _reply_lost(self) -> None:
+        if not self._asked_again:
+            assert self._model is not None
+            self._asked_again = True
+            self._awaiting = self._now()
+            await self._model.queue_frame(LLMContextFrame(self._ledger.context))
+            return
+        self._awaiting = None
+        self._turn += 1
+        self._replies_lost += 1
+        self.failed = self.failed or "thinking"
+        if self._replies_lost >= _REPLIES_LOST:
+            await self.finish("provider_failed", "trouble")
+        else:
+            await self.say(line_for("say_again", self._session.speaking.language))
+
+    async def _voice_failed(self, usable: bool) -> None:
+        if self._closing_at is not None:
+            if self._last_line is not None:
+                self.failed = self.failed or "speaking"
+                await self._last_words()
+            return
+        unsaid = self._ledger.take_unsaid()
+        if not unsaid and usable:
+            return
+        self._speech_lost += 1
+        if usable and self._speech_lost <= _SPEECH_LOST:
+            for text, kind, anchor in unsaid:
+                if kind != "filler":
+                    await self.say(text, kind=kind, anchor=anchor)
+            return
+        self.failed = "speaking"
+        await self.finish("provider_failed", "trouble")
+
+    # -- the clock --------------------------------------------------
+
+    async def run(self) -> None:
+        """The one clock. Ends when the line is closed."""
+        while not self._hung_up:
+            try:
+                await self.tick()
+            except Exception as exc:
+                # A rule that breaks must not leave the line open with nobody behind it.
+                logger.opt(exception=exc).error("call_clock_failed")
+                self.end_reason = self.end_reason or "provider_failed"
+                await self._close()
+            await asyncio.sleep(TICK_S)
+
+    async def tick(self) -> None:
+        now = self._now()
+        if now - self._streamed_at >= STREAM_LOST_S:
+            logger.warning("stream_lost")
+            await self.caller_gone()
+            return
+        if self._closing_at is not None:
+            await self._tick_closing(now)
+            return
+        limit = self._manners.max_call_seconds
+        if now - self._answered >= limit - TIME_UP_S:
+            await self.finish("time_limit", "time_up")
+            return
+        if not self._warned and limit > 2 * WRAP_UP_S and now - self._answered >= limit - WRAP_UP_S:
+            self._warned = True
+            self.note(_WRAP_UP_NOTE)
+        if self._handing_over is not None:
+            if now - self._handing_over >= HAND_OVER_S:
+                await self.finish("handed_over")
+            return
+        if not self._opened:
+            await self._tick_opening(now)
+        elif self._awaiting is not None:
+            await self._tick_awaiting(now)
+        elif not self._agent_speaking and self._ledger.speech_open():
+            if now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S:
+                self._speech_sent_at = now
+                await self._voice_failed(usable=True)
+        elif not self._agent_speaking and not self._caller_speaking and not self._tools:
+            await self._tick_quiet(now)
+
+    async def _tick_closing(self, now: float) -> None:
+        assert self._closing_at is not None
+        silent = not self._agent_speaking and not self._ledger.speech_open()
+        # A sound has ended since the closing began, and it was the last line's: the line was
+        # queued behind whatever was being said.
+        said = silent and self._agent_stopped_at > self._closing_at
+        if (said and now - self._agent_stopped_at >= LAST_SOUND_S) or (
+            now - self._closing_at >= LAST_LINE_S
+        ):
+            await self._close()
+
+    async def _tick_opening(self, now: float) -> None:
+        if self._ready is None:
+            return
+        wait = self._manners.wait_to_open_ms
+        if wait is None or (now - self._ready >= wait / 1000 and not self._caller_speaking):
+            await self._open()
+
+    async def _tick_awaiting(self, now: float) -> None:
+        assert self._awaiting is not None
+        waited = now - self._awaiting
+        if self._tools:
+            return
+        lines = self._manners.filler_lines
+        if (
+            lines
+            and not self._filler_said
+            and not self._agent_speaking
+            and waited >= self._manners.filler_after_ms / 1000
+        ):
+            self._filler_said = True
+            line = lines[self._fillers % len(lines)]
+            self._fillers += 1
+            await self.say(line, kind="filler")
+        if waited >= REPLY_LOST_S:
+            self._turn += 1
+            await self._reply_lost()
+
+    async def _tick_quiet(self, now: float) -> None:
+        if self._goodbye:
+            if now - self._last_sound >= GOODBYE_WAIT_S:
+                await self.finish("agent_finished")
+            return
+        manners = self._manners
+        silent = now - self._silent_from
+        since_nudge = now - (self._nudged_at or 0)
+        if (
+            manners.end_after_silence_s is not None
+            and silent >= manners.end_after_silence_s
+            and (not self._nudges or since_nudge >= NUDGE_ANSWER_S)
+        ):
+            await self.finish("silence")
+            return
+        if (
+            manners.nudge_after_s is not None
+            and manners.nudge_phrase
+            and self._nudges < manners.nudge_count
+            and now - self._last_sound >= manners.nudge_after_s
+        ):
+            self._nudges += 1
+            self._nudging = True
+            await self.say(manners.nudge_phrase)
+
+
+__all__ = ["Conductor", "ProviderPart"]

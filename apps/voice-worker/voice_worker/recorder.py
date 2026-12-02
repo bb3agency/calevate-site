@@ -1,0 +1,95 @@
+"""The call's own recording: the caller on the left, the agent on the right.
+
+Both sides are spooled to disk as they happen, because an hour of both in memory is 115 MB a
+call and one process carries many. Each side is held to the call's clock: the agent is silent
+most of the time and a carrier drops packets, and a side that simply appended would slide
+against the other and against the transcript's times.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import tempfile
+import time
+import wave
+from pathlib import Path
+from typing import IO, Final, Literal
+
+import numpy as np
+
+from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
+
+#: A gap shorter than this is the network's jitter, and filling it would stretch the audio.
+_JITTER_BYTES: Final = BYTES_PER_SECOND * 300 // 1000
+_COPY_FRAMES: Final = SAMPLE_RATE * 20
+
+
+class Recorder:
+    """Writes nothing until `start`, and nothing at all once `discard` or `finish` has run."""
+
+    def __init__(self) -> None:
+        self._folder = tempfile.TemporaryDirectory(prefix="call-", ignore_cleanup_errors=True)
+        root = Path(self._folder.name)
+        self._files: dict[str, IO[bytes]] = {
+            side: (root / f"{side}.pcm").open("wb", buffering=1 << 16)
+            for side in ("caller", "agent")
+        }
+        self._written = {"caller": 0, "agent": 0}
+        self._began = time.monotonic()
+        self._open = True
+
+    def add(self, side: Literal["caller", "agent"], audio: bytes) -> None:
+        if not self._open:
+            return
+        # Where this audio starts on the call's clock: it has just finished arriving.
+        due = int((time.monotonic() - self._began) * BYTES_PER_SECOND) - len(audio)
+        gap = due - self._written[side]
+        if gap > _JITTER_BYTES:
+            gap -= gap % 2
+            self._files[side].write(bytes(gap))
+            self._written[side] += gap
+        self._files[side].write(audio)
+        self._written[side] += len(audio)
+
+    async def finish(self) -> Path | None:
+        """The whole call as one stereo WAV file; None when nothing was heard or said."""
+        if not self._open:
+            return None
+        self._close()
+        if not any(self._written.values()):
+            return None
+        return await asyncio.to_thread(self._interleave)
+
+    def discard(self) -> None:
+        self._close()
+        self._folder.cleanup()
+
+    def _close(self) -> None:
+        if self._open:
+            self._open = False
+            for spool in self._files.values():
+                spool.close()
+
+    def _interleave(self) -> Path:
+        root = Path(self._folder.name)
+        out = root / "call.wav"
+        with (
+            (root / "caller.pcm").open("rb") as caller,
+            (root / "agent.pcm").open("rb") as agent,
+            wave.open(str(out), "wb") as both,
+        ):
+            both.setnchannels(2)
+            both.setsampwidth(2)
+            both.setframerate(SAMPLE_RATE)
+            while True:
+                left, right = caller.read(_COPY_FRAMES * 2), agent.read(_COPY_FRAMES * 2)
+                if not left and not right:
+                    return out
+                stereo = np.zeros((max(len(left), len(right)) // 2, 2), dtype=np.int16)
+                for column, side in enumerate((left, right)):
+                    samples = np.frombuffer(side, dtype=np.int16)
+                    stereo[: len(samples), column] = samples
+                both.writeframes(stereo.tobytes())
+
+
+__all__ = ["Recorder"]
