@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -28,12 +29,13 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_for, on_every_engine
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.ops import engine_switch
 from apps.workers import engine_switch as walk
 from apps.workers import engine_workspaces as jobs
-from apps.workers import pipeline
+from apps.workers import own_model_key, pipeline, studio_voice_key
 from arq import Retry
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
@@ -672,3 +674,57 @@ async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
     number = next(n for n in found.numbers if n.tenant_id == account.tenant_id)
     assert (number.held_by, number.answered_by) == ("Bolna", "Front desk")
     assert _all_on(await account.refs(), "bolna"), "a preview moved something"
+
+
+async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_selected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Agents left on ThinnestAI still speak and answer on our keys there, so a rotation and
+    the hourly check must reach it after the switch."""
+    thinnest = ThinnestEngine(api_key="test")
+    in_reach = [NamedEngine("pipecat"), thinnest]
+    for module in (studio_voice_key, own_model_key):
+        monkeypatch.setattr(module, "engines_holding_credentials", lambda: in_reach)
+    assert studio_voice_key.hosting_engine() is thinnest
+    assert own_model_key._runs_own_model() is thinnest
+
+
+async def test_each_recording_is_fetched_as_its_engine_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The leg a person took is fetched with our key where the engine asks for it, and from
+    the call's own link where it does not."""
+
+    def described(leg: str) -> Any:
+        return lambda _snapshot: SimpleNamespace(url=f"https://engine.example/{leg}")
+
+    fetched: list[tuple[str, str | None, bool]] = []
+
+    async def copied(
+        _tenant: UUID,
+        _call: UUID,
+        *,
+        source_url: str | None,
+        leg: str,
+        column: str,
+        engine_source: Any = None,
+    ) -> str:
+        fetched.append((leg, source_url, engine_source is not None))
+        return "copied"
+
+    snapshot: Any = SimpleNamespace(
+        recording_url="https://link.example/call",
+        handoff=SimpleNamespace(recording_url="https://link.example/transfer"),
+    )
+    monkeypatch.setattr(pipeline, "_copy_recording_once", copied)
+    engine = SimpleNamespace(recording_source=described("call"))
+    monkeypatch.setattr(pipeline, "get_engine", lambda: engine)
+    await pipeline._copy_recordings(uuid7(), uuid7(), snapshot)
+    engine.transfer_recording_source = described("transfer")
+    await pipeline._copy_recordings(uuid7(), uuid7(), snapshot)
+    assert fetched == [
+        ("call", "https://engine.example/call", True),
+        ("transfer", "https://link.example/transfer", False),
+        ("call", "https://engine.example/call", True),
+        ("transfer", "https://engine.example/transfer", True),
+    ]

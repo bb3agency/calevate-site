@@ -2772,9 +2772,10 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # An engine with no knowledge base holds no copy: the agent looks the answer up in OUR
     # store, which `project_chunks` fills below (D-1097). Agents still on an engine that has
     # one, during a switch, are given their copies as before.
+    live = await vendor_targets(session, tenant_id=tenant_id)
     targets = [
         target
-        for target in await vendor_targets(session, tenant_id=tenant_id)
+        for target in live
         if engine_for(target.engine_ref).capabilities.has("knowledge_base")
     ]
 
@@ -2898,6 +2899,13 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
+    # An agent that asks us is offered the search only while there is something to find, so a
+    # client's first document is what puts it on their agents.
+    asking_us = sorted({target.agent_id for target in live if target not in targets})
+    if asking_us:
+        from apps.api.reliability.engine_actions import sync_client_actions_now
+    for agent_id in asking_us:
+        await sync_client_actions_now(session, agent_id=agent_id)
     await _rewrite_training(session, tenant_id=tenant_id, name=name)
     # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
     # is, it cannot fail the publish — the difference-driven sweep converges.

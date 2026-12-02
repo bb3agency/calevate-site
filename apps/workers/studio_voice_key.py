@@ -43,7 +43,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.ops.secret_service import resolve_secrets
@@ -73,10 +73,12 @@ async def _current_key() -> str | None:
 
 
 def hosting_engine() -> HostsVoices | None:
-    engine = get_engine()
-    if not isinstance(engine, HostsVoices) or engine.capabilities.is_ours("tts"):
-        return None
-    return engine
+    """The engine whose workspaces hold our key, selected or not: agents and calls left on it
+    after an engine switch still speak on that key (D-1097)."""
+    for engine in engines_holding_credentials():
+        if isinstance(engine, HostsVoices) and not engine.capabilities.is_ours("tts"):
+            return engine
+    return None
 
 
 def _push_failed(code: str, *, where: str, tenant_id: str | None = None) -> None:

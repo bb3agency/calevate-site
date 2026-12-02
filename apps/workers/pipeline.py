@@ -1135,14 +1135,20 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     vendor's OWN charge for the transferred leg is a different and still-open question —
     `handoff_attempts.leg_cost_reported` and OPERATIONS §2 gate 46c.
     """
-    # An engine that serves its own recording (ThinnestAI) names the address and the rules
-    # for fetching it; for that engine the snapshot's link is not used, because a call
-    # settled from the call list carries none. Every other engine is unchanged.
-    describe = getattr(get_engine(), "recording_source", None)
-    engine_source: EngineRecordingSource | None = describe(snapshot) if callable(describe) else None
+    # An engine that serves its own recording names the address and the rules for fetching
+    # it; for that engine the snapshot's link is not used, because a call settled from the
+    # call list carries none. It may do the same for the leg a person took. A leg the engine
+    # does not describe is fetched from the snapshot's link.
+    engine = get_engine()
+    describers = {
+        "call": getattr(engine, "recording_source", None),
+        "transfer": getattr(engine, "transfer_recording_source", None),
+    }
     outcomes: list[str] = []
     for leg, column in _RECORDING_LEGS:
-        if leg == "call" and callable(describe):
+        describe = describers[leg]
+        if callable(describe):
+            engine_source: EngineRecordingSource | None = describe(snapshot)
             outcomes.append(
                 await _copy_recording_once(
                     tenant_id,
