@@ -11,31 +11,32 @@ it moves nothing that already exists (D-1097, TRD §5.0):
 
 ## 1. Get the new engine ready
 
-Do all of this while the old engine is still carrying calls. Follow `bolna.md`, or `carriers.md` and
-then `voice-worker.md`, for the keys and the set-up. Then, in the ops console:
+Do all of this while the old engine is still carrying calls. Ops console, **Switch engine**, then **Set up**
+beside the engine. Each thing it needs is a step on that page, with the keys and settings that finish it.
+`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from.
 
-1. **Addresses** (Platform configuration, Voice engine, Active engine). Webhook base URL and In-call
-   actions base URL are public `https://` addresses. On the server, `ENGINE_INTAKE_KEK` is set, and the
-   same for api, workers and voice-runtime.
-2. **Keys** (Keys and secrets). Press Test on each: the engine's own key, the carrier's, and
-   `sarvam_voice_api_key`. `gemini_api_key` and `cartesia_api_key` are the ones used today.
-3. **What Google may do with callers' speech** (Language models, In-call data use): `google` is
-   confirmed. On both new engines every call is answered through that key.
-4. **Rates** (Voice engine, Per-minute rates). Open the new engine's group. Under each rate the vendors'
-   published parts are listed with their price pages: add up what **your** invoices or quotes say and
-   record it. `Clear minute` is needed before any agent can be published, `Studio minute` before a
-   Studio one, `Phone line only` before a call that ends before the agent speaks can be costed. Record
-   the number rent too. Cartesia's and Gemini's own prices stay as they are.
-5. **The rate card** (Billing and pricing). The card is judged at the engine in use, so look again
-   after the switch. Published parts put Clear on Bolna near ₹3.85 a minute before our model.
-6. **How many calls at once.** Set the engine's limit to what its vendor, the carrier, Sarvam and
-   Cartesia all allow. The smallest is the real one.
-7. **Voices.** Refresh the list on the Voices page and add Clear voices for the new engine. Studio
-   voices are the same Cartesia voices on every engine.
+1. **Account key or phone carrier, and where our call loop runs.** Press Test before saving a key.
+2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
+3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
+4. **Our address for call results.** Both addresses are public `https://` ones. On the server,
+   `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
+5. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
+   up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
+   published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
+   speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
+6. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
+   speaks. Studio voices are the same Cartesia voices on every engine.
+
+Then press **Check now**: it asks each account whether it answers.
+
+**The rate card** (Billing and pricing) is judged at the engine in use, so look again after the switch.
+Published parts put Clear on Bolna near ₹3.85 a minute before our model. **How many calls at once** is the
+smallest of what the engine's vendor, the carrier, Sarvam and Cartesia allow.
 
 ## 2. Prove it on one test agent
 
-OPERATIONS §2 gates E-1 to E-3 on an agent of our own account. Do not move a client's agent on the
+On the same page, **Try it with one agent** moves one agent there and leaves every other where it is.
+Choose one of our own account, run OPERATIONS §2 gates E-1 to E-3 on it, then **Move back**. Do not move a client's agent on the
 strength of passing tests: the tests use doubles of every vendor.
 
 ## 3. The law
@@ -58,7 +59,7 @@ and only then let the old number go.
 
 - Calls arrive and finish: the Calls list, and `runbooks/calls-stopped.md` if they do not.
 - Call results land within a few minutes. `GET /healthz/ready` is green on api and voice-runtime.
-- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.4 is missing: record it, and
+- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.5 is missing: record it, and
   know that the calls already metered keep no cost.
 - Listen to two recordings from start to end.
 

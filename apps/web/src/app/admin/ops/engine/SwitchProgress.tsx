@@ -38,7 +38,8 @@ export function SwitchProgress({
     successToast: run.status === "paused" ? "Moving agents again" : "Paused",
   });
   const open = run.status === "running" || run.status === "paused";
-  const failures = run.failures;
+  // One called off tries nobody again: the switch that replaced it moves every agent.
+  const failures = run.status === "cancelled" ? [] : run.failures;
   return (
     <section aria-labelledby="engine-switch-run" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
