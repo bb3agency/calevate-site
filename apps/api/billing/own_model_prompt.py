@@ -54,6 +54,7 @@ from math import ceil
 from typing import Final, Literal, cast
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import VoiceEngine, compose_engine_prompt
 from redis.exceptions import RedisError
 from sqlalchemy import text
@@ -283,8 +284,10 @@ async def current_prompt_basis() -> PromptBasis:
 async def floor_prompt_basis() -> PromptBasis | None:
     """The basis a floor-judging route strikes the model half at while our model is switched
     on, else None (no model half, so no Redis read). The route passes `prompt_tokens` as
-    `own_model_prompt_tokens` and shows `label` to the operator."""
-    if not get_settings().thinnest_own_model:
+    `own_model_prompt_tokens` and shows `label` to the operator. An engine on our own keys
+    always answers on our model."""
+    settings = get_settings()
+    if not settings.thinnest_own_model and settings.engine not in OWN_KEY_ENGINES:
         return None
     return await current_prompt_basis()
 

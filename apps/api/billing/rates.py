@@ -79,6 +79,7 @@ from functools import lru_cache
 from types import MappingProxyType
 from typing import Final, Literal, cast
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     EMBEDDING_MODELS,
@@ -88,6 +89,7 @@ from calevate_shared.engine import (
 from calevate_shared.model_lifecycle import TtsProvider
 
 from apps.api.billing.models import MONEY
+from apps.api.billing.own_stack_costs import minute_parts, parts_total
 
 # THE BASE CLEAR FLOOR'S PER-CHARACTER RATE. Per 10,000 characters, INR. NUMERIC.
 #
@@ -2264,7 +2266,11 @@ def voice_tier_label(voice: TtsProvider | VoiceTier) -> str:
 #
 # The band rates are VENDOR-PUBLISHED in ThinnestAI's console (Voice section, founder-relayed
 # 24 Oct 2026, D-878); the ₹1.50 is published, bring-your-own-keys.md:19-24 in the 07b
-# snapshot. Neither is an invoice. Any other engine (`fake`) is judged at the base floors.
+# snapshot. Neither is an invoice.
+#
+# On the engines that run on our own keys (`OWN_KEY_ENGINES`, D-1097) the floor is the vendors'
+# published parts of a minute (`own_stack_costs`) plus our model, and on Studio Cartesia's
+# synthesis. `fake` is judged at the base floors.
 # Hard rule 7: a floor is a margin GUARD. Nothing here reaches `unit_cost_paid`, and the
 # ThinnestAI minute is metered only at the rate an operator attests (`engine_minutes`).
 
@@ -2301,7 +2307,7 @@ THINNEST_BAND_INR_PER_MIN: Final[Mapping[str, Decimal]] = MappingProxyType(
 
 @dataclass(frozen=True, slots=True)
 class FloorInputs:
-    """The inputs of a ThinnestAI floor that move, resolved once by the caller
+    """The inputs of a cost floor that move, resolved once by the caller
     (`billing/floor_inputs.floor_inputs`) so every figure on one screen or one refusal is
     struck at the same basis.
 
@@ -2339,7 +2345,7 @@ def _with_wallet_fee(minute_inr: Decimal, inputs: FloorInputs) -> Decimal:
     return minute_inr * (Decimal("1") + (inputs.wallet_fee or Decimal("0")))
 
 
-def thinnest_studio_tts_inr_per_min(inputs: FloorInputs) -> Decimal:
+def studio_tts_inr_per_min(inputs: FloorInputs) -> Decimal:
     """Cartesia's synthesis per call-minute on a Studio call: the dearest plan's overage per
     character, at the live dollar, times the fleet's speaking rate. EXACT."""
     per_char = max(plan.overage_inr_per_character(inputs.usd_inr) for plan in CARTESIA_PLANS)
@@ -2378,12 +2384,20 @@ def own_model_floor_inr_per_min(model: str, *, prompt_tokens: int | None = None)
     )
 
 
-def _thinnest_own_model() -> str | None:
-    """The model a ThinnestAI floor adds while our own model is switched on, else None."""
+def _floor_own_model(engine: str | None) -> str | None:
+    """The model a floor adds: always ours on an engine that runs on our own keys, and on
+    ThinnestAI while our own model is switched on."""
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    return settings.thinnest_own_model_default if settings.thinnest_own_model else None
+    on = engine in OWN_KEY_ENGINES or settings.thinnest_own_model
+    return settings.thinnest_own_model_default if on else None
+
+
+def _struck_at(engine: str | None, inputs: FloorInputs | None) -> FloorInputs:
+    if inputs is None:
+        raise ValueError(f"a {engine} cost floor is struck at FloorInputs; none were passed")
+    return inputs
 
 
 def cost_floor_inr_per_min(
@@ -2419,31 +2433,36 @@ def cost_floor_inr_per_min(
     caller holding the deployment's prompt basis passes; omitted, it is the engine's prompt
     ceiling. The gateway's fee is a fraction of the SALE and is added beside this floor
     (`gateway_fee_inr_per_min`), not inside it.
+
+    An engine on our own keys is struck at the same inputs, from the published parts of its
+    minute (`own_stack_costs.minute_parts`).
     """
     if voice not in (VALUE_VOICE_TIER, PREMIUM_VOICE_TIER):
         raise ValueError(f"no cost floor for voice tier {voice!r}")
-    if engine != "thinnest":
+    if engine != "thinnest" and engine not in OWN_KEY_ENGINES:
         return (
             SELF_SERVE_COST_FLOOR_INR_PER_MIN
             if voice == VALUE_VOICE_TIER
             else CARTESIA_COST_FLOOR_INR_PER_MIN
         )
-    if inputs is None:
-        raise ValueError("a ThinnestAI cost floor is struck at FloorInputs; none were passed")
+    inputs = _struck_at(engine, inputs)
     if voice != VALUE_VOICE_TIER:
         floor = studio_minute_inr_per_min(
             engine=engine,
             inputs=inputs,
             own_model=own_model,
             own_model_prompt_tokens=own_model_prompt_tokens,
-        ) + thinnest_studio_tts_inr_per_min(inputs)
+        ) + studio_tts_inr_per_min(inputs)
         return floor.quantize(MONEY_Q, rounding=ROUNDING)
-    model = own_model or _thinnest_own_model()
+    model = own_model or _floor_own_model(engine)
     model_half = (
         Decimal("0")
         if model is None
         else own_model_floor_inr_per_min(model, prompt_tokens=own_model_prompt_tokens)
     )
+    if engine in OWN_KEY_ENGINES:
+        parts = minute_parts(str(engine), clear=True, inputs=inputs)
+        return (parts_total(parts) + model_half).quantize(MONEY_Q, rounding=ROUNDING)
     if clear_band is None:
         from apps.api.core.settings import get_settings
 
@@ -2468,14 +2487,20 @@ def studio_minute_inr_per_min(
     out because it is a fraction of the SALE (`gateway_fee_inr_per_min`).
 
     On ThinnestAI this is their own-voice minute (₹1.50, or ₹1.00 with our model) with the
-    wallet top-up fee, plus our model's cost while it answers calls. Any other engine is the
-    base model's shared legs (`ex_tts_cost_inr_per_min_at`) at the inputs' dollar.
+    wallet top-up fee, plus our model's cost while it answers calls. On our own keys it is the
+    published line, fee or hosting, and hearing, plus our model. Any other engine is the base
+    model's shared legs (`ex_tts_cost_inr_per_min_at`) at the inputs' dollar.
     """
+    if engine in OWN_KEY_ENGINES:
+        inputs = _struck_at(engine, inputs)
+        answering = own_model or str(_floor_own_model(engine))
+        return parts_total(
+            minute_parts(str(engine), clear=False, inputs=inputs)
+        ) + own_model_floor_inr_per_min(answering, prompt_tokens=own_model_prompt_tokens)
     if engine != "thinnest":
         return ex_tts_cost_inr_per_min_at(PLANNING_USD_INR if inputs is None else inputs.usd_inr)
-    if inputs is None:
-        raise ValueError("a ThinnestAI cost floor is struck at FloorInputs; none were passed")
-    model = own_model or _thinnest_own_model()
+    inputs = _struck_at(engine, inputs)
+    model = own_model or _floor_own_model(engine)
     if model is None:
         return _with_wallet_fee(THINNEST_OWN_VOICE_INR_PER_MIN, inputs)
     return _with_wallet_fee(
@@ -3130,8 +3155,8 @@ __all__ = [
     "studio_cost_inr_per_min_at_volume",
     "studio_minute_inr_per_min",
     "studio_month_cartesia_bill_inr",
+    "studio_tts_inr_per_min",
     "surchargeable_models_are_dearer",
-    "thinnest_studio_tts_inr_per_min",
     "tts_inr_per_call_minute",
     "usd_mtok_to_inr_ktok_exact",
     "value_rung_tts_inr_per_char",

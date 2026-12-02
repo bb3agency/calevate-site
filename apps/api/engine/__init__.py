@@ -43,6 +43,15 @@ from apps.api.engine.catalogue import (
 
 _instances: dict[str, VoiceEngine] = {}
 
+#: The console-managed credential each cached adapter was built with. An adapter copies its key
+#: when it is built, so one whose key an operator has since replaced is built again; ThinnestAI's
+#: key is env-only and cannot change under a running process.
+_built_with: dict[str, str | None] = {}
+
+
+def _console_credential(cfg: Settings) -> str | None:
+    return cfg.bolna_api_key if cfg.engine == "bolna" else None
+
 
 def build_engine(cfg: Settings) -> VoiceEngine:
     """THE branch, and the only one: engine name → adapter, built from THESE settings.
@@ -85,11 +94,14 @@ def get_engine(settings: Settings | None = None) -> VoiceEngine:
 
     An existing call, published agent or knowledge handle is reached through `engine_for`,
     never through this: an operator may have switched engines since it was made (D-1097).
-    One adapter instance per engine name per process (httpx clients are reused)."""
+    One adapter instance per engine name per process (httpx clients are reused), until its
+    key is replaced in the console."""
     cfg = settings or get_settings()
     name = cfg.engine
-    if name not in _instances:
+    credential = _console_credential(cfg)
+    if name not in _instances or _built_with.get(name, credential) != credential:
         _instances[name] = build_engine(cfg)
+        _built_with[name] = credential
     return _instances[name]
 
 
@@ -208,6 +220,7 @@ async def engine_catalogue(engine: VoiceEngine | None = None) -> EngineCatalogue
 def reset_engine_cache() -> None:
     """Tests switch engines between cases; production never calls this."""
     _instances.clear()
+    _built_with.clear()
 
 
 __all__ = [

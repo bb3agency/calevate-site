@@ -36,6 +36,7 @@ from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,9 +48,9 @@ from apps.api.agents.hosted_voices import (
 )
 from apps.api.agents.voice_offer import tts_price_is_billable
 from apps.api.billing.engine_minutes import (
-    BYOK_VOICE_RATE_KEY,
     OWN_VOICE_RATE_KEYS,
     attested_rate_keys,
+    own_voice_rate_key,
 )
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
@@ -414,6 +415,9 @@ async def studio_open_to(session: AsyncSession, *, tenant_id: UUID | None) -> bo
     """
     if not await studio_voices_listed(session):
         return False
+    if get_settings().engine in OWN_KEY_ENGINES:
+        # No workspaces there: every call carries our Cartesia key, so holding it is the set-up.
+        return bool(get_settings().cartesia_api_key)
     if tenant_id is None or await restricting_trial(session, tenant_id=tenant_id) is not None:
         return await developer_studio_ready(session)
     if get_settings().cartesia_api_key:
@@ -455,7 +459,7 @@ class StudioReadiness:
         if not (self.developer_holds_key and self.developer_switch_on):
             steps.append("Run Studio ready to switch our key on in the developer workspace.")
         if not self.minute_attested:
-            steps.append("Attest the voice-only own-key (byok_voice) per-minute rate.")
+            steps.append("Attest the Studio voice's per-minute rate (our own voice key).")
         if not self.synthesis_priced:
             steps.append("Attest the Cartesia TTS price.")
         if not self.voices_listed:
@@ -472,7 +476,7 @@ async def studio_readiness(
         console_key=bool(get_settings().cartesia_api_key),
         developer_holds_key=state.voice_provider == STUDIO_VOICE_PROVIDER,
         developer_switch_on=own_voice_key_ready(state),
-        minute_attested=BYOK_VOICE_RATE_KEY in attested,
+        minute_attested=own_voice_rate_key(engine.name) in attested,
         synthesis_priced=tts_price_is_billable(STUDIO_VOICE_PROVIDER),
         voices_listed=await studio_voices_listed(session),
         workspaces=tuple(await studio_workspaces()),

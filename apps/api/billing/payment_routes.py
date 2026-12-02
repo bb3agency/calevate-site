@@ -84,9 +84,9 @@ from apps.api.billing.credit_packs import (
 from apps.api.billing.display import display_inr
 from apps.api.billing.engine_minutes import (
     BAND_SOLD_ENGINES,
-    BYOK_VOICE_RATE_KEY,
     attested_rate_keys,
     client_rungs,
+    own_voice_rate_key,
 )
 from apps.api.billing.list_rates import card_at, card_with_rates, pending_cards
 from apps.api.billing.payment_events import (
@@ -764,7 +764,7 @@ async def _studio_on_sale(session: AsyncSession, *, engine: str, at: datetime) -
     answer is not asked."""
     if engine not in BAND_SOLD_ENGINES:
         return False
-    if BYOK_VOICE_RATE_KEY not in await attested_rate_keys(session, engine=engine, at=at):
+    if own_voice_rate_key(engine) not in await attested_rate_keys(session, engine=engine, at=at):
         return False
     return await studio_open_to(session, tenant_id=None)
 

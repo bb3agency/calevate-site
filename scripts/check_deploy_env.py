@@ -58,7 +58,7 @@ docs/evidence/raghava-deploy-teardown.md §2):
     refusing on it would refuse every real host. That question belongs to
     `runtime_config_missing_keys` at `/healthz/ready`, which already owns it. The
     exception is a credential that is ENV-ONLY (`ENV_ONLY_REASONS`): the environment is
-    its only home, so its absence is a fault this gate can see — `thinnest` refuses a
+    its only home, so its absence is a fault this gate can see — `voice_engine` refuses a
     missing engine API key and intake key on that ground.
 
 Run:
@@ -88,6 +88,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.platform_config import managed_fields
 from apps.api.core.settings import (
     BOOTSTRAP_REQUIRED,
+    CALLING_ENGINES,
     ENVIRONMENTS,
     MIN_HMAC_KEY_BYTES,
     BootstrapError,
@@ -702,12 +703,15 @@ INTAKE_KEK_KEY = "ENGINE_INTAKE_KEK"
 INTAKE_KEK_RETIRED_KEY = "ENGINE_INTAKE_KEK_RETIRED"
 
 
-def thinnest(env: Mapping[str, str]) -> list[Finding]:
-    """The ThinnestAI engine's environment (D-678): both keys are env-only.
+def voice_engine(env: Mapping[str, str]) -> list[Finding]:
+    """The voice engine's env-only keys (D-678, D-1097): the intake key every engine that
+    carries real calls needs, and ThinnestAI's own.
 
     The engine is console-managed and this gate cannot read the console, so it can only act
-    on an `ENGINE` the environment itself declares. A widget key in the API key's place is
-    refused in every environment: it is the documented confusion between the two
+    on an `ENGINE` the environment itself declares. Bolna's key, the carriers' and our call
+    loop's are saved in the console, so `/healthz/ready` answers for them. A widget key in
+    ThinnestAI's API key's place is refused in every environment: it is the documented
+    confusion between the two
     (`thinnest-findings/mirror/pages/api-reference/authentication.md:17-24`), and it would
     fail every request.
     """
@@ -736,18 +740,31 @@ def thinnest(env: Mapping[str, str]) -> list[Finding]:
                     f"{exc.detail} {exc.remediation or ''}".strip(),
                 )
             )
-    if _stated_env(env) == "local" or _present(env, "ENGINE") != "thinnest":
+    engine = _present(env, "ENGINE")
+    if _stated_env(env) == "local" or engine not in CALLING_ENGINES:
         return findings
     if not intake:
         findings.append(
             Finding(
                 "engine_intake_kek_missing",
                 (INTAKE_KEK_KEY,),
-                "is not set while ENGINE=thinnest. voice-runtime opens each agent's webhook "
-                "signing secret with it, so without it every ThinnestAI delivery is refused. "
-                "Set the SAME base64 32-byte value for api, workers and voice-runtime.",
+                f"is not set while ENGINE={engine}. voice-runtime proves every call event with "
+                "it, so without it every one is refused. Set the SAME base64 32-byte value for "
+                "api, workers and voice-runtime.",
             )
         )
+    callback = _present(env, CALLBACK_BASE_KEY)
+    if callback and not is_public_callback_base(callback):
+        findings.append(
+            Finding(
+                "webhook_base_url_not_public",
+                (CALLBACK_BASE_KEY,),
+                "is not an https:// URL on a public host. Every call result is sent to it, and "
+                "an address nobody outside can reach gets none.",
+            )
+        )
+    if engine != "thinnest":
+        return findings
     if not key:
         findings.append(
             Finding(
@@ -765,16 +782,6 @@ def thinnest(env: Mapping[str, str]) -> list[Finding]:
                 (THINNEST_BASE_KEY,),
                 "is not an https:// URL, so the API key would travel in the clear. Remove the "
                 "line to use ThinnestAI's own API.",
-            )
-        )
-    callback = _present(env, CALLBACK_BASE_KEY)
-    if callback and not is_public_callback_base(callback):
-        findings.append(
-            Finding(
-                "webhook_base_url_not_public",
-                (CALLBACK_BASE_KEY,),
-                "is not an https:// URL on a public host. ThinnestAI sends every call result "
-                "to it and refuses an address it cannot reach.",
             )
         )
     return findings
@@ -835,7 +842,7 @@ def evaluate(env: Mapping[str, str], example: Mapping[str, str] | None) -> list[
     findings.extend(placeholders(env, example))
     findings.extend(console_managed_in_env(env, example))
     findings.extend(retired_keys(env))
-    findings.extend(thinnest(env))
+    findings.extend(voice_engine(env))
     if example is None:
         findings.append(
             Finding(

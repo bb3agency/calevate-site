@@ -42,7 +42,7 @@ from apps.api.agents.call_rules import opening_most
 from apps.api.agents.prompt_size import PromptSize, measure
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    BASE_RATE_KEY,
+    base_rate_key,
     engine_minute_is_billable,
 )
 from apps.api.core.alerting import alert
@@ -519,7 +519,7 @@ async def refuse_unpriced_engine(session: AsyncSession, engine: VoiceEngine) -> 
     if engine.name not in ATTESTED_MINUTE_ENGINES:
         return
     if await engine_minute_is_billable(
-        session, engine=engine.name, rate_key=BASE_RATE_KEY, at=datetime.now(UTC)
+        session, engine=engine.name, rate_key=base_rate_key(engine.name), at=datetime.now(UTC)
     ):
         return
     log.warning(

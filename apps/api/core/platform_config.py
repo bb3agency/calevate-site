@@ -299,20 +299,57 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "each live agent carries this URL in its engine-side config, so saving it "
         f"updates every live agent{_NOW}",
     ),
-    # `get_engine()` switches the active adapter immediately, but every live agent was
-    # created on the previous vendor: its `engine_agent_ref` means nothing to the new
-    # engine and its webhook URL still ends in the old engine's name. Switching BACK
-    # returns the adapter instance cached earlier in this process, with the credentials
-    # and FX rate it was built with.
-    # OPERATOR_STEP rather than LIVE_AGENTS: republishing the fleet onto another vendor
-    # creates every agent there afresh while each number still answers at the old one, so
-    # it is a migration somebody runs on purpose, not a side effect of a save.
+    # `get_engine()` sends NEW work to the new engine at once. An agent made on the old one
+    # keeps answering there (`engine.engine_for` reads the engine off its handle) until it is
+    # made again on the new one.
+    # OPERATOR_STEP rather than LIVE_AGENTS: republishing the fleet onto another vendor creates
+    # every agent there afresh while each number still answers at the old one, so it is a move
+    # somebody runs and watches, not a side effect of a save (runbooks/engine-switch.md).
     "engine": AppliesRule(
         OPERATOR_STEP,
-        "each live agent was built on the previous engine and exists only there; moving "
-        "them is a migration an operator runs (republish each agent on the new engine and "
-        "move its numbers), which saving this does not do.",
+        "each live agent stays on the engine that made it. Move them, and their numbers, from "
+        "the Switch engine screen.",
     ),
+    # --- Bolna and our own call loop (D-1097) ---
+    # Written into each agent's telephony block at publish.
+    "bolna_telephony_provider": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live agent on Bolna onto that carrier{_NOW}"
+    ),
+    # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
+    "bolna_max_concurrent_calls": AppliesRule(LIVE),
+    "pipecat_max_concurrent_calls": AppliesRule(LIVE),
+    # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
+    "bolna_webhook_source_ips": AppliesRule(LIVE),
+    # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
+    "carrier": AppliesRule(LIVE),
+    "plivo_auth_id": AppliesRule(LIVE),
+    "plivo_auth_token": AppliesRule(LIVE),
+    "exotel_account_sid": AppliesRule(LIVE),
+    "exotel_api_key": AppliesRule(LIVE),
+    "exotel_api_token": AppliesRule(LIVE),
+    "exotel_api_host": AppliesRule(LIVE),
+    "exotel_flow_id": AppliesRule(LIVE),
+    # `engine/carriers.stream_address`, per answered call.
+    "voice_worker_stream_url": AppliesRule(LIVE),
+    "voice_worker_service_host": AppliesRule(LIVE),
+    # Compared on every request the loop makes (`worker/voice_routes`). The loop holds its own
+    # copy in its environment, so a new value here must be put there too.
+    "voice_worker_api_token": AppliesRule(
+        OPERATOR_STEP,
+        "our call loop holds the same secret. Put the new value in the loop's WORKER_API_TOKEN "
+        "and restart it, or its calls are refused.",
+    ),
+    "bolna_api_key": AppliesRule(LIVE),
+    # On Bolna these are written into each agent at publish; our own loop is handed them when a
+    # call opens, so there the next call has them.
+    "own_stack_stt_model": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live agent on our own keys onto it{_NOW}"
+    ),
+    "own_stack_studio_tts_model": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live Studio agent on our own keys onto it{_NOW}"
+    ),
+    # Read by the voice listing and the Clear cost floor.
+    "own_stack_clear_tts_model": AppliesRule(LIVE),
     # ---- live: read through get_settings() at the point of use ---------------------
     # The per-statement budget the app's sessions carry. `live`, and checked rather than
     # inherited from `db_pool_size` two lines of settings away, which is `env_only` for a
@@ -703,7 +740,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "thinnest_opening_wait_ms": AppliesRule(
         LIVE_AGENTS,
         "saving it moves every live agent that waits for hello and has no wait of its own "
-        f"onto it; unset, the voice platform's own 4 s applies{_NOW}",
+        f"onto it; unset, the voice platform's own wait applies{_NOW}",
     ),
     "thinnest_acknowledgements": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it while turns end by ear{_NOW}"

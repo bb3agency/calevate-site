@@ -54,6 +54,7 @@ from datetime import UTC, datetime
 from typing import Final, cast
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import VoiceEngine
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,9 +105,12 @@ OWN_MODEL_NOT_OFFERED: Final = "own_model_not_offered"
 
 
 def own_model_on(engine: VoiceEngine) -> bool:
-    """Do agents on `engine` answer on our model? The console switch, on ThinnestAI only."""
+    """Do agents on `engine` answer on our model? Always where our keys run the call
+    (`OWN_KEY_ENGINES`), and on ThinnestAI while the console switch is on."""
     from apps.api.agents.engine_choice import byok_in_force
 
+    if engine.name in OWN_KEY_ENGINES:
+        return True
     return (
         engine.name == "thinnest"
         and isinstance(engine, RunsOwnModel)

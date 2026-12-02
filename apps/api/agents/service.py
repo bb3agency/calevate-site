@@ -108,6 +108,7 @@ from calevate_shared.call_script import (
 )
 from calevate_shared.calling_window import IST
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import (
     UNCONFIRMED_ENGINE_CALL_PREFIX,
     AgentConfig,
@@ -2737,6 +2738,9 @@ async def _own_model_in_workspace(
         session, engine=engine.name, at=datetime.now(UTC)
     ):
         raise own_model_unpriced()
+    if engine.name in OWN_KEY_ENGINES:
+        # Our keys travel with the call, so there is no workspace to switch on or read back.
+        return config, own_rate
     if config.engine_workspace is None:
         state = await require_developer_own_model(engine)
     else:

@@ -70,6 +70,7 @@ from apps.api.billing.credit_packs import (
     card_refusals,
     deployment_engine,
 )
+from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.list_rates import (
     CARD_NOTICE_DAYS,
@@ -1821,12 +1822,13 @@ def _cells_out(
         card, own_model_prompt_tokens=own_model_prompt_tokens, inputs=inputs
     ):
         gateway = gateway_fee_inr_per_min(verdict.rate, inputs)
-        # Clear has no monthly fee. On ThinnestAI its minute is the band price, so its
-        # average minute IS the next one; the base engine prices it per character at the
+        # Clear has no monthly fee. On an engine priced by attested minute its floor is
+        # already struck at the live inputs, so its average minute IS the next one; the base
+        # engine prices it per character at the
         # fleet's measured speaking rate rather than the frozen assumption (D-557).
         clear_cost = (
             verdict.cost
-            if studio.engine == "thinnest"
+            if studio.engine in ATTESTED_MINUTE_ENGINES
             else (clear.inr_per_min + gateway).quantize(MONEY_Q, rounding=ROUNDING)
         )
         at_volume_cost = _volume_cost(voice, studio.cost_per_min(gateway), clear_cost)
@@ -1906,7 +1908,7 @@ def _cartesia_volume_out(
         )
     overages = [plan.overage_inr_per_character(usd_inr) * cpm for plan in CARTESIA_PLANS]
     floor = (studio.minute_inr + max(overages)).quantize(MONEY_Q, rounding=ROUNDING)
-    frozen = studio.engine != "thinnest"
+    frozen = studio.engine not in ATTESTED_MINUTE_ENGINES
     return CartesiaVolumeOut(
         month=volume.month,
         measured_call_minutes=str(volume.call_minutes),

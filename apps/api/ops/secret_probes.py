@@ -44,13 +44,18 @@ file: "we could not check this" and "this works" must never render the same.
 
 from __future__ import annotations
 
+import base64
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import quote
 
 import httpx
 
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.ops.config_catalog import humanise
 
 log = get_logger(__name__)
 
@@ -77,6 +82,9 @@ class Probe:
     #: possible — it changes nothing, it is idempotent, and a wrong key is rejected
     #: before any resource is touched.
     method: str
+    #: Built at the time of asking where the address names our account (`{setting}` is another
+    #: setting's current value, like the Plivo Auth ID). One of those still empty means the
+    #: candidate cannot be checked yet, which the operator is told.
     url: str
     #: Builds the auth header(s) from the candidate value. A function rather than a
     #: template because vendors disagree about the shape (`Bearer`, `X-API-Key`,
@@ -103,11 +111,39 @@ class Probe:
     #: Appended to the `unreachable` sentence, when this probe knows why a non-refusal
     #: rejection is expected. `None` for probes with nothing to add.
     inconclusive_detail: str | None = None
+    #: Settings the headers are built from besides the candidate (the other half of a pair).
+    needs: tuple[str, ...] = ()
 
 
 def _bearer(value: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {value}"}
 
+
+def _basic(user: str, password: str) -> dict[str, str]:
+    pair = base64.b64encode(f"{user}:{password}".encode()).decode()
+    return {"Authorization": f"Basic {pair}"}
+
+
+_PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+
+
+def _missing_settings(probe: Probe) -> list[str]:
+    """The other settings this probe needs that nobody has saved yet."""
+    settings = get_settings()
+    named = (*_PLACEHOLDER.findall(probe.url), *probe.needs)
+    return [name for name in dict.fromkeys(named) if not getattr(settings, name)]
+
+
+def _address(probe: Probe) -> str:
+    settings = get_settings()
+    return _PLACEHOLDER.sub(
+        lambda found: quote(str(getattr(settings, found.group(1))), safe=""), probe.url
+    )
+
+
+_EXOTEL_NUMBERS = (
+    "https://{exotel_api_host}/v2_beta/Accounts/{exotel_account_sid}/IncomingPhoneNumbers"
+)
 
 #: The probes this build has. A key absent from here answers `no_probe`.
 #:
@@ -137,8 +173,45 @@ PROBES: Mapping[str, Probe] = {
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
     ),
-    # The same Sarvam account read, for the key its voices speak on (D-946). The real check
-    # is ThinnestAI's: it asks Sarvam before it stores the key (`PUT /byok/credentials`).
+    # Our own account at Bolna: the read that also gives the balance and the call limit
+    # (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/user/info.md`).
+    "bolna_api_key": Probe(
+        method="GET",
+        url="https://api.bolna.ai/user/me",
+        headers=_bearer,
+        source="Bolna API (GET /user/me, Bearer auth), read 2 Dec 2026",
+        verified=False,
+    ),
+    # Our own account at Plivo, which `engine/carriers.py` dials on with the same pair
+    # (`own-loop-findings/2026-12-02/plivo/account_api_overview.md`).
+    "plivo_auth_token": Probe(
+        method="GET",
+        url="https://api.plivo.com/v1/Account/{plivo_auth_id}/",
+        headers=lambda value: _basic(str(get_settings().plivo_auth_id), value),
+        source="Plivo API (GET /v1/Account/{auth_id}/, Basic auth), read 2 Dec 2026",
+        verified=False,
+    ),
+    # Exotel checks the key and the token as a pair, so each is tried with the other as saved:
+    # the list of our own numbers (`own-loop-findings/2026-12-02/exotel/
+    # exophones_api-reference_list-numbers.md`).
+    "exotel_api_key": Probe(
+        method="GET",
+        url=_EXOTEL_NUMBERS,
+        headers=lambda value: _basic(value, str(get_settings().exotel_api_token)),
+        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
+        verified=False,
+        needs=("exotel_api_token",),
+    ),
+    "exotel_api_token": Probe(
+        method="GET",
+        url=_EXOTEL_NUMBERS,
+        headers=lambda value: _basic(str(get_settings().exotel_api_key), value),
+        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
+        verified=False,
+        needs=("exotel_api_key",),
+    ),
+    # The same Sarvam account read, for the key that hears and speaks on our own-key engines and
+    # in ThinnestAI's voice comparison (D-946, D-1097).
     "sarvam_voice_api_key": Probe(
         method="GET",
         url="https://api.sarvam.ai/v1/models",
@@ -238,10 +311,23 @@ async def probe_credential(key: str, candidate: str) -> ProbeResult:
             verified=False,
             source=None,
         )
+    missing = _missing_settings(probe)
+    if missing:
+        wanted = " and ".join(humanise(name) for name in missing)
+        return ProbeResult(
+            outcome="no_probe",
+            status=None,
+            detail=(
+                f"This credential is checked together with {wanted}, which is not saved yet, "
+                "so it has NOT been checked. Save that first, then test again."
+            ),
+            verified=probe.verified,
+            source=probe.source,
+        )
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT_S) as client:
             response = await client.request(
-                probe.method, probe.url, headers=probe.headers(candidate)
+                probe.method, _address(probe), headers=probe.headers(candidate)
             )
     except Exception as exc:
         # The vendor, DNS, or our egress. Never the credential — a transport failure says

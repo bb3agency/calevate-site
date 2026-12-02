@@ -43,6 +43,7 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.languages import find_language, language_of_tag
 from sqlalchemy import ColumnElement, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -65,7 +66,9 @@ from apps.api.billing.engine_minutes import (
     BYOK_VOICE_RATE_KEY,
     OWN_VOICE_RATE_KEYS,
     EngineRateKey,
+    clear_rate_key,
     client_voice_tier,
+    own_voice_rate_key,
 )
 from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
@@ -81,6 +84,7 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.tenancy.engine_workspace import studio_workspaces
@@ -146,20 +150,22 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
 
 
 def sold_hosted_band() -> HostedVoiceBand:
-    """The engine's voice band sold as Clear (`Settings.thinnest_clear_voice_band`, D-688)."""
-    return get_settings().thinnest_clear_voice_band
+    """The voice band sold as Clear on the engine in use (`engine_minutes.clear_rate_key`)."""
+    return clear_rate_key(get_settings().engine)
 
 
-def source_rate_key(source: HostedVoiceSource) -> EngineRateKey:
-    """The minute rate a SOLD voice from `source` is metered at: the band sold as Clear for
-    the engine's own voices, `byok_voice` for a voice of our own key."""
-    return BYOK_VOICE_RATE_KEY if source == "byok" else sold_hosted_band()
+def source_rate_key(source: HostedVoiceSource, engine: str | None = None) -> EngineRateKey:
+    """The minute rate a SOLD voice from `source` is metered at on `engine` (the one in use when
+    omitted): the band sold as Clear for a platform voice, the own-voice rate for a voice of our
+    own key."""
+    engine = engine or get_settings().engine
+    return own_voice_rate_key(engine) if source == "byok" else clear_rate_key(engine)
 
 
 def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
     """The client rung a sold voice from `source` is sold on, through the billing map. A
     source whose rate key is not sold raises: that is a code defect, not a state."""
-    rung = client_voice_tier(engine, source_rate_key(source))
+    rung = client_voice_tier(engine, source_rate_key(source, engine))
     if rung is None:
         raise ValueError(f"{engine} sells no rung for hosted voices from {source!r}")
     return rung
@@ -580,7 +586,12 @@ async def sync_hosted_voices(
     )
     if own.voices:
         added, dropped = await _apply_listing(
-            session, own, source="engine", provider=name, stamp=stamp
+            session,
+            own,
+            source="engine",
+            # On our own keys the company behind a Clear voice is Sarvam, not the engine.
+            provider=CLEAR_PROVIDER if name in OWN_KEY_ENGINES else name,
+            stamp=stamp,
         )
         written += added
         pruned += dropped
@@ -732,10 +743,10 @@ class HostedVoiceRow:
 
     @property
     def rate_key(self) -> EngineRateKey:
-        """The minute rate this voice is metered at: its own band (an engine voice), or
-        `byok_voice`. A band-less engine row is never sold, so its key is the sold band's."""
+        """The minute rate this voice is metered at: its own band (an engine voice), or the
+        own-voice rate. A band-less engine row is never sold, so its key is the sold band's."""
         if self.source == "byok":
-            return BYOK_VOICE_RATE_KEY
+            return source_rate_key("byok")
         return self.band or sold_hosted_band()
 
     @property

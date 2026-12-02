@@ -1,6 +1,7 @@
-"""The moving inputs of a ThinnestAI cost floor, resolved once per caller (D-840).
+"""The moving inputs of a cost floor, resolved once per caller (D-840).
 
-`rates.cost_floor_inr_per_min` is pure and sync; on ThinnestAI it is struck at a
+`rates.cost_floor_inr_per_min` is pure and sync; on every engine that carries real calls it is
+struck at a
 `rates.FloorInputs` this module reads: the fleet's measured speaking rate
 (`tts_speaking_rate.fleet_speaking_rate`, the assumed top of TRD §10.1's band until enough calls
 are measured), the USD->INR rate the ladder gives now (`core/fx.usd_inr_rate_now`), and the

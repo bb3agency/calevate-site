@@ -27,6 +27,8 @@ from calevate_shared.config import (
     NO_RESEND_API_KEY_REASON,
     NO_SENDER_ADDRESS_REASON,
     NO_SMTP_HOST_REASON,
+    OWN_KEY_ENGINES,
+    SELECTABLE_ENGINES,
     Environment,
     Settings,
     email_transport_reason,
@@ -890,34 +892,65 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         # `alert_delivery_unconfigured` here — same reasoning as above, same promotion.
         if not cfg.alerts_email:
             missing.append(env_var_for("alerts_email"))
-    if cfg.engine == "thinnest" and _callback_base_not_public(cfg):
-        # ThinnestAI refuses webhook URLs inside its own network and wants https
-        # (`thinnest-findings/mirror/pages/api-reference/webhooks.md:59-62`), and every
-        # call result reaches us at `<WEBHOOK_BASE_URL>/hooks/v1/engine/thinnest`.
+    if cfg.engine in CALLING_ENGINES and _callback_base_not_public(cfg):
+        # Every call result reaches us at `<WEBHOOK_BASE_URL>/hooks/v1/engine/<engine>`, and on
+        # our own loop the carrier asks us there how to answer. ThinnestAI refuses an address
+        # inside its own network and wants https (`thinnest-findings/mirror/pages/
+        # api-reference/webhooks.md:59-62`); the others cannot reach one either.
         missing.append(env_var_for("webhook_base_url"))
     if _engine_intake_kek_unusable(cfg):
         missing.append(env_var_for("engine_intake_kek"))
     if (
-        cfg.engine == "thinnest"
+        cfg.engine in CALLING_ENGINES
         and cfg.app_env != "local"
         and not is_public_callback_base(cfg.engine_actions_base_url)
     ):
         # Every agent's in-call actions call back to this origin, the vendor takes https
         # only, and publish refuses without it (`reliability/engine_actions.py`).
         missing.append(env_var_for("engine_actions_base_url"))
+    missing.extend(
+        env_var_for(name)
+        for name in own_key_engine_missing(cfg)
+        if env_var_for(name) not in missing
+    )
     return missing
 
 
-def _engine_intake_kek_unusable(cfg: Settings) -> bool:
-    """On ThinnestAI outside `local`, is the engine intake key absent or unusable?
+def own_key_engine_missing(cfg: Settings) -> list[str]:
+    """The settings a call on our own keys cannot run without, by field name, beyond the
+    engine's own credential; empty on an engine that brings its own speech and model.
 
-    The api seals each webhook signing secret with it at publish, voice-runtime opens them to
-    verify every delivery, and the worker opens the sealed delivery bodies
-    (`reliability/engine_intake_keys.py`). Without it every call result is refused, so it is a
+    Cartesia's key is absent on purpose: without it only Studio voices are off, and Clear
+    agents go on answering."""
+    if cfg.engine not in OWN_KEY_ENGINES:
+        return []
+    wanted = ["sarvam_voice_api_key", "gemini_api_key"]
+    if cfg.engine == "pipecat":
+        wanted += ["voice_worker_stream_url", "voice_worker_api_token", *_CARRIER_KEYS[cfg.carrier]]
+    return [name for name in wanted if not str(getattr(cfg, name) or "").strip()]
+
+
+#: What each phone carrier of our own loop needs before it can place or answer a call
+#: (`engine/carriers.py`).
+_CARRIER_KEYS: dict[str, tuple[str, ...]] = {
+    "plivo": ("plivo_auth_id", "plivo_auth_token"),
+    "exotel": ("exotel_account_sid", "exotel_api_key", "exotel_api_token", "exotel_flow_id"),
+}
+
+
+def _engine_intake_kek_unusable(cfg: Settings) -> bool:
+    """On an engine that carries real calls, outside `local`, is the engine intake key absent
+    or unusable?
+
+    The api seals each webhook signing secret with it at publish (ThinnestAI) or derives from it
+    the secret in the address an unsigned vendor is given (Bolna, the phone carriers) and the
+    signature on each call's claim (our own loop); voice-runtime checks all of them, and the
+    worker opens the sealed delivery bodies (`reliability/engine_intake_keys.py`). Without it
+    every call result is refused, so it is a
     readiness failure for all three services rather than only a deploy-preflight finding.
     `local` derives a development key, which is why it is skipped there.
     """
-    if cfg.engine != "thinnest" or cfg.app_env == "local":
+    if cfg.engine not in CALLING_ENGINES or cfg.app_env == "local":
         return False
     # Imported here: `engine_intake_keys` imports this module.
     from apps.api.core.errors import ProblemError
@@ -929,6 +962,10 @@ def _engine_intake_kek_unusable(cfg: Settings) -> bool:
         return True
     return False
 
+
+#: Engines that carry real calls, so the internet has to be able to reach us: every one but
+#: the test double.
+CALLING_ENGINES: frozenset[str] = SELECTABLE_ENGINES - {"fake"}
 
 #: Host names that are this machine rather than one a vendor can reach.
 _LOOPBACK_HOST_NAMES: frozenset[str] = frozenset({"localhost", "0.0.0.0"})
@@ -983,9 +1020,9 @@ def webhook_receiver_missing_keys(settings: Settings | None = None) -> list[str]
     NOT "DELETE THE CHECK": readiness still has to mean something for this service. What
     it means is different, because the job is different. This service never calls the
     vendor — it is called BY it — so a vendor API credential is not one of its
-    preconditions. Under `ENGINE=thinnest` it needs one key: **`ENGINE_INTAKE_KEK`** outside
-    `local`, which opens the sealed per-agent signing secret every delivery is verified
-    against.
+    preconditions. On an engine that carries real calls it needs **`ENGINE_INTAKE_KEK`** outside
+    `local`, which every delivery is verified with, and on our own call loop also the loop's
+    address, which is the answer it gives the phone carrier.
 
     `PLATFORM_KEK` IS NOT ONE OF THEM, although this probe used to demand it: the config
     poller here runs `with_secrets=False` (`apps/voice-runtime/main._startup`), so this
@@ -1002,9 +1039,10 @@ def webhook_receiver_missing_keys(settings: Settings | None = None) -> list[str]
     cfg = settings or get_settings()
     missing: list[str] = []
     if _engine_intake_kek_unusable(cfg):
-        # ThinnestAI: this service opens each agent's sealed signing secret to verify a
-        # delivery, so without the key it refuses every call result.
+        # Every delivery is verified with it, so without the key every call result is refused.
         missing.append(env_var_for("engine_intake_kek"))
+    if cfg.engine == "pipecat" and not cfg.voice_worker_stream_url:
+        missing.append(env_var_for("voice_worker_stream_url"))
     return missing
 
 
