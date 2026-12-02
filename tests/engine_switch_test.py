@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -346,6 +347,101 @@ async def test_the_old_engine_agent_waits_for_a_call_and_for_a_dial_about_to_sta
             text("UPDATE calls SET status = 'completed' WHERE engine_call_id = :h"), {"h": handle}
         )
     assert await _retire(account, before["agent"]) == "retired"
+
+
+async def test_an_engine_that_deletes_calls_keeps_its_agent_until_every_call_is_ours(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`completed` is written at the hang-up, before the call is metered or its recording is
+    copied; deleting the agent then would lose both."""
+    old = engines["bolna"]
+    monkeypatch.setattr(
+        old,
+        "capabilities",
+        old.capabilities.model_copy(update={"agent_delete_removes_calls": True}),
+    )
+    alarms: list[str] = []
+    monkeypatch.setattr(jobs, "alert", lambda _stage, code, **_: alarms.append(code))
+    handle = await account.dial(through_campaign=False)
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+
+    async def call(**columns: Any) -> None:
+        sets = ", ".join(f"{name} = :{name}" for name in columns)
+        async with tenant_session(account.tenant_id) as session:
+            await session.execute(
+                text(f"UPDATE calls SET {sets} WHERE engine_call_id = :h"),
+                {"h": handle, **columns},
+            )
+
+    offered: list[str | None] = ["https://recordings.example/1"]
+    told = await old.get_execution(handle)
+
+    async def record(_call: str) -> Any:
+        return told.model_copy(
+            update={"engine_agent_ref": before["agent"], "recording_url": offered[0]}
+        )
+
+    monkeypatch.setattr(old, "get_execution", record)
+
+    # Just ended, and an inbound call names no engine agent on its row.
+    await call(status="completed", ended_at=datetime.now(UTC), engine_agent_ref=None)
+    assert await _retire(account, before["agent"]) == "calls_not_kept"
+    assert alarms == []
+
+    # Two hours on and still not metered: an operator is told, and the agent stays.
+    await call(ended_at=datetime.now(UTC) - timedelta(hours=3))
+    assert await _retire(account, before["agent"]) == "calls_not_kept"
+    assert alarms == ["engine_agent_calls_not_kept"]
+
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, occurred_at, "
+                "created_at) SELECT :i, tenant_id, id, 'platform_min', 1, now(), now() "
+                "FROM calls WHERE engine_call_id = :h"
+            ),
+            {"i": uuid7(), "h": handle},
+        )
+    # Metered, with a recording we have not copied.
+    assert await _retire(account, before["agent"]) == "calls_not_kept"
+    assert old.deleted == []
+
+    # A call the engine never recorded has nothing to copy.
+    offered[0] = None
+    assert await _retire(account, before["agent"]) == "retired"
+    assert old.deleted == [before["agent"]]
+
+
+async def test_an_agent_replaced_on_one_engine_waits_on_its_own_job_for_its_calls(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing asks again about an agent that was not left by a switch, so its job waits."""
+    old = engines["bolna"]
+    monkeypatch.setattr(
+        old,
+        "capabilities",
+        old.capabilities.model_copy(update={"agent_delete_removes_calls": True}),
+    )
+    alarms: list[str] = []
+    monkeypatch.setattr(jobs, "alert", lambda _stage, code, **_: alarms.append(code))
+    await account.dial(through_campaign=False)
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    payload = {
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+        "old_ref": before["agent"],
+    }
+    for attempt in (1, 2):
+        with pytest.raises(Retry):
+            await jobs.retire_moved_engine_agent({"job_try": attempt}, payload)
+    assert alarms == []
+    assert await jobs.retire_moved_engine_agent({"job_try": 3}, payload) == "calls_not_kept"
+    assert alarms == ["engine_agent_calls_not_kept"]
+    assert old.deleted == []
 
 
 async def test_a_call_started_before_the_switch_is_read_and_ended_where_it_runs(

@@ -1,0 +1,209 @@
+"""What a stream address says about its call, and that it fits where it has to go.
+
+FAILS IF: Exotel's address outgrows the 256 characters of parameters its Voicebot step carries,
+a claim can be changed or made by anyone else, a key being rotated out stops opening calls, or
+our API refuses a message from a newer call loop.
+"""
+
+from __future__ import annotations
+
+import base64
+import re
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+import httpx
+import pytest
+from apps.api.core.envelope import Kek, KekRing
+from apps.api.core.settings import get_settings
+from apps.api.engine.voice_records import call_ref
+from apps.api.main import app
+from apps.api.reliability import call_claims, engine_intake_keys
+from apps.api.reliability.call_claims import (
+    EXOTEL_QUERY_MAX,
+    CallClaim,
+    inbound_claim,
+    placed_claim,
+    read_claim,
+    stream_address,
+)
+from apps.api.reliability.engine_intake_keys import sign_call_claim
+from apps.api.worker import voice_service
+from calevate_shared.config import Settings
+from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession, RefusedSession
+from tests.own_loop_fakes import LOOP_SETTINGS
+
+OURS = call_ref(uuid4(), uuid4())
+#: A phone number at its longest: `+` and fifteen digits (E.164).
+LONGEST_NUMBER = "+919876543210987"
+EXOTEL_SID = "0123456789abcdef0123456789abcdef"
+PLIVO_UUID = "78737f83-4660-490d-98e1-025dfe4b5c8f"
+
+
+@pytest.fixture(autouse=True)
+def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in LOOP_SETTINGS.items():
+        monkeypatch.setattr(get_settings(), name, value)
+
+
+def _longest_host() -> str:
+    """The longest Pipecat Cloud name the setting takes, with nothing that needs escaping."""
+    limit = next(
+        m.max_length
+        for m in Settings.model_fields["voice_worker_service_host"].metadata
+        if hasattr(m, "max_length")
+    )
+    return "a" * (limit - 2) + ".b"
+
+
+@pytest.mark.parametrize("host", ["", "longest"])
+@pytest.mark.parametrize(
+    "claim",
+    [
+        lambda: placed_claim(OURS),
+        lambda: placed_claim(OURS, carrier_call_id=EXOTEL_SID),
+        lambda: inbound_claim(EXOTEL_SID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER),
+        lambda: inbound_claim(EXOTEL_SID, from_number="sip:" + "x" * 200, to_number="9" * 200),
+    ],
+    ids=["placed", "placed-named", "inbound", "inbound-with-a-strange-caller"],
+)
+def test_an_exotel_address_fits_the_parameters_exotel_carries(
+    claim: Any, host: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        get_settings(), "voice_worker_service_host", _longest_host() if host else ""
+    )
+    query = urlsplit(
+        stream_address(get_settings(), "exotel", claim=claim(), sample_rate=8000)
+    ).query
+    assert len(query) < EXOTEL_QUERY_MAX, (len(query), query)
+    assert len(parse_qs(query)) <= 3
+    assert "%" not in query, "nothing a carrier's own decoding could change"
+
+
+@pytest.mark.parametrize(
+    "call", [EXOTEL_SID, PLIVO_UUID, PLIVO_UUID.upper(), "ex-9", "", "c" * 199]
+)
+def test_a_claim_comes_back_as_it_was_written(call: str) -> None:
+    claim = placed_claim(OURS, carrier_call_id=call)
+    held = read_claim(claim, sign_call_claim(claim))
+    assert held is not None and held.fresh()
+    assert (held.engine_call_id, held.carrier_call_id) == (OURS, call)
+    claim = inbound_claim(call, from_number="09876500011", to_number=LONGEST_NUMBER)
+    held = read_claim(claim, sign_call_claim(claim))
+    assert held == CallClaim(
+        held.written_at if held else 0, None, call, "09876500011", LONGEST_NUMBER
+    )
+
+
+def test_the_numbers_are_hidden_and_never_the_same_twice() -> None:
+    one, two = (
+        inbound_claim(EXOTEL_SID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER)
+        for _ in range(2)
+    )
+    assert one != two
+    assert LONGEST_NUMBER[1:].encode() not in base64.urlsafe_b64decode(one + "==")
+
+
+def test_the_signature_is_at_least_128_bits_and_covers_every_byte() -> None:
+    claim = inbound_claim(EXOTEL_SID, from_number="1", to_number="2")
+    signature = sign_call_claim(claim)
+    assert len(base64.urlsafe_b64decode(signature + "==")) * 8 >= 128
+    for at in range(len(claim)):
+        other = "A" if claim[at] != "A" else "B"
+        assert read_claim(claim[:at] + other + claim[at + 1 :], signature) is None
+    for wrong in ("", signature[:-1], signature[:10], "0" * 22):
+        assert read_claim(claim, wrong) is None
+    assert read_claim("", sign_call_claim("")) is None
+
+
+@pytest.mark.parametrize("said", ["not a claim", "AQ", "", "Zm9vYmFy"])
+def test_signed_nonsense_is_no_claim(said: str) -> None:
+    """Our own signature over something this build cannot read, as after a rollback."""
+    assert read_claim(said, sign_call_claim(said)) is None
+
+
+def test_a_key_being_rotated_out_still_opens_the_calls_it_signed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old, new = Kek(1, b"o" * 32), Kek(2, b"n" * 32)
+
+    def ring(active: Kek, *retired: Kek) -> None:
+        held = KekRing(active=active, retired=retired)
+        for module in (engine_intake_keys, call_claims):
+            monkeypatch.setattr(module, "intake_ring", lambda: held)
+
+    ring(old)
+    claim = inbound_claim(EXOTEL_SID, from_number="+911", to_number="+912")
+    signature = sign_call_claim(claim)
+    ring(new, old)
+    held = read_claim(claim, signature)
+    assert held is not None and (held.from_number, held.to_number) == ("+911", "+912")
+    ring(new)
+    assert read_claim(claim, signature) is None
+
+
+def test_plivos_address_keeps_the_shape_pipecat_clouds_gateway_decodes() -> None:
+    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    body = parse_qs(urlsplit(address).query)["body"][0]
+    # Its gateway decodes with the standard alphabet, so neither of the two letters that
+    # differ may appear.
+    assert re.fullmatch(r"[A-Za-z0-9]+=*", body)
+
+
+# --- a newer loop ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def taken(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Any]]:
+    """The service behind the routes, answering with what it was given."""
+    held: list[Any] = []
+
+    async def open_session(request: OpenSession) -> RefusedSession:
+        held.append(request)
+        return RefusedSession(reason="call_unknown")
+
+    async def record_report(ref: str, report: CallReport) -> None:
+        held.append(report)
+
+    monkeypatch.setattr(voice_service, "open_session", open_session)
+    monkeypatch.setattr(voice_service, "record_report", record_report)
+    yield held
+
+
+async def _post(path: str, body: Any) -> httpx.Response:
+    token = LOOP_SETTINGS["voice_worker_api_token"]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api"
+    ) as http:
+        return await http.post(
+            f"{SESSIONS_PATH}/{path}", json=body, headers={"Authorization": f"Bearer {token}"}
+        )
+
+
+async def test_what_a_newer_loop_adds_costs_no_call_and_no_report(taken: list[Any]) -> None:
+    opening = {"carrier": "plivo", "carrier_call_id": "c", "codec": "opus"}
+    assert (await _post("open", opening)).json()["reason"] == "call_unknown"
+    moment = "2026-12-03T10:00:00+05:30"
+    report = {
+        "engine_call_id": OURS,
+        "carrier_call_id": "c",
+        "end_reason": "caller_hung_up",
+        "answered_at": moment,
+        "ended_at": moment,
+        "prompt_sha256": "x",
+        "mood": "kind",
+        "turns": [{"speaker": "agent", "text": "Hello.", "start_ms": 0, "confidence": 0.9}],
+        "spend": {"heard_seconds": 1.5, "spoken_characters": 6, "smiles": 2},
+    }
+    assert (await _post(f"{OURS}/end", report)).status_code == 200
+    assert taken[0].carrier_call_id == "c"
+    assert taken[1].turns[0].text == "Hello." and taken[1].spend.heard_seconds == 1.5
+
+
+async def test_a_report_that_is_wrong_is_still_refused(taken: list[Any]) -> None:
+    assert (await _post(f"{OURS}/end", {"engine_call_id": OURS})).status_code == 422
+    assert (await _post("open", {"carrier": "pigeon", "carrier_call_id": "c"})).status_code == 422
+    assert not taken

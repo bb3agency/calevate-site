@@ -19,6 +19,7 @@ own. Nothing here is installed by hand in the normal case.
 |---|---|---|
 | `00-log-format.conf.template` | `/etc/nginx/conf.d/00-calevate-log-format.conf` | `http` — the `map` + `log_format` (`calevate_redacted`) that keep mailed tokens (`?token=`) and the former carrier callback secret (`?callback_key=`, D-673) out of the access log; a matched request is logged as its path plus `?<name>=[redacted]`. `00-` because conf.d is included alphabetically and a `log_format` must precede the `access_log` naming it |
 | `calevate.conf.template` | `/etc/nginx/conf.d/calevate-site.conf` | the four server blocks |
+| `voice.conf.template` | `/etc/nginx/conf.d/calevate-voice.conf` | `voice.<domain>`, where the phone carriers stream calls to our own call loop: `/ws/plivo`, `/ws/exotel` and an exact `/healthz`. **Rendered only on a server with `.env.voice`**; its name needs a DNS record and a place on the certificate (`runbooks/voice-worker.md`) |
 | `000-default.conf.template` | `/etc/nginx/conf.d/000-default.conf` | certless-default_server fix (525) |
 | `rate-zones.conf.template` | `/etc/nginx/conf.d/calevate-rate-zones.conf` | `http` — `limit_req_zone` lives here or nowhere |
 | `snippets/calevate-tls.conf` | `/etc/nginx/snippets/` | TLS parameters |

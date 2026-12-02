@@ -10,9 +10,9 @@ that need a real account say so.
 
 | | Our own server | Pipecat Cloud, Mumbai |
 |---|---|---|
-| Files | `compose.voice.yml`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
+| Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
 | Calls in one process | `MAX_CALLS` | one |
-| Console, "Call service address" (`VOICE_WORKER_STREAM_URL`) | `wss://<our name>` | `wss://ap-south.api.pipecat.daily.co` |
+| Console, "Call service address" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
 | `VOICE_WORKER_SERVICE_HOST` | empty | `calevate-voice-worker.<organization>` |
 
 Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.calevate.tech`) and
@@ -21,33 +21,50 @@ the two is a change of address in the console, and it takes effect on the next c
 
 ## Start it on our own server
 
+A server runs the loop when `.env.voice` is in the checkout. Without it, `scripts/vps-deploy.sh`
+leaves the loop and its public name alone.
+
+**1. The name.** Add `voice` in Cloudflare as a proxied record with the same target as `api`. With
+"Full (strict)" the certificate on the server must hold it. Where certbot issued it, name every host
+again, with the new one at the end:
+
+```
+sudo certbot certonly --webroot -w /var/www/certbot --cert-name calevate.tech --expand -d calevate.tech -d www.calevate.tech -d admin.calevate.tech -d app.calevate.tech -d api.calevate.tech -d hooks.calevate.tech -d voice.calevate.tech --deploy-hook "systemctl reload nginx"
+```
+
+A Cloudflare origin certificate for `*.calevate.tech` holds it already. Either way:
+
+```
+sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullchain.pem"
+```
+
+**2. The settings.** It asks for the token, so the value is not left in the shell's history:
+
 ```
 cd /var/www/calevate
-sudo -u calevate sh -c 'umask 077; printf "WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n" "<the console value>" > .env.voice'
-sudo -u calevate docker compose -f compose.voice.yml up -d --build
-curl -fsS http://127.0.0.1:8200/healthz
+read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u calevate sh -c 'umask 077; cat > .env.voice'; unset T
+```
+
+**3. The loop, then its vhost.** The second command prints the `sudo install` lines for the new file
+where this account may not install it. Run them and then the command again.
+
+```
+sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
+sudo -u calevate scripts/vps-deploy.sh --no-pull nginx
+curl -fsS https://voice.calevate.tech/healthz
 ```
 
 `healthz` answers `{"status": "ok", "calls": 0, "max_calls": 20, "full": false, ...}`.
 
-nginx must pass the websocket through and not time a call out. In the server block of the name the
-carriers are given:
+**4. The console.** Set "Call service address" to `wss://voice.calevate.tech` and press Check now.
+
+To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
 
 ```
-location /ws/ {
-    proxy_pass http://127.0.0.1:8200;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
-    proxy_read_timeout 120s;
-    proxy_send_timeout 120s;
-    proxy_buffering off;
-    access_log off;    # the address holds the call's signed claim
-}
+sudo -u calevate docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b
+sudo rm /etc/nginx/conf.d/calevate-voice.conf && sudo nginx -t && sudo systemctl reload nginx
+sudo -u calevate mv .env.voice .env.voice.off
 ```
-
-Both carriers stream without a pause, so 120 seconds of silence on the socket is a dead line.
 
 ## Start it on Pipecat Cloud
 
@@ -60,38 +77,67 @@ pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
 
 ## Deploy a new version without cutting a call
 
-Our own server: `docker compose -f compose.voice.yml up -d --build`. The old container is told to
-stop: it refuses new calls at once, lets the ones on finish for `VOICE_DRAIN_SECONDS` (600), says a
-short goodbye to any still on, delivers their reports and leaves. **New calls are refused while it
-does**, because one container owns the port. To take calls all through a deploy, run a second one
-first and point nginx at it:
+**Our own server.** `scripts/vps-deploy.sh` does it: the usual `api voice-runtime workers web`
+includes the loop when `apps/voice-worker`, `packages/shared` or `compose.voice.yml` changed, and
+`voice-worker` names it alone. `compose.voice.yml` has two services, `voice-a` and `voice-b`, and one
+runs. The script builds the image under the commit's tag, starts the one that is not running, waits
+until it takes calls, and then sends the other SIGTERM. That one refuses new calls, lets its own
+finish for `VOICE_DRAIN_SECONDS` (600), says a short goodbye to any still on, delivers their reports
+and leaves. nginx gives each new call to the one that takes it.
+
+Both being up for some minutes after a deploy is right. A second deploy inside that time waits for
+the older one to leave before it starts its replacement.
+
+**Pipecat Cloud.** The script cannot deploy it and says so in one line when the loop changed:
 
 ```
-VOICE_PORT=8201 docker compose -p calevate-voice-b -f compose.voice.yml up -d --build
+pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
 ```
 
-then change `proxy_pass` to 8201, `nginx -s reload`, and stop the first. Never `docker kill` it and
-never shorten `VOICE_STOP_GRACE` below the drain: the calls on it end mid-word and their transcripts
-are lost.
+Never `docker kill` a loop without `-s TERM` and never set `VOICE_STOP_GRACE` below the drain: the
+calls on it end mid-word and their transcripts are lost.
 
-Roll back by deploying the previous image tag: `CALEVATE_IMAGE_TAG=<sha> docker compose -f
-compose.voice.yml up -d`. Agents and numbers are unaffected.
+## Roll back
+
+Every commit has an image of its own (`calevate/voice-worker:<first 12 of the commit>`), and the
+server keeps the last few:
+
+```
+docker images calevate/voice-worker
+sudo -u calevate scripts/vps-deploy.sh --checkout <sha> voice-worker
+```
+
+It starts the image that is there and builds only where it has been cleared away. The old loop goes on
+answering until the new one does. If the script itself cannot run, do the same by hand, where `voice-a`
+is the one that is **not** running:
+
+```
+sudo -u calevate env CALEVATE_IMAGE_TAG=<first 12 of the commit> docker compose -f compose.voice.yml up -d --no-build voice-a
+curl -fsS http://127.0.0.1:8200/healthz
+sudo -u calevate docker compose -f compose.voice.yml kill -s SIGTERM voice-b
+```
+
+`voice-a` is port 8200 and `voice-b` is 8201. `--no-build` is what makes it a rollback: without it
+Compose builds the code in the checkout and gives it the older tag.
+
+Agents and numbers are unaffected, and an older loop works with a newer API.
 
 ## More calls at once
 
 One process uses one CPU and no more. Raise `VOICE_MAX_CALLS` only up to the measured figure
-(`docs/VOICE-WORKER.md`, "How many calls"); past it, run another container as above and share calls
-between them with an nginx `upstream` using `least_conn`. `PIPECAT_MAX_CONCURRENT_CALLS` in the
-console is the total, and the carrier account has a limit of its own.
+(`docs/VOICE-WORKER.md`, "How many calls"). Past it, start the other service as well, with the tag the
+running one has; nginx shares calls between them and a deploy then replaces one after the other, each
+waiting for its calls to end. `PIPECAT_MAX_CONCURRENT_CALLS` in the console is the total, and the
+carrier account has a limit of its own.
 
 ## Something is wrong
 
 Logs are one JSON line each and hold ids, never words or numbers:
-`docker compose -f compose.voice.yml logs --since 1h voice-worker`.
+`docker compose -f compose.voice.yml logs --since 1h voice-a voice-b`.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| Calls connect and drop at once; `call_not_opened` | Our API did not answer, or answered something the loop cannot read | Is the API up? Were the API and the loop deployed from different versions of `voice_session.py`? |
+| Calls connect and drop at once; `call_not_opened` | Our API did not answer, or answered something the loop cannot read | Is the API up? Did a release remove or rename a field in `voice_session.py`? Adding one is safe |
 | `call_refused`, reason `http_401` | The two tokens differ | Set `WORKER_API_TOKEN` to the console's value and restart |
 | `call_refused`, reason `claim_not_ours`, `claim_expired` or `call_over` | The stream address had no claim of ours, or one for a call that is over | One: somebody found the address, nothing to do. All: the API and the loop disagree; check `VOICE_WORKER_STREAM_URL` |
 | `call_refused` with any other reason | Our API's own answer (`number_unknown`, `no_agent`, `agent_off`, `not_published`, `not_set_up`) | Nothing is wrong with the loop. Where something of ours is, the API raised an alarm that says what to do |

@@ -279,7 +279,7 @@ async def talk(
     no call to take; otherwise the caller of this owes it a `settle`."""
     try:
         stream = await shake_hands(websocket)
-        request = open_request(stream, body)
+        request = open_request(stream, body, websocket.query_params)
     except NotACallError:
         logger.warning("not_a_call")
         await _close(websocket)

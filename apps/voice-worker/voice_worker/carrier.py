@@ -13,8 +13,9 @@ import binascii
 import json
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
+from urllib.parse import parse_qsl
 
 from calevate_shared.voice_session import CarrierName, OpenSession
 from fastapi import WebSocket, WebSocketDisconnect
@@ -46,6 +47,8 @@ class CarrierStream:
     call_id: str
     from_number: str = ""
     to_number: str = ""
+    #: The address's parameters as Exotel gives them back in its first message.
+    parameters: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def out_steps(self) -> int:
@@ -67,6 +70,12 @@ def read_claim(body: Any) -> tuple[str, str]:
     return str(body.get("c") or ""), str(body.get("s") or "")
 
 
+def _short_claim(value: Any) -> tuple[str, str]:
+    """The same two in Exotel's one parameter, `<claim>.<signature>`."""
+    claim, dot, signature = value.partition(".") if isinstance(value, str) else ("", "", "")
+    return (claim, signature) if dot else ("", "")
+
+
 def _started(message: Mapping[str, Any]) -> CarrierStream | None:
     start = message.get("start")
     if message.get("event") != "start" or not isinstance(start, Mapping):
@@ -81,8 +90,16 @@ def _started(message: Mapping[str, Any]) -> CarrierStream | None:
             str(start["call_sid"]),
             str(start.get("from") or "")[:32],
             str(start.get("to") or "")[:32],
+            _parameters(start.get("custom_parameters")),
         )
     return None
+
+
+def _parameters(stated: Any) -> Mapping[str, Any]:
+    """Exotel's page shows an object. Pipecat's own type for it allows the query as text."""
+    if isinstance(stated, str):
+        return dict(parse_qsl(stated.lstrip("?")))
+    return stated if isinstance(stated, Mapping) else {}
 
 
 async def shake_hands(websocket: WebSocket) -> CarrierStream:
@@ -100,8 +117,15 @@ async def shake_hands(websocket: WebSocket) -> CarrierStream:
     raise NotACallError
 
 
-def open_request(stream: CarrierStream, body: Any) -> OpenSession:
-    claim, signature = read_claim(body)
+def open_request(stream: CarrierStream, body: Any, query: Mapping[str, Any]) -> OpenSession:
+    """Where the claim is looked for, in order: what Exotel gave back, the address itself, and
+    the `body` a Plivo address or Pipecat Cloud's gateway carries. Exotel may take parameters
+    off the address it opens (`pipecat/pipecat_telephony_exotel-websockets.md`)."""
+    claim, signature = _short_claim(stream.parameters.get("c"))
+    if not claim:
+        claim, signature = _short_claim(query.get("c"))
+    if not claim:
+        claim, signature = read_claim(body)
     try:
         return OpenSession(
             carrier=stream.carrier,

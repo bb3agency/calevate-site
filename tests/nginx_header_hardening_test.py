@@ -15,7 +15,7 @@ import pytest
 from tests.nginx_hooks_vhost_test import _server_blocks
 
 INFRA = Path(__file__).resolve().parents[1] / "infra" / "nginx"
-TEMPLATES = ("calevate.conf.template", "000-default.conf.template")
+TEMPLATES = ("calevate.conf.template", "voice.conf.template", "000-default.conf.template")
 _INCLUDE = re.compile(r"^\s*include\s+/etc/nginx/snippets/([^;\s]+);", re.MULTILINE)
 _COMMENT = re.compile(r"#.*$", re.MULTILINE)
 #: A request-read timeout against slow HTTP (OWASP Denial of Service Cheat Sheet); 10s is the
@@ -48,7 +48,7 @@ def _all_blocks() -> list[tuple[str, str]]:
             port = listen.group(1) if listen else "?"
             found.append((f"{template}:{name}:{port}", block))
     # The default_server, the port-80 redirect and the six TLS vhosts.
-    assert len(found) == 8, [label for label, _ in found]
+    assert len(found) == 10, [label for label, _ in found]
     return found
 
 

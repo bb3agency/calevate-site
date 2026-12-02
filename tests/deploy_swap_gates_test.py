@@ -23,6 +23,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.voice_runtime_import_surface_test import ALLOWED_APPS_MODULES
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "vps-deploy.sh"
 BASH = shutil.which("bash")
@@ -43,7 +44,7 @@ def _functions(*names: str) -> str:
 
 _PRELUDE = r"""
 set -Eeuo pipefail
-readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk web nginx)
+readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk voice-worker web nginx)
 COMPOSE_PROJECT=calevate
 COMPOSE_FILE=compose.prod.yml
 ROOT=/nonexistent
@@ -115,6 +116,8 @@ echo PASSED
 _POINTER = _functions(
     "in_plan",
     "components_for_paths",
+    "voice_worker_here",
+    "on_this_host",
     "last_deployed_sha",
     "components_since_last_deploy",
     "record_deploy",
@@ -175,8 +178,11 @@ def _plan_for(mode: str, selected: str) -> list[str]:
         _functions(
             "in_plan",
             "components_for_paths",
+            "voice_worker_here",
+            "on_this_host",
             "last_deployed_sha",
             "components_since_last_deploy",
+            "note_loop_elsewhere",
             "resolve_plan",
         )
         + _GIT_STUB
@@ -356,6 +362,22 @@ def test_the_receivers_inbox_claim_redeploys_voice_runtime() -> None:
         assert "voice-runtime" in _components(path), path
 
 
+def _file_of(module: str) -> str:
+    path = Path(*module.split("."))
+    root = SCRIPT.parents[1]
+    return (path / "__init__.py" if (root / path).is_dir() else path.with_suffix(".py")).as_posix()
+
+
+def test_every_module_voice_runtime_loads_from_the_repository_redeploys_it() -> None:
+    """The list the receiver may load is pinned in its import test; this script's arm was a
+    second copy of it by hand and missed `reliability/call_claims.py`."""
+    files = {_file_of(module) for module in ALLOWED_APPS_MODULES if module != "apps.api.core"}
+    assert "apps/api/reliability/call_claims.py" in files
+    for path in sorted(files):
+        assert (SCRIPT.parents[1] / path).is_file(), path
+        assert "voice-runtime" in _components(path), path
+
+
 def test_the_rest_of_the_monolith_does_not_redeploy_voice_runtime() -> None:
     assert "voice-runtime" not in _components("apps/api/crm/service.py")
 
@@ -363,3 +385,208 @@ def test_the_rest_of_the_monolith_does_not_redeploy_voice_runtime() -> None:
 def test_a_worker_module_the_api_imports_redeploys_the_api() -> None:
     assert "api" in _components("apps/workers/redaction.py")
     assert "api" in _components("scripts/seed.py")
+
+
+# --- our own call loop ---------------------------------------------------------------------------
+
+_LOOP_PLAN = _functions(
+    "in_plan",
+    "components_for_paths",
+    "voice_worker_here",
+    "on_this_host",
+    "last_deployed_sha",
+    "components_since_last_deploy",
+    "note_loop_elsewhere",
+    "resolve_plan",
+    "record_deploy",
+)
+
+
+def _loop_deploy(
+    tmp_path: Path, mode: str, named: str, *changed: str, here: bool
+) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
+    """Resolve a plan and record it. `here` is a server that runs the loop itself."""
+    root = tmp_path / "srv"
+    root.mkdir(exist_ok=True)
+    if here:
+        (root / ".env.voice").write_text("WORKER_API_TOKEN=x\n", encoding="utf-8")
+    (root / "deployed-sha").write_text("old\n", encoding="utf-8")
+    result = _run(
+        _LOOP_PLAN
+        + _GIT_STUB
+        + f"""
+git() {{ case "$*" in *cat-file*) return 0 ;; *diff*) printf '%s\\n' {" ".join(changed)} ;; esac }}
+rm -rf "$STATE_DIR"
+ROOT='{root.as_posix()}'
+STATE_DIR="$ROOT"
+MODE={mode}
+SELECTED=({named})
+PLAN=()
+resolve_plan
+record_deploy >/dev/null
+echo "PLAN ${{PLAN[*]}}"
+"""
+    )
+    plan = [line for line in result.stdout.splitlines() if line.startswith("PLAN")]
+    pointer = (root / "deployed-sha").read_text(encoding="utf-8").strip()
+    return result, plan[0].split()[1:] if plan else [], pointer
+
+
+_USUAL = "api voice-runtime workers web"
+_ELSEWHERE = "pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "apps/voice-worker/voice_worker/call.py",
+        "apps/voice-worker/uv.lock",
+        "packages/shared/src/calevate_shared/voice_session.py",
+        "compose.voice.yml",
+    ],
+)
+def test_what_the_call_loop_is_built_from_redeploys_it(path: str) -> None:
+    assert "voice-worker" in _components(path)
+
+
+def test_the_rest_of_the_repository_does_not_redeploy_the_call_loop() -> None:
+    for path in ("uv.lock", "apps/api/core/settings.py", "apps/workers/dial.py", "Dockerfile"):
+        assert "voice-worker" not in _components(path), path
+    assert _components("apps/voice-worker/serve.py") == ["voice-worker"]
+
+
+@pytest.mark.parametrize("mode,named", [("explicit", _USUAL), ("changed", ""), ("all", "")])
+def test_a_server_without_the_call_loop_deploys_as_it_did(
+    tmp_path: Path, mode: str, named: str
+) -> None:
+    changed = ("apps/voice-worker/serve.py", "packages/shared/x.py")
+    result, plan, pointer = _loop_deploy(tmp_path, mode, named, *changed, here=False)
+    assert result.returncode == 0, result.stderr
+    assert "voice-worker" not in plan and "api" in plan
+    assert pointer == "new", "a component this server never runs may not hold the pointer back"
+    assert result.stderr.count(_ELSEWHERE) == 1
+
+
+def test_a_server_without_the_call_loop_is_told_nothing_when_it_did_not_change(
+    tmp_path: Path,
+) -> None:
+    result, _, _ = _loop_deploy(tmp_path, "explicit", _USUAL, "apps/api/crm/x.py", here=False)
+    assert result.returncode == 0 and _ELSEWHERE not in result.stderr
+
+
+def test_naming_the_call_loop_on_a_server_without_it_says_how_to_have_it(tmp_path: Path) -> None:
+    result, _, _ = _loop_deploy(tmp_path, "explicit", "voice-worker", "x", here=False)
+    assert result.returncode == 1
+    assert "runbooks/voice-worker.md" in result.stderr and _ELSEWHERE in result.stderr
+
+
+@pytest.mark.parametrize("mode,named", [("explicit", _USUAL), ("changed", ""), ("all", "")])
+def test_a_server_with_the_call_loop_deploys_it_when_it_changed(
+    tmp_path: Path, mode: str, named: str
+) -> None:
+    result, plan, pointer = _loop_deploy(
+        tmp_path, mode, named, "packages/shared/x.py", "apps/web/x.ts", "infra/nginx/x", here=True
+    )
+    assert result.returncode == 0, result.stderr
+    assert plan.count("voice-worker") == 1
+    assert _ELSEWHERE not in result.stderr
+    # The explicit list leaves nginx out, which is waiting.
+    assert pointer == ("old" if mode == "explicit" else "new")
+
+
+def test_the_usual_command_leaves_a_call_loop_that_did_not_change(tmp_path: Path) -> None:
+    _, plan, _ = _loop_deploy(tmp_path, "explicit", _USUAL, "apps/api/crm/x.py", here=True)
+    assert "voice-worker" not in plan and "api" in plan
+
+
+def _loop_swap(running: str, *, comes_up: bool = True) -> subprocess.CompletedProcess[str]:
+    """Run `deploy_voice` with `running` (of voice-a, voice-b) taking calls."""
+    return _run(
+        _functions("voice_port", "voice_takes_calls", "start_voice", "deploy_voice")
+        + f"""
+VOICE_COMPOSE_FILE=compose.voice.yml
+UP=" {running} "
+voice_compose() {{
+  local service="${{*: -1}}"
+  case "$1" in
+    ps) [[ "$UP" != *" $service "* ]] || echo id ;;
+    up) echo "DO $*"; {'UP+="$service "' if comes_up else ":"} ;;
+    kill) echo "DO $*"; UP="${{UP/ $service / }}" ;;
+  esac
+}}
+curl() {{
+  case "$*" in
+    *:8200/*) [[ "$UP" == *" voice-a "* ]] ;;
+    *:8201/*) [[ "$UP" == *" voice-b "* ]] ;;
+  esac
+}}
+deploy_voice
+"""
+    )
+
+
+def _did(result: subprocess.CompletedProcess[str]) -> list[str]:
+    return [line[3:] for line in result.stdout.splitlines() if line.startswith("DO ")]
+
+
+@pytest.mark.parametrize("old,new", [("voice-a", "voice-b"), ("voice-b", "voice-a")])
+def test_the_new_call_loop_takes_calls_before_the_old_one_is_told_to_leave(
+    old: str, new: str
+) -> None:
+    result = _loop_swap(old)
+    assert result.returncode == 0, result.stderr
+    assert _did(result) == [f"up -d --no-build --no-deps {new}", f"kill -s SIGTERM {old}"]
+
+
+def test_the_first_call_loop_on_a_server_just_starts() -> None:
+    result = _loop_swap("")
+    assert result.returncode == 0, result.stderr
+    assert _did(result) == ["up -d --no-build --no-deps voice-a"]
+
+
+def test_a_new_call_loop_that_does_not_answer_leaves_the_old_one_on_its_calls() -> None:
+    result = _loop_swap("voice-a", comes_up=False)
+    assert result.returncode == 1
+    assert _did(result) == ["up -d --no-build --no-deps voice-b"]
+
+
+def test_two_call_loops_sharing_the_calls_are_replaced_one_after_the_other() -> None:
+    result = _loop_swap("voice-a voice-b")
+    assert result.returncode == 0, result.stderr
+    assert _did(result) == [f"up -d --no-build --no-deps {s}" for s in ("voice-a", "voice-b")]
+
+
+def test_each_commit_of_the_call_loop_has_an_image_of_its_own_and_a_rollback_reuses_it() -> None:
+    compose = (SCRIPT.parents[1] / "compose.voice.yml").read_text(encoding="utf-8")
+    assert "image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}" in compose
+    for held, built in (("return 0", False), ("return 1", True)):
+        result = _run(
+            _functions("build_voice_image")
+            + f"""
+VOICE_IMAGE_REPO=calevate/voice-worker
+CALEVATE_IMAGE_TAG=0123456789ab
+docker() {{ echo "ASKED $3"; {held}; }}
+voice_compose() {{ echo "BUILT $CALEVATE_IMAGE_TAG"; }}
+build_voice_image
+"""
+        )
+        assert result.returncode == 0, result.stderr
+        assert ("BUILT 0123456789ab" in result.stdout) is built
+
+
+def test_the_call_loops_ports_are_one_list_in_three_files() -> None:
+    root = SCRIPT.parents[1]
+    compose = (root / "compose.voice.yml").read_text(encoding="utf-8")
+    vhost = (root / "infra/nginx/voice.conf.template").read_text(encoding="utf-8")
+    script = _run(_functions("voice_port") + "voice_port voice-a; voice_port voice-b").stdout
+    ports = re.findall(r'ports: \["127\.0\.0\.1:(\d+):8080"\]', compose)
+    assert len(ports) == 2
+    assert ports == re.findall(r"server 127\.0\.0\.1:(\d+)", vhost) == script.split()
+
+
+def test_only_a_server_with_the_call_loop_renders_its_public_name() -> None:
+    body = _functions("render_nginx")
+    line = next(x for x in body.splitlines() if "voice.conf.template" in x)
+    before = body[: body.index(line)]
+    assert before.rindex("if voice_worker_here; then") > before.rindex("origin-trust.conf.template")
+    assert body.count("voice.conf.template") == 1

@@ -192,6 +192,7 @@ def _render(tmp: Path) -> Path:
         # ordering property that file was created to protect — the failure mode being
         # guarded against here is a mailed token in the access log.
         text = text.replace("/var/log/nginx/access.log", f"{prefix}/logs/access.log")
+        text = text.replace("/var/log/nginx/error.log", f"{prefix}/logs/error.log")
         conf.write_text(text, encoding="utf-8")
 
     (prefix / "nginx.conf").write_text(

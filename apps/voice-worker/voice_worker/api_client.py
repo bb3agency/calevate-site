@@ -102,8 +102,10 @@ class ApiClient:
             return RefusedSession(reason=f"http_{answered.status_code}")
         body = answered.json()
         if body.get("refused"):
-            return RefusedSession.model_validate(body)
-        return VoiceSession.model_validate(body)
+            return RefusedSession.model_validate(body, extra="ignore")
+        # A newer API may say more than this build reads. Refusing it would drop every call for
+        # as long as the two are deployed at different versions.
+        return VoiceSession.model_validate(body, extra="ignore")
 
     async def run_tool(self, tool: SessionTool, values: Mapping[str, Any]) -> dict[str, Any]:
         """The tool's answer, or one that tells the model it did not happen."""

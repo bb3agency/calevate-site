@@ -487,6 +487,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_hold_notice_undelivered": "attention",
     "engine_business_details_submit_failed": "attention",
     "engine_agent_retire_failed": "attention",
+    # Nothing is lost while the agent stands; its call has not reached us.
+    "engine_agent_calls_not_kept": "attention",
     # D-859. A paying client's agent left in our developer workspace keeps working there, so
     # nothing a caller hears is broken: attention. The plan's agent allowance refusing a new
     # agent stops a client getting an agent ready, which an operator lifts in the day.

@@ -59,8 +59,10 @@ def _always(status: int, body: Any = None) -> Answer:
 
 
 def _claim_in(address: str) -> Any:
-    body = parse_qs(urlsplit(address).query)["body"][0]
-    held = json.loads(base64.urlsafe_b64decode(body))
+    query = parse_qs(urlsplit(address).query)
+    if "/ws/exotel?" in address:
+        return read_claim(*query["c"][0].split("."))
+    held = json.loads(base64.urlsafe_b64decode(query["body"][0]))
     return read_claim(held["c"], held["s"])
 
 

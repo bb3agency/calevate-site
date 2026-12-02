@@ -162,6 +162,11 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   audio is already there.
 - `POST .../open` is tried twice, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
+- The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,
+  whose parameters may hold 256 characters in all. Exotel gives them back in its first message, and
+  the loop reads them there before it looks at the address (`apps/api/reliability/call_claims.py`).
+- Each side ignores fields it does not know in what it receives and is strict about what it sends, so
+  the loop and the API can be deployed in either order.
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
   must be a JSON object.
 - Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
@@ -179,5 +184,7 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms` and `interrupt_words` should be.
 4. That the model calls `end_call` and `voicemail_reached` when it should, and only then.
 5. How near the estimate of where a cut-off reply stopped is. Compare it with the recording.
-6. Pipecat Cloud: the image builds, starts and takes a call here on its own base image; their
+6. That Cartesia's API version `2026-03-01`, which Pipecat's socket names, takes a locale such as
+   `te-IN` as the current version does. Its page for that version was not read.
+7. Pipecat Cloud: the image builds, starts and takes a call here on its own base image; their
    gateway, scaling and deploy have not been used.

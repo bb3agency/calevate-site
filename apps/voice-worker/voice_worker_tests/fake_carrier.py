@@ -25,6 +25,11 @@ def claim_query(claim: str, signature: str = "signed") -> str:
     return urlencode({"body": base64.urlsafe_b64encode(raw).decode()})
 
 
+def short_claim(claim: str, signature: str = "signed") -> dict[str, str]:
+    """The one parameter an Exotel address carries instead (the same function)."""
+    return {"c": f"{claim}.{signature}"}
+
+
 class FakePhone:
     """Streams 20 ms of sound at a time, silence included, as both carriers do."""
 
@@ -35,8 +40,13 @@ class FakePhone:
         *,
         carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
+        parameters: dict[str, str] | None = None,
     ) -> None:
-        self.url = f"{base}/ws/{carrier}?{claim_query(key) if query is None else query}"
+        if query is None:
+            query = claim_query(key) if carrier == "plivo" else urlencode(short_claim(key))
+        self.url = f"{base}/ws/{carrier}?{query}"
+        #: What Exotel gives back in its first message.
+        self.parameters = parameters or {}
         self.key = key
         self.carrier = carrier
         self.closed = asyncio.Event()
@@ -73,10 +83,11 @@ class FakePhone:
             return {"event": "start", "sequenceNumber": 1, "start": start, "extra_headers": ""}
         start = {
             "stream_sid": f"stream-{self.key}",
-            "call_sid": self.key,
+            "call_sid": f"exotel-{self.key}",
             "account_sid": "AC",
             "from": "+919876543210",
             "to": "+918047491899",
+            "custom_parameters": self.parameters,
             "media_format": {"encoding": "audio/x-raw", "sample_rate": str(RATE)},
         }
         return {"event": "start", "stream_sid": f"stream-{self.key}", "start": start}

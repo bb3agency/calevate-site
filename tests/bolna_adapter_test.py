@@ -23,6 +23,7 @@ from apps.api.engine.bolna import (
     wire_text,
 )
 from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
+from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
@@ -296,12 +297,28 @@ async def test_a_dial_fills_every_field_names_its_row_and_says_its_own_opening()
         ),
     )
     (body,) = vendor.sent("POST", "/call")
+    assert body["from_phone_number"] == "+918035739222"
     assert body["agent_version_id"] == vendor.placed(vendor_id(ref))["id"]
     assert body["user_data"]["first_words"] == "Namaste Asha."
     assert body["user_data"]["timezone"] == "Asia/Kolkata"
     assert body["user_data"]["call_details"] == ""
     snapshot = await engine.get_execution(handle)
     assert engine.placed_reference(snapshot) == CALL_REF
+
+
+async def test_a_dial_with_no_number_of_its_own_never_reaches_the_shared_account() -> None:
+    reached: list[str] = []
+
+    def vendor(request: httpx.Request) -> httpx.Response:
+        reached.append(request.url.path)
+        return httpx.Response(200, json={})
+
+    with pytest.raises(ProblemError) as refused:
+        await over(vendor).start_outbound_call(
+            "bolna:a-1", "+919876543210", CallContext(call_id=CALL_REF, opening="Hello.")
+        )
+    assert refused.value.code == DIAL_PRECONDITION_FAILED
+    assert reached == []
 
 
 async def test_a_number_still_being_activated_says_how_long_and_is_not_a_failed_dial() -> None:
@@ -383,7 +400,9 @@ async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> No
     engine = over(vendor)
     ref = await engine.create_agent(_cfg())
     handle = await engine.start_outbound_call(
-        ref, "+919876543210", CallContext(call_id=CALL_REF, opening="Hello.")
+        ref,
+        "+919876543210",
+        CallContext(call_id=CALL_REF, from_e164="+918035739222", opening="Hello."),
     )
     vendor.executions[vendor_id(handle)]["agent_id"] = vendor_id(ref)
     from datetime import UTC, datetime, timedelta
@@ -391,6 +410,38 @@ async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> No
     listing = await engine.list_executions(since=datetime.now(UTC) - timedelta(days=20))
     assert listing.complete
     assert [(s.engine_call_id, s.engine_agent_ref) for s in listing.snapshots] == [(handle, ref)]
+
+
+def test_what_each_backup_served_is_read_in_our_words() -> None:
+    def row(component: str, provider: str, model: str, **usage: Any) -> dict[str, Any]:
+        return {"component": component, "provider": provider, "model": model, "usage": usage}
+
+    served = _read(
+        usage_breakdown={
+            "fallback_usage": [
+                row(
+                    "llm",
+                    "sarvam",
+                    "sarvam/sarvam-105b-conversations",
+                    input_tokens=4210,
+                    output_tokens=188,
+                    cached_tokens=10,
+                    turns=9,
+                ),
+                row("transcriber", "gemini", "gemini-3.5-transcribe-live", audio_s=61.5),
+                row("synthesizer", "cartesia", "sonic-3.6", characters=900),
+                row("something_new", "x", "y"),
+            ]
+        }
+    ).backup_usage
+    assert [(u.component, u.provider, u.model) for u in served] == [
+        ("model", "sarvam", "sarvam-105b-conversations"),
+        ("hearing", "gemini", "gemini-3.5-transcribe-live"),
+        ("voice", "cartesia", "sonic-3.6"),
+    ]
+    assert (served[0].input_tokens, served[0].output_tokens) == (4210, 188)
+    assert served[0].cached_input_tokens == 10
+    assert (str(served[1].audio_seconds), served[2].characters) == ("61.5", 900)
 
 
 # --- keys, numbers, settings ----------------------------------------------------------------
