@@ -38,7 +38,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import script_heal
+from apps.api.agents import script_heal, speech_heal
 from apps.api.agents.business_hours import count_after_hours_calls
 from apps.api.agents.call_mistakes import (
     StoredTurn,
@@ -484,6 +484,31 @@ def _holder_ref(holder_id: Any, name: Any) -> CallHolderRefOut | None:
     return None if holder_id is None else CallHolderRefOut(id=holder_id, name=str(name))
 
 
+CallFixState = Literal["repaired", "repairing", "agent_repaired"]
+
+
+async def _agent_fixes(
+    session: AsyncSession, call_id: UUID, started_at: datetime | None, kinds: list[str]
+) -> dict[str, CallFixState]:
+    """`agent_repaired` for each speech habit of `kinds` the agent's block in force has
+    covered since this call started (D-1089, `agents/speech_heal`)."""
+    wanted = [k for k in kinds if k in speech_heal.HABIT_KINDS]
+    if not wanted or started_at is None:
+        return {}
+    agent_id = (
+        await session.execute(text("SELECT agent_id FROM calls WHERE id = :c"), {"c": call_id})
+    ).scalar_one_or_none()
+    if agent_id is None:
+        return {}
+    heals = await speech_heal.heals_of(session, agent_id, since=started_at)
+    out: dict[str, CallFixState] = {}
+    for kind in wanted:
+        heal = speech_heal.heal_for_kind(heals, kind)
+        if heal is not None and heal.state != "rolled_back" and heal.applied_at >= started_at:
+            out[kind] = "agent_repaired"
+    return out
+
+
 async def _call_mistakes_out(
     session: AsyncSession,
     call_id: UUID,
@@ -548,6 +573,9 @@ async def _call_mistakes_out(
                 kinds=[k for k in kinds if k not in fixes],
             ):
                 fixes[kind] = "in_script"
+    fixes.update(
+        await _agent_fixes(session, call_id, started_at, [k for k in kinds if k not in fixes])
+    )
     calls = await agent_kind_calls(session, call_id, kinds)
     ranked = sorted(
         mistakes,

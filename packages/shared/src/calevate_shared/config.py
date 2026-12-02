@@ -1596,6 +1596,23 @@ class Settings(BaseSettings):
     call_mistake_fix_wait_minutes: int = Field(default=30, ge=1, le=1440)
     # Looks a fix may wait through before a person is asked.
     call_mistake_fix_max_waits: int = Field(default=48, ge=1, le=1000)
+    # Fixing an agent's speech habits in its call rules (D-1089, playbook `speech_habit_fix`).
+    # Each is read on every run of the hourly sweep and of each agent's step.
+    # Calls a habit must show on, since the agent's block in force went in, before the
+    # agent's block is written again with it.
+    speech_heal_min_calls: int = Field(default=2, ge=1, le=50)
+    # Calls after a block goes in that decide whether it held.
+    speech_heal_watch_calls: int = Field(default=8, ge=2, le=100)
+    # Of those calls, the most that may still show a habit for it to count as fixed.
+    speech_heal_fixed_max_calls: int = Field(default=1, ge=0, le=50)
+    # How far the agent's other mistakes may rise, per 100 calls, before the block is put
+    # back as making the agent worse.
+    speech_heal_worse_per_100_calls: int = Field(default=50, ge=0, le=1000)
+    # The longest block, in characters. The call rules it joins hold 4,000 at most
+    # (`engine/thinnest.CALL_INSTRUCTIONS_MAX_CHARS`) and our frame is about 1,000 of them.
+    speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
+    # The agent's newest calls read for the words of its habits.
+    speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
     # The same checks before any call hears the mistake (D-989).
     # Repair rounds Pip may spend on a script it wrote, after its first draft, on the lines
     # the call-mistake checks still find. 0 checks and reports without repairing.

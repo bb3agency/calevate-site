@@ -474,6 +474,10 @@ TENANT_TABLES = [
     # kinds, version numbers and times. FORCE-RLS'd; NOT append-only, a fix moves through
     # its states on one row and its steps are in `heal_actions`.
     "agent_mistake_fixes",
+    # The healer's speech-habit blocks in one agent's call rules (D-1089): the agent's own
+    # redacted words said on two or more calls, no lead's name. FORCE-RLS'd; NOT
+    # append-only, a block moves watching -> fixed / rolled_back on one row.
+    "agent_speech_heals",
     # What the in-app copilot remembers, per tenant AND per user (migration d4a9c17e6b02).
     # Tenant data of a shape nothing else here holds: prose a client's own STAFF typed about
     # their own console, plus the facts a background worker distilled out of it. Redacted on

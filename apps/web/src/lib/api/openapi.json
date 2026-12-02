@@ -3993,7 +3993,12 @@
               "script_fixed",
               "script_rolled_back",
               "script_undone",
-              "with_team"
+              "with_team",
+              "agent_pending",
+              "agent_fixing",
+              "agent_watching",
+              "agent_fixed",
+              "agent_rolled_back"
             ],
             "title": "State",
             "type": "string"
@@ -12186,7 +12191,8 @@
               "repaired",
               "repairing",
               "in_script",
-              "told"
+              "told",
+              "agent_repaired"
             ],
             "title": "Fix",
             "type": "string"
@@ -32009,6 +32015,131 @@
           "floor_above_refusal"
         ],
         "title": "FleetSpeakingRateOut",
+        "type": "object"
+      },
+      "FleetSpeechHealOut": {
+        "additionalProperties": false,
+        "description": "One agent's speech-habit block (D-1089): kinds, state and counts, never its words.",
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "block_chars": {
+            "title": "Block Chars",
+            "type": "integer"
+          },
+          "calls_watched": {
+            "title": "Calls Watched",
+            "type": "integer"
+          },
+          "client_slug": {
+            "title": "Client Slug",
+            "type": "string"
+          },
+          "ended_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "came_back",
+                  "worse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Because"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "state": {
+            "enum": [
+              "watching",
+              "fixed",
+              "rolled_back"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_slug",
+          "agent_id",
+          "agent_name",
+          "kinds",
+          "labels",
+          "state",
+          "ended_because",
+          "block_chars",
+          "calls_watched",
+          "applied_at",
+          "settled_at"
+        ],
+        "title": "FleetSpeechHealOut",
+        "type": "object"
+      },
+      "FleetSpeechHealsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FleetSpeechHealOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "window_days"
+        ],
+        "title": "FleetSpeechHealsOut",
         "type": "object"
       },
       "FleetSpendOut": {
@@ -119175,6 +119306,51 @@
           }
         },
         "summary": "Every agent's script fixes of mistakes on real calls (D-985)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/call-mistakes/speech-heals": {
+      "get": {
+        "description": "A read, so no step-up: kinds, states and counts, never the block's words.",
+        "operationId": "list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get",
+        "parameters": [
+          {
+            "description": "How many to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "How many to return.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetSpeechHealsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every agent's speech-habit fixes in its call rules (D-1089)",
         "tags": [
           "ops"
         ],

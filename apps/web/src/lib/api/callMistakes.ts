@@ -10,6 +10,7 @@
  *   GET  /v1/ops/call-mistakes                            the fleet's, by kind (admin)
  *   POST /v1/ops/call-mistakes/{kind}/fixed               "the rule behind this kind is fixed, from now"
  *   GET  /v1/ops/call-mistakes/fixes                      every agent's script fixes (admin, D-985)
+ *   GET  /v1/ops/call-mistakes/speech-heals               every agent's speech-habit fixes (admin, D-1089)
  *
  * The state, whether Undo is offered and the order come from the server; this module only
  * words them.
@@ -33,11 +34,14 @@ export type MistakeFix = Schemas["MistakeFixOut"];
 export type MistakeUndo = Schemas["MistakeUndoOut"];
 export type FleetFix = Schemas["FleetFixOut"];
 export type FleetFixes = Schemas["FleetFixesOut"];
+export type FleetSpeechHeal = Schemas["FleetSpeechHealOut"];
+export type FleetSpeechHeals = Schemas["FleetSpeechHealsOut"];
 export type MistakeState = AgentMistake["state"];
 export type PlatformMistakeState = PlatformMistake["state"];
 
 export const PLATFORM_MISTAKES_PATH = "/v1/ops/call-mistakes";
 export const FLEET_FIXES_PATH = "/v1/ops/call-mistakes/fixes";
+export const FLEET_SPEECH_HEALS_PATH = "/v1/ops/call-mistakes/speech-heals";
 
 /** The owner's Undo of our fix of one mistake in their agent's script (D-985). */
 export function mistakeUndoPath(agentId: string, kind: string): string {
@@ -114,6 +118,29 @@ export function useFleetFixes(enabled = true): UseQueryResult<FleetFixes & { mor
   });
 }
 
+export const fleetSpeechHealsKey = ["admin", "ops", "call-mistakes", "speech-heals"] as const;
+
+/** One more than is shown is asked for, as for the script fixes. */
+export function useFleetSpeechHeals(
+  enabled = true,
+): UseQueryResult<FleetSpeechHeals & { more: boolean }> {
+  return useQuery({
+    queryKey: fleetSpeechHealsKey,
+    queryFn: async () => {
+      const page = await apiRequest<FleetSpeechHeals>(
+        adminSession(),
+        `${FLEET_SPEECH_HEALS_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`,
+      );
+      return {
+        ...page,
+        items: page.items.slice(0, FLEET_FIXES_LIMIT),
+        more: page.items.length > FLEET_FIXES_LIMIT,
+      };
+    },
+    enabled,
+  });
+}
+
 /**
  * Undo puts the script from before our fix back live as a new version, so the list and every
  * read of the script (the header's main task and Put it live, the Script tab) are read again.
@@ -138,7 +165,9 @@ export function useUndoMistakeFix(session: Session, agentId: string) {
  * again (`call_mistake_back`); "fixed" only once an operator recorded the change. The
  * `script_*` ones are the healer's fix: written as a draft on the line or campaign the call
  * was on for the owner to review (D-1005, `waiting` while it is still there), or, made before
- * that, live, held, put back or undone in the agent's own script (D-985).
+ * that, live, held, put back or undone in the agent's own script (D-985). The `agent_*` ones
+ * are a speech habit fixed in the agent's own call rules (D-1089): waiting for more calls,
+ * about to be written, in and watched, held, or taken out because it did not hold.
  */
 export function clientStateLine(
   state: MistakeState,
@@ -168,6 +197,16 @@ export function clientStateLine(
       return "You put your old script back";
     case "with_team":
       return "Our team is fixing this";
+    case "agent_pending":
+      return "Fixed in your agent if it happens again";
+    case "agent_fixing":
+      return "Fixing it in your agent";
+    case "agent_watching":
+      return fixedOn ? `Fixed on ${fixedOn} · watching calls` : "Fixed · watching calls";
+    case "agent_fixed":
+      return `Fixed in your agent · not seen in ${callsWord(cleanCalls)}`;
+    case "agent_rolled_back":
+      return "Came back · we undid our change";
     default:
       return "Not fixed yet · our team has been told";
   }
@@ -199,6 +238,18 @@ export const FIX_ENDED_WORDS: Record<string, string> = {
   no_job: "the call was on no line or campaign",
 };
 
+/** The operator's words for a speech-habit block's state (`FleetSpeechHealOut`). */
+export const SPEECH_HEAL_STATE_WORDS: Record<FleetSpeechHeal["state"], string> = {
+  watching: "In, watching calls",
+  fixed: "Held",
+  rolled_back: "Taken out",
+};
+
+export const SPEECH_HEAL_ENDED_WORDS: Record<NonNullable<FleetSpeechHeal["ended_because"]>, string> = {
+  came_back: "a habit did not fall",
+  worse: "other mistakes rose",
+};
+
 /** Where a mistake no call showed came from: the check of the live script (D-989). */
 export const FOUND_IN_SCRIPT = "Found in your script before any call";
 
@@ -214,6 +265,7 @@ const CALL_MISTAKE_FIX_WORDS: Record<Exclude<CallMistakeFix, "told">, string> = 
   repaired: "Fixed in your script",
   repairing: "Fixing it in your script",
   in_script: "In your script",
+  agent_repaired: "Fixed in your agent",
 };
 
 /**
@@ -230,7 +282,7 @@ export function callMistakeFix(fix: CallMistakeFix | undefined): {
   if (fix === undefined || fix === "told") return null;
   return {
     words: CALL_MISTAKE_FIX_WORDS[fix],
-    tone: fix === "repaired" ? "ok" : fix === "in_script" ? "warn" : "neutral",
+    tone: fix === "repaired" || fix === "agent_repaired" ? "ok" : fix === "in_script" ? "warn" : "neutral",
   };
 }
 
@@ -253,6 +305,11 @@ export const AGENT_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeSta
   "back",
   "with_team",
   "no_job",
+  "agent_pending",
+  "agent_fixing",
+  "agent_watching",
+  "agent_fixed",
+  "agent_rolled_back",
 ]);
 
 /**

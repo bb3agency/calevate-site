@@ -14744,6 +14744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/speech-heals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every agent's speech-habit fixes in its call rules (D-1089)
+         * @description A read, so no step-up: kinds, states and counts, never the block's words.
+         */
+        get: operations["list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes/{kind}/fixed": {
         parameters: {
             query?: never;
@@ -18452,7 +18472,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team";
+            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
@@ -21115,7 +21135,7 @@ export interface components {
              * Fix
              * @enum {string}
              */
-            fix: "repaired" | "repairing" | "in_script" | "told";
+            fix: "repaired" | "repairing" | "in_script" | "told" | "agent_repaired";
             /** Instead */
             instead: string;
             /** Kind */
@@ -28518,6 +28538,55 @@ export interface components {
             refusal_floor_inr_per_min: string;
             /** Window */
             window: string | null;
+        };
+        /**
+         * FleetSpeechHealOut
+         * @description One agent's speech-habit block (D-1089): kinds, state and counts, never its words.
+         */
+        FleetSpeechHealOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /** Block Chars */
+            block_chars: number;
+            /** Calls Watched */
+            calls_watched: number;
+            /** Client Slug */
+            client_slug: string;
+            /** Ended Because */
+            ended_because: ("came_back" | "worse") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kinds */
+            kinds: string[];
+            /** Labels */
+            labels: string[];
+            /** Settled At */
+            settled_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "watching" | "fixed" | "rolled_back";
+        };
+        /** FleetSpeechHealsOut */
+        FleetSpeechHealsOut: {
+            /** Items */
+            items: components["schemas"]["FleetSpeechHealOut"][];
+            /** Window Days */
+            window_days: number;
         };
         /**
          * FleetSpendOut
@@ -73236,6 +73305,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FleetFixesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get: {
+        parameters: {
+            query?: {
+                /** @description How many to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetSpeechHealsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

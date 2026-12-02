@@ -7,13 +7,16 @@ could reach. The seven repair sweeps that each ran on their own clock are rows t
 (`Settings.healer_paused_playbooks`) and one global (`Settings.healer_enabled`), and one
 ledger (`heal_actions`) of everything any of them did.
 
-Behaviour has TWO automatic playbooks. `voice_fallback` (D-987, amending D-701's "voice
+Behaviour has THREE automatic playbooks. `voice_fallback` (D-987, amending D-701's "voice
 changes are only proposed") moves an agent off a voice callers cannot hear to its last
 working voice and back, with the owner told and free to choose another. `call_mistake_fix`
 (D-985, amending D-701 clause 6):
 a mistake on real calls that a line of the agent's own script causes is fixed in those
 lines, checked by the same script check, put live, watched and put back automatically if it
-does not hold, with the owner told and able to undo it. Everything else that changes how
+does not hold, with the owner told and able to undo it. `speech_habit_fix` (D-1089) writes
+a habit the agent's own calls show and no script line causes (the same opening words, a
+line said twice, a textbook word) into its call rules as one block, watches the next calls
+and puts the block before it back if they do not improve. Everything else that changes how
 an agent behaves — its model, knowledge, its disclosure lines and notices, any other
 script change — stays a proposal (`healer/proposals.py`) a person approves. The model is the
 narrow, pre-approved, verified, reversible actions AI-SRE tools automate (Datadog Bits AI,
@@ -47,6 +50,8 @@ STATUS_POST: Final = "status_post"
 CALL_MISTAKE_SEEN: Final = "call_mistake_seen"
 #: The playbook that fixes such a mistake in its line's or campaign's script (D-985, D-1005).
 CALL_MISTAKE_FIX: Final = "call_mistake_fix"
+#: The playbook that fixes an agent's speech habits in its call rules (D-1089).
+SPEECH_HABIT_FIX: Final = "speech_habit_fix"
 #: The playbook that moves an agent off a voice callers cannot hear (D-987), and the two
 #: codes the pipeline and the call-problem intake open it with, never from an alarm episode.
 VOICE_FALLBACK: Final = "voice_fallback"
@@ -221,6 +226,25 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         blast_radius="agent",
     ),
     Playbook(
+        key=SPEECH_HABIT_FIX,
+        title="Fix an agent's speech habits in its call rules",
+        triggers=(),
+        action="For a habit seen on several of an agent's calls that no script line causes "
+        "(the same opening or ending words, a line said twice, textbook words, words in "
+        "brackets, a greeting mid-call, long turns), read the agent's own calls for the words "
+        "and write them as one block of rules after its call rules; republish its lines and "
+        "campaigns. Never the script, the opening, the notices or the truthful answers.",
+        verify="On the agent's next calls each habit falls to the console's limit and its "
+        "other mistakes do not rise.",
+        undo="Put the block before it back with a republish and hand the habit to our team.",
+        # The steps read the console's `speech_heal_*` settings; these are the registry's
+        # shape only.
+        max_attempts=1,
+        cooldown_s=60 * 60,
+        blast_radius="agent",
+        job="heal_speech_habits",
+    ),
+    Playbook(
         key=VOICE_FALLBACK,
         title="Move an agent off a voice callers cannot hear",
         triggers=(AGENT_VOICE_FAILED, AGENT_SILENT_CALL),
@@ -377,6 +401,7 @@ __all__ = [
     "PLAYBOOK_BY_JOB",
     "PLAYBOOK_BY_KEY",
     "PLAYBOOK_BY_TRIGGER",
+    "SPEECH_HABIT_FIX",
     "STATUS_POST",
     "VOICE_DOMAIN_FAILING",
     "VOICE_DOMAIN_OUTAGE",

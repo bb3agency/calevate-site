@@ -40,6 +40,11 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
   script_rolled_back: "warn",
   script_undone: "neutral",
   with_team: "neutral",
+  agent_pending: "neutral",
+  agent_fixing: "neutral",
+  agent_watching: "ok",
+  agent_fixed: "ok",
+  agent_rolled_back: "warn",
 };
 
 /**

@@ -382,6 +382,7 @@ from apps.workers.retired_line_strip import strip_retired_example_lines
 from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
 from apps.workers.script_sim_gate import try_script_draft
+from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
@@ -500,6 +501,9 @@ FUNCTIONS: list[Any] = [
         # Stored gaps and call mistakes read again after a check was narrowed (D-970),
         # from the outbox (migration a7d3e9c1f570, and again f5a9c3e1d7b2 for L5-05).
         recheck_call_quality,
+        # One agent's step of the speech-habit fix (D-1089), from the outbox, queued per
+        # agent and hour by the `heal_speech_habits` sweep.
+        heal_agent_speech,
         # Notes from outbound calls filed under the person called, not the business's own
         # number (L5-02), from the outbox (migration f5a9c3e1d7b2).
         refile_caller_memories,
@@ -1650,6 +1654,20 @@ CRON_JOBS = [
         ),
         minute={SCRIPT_HEAL_SWEEP_MINUTE},
         second={45},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1089. Hourly: one step of the speech-habit fix queued for each agent with a block
+    # being watched or a habit on enough calls (`workers/speech_heal`), run as the playbook
+    # `speech_habit_fix` so its kill switch reaches it. Retrying is safe: each agent's step
+    # is queued once per IST hour (`enqueue_outbox_once`).
+    _cron(
+        traced_job(healer_sweep(heal_speech_habits)),
+        walk=bounded(
+            "one admin read (`call_mistake_scan`, `agent_speech_heal_scan`, in-database "
+            "loops), then one tenant_session per due agent, at most `AGENTS_PER_TICK`"
+        ),
+        minute={27},
+        second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-896. Daily: every open client's facts known by heart are chosen again, because what

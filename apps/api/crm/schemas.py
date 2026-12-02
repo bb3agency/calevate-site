@@ -231,8 +231,9 @@ class CallMistakeOut(Strict):
     #: repaired of what caused it after this call; `repairing`, Pip is repairing that script
     #: now; `in_script`, a line of that script still causes it, so the owner can have it
     #: fixed there (`script_heal.still_in_script`); `told`, no line of the script causes it,
-    #: so our team has it as a rule of how the agent speaks.
-    fix: Literal["repaired", "repairing", "in_script", "told"]
+    #: so our team has it as a rule of how the agent speaks; `agent_repaired`, a speech habit
+    #: the agent's own call rules have covered since this call (D-1089, `agents/speech_heal`).
+    fix: Literal["repaired", "repairing", "in_script", "told", "agent_repaired"]
 
 
 class CallFixScriptOut(Strict):
