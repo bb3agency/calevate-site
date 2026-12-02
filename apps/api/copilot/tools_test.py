@@ -144,7 +144,7 @@ async def test_leads_search_filters_by_status_and_names_the_lead() -> None:
 
     assert "Ramesh" in hot
     assert "Sita" not in hot
-    assert "1 leads with status hot" in hot
+    assert "1 leads at the stage Goal reached" in hot
 
 
 async def test_leads_search_reports_a_total_and_a_full_status_breakdown() -> None:
@@ -170,13 +170,13 @@ async def test_leads_search_reports_a_total_and_a_full_status_breakdown() -> Non
 
     every = await _run("leads_search", tenant_id)
     assert "This account has 4 person(s) on record" in every
-    assert "won 1" in every and "lost 1" in every
+    assert "Won 1" in every and "Lost 1" in every
 
     # The total survives a status filter — the whole point of `status_counts`, which is
     # never narrowed by the status asked for.
     hot = await _run("leads_search", tenant_id, status="hot", limit=None)
     assert "This account has 4 person(s) on record" in hot
-    assert "hot 1" in hot
+    assert "Goal reached 1" in hot
 
 
 async def test_leads_search_answers_the_count_in_words_on_an_empty_account() -> None:
@@ -469,7 +469,7 @@ async def test_a_status_filter_that_matches_nothing_never_says_the_account_has_n
 
     result = await _run("leads_search", tenant_id, status="won", limit=None)
 
-    assert "No leads with status won" in result
+    assert "No leads at the stage Won" in result
     assert "The account does have other leads" in result
     # The count line survives, so the model still has the real answer to "how many".
     assert "This account has 1 person(s) on record" in result

@@ -37,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.rates import ROUNDING
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, LEAD_BAND
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
 
@@ -483,6 +483,117 @@ async def summary(
     }
 
 
+#: How many detected caller questions and follow-up people one read names.
+MAX_QUESTIONS = 8
+MAX_FOLLOW_UPS = 10
+
+
+async def unanswered_calls(session: AsyncSession, *, campaign_id: UUID) -> dict[str, Any]:
+    """Why this campaign's calls did not reach anyone: every call that ended unanswered,
+    counted by how it ended (`calls.status`), and the calls never placed by why
+    (`calls.not_placed_reason`, D-842). Calls, not people: a retry is another try."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT status, not_placed_reason, count(*) FROM calls "
+                "WHERE campaign_id = :cid AND status <> 'completed' "
+                "GROUP BY status, not_placed_reason"
+            ),
+            {"cid": campaign_id},
+        )
+    ).all()
+    by_status: dict[str, int] = {}
+    not_placed: dict[str, int] = {}
+    for status, reason, count in rows:
+        if reason is not None:
+            not_placed[str(reason)] = not_placed.get(str(reason), 0) + int(count)
+        else:
+            by_status[str(status)] = by_status.get(str(status), 0) + int(count)
+    return {"by_status": by_status, "not_placed": not_placed}
+
+
+async def caller_questions(
+    session: AsyncSession, *, campaign_id: UUID, limit: int = MAX_QUESTIONS
+) -> list[dict[str, Any]]:
+    """What callers on this campaign's calls asked that the agent could not answer, as
+    detected on the transcripts (`insights.KnowledgeGapOccurrence`, redacted quotes), by
+    topic, most calls first. Empty when nothing was detected: never filled from the script."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT o.topic_label, count(DISTINCT o.call_id), "
+                "  (array_agg(o.question_redacted ORDER BY o.created_at DESC))[1] "
+                "FROM knowledge_gap_occurrences o JOIN calls k ON k.id = o.call_id "
+                "WHERE k.campaign_id = :cid "
+                "GROUP BY o.topic_label ORDER BY count(DISTINCT o.call_id) DESC, o.topic_label "
+                "LIMIT :limit"
+            ),
+            {"cid": campaign_id, "limit": limit},
+        )
+    ).all()
+    return [{"topic": r[0], "calls": int(r[1]), "example": r[2]} for r in rows]
+
+
+async def answered_call_ids(
+    session: AsyncSession, *, campaign_id: UUID, limit: int = MAX_QUESTIONS
+) -> list[UUID]:
+    """The campaign's answered calls with a transcript, newest first: where what callers
+    actually said can be read."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT k.id FROM calls k WHERE k.campaign_id = :cid AND k.status = 'completed' "
+                "AND EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = k.id) "
+                "ORDER BY coalesce(k.started_at, k.created_at) DESC, k.id DESC LIMIT :limit"
+            ),
+            {"cid": campaign_id, "limit": limit},
+        )
+    ).scalars()
+    return list(rows)
+
+
+async def follow_up_leads(
+    session: AsyncSession, *, campaign_id: UUID, limit: int = MAX_FOLLOW_UPS
+) -> list[dict[str, Any]]:
+    """The people this campaign reached who are leads (`LEAD_BAND`), or asked for a call
+    back, furthest along first. Only the campaign's own calls count, so a test call
+    (which has no campaign) never puts somebody here; `test_source` marks a lead the owner
+    first made by testing their own agent."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT l.id, l.name, l.status, l.source, "
+                "  bool_or(coalesce(k.callback_requested, false)) AS asked_back, "
+                "  count(k.id) AS calls "
+                "FROM calls k JOIN leads l ON l.id = k.lead_id "
+                "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
+                "GROUP BY l.id, l.name, l.status, l.source "
+                "HAVING l.status = ANY(:band) "
+                "  OR bool_or(coalesce(k.callback_requested, false)) "
+                "ORDER BY array_position(CAST(:order AS text[]), l.status), "
+                "  max(l.updated_at) DESC, l.id DESC LIMIT :limit"
+            ),
+            {
+                "cid": campaign_id,
+                "band": list(LEAD_BAND),
+                "order": ["won", "hot", "interested"],
+                "limit": limit,
+            },
+        )
+    ).all()
+    return [
+        {
+            "id": r[0],
+            "name": r[1],
+            "status": r[2],
+            "test_source": r[3] == "test_call",
+            "asked_back": bool(r[4]),
+            "calls": int(r[5]),
+        }
+        for r in rows
+    ]
+
+
 async def opt_outs(session: AsyncSession, *, campaign_id: UUID, limit: int) -> list[dict[str, Any]]:
     """The people on this campaign who asked not to be called, newest first.
 
@@ -511,11 +622,17 @@ async def opt_outs(session: AsyncSession, *, campaign_id: UUID, limit: int) -> l
 
 __all__ = [
     "CONTACT_OUTCOMES",
+    "MAX_FOLLOW_UPS",
     "MAX_OPTOUTS_LISTED",
+    "MAX_QUESTIONS",
     "RECENT_LEADS",
     "ContactOutcome",
     "ContactsPage",
+    "answered_call_ids",
+    "caller_questions",
     "contacts_page",
+    "follow_up_leads",
     "opt_outs",
     "summary",
+    "unanswered_calls",
 ]

@@ -127,7 +127,7 @@ async def test_lead_detail_masks_the_number_and_lists_field_names_only() -> None
         )
     result = await _read("lead_detail", tenant_id, lead_id=lead_id)
     assert str(phone) not in result
-    assert "budget" in result and "40 lakh" not in result
+    assert "Budget" in result and "40 lakh" not in result
 
 
 async def test_call_detail_returns_the_redacted_transcript_and_no_recording_link() -> None:
