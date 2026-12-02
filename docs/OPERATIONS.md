@@ -220,7 +220,7 @@ three on one test agent, before any client's agent moves (`runbooks/engine-switc
 | E-5 H | **Sarvam hears live callers: its training clause** [NEW, D-1097] | Both engines send every caller's voice to Sarvam, whose ToS v2.0 s.17.5 permits training unless a signed order form displaces it (s.6.2). **Pass** = the order form signed, or the founder's written decision to go on without it, with the legal drafts worded to match. |
 | E-6 H | **Agreements and the public pages** [NEW, D-1097] | A data processing agreement with each company the chosen engine uses, `docs/legal/DRAFT-engine-switch.md` signed off and put in with the switch, and clause 5 notice given to any client by then. |
 | E-7 H | **Whose name the numbers are in** [NEW, D-1097] | An Indian number needs the using business's own documents (`own-loop-findings/2026-12-02/plivo/numbers_rent-india-numbers.md`), and Plivo rents them only to an organisation made in its India data region, which cannot be changed later. **Pass** = one client's number rented in its own name on the account we will use. |
-| E-8 H | **Where India's calls may be carried** [NEW, D-1097] | Bolna runs calls on our own keys on United States servers (`enterprise/indian-server-configuration.md`), and Plivo's India guide ties an Indian number's media to India (`docs/evidence/engine-replacement-2026-12-02/managed-platforms.md` §1). **Ask both** whether an Indian number may be used this way. **Pass** = a written yes from each. Not needed for our own loop in Mumbai. |
+| E-8 H | **Where India's calls may be carried** [NEW, D-1097] | Bolna runs calls on our own keys on United States servers (`enterprise/indian-server-configuration.md`), and Plivo's India guide says TRAI's rules need the voice traffic of Indian calls anchored on servers in India, and that a SIP call whose media ends elsewhere fails with code 4590 (`docs/evidence/engine-replacement-2026-12-02/managed-platforms.md` §0). **Ask both** whether an Indian number may be used this way. **Pass** = a written yes from each. Not needed for our own loop in Mumbai. |
 | E-9 S | **The first invoices** [NEW, D-1097] | Attest each rung's minute from them, then compare a week's metered cost with what was billed. Settle here whether Bolna's fee is billed by the second or the minute, and whether Sarvam bills the whole call or only speech. |
 | E-10 S | **How many calls at once** [NEW, D-1097] | The limits in the console match what Bolna, the carrier, Sarvam, Cartesia (Scale: 15 at once, `docs/evidence/engine-replacement-2026-12-02/self-built.md` §3) and our loop's load test each allow. The smallest one is the real limit. |
 | E-11 S | **A switch there and back** [NEW, D-1097] | With one test agent mid-call: switch, see the call finish and be billed on the engine it started on, the agent move, the next call run on the new engine; then switch back. |
@@ -733,6 +733,8 @@ one differs from a summary below, the runbook is the authority.
   manual-review hold, D-51, was removed by D-783.) The KYC hold's step opens with the queue
   (`GET /v1/admin/compliance/holds`) because that answers "is a human the blocker?" for
   every account at once. Marks which of these a client can self-serve out of.
+- **Changing the voice engine** — `runbooks/engine-switch.md` (D-1097), with `runbooks/bolna.md`
+  and `runbooks/carriers.md` for setting up and repairing what it runs on.
 - **Campaign is not dialling** — `runbooks/campaign-stall.md`. The dispatcher's own
   failure modes: tick verdicts, line-pool exhaustion, per-tenant ceiling, contact states,
   the per-dial gate.

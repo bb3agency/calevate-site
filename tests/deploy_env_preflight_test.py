@@ -301,8 +301,8 @@ def test_placeholder_text_is_refused_even_locally() -> None:
     example = load_example()
     assert example is not None
     # A key that IS a `Settings` field: an unknown key carries no placeholder rule, so a
-    # deleted field here (D-231's `COHERE_API_KEY`, D-639's `BOLNA_LLM_CREDENTIAL_NAME`) quietly stops
-    # the assertion below testing anything.
+    # deleted field here (D-231's `COHERE_API_KEY`) quietly stops the assertion below testing
+    # anything.
     env = dict(example) | {"CARTESIA_API_KEY": "<your-api-key>"}
     assert "placeholder_value" in {f.code for f in evaluate(env, example) if f.severity == REFUSE}
 
