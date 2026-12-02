@@ -1,0 +1,147 @@
+"""The speech our own keys buy, shared by the engines that run on them (D-1097).
+
+On Bolna and on our own call loop every agent hears through Sarvam, thinks with our Gemini
+and speaks on one of two voices: Clear is Sarvam's Bulbul, Studio is Cartesia. This module
+holds what does not depend on which of the two engines carries the call: how a voice is
+named in our catalogue, the values a dial fills into the prompt, and which of the two voice
+keys is installed.
+
+A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_te_conversation`)
+because a v3 voice fails on v4 Flash and the reverse (`bolna-findings/snapshots/2026-12-02/
+pages/docs/sarvam-voice.md`), so the model is a fact about the voice and not a second choice
+that could disagree with it.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Final
+
+from calevate_shared.engine import (
+    DETAILS_VARIABLE,
+    NAME_VARIABLE,
+    PHONE_VARIABLE,
+    PLATFORM_CALL_VARIABLES,
+    REASON_VARIABLE,
+    TODAY_VARIABLE,
+    AgentConfig,
+    CallContext,
+    call_details_value,
+    call_reason_value,
+    call_variable_value,
+    contact_call_variables,
+    phone_value,
+    said_first_values,
+    today_value,
+)
+
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.engine.catalogue import OwnVoiceKeyState
+
+#: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
+CLEAR_PROVIDER: Final = "sarvam"
+STUDIO_PROVIDER: Final = "cartesia"
+
+_CLEAR_MODELS: Final[dict[str, str]] = {"v4": "bulbul:v4-flash", "v3": "bulbul:v3"}
+_CLEAR_ID: Final = re.compile(r"^sarvam-(v3|v4)-([a-z0-9_-]{1,80})$")
+
+
+@dataclass(frozen=True, slots=True)
+class SpokenVoice:
+    """The voice an agent speaks, in the provider's own terms."""
+
+    provider: str
+    model: str
+    voice_id: str
+
+
+def clear_voice_id(model: str, speaker: str) -> str | None:
+    """Our id for a Bulbul voice; None for a generation we do not sell."""
+    for generation, name in _CLEAR_MODELS.items():
+        if name == model:
+            return f"sarvam-{generation}-{speaker}"
+    return None
+
+
+def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
+    """The voice `cfg` names. Refused by name when it names none, or one of another engine's:
+    sent on, either would speak a voice nobody chose and nobody priced."""
+    if cfg.engine_byok_voice_id:
+        return SpokenVoice(
+            STUDIO_PROVIDER, get_settings().own_stack_studio_tts_model, cfg.engine_byok_voice_id
+        )
+    matched = _CLEAR_ID.match(cfg.engine_voice_id or "")
+    if matched is None:
+        raise ProblemError(
+            kind="business_rule",
+            code="engine_voice_not_in_catalogue",
+            title="This voice is not offered",
+            detail="The agent's voice is not one this account's calls can be spoken in.",
+            remediation="Choose a voice from the list on the agent's voice settings.",
+        )
+    return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
+
+
+def own_key_state() -> OwnVoiceKeyState:
+    """Whether our own voice and model keys are installed, as the catalogue asks it. Always
+    "switched on": on these engines our keys are the only way a call runs."""
+    cfg = get_settings()
+    held = bool((cfg.cartesia_api_key or "").strip())
+    return OwnVoiceKeyState(
+        enabled=True,
+        scope="voice",
+        complete=held,
+        using="own" if held else "none",
+        voice_provider=STUDIO_PROVIDER if held else None,
+        llm_provider="google" if (cfg.gemini_api_key or "").strip() else None,
+        llm_verified=bool((cfg.gemini_api_key or "").strip()),
+    )
+
+
+def missing_own_keys() -> tuple[str, ...]:
+    """The settings a call on our own keys cannot run without, by field name."""
+    cfg = get_settings()
+    wanted = ("sarvam_voice_api_key", "gemini_api_key")
+    return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
+
+
+def in_call_model(cfg: AgentConfig) -> str:
+    """The Gemini model this agent answers with: its own choice, else the platform's."""
+    return cfg.engine_own_model or get_settings().thinnest_own_model_default
+
+
+def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]:
+    """Every value a dial fills into the prompt, each platform field present.
+
+    A field left out is spoken or read as its own name on an engine that keeps an unfilled
+    placeholder visible, so a field with nothing in it is sent empty. The platform's own
+    values win a name, then the client's caller lookup, then the person's list columns.
+    """
+    columns = contact_call_variables(dict(ctx.contact_details))
+    named = {key: call_variable_value(value) for key, value in ctx.fields.items()}
+    platform = {
+        PHONE_VARIABLE: phone_value(to),
+        DETAILS_VARIABLE: call_details_value(dict(ctx.contact_details)),
+        REASON_VARIABLE: call_reason_value(ctx.context_note),
+        NAME_VARIABLE: call_variable_value(ctx.lead_name) if ctx.lead_name else "",
+        TODAY_VARIABLE: today_value(datetime.now(UTC)),
+        **said_first_values(opening),
+    }
+    blank = dict.fromkeys(PLATFORM_CALL_VARIABLES, "")
+    return {**blank, **columns, **named, **{k: v for k, v in platform.items() if v}}
+
+
+__all__ = [
+    "CLEAR_PROVIDER",
+    "STUDIO_PROVIDER",
+    "SpokenVoice",
+    "call_variables",
+    "clear_voice_id",
+    "in_call_model",
+    "missing_own_keys",
+    "own_key_state",
+    "spoken_voice",
+]

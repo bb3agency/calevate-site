@@ -98,17 +98,15 @@ class _AppDotEnvSource(DotEnvSettingsSource):
 #: stops before the swap rather than crash-looping after it.
 RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
     {
-        # D-639 deleted the Bolna engine adapter and these five fields with it.
-        "BOLNA_API_KEY": "D-639",
+        # D-639 deleted the first Bolna adapter; D-1097 brought the engine back without
+        # these (`BOLNA_API_KEY` is a setting again).
         "BOLNA_CALLER_DATA_TOKEN": "D-639",
         "BOLNA_LLM_CREDENTIAL_NAME": "D-639",
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
-        "BOLNA_WEBHOOK_SOURCE_IPS": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
         # D-763 deleted these settings with the code that read them.
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
-        "CARRIER": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
         "CARRIER_RECORDING_ENABLED": "D-763",
@@ -118,8 +116,6 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "PIPECAT_STREAM_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_TOKEN": "D-763",
-        "PLIVO_AUTH_ID": "D-763",
-        "PLIVO_AUTH_TOKEN": "D-763",
         "VOBIZ_API_BASE_URL": "D-763",
         "VOBIZ_AUTH_ID": "D-763",
         "VOBIZ_AUTH_TOKEN": "D-763",
@@ -203,15 +199,18 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
 
 
 Environment = Literal["local", "staging", "prod"]
-# `thinnest` is the ThinnestAI control-plane engine (D-678, `docs/THINNEST-INTEGRATION.md`);
-# D-31's earlier retirement of that vendor predates any adapter and is superseded.
+# `thinnest` is the ThinnestAI control-plane engine (D-678, `docs/THINNEST-INTEGRATION.md`),
+# which its vendor switches off on 31 Dec 2026. `bolna` is Bolna's hosted agents and
+# `pipecat` our own call loop (`apps/voice-worker`) on a phone carrier (D-1097). An
+# operator switches between them in the console; calls and agents made on one engine keep
+# answering to it (`engine_scope.engine_of_handle`).
 # `fake` runs the whole pipeline offline for local work and tests.
 #
 # THE ONE DEFINITION OF WHAT `ENGINE=` MAY BE (D-103). It is a `Literal` because pydantic
 # validates the setting against it and mypy checks every comparison against it, and
 # neither can be done with a runtime set — so this is the one spelling of these names on
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
-EngineName = Literal["fake", "thinnest"]
+EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
 
 #: The same set as a value, for the callers that need to CHECK membership rather than
 #: annotate a field — `get_args` on the Literal, never a second tuple beside it.
@@ -466,6 +465,60 @@ class Settings(BaseSettings):
     thinnest_api_base_url: str = Field(
         default="https://app.thinnest.ai/api/v1", max_length=512, pattern=r"^https?://\S+$"
     )
+    #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
+    #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
+    #: switched to.
+    bolna_api_key: str | None = Field(default=None, max_length=256)
+    #: The addresses Bolna sends webhooks and in-call tool requests from, comma separated
+    #: (VERIFIED-VENDOR-DOCS, `bolna-findings/snapshots/2026-12-02/pages/docs/post-call/
+    #: polling-call-status-webhooks.md`). Bolna does not sign a delivery, so these and the
+    #: secret in the webhook address are what prove one.
+    bolna_webhook_source_ips: str = Field(
+        default="13.203.39.153,13.126.9.249,13.202.133.53", max_length=512
+    )
+    #: The phone carrier Bolna runs our agents' audio on (`tools_config.input/output.provider`).
+    bolna_telephony_provider: Literal["plivo", "exotel", "trunk"] = "plivo"
+    #: Our account's simultaneous-call limit at Bolna (`GET /user/me`, `concurrency.max`;
+    #: `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`). The default
+    #: is the published paid-account starting figure.
+    bolna_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
+    carrier: Literal["plivo", "exotel"] = "plivo"
+    plivo_auth_id: str | None = Field(default=None, max_length=64)
+    plivo_auth_token: str | None = Field(default=None, max_length=128)
+    exotel_account_sid: str | None = Field(default=None, max_length=64)
+    exotel_api_key: str | None = Field(default=None, max_length=128)
+    exotel_api_token: str | None = Field(default=None, max_length=128)
+    #: Exotel's API host for our account's region (`api.in.exotel.com` is Mumbai).
+    exotel_api_host: str = Field(
+        default="api.in.exotel.com", max_length=64, pattern=r"^[a-z0-9.-]+\.exotel\.com$"
+    )
+    #: The Exotel flow an answering number runs: one Voicebot step whose address is
+    #: `<webhook base>/hooks/v1/carrier/exotel/answer`. Made once by hand in Exotel's console,
+    #: because its API makes none.
+    exotel_flow_id: str | None = Field(default=None, max_length=32, pattern=r"^\d+$")
+    #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
+    pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
+    #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
+    #: own server its own name. Read when a call is answered, so a change moves the next call.
+    voice_worker_stream_url: str | None = Field(
+        default=None, max_length=255, pattern=r"^wss://[^\s?]+$"
+    )
+    #: Pipecat Cloud's name for our deployed loop (`<agent>.<organization>`), sent as
+    #: `_pipecatCloudServiceHost` so the gateway starts it. Empty on our own server.
+    voice_worker_service_host: str = Field(
+        default="", max_length=128, pattern=r"^([a-z0-9-]+\.[a-z0-9-]+)?$"
+    )
+    #: The secret the call loop presents on every request to our API, and the key the
+    #: one-call tokens are signed with. Console-managed; set the same value as the loop's
+    #: `WORKER_API_TOKEN`.
+    voice_worker_api_token: str | None = Field(default=None, min_length=32, max_length=256)
+    #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
+    #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
+    own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
+    own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
+    own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
     #: The developer workspace runs on ALL THREE of its own keys (full BYOK, scope `all`): our
     #: speech-to-text, language-model and voice accounts. NOT the Studio tier, which is our
     #: Cartesia key alone, switched on per client workspace (D-717). ThinnestAI sets full
@@ -2372,6 +2425,15 @@ def email_sender(settings: Settings, purpose: EmailPurpose) -> str:
     return own or (settings.notifications_from or "").strip()
 
 
+def source_addresses(settings: Settings, engine: str) -> frozenset[str]:
+    """The addresses an engine that signs nothing sends from; empty when it publishes none."""
+    if engine != "bolna":
+        return frozenset()
+    return frozenset(
+        part.strip() for part in settings.bolna_webhook_source_ips.split(",") if part.strip()
+    )
+
+
 __all__ = [
     "EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON",
     "EMAIL_PROVIDER_RESEND",
@@ -2394,4 +2456,5 @@ __all__ = [
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",
+    "source_addresses",
 ]

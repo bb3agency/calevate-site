@@ -30,6 +30,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import hmac
 from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any, Final
@@ -137,6 +138,53 @@ def open_webhook_secret(
     )
 
 
+# --- engines that sign nothing ----------------------------------------------------------
+
+
+def _callback_secret(key: Kek, engine: str) -> str:
+    return hmac.new(
+        key.material, b"calevate/engine-callback-secret/v1\x00" + engine.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def engine_callback_secret(engine: str) -> str:
+    """The secret the address we hand an unsigned engine carries (D-1097).
+
+    Derived from the intake key rather than stored: the api writes it into each published
+    agent and voice-runtime checks it, and both already hold this one key."""
+    return _callback_secret(intake_ring().active, engine)
+
+
+def callback_secret_matches(engine: str, presented: str | None, *, ring: KekRing) -> bool:
+    """Is `presented` the secret under the active key, or under one being rotated out?"""
+    if not presented:
+        return False
+    return any(
+        hmac.compare_digest(_callback_secret(key, engine).encode(), presented.encode())
+        for key in (ring.active, *ring.retired)
+    )
+
+
+def _claim_signature(key: Kek, claim: str) -> str:
+    return hmac.new(
+        key.material, b"calevate/call-claim/v1\x00" + claim.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def sign_call_claim(claim: str) -> str:
+    """The signature of what a stream address says about its call. The address can be read by
+    anyone it passes, so without this a stranger could open a call as any agent."""
+    return _claim_signature(intake_ring().active, claim)
+
+
+def call_claim_is_ours(claim: str, signature: str) -> bool:
+    ring = intake_ring()
+    return bool(claim) and any(
+        hmac.compare_digest(_claim_signature(key, claim).encode(), signature.encode())
+        for key in (ring.active, *ring.retired)
+    )
+
+
 # --- sealed deliveries ----------------------------------------------------------------
 
 _DELIVERY_FIELDS: Final = ("ciphertext", "nonce", "dek_wrapped", "dek_nonce")
@@ -195,11 +243,15 @@ __all__ = [
     "INTAKE_KEK_ENV",
     "INTAKE_KEK_RETIRED_ENV",
     "build_intake_ring",
+    "call_claim_is_ours",
+    "callback_secret_matches",
     "delivery_context",
+    "engine_callback_secret",
     "intake_ring",
     "open_delivery",
     "open_webhook_secret",
     "seal_delivery",
     "seal_webhook_secret",
+    "sign_call_claim",
     "webhook_secret_context",
 ]

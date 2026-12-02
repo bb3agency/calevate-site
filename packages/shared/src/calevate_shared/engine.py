@@ -157,11 +157,11 @@ NumberSeries = Literal["140", "160", "standard"]
 #: the conformance suite can compare them (an adapter that claims `hmac` and answers
 #: `none` is caught by a `==`, not by a reviewer).
 #:
-#: There is no source-IP member. The one engine that authenticated by egress address
-#: alone was the rented engine D-639 deleted; an allowlist is weaker evidence than a
-#: signature and an engine that needs one brings the member, its resolver and the
-#: receiver branch together.
-WebhookAuthMethod = Literal["hmac", "none"]
+#: `shared_secret` is an engine that signs nothing: the address it posts to carries a
+#: secret only we and it hold, and the sender must also be one of its published
+#: addresses. Weaker than a signature (a replay passes), which is why such an engine's
+#: deliveries are hints and the call is always read back with our key.
+WebhookAuthMethod = Literal["hmac", "shared_secret", "none"]
 
 #: Who chooses one speech/model leg.
 #:
@@ -546,6 +546,12 @@ WEBHOOK_AUTH_BY_ENGINE: dict[str, WebhookAuthMethod] = {
     # `thinnest-findings/mirror/pages/api-reference/webhooks.md:36-39`). The check itself is
     # `calevate_shared.webhook_signature`, used by the adapter and the receiver alike.
     "thinnest": "hmac",
+    # Bolna signs nothing. A delivery is proved by the secret in the address we gave them
+    # and their published sending addresses, and is only ever a hint to read the call back
+    # with our key (D-1097).
+    "bolna": "shared_secret",
+    # Our own loop signs what it reports, so nothing arrives on this path for it.
+    "pipecat": "hmac",
 }
 
 

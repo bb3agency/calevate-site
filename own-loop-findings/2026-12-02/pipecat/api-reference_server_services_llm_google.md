@@ -1,0 +1,310 @@
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Google Gemini LLM
+
+> GoogleLLMService integrates Google's Gemini models with streaming responses, function calling, and multimodal input support.
+
+## Overview
+
+`GoogleLLMService` provides integration with Google's Gemini models, supporting streaming responses, function calling, and multimodal inputs. It includes specialized context handling for Google's message format while maintaining compatibility with OpenAI-style contexts.
+
+> [card] [Gemini LLM API Reference](https://reference-server.pipecat.ai/en/latest/api/pipecat.services.google.llm.html)
+>
+> Pipecat's API methods for Google Gemini integration
+
+> [card] [Example Implementation](https://github.com/pipecat-ai/pipecat/blob/main/examples/function-calling/function-calling-google.py)
+>
+> Complete example with function calling
+
+> [card] [Gemini Documentation](https://ai.google.dev/gemini-api/docs)
+>
+> Official Google Gemini API documentation and features
+
+> [card] [Google AI Studio](https://aistudio.google.com/)
+>
+> Access Gemini models and manage API keys
+
+## Installation
+
+To use Google Gemini services, install the required dependencies:
+
+```bash theme={null}
+uv add "pipecat-ai[google]"
+```
+
+## Prerequisites
+
+### Google Gemini Setup
+
+Before using Google Gemini LLM services, you need:
+
+1. **Google Account**: Sign up at [Google AI Studio](https://aistudio.google.com/)
+2. **API Key**: Generate a Gemini API key from AI Studio
+3. **Model Selection**: Choose from available Gemini models
+
+### Required Environment Variables
+
+* `GOOGLE_API_KEY`: Your Google Gemini API key for authentication
+
+## Configuration
+
+**api\_key** `str` *required*
+
+Google AI API key for authentication.
+
+**model** `str` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=GoogleLLMService.Settings(...)` instead.
+
+**settings** `GoogleLLMService.Settings` (default: None)
+
+Runtime-configurable model settings. See [Settings](#settings) below.
+
+**params** `InputParams` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=GoogleLLMService.Settings(...)` instead.
+
+**system\_instruction** `str` *deprecated* (default: None)
+
+*Deprecated since 0.0.105, removed in 2.0.0.* Use
+`settings=GoogleLLMService.Settings(system_instruction=...)` instead.
+
+**tools** `List[Dict[str, Any]]` (default: None)
+
+List of available tools/functions for the model to call. Used only when the
+context carries no tools, and ignored by `run_inference()`.
+
+**tool\_config** `Dict[str, Any]` (default: None)
+
+Configuration for tool usage behavior. Ignored by `run_inference()`.
+
+**http\_options** `HttpOptions` (default: None)
+
+HTTP options for the Google API client. The API version defaults to `v1beta`
+unless set here.
+
+**stream\_idle\_timeout\_secs** `float | None` (default: 20.0)
+
+How long to wait for the next chunk of a streamed response before giving up on
+it. Bounds the wait when the API accepts a request and then stops producing
+without closing the stream. This is a gap between chunks, not a limit on how
+long a response may take overall. The first chunk is the slowest, since its
+wait spans the whole round trip including any thinking the model does before
+it emits anything; raise this for models configured to think at length. Set to
+`None` to wait indefinitely.
+
+**retry\_timeout\_secs** `float | None` (default: 5.0)
+
+How long to wait for the first chunk before giving up on the request and
+re-issuing it, when `retry_on_timeout` is set. Like the first-chunk wait
+above, this window spans the whole round trip including any thinking, so it is
+only a good fit for models that start emitting quickly.
+
+**retry\_on\_timeout** `bool | None` (default: False)
+
+Whether to re-issue the request once if the first chunk doesn't arrive within
+`retry_timeout_secs`. Only the first chunk is retried: once a chunk has been
+pushed downstream, re-issuing would duplicate the response.
+
+### Settings
+
+Runtime-configurable settings passed via the `settings` constructor argument using `GoogleLLMService.Settings(...)`. These can be updated mid-conversation with `LLMUpdateSettingsFrame`. See [Service Settings](https://docs.pipecat.ai/pipecat/fundamentals/service-settings.md) for details.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `model` | `str` | `gemini-3.6-flash` | Gemini model identifier. *(Inherited from base settings.)* |
+| `system_instruction` | `str` | `None` | System instruction/prompt for the model. *(Inherited from base settings.)* |
+| `max_tokens` | `int` | `4096` | Maximum number of tokens to generate. |
+| `temperature` | `float` | `None` | Sampling temperature (0.0 to 2.0). Lower values are more focused, higher values are more creative. |
+| `top_k` | `int` | `None` | Top-k sampling parameter. Limits tokens to the top k most likely. |
+| `top_p` | `float` | `None` | Top-p (nucleus) sampling (0.0 to 1.0). Controls diversity of output. |
+| `frequency_penalty` | `float` | `None` | Frequency penalty (0.0 to 2.0). Not sent by this service, so it has no effect. *(Inherited from base settings.)* |
+| `presence_penalty` | `float` | `None` | Presence penalty (0.0 to 2.0). Not sent by this service, so it has no effect. *(Inherited from base settings.)* |
+| `seed` | `int` | `None` | Random seed for reproducibility. *(Inherited from base settings.)* |
+| `thinking` | `GoogleThinkingConfig \| None` | `None` | Thinking configuration. If not provided, Pipecat sends the model's lowest thinking setting. See [GoogleThinkingConfig](#googlethinkingconfig) below. |
+| `safety_settings` | `list[SafetySetting]` | `None` | Content safety filters. Each entry pairs a harm category with a blocking threshold. |
+| `use_provider_thinking_default` | `bool` | `False` | When `True`, a model with no `thinking` configured runs at Google's default instead of Pipecat's lowest setting. *(Inherited from base settings.)* |
+
+> [!NOTE]
+>
+> `None` values are omitted from the API request, letting the Gemini API use its
+> own defaults. If `thinking` is not provided, Pipecat sends the lowest thinking
+> setting Google documents for the model and logs what it sent:
+> `thinking_budget=0` on Gemini 2.5 Flash and Flash-Lite (`128` on 2.5 Pro), and
+> a `thinking_level` on later models (`"low"` for Gemini 3.1 Pro, 3.7 Flash, 3.8
+> Flash and 4 Argon, which reject `"minimal"`; `"minimal"` for the rest). A
+> model that can think but isn't listed runs at Google's default and logs a
+> warning.
+
+### GoogleThinkingConfig
+
+Configuration for controlling the model's internal thinking process. Gemini 2.5 and 3 series models support this feature.
+
+| Parameter | Type | Default | Description |
+| - | - | - | - |
+| `thinking_budget` | `int` | `None` | Token budget for thinking (Gemini 2.5 series). -1 for dynamic, 0 to disable, or a specific count (e.g., 128-32768). |
+| `thinking_level` | `str` | `None` | Thinking level for Gemini 3 models. `"low"`, `"high"` for 3 Pro; `"minimal"`, `"low"`, `"medium"`, `"high"` for most 3 Flash models (3.7 Flash and 3.8 Flash accept only `"low"`, `"medium"`, `"high"`). |
+| `include_thoughts` | `bool` | `None` | Whether to include thought summaries in the response. |
+
+> [!NOTE]
+>
+> Gemini 2.5 series models use `thinking_budget`, while Gemini 3 models use
+> `thinking_level`. Set either one or the other, never both. When
+> `thinking_budget` is set on a Gemini 3 model, the service emits a warning
+> because the behavior varies by model and backend (it may be honored, ignored,
+> or rejected).
+
+## Usage
+
+### Basic Setup
+
+```python theme={null}
+import os
+
+from pipecat.services.google.llm import GoogleLLMService
+
+llm = GoogleLLMService(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    settings=GoogleLLMService.Settings(model="gemini-3.5-flash"),
+)
+```
+
+### With Custom Settings
+
+```python theme={null}
+from pipecat.services.google.llm import GoogleLLMService
+
+llm = GoogleLLMService(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    settings=GoogleLLMService.Settings(
+        model="gemini-2.5-pro",
+        system_instruction="You are a helpful assistant.",
+        temperature=0.7,
+        max_tokens=2048,
+        top_p=0.9,
+    ),
+)
+```
+
+### With Thinking Configuration
+
+```python theme={null}
+from pipecat.services.google.llm import GoogleLLMService, GoogleThinkingConfig
+
+# Gemini 2.5 series (using thinking_budget)
+llm = GoogleLLMService(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    settings=GoogleLLMService.Settings(
+        model="gemini-2.5-pro",
+        max_tokens=8192,
+        thinking=GoogleThinkingConfig(
+            thinking_budget=4096,
+            include_thoughts=True,
+        ),
+    ),
+)
+
+# Gemini 3 series (using thinking_level)
+llm = GoogleLLMService(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    settings=GoogleLLMService.Settings(
+        model="gemini-3.5-flash",
+        max_tokens=8192,
+        thinking=GoogleThinkingConfig(
+            thinking_level="high",
+            include_thoughts=True,
+        ),
+    ),
+)
+```
+
+### With Safety Settings
+
+```python theme={null}
+from google.genai.types import HarmBlockThreshold, HarmCategory, SafetySetting
+
+llm = GoogleLLMService(
+    api_key=os.getenv("GOOGLE_API_KEY"),
+    settings=GoogleLLMService.Settings(
+        model="gemini-3.5-flash",
+        safety_settings=[
+            SafetySetting(
+                category=HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                threshold=HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+            ),
+            SafetySetting(
+                category=HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+                threshold=HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
+            ),
+        ],
+    ),
+)
+```
+
+### Updating Settings at Runtime
+
+Model settings can be changed mid-conversation using `LLMUpdateSettingsFrame`:
+
+```python theme={null}
+from pipecat.frames.frames import LLMUpdateSettingsFrame
+from pipecat.services.google.llm import GoogleLLMSettings
+
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=GoogleLLMSettings(
+            temperature=0.3,
+            max_tokens=1024,
+        )
+    )
+)
+
+# Update safety settings (accepts SafetySetting objects or plain dicts)
+await worker.queue_frame(
+    LLMUpdateSettingsFrame(
+        delta=GoogleLLMSettings(
+            safety_settings=[
+                {
+                    "category": "HARM_CATEGORY_HATE_SPEECH",
+                    "threshold": "BLOCK_LOW_AND_ABOVE",
+                }
+            ]
+        )
+    )
+)
+```
+
+## Notes
+
+* **System instruction priority**: The `system_instruction` set via the constructor or `GoogleLLMSettings` takes priority over any system message in the context. If both are set, a warning is logged and the constructor/settings value is used.
+* **Thinking defaults**: By default, Pipecat sends each listed model its lowest thinking setting to reduce latency (see the note under Settings for the values). Aliases such as `gemini-flash-latest` aren't listed, so they run at Google's default. The same defaults apply on the `run_inference()` path as in the pipeline. To override this behavior, explicitly pass a `GoogleThinkingConfig` via `settings`.
+* **Response schema**: `run_inference()` accepts an optional `response_schema` parameter (a JSON schema) that asks Gemini to enforce the reply's structure. Gemini 2.5 and later models support this. When the schema is provided, the reply is JSON text matching it. Older models (Gemini 2.0 and earlier) ignore the schema with a warning.
+* **Thinking budget warning**: When `thinking_budget` is set on a Gemini 3 model, the service emits a warning because Gemini 3 models take `thinking_level` instead. Whether a `thinking_budget` set alongside one is honored, ignored, or rejected varies by model and backend. Use `thinking_level` with Gemini 3 models.
+* **Incomplete responses**: When a response ends for a notable reason — withheld for safety, recitation, or prohibited content, a rejected tool call, or the output hitting the token limit — the service logs a warning naming Gemini's `finish_reason`, for both streamed responses and `run_inference()`. Whatever text did arrive is still pushed downstream or returned, so a turn that comes back short has an explanation in the logs rather than only in the transcript.
+* **Safety settings**: Categories left unspecified in `safety_settings` keep the Gemini API defaults. The setting accepts `SafetySetting` objects or plain dicts, and is runtime-updatable via `LLMUpdateSettingsFrame`.
+* **Seed parameter**: Gemini treats the `seed` parameter as best effort. Identical seeds usually but not always produce identical responses.
+* **Multimodal support**: Gemini models natively support image and audio inputs through Google's Content/Part format. Images and audio are automatically converted from OpenAI-style contexts. An `image_url` content part holding a `data:` URI is inlined; any other URL is passed to Gemini as an external reference, so an image already hosted somewhere doesn't have to be fetched and re-encoded into the context.
+* **Grounding with Google Search**: When grounding metadata is present in the response (e.g., from Google Search tool), the service emits `LLMSearchResponseFrame` with search results and source attributions.
+* **Context format**: The service automatically converts OpenAI-style messages to Google's native Content/Part format. To add a message already in Google's format, wrap it with `llm.create_llm_specific_message(...)`; a bare Google-format dict in the context is dropped.
+
+## Event Handlers
+
+`GoogleLLMService` supports the following event handlers, inherited from [LLMService](https://docs.pipecat.ai/api-reference/server/events/service-events.md):
+
+| Event | Description |
+| - | - |
+| `on_completion_timeout` | Called when an LLM completion request times out (Google `DeadlineExceeded` or stream idle timeout reached) |
+| `on_function_calls_started` | Called when function calls are received and execution is about to start |
+| `on_function_calls_cancelled` | Called after one or more in-progress function calls are cancelled |
+
+```python theme={null}
+@llm.event_handler("on_completion_timeout")
+async def on_completion_timeout(service):
+    print("LLM completion timed out")
+```
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

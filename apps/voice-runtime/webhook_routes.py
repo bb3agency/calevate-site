@@ -70,6 +70,7 @@ from apps.api.reliability.service import (
     inbox_fast_path_key,
     mark_inbox_enqueued,
 )
+from calevate_shared.carrier import CALLBACK_SECRET_PARAM
 from calevate_shared.client_address import client_ip
 from engine_intake import engine_label, extract, keyable, verify_source
 from fastapi import APIRouter, Request, Response
@@ -652,7 +653,7 @@ async def _receive(
         request.headers,
         app_env=get_settings().app_env,
     )
-    verdict = verify_source(engine, source_ip)
+    verdict = verify_source(engine, source_ip, request.query_params.get(CALLBACK_SECRET_PARAM))
     if not verdict.ok:
         # Alert, do not process. An unverified event at an unsigned endpoint is either
         # a misconfigured edge or someone probing us; both are worth waking up for.
@@ -698,7 +699,7 @@ async def _receive(
         else:
             readable = False
 
-    event = extract(payload)
+    event = extract(payload, engine=engine)
     if event is None:
         # Ack anyway: an event we cannot key is one we can never dedupe, and a resend
         # would be just as unkeyable. The poller will pick the call up.
@@ -800,10 +801,9 @@ async def _receive_signed(
         request.headers,
         app_env=settings.app_env,
     )
-    if settings.engine != engine:
-        # The worker reads every job with THIS deployment's engine, so a delivery for
-        # another engine could not be processed correctly even if it were authentic.
-        raise _refuse_signed(engine, source_ip, "this engine is not enabled in this environment")
+    # Not limited to the engine selected today: the one being left still reports the calls
+    # it carried (D-1097). What admits a delivery is a secret held for a live route of THIS
+    # engine, and the job names the engine the worker must read it with.
     agent_ref = keyable(request.query_params.get(AGENT_QUERY_PARAM) or "")
     if agent_ref is None:
         raise _refuse_signed(engine, source_ip, "signed delivery names no agent")

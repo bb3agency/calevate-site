@@ -15,13 +15,47 @@ carries, and voice-runtime may not import the API's engine package (hard rule 3)
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, cast, get_args
+
+from calevate_shared.config import EngineName
 
 SCOPE_SEPARATOR: Final = "@"
 
 #: The only shape a customer workspace id takes (`org_…`, customers.md:41). Our developer
 #: workspace is never named by one of ours: it is the absence of a scope.
 WORKSPACE_PREFIX: Final = "org_"
+
+
+#: Engines whose handles carry no name of their own: every handle stored before D-1097 is
+#: ThinnestAI's, and `fake` mints whatever a test needs.
+_UNNAMED_HANDLES: Final[frozenset[str]] = frozenset({"fake", "thinnest"})
+ENGINE_SEPARATOR: Final = ":"
+
+
+def named_handle(engine: EngineName, raw: str) -> str:
+    """A vendor id as we hold it on an engine whose handles say whose they are:
+    `<engine>:<raw>`. The name is what lets an engine switch leave running calls and
+    published agents alone, because each still reaches the engine that made it."""
+    if not raw or raw.startswith(f"{engine}{ENGINE_SEPARATOR}"):
+        raise ValueError("a handle is named once")
+    return f"{engine}{ENGINE_SEPARATOR}{raw}"
+
+
+def engine_of_handle(handle: str, *, selected: EngineName) -> EngineName:
+    """The engine that issued `handle`. A handle with no name is the selected engine's when
+    that engine names none of its own, else ThinnestAI's, the only other that names none."""
+    head, separator, _rest = handle.partition(ENGINE_SEPARATOR)
+    if separator and head in get_args(EngineName) and head not in _UNNAMED_HANDLES:
+        return cast("EngineName", head)
+    return selected if selected in _UNNAMED_HANDLES else "thinnest"
+
+
+def vendor_id(handle: str) -> str:
+    """The id as the vendor of a named handle spells it."""
+    head, separator, rest = handle.partition(ENGINE_SEPARATOR)
+    if separator and head in get_args(EngineName) and head not in _UNNAMED_HANDLES:
+        return rest
+    return handle
 
 
 def is_customer_workspace(workspace: str | None) -> bool:
@@ -63,9 +97,12 @@ def raw_of(handle: str) -> str:
 __all__ = [
     "SCOPE_SEPARATOR",
     "WORKSPACE_PREFIX",
+    "engine_of_handle",
     "is_customer_workspace",
+    "named_handle",
     "raw_of",
     "scope_of",
     "scoped_handle",
     "split_handle",
+    "vendor_id",
 ]

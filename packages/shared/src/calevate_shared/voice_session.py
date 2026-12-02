@@ -1,0 +1,253 @@
+"""What our own call loop and our API say to each other about one call (D-1097).
+
+`apps/voice-worker` runs on another machine and holds one standing secret. Everything a call
+needs arrives in `VoiceSession` when the call connects, the keys included, so a change in the
+console reaches the next call and nothing about a client is baked into the loop's image. What
+happened comes back once, as `CallReport`.
+
+The loop reports what it heard, said and spent. It decides nothing about money, tenants or
+which row a call belongs to: those stay with the API, which resolves the call from a claim it
+signed itself.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+from calevate_shared.events import CallDirection, Speaker
+
+#: The loop's routes on the API.
+SESSIONS_PATH: Final = "/v1/worker/voice"
+
+_STRICT = ConfigDict(extra="forbid")
+
+CarrierName = Literal["plivo", "exotel"]
+SpeechProvider = Literal["sarvam", "cartesia"]
+
+_Ref = Annotated[str, Field(min_length=1, max_length=200)]
+_Phone = Annotated[str, Field(max_length=32)]
+
+
+class OpenSession(BaseModel):
+    """A call whose audio has just reached the loop, as the carrier described it."""
+
+    model_config = _STRICT
+
+    carrier: CarrierName
+    carrier_call_id: _Ref
+    #: The claim our answer document put in the stream address, and its signature. Empty on a
+    #: carrier whose stream address is fixed in its console; the API then asks the carrier.
+    claim: str = Field(default="", max_length=400)
+    signature: str = Field(default="", max_length=128)
+    from_number: _Phone = ""
+    to_number: _Phone = ""
+
+
+class HearingConfig(BaseModel):
+    model_config = _STRICT
+
+    provider: Literal["sarvam"] = "sarvam"
+    model: str
+    #: BCP-47; None lets the recogniser decide, which a many-language agent needs.
+    language: str | None
+    keyterms: list[str] = Field(default_factory=list, max_length=50)
+    #: The quiet that ends the caller's turn.
+    silence_ms: int = Field(ge=100, le=3000)
+
+
+class ThinkingConfig(BaseModel):
+    model_config = _STRICT
+
+    model: str
+    temperature: float = Field(ge=0, le=2)
+    max_tokens: int = Field(ge=50, le=4000)
+
+
+class SpeakingConfig(BaseModel):
+    model_config = _STRICT
+
+    provider: SpeechProvider
+    model: str
+    voice: str
+    language: str
+    speed: float | None = None
+    volume: float | None = None
+    emotion: str | None = None
+    dictionary_id: str | None = None
+
+
+class SessionKeys(BaseModel):
+    """The provider keys this one call runs on."""
+
+    model_config = _STRICT
+
+    sarvam: SecretStr
+    google: SecretStr
+    cartesia: SecretStr | None = None
+
+
+class SessionTool(BaseModel):
+    """One thing the agent can do mid-call: a POST to our API carrying the model's values."""
+
+    model_config = _STRICT
+
+    name: str
+    description: str
+    #: JSON-schema properties by parameter name, and the ones the model must fill.
+    properties: dict[str, dict[str, str]]
+    required: list[str]
+    url: str
+    headers: dict[str, SecretStr]
+    #: Said while it runs, when the tool may take longer than a breath.
+    say_before: str | None = None
+
+
+class HandOver(BaseModel):
+    """A person on duty who can take the call, and what the agent says first."""
+
+    model_config = _STRICT
+
+    trigger: str
+    say_before: str
+
+
+class CallManners(BaseModel):
+    """How the agent behaves on the line: the client's call settings, in our words."""
+
+    model_config = _STRICT
+
+    max_call_seconds: int = Field(ge=30, le=7200)
+    end_when_finished: bool
+    #: Words said over the agent before it stops; 1 stops it at any speech.
+    interrupt_words: int = Field(ge=1, le=6)
+    #: Hold the opening until the person who picked up speaks, or this long in silence.
+    wait_to_open_ms: int | None = None
+    nudge_after_s: int | None = None
+    nudge_count: int = 0
+    nudge_phrase: str = ""
+    end_after_silence_s: int | None = None
+    filler_lines: list[str] = Field(default_factory=list, max_length=20)
+    filler_after_ms: int = Field(ge=200, le=10_000)
+    leave_on_voicemail: bool = False
+
+
+class VoiceSession(BaseModel):
+    """Everything one call runs on."""
+
+    model_config = _STRICT
+
+    engine_call_id: str
+    direction: CallDirection
+    system_prompt: str
+    #: Returned in the report from what the loop really held, so a prompt that did not arrive
+    #: whole is caught on the first call (hard rule 5).
+    prompt_sha256: str
+    first_words: str
+    hearing: HearingConfig
+    thinking: ThinkingConfig
+    speaking: SpeakingConfig
+    keys: SessionKeys
+    tools: list[SessionTool] = Field(default_factory=list, max_length=20)
+    hand_over: HandOver | None = None
+    manners: CallManners
+    #: Where the call's audio is put when it ends; None when the call is not recorded.
+    recording_url: SecretStr | None = None
+
+
+class RefusedSession(BaseModel):
+    """A call no agent may take (no credit, no agent, a paused line). The loop hangs up."""
+
+    model_config = _STRICT
+
+    refused: Literal[True] = True
+    reason: str
+
+
+class ReportedTurn(BaseModel):
+    model_config = _STRICT
+
+    speaker: Speaker
+    text: str = Field(max_length=8000)
+    start_ms: int = Field(ge=0)
+    end_ms: int | None = None
+
+
+class TurnTiming(BaseModel):
+    """How long one reply took, in milliseconds from the end of the caller's speech."""
+
+    model_config = _STRICT
+
+    turn: int = Field(ge=0)
+    first_token_ms: int | None = None
+    first_audio_ms: int | None = None
+    #: The first sound was a filler line rather than the answer.
+    filler_first: bool = False
+
+
+class CallSpend(BaseModel):
+    """What the call used of each provider, counted by the loop."""
+
+    model_config = _STRICT
+
+    heard_seconds: float = Field(default=0, ge=0)
+    spoken_characters: int = Field(default=0, ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    cached_input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+
+
+EndReason = Literal[
+    "caller_hung_up",
+    "agent_finished",
+    "handed_over",
+    "silence",
+    "time_limit",
+    "voicemail",
+    "provider_failed",
+    "shut_down",
+]
+
+
+class CallReport(BaseModel):
+    """The loop's one account of a call that was answered."""
+
+    model_config = _STRICT
+
+    engine_call_id: str
+    carrier_call_id: _Ref
+    end_reason: EndReason
+    answered_at: datetime
+    ended_at: datetime
+    prompt_sha256: str
+    turns: list[ReportedTurn] = Field(default_factory=list, max_length=2000)
+    timings: list[TurnTiming] = Field(default_factory=list, max_length=2000)
+    spend: CallSpend = Field(default_factory=CallSpend)
+    interruptions: int = Field(default=0, ge=0)
+    #: A provider that failed during the call, by what it does; never its message.
+    failed_provider: Literal["hearing", "thinking", "speaking", ""] = ""
+    recorded: bool = False
+
+
+__all__ = [
+    "SESSIONS_PATH",
+    "CallManners",
+    "CallReport",
+    "CallSpend",
+    "CarrierName",
+    "EndReason",
+    "HandOver",
+    "HearingConfig",
+    "OpenSession",
+    "RefusedSession",
+    "ReportedTurn",
+    "SessionKeys",
+    "SessionTool",
+    "SpeakingConfig",
+    "SpeechProvider",
+    "ThinkingConfig",
+    "TurnTiming",
+    "VoiceSession",
+]

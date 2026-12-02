@@ -20,10 +20,11 @@ engine and to ask what it can do.
 
 from __future__ import annotations
 
-from typing import get_args
+from typing import cast, get_args
 
-from calevate_shared.config import EngineName, Settings
+from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
+from calevate_shared.engine_scope import engine_of_handle
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import (
@@ -66,18 +67,61 @@ def build_engine(cfg: Settings) -> VoiceEngine:
         # No signing-secret resolver here: the request path never verifies a delivery
         # (voice-runtime does), and the worker path that does passes its own.
         return ThinnestEngine(api_key=cfg.thinnest_api_key, base_url=cfg.thinnest_api_base_url)
+    if name == "bolna":
+        from apps.api.engine.bolna import BolnaEngine
+
+        return BolnaEngine(api_key=cfg.bolna_api_key)
+    if name == "pipecat":
+        from apps.api.engine.pipecat import PipecatEngine
+
+        return PipecatEngine()
     from apps.api.engine.fake import FakeEngine
 
     return FakeEngine()
 
 
 def get_engine(settings: Settings | None = None) -> VoiceEngine:
-    """One adapter instance per engine name per process (httpx clients are reused)."""
+    """The engine NEW work goes to: every publish, purchase and listing.
+
+    An existing call, published agent or knowledge handle is reached through `engine_for`,
+    never through this: an operator may have switched engines since it was made (D-1097).
+    One adapter instance per engine name per process (httpx clients are reused)."""
     cfg = settings or get_settings()
     name = cfg.engine
     if name not in _instances:
         _instances[name] = build_engine(cfg)
     return _instances[name]
+
+
+def engine_named(name: EngineName) -> VoiceEngine:
+    """The adapter of one engine, whichever is selected: what a job that carries its engine's
+    name runs on, so a switch never reads one vendor's call from another."""
+    cfg = get_settings()
+    return get_engine(cfg if cfg.engine == name else cfg.model_copy(update={"engine": name}))
+
+
+def engine_for(handle: str) -> VoiceEngine:
+    """The engine that issued `handle`: an agent, call, number or knowledge handle we hold."""
+    return engine_named(engine_of_handle(handle, selected=get_settings().engine))
+
+
+def known_engine(name: str) -> VoiceEngine | None:
+    """`engine_named` for a name read from a job or a row; None for one this build lacks."""
+    return engine_named(cast("EngineName", name)) if name in SELECTABLE_ENGINES else None
+
+
+def on_selected_engine(handle: str | None) -> bool:
+    """Was `handle` issued by the engine new work goes to? False for none at all."""
+    selected = get_settings().engine
+    return handle is not None and engine_of_handle(handle, selected=selected) == selected
+
+
+def engines_holding_credentials() -> list[VoiceEngine]:
+    """The selected engine first, then every other real engine this deployment can reach: the
+    ones whose calls may still be running or still settling. Never `fake` unless selected."""
+    cfg = get_settings()
+    others = (name for name in get_args(EngineName) if name not in (cfg.engine, "fake"))
+    return [get_engine(cfg), *(e for e in map(engine_named, others) if e.holds_credentials())]
 
 
 def missing_engine_credential_keys(cfg: Settings) -> tuple[str, ...]:
@@ -117,7 +161,9 @@ def all_credential_env_keys() -> tuple[str, ...]:
     `tests/harness_ambient_env_test.py` was written to end, arriving through a door that
     file did not cover.
     """
+    from apps.api.engine.bolna import BolnaEngine
     from apps.api.engine.fake import FakeEngine
+    from apps.api.engine.pipecat import PipecatEngine
     from apps.api.engine.thinnest import ThinnestEngine
 
     # KEYED OFF EACH ADAPTER'S OWN `name`, and NEVER a literal set of engine names here:
@@ -126,7 +172,12 @@ def all_credential_env_keys() -> tuple[str, ...]:
     # `ENGINE=` may take) and `WEBHOOK_AUTH_BY_ENGINE` (which names have an authenticity
     # story) — and a third spelling drifts the first time either grows. The adapters
     # already declare `name`, so the mapping is derivable and the literal bought nothing.
-    adapters: tuple[type[VoiceEngine], ...] = (FakeEngine, ThinnestEngine)
+    adapters: tuple[type[VoiceEngine], ...] = (
+        FakeEngine,
+        ThinnestEngine,
+        BolnaEngine,
+        PipecatEngine,
+    )
     by_name = {adapter.name: adapter for adapter in adapters}
     # Exhaustiveness against the Literal rather than against the tuple above: an engine
     # added to `EngineName` without an adapter here is a failure, not a credential that
@@ -168,10 +219,15 @@ __all__ = [
     "build_engine",
     "engine_capabilities",
     "engine_catalogue",
+    "engine_for",
     "engine_lacks",
+    "engine_named",
     "engine_not_configured",
+    "engines_holding_credentials",
     "get_engine",
+    "known_engine",
     "missing_engine_credential_keys",
+    "on_selected_engine",
     "require_capability",
     "require_speech_leg",
     "reset_engine_cache",

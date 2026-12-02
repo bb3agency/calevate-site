@@ -1,0 +1,343 @@
+# Bolna Docs
+
+> Quickly build and deploy conversational Voice AI agents
+
+## Overview
+
+###  
+
+- [Build voice AI agents with Bolna](https://www.bolna.ai/docs/index.md): Bolna — the AI Voice API for India. Deploy multilingual conversational Voice AI agents to automate calls, qualify leads, boost sales, support customers, & more.
+
+### Get started
+
+- [Bolna AI: Create and deploy voice AI agents](https://www.bolna.ai/docs/introduction.md): Build and deploy conversational Voice AI agents with Bolna. Qualify leads, automate support, and book appointments through natural phone conversations.
+- [Choose how to build your voice AI agent](https://www.bolna.ai/docs/get-started/choose-how-to-build.md): Compare the six ways to build a Bolna voice agent: Agent Studio, the agent builder, graph agents, workflows, the REST API, and the CLI or MCP server.
+
+#### Quickstarts
+
+- [Auto Build: Create a voice AI agent from a description](https://www.bolna.ai/docs/agent-setup/studio.md): Go from a brief description to a production-grade, call-ready voice AI agent in 5 to 8 minutes — no prompt writing required.
+- [API quickstart](https://www.bolna.ai/docs/quickstarts/api.md): Make your first Voice AI call with the Bolna API — verify your key, get an agent, place a call, and fetch the transcript in about five minutes.
+
+### Learn
+
+- [How Bolna works: Voice AI platform architecture](https://www.bolna.ai/docs/platform-concepts.md): Understand how Bolna Voice AI works including voice pipeline, agent configuration, real-time capabilities, and multilingual conversational AI agents.
+- [How a call flows through Bolna](https://www.bolna.ai/docs/concepts/call-flow.md): A step-by-step walkthrough of what happens from the moment a call is placed to the moment the execution record is finalized.
+- [Types of Bolna agents](https://www.bolna.ai/docs/concepts/agent-types.md): An overview of the different agent architectures available in Bolna: conversation agents, graph agents, and IVR agents.
+- [Glossary](https://www.bolna.ai/docs/concepts/glossary.md): A reference glossary defining key Bolna platform terms and acronyms, from agent, execution, and pipeline to wallet, webhook, and telephony provider.
+
+### Account
+
+#### Pricing & billing
+
+- [What a Bolna voice AI call costs](https://www.bolna.ai/docs/get-started/what-it-costs.md): A one-screen summary of Bolna Voice AI pricing: the flat per-minute rate, what sits outside it, telephony charges, and where agent and concurrency costs apply.
+- [Call Pricing Breakdown (STT, TTS, LLM, Telephony)](https://www.bolna.ai/docs/pricing/call-pricing.md): Discover detailed insights into Bolna Voice AI's pricing structure. Learn about cost breakdowns and flexible plans tailored to your business needs.
+- [Bolna voice AI agent pricing](https://www.bolna.ai/docs/pricing/agent-pricing.md): Discover detailed insights into Bolna Voice AI agents and their pricing structure. Learn about the offerings, inclusions and add-ons provided with each agent.
+- [Preferred models included in the flat rate](https://www.bolna.ai/docs/pricing/preferred-models.md): See exactly which ASR, LLM, and TTS models are bundled into Bolna's flat per-minute rate, versus which ones trigger variable provider costs.
+- [Buying a Pilot plan](https://www.bolna.ai/docs/pricing/pilot-plan.md): Buy a Bolna Pilot plan directly from the dashboard — discounted per-minute rates, higher concurrency, and one month of guided support.
+- [Download your invoices](https://www.bolna.ai/docs/pricing/download-invoices.md): Find and download PDF invoices for payments made from your Bolna account, under Settings → Organisation → Invoices in the dashboard.
+
+#### Plans & concurrency
+
+- [Bolna AI Enterprise plan](https://www.bolna.ai/docs/enterprise/plan.md): Discover Bolna Enterprise solutions for large-scale businesses, offering scalable Voice AI agents, advanced integrations, and custom seamless solutions.
+- [Account based concurrency tiers](https://www.bolna.ai/docs/pricing/outbound-calling-concurrency.md): Learn how Bolna Voice AI account tiers affect outbound call concurrency. Explore limits, scaling tiers, and enterprise options for high-volume operations.
+- [Concurrency management for organizations](https://www.bolna.ai/docs/enterprise/concurrency-management.md): Understand how Bolna allocates outbound call concurrency across an organization and its sub-accounts using guaranteed minimums and maximum caps.
+
+#### Administration
+
+- [Managing your organization & team](https://www.bolna.ai/docs/enterprise/organization.md): Learn how to manage your Bolna organization, invite team members, and configure roles and permissions for secure and efficient voice AI operations.
+- [Sub-accounts for Enterprise organizations](https://www.bolna.ai/docs/enterprise/sub-accounts.md): Bolna AI enterprise sub-accounts let you manage multiple customers & teams with full data isolation, unified billing & centralized control.
+- [Buy Bolna on AWS Marketplace](https://www.bolna.ai/docs/enterprise/aws-marketplace.md): Procure Bolna Voice AI directly through AWS Marketplace, draw down your existing AWS committed spend, and skip a standalone vendor security review.
+
+#### Security & compliance
+
+- [Security & data handling](https://www.bolna.ai/docs/concepts/security.md): How Bolna handles your data, where it is stored, and what controls are available for enterprise and compliance requirements.
+- [Bolna AI data residency](https://www.bolna.ai/docs/enterprise/data-residency.md): Bolna AI India data residency for enterprises: store & process voice AI data in India with compliance, privacy & ultra-low latency.
+- [Routing calls through Indian servers](https://www.bolna.ai/docs/enterprise/indian-server-configuration.md): Configure your voice agent to process calls on Indian servers for data residency compliance and lower latency.
+
+##### On-premise
+
+- [Bolna AI on-prem for Enterprise](https://www.bolna.ai/docs/enterprise/on-premise-deployments.md): Run Bolna On-Prem inside your own cloud or data center with Docker or Kubernetes, keeping audio, transcripts and logs in your environment.
+- [Bolna AI on-prem guide for enterprises](https://www.bolna.ai/docs/enterprise/on-premise-instructions.md): Learn how to self-host Bolna Voice AI on your own servers using Docker or Kubernetes for secure, private, and scalable enterprise deployments.
+
+### Migrations
+
+- [Migrate from legacy SIP trunks to SIP trunks](https://www.bolna.ai/docs/migrating-to-sip-trunks/overview.md): What changes at your carrier and in Bolna when you move from a legacy SIP trunk (sip-trunk) to SIP trunks (trunk), and how to convert an existing trunk.
+
+#### From another platform
+
+- [Moving to Bolna from another voice AI platform](https://www.bolna.ai/docs/get-started/coming-from-another-platform.md): Map assistants, phone numbers, tools, call logs and webhooks from another platform onto Bolna's agents, executions and extractions, and port an agent.
+- [Migrate to Bolna](https://www.bolna.ai/docs/migrate/overview.md): Move your voice AI agents, prompts, workflows, knowledge bases, tools, post-call extractions, and SIP trunks from ElevenLabs, Vapi, LiveKit, or Pipecat to Bolna.
+- [Migrate from ElevenLabs](https://www.bolna.ai/docs/migrate/elevenlabs.md): Step-by-step guide to moving your ElevenLabs Conversational AI agents, workflows, multilingual presets, knowledge bases, tools, evaluations, and batch calls to Bolna.
+- [Migrate from Vapi](https://www.bolna.ai/docs/migrate/vapi.md): Step-by-step guide to moving your Vapi assistants, squads, tools, knowledge bases, analysis plans, BYO SIP trunks, and campaigns to Bolna.
+- [Migrate from LiveKit](https://www.bolna.ai/docs/migrate/livekit.md): Step-by-step guide to moving your LiveKit Agents codebase (Python or TypeScript) and LiveKit SIP trunks to Bolna.
+- [Migrate from Pipecat](https://www.bolna.ai/docs/migrate/pipecat.md): Step-by-step guide to moving your Pipecat Python pipelines, Pipecat Flows, VAD settings, and telephony configs to Bolna.
+
+#### Migrate to extractions
+
+- [Migrating to extractions](https://www.bolna.ai/docs/migrating-to-extractions/overview.md): Rebuild custom_extractions, agent_extraction, and flat extracted_data keys as Extractions. The legacy post-call extraction features have been removed.
+- [Extraction](https://www.bolna.ai/docs/migrating-to-extractions/extraction.md): The legacy Extraction feature has been retired. Rebuild each flat extracted_data key as its own Bolna extraction, grouped into categories.
+- [Custom analytics](https://www.bolna.ai/docs/migrating-to-extractions/custom-analytics.md): Custom Analytics has been retired. Rebuild each custom_extractions item as its own Bolna extraction, with a type mapping for every item type.
+- [Agent extraction](https://www.bolna.ai/docs/migrating-to-extractions/agent-extraction.md): Agent Extraction is discontinued with no automatic replacement — recreate the fields you rely on as your own extractions.
+- [Call summary](https://www.bolna.ai/docs/migrating-to-extractions/call-summary.md): The summary field in Bolna webhooks keeps working with no code changes; it is now sourced from the Call Summary extraction that runs on every call.
+
+### Help
+
+- [Ask Bolna: the AI assistant in your dashboard](https://www.bolna.ai/docs/ask-bolna.md): Ask Bolna answers questions about your agents, calls and batches, explains Bolna features from the docs and helps you write prompts in the dashboard.
+- [Frequently asked questions](https://www.bolna.ai/docs/frequently-asked-questions.md): Find answers to common questions about Bolna Voice AI — setup, pricing, APIs, phone numbers, multilingual agents, sub-accounts, and on-premise deployment.
+- [Getting help](https://www.bolna.ai/docs/getting-help.md): Find Bolna support channels, community resources, and status updates, plus what details to include when reporting an agent, call, or platform issue.
+
+- [Voice Agents (196 pages)](https://www.bolna.ai/docs/_llms/voice-agents.txt):  , Build, Deploy, Monitor, Go live.
+
+## Integrations
+
+###  
+
+- [Bolna voice AI integrations](https://www.bolna.ai/docs/integrations.md): Integrate Bolna Voice AI with tools like Twilio, Plivo, OpenAI, ElevenLabs, Deepgram, and Zapier to enable seamless voice automation and workflows.
+- [Connect your provider credentials](https://www.bolna.ai/docs/providers.md): Connect your own telephony, LLM, speech-to-text, text-to-speech and tool accounts to Bolna from Settings → Integrations, and see the keys each provider needs.
+
+### Telephony
+
+- [Telephony integrations for Bolna voice AI agents](https://www.bolna.ai/docs/telephony-integrations.md): Connect Twilio, Plivo, Exotel, Vobiz or your own SIP trunk to Bolna to make and receive Voice AI calls on your own phone numbers.
+
+### AI models
+
+#### Speech-to-text
+
+- [Speech-to-text providers](https://www.bolna.ai/docs/speech-to-text.md): See every speech-to-text provider you can use as a Bolna agent transcriber, and open the setup guide for each.
+- [Deepgram real-time transcription for Bolna voice agents](https://www.bolna.ai/docs/deepgram-transcriber.md): Configure Deepgram Nova-3 or Nova-2 streaming speech-to-text in your Bolna voice agent. Covers models, endpointing, multilingual config, and troubleshooting.
+- [Deepgram Flux transcriber (speech to text)](https://www.bolna.ai/docs/deepgram-flux.md): Use Deepgram's next-generation Flux models with Bolna Voice AI agents for ultra-low-latency streaming transcription and intelligent turn detection.
+- [OpenAI Realtime transcriber (speech to text)](https://www.bolna.ai/docs/openai-transcriber.md): Integrate OpenAI's Realtime transcription API with Bolna Voice AI agents for low-latency, streaming speech recognition using GPT Realtime Whisper.
+- [Azure transcriber (speech to text)](https://www.bolna.ai/docs/azure-transcriber.md): Integrate Azure Speech-to-Text with Bolna Voice AI for real-time, multilingual, high-accuracy transcriptions and enterprise-grade scalability.
+- [AssemblyAI real-time transcription for Bolna voice agents](https://www.bolna.ai/docs/assemblyai.md): Configure AssemblyAI Universal-3.6 Pro streaming speech-to-text in Bolna: models, 32 languages, keyword and context biasing, session settings and agent context.
+- [ElevenLabs transcriber (speech to text)](https://www.bolna.ai/docs/elevenlabs-transcriber.md): Integrate ElevenLabs Scribe with Bolna Voice AI agents for real-time, low-latency speech transcription. Supports word-level timestamps & VAD-based endpointing.
+- [Gladia transcriber (speech to text)](https://www.bolna.ai/docs/gladia.md): Integrate Gladia with Bolna Voice AI agents for real-time multilingual transcription. Supports code-switching, custom vocabulary, and sub-300ms latency.
+- [Sarvam transcriber (speech to text)](https://www.bolna.ai/docs/sarvam-transcriber.md): Integrate Sarvam with your Bolna Voice AI agents for accurate Indian language transcription using Sarvam's Saaras speech recognition models.
+- [Smallest transcriber (speech to text)](https://www.bolna.ai/docs/smallest-transcriber.md): Integrate Smallest AI's Pulse model with Bolna Voice AI agents for ultra-low-latency, high-accuracy speech-to-text transcription.
+- [Soniox transcriber (speech to text)](https://www.bolna.ai/docs/soniox.md): Integrate Soniox real-time STT with your Bolna Voice AI agents for multilingual transcription with native code-switching and low-latency turn detection.
+- [Gemini transcriber (speech to text)](https://www.bolna.ai/docs/gemini-transcriber.md): Integrate Google's Gemini 3.5 Transcribe real-time speech-to-text with your Bolna Voice AI agents for accurate, low-latency transcription across many languages.
+
+#### LLMs
+
+- [LLM providers](https://www.bolna.ai/docs/language-models.md): See every LLM provider you can use to run a Bolna voice agent, including bringing your own model, and open the setup guide for each.
+- [OpenAI GPT models for Bolna voice agents](https://www.bolna.ai/docs/openai-llm.md): Configure GPT-5.6, GPT-5.5, GPT-5.4, or GPT-5.4-mini as the LLM for your Bolna voice agent — model selection, streaming config, and function calling.
+- [OpenRouter models and settings for Bolna agents](https://www.bolna.ai/docs/openrouter.md): Use OpenRouter in Bolna agents to access models from OpenAI, Anthropic, Google, Mistral, Meta and more through one API key, with fallback.
+- [Azure OpenAI models for Bolna voice agents](https://www.bolna.ai/docs/azure-openai.md): Use GPT-5.4-mini, GPT-5.4, GPT-4.1, or GPT-4o through Azure OpenAI for enterprise data residency and compliance.
+- [DeepSeek models for Bolna voice agents](https://www.bolna.ai/docs/deepseek.md): Reference for configuring DeepSeek models in a Bolna voice agent: V4 Flash and V4 Pro, including JSON config, prompt caching, and migration steps.
+- [Anthropic Claude models for Bolna voice agents](https://www.bolna.ai/docs/anthropic.md): Reference for configuring Anthropic Claude models in a Bolna voice agent: Claude Sonnet 5, Opus 4.8, and Haiku 4.5, with JSON config and model guidance.
+- [Google Gemini models for Bolna voice agents](https://www.bolna.ai/docs/gemini-llm.md): Reference for configuring Google Gemini models in a Bolna voice agent: Gemini 2.5 Flash, Gemini 2.5 Pro, and the Gemini 3.x series, with JSON config.
+- [Sarvam LLM for Bolna voice agents](https://www.bolna.ai/docs/sarvam-llm.md): Configure Sarvam 105B Chat (sarvam-105b-conversations), Sarvam's conversational LLM for Indian-language voice agents, as the LLM of a Bolna agent.
+- [AWS Bedrock LLM for Bolna voice agents](https://www.bolna.ai/docs/bedrock-llm.md): Run OpenAI's gpt-5.6-luna on AWS Bedrock in India as the LLM of a Bolna voice agent, so LLM requests and data stay in India.
+
+##### Custom LLM inference
+
+- [Custom LLM inference for Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference.md): Run a Bolna voice agent on your own model or an inference provider like Baseten, Cerebras, Fireworks AI, Groq, Modal, Nebius, Simplismart or Together AI.
+- [Use Baseten Model APIs or dedicated deployments in Bolna](https://www.bolna.ai/docs/custom-llm-inference/baseten.md): Use Baseten Model APIs or your own Truss deployment on dedicated GPUs as the LLM for a Bolna voice agent. Endpoints, model slugs, Fast variants and API keys.
+- [Connect Cerebras inference to Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference/cerebras.md): Use Cerebras Shared or Dedicated Inference for thousands of tokens per second in a Bolna voice agent. Model IDs, context limits by tier and setup steps.
+- [Use Fireworks AI models in Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference/fireworks.md): Connect Fireworks AI serverless models or on-demand GPU deployments to a Bolna voice agent. Full model ID paths, API keys, deployments and autoscaling.
+- [Connect Groq to Bolna for low-latency voice agents](https://www.bolna.ai/docs/custom-llm-inference/groq.md): Run Llama and GPT-OSS on GroqCloud from a Bolna voice agent for fast time to first token: API key, model IDs, unsupported OpenAI fields and rate limits.
+- [Self-host an LLM on Modal for Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference/modal.md): Deploy an open-weight model with vLLM on Modal serverless GPUs, protect it with a proxy token, keep it warm, and use it as a Bolna custom LLM.
+- [Use Nebius Token Factory as the LLM for Bolna agents](https://www.bolna.ai/docs/custom-llm-inference/nebius.md): Connect Nebius Token Factory public or dedicated endpoints to a Bolna voice agent, including region choice for data residency, model IDs and API keys.
+- [Connect Simplismart to Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference/simplismart.md): Use a Simplismart shared endpoint or a dedicated, optimised deployment as the LLM behind a Bolna voice agent. Covers API keys, endpoints and model names.
+- [Use Together AI open models in Bolna voice agents](https://www.bolna.ai/docs/custom-llm-inference/together.md): Call Together AI serverless open models like Llama, Qwen, DeepSeek and MiniMax from a Bolna voice agent: model IDs, keys, rate limits and dedicated options.
+
+#### Text-to-speech
+
+- [Text-to-speech providers](https://www.bolna.ai/docs/text-to-speech.md): Every text-to-speech provider you can use as a Bolna agent voice, how to pick a voice per language, and the setup guide for each provider.
+- [AWS Polly text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/aws-polly.md): Learn how to integrate and use AWS Polly TTS with Bolna Voice AI agents including Amazon's neural, generative and standard models.
+- [Azure text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/azure-voice.md): Integrate Microsoft Azure Text-to-Speech with Bolna to create natural, expressive Voice AI agents. Supports neural voices and multilingual output.
+- [Cartesia for Voice Agents – Setup Guide](https://www.bolna.ai/docs/cartesia.md): Enable Cartesia voices in Bolna Voice AI agents for expressive, customizable AI voices using their latest voice models for multilingual Indian voices.
+- [Deepgram text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/deepgram-voice.md): Integrate and use your Bolna Voice AI agents with high-quality neural voices from Deepgram for natural, human-like conversational experiences.
+- [ElevenLabs voice synthesis for Bolna agents](https://www.bolna.ai/docs/elevenlabs-voice.md): Configure ElevenLabs text-to-speech in Bolna voice agents, including Turbo v2.5, Flash v2.5, Eleven v3 and Eleven v4 Turbo: models, voices, streaming, cloning.
+- [Kalpa Labs voice synthesis for Bolna agents](https://www.bolna.ai/docs/kalpa.md): Configure Kalpa Labs text-to-speech in Bolna voice agents: models, voices, code-switched Hinglish, streaming, and telephony audio.
+- [Maya voice synthesis for Bolna agents](https://www.bolna.ai/docs/maya.md): Configure Maya Research's Maya 2 Native text-to-speech in Bolna voice agents: voices, supported languages, mid-call language switching, and audio.
+- [Navana voice synthesis for Bolna agents](https://www.bolna.ai/docs/navana.md): Configure Navana text-to-speech in Bolna voice agents: models, ten Indian languages, voices that speak every language, streaming, and telephony audio.
+- [Rime text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/rime.md): Integrate Rime TTS with Bolna Voice AI agents for ultra-fast, expressive speech synthesis with sub-200ms latency and diverse conversational voice options.
+- [Sarvam text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/sarvam-voice.md): Integrate and use your Bolna Voice AI agents with high-quality neural voices from Sarvam's Bulbul models for natural, human-like Indian-language speech.
+- [Smallest text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/smallest-voice.md): Integrate and use Smallest voices with Bolna Voice AI agents for lightweight and efficient text-to-speech solutions.
+- [Soniox text to speech with Bolna voice AI agents](https://www.bolna.ai/docs/soniox-voice.md): Integrate Soniox real-time TTS with your Bolna Voice AI agents for low-latency streaming speech across 63 languages, named voices, and voice cloning.
+- [Custom TTS for Bolna voice agents](https://www.bolna.ai/docs/custom-tts.md): Point a voice agent at your own self-hosted or third-party text-to-speech server that speaks the OpenAI speech API, with your endpoint, your key and any extra request params your server takes.
+
+#### Speech-to-speech
+
+- [Speech-to-speech agents](https://www.bolna.ai/docs/speech-to-speech.md): Run a Bolna Voice AI agent on a single realtime model that hears and speaks directly, replacing the separate transcriber, LLM and synthesizer steps.
+- [OpenAI Realtime (speech to speech)](https://www.bolna.ai/docs/openai-realtime.md): Run a Bolna Voice AI agent on the OpenAI Realtime API, where one model hears the caller and speaks back over a single connection.
+- [Gemini Live (speech to speech)](https://www.bolna.ai/docs/gemini-live.md): Run a Bolna Voice AI agent on the Gemini Live API, with native audio understanding, 30 prebuilt voices and transparent session resumption.
+
+### No-code automation
+
+#### Automation platforms
+
+- [Using Bolna AI with no-code tools](https://www.bolna.ai/docs/tutorials/introduction.md): Build your custom workflows and applications using Bolna Voice AI integrations with popular automations tools like Make.com, Zapier and viaSocket
+- [Using Bolna AI with Zapier](https://www.bolna.ai/docs/tutorials/zapier/overview.md): Connect Bolna Voice AI to Zapier with your Bolna API key, then use the Bolna action to place outbound phone calls from your Zaps.
+- [Automate outbound calls with Bolna AI and Google Sheets](https://www.bolna.ai/docs/tutorials/google-sheets/automate-calls.md): Build a call automation pipeline with Bolna Voice AI and Google Sheets. Trigger calls from a spreadsheet, track status via webhooks, and capture transcripts.
+
+##### Make.com
+
+- [Using Bolna AI with Make.com](https://www.bolna.ai/docs/tutorials/make-com/overview.md): Learn how to connect Bolna AI with Make.com to build custom automation workflows. Trigger voice calls, sync data, and automate tasks easily.
+- [Create Bolna API connection with Make.com](https://www.bolna.ai/docs/tutorials/make-com/create-bolna-api-connection.md): Learn how to establish an API connection between Bolna Voice AI agents and Make.com, facilitating seamless integration and automation.
+- [Create Bolna webhook connection with Make.com](https://www.bolna.ai/docs/tutorials/make-com/create-bolna-webhook-connection.md): Step-by-step tutorial on integrating Bolna Voice AI agents with Make.com using webhook connections for seamless workflow automations.
+- [Integrating make.com with Bolna AI to send emails](https://www.bolna.ai/docs/tutorials/make-com/send-email-after-bolna-call.md): Discover how to automate email notifications after a Bolna Voice AI phone call using Make.com for your automations and workflows.
+- [Integrating make.com with Bolna AI to send SMS](https://www.bolna.ai/docs/tutorials/make-com/send-sms-after-bolna-call.md): Discover how to automate SMS notifications after a Bolna Voice AI phone call by integrating with Make.com, improving follow-up communication.
+- [Integrating make.com with Bolna AI to send WhatsApp](https://www.bolna.ai/docs/tutorials/make-com/send-whatsapp-after-bolna-call.md): Learn how to send automated WhatsApp messages following a Bolna Voice AI phone call by integrating with Make.com.
+
+##### n8n
+
+- [Using Bolna AI with n8n](https://www.bolna.ai/docs/tutorials/n8n/overview.md): Learn how to integrate Bolna Voice AI with n8n to create custom workflows, enabling seamless automation between Bolna and other applications.
+- [Bolna community node for n8n](https://www.bolna.ai/docs/tutorials/n8n/community-node.md): Install the official n8n-nodes-bolna community node to make calls, run batches and workflows, manage agents and trigger on call events in n8n.
+- [Integrating n8n with Bolna AI to send emails](https://www.bolna.ai/docs/tutorials/n8n/send-email-after-bolna-call.md): Discover how to automate email notifications after a Bolna Voice AI phone call using n8n for your automations and workflows.
+
+##### viaSocket
+
+- [Using Bolna AI with viaSocket](https://www.bolna.ai/docs/tutorials/viasocket/overview.md): Learn how to integrate Bolna Voice AI with viaSocket to create custom workflows, enabling seamless automation between Bolna and other applications.
+- [Create Bolna API connection with viaSocket](https://www.bolna.ai/docs/tutorials/viasocket/create-bolna-api-connection.md): Step-by-step guide to integrating Bolna Voice AI with viaSocket by creating an API connection, enabling efficient workflow automation.
+
+### Call analytics
+
+- [Monitor Bolna calls with Agnost AI](https://www.bolna.ai/docs/agnost.md): Send finished Bolna calls to Agnost AI through the agent webhook to review transcripts, tag caller intents and check agent turns against your rules.
+
+### Choose providers
+
+- [Choosing providers](https://www.bolna.ai/docs/concepts/choosing-providers.md): How to pick the right transcriber, LLM, and voice synthesizer for your Bolna agent based on language, latency, and quality requirements.
+- [Choosing a speech-to-text provider](https://www.bolna.ai/docs/concepts/choosing-speech-to-text.md): How to pick a speech-to-text provider for your Bolna agent based on language support, latency and accuracy, comparing Deepgram, Azure and more.
+- [Choosing an LLM](https://www.bolna.ai/docs/concepts/choosing-llm.md): How to pick the right language model for your Bolna voice agent based on quality tier, latency and data residency, with examples for each tier.
+- [Choosing a text-to-speech provider](https://www.bolna.ai/docs/concepts/choosing-text-to-speech.md): How to pick the right text-to-speech provider for your Bolna agent based on latency, language and voice quality.
+- [Choosing a telephony provider](https://www.bolna.ai/docs/concepts/choosing-telephony.md): How to pick the right telephony provider for your Bolna agent based on region and setup, or bring your own SIP trunk.
+- [Fallback Models](https://www.bolna.ai/docs/customizations/fallback-models.md): Keep calls going when a speech-to-text, LLM or text-to-speech provider fails: give a Bolna voice agent a list of fallback models over the API, and see on each execution what served and why.
+
+- [API Reference (174 pages)](https://www.bolna.ai/docs/_llms/api-reference.txt): Get started, Voice agents, Telephony, Workflows, Account, Legacy.
+
+## Developers
+
+###  
+
+- [Developer resources](https://www.bolna.ai/docs/developer-resources/overview.md): Everything you need to build on Bolna — SDKs, the REST API, the CLI, the MCP server, and the open-source core — in one place.
+
+### Bolna MCP
+
+- [MCP server](https://www.bolna.ai/docs/mcp-server.md): Connect Claude, Cursor, Windsurf or any MCP client to your Bolna account to manage agents, pull transcripts, run batches and place calls from chat.
+- [Bolna MCP server quickstart](https://www.bolna.ai/docs/mcp-quickstart.md): Set up the Bolna MCP server at mcp.bolna.ai through the Claude connector directory, or connect it to Claude Code, Cursor, Windsurf or any client.
+- [Tool list](https://www.bolna.ai/docs/mcp-tool-list.md): Every tool the Bolna MCP server exposes, grouped by agents, calls, batches, dispositions, knowledge bases, phone numbers, SIP trunks, and more.
+- [Prompt cheatsheet](https://www.bolna.ai/docs/mcp-prompts.md): Copy-paste prompt cheatsheet for the Bolna MCP server, organized by agents, calls, batches, dispositions, and more, each linked to the tool it triggers.
+- [Example: Call monitoring dashboard](https://www.bolna.ai/docs/mcp-example-app.md): Use the Bolna MCP server to explore your account, then have your AI assistant build a small local dashboard around it.
+
+### Bolna Skills
+
+- [Bolna Skills](https://www.bolna.ai/docs/skills.md): Overview of Bolna Skills, structured instructions that teach Claude Code, Cursor, and other AI coding assistants to build and operate Bolna voice agents.
+- [Install Bolna Skills for AI coding assistants](https://www.bolna.ai/docs/build-with-ai/installation.md): Install all 21 Bolna Skills with one npx command, target a specific assistant like Claude Code or Cursor, or install just a single skill by name.
+- [Setup](https://www.bolna.ai/docs/build-with-ai/setup.md): How to connect your Bolna API key via an environment variable or .env file so your AI assistant can authenticate and call the Bolna API directly.
+- [Skills reference](https://www.bolna.ai/docs/skills-reference.md): Reference table of all 21 Bolna Skills, grouped into build, make calls, monitor, and advanced categories, each with the exact skill name and what it does.
+- [Example prompts](https://www.bolna.ai/docs/build-with-ai/example-prompts.md): Real prompts you can copy into an AI assistant, from creating an agent to running a batch campaign, each mapped to the Bolna Skill it triggers.
+- [Supported AI assistants](https://www.bolna.ai/docs/build-with-ai/supported-assistants.md): Bolna Skills works with any Agent Skills-compatible tool, including Claude Code, Cursor, Codex, and dozens more detected automatically by the installer.
+
+### SDKs
+
+- [Bolna SDKs](https://www.bolna.ai/docs/developer-resources/sdks/overview.md): Client SDKs for embedding Bolna voice agents in your own app: the Web Call SDK for browsers and SDKs for React Native, Flutter, iOS and Android.
+
+### Bolna CLI
+
+- [CLI overview](https://www.bolna.ai/docs/cli/introduction.md): Overview of the Bolna CLI for managing agents, calls, phone numbers, and batches from your terminal, and the full-screen dashboard it opens with no arguments.
+- [Install the Bolna CLI](https://www.bolna.ai/docs/cli/installation.md): Install the Bolna CLI using go install or by building from source on macOS, Linux, and Windows, with version checks and Gatekeeper notes.
+- [Bolna CLI quickstart](https://www.bolna.ai/docs/cli/quickstart.md): Quickstart guide to install the Bolna CLI, authenticate with your API key, and run your first commands in minutes.
+- [CLI authentication](https://www.bolna.ai/docs/cli/authentication.md): Set up Bolna CLI authentication using login and environment variables, including where the key is stored and the priority order the CLI uses to resolve it.
+
+#### Commands
+
+- [List phone numbers with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/numbers-list.md): Use the bolna numbers list command to view every phone number on the account, with provider, linked agent, and renewal date.
+- [List batches with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/batches-list.md): Use the bolna batches list command to view batch calling campaigns for one agent, with batch ID, status, scheduled time and created date.
+- [Log in with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/login.md): Reference for bolna login: authenticates interactively or via --api-key for CI, storing the key in your OS's native credential store per profile.
+- [Log out with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/logout.md): Reference for bolna logout: removes the active profile's API key from your OS credential store without revoking it on the Bolna platform.
+- [bolna whoami](https://www.bolna.ai/docs/cli/commands/whoami.md): Use the bolna whoami command to show the authenticated account's name, email, wallet balance, and concurrency limits.
+- [bolna doctor](https://www.bolna.ai/docs/cli/commands/doctor.md): Use the bolna doctor command to check your bolna-cli environment: config, keychain, auth, and API reachability.
+- [bolna docs search](https://www.bolna.ai/docs/cli/commands/docs-search.md): Use the bolna docs search command to search Bolna's documentation index (llms.txt) by title, description, and path, ranked best-match-first.
+- [bolna docs fetch](https://www.bolna.ai/docs/cli/commands/docs-fetch.md): Use the bolna docs fetch command to fetch a Bolna documentation page as rendered Markdown directly in your terminal, given a path or URL.
+
+##### agents
+
+- [Bolna agents CLI commands and flags](https://www.bolna.ai/docs/cli/commands/agents-overview.md): Reference for the bolna agents CLI commands and flags used to list, view, create, update, and delete agents from your terminal.
+- [List agents with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/agents-list.md): Use the bolna agents list command to list every agent in the account, with options for pagination and bare-ID output.
+- [View an agent with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/agents-view.md): Use the bolna agents view command to fetch an agent's full config, including welcome message and system prompt, by ID.
+- [Create an agent with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/agents-create.md): Reference for bolna agents create: launches an interactive wizard or builds an agent from a JSON config via --file, mapping to the create_agent MCP tool.
+- [Update an agent with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/agents-update.md): Use the bolna agents update command to change an agent's name, prompt, welcome message, or webhook, with a before/after diff and confirmation.
+- [Delete an agent with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/agents-delete.md): Use the bolna agents delete command to permanently delete an agent and its history. It asks for the exact name to confirm unless you pass --yes.
+
+##### calls
+
+- [Bolna calls CLI commands and flags](https://www.bolna.ai/docs/cli/commands/calls-overview.md): Reference for the bolna call/calls CLI commands and flags used to start calls, list history, and view transcripts from your terminal.
+- [Start a call with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/call-start.md): Use the bolna call start command to place a real outbound call, with a wallet balance check and confirmation before dialing.
+- [List calls with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/calls-list.md): Use the bolna calls list command to view one agent's call history with status, duration and recipient, filtered by date range and paginated.
+- [View a call with the Bolna CLI](https://www.bolna.ai/docs/cli/commands/calls-view.md): Use the bolna calls view command to fetch full call detail, including status, cost, and the complete transcript.
+
+#### Dashboard (TUI)
+
+- [Dashboard overview](https://www.bolna.ai/docs/cli/dashboard/overview.md): Run bolna with no arguments for a full-screen terminal dashboard: a live, navigable view of your agents, calls, phone numbers and batches.
+- [Keybindings](https://www.bolna.ai/docs/cli/dashboard/keybindings.md): Reference for every bolna-cli dashboard keybinding: screen navigation, the : command palette, agent detail shortcuts, and the t theme cycle.
+- [Starting a call](https://www.bolna.ai/docs/cli/dashboard/starting-a-call.md): The one write action in the bolna-cli dashboard: press s on an agent to place a real call through a guided flow with a live status view.
+
+#### Reference
+
+- [Global flags](https://www.bolna.ai/docs/cli/global-flags.md): Reference for global flags in the Bolna CLI like output, no-color, profile, verbose, and quiet available with every bolna command.
+- [Autocompletion](https://www.bolna.ai/docs/cli/autocompletion.md): Generate shell autocompletion scripts for the Bolna CLI in bash, zsh, fish, or PowerShell so you can tab-complete commands and flags without typos.
+- [Versioning and support policy](https://www.bolna.ai/docs/cli/versioning.md): Understand the Bolna CLI beta status, the semantic versioning policy planned for 1.0, and which platforms are supported.
+- [CLI changelog](https://www.bolna.ai/docs/cli/changelog.md): Browse the Bolna CLI changelog for release notes covering new commands, bug fixes, and breaking changes across every beta version.
+
+### AI-readable docs
+
+- [llms.txt & llms-full.txt](https://www.bolna.ai/docs/llms-txt.md): Bolna publishes llms.txt as a page index and llms-full.txt as the full docs in one Markdown file, both built for an LLM's context window.
+- [AGENTS.md](https://www.bolna.ai/docs/agents-md.md): AGENTS.md gives AI coding assistants the Bolna API gotchas that break generated code, like status codes, timestamp formats, and webhook IPs.
+
+## Changelog
+
+### Platform
+
+#### 2026
+
+- [Bolna AI Updates for December, 2026](https://www.bolna.ai/docs/changelog/december-2026.md): December 2026 Bolna changelog: a redesigned My Phone Numbers page with tabs, search and column filters, and a Truecaller button with your balance, rates and usage by number.
+- [Bolna AI Updates for November, 2026](https://www.bolna.ai/docs/changelog/november-2026.md): November 2026 Bolna changelog: graph agents that route on decision models (Jev, GPT-6 Luna Decisions, Gemini Decision 1), pay for any top-up or pilot in INR with UPI, Indian cards or netbanking, top up any amount up to $5,000, and see your preferred models from the Add Funds dialog. Also API key aut…
+- [Bolna AI Updates for October, 2026](https://www.bolna.ai/docs/changelog/october-2026.md): October 2026 Bolna changelog: a welcome message per language, termination_reason on every execution, SIP trunks for your own carrier, a Debugging page for every call, a one-request debug API, webhook delivery health, web search for agents and new TTS models.
+- [Bolna AI Updates for September, 2026](https://www.bolna.ai/docs/changelog/september-2026.md): September 2026 Bolna changelog: start calls in a chosen language, Eleven v4 Turbo, AssemblyAI Universal-3, Soniox TTS and workflow webhooks.
+- [Bolna AI Updates for August, 2026](https://www.bolna.ai/docs/changelog/august-2026.md): August 2026 Bolna changelog: chat-driven Workflows via the MCP server, Cartesia Sonic 3.6, ElevenLabs Eleven v3 and Gemini 3.5 Transcribe.
+- [Bolna AI Updates for July, 2026](https://www.bolna.ai/docs/changelog/july-2026.md): July 2026 Bolna changelog: the public beta of the Bolna CLI for terminal agent management, plus the Web Call SDK for in-browser voice calls.
+- [Bolna AI Updates for June, 2026](https://www.bolna.ai/docs/changelog/june-2026.md): June 2026 Bolna changelog: Studio's AI-generated agent prompts, a visual editor for graph agents, and Bolna Skills for AI coding assistants.
+- [Bolna AI Updates for May, 2026](https://www.bolna.ai/docs/changelog/may-2026.md): May 2026 Bolna changelog: the launch of Graph Agents for node-based call flows, the Deepgram Flux transcriber, and Bolna-hosted recording URLs.
+- [Bolna AI Updates for April, 2026](https://www.bolna.ai/docs/changelog/april-2026.md): April 2026 Bolna changelog: conversation rating and feedback in the dashboard, plus confidence scores and reasoning added to extraction results.
+- [Bolna AI Updates for March, 2026](https://www.bolna.ai/docs/changelog/march-2026.md): Explore the latest features, improvements, and API updates introduced in March 2026 for Bolna Voice AI agents.
+- [Bolna AI Updates for February, 2026](https://www.bolna.ai/docs/changelog/february-2026.md): Explore the latest features, improvements, and API updates introduced in February 2026 for Bolna Voice AI agents.
+- [Bolna AI Updates for January, 2026](https://www.bolna.ai/docs/changelog/january-2026.md): Explore the latest features, improvements, and API updates introduced in January 2026 for Bolna Voice AI agents.
+
+#### 2025
+
+- [Bolna AI Updates for December, 2025](https://www.bolna.ai/docs/changelog/december-2025.md): Explore the latest features, improvements, and API updates introduced in December 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for November, 2025](https://www.bolna.ai/docs/changelog/november-2025.md): Explore the latest features, improvements, and API updates introduced in November 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for October, 2025](https://www.bolna.ai/docs/changelog/october-2025.md): Explore the latest features, improvements, and API updates introduced in October 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for September, 2025](https://www.bolna.ai/docs/changelog/september-2025.md): Explore the latest features, improvements, and API updates introduced in September 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for August, 2025](https://www.bolna.ai/docs/changelog/august-2025.md): Explore the latest features, improvements, and API updates introduced in August 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for July, 2025](https://www.bolna.ai/docs/changelog/july-2025.md): Bolna updates for July 2025: India data residency, APIs to search, buy and delete phone numbers, Rime TTS voices and more for voice AI agents.
+- [Bolna AI Updates for June, 2025](https://www.bolna.ai/docs/changelog/june-2025.md): Bolna updates for June 2025: an On-Premise offering in private beta, ingest_source_config for inbound calls, and more for voice AI agents.
+- [Bolna AI Updates for May, 2025](https://www.bolna.ai/docs/changelog/may-2025.md): Bolna updates for May 2025: lower-latency Azure TTS, Smallest.ai Lightning-v2 voices, 40-minute calls and more for Bolna voice AI agents.
+- [Bolna AI Updates for April, 2025](https://www.bolna.ai/docs/changelog/april-2025.md): Explore the latest features, improvements, and API updates introduced in April 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for March, 2025](https://www.bolna.ai/docs/changelog/march-2025.md): Explore the latest features, improvements, and API updates introduced in March 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for February, 2025](https://www.bolna.ai/docs/changelog/february-2025.md): Explore the latest features, improvements, and API updates introduced in February 2025 for Bolna Voice AI agents.
+- [Bolna AI Updates for January, 2025](https://www.bolna.ai/docs/changelog/january-2025.md): Explore the latest features, improvements, and API updates introduced in January 2025 for Bolna Voice AI agents.
+
+#### 2024
+
+- [Bolna AI Updates for December, 2024](https://www.bolna.ai/docs/changelog/december-2024.md): Explore the latest features, improvements, and API updates introduced in December 2024 for Bolna Voice AI agents.
+
+### Self-hosted
+
+- [Container Images Release](https://www.bolna.ai/docs/changelog/self-hosted/september-2025.md): Explore the latest features, performance enhancements, and API updates in the September 2025 Bolna Self-Hosted release.
+
+## OpenAPI Specs
+
+- [openapi](/docs/api-reference/openapi.yml)
+- [vercel](/docs/vercel.json)
+
+> The links below point to documentation indexes. Follow each `/_llms/` index recursively until you reach documentation pages.
+
+## Indexes
+
+- [Voice Agents (196 pages)](https://www.bolna.ai/docs/_llms/voice-agents.txt):  , Build, Deploy, Monitor, Go live.
+- [API Reference (174 pages)](https://www.bolna.ai/docs/_llms/api-reference.txt): Get started, Voice agents, Telephony, Workflows, Account, Legacy.
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

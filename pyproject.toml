@@ -196,7 +196,7 @@ src = ["apps", "packages"]
 #
 # `thinnest-findings` (the ThinnestAI docs mirror, D-678) is hash-pinned the same way and
 # excluded for the same reason.
-extend-exclude = ["alembic/versions", "bolna-findings", "docs/evidence", "thinnest-findings"]
+extend-exclude = ["alembic/versions", "bolna-findings", "docs/evidence", "own-loop-findings", "thinnest-findings"]
 # `extend-exclude` alone is NOT enough, and the difference is the whole defect. Ruff
 # honours exclusions during directory traversal but IGNORES them for paths handed to it
 # explicitly on the command line — and `.pre-commit-config.yaml` runs `ruff-format` as a
