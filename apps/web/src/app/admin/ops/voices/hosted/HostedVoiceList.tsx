@@ -84,7 +84,9 @@ export function tierText(voice: HostedVoice): { tier: string; detail: string | n
       ? "Our Cartesia key"
       : voice.band
         ? (lookup(BAND_LABEL, voice.band) ?? voice.band)
-        : null;
+        : voice.rung === "clear"
+          ? "Our Sarvam key"
+          : null;
   return { tier, detail };
 }
 

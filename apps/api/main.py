@@ -227,6 +227,7 @@ def _mount_routers(application: FastAPI) -> None:
         global_router as global_dnc_router,
     )
     from apps.api.compliance.outbound_pledge_routes import router as outbound_pledge_router
+    from apps.api.compliance.processor_erasure_routes import router as vendor_deletions_router
     from apps.api.compliance.registration_routes import router as dlt_registration_router
     from apps.api.compliance.rights_desk_routes import router as rights_desk_router
     from apps.api.compliance.tenant_erasure_routes import router as tenant_erasure_router
@@ -698,6 +699,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(ops_engine_health_router)
     application.include_router(ops_engine_switch_router)
     application.include_router(ops_engine_setup_router)
+    application.include_router(vendor_deletions_router)
     application.include_router(phone_service_router)
     # The per-minute ENGINE price (D-678): an engine that reports no cost per call is
     # metered only at a rate an operator attested (`billing/engine_minutes.py`).

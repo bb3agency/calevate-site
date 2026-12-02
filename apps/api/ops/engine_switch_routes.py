@@ -139,6 +139,8 @@ class SwitchPreviewOut(_Out):
     numbers: list[SwitchNumberOut]
     numbers_total: int
     calls_running: int
+    #: The shared trial number, when the engine switched to does not hold it.
+    trial_number_left: str | None
 
 
 class EngineSwitchIn(BaseModel):
@@ -241,6 +243,7 @@ async def preview_engine_switch(
         numbers=[SwitchNumberOut.model_validate(n) for n in found.numbers],
         numbers_total=found.numbers_total,
         calls_running=found.calls_running,
+        trial_number_left=found.trial_number_left,
     )
 
 

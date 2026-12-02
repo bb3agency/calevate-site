@@ -45,6 +45,8 @@ from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
+from apps.api.engine import get_engine
+from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
@@ -962,7 +964,10 @@ _CALLER_MEMORY_PAUSED_SQL = (
 async def caller_memory_paused(session: AsyncSession) -> AttentionSource:
     """One item for the account while agents it switched to remember callers are paused on
     an older caller-memory statement (a LIVE state, like `low_credit`). It links to the
-    first such agent's settings, where the statement is accepted once for the account."""
+    first such agent's settings, where the statement is accepted once for the account. None
+    where calls cannot use a memory: there is nothing to resume."""
+    if "caller_memory" in settings_not_followed(get_engine()):
+        return AttentionSource(kind="caller_memory_paused", items=[], total=0)
     row = (await session.execute(text(_CALLER_MEMORY_PAUSED_SQL))).first()
     if row is None:
         return AttentionSource(kind="caller_memory_paused", items=[], total=0)

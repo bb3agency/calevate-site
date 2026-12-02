@@ -70,7 +70,7 @@ function CalevateNumbers() {
   const rows = numbers.data;
   const none = rows !== undefined && rows.length === 0;
   // Numbers are rented in the business's own calling account (D-693), one way: the journey.
-  // A deployment whose engine has no such accounts sells none, and says so in one line.
+  // Where calls run on one account of ours, we add a number when the business asks.
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
   const getNumber = own.isLoading ? (
@@ -82,7 +82,7 @@ function CalevateNumbers() {
   ) : own.data.trial !== null ? (
     <TrialLockNotice lock="numbers" />
   ) : (
-    <NumbersNotOnSale />
+    <AskForANumber />
   );
 
   return (
@@ -116,19 +116,19 @@ function CalevateNumbers() {
   );
 }
 
-/** Where this deployment sells no numbers: one line and one way to ask. */
-function NumbersNotOnSale() {
+/** Where numbers are not picked and paid for on this screen: we add one when asked. */
+function AskForANumber() {
   return (
     <NoticeBox
       tone="neutral"
-      title="Numbers can't be bought here yet"
+      title="Need a number?"
       action={
         <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("A phone number")}`}>
           Contact us
         </a>
       }
     >
-      Ask us and we will tell you when they open.
+      Tell us your city and we will add one here for you.
     </NoticeBox>
   );
 }

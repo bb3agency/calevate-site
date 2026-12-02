@@ -128,6 +128,7 @@ export const SWITCH_PREVIEW: SwitchPreview = {
   ],
   numbers_total: 1,
   calls_running: 2,
+  trial_number_left: "+918012300000",
 };
 
 export const SETUP_VOICES: SetupVoices = {

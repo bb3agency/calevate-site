@@ -1,7 +1,9 @@
 """Free-trial TEST CALLS: one outbound call to a number the client types (D-697).
 
 A trial account has no number of its own, so every test call rings from ONE shared Calevate
-number held in our developer workspace (`Settings.trial_caller_number`). The order:
+number (`Settings.trial_caller_number`): held in our developer workspace on ThinnestAI, and in our
+one account on Bolna and our own loop, where any agent may call out on it and step 2's lending
+does nothing. The order:
 
 1. the dial gate, `compliance.service.check_dispatch(trial_call=True)`, which asks the trial's
    own limits (ended, free minutes, today's cap) beside the ordinary rules: the halt, the
@@ -80,8 +82,8 @@ log = get_logger(__name__)
 
 TRIAL_CALL_ROUTE: Final = "/v1/trial/calls"
 
-#: Trial calls ring from a number held on ThinnestAI; no other engine carries them.
-TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"})
+#: The engines a test call can ring on: every one that places real calls.
+TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"}) | OWN_KEY_ENGINES
 
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
@@ -139,7 +141,7 @@ async def note_publish_failure(exc: BaseException) -> None:
 
 def own_number_calls_placeable() -> bool:
     """Can the engine in use place a paying client's test call from the client's own number?"""
-    return acting_engine_name() in TRIAL_CALL_ENGINES | OWN_KEY_ENGINES
+    return acting_engine_name() in TRIAL_CALL_ENGINES
 
 
 def trial_calling_ready() -> bool:

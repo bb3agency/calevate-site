@@ -179,6 +179,17 @@ export function Handover({ agent }: { agent: Agent }) {
       : null;
   const onDuty = data.members.find((member) => member.id === data.on_duty_member_id)?.label;
 
+  // No switch or list where no call can be put through: both would save and change nothing.
+  // The list is kept, and is back with the first line that can.
+  if (data.unavailable_reason === "platform_cannot_transfer" && data.recent.length === 0) {
+    return (
+      <section>
+        <h3 className="text-heading text-ink">Transfer to a person</h3>
+        <p className="mt-1 text-body text-ink-muted">{data.remediation}</p>
+      </section>
+    );
+  }
+
   return (
     <section>
       <h3 className="text-heading text-ink">Transfer to a person</h3>

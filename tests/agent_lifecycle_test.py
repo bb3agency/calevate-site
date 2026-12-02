@@ -103,14 +103,15 @@ async def _tenant(role: str = "owner") -> tuple[uuid.UUID, uuid.UUID, str]:
     return tenant_id, agent_id, f"dev:client:{user_id}"
 
 
-async def _write_script(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+async def _write_script(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, opening: str = "") -> None:
     """A script, because activation without one is refused by name."""
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
-            body="[IDENTITY]\nYou are the receptionist for Lifecycle Clinic.\n",
+            body="[IDENTITY]\nYou are the receptionist for Lifecycle Clinic.\n"
+            + (f"\n[OPENING]\n{opening}\n" if opening else ""),
             notes=None,
             created_by=None,
         )

@@ -46,6 +46,7 @@ from apps.api.engine.acting import handle_pattern
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.own_stack import missing_own_keys
 from apps.api.ops.model_pricing import in_call_permitted_providers
+from apps.api.ops.trial_number import trial_number_held
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -364,6 +365,9 @@ class SwitchPreview:
     numbers_total: int
     #: Outbound calls running on the engine being left; they finish there.
     calls_running: int
+    #: The shared trial number, when our account on `to` does not hold it: trial accounts'
+    #: test calls stop until one held there is chosen. None when it is held or none is set.
+    trial_number_left: str | None
 
 
 async def _voice_change(
@@ -415,6 +419,10 @@ async def preview(to: EngineName) -> SwitchPreview:
                         )
                     ).scalar_one()
                 )
+    trial = get_settings().trial_caller_number
+    if trial is not None:
+        with on_engine(to):
+            trial = None if await trial_number_held(trial) else trial
     by_tenant: dict[UUID, list[UUID]] = {}
     for tenant_id, agent_id in rows:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
@@ -465,6 +473,7 @@ async def preview(to: EngineName) -> SwitchPreview:
         numbers=tuple(numbers[:PREVIEW_LIST_MAX]),
         numbers_total=len(numbers),
         calls_running=running,
+        trial_number_left=trial,
     )
 
 

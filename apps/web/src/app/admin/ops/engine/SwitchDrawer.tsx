@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -124,7 +125,7 @@ function Preview({ preview }: { preview: SwitchPreview }) {
                   </p>
                 </div>
                 <Link
-                  href={`/admin/tenants/${number.tenant_id}/numbers`}
+                  href={`/admin/tenants/${number.tenant_id}/numbers?add=${preview.to}`}
                   className="text-body font-medium text-ink underline underline-offset-4"
                   aria-label={`Open ${number.client} to add a number`}
                 >
@@ -139,6 +140,22 @@ function Preview({ preview }: { preview: SwitchPreview }) {
             </p>
           )}
         </section>
+      )}
+
+      {preview.trial_number_left !== null && (
+        <NoticeBox tone="warn" title="Free-trial test calls will stop">
+          <p className="mt-1">
+            They ring from {formatPhone(preview.trial_number_left)}, which {preview.to_label} does not
+            hold. After switching,{" "}
+            <Link
+              href={configHref("calling-limits", { setting: "trial_caller_number" })}
+              className="font-medium text-ink underline underline-offset-4"
+            >
+              choose a trial number
+            </Link>{" "}
+            held there.
+          </p>
+        </NoticeBox>
       )}
 
       {blocked.length > 0 && (

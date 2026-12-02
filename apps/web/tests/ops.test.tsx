@@ -51,6 +51,7 @@ import { OPS_IN_CALL_DATA_USE_PATH } from "@/lib/api/opsInCallDataUse";
 import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
 import { WORKSPACE_PATHS } from "@/lib/api/engineWorkspaces";
+import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { ENGINE_BUSINESS_DETAILS_PATH } from "@/lib/api/numbers";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
@@ -214,6 +215,8 @@ function routes(
     [ENGINE_BUSINESS_DETAILS_PATH]: NO_BUSINESS_DETAILS,
     // Likewise the client-workspaces summary (D-693): no per-client workspaces here.
     [WORKSPACE_PATHS.summary]: NO_WORKSPACES,
+    // Nothing an erasure left for a person to ask a vendor for.
+    [VENDOR_DELETIONS_PATH]: { waiting: [], answered: [], answered_shown_days: 90 },
     ...extra,
   };
 }
@@ -1906,7 +1909,7 @@ describe("what the voice platform is answering from", () => {
       ),
     );
 
-    await screen.findByText("This engine has no built-in knowledge base");
+    await screen.findByText("Calls answer from our own store");
     // The alarm must be GONE, not merely joined: two notices where one says "nothing to
     // do" and the other says "nobody is watching" is worse than either alone.
     expect(container.textContent).not.toContain(

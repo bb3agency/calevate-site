@@ -20,7 +20,6 @@ from uuid import UUID
 import apps.api.engine as engine_module
 import pytest
 import pytest_asyncio
-from apps.api.agents import prompts
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.campaigns import engine_agent
@@ -42,7 +41,7 @@ from arq import Retry
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
 from sqlalchemy import text
-from tests.agent_lifecycle_test import _move, _tenant
+from tests.agent_lifecycle_test import _move, _tenant, _write_script
 
 SCRIPT = CallScript(opening_line="Namaste. How can I help you today?")
 
@@ -232,15 +231,8 @@ async def account(engines: dict[str, NamedEngine]) -> AsyncIterator[Account]:
         await session.execute(
             text("UPDATE agents SET direction = 'both' WHERE id = :a"), {"a": agent_id}
         )
-    async with tenant_session(tenant_id) as session:
-        await prompts.write_prompt_version(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            body="[IDENTITY]\nYou are the receptionist.\n\n[OPENING]\nNamaste, this is Asha.\n",
-            notes=None,
-            created_by=None,
-        )
+    # An engine of ours speaks an opening line on every call it places.
+    await _write_script(tenant_id, agent_id, opening=SCRIPT.opening_line)
     code, body = await _move(token, agent_id, "activate")
     assert code == 200, body
     campaign_id = uuid7()

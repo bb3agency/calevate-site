@@ -26,6 +26,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { InfoTip } from "@/components/console/infoTip";
 import { ApiProblem } from "@/lib/api/client";
 import { useClientSession } from "@/lib/api/session";
+import { callsFollow } from "@/lib/api/callHandling";
 import { lookup } from "@/lib/lookup";
 import {
   tuningNumber,
@@ -260,9 +261,16 @@ export function ClientVoiceTuning({
   const speedMax = tuningNumber(options.speed_max) ?? 1.5;
   const speedStep = tuningNumber(options.speed_step) ?? 0.01;
   // A Clear voice takes the speed alone, so a save leaves any Studio setting held unsent.
+  // Nor does a Studio voice on calls that take no loudness or emotion: what is held stays held.
+  const loudness = studio && callsFollow(options, "loudness");
+  const emotion = studio && callsFollow(options, "emotion");
   const body = (): ClientVoiceTuningIn => {
     const full = bodyOf(form);
-    return studio ? full : { speed: full.speed };
+    return {
+      speed: full.speed,
+      ...(loudness ? { volume: full.volume } : {}),
+      ...(emotion ? { emotion: full.emotion } : {}),
+    };
   };
   const volumeMin = tuningNumber(options.volume_min) ?? 0.5;
   const volumeMax = tuningNumber(options.volume_max) ?? 2;
@@ -280,7 +288,9 @@ export function ClientVoiceTuning({
           <p>
             {studio
               ? "Normal is the voice as made. These are guidance only, so listen first."
-              : "Normal is the voice's own pace. Loudness and emotion need a Studio voice."}
+              : callsFollow(options, "loudness")
+                ? "Normal is the voice's own pace. Loudness and emotion need a Studio voice."
+                : "Normal is the voice's own pace."}
           </p>
         </InfoTip>
       </div>
@@ -312,37 +322,37 @@ export function ClientVoiceTuning({
           step={speedStep}
           onChange={(speed) => set({ speed })}
         />
-        {studio && (
-          <>
-            <Slider
-              id={`${id}-volume`}
-              label="Loudness"
-              slower="Quieter"
-              faster="Louder"
-              value={form.volume}
-              min={volumeMin}
-              max={volumeMax}
-              onChange={(volume) => set({ volume })}
-            />
-            <div>
-              <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
-                Emotion
-              </label>
-              <select
-                id={`${id}-emotion`}
-                className={FIELD}
-                value={form.emotion}
-                onChange={(event) => set({ emotion: event.target.value })}
-              >
-                <option value="">None (the words decide)</option>
-                {options.emotions.map((emotion) => (
-                  <option key={emotion} value={emotion}>
-                    {emotionLabel(emotion)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
+        {loudness && (
+          <Slider
+            id={`${id}-volume`}
+            label="Loudness"
+            slower="Quieter"
+            faster="Louder"
+            value={form.volume}
+            min={volumeMin}
+            max={volumeMax}
+            onChange={(volume) => set({ volume })}
+          />
+        )}
+        {emotion && (
+          <div>
+            <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
+              Emotion
+            </label>
+            <select
+              id={`${id}-emotion`}
+              className={FIELD}
+              value={form.emotion}
+              onChange={(event) => set({ emotion: event.target.value })}
+            >
+              <option value="">None (the words decide)</option>
+              {options.emotions.map((emotion) => (
+                <option key={emotion} value={emotion}>
+                  {emotionLabel(emotion)}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {studio && (
@@ -352,7 +362,7 @@ export function ClientVoiceTuning({
               pendingLabel="Getting it…"
               successLabel="Playing"
               disabled={usedUp}
-              onClick={() => previewFeedback.run(bodyOf(form))}
+              onClick={() => previewFeedback.run(body())}
             >
               Hear it
             </ActionButton>

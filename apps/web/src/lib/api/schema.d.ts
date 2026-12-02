@@ -1654,6 +1654,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/numbers/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounts of ours a client can be given a phone number from
+         * @description Every voice platform this deployment holds a key for that keeps all clients' numbers in one account, the one in use first: a client is given its number on the next platform before a switch to it. Reads nothing from any platform. Empty where numbers are rented in each client's own workspace.
+         */
+        get: operations["read_number_accounts_v1_admin_numbers_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/numbers/accounts/{engine}/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers that account holds and no client has
+         * @description Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.
+         */
+        get: operations["read_held_numbers_v1_admin_numbers_accounts__engine__held_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/numbers/available": {
         parameters: {
             query?: never;
@@ -1817,7 +1857,7 @@ export interface paths {
         put?: never;
         /**
          * Give a bought number back to the vendor and stop the monthly rental
-         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing.
+         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it.
          */
         post: operations["release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post"];
         delete?: never;
@@ -16274,6 +16314,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/vendor-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Copies a vendor must be asked in writing to delete, and what was answered
+         * @description One row for each erasure and each vendor whose copy no API of ours can delete, with the sentence to send and the vendor's ids to quote. Deletions our code asks for and confirms itself are not here.
+         */
+        get: operations["read_vendor_deletions_v1_ops_vendor_deletions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/answered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record what the vendor answered, with the proof (audited)
+         * @description `confirmed`: the vendor wrote that the data is deleted. `refused`: it said it cannot. Final: an answer is never edited. Refused until the request is marked sent.
+         */
+        post: operations["mark_answered_v1_ops_vendor_deletions__tenant_id___task_id__answered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the written deletion request was sent (audited) */
+        post: operations["mark_sent_v1_ops_vendor_deletions__tenant_id___task_id__sent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/voice-comparison/rounds": {
         parameters: {
             query?: never;
@@ -18572,6 +18669,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** From Our Store */
+            from_our_store: boolean;
             /** Holders */
             holders: components["schemas"]["HolderKnowledgeOut"][];
         };
@@ -18716,6 +18815,11 @@ export interface components {
              * @default false
              */
             caller_has_screen: boolean;
+            /**
+             * Caller Memory Available
+             * @default true
+             */
+            caller_memory_available: boolean;
             /** Caller Memory Enabled */
             caller_memory_enabled: boolean;
             /** Caller Memory Notice Line */
@@ -19648,6 +19752,16 @@ export interface components {
             /** Answer */
             answer: string;
         };
+        /** AnsweredIn */
+        AnsweredIn: {
+            /** Note */
+            note: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "confirmed" | "refused";
+        };
         /**
          * AnswersIn
          * @description The follow-up answers the owner gave. A question skipped is simply left out.
@@ -20233,6 +20347,10 @@ export interface components {
          * @description What was bought, and what it will cost every month until it is given back.
          */
         BoughtNumberOut: {
+            /** Answered By Line */
+            answered_by_line: string | null;
+            /** Client Inr Per Month */
+            client_inr_per_month: string | null;
             /** E164 */
             e164: string;
             /** Engine Number Ref */
@@ -20586,8 +20704,16 @@ export interface components {
              * @enum {string}
              */
             country: "IN" | "US";
+            /**
+             * Direction
+             * @default both
+             * @enum {string}
+             */
+            direction: "inbound" | "outbound" | "both";
             /** E164 */
             e164: string;
+            /** Engine */
+            engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
             /** Monthly Price Usd */
             monthly_price_usd: number | string;
             /** Provider */
@@ -21052,6 +21178,8 @@ export interface components {
             filler_line_max_chars: number;
             /** Filler Lines Max */
             filler_lines_max: number;
+            /** Not Followed */
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Nudge After Max S */
             nudge_after_max_s: number;
             /** Nudge After Min S */
@@ -23750,6 +23878,8 @@ export interface components {
         ClientVoiceTuningOptionsOut: {
             /** Emotions */
             emotions: string[];
+            /** Not Followed */
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Previews Per Day */
             previews_per_day: number;
             /** Speed Max */
@@ -29887,6 +30017,23 @@ export interface components {
             items: components["schemas"]["HeldLeadOut"][];
         };
         /**
+         * HeldNumberOut
+         * @description A number our account holds that no client has.
+         */
+        HeldNumberOut: {
+            /** E164 */
+            e164: string;
+            /** Monthly Rental Usd */
+            monthly_rental_usd: string | null;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "140" | "160" | "standard";
+        };
+        /**
          * HeldTenantOut
          * @description One account waiting on a human — and nothing about anyone at that account.
          */
@@ -30208,8 +30355,12 @@ export interface components {
             note: string;
             /** Offered */
             offered: number;
+            /** Own Keys */
+            own_keys: boolean;
             /** Plan Note */
             plan_note: string | null;
+            /** Platform */
+            platform: string;
             /**
              * Scope
              * @enum {string}
@@ -33992,6 +34143,25 @@ export interface components {
             unread: boolean;
         };
         /**
+         * NumberAccountOut
+         * @description One account of ours a client can be given a number from.
+         */
+        NumberAccountOut: {
+            /** Answering Blocked */
+            answering_blocked: string | null;
+            /** Buying Blocked */
+            buying_blocked: string | null;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+            /** In Use */
+            in_use: boolean;
+            /** Label */
+            label: string;
+        };
+        /**
          * NumberAgentIn
          * @description Which agent answers this number — or `null`, which detaches it.
          *
@@ -34038,6 +34208,8 @@ export interface components {
         };
         /** NumberCreatedOut */
         NumberCreatedOut: {
+            /** Answered By Line */
+            answered_by_line?: string | null;
             /** Dlt Status */
             dlt_status: string;
             /** E164 */
@@ -39819,6 +39991,11 @@ export interface components {
             /** Sent */
             sent?: string | null;
         };
+        /** SentIn */
+        SentIn: {
+            /** Reference */
+            reference?: string | null;
+        };
         /**
          * SentNowOut
          * @description Everything else a publish of this holder sends now, from the adapter's own body.
@@ -41740,6 +41917,8 @@ export interface components {
             to: "fake" | "thinnest" | "bolna" | "pipecat";
             /** To Label */
             to_label: string;
+            /** Trial Number Left */
+            trial_number_left: string | null;
         };
         /** SwitchRetryIn */
         SwitchRetryIn: {
@@ -42400,6 +42579,8 @@ export interface components {
             engine_linked: boolean;
             /** Engine Owned */
             engine_owned: boolean;
+            /** Held By */
+            held_by?: string | null;
             /**
              * Id
              * Format: uuid
@@ -42427,6 +42608,11 @@ export interface components {
             series: string;
             /** Silent Reason */
             silent_reason?: string | null;
+            /**
+             * Usable Now
+             * @default true
+             */
+            usable_now: boolean;
         };
         /** TenantNumbersCountOut */
         TenantNumbersCountOut: {
@@ -43795,6 +43981,8 @@ export interface components {
             /** Engine Uses It */
             engine_uses_it: boolean;
             line: components["schemas"]["TrialLineOut"] | null;
+            /** Platform */
+            platform: string;
         };
         /**
          * TrialOut
@@ -44782,6 +44970,72 @@ export interface components {
             weight_bp: number;
         };
         /**
+         * VendorDeletionOut
+         * @description One copy a vendor was, or must be, asked to delete.
+         */
+        VendorDeletionOut: {
+            /** Answered At */
+            answered_at: string | null;
+            /** Ask */
+            ask: string;
+            /** Client */
+            client: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Holder */
+            holder: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Processor
+             * @enum {string}
+             */
+            processor: "voice_engine_manual" | "telephony" | "speech" | "llm";
+            /** Requested At */
+            requested_at: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "one_person" | "everything";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "requested" | "confirmed" | "refused";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Vendor Reference */
+            vendor_reference: string | null;
+            /** Vendor Refs */
+            vendor_refs: string[];
+        };
+        /** VendorDeletionsOut */
+        VendorDeletionsOut: {
+            /** Answered */
+            answered: components["schemas"]["VendorDeletionOut"][];
+            /** Answered Shown Days */
+            answered_shown_days: number;
+            /** Waiting */
+            waiting: components["schemas"]["VendorDeletionOut"][];
+        };
+        /**
          * VerificationAck
          * @description What the provider is told. Deliberately says nothing about the tenant or the
          *     person — an ack is read by whoever can reach the endpoint, which is everyone.
@@ -45282,6 +45536,8 @@ export interface components {
             emotions: string[];
             /** Models */
             models: string[];
+            /** Not Followed */
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Old Model */
             old_model: string;
             /** Preview Text Max Chars */
@@ -49281,6 +49537,68 @@ export interface operations {
             };
         };
     };
+    read_number_accounts_v1_admin_numbers_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberAccountOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_held_numbers_v1_admin_numbers_accounts__engine__held_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldNumberOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     available_numbers_v1_admin_numbers_available_get: {
         parameters: {
             query?: {
@@ -49288,6 +49606,8 @@ export interface operations {
                 pattern?: string | null;
                 provider?: string | null;
                 limit?: number;
+                /** @description The account to search in. */
+                engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
             };
             header?: never;
             path?: never;
@@ -49522,7 +49842,10 @@ export interface operations {
     };
     release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep the number in our account. */
+                keep?: boolean;
+            };
             header?: {
                 "x-confirm-action"?: string | null;
             };
@@ -76604,6 +76927,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TtsPlanFeeWriteOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_vendor_deletions_v1_ops_vendor_deletions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDeletionsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_answered_v1_ops_vendor_deletions__tenant_id___task_id__answered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnsweredIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_sent_v1_ops_vendor_deletions__tenant_id___task_id__sent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

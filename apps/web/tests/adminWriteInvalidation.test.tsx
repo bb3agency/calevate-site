@@ -52,7 +52,7 @@ describe("releasing a number", () => {
     const { result } = renderHook(() => useReleaseNumber(TENANT), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync("n-1");
+      await result.current.mutateAsync({ numberId: "n-1", keep: false });
     });
 
     await waitFor(() => {

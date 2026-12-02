@@ -1,0 +1,247 @@
+"""Giving a client a phone number from one of our own accounts (D-1097).
+
+Pinned: the account of an engine not in use yet is offered, since a client gets its number there
+before the switch; a number another client has is never offered; a number given goes on the
+client's first line, is paid for by the client from today and can be taken back without giving
+it up; a bought number is recorded with the rent it will cost.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from apps.api.agents.trial_calls import trial_calling_ready
+from apps.api.campaigns import number_accounts
+from apps.api.campaigns.engine_numbers import lend_trial_line
+from apps.api.campaigns.number_pricing import AttestedNumberPrice
+from apps.api.core.settings import get_settings
+from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.hosted_platform import settings_not_followed
+from apps.api.main import app
+from calevate_shared.engine import AvailableNumber, ProvisionedNumber
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.engine_switch_test import Account, NamedEngine, _select
+from tests.engine_switch_test import account as account
+from tests.engine_switch_test import engines as engines
+
+pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
+
+
+def _e164() -> str:
+    return f"+9180{uuid.uuid4().int % 10**8:08d}"
+
+
+async def _headers(role: str = "superadmin") -> dict[str, str]:
+    admin_id = uuid.uuid4()
+    async with admin_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Ops Numbers', :role, now(), now())"
+            ),
+            {"id": admin_id, "role": role},
+        )
+    return {"Authorization": f"Bearer dev:admin:{admin_id}"}
+
+
+def _http() -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+def _hold(monkeypatch: pytest.MonkeyPatch, engine: NamedEngine, *numbers: str) -> None:
+    async def listed() -> Sequence[ProvisionedNumber]:
+        return [
+            ProvisionedNumber(
+                e164=e164,
+                provider="plivo",
+                engine_number_ref=f"{engine.name}:{e164[1:]}",
+                engine_owned=True,
+                monthly_rental_usd=Decimal("5"),
+            )
+            for e164 in numbers
+        ]
+
+    monkeypatch.setattr(engine, "list_engine_numbers", listed)
+
+
+async def _row(account: Account, number_id: str) -> Any:
+    async with tenant_session(account.tenant_id) as session:
+        return (
+            await session.execute(
+                text(
+                    "SELECT provider, engine_number_ref, engine_owned, monthly_rental_usd, "
+                    "client_inr_per_month, inbound_line_id, released_at, direction "
+                    "FROM phone_numbers WHERE id = :id"
+                ),
+                {"id": number_id},
+            )
+        ).one()
+
+
+async def _give(account: Account, provider: str, e164: str, headers: dict[str, str]) -> Any:
+    async with _http() as http:
+        return await http.post(
+            f"/v1/admin/tenants/{account.tenant_id}/numbers",
+            json={"e164": e164, "series": "standard", "provider": provider, "direction": "both"},
+            headers={**headers, "X-Confirm-Action": f"provision_number:{account.tenant_id}"},
+        )
+
+
+async def test_the_next_engines_account_is_offered_before_the_switch(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = await _headers()
+    free, taken = _e164(), _e164()
+    _hold(monkeypatch, engines["pipecat"], free, taken)
+    async with _http() as http:
+        accounts = await http.get("/v1/admin/numbers/accounts", headers=headers)
+        assert accounts.status_code == 200, accounts.text
+        assert [(a["engine"], a["in_use"]) for a in accounts.json()] == [
+            ("bolna", True),
+            ("pipecat", False),
+        ]
+        given = await _give(account, "pipecat", taken, headers)
+        assert given.status_code == 201, given.text
+        held = await http.get("/v1/admin/numbers/accounts/pipecat/held", headers=headers)
+        assert [n["e164"] for n in held.json()] == [free]
+        unknown = await http.get("/v1/admin/numbers/accounts/thinnest/held", headers=headers)
+        assert unknown.json()["type"].endswith("number_account_not_reachable")
+
+
+async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_the_client(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = await _headers()
+
+    async def priced(_session: AsyncSession) -> AttestedNumberPrice:
+        return AttestedNumberPrice(
+            id=uuid.uuid4(),
+            inr_per_month=Decimal("700"),
+            source="test",
+            attested_at=datetime.now(UTC),
+        )
+
+    monkeypatch.setattr(number_accounts, "attested_price_inr", priced)
+    number = _e164()
+    _hold(monkeypatch, engines["bolna"], number)
+    given = await _give(account, "bolna", number, headers)
+    assert given.status_code == 201, given.text
+    row = await _row(account, given.json()["id"])
+    assert row.provider == "bolna"
+    assert row.engine_number_ref == f"bolna:{number[1:]}"
+    assert row.engine_owned is True
+    assert row.monthly_rental_usd == Decimal("5")
+    assert row.client_inr_per_month == Decimal("700")
+    assert row.inbound_line_id == account.line_id
+    assert given.json()["answered_by_line"]
+
+    # Taken back: off the client, still ours, and free to give again.
+    async with _http() as http:
+        back = await http.post(
+            f"/v1/admin/numbers/tenants/{account.tenant_id}/{given.json()['id']}/release?keep=true",
+            headers={
+                **headers,
+                "X-Confirm-Action": f"release_number:{account.tenant_id}:{given.json()['id']}",
+            },
+        )
+        assert back.status_code == 204, back.text
+    assert (await _row(account, given.json()["id"])).released_at is not None
+    assert [n.e164 for n in await number_accounts.free_numbers("bolna")] == [number]
+
+
+async def test_a_number_on_an_engine_not_in_use_waits_on_the_line_without_being_bound(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = await _headers()
+    number = _e164()
+    _hold(monkeypatch, engines["pipecat"], number)
+    given = await _give(account, "pipecat", number, headers)
+    row = await _row(account, given.json()["id"])
+    assert row.inbound_line_id == account.line_id
+    assert engines["pipecat"].inbound_agent_for(row.engine_number_ref) is None
+    # The switch makes the line there, and the line's numbers ring from then on.
+    from apps.api.inbound.publish import put_line_live
+
+    await put_line_live(tenant_id=account.tenant_id, line_id=account.line_id)
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    assert (
+        engines["pipecat"].inbound_agent_for(row.engine_number_ref)
+        == (await account.refs())["line"]
+    )
+
+
+async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = await _headers()
+    sold = _e164()
+
+    async def searched(_query: Any) -> Sequence[AvailableNumber]:
+        return [AvailableNumber(e164=sold, provider="plivo", monthly_price_usd=Decimal("5"))]
+
+    monkeypatch.setattr(engines["pipecat"], "search_numbers", searched)
+    async with _http() as http:
+        accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
+        assert all(a["buying_blocked"] for a in accounts)
+        refused = await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
+        assert refused.json()["type"].endswith("number_resale_not_authorized")
+
+        monkeypatch.setattr(get_settings(), "number_resale_authorization", "VNO-1")
+        accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
+        assert [a["buying_blocked"] for a in accounts] == [None, None]
+        offers = (
+            await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
+        ).json()
+        (offer,) = offers
+        bought = await http.post(
+            f"/v1/admin/numbers/tenants/{account.tenant_id}/buy",
+            json={
+                "e164": offer["e164"],
+                "engine": "pipecat",
+                "monthly_price_usd": offer["monthly_price_usd"],
+                "direction": "both",
+            },
+            headers={**headers, "X-Confirm-Action": f"buy_number:{account.tenant_id}"},
+        )
+        assert bought.status_code == 201, bought.text
+    row = await _row(account, bought.json()["id"])
+    assert row.provider == "pipecat"
+    assert row.direction == "both"
+    assert row.monthly_rental_usd == Decimal(offer["monthly_price_usd"])
+    assert row.inbound_line_id == account.line_id
+
+
+async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account(
+    engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "trial_caller_number", None)
+    assert not trial_calling_ready()
+    number = _e164()
+    monkeypatch.setattr(get_settings(), "trial_caller_number", number)
+    assert trial_calling_ready()
+    # Nothing to lend: any of our agents there may call out on it.
+    assert await lend_trial_line("bolna:agent")
+    # And it is never offered to a client.
+    _hold(monkeypatch, engines["bolna"], number)
+    assert await number_accounts.free_numbers("bolna") == []
+
+
+async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert settings_not_followed("thinnest") == frozenset()
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
+    assert {"loudness", "emotion", "waits_for_hello", "caller_memory"} <= settings_not_followed(
+        "bolna"
+    )
+    assert "background_sound" not in settings_not_followed("bolna")
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
+    assert "background_sound" in settings_not_followed("bolna")
+    ours = settings_not_followed("pipecat")
+    assert "caller_memory" in ours and "loudness" not in ours and "waits_for_hello" not in ours

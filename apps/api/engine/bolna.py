@@ -265,6 +265,12 @@ _STUDIO_MODELS: Final = ("sonic-3.6", "sonic-3.5", "sonic-3")
 #: The carriers that play a background sound (`agent/v2/create.md`, `ambient_noise_track`).
 _AMBIENCE_CARRIERS: Final = frozenset({"plivo"})
 
+
+def plays_background_sound() -> bool:
+    """Can a call on the phone company in use play a sound behind the agent?"""
+    return get_settings().bolna_telephony_provider in _AMBIENCE_CARRIERS
+
+
 #: Fields Get Agent returns that the update body does not take; everything else it returns is
 #: the configuration (`bolna-ai/mcp@71b83e1`, `READ_ONLY_AGENT_FIELDS`, which edits an agent
 #: the same way: read it, change it, put all of it back).
@@ -889,10 +895,7 @@ class BolnaEngine:
         silence = cfg.end_after_silence_seconds or 0
         line = nudge_line(cfg)
         nudge = (cfg.nudge_after_seconds or 0) if cfg.nudge_count > 0 and line else 0
-        ambience = (
-            cfg.ambience is not None
-            and get_settings().bolna_telephony_provider in _AMBIENCE_CARRIERS
-        )
+        ambience = cfg.ambience is not None and plays_background_sound()
         return {
             "call_terminate": cfg.max_call_duration_s,
             # Both clocks run from the last sound on the line, the question included, and one

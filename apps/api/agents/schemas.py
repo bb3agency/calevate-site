@@ -107,6 +107,9 @@ class AgentOut(BaseModel):
     #: so the agent does not remember callers until the owner accepts the current one
     #: (D-900). `caller_memory_statement` is then the statement to accept; null otherwise.
     caller_memory_paused: bool = False
+    #: Calls can use what earlier calls with the person said. False: the switch would change
+    #: nothing, so no screen offers it.
+    caller_memory_available: bool = True
     caller_memory_statement: str | None = None
     #: The caller follows the agent's steps on a screen of their own (D-906).
     caller_has_screen: bool = False

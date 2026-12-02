@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any, Final, Protocol
 from urllib.parse import quote
 
@@ -82,6 +83,15 @@ def _instant(value: object) -> datetime | None:
 def _seconds(value: object) -> int | None:
     text = str(value).strip() if value is not None else ""
     return int(text) if text.isdigit() else None
+
+
+def _usd(value: object) -> Decimal | None:
+    """Plivo's `monthly_rental_rate`, "Monthly rental fee in USD" (`plivo/numbers_phone-
+    numbers.md`); None when the row states none."""
+    try:
+        return None if value is None else Decimal(str(value))
+    except InvalidOperation:
+        return None
 
 
 def _digits(e164: str) -> str:
@@ -400,6 +410,7 @@ class PlivoCarrier:
                 e164=plus(row.get("number")),
                 provider="plivo",
                 region=str(row.get("city") or row.get("region") or "") or None,
+                monthly_price_usd=_usd(row.get("monthly_rental_rate")),
             )
             for row in found.get("objects") or ()
             if isinstance(row, dict) and row.get("voice_enabled") and not row.get("restriction")
@@ -439,6 +450,7 @@ class PlivoCarrier:
                     e164=plus(row.get("number")),
                     provider="plivo",
                     engine_number_ref=_digits(str(row.get("number"))),
+                    monthly_rental_usd=_usd(row.get("monthly_rental_rate")),
                     engine_owned=True,
                 )
                 for row in rows

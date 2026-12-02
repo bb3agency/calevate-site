@@ -87,15 +87,12 @@ def engine_concurrency_cap(settings: Settings | None = None) -> int | None:
     Inbound and outbound together on every one of them: ThinnestAI's workspace
     (`thinnest-findings/mirror/pages/api-reference/place-call.md:333-336`), Bolna's account
     (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`) and, for our
-    own loop, the phone carrier's account.
+    own loop, the phone carrier's account. Each is the setting named after its engine
+    (`thinnest_`, `bolna_` and `pipecat_max_concurrent_calls`).
     """
     cfg = settings or get_settings()
-    caps: dict[str, int] = {
-        "thinnest": cfg.thinnest_max_concurrent_calls,
-        "bolna": cfg.bolna_max_concurrent_calls,
-        "pipecat": cfg.pipecat_max_concurrent_calls,
-    }
-    return caps.get(acting_engine_name())
+    cap = getattr(cfg, f"{acting_engine_name()}_max_concurrent_calls", None)
+    return None if cap is None else int(cap)
 
 
 def outbound_line_pool(settings: Settings | None = None) -> int:

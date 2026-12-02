@@ -174,6 +174,18 @@ export function openingWaitMs(state: AgentCallHandling): number {
 export type Ambience = AgentCallHandling["ambience_effective"];
 export type CallHandlingBounds = AgentCallHandling["bounds"];
 
+/** A setting calls may ignore as they run now, as the server names it. */
+export type CallSetting = CallHandlingBounds["not_followed"][number];
+
+/** Does a call follow this setting? A control for one it ignores saves and changes nothing, so
+ *  no screen draws it. */
+export function callsFollow(
+  options: { not_followed: readonly CallSetting[] },
+  setting: CallSetting,
+): boolean {
+  return !options.not_followed.includes(setting);
+}
+
 /** "8 s", "1 min 30 s": a wait as people read it. */
 export function formatSeconds(seconds: number): string {
   if (seconds < 60) return `${seconds} s`;

@@ -51,6 +51,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.hosted_platform import CallSetting, settings_not_followed
 from apps.api.engine.thinnest_workspace import in_workspace
 
 log = get_logger(__name__)
@@ -110,6 +111,8 @@ class VoiceTuningOptionsOut(BaseModel):
     old_model: str
     dictionary_id_pattern: str
     preview_text_max_chars: int
+    #: Settings calls would ignore as they run now (`loudness`, `emotion`). Not offered.
+    not_followed: list[CallSetting]
 
 
 class VoiceTuningOut(BaseModel):
@@ -156,6 +159,8 @@ class ClientVoiceTuningOptionsOut(BaseModel):
     volume_max: Decimal
     emotions: list[str]
     previews_per_day: int
+    #: Settings calls would ignore as they run now (`loudness`, `emotion`). Not offered.
+    not_followed: list[CallSetting]
 
 
 class ClientVoiceTuningOut(BaseModel):
@@ -197,6 +202,7 @@ def _options(studio: bool) -> VoiceTuningOptionsOut:
         old_model=voice_tuning.OLD_VOICE_MODEL,
         dictionary_id_pattern=voice_tuning.DICTIONARY_ID_PATTERN,
         preview_text_max_chars=_PREVIEW_TEXT_MAX_CHARS,
+        not_followed=sorted(settings_not_followed(get_engine())),
     )
 
 
@@ -231,6 +237,7 @@ async def _client_out(state: VoiceTuningState, tenant_id: UUID) -> ClientVoiceTu
             volume_max=voice_tuning.VOLUME_MAX,
             emotions=list(voice_tuning.EMOTIONS),
             previews_per_day=voice_tuning.CLIENT_PREVIEWS_PER_DAY,
+            not_followed=sorted(settings_not_followed(get_engine())),
         ),
         previews_left_today=await voice_tuning.client_previews_left(tenant_id),
     )

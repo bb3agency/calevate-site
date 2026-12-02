@@ -705,8 +705,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "trial",
         "Shared trial number",
-        "The number free-trial test calls ring from, rented in our ThinnestAI workspace.",
-        _THINNEST,
+        "The number free-trial test calls ring from, held in our own account on the engine in use.",
         details="No AI answers it; a caller ringing back hears that it only places test calls.",
     ),
     "trial_daily_call_cap": _m(
@@ -714,14 +713,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Test calls per trial account per day",
         "How many test calls one trial account may place in an IST day.",
-        _THINNEST,
     ),
     "trial_call_max_seconds": _m(
         "calling-limits",
         "trial",
         "Longest trial test call",
         "Each trial test call is ended after this long, between 1 and 20 minutes.",
-        _THINNEST,
     ),
     "agent_call_cap_default_seconds": _m(
         "calling-limits",
@@ -742,7 +739,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Studio minutes per trial account",
         "Minutes of Studio-voice test calls one trial account may make. 0 allows none.",
-        _THINNEST,
         details="They cost us more. Once used, Studio test calls are refused and Clear ones go on.",
     ),
     "paid_test_copy_idle_days": _m(
@@ -2093,7 +2089,7 @@ class ControlHint:
 
 #: The live reads an entity picker can be fed from, by id, and what each lists.
 ENTITY_SOURCES: Final[dict[str, str]] = {
-    "trial_numbers": "numbers our ThinnestAI developer workspace holds that no client has",
+    "trial_numbers": "numbers our own account on the engine in use holds that no client has",
     "thinnest_workspace": "our own ThinnestAI workspace, read from ThinnestAI",
     "tenants": "client accounts on this platform",
     "client_voices": "voices the admin added and enabled for clients",

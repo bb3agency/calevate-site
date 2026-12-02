@@ -88,6 +88,10 @@ async def _published(vendor: BolnaDouble) -> tuple[UUID, UUID, str, str]:
             ),
             {"ref": ref, "tid": tenant_id, "aid": agent_id},
         )
+        await session.execute(
+            text("UPDATE agents SET engine_agent_ref = :ref WHERE id = :aid"),
+            {"ref": ref, "aid": agent_id},
+        )
         await ensure_agent_actions(session, engine="bolna", engine_agent_ref=ref)
     params = vendor.tools(vendor_id(ref))["tools_params"]
     secret = next(iter(params.values()))["headers"][SECRET_HEADER]

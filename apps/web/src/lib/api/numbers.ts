@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   adminSession,
+  buyNumberConfirmation,
   confirmedAdminRequest,
   engineRefConfirmation,
   recordEngineNumberConfirmation,
@@ -90,19 +91,72 @@ export function useSetNumberAgent(tenantId: string) {
   });
 }
 
-/** Give a bought number back and stop the monthly rental. Offboarding only. */
+export type NumberAccount = components["schemas"]["NumberAccountOut"];
+export type HeldNumber = components["schemas"]["HeldNumberOut"];
+export type NumberForSale = components["schemas"]["AvailableNumberOut"];
+export type BuyNumber = components["schemas"]["BuyNumberIn"];
+
+export const NUMBER_ACCOUNTS_PATH = "/v1/admin/numbers/accounts";
+
+/** Our own accounts a client can be given a number from, the one calls run on first. */
+export function useNumberAccounts() {
+  return useQuery({
+    queryKey: ["admin", "number-accounts"],
+    queryFn: () => apiRequest<NumberAccount[]>(adminSession(), NUMBER_ACCOUNTS_PATH),
+  });
+}
+
+/** Numbers that account holds and no client has, read live. */
+export function useHeldNumbers(engine: NumberAccount["engine"]) {
+  return useQuery({
+    queryKey: ["admin", "number-accounts", engine, "held"],
+    queryFn: () => apiRequest<HeldNumber[]>(adminSession(), `${NUMBER_ACCOUNTS_PATH}/${engine}/held`),
+  });
+}
+
+/** Numbers that account could buy now. Spends nothing. */
+export function useNumbersForSale(engine: NumberAccount["engine"], pattern: string) {
+  const query = new URLSearchParams({ engine, ...(pattern ? { pattern } : {}) });
+  return useQuery({
+    queryKey: ["admin", "number-accounts", engine, "for-sale", pattern],
+    queryFn: () =>
+      apiRequest<NumberForSale[]>(adminSession(), `/v1/admin/numbers/available?${query.toString()}`),
+  });
+}
+
+/** Buy one number for this client. Not retryable: a second request buys a second number. */
+export function useBuyNumber(tenantId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BuyNumber) =>
+      confirmedAdminRequest<components["schemas"]["BoughtNumberOut"]>(
+        `/v1/admin/numbers/tenants/${tenantId}/buy`,
+        { method: "POST", body, confirmAction: buyNumberConfirmation(tenantId) },
+        "Buying a number for this client.",
+      ),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
+      void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
+      void client.invalidateQueries({ queryKey: ["admin", "number-accounts"] });
+    },
+  });
+}
+
+/** Take a number off this client. `keep` leaves it in our account to give again; otherwise it
+ *  goes back to the platform and the monthly rental stops. */
 export function useReleaseNumber(tenantId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (numberId: string) =>
+    mutationFn: ({ numberId, keep }: { numberId: string; keep: boolean }) =>
       confirmedAdminRequest<void>(
-        `/v1/admin/numbers/tenants/${tenantId}/${numberId}/release`,
+        `/v1/admin/numbers/tenants/${tenantId}/${numberId}/release${keep ? "?keep=true" : ""}`,
         { method: "POST", confirmAction: releaseNumberConfirmation(tenantId, numberId) },
         "Releasing this number.",
       ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
       void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
+      void client.invalidateQueries({ queryKey: ["admin", "number-accounts"] });
       // The voice-platform panel beside it lists the same number.
       void client.invalidateQueries({ queryKey: ["admin", "engine-numbers", tenantId] });
     },

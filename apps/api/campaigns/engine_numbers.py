@@ -43,7 +43,7 @@ from typing import Any, Final, Literal, Protocol, cast, runtime_checkable
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
-from calevate_shared.config import EngineName
+from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import ProvisionedNumber
 from calevate_shared.engine_scope import engine_of_handle, scope_of
 from sqlalchemy import text
@@ -1038,6 +1038,9 @@ async def lend_trial_line(agent_ref: str) -> bool:
     number = trial_number_ref()
     if number is None:
         return False
+    if acting_engine_name() in OWN_KEY_ENGINES:
+        # Our one account there: any of its agents presents any number it holds.
+        return True
     return await lend_platform_line(number, agent_ref)
 
 

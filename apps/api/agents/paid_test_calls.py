@@ -93,9 +93,8 @@ OUR_ACCOUNT: Final = "our-account"
 
 
 def shared_test_line_ready() -> bool:
-    """Is there a shared test number on the engine in use? It is a ThinnestAI number, so on
-    another engine a test call rings from the client's own number or not at all."""
-    return acting_engine_name() not in OWN_KEY_ENGINES and bool(get_settings().trial_caller_number)
+    """Is there a shared test number for a paying account with none of its own?"""
+    return bool(get_settings().trial_caller_number)
 
 
 async def _test_place(session: AsyncSession, tenant_id: UUID) -> str | None:
