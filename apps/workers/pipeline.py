@@ -2233,6 +2233,25 @@ async def _extract_stage(
             ),
             suggested,
         )
+        # A call-back time the caller named, as the day and time it resolves to: the booked
+        # call back's slot, else the day worked out from the call's date. After the booking
+        # above and after the moments, which check a value against the caller's own words.
+        async with tenant_session(tenant_id) as session:
+            booked = await reading_truth.load_booked_facts(session, tenant_id, call_id)
+        resolved = reading_truth.callback_times(
+            extraction.data,
+            spec,
+            booked,
+            asked=extraction.callback_requested,
+            requested_day=extraction.requested_callback_date,
+            requested_clock=extraction.requested_callback_time,
+        )
+        if resolved:
+            extraction = extraction.model_copy(update={"data": extraction.data | resolved})
+            log.info(
+                "extraction_callback_time_resolved",
+                extra={"call_id": str(call_id), "fields": sorted(resolved)},
+            )
         with span(
             "pipeline.extraction_persist",
             call_id=str(call_id),

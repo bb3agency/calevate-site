@@ -1,0 +1,275 @@
+{
+  "_note": [
+    "Golden cases for two after-call readings, scored by tests/after_call_fields_2026_12_02_test.py with the shipped code, never a model.",
+    "choices: a choice field answered in the caller's own script or spelling. `filed` is what a reader (the model, or a reader comparing letters) put in the field, `unlisted` the words it filed as no choice fitting; `expect` is the stored value. `offline` is what the no-network reader files from the caller's lines alone (absent means the same as `expect`). From the 1 Dec 2026 Telugu app-onboarding call, where 'Android' said in Telugu script read 'Which phone: Other'.",
+    "callback_times: a call-back time field as the caller said it, against what the call booked (`booked_at`, a scheduled_callbacks row) and the day and time the reading worked out from the call's IST date (`requested_day`, `requested_clock`). `expect` is the stored value in the owner's format; null means the field is left as it was. From the same call: 'this Monday' said on Tue 1 Dec 2026 at 12:35 IST with a call back booked for Mon 7 Dec 12:30.",
+    "Telugu and Hindi appear only in this file (founder rule: no Indian-language words in code)."
+  ],
+  "choices": [
+    {
+      "id": "te_app_onboarding_android_read_as_other",
+      "business": "farm app onboarding",
+      "language": "te-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: ఆండ్రాయిడ్ ఫోనా లేక ఐఫోన్ అండి?", "caller: ఆండ్రాయిడ్."],
+      "filed": "Other",
+      "expect": "Android"
+    },
+    {
+      "id": "te_app_onboarding_iphone_with_ending",
+      "business": "farm app onboarding",
+      "language": "te-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: మీ దగ్గర ఏ ఫోన్ ఉంది అండి?", "caller: ఐఫోన్ అండి, ఐఫోన్‌లో చూస్తాను."],
+      "filed": "Other",
+      "expect": "iPhone"
+    },
+    {
+      "id": "te_corrected_to_iphone",
+      "business": "clinic appointment app",
+      "language": "te-IN",
+      "label": "Phone type",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: ఆండ్రాయిడ్ ఫోనా?", "caller: ఆండ్రాయిడ్ కాదు, ఐఫోన్."],
+      "filed": "Other",
+      "expect": "iPhone"
+    },
+    {
+      "id": "te_another_make_stays_other",
+      "business": "farm app onboarding",
+      "language": "te-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: ఆండ్రాయిడ్ ఫోనా లేక ఐఫోన్ అండి?", "caller: నా దగ్గర బేసిక్ ఫోన్ ఉంది అండి."],
+      "filed": "Other",
+      "expect": "Other",
+      "offline": null
+    },
+    {
+      "id": "te_the_word_phone_is_not_iphone",
+      "business": "grocery delivery app",
+      "language": "te-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: యాప్ ఏ ఫోన్‌లో ఉంది?", "caller: ఫోన్ మా అబ్బాయి దగ్గర ఉంది."],
+      "filed": null,
+      "expect": null,
+      "offline": null
+    },
+    {
+      "id": "te_language_with_case_ending",
+      "business": "coaching centre",
+      "language": "te-IN",
+      "label": "Class language",
+      "choices": ["Telugu", "English", "Hindi", "Other"],
+      "transcript": ["agent: క్లాసులు ఏ భాషలో కావాలి?", "caller: తెలుగులో కావాలి అండి."],
+      "filed": null,
+      "unlisted": "తెలుగులో",
+      "expect": "Telugu"
+    },
+    {
+      "id": "te_romanised_android",
+      "business": "bank app onboarding",
+      "language": "te-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: Meedi Android phone aa leka iPhone aa?", "caller: Aandroid phone undi andi."],
+      "filed": "Other",
+      "expect": "Android"
+    },
+    {
+      "id": "hi_salon_cash_unlisted",
+      "business": "salon",
+      "language": "hi-IN",
+      "label": "Payment",
+      "choices": ["Cash", "Card", "UPI", "Other"],
+      "transcript": ["agent: पेमेंट कैसे करेंगे?", "caller: कैश में दूँगी."],
+      "filed": null,
+      "unlisted": "कैश",
+      "expect": "Cash"
+    },
+    {
+      "id": "hi_pharmacy_iphone_read_as_other",
+      "business": "pharmacy app",
+      "language": "hi-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: आपके पास कौन सा फ़ोन है?", "caller: आईफ़ोन है जी."],
+      "filed": "Other",
+      "expect": "iPhone"
+    },
+    {
+      "id": "hi_android_said_with_a_refusal",
+      "business": "pharmacy app",
+      "language": "hi-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: आईफ़ोन है?", "caller: आईफ़ोन नहीं, एंड्रॉइड है."],
+      "filed": "Other",
+      "expect": "Android"
+    },
+    {
+      "id": "hi_app_language_hindi",
+      "business": "kirana ordering app",
+      "language": "hi-IN",
+      "label": "App language",
+      "choices": ["Telugu", "English", "Hindi", "Other"],
+      "transcript": ["agent: ऐप किस भाषा में चाहिए?", "caller: हिंदी में."],
+      "filed": "Other",
+      "expect": "Hindi"
+    },
+    {
+      "id": "en_another_make_stays_other",
+      "business": "garage booking app",
+      "language": "en-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: Is it an Android or an iPhone?", "caller: Neither, I use a Nokia feature phone."],
+      "filed": "Other",
+      "expect": "Other",
+      "offline": null
+    },
+    {
+      "id": "en_open_is_not_iphone",
+      "business": "food delivery app",
+      "language": "en-IN",
+      "label": "Which phone",
+      "choices": ["Android", "iPhone", "Other"],
+      "transcript": ["agent: Which phone do you have?", "caller: I cannot open the app, it is my wife's phone."],
+      "filed": null,
+      "expect": null,
+      "offline": null
+    },
+    {
+      "id": "en_card_payment",
+      "business": "tailor",
+      "language": "en-IN",
+      "label": "Payment",
+      "choices": ["Cash", "Card", "UPI", "Other"],
+      "transcript": ["agent: How will you pay?", "caller: By card."],
+      "filed": "Card",
+      "expect": "Card"
+    }
+  ],
+  "callback_times": [
+    {
+      "id": "te_this_monday_booked",
+      "business": "farm app onboarding",
+      "language": "te-IN",
+      "called_at": "2026-12-01T12:35:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "ఈ సోమవారం",
+      "asked": true,
+      "booked_at": "2026-12-07T12:30:00+05:30",
+      "requested_day": "2026-12-07",
+      "requested_clock": null,
+      "expect": "Mon 7 Dec, 12:30 pm"
+    },
+    {
+      "id": "te_this_monday_not_booked",
+      "business": "farm app onboarding",
+      "language": "te-IN",
+      "called_at": "2026-12-01T12:35:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "ఈ సోమవారం ఇదే టైంకి",
+      "asked": true,
+      "booked_at": null,
+      "requested_day": "2026-12-07",
+      "requested_clock": "12:30",
+      "expect": "Mon 7 Dec, 12:30 pm"
+    },
+    {
+      "id": "hi_tomorrow_evening_business_field",
+      "business": "salon",
+      "language": "hi-IN",
+      "called_at": "2026-12-02T10:00:00+05:30",
+      "field": {"key": "call_back_time", "label": "Call Back Time", "type": "text"},
+      "said": "कल शाम को",
+      "asked": false,
+      "booked_at": null,
+      "requested_day": "2026-12-03",
+      "requested_clock": "18:00",
+      "expect": "Thu 3 Dec, 6:00 pm"
+    },
+    {
+      "id": "en_next_friday_day_only",
+      "business": "garage",
+      "language": "en-IN",
+      "called_at": "2026-12-02T16:10:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "next Friday",
+      "asked": true,
+      "booked_at": null,
+      "requested_day": "2026-12-11",
+      "requested_clock": null,
+      "expect": "Fri 11 Dec"
+    },
+    {
+      "id": "en_booked_slot_wins_over_the_words",
+      "business": "coaching centre",
+      "language": "en-IN",
+      "called_at": "2026-12-02T09:05:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "after lunch tomorrow",
+      "asked": true,
+      "booked_at": "2026-12-03T14:00:00+05:30",
+      "requested_day": null,
+      "requested_clock": null,
+      "expect": "Thu 3 Dec, 2:00 pm"
+    },
+    {
+      "id": "en_callback_date_field_takes_the_iso_day",
+      "business": "pharmacy",
+      "language": "en-IN",
+      "called_at": "2026-12-02T23:50:00+05:30",
+      "field": {"key": "callback_date", "label": "Callback date", "type": "date"},
+      "said": "2026-12-02",
+      "asked": true,
+      "booked_at": "2026-12-03T10:00:00+05:30",
+      "requested_day": "2026-12-03",
+      "requested_clock": "10:00",
+      "expect": "2026-12-03"
+    },
+    {
+      "id": "en_words_with_no_day_are_kept",
+      "business": "tailor",
+      "language": "en-IN",
+      "called_at": "2026-12-02T11:00:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "sometime later",
+      "asked": true,
+      "booked_at": null,
+      "requested_day": null,
+      "requested_clock": null,
+      "expect": null
+    },
+    {
+      "id": "te_visit_time_without_a_call_back_is_kept",
+      "business": "salon",
+      "language": "te-IN",
+      "called_at": "2026-12-02T11:00:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": "శనివారం సాయంత్రం",
+      "asked": false,
+      "booked_at": null,
+      "requested_day": null,
+      "requested_clock": null,
+      "expect": null
+    },
+    {
+      "id": "hi_empty_field_stays_empty_beside_a_booking",
+      "business": "clinic",
+      "language": "hi-IN",
+      "called_at": "2026-12-02T11:00:00+05:30",
+      "field": {"key": "preferred_time", "label": "Preferred time", "type": "text"},
+      "said": null,
+      "asked": true,
+      "booked_at": "2026-12-03T11:00:00+05:30",
+      "requested_day": null,
+      "requested_clock": null,
+      "expect": null
+    }
+  ]
+}
