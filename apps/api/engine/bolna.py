@@ -916,7 +916,9 @@ class BolnaEngine:
             # The caller's last question, asked over the goodbye, is still answered.
             "interruptible_hangup_message": True,
             "call_hangup_message": None,
-            "number_of_words_for_interruption": cfg.interrupt_words,
+            # The agent stops on MORE words than this, and 0 switches being interrupted off
+            # (`bolna-ai/bolna@dd8c71d`, `InterruptionManager.should_trigger_interruption`).
+            "number_of_words_for_interruption": max(cfg.interrupt_words - 1, 1),
             # Sarvam ends a turn on its own clock and Bolna's end-of-speech wait does not
             # reach it; this is the wait that applies to every recogniser
             # (`agent-setup/engine-tab.md`, "Linear Delay still applies to every
