@@ -417,6 +417,32 @@ LESSONS["changed_place"] = Lesson(
     "Say where something is only when your steps or information say it; otherwise ask what "
     "they see on the screen.",
 )
+# --- The production call of 1 Dec 2026 (D-1088) ---------------------------------------
+LESSONS["spelled_out"] = Lesson(
+    "Spelled a word letter by letter unasked",
+    "Say a web address or a name once, as its words read; spell it only when asked.",
+    "engine.ADDRESS_RULE",
+)
+LESSONS["asked_answered"] = Lesson(
+    "Asked an answered question again",
+    "Take the caller's answer, or ask what they meant in new words.",
+    "engine.TURN_START_REMINDER",
+)
+LESSONS["restated"] = Lesson(
+    "Said its last point again in other words",
+    "Take what the caller said and move on, or close politely.",
+    "engine.TURN_START_REMINDER",
+)
+LESSONS["invented_label"] = Lesson(
+    "Named a button nothing gave it",
+    "Name only what the steps give; otherwise ask what they see on the screen.",
+    "engine.WALK_THROUGH_REMINDER; SCREEN_PLACE_RULE",
+)
+LESSONS["unbacked_claim"] = Lesson(
+    "Said something about the business that its facts do not say",
+    "Say only what the facts or the caller said; otherwise say the team will confirm.",
+    "BUSINESS FACTS",
+)
 LESSONS["ignored_change"] = Lesson(
     "Carried on when the caller changed an earlier choice",
     "Go back and change it as they asked, then go on from where you were.",

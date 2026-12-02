@@ -475,8 +475,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How adventurous agents' wording is",
         "In tenths, 0 to 20. Lower keeps replies closer to the script; higher varies them.",
         _THINNEST,
-        details="ThinnestAI's temperature for its own models; their default is 0.3. An agent "
-        "on our own Gemini 3 model runs at Google's default, 1.0, which Google asks to keep.",
+        details="Every agent's temperature, on ThinnestAI's models and on our own Gemini alike; "
+        "their default is 0.3.",
     ),
     "thinnest_thinking_delay_ms": _m(
         "voice-engine",
@@ -612,6 +612,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Longest call of an agent with no length of its own",
         "The cost guard for every agent whose business has not set its own longest call.",
         details="Held to ThinnestAI's 20-minute ceiling.",
+    ),
+    "callback_offer_round_minutes": _m(
+        "calling-limits",
+        "limits",
+        "Offered call-back time, rounded up to",
+        "A caller who names only a day is offered this call's time that day, rounded up.",
+        details="Asked once as a question; booked only if they agree.",
     ),
     "trial_studio_minutes": _m(
         "calling-limits",
@@ -2080,6 +2087,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
+    "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
     "thinnest_agents_per_workspace": ControlHint(unit="agents"),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),

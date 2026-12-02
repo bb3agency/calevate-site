@@ -758,6 +758,9 @@ class Settings(BaseSettings):
     #: synthesis; once reached, a Studio test call is refused and Clear ones go on. 0 refuses
     #: every Studio test call.
     trial_studio_minutes: int = Field(default=15, ge=0, le=1000)
+    #: A caller who names a call-back day but no time is offered this call's own time of day
+    #: on that day, rounded up to this many minutes (`calling_window.offer_on_day`, D-1088).
+    callback_offer_round_minutes: int = Field(default=30, ge=1, le=60)
     #: The name of the agent a new account starts with: the free trial's agent and the paid
     #: tiers' starter agent (founder, 16 Nov 2026; `agents/default_agent`). No full stop or
     #: line break, so `first_run/names.identity_with_name` can find it again in the script.

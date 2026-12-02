@@ -81,7 +81,7 @@ def test_numbers_are_read_digit_by_digit_in_two_fives_from_the_first_time() -> N
 
 
 def test_later_asks_a_day_and_time_and_books_only_where_call_backs_are_kept() -> None:
-    assert "Ask the day and time; book just what they say" in CALL_BACK_TIME_RULE
+    assert "Ask the day and time once" in CALL_BACK_TIME_RULE
     assert CALL_BACK_TIME_RULE in _layer(_cfg(), "what_you_can_do")
     assert CALL_BACK_TIME_RULE not in _layer(_cfg(callbacks_offered=False), "what_you_can_do")
 

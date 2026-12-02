@@ -883,6 +883,10 @@
       "a fingerprint or face scan": {
         "said": ["\\bfinger\\s?prints?\\b", "\\bface\\s?id\\b", "\\bface\\s+unlock\\b", "\\bbiometrics?\\b", "వేలిముద్ర", "ఫింగర్[\\s‌]?ప్రింట్", "फिंगर[\\s‌]?प्रिंट"],
         "backed_by": []
+      },
+      "working offline": {
+        "said": ["\\boff-?line\\b", "\\bwithout\\s+(?:the\\s+|an\\s+)?internet\\b", "\\bno\\s+internet\\b", "ఆఫ్[\\s‌]?లైన్", "ఇంటర్నెట్[\\s‌]*లేకుండా", "ऑफ़[\\s‌]?लाइन", "ऑफ[\\s‌]?लाइन", "इंटरनेट\\s*के\\s*बिना"],
+        "backed_by": []
       }
     },
     "teach_questions._HOURS_PATTERN": "గంటల|సమయం|बजे|खुल",
@@ -1166,9 +1170,13 @@
       "delivery": ["delivery"],
       "class": ["class", "course", "batch"],
       "parking": ["parking"]
-    }
+    },
+    "turn_checks._LETTER_NAMES": ["ఏ", "బీ", "సీ", "డీ", "ఈ", "ఎఫ్", "జీ", "హెచ్", "ఐ", "జే", "కే", "ఎల్", "ఎం", "ఎమ్", "ఎన్", "ఓ", "పీ", "క్యూ", "ఆర్", "ఎస్", "టీ", "యు", "యూ", "వీ", "డబ్ల్యూ", "డబ్ల్యు", "ఎక్స్", "వై", "జెడ్", "జడ్", "ए", "बी", "सी", "डी", "ई", "एफ", "जी", "एच", "आई", "जे", "के", "एल", "एम", "एन", "ओ", "पी", "क्यू", "आर", "एस", "टी", "यू", "वी", "डब्ल्यू", "एक्स", "वाई", "ज़ेड", "जेड"],
+    "turn_checks._SPELL_ASKED": "\\bspell|స్పెల్|స్పెల్లింగ్|అక్షరాలు|स्पेल|स्पेलिंग|अक्षर"
   },
   "notes": {
+    "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
+    "turn_checks._SPELL_ASKED": "A caller asking to have a word spelled ('spell it', Telugu and Hindi 'letters'): after that, spelling letter by letter is the answer, not a fault (turn_checks spelled_out). Ignoring case. Emptying it counts every spelled word as a fault.",
     "draft_checks.GENERIC_WORDS": "Words many unrelated lead-detail labels share ('type', 'status', 'details'): sharing one says nothing about two details overlapping, and a label made only of them names nothing (apps/api/agents/draft_checks.py content_words and is_filler, read by every lead-detail draft and suggestion, the outcome draft and the stage names). Lower case, matched whole. Emptying it makes every word of a label count, so 'Customer details' is offered and 'Call outcome' beside 'Visit outcome' reads as one detail. English: labels are written for the owner in English.",
     "draft_checks._SENSITIVE_ASK": "A lead detail no list may ask a caller for: an identity document, a money credential or a sensitive trait (draft_checks.asks_sensitive; SECURITY-COMPLIANCE §4's redaction classes). Matched on the English label, ignoring case. Emptying it lets a drafted 'Aadhaar number' or 'Bank account' detail reach the owner.",
     "owner_plan_shapes._DANGLING": "What is left at the end of a one-device step's name once its device is taken off ('Install on' after 'Android' goes), trimmed so the grouped step reads 'Install' (apps/api/agents/owner_plan_shapes.py _without_device). Matched at the end of the name, ignoring case. Emptying it leaves those words on the name.",
@@ -1228,7 +1236,7 @@
     "script_lint._MIXED_PERSON": "A first-person future verb (Telugu -ుంటాను/-తాను 'I will', Hindi -ूँगा/-ूँगी) followed straight away by a polite imperative (-ండి, -िए/-ें) in one clause: 'I will note it, do it' of one action (Rytu Khata, 28 Nov 2026). Added 28 Nov 2026 (D-1059 second pass); NEEDS NATIVE REVIEW.",
     "script_lint._STATES_REASON": "Words that say why the call is made ('to find out', 'to check', 'I called', 'I am calling'), which a check-in call's first turn says before it asks. Added 28 Nov 2026 (D-1059 second pass); NEEDS NATIVE REVIEW.",
     "script_lint._OFFERS_HELP": "An offer of support, a help line or a support team that one of the owner's facts must state before a line may say it (the invented 'free support from our Hyderabad team', 28 Nov 2026, D-1059). Team alone is not listed: 'I will pass your details to our team' offers nothing. NEEDS NATIVE REVIEW. 28 Nov 2026 second pass: the English loans 'free service', 'free help', 'help desk' and 'help team' in Telugu and Hindi letters (a Telugu answer called the product a free support service); 'free' alone is not listed, since in Telugu it also means having time. NEEDS NATIVE REVIEW.",
-    "script_lint._GROUNDED_THINGS": "Things a line Pip writes may name only where the owner's facts, request or knowledge name them too (apps/api/agents/script_lint.py unbacked_thing): a sign-in credential, a fee, a branch, an identity document. Each row: 'said', how a line names it, in English, Telugu and Hindi letters; 'backed_by', other words in the owner's text that already cover it (a price or 'free' covers a line about charges). Added 30 Nov 2026 after a draft told a farmer to 'enter the password' for an app that signs in by OTP. NEEDS NATIVE REVIEW.",
+    "script_lint._GROUNDED_THINGS": "Things a line Pip writes may name only where the owner's facts, request or knowledge name them too (apps/api/agents/script_lint.py unbacked_thing): a sign-in credential, a fee, a branch, an identity document. Each row: 'said', how a line names it, in English, Telugu and Hindi letters; 'backed_by', other words in the owner's text that already cover it (a price or 'free' covers a line about charges). Added 30 Nov 2026 after a draft told a farmer to 'enter the password' for an app that signs in by OTP. 'working offline' added 2 Dec 2026 (D-1088) after an agent on a call told a farmer the app works offline, which nothing it was given said; the in-call check (turn_checks unbacked_claim) reads the same rows. NEEDS NATIVE REVIEW.",
     "script_lint._OFFERS_FREE": "The word for free (no charge) that a fact must state before a line may say it. The borrowed 'free' is not listed: it also means 'when you are free'. NEEDS NATIVE REVIEW.",
     "script_lint._INVITES_CONTACT": "Asking the person to call or contact the business ('call us any time'), which a placed call may say only where a fact gives a way to reach it. Up to 30 characters may sit between 'us' and 'call', for 'any time' and the like. NEEDS NATIVE REVIEW.",
     "script_lint._AFTER_CLAUSE": "'After it opens', 'once that is done': a line that says it before an action gives the next step before the person has done this one. Added after the English kept in code.",

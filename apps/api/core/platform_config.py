@@ -385,6 +385,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "campaign_script_repair_rounds": AppliesRule(LIVE),
     # D-1086: each read through `get_settings()` where it is used, on every request or run.
     "script_outline_repair_rounds": AppliesRule(LIVE),
+    # D-1088: read through `get_settings()` on each call-back tool request.
+    "callback_offer_round_minutes": AppliesRule(LIVE),
     "copilot_number_check_retries": AppliesRule(LIVE),
     "copilot_number_check_floor": AppliesRule(LIVE),
     "weekly_summary_repairs": AppliesRule(LIVE),

@@ -985,25 +985,17 @@ def keeps_default_temperature(model: str) -> bool:
     return spec is not None and TEMPERATURE_KEEP_DEFAULT in spec.traps
 
 
-#: Google's default temperature for a Gemini 3 model, the value `TEMPERATURE_KEEP_DEFAULT`
-#: asks to keep (its evidence, read 15 Oct 2026). Google repeats the advice for "earlier
-#: Gemini 3 models": "keep these parameters at their default values to avoid degraded
-#: reasoning performance" (aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026).
-GEMINI_3_DEFAULT_TEMPERATURE: Final = 1.0
-
-
 def call_temperature(cfg: AgentConfig) -> float:
-    """The wording temperature an agent's calls run at.
+    """The wording temperature an agent's calls run at: the console's
+    `thinnest_agent_temperature_tenths`, whichever model answers.
 
-    ThinnestAI cannot be told to send no temperature: its agent always holds one (0.3 unless
-    set) and passes it to our own Gemini key too (ThinnestAI, 28 Oct 2026). So an agent whose
-    calls run on our own model, where that model must keep Google's default, is published
-    with that default; every other agent runs at the console's `thinnest_agent_temperature_
-    tenths`, which governs ThinnestAI's own models.
+    ThinnestAI cannot be told to send no temperature: its agent always holds one and passes it
+    to our own Gemini key too (VENDOR-STATED 28 Oct 2026). D-1078 published our own Gemini 3
+    agents at Google's default 1.0 (`TEMPERATURE_KEEP_DEFAULT`); on the production call of
+    1 Dec 2026 such an agent opened nearly every reply with a reaction, re-asked the call-back
+    time three times and talked 85% of the call, so the console's figure governs again
+    (D-1088). Raising it for one model is a console change, not a code change.
     """
-    own = cfg.engine_own_model
-    if own and keeps_default_temperature(own):
-        return GEMINI_3_DEFAULT_TEMPERATURE
     return cfg.temperature
 
 
@@ -3376,18 +3368,36 @@ SCREEN_PLACE_RULE: Final = (
 ScreenVerb = Literal["tap", "click"]
 
 
+#: How a web address is said (D-1088). On the production call of 1 Dec 2026 the agent spelled
+#: "rytukhata.com" letter by letter in Telugu letters, the first time and again when the
+#: caller landed on another site: the bullet's own example was a spelled address and it
+#: allowed spelling "if they cannot find it". Now an address is its words, said once, and
+#: letters only when the caller asks for them (the 9 Nov 2026 sources: Retell's prompt
+#: situation guide, Phonic's spelling default).
+ADDRESS_RULE: Final = (
+    'Say a web address once, as its words read, "dot" as a word, no www; letter by letter '
+    "only if they ask you to spell it."
+)
+#: A web address written in a script or step: a word, a dot, then letters, no space.
+_WEB_ADDRESS: Final = re.compile(r"\b[A-Za-z0-9-]{2,}\.[A-Za-z]{2,24}\b")
+
+
 def screen_steps_bullet(language: str | None, verb: ScreenVerb = "tap") -> str:
     """The HOW TO SPEAK bullet a screen agent carries, with its language's spelled example."""
     example = spelled_address(language)
     spelled = f' ("{example}")' if example else ""
     return (
         f"- They follow you on their screen: one step a turn, naming what to {verb} once, "
-        "by its label word for word, never again in brackets or other letters. Say a web address "
-        "once, as it reads, no www: a word as a word, initials each by its English letter "
-        f'name in the call\'s letters, a comma between, "dot" as a word{spelled}. Spell a word '
-        "by letters only if they cannot find it, or send the link if a tool can. "
-        f"{SCREEN_PLACE_RULE}\n"
+        "by its label word for word, never again in brackets or other letters. "
+        f"{ADDRESS_RULE} Spelling, or initials: each by its English letter name in the "
+        f"call's letters, a comma between{spelled}. Not found? Ask what they see, or send "
+        f"the link if a tool can. {SCREEN_PLACE_RULE}\n"
     )
+
+
+def names_web_address(cfg: AgentConfig) -> bool:
+    """Whether the agent's script or steps write a web address it may have to say."""
+    return bool(_WEB_ADDRESS.search(f"{cfg.system_prompt or ''} {_steps_text(cfg)}"))
 
 
 def _steps_text(cfg: AgentConfig) -> str:
@@ -3465,9 +3475,10 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
         )
     elif not cfg.caller_has_screen:
         # A walk-through with the screen switch off still names buttons from its steps; the
-        # screen bullet, which carries this rule, is not there to say it.
+        # screen bullet, which carries this rule and the address rule, is not there to say it.
+        address = f" {ADDRESS_RULE}" if names_web_address(cfg) else ""
         for bullet in (_STEPS_BULLET, _SCRIPT_STEPS_BULLET):
-            guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}\n")
+            guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}{address}\n")
     if any(line.strip() == _ENDING_SECTION for line in script.splitlines()):
         guidance = guidance.replace(_CLOSE_BULLET, _SCRIPT_CLOSE_BULLET)
     return guidance
@@ -3542,12 +3553,14 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     # the model did not read any of those as facts it lacked. Every item is worded for any
     # business ("what is available", not one trade's projects or stock): this reaches every
     # agent, and a trade's own cautions come from its starter (`verticals.json` `caution`).
+    # "Does or needs" (D-1088): asked what an app was for, an agent listed what it does and
+    # added that it works offline, which "what something is" did not read as covering.
     return (
         "--- BUSINESS FACTS ---\n"
         f"{where} Say only what your facts or the caller said, never a guess: a place or "
         "address, what is available, a price, an offer, how long something takes, what "
-        "something is or how it is made, anything medical, legal or financial, how such "
-        "businesses usually work, a reassurance, or how they found you."
+        "something is, does or needs, or how it is made, anything medical, legal or "
+        "financial, how such businesses usually work, a reassurance, or how they found you."
         f"{'' if pack else _NAMES_RULE} Two possible answers? Ask which."
     )
 
@@ -3670,9 +3683,18 @@ OWN_RULES_HANDOVER_RULE: Final = (
 #: (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/voice.md:355-357`), and a
 #: rule a model reads last weighs more than one buried mid-prompt. The rules also stay in HOW
 #: TO SPEAK, which is what the practice chat reads (D-856); here they are a repeat on purpose.
+#: D-1088 adds what the production call of 1 Dec 2026 broke with every one of these rules
+#: already in HOW TO SPEAK: a reaction (OK, glad, good, no problem) before nearly every reply,
+#: replies of four and five sentences (the agent held 85% of the talk), "icon" and "Chrome"
+#: glossed again in English in brackets, the same "when are you free?" three times and the
+#: booked time twice in one reply, and a question the caller had answered asked again with
+#: an option added.
 TURN_START_REMINDER: Final = (
-    " Start every reply with its point, never with a word of agreement or praise. Say the "
-    "polite word at most once a reply, never right after a word that is already polite."
+    " Start every reply with its point, never with a word of agreement, thanks, praise or "
+    "comfort. Two short sentences at most, then stop. Say the polite word at most once a "
+    "reply, never right after a word that is already polite. Never write anything in "
+    "brackets; say each word once. Never repeat a sentence of this reply or your last one, "
+    "or ask again what they answered, even with an option added."
 )
 CALL_INSTRUCTIONS: Final = (
     "You are on a phone call, speaking out loud: the caller hears every word and sees "
@@ -3700,7 +3722,18 @@ _PHONE_TOUCH: Final = (
 _COMPUTER_TOUCH: Final = (
     " You cannot touch their computer: say what they click, never that you are doing it."
 )
+#: Read last on a call by an agent that walks callers through steps (D-1088). On the call of
+#: 1 Dec 2026 one turn said open Chrome, type the address, open it and tell me what you see,
+#: and the next named a "Tap here to install" button no step gave; PROCEDURE_LEAD and the
+#: place rule said both, mid-prompt.
+WALK_THROUGH_REMINDER: Final = (
+    " Give one action a turn, then stop for their answer. Name only a button or screen your "
+    "steps give; for anything else, ask what they see."
+)
+
+
 SCREEN_STEP_REMINDER: Final = (
+    f"{WALK_THROUGH_REMINDER}"
     " When they say a step is done, give the next one straight away, and never ask them to "
     f"tell you when it is done.{_PHONE_TOUCH}"
     ' A "no" or "why" that does not fit the step '
@@ -3720,7 +3753,9 @@ COMPUTER_SCREEN_CALL_INSTRUCTIONS: Final = SCREEN_CALL_INSTRUCTIONS.replace(
 def call_instructions(cfg: AgentConfig) -> str:
     """Our call frame for this agent, sent while `sends_our_call_rules` holds."""
     if not cfg.caller_has_screen:
-        return CALL_INSTRUCTIONS
+        # A screen agent's frame carries the walk-through reminder already.
+        walks = walks_callers_through(cfg)
+        return f"{CALL_INSTRUCTIONS}{WALK_THROUGH_REMINDER}" if walks else CALL_INSTRUCTIONS
     return SCREEN_CALL_INSTRUCTIONS if screen_on_phone(cfg) else COMPUTER_SCREEN_CALL_INSTRUCTIONS
 
 
@@ -3771,8 +3806,12 @@ NAME_RULE: Final = (
 #: "Book just what they say" (29 Nov 2026): told "call me back in two days", an
 #: agent booked ten in the morning, a time nobody said. Saying it back once is the tool's
 #: answer (`worker/in_call_tools`), read at the moment it applies.
+#: "Once" and the day-only offer (D-1088): on the call of 1 Dec 2026 the agent asked when the
+#: caller was free three times, then the time on Monday three times. A day alone now gets one
+#: concrete time from the call-back tool (`calling_window.offer_on_day`), asked once.
 CALL_BACK_TIME_RULE: Final = (
-    "- Later, a call back, or they will call? Ask the day and time; book just what they say."
+    "- Later, a call back, or they will call? Ask the day and time once; a day only? Book it "
+    "alone and ask the time the tool offers. Book only what they say or agree to."
 )
 
 #: The business's own questions are ASKED, not only listened for (D-969). On the Rytu Khata

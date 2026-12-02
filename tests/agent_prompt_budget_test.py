@@ -158,8 +158,9 @@ def test_a_long_realistic_script_fits_with_margin() -> None:
 #: until D-1022, 19 Nov 2026, whose conversation rules are 114; 2,265 until D-1026, 22 Nov
 #: 2026, whose "Said first" line and rule are 77; 2,185 until 29 Nov 2026, whose conversation
 #: rules outgrew the step-list lead's share by 13 and whose never-place-a-button rule, said on
-#: every walk-through and not only on a screen agent, is 120).
-GUIDED_MARGIN = MAX_PINNED_CHARS + 2_052
+#: every walk-through and not only on a screen agent, is 120; 2,052 until D-1088, 2 Dec 2026,
+#: whose call-back day-only offer and "does or needs" facts item are 62).
+GUIDED_MARGIN = MAX_PINNED_CHARS + 1_990
 
 
 def _guided(job: str) -> CallScript:
@@ -314,8 +315,12 @@ def test_an_inbound_lines_engine_agent_that_places_calls_fits_the_same_margins()
 #: polite-word rules said once more in our call rules, which a call reads last. Both were
 #: already in HOW TO SPEAK and the register line, and a reply opening with agreement or
 #: praise came anyway, so this is a deliberate repeat, not a new rule.
-PER_CALL_MAX = 7_778
-PER_CALL_ONE_LANGUAGE_MAX = 7_004
+#: The production call of 1 Dec 2026 RAISED both by 86 (7,864/7,090, D-1088): our call rules
+#: (read last) add the two-sentence cap, no brackets, no repeated sentence or answered
+#: question, and the call-back rule asks once and books a day alone at the tool's offered
+#: time. Each was broken on that call with the HOW TO SPEAK version in the prompt.
+PER_CALL_MAX = 7_864
+PER_CALL_ONE_LANGUAGE_MAX = 7_090
 
 
 def _platform_only(languages_extra: list[str]) -> AgentConfig:

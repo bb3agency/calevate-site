@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Final, Literal
 
+from calevate_shared import spoken_marks
 from calevate_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
@@ -3006,10 +3007,10 @@ def contact_channels(text: str) -> frozenset[str]:
     return frozenset(found)
 
 
-#: A bracketed aside, or a lone bracket. Every character of a line the agent copies is
-#: spoken (D-739), so "యాడ్ టు హోమ్ స్క్రీన్ (Add to Home screen)" is said twice, once with its
-#: brackets read as pauses. Curly braces are merge fields (`{{name}}`) and are not brackets.
-BRACKETED: Final = re.compile(r"\[[^\]]{0,200}\]|\([^()]{0,200}\)|[\[\]()]")
+#: A bracketed aside, or a lone bracket (`spoken_marks.BRACKETED`). Every character of a line
+#: the agent copies is spoken (D-739), so a label in the call's letters followed by "(Add to
+#: Home screen)" is said twice, once with its brackets read as pauses.
+BRACKETED: Final = spoken_marks.BRACKETED
 
 
 def bracket_problems(script: CallScript) -> list[str]:

@@ -31,6 +31,7 @@ from calevate_shared.opening_notices import (
 )
 from calevate_shared.spoken_guard import (
     HONORIFICS_PER_LINE,
+    brackets_problem,
     honorific_count,
     honorific_said_twice,
     markdown_problem,
@@ -622,6 +623,8 @@ def said_line_problem(
     opening on a call the agent places, with room for its name and reason (`opening_most`)."""
     if (marked := markdown_problem(where, text)) is not None:
         return marked
+    if (bracketed := brackets_problem(where, text)) is not None:
+        return bracketed
     if claims_done(text):
         return (
             f"{where}: says an order or details are noted or done; say the team will confirm "

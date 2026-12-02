@@ -114,8 +114,9 @@ _OPT_OUT_DESCRIPTION = (
 #: morning on its own (Rytu Khata call of 29 Nov 2026), reading "resolve it yourself" as leave
 #: to choose. Resolving is only turning their words into a date and a clock time.
 _CALLBACK_DESCRIPTION = (
-    "Book a call back for this caller. Ask which day and time suit them; given only one, ask "
-    "for the other. Book exactly what they said, never a day or time they did not say, as a "
+    "Book a call back for this caller. Ask once which day and time suit them, never again. "
+    "Given a day only, call it with that day and the time left empty: the answer offers a "
+    "time to ask once. Book only what they said or agreed to, as a "
     "calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never pass their "
     "words. Call it FIRST with confirmed set to no, before you say any time yourself; say the "
     "answer's time to them once, and only when they agree call it again with confirmed set to "
@@ -167,8 +168,9 @@ def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, .
                 ),
                 ActionParam(
                     "callback_time",
-                    "The time, as HH:MM on a 24-hour clock, Indian time. 4 PM is 16:00.",
-                    True,
+                    "The time, as HH:MM on a 24-hour clock, Indian time. 4 PM is 16:00. Empty "
+                    "when they gave a day only.",
+                    False,
                 ),
                 ActionParam(
                     "confirmed",
