@@ -41394,7 +41394,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "engine_key" | "own_keys" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            code: "engine_key" | "own_keys" | "speech_data_use" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
             /** Fix Path */
             fix_path: string | null;
             /** Label */

@@ -353,6 +353,7 @@ async def test_owning_a_number_retires_the_test_copy(
     async def _nothing(*_a: Any, **_k: Any) -> int:
         return 0
 
+    monkeypatch.setattr(workspace_jobs, "call_connected_on", _nothing)
     monkeypatch.setattr(workspace_jobs, "retire_in_call_actions", _nothing)
     monkeypatch.setattr(workspace_jobs, "retire_agent_webhook", _nothing)
     with selected(engine):

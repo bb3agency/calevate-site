@@ -67110,6 +67110,7 @@
             "enum": [
               "engine_key",
               "own_keys",
+              "speech_data_use",
               "carrier",
               "stream_address",
               "callback_address",
