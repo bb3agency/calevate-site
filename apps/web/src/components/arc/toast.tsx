@@ -377,7 +377,7 @@ function ToastCard({
           ) : null}
           {toast.code ? (
             <p className="mt-1 font-mono text-[11px] leading-4 text-ink-faint">
-              <span className="sr-only">Error code </span>
+              <span className="font-sans">Error code </span>
               {toast.code}
             </p>
           ) : null}

@@ -102,7 +102,7 @@ async def read_call_lines(session: AsyncSession, *, tenant_id: UUID) -> CallLine
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     chosen, applied, applied_at = row[0], row[1], row[2]
     on_trial = await restricting_trial(session, tenant_id=tenant_id) is not None
     source: Literal["organization", "platform"] = "organization"
@@ -176,7 +176,7 @@ async def set_call_lines(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     before = await read_call_lines(session, tenant_id=tenant_id)
     moved = row[0] != lines
     if moved:

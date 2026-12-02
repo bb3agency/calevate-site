@@ -196,7 +196,7 @@ async def set_low_balance_line(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     value = None if threshold_inr is None else threshold_inr.quantize(PAISE, rounding=ROUNDING)
     await session.execute(
         text(

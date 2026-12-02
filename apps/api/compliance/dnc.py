@@ -434,7 +434,7 @@ def is_removable(*, scope: str, source: str | None) -> bool:
 def _consumer_optout_refusal() -> ProblemError:
     return ProblemError.business_rule(
         "dnc_consumer_optout",
-        "This number asked not to be called. That request cannot be undone here.",
+        "This number asked not to be called, and that cannot be undone here.",
         remediation=(
             "If it was recorded by mistake, or they have since asked to be called, use "
             "Restore and say which."
@@ -462,7 +462,7 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     scope, source = row[0], row[1]
     # Two named refusals rather than one `is_removable` check, because the two have
     # different remedies and a client deserves to be told which wall they hit.
@@ -495,7 +495,7 @@ async def remove_entry(session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
         if still is not None and still[0] not in REMOVABLE_SOURCES:
             raise _consumer_optout_refusal()
         # RLS refusing the write looks exactly like this. Do not report success.
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     await queue_engine_dnc_removal(
         session, tenant_id=tenant_id, entry_id=entry_id, phone_e164=str(row[2])
     )
@@ -584,7 +584,7 @@ async def optout_evidence(session: AsyncSession, *, entry_id: UUID) -> EntryEvid
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     restorable = is_restorable(scope=row[2], source=row[3])
     if row[0] is None:
         return EntryEvidence(restorable=restorable, records=[])
@@ -686,7 +686,7 @@ async def restore_optout(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     scope, source, phone = row[0], row[1], str(row[2])
     if scope == "global":
         raise ProblemError.business_rule(
@@ -712,7 +712,7 @@ async def restore_optout(
         )
     ).first()
     if locked is None:
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     newest = await _evidence_rows(session, tenant_id=tenant_id, phone_e164=phone, limit=1)
     newest_id = newest[0].id if newest else None
     if newest_id != latest_evidence_id:
@@ -729,7 +729,7 @@ async def restore_optout(
     )
     if rowcount_of(result) != 1:
         # RLS refusing the write looks exactly like this. Do not report success.
-        raise ProblemError.not_found("DNC entry")
+        raise ProblemError.not_found("Do-not-call entry")
     await queue_engine_dnc_removal(
         session, tenant_id=tenant_id, entry_id=entry_id, phone_e164=phone
     )

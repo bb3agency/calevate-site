@@ -1473,7 +1473,7 @@ async def apply_to_live(
             # Someone applied or undid between the read and the write.
             raise ProblemError.conflict(
                 "stale_pending_change",
-                "The staged script changed while this request was in flight.",
+                "The script changed while you were applying it.",
                 remediation="Reload the agent and review the current draft before applying.",
             )
         if row.is_live:
@@ -1541,7 +1541,7 @@ async def undo_staged(*, tenant_id: UUID, agent_id: UUID) -> UndoResult:
         if rowcount_of(result) == 0:
             raise ProblemError.conflict(
                 "stale_pending_change",
-                "The staged script changed while this request was in flight.",
+                "The script changed while you were applying it.",
                 remediation="Reload the agent and review the current draft before undoing.",
             )
     log.info(

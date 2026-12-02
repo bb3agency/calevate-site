@@ -61,7 +61,7 @@ async def read_switch(session: AsyncSession) -> bool:
     """RLS scopes it to the session's account (`organizations` matches on `id`)."""
     row = (await session.execute(text(_READ_SQL))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return bool(row[0])
 
 
@@ -69,7 +69,7 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
     """Set the switch; True when it moved. The row is locked first (BACKEND-PATTERNS §5)."""
     row = (await session.execute(text(_LOCK_SQL))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     await session.execute(text(_WRITE_SQL), {"enabled": enabled})
     return bool(row[0]) != enabled
 

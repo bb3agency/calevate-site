@@ -261,7 +261,7 @@ async def _require_tenant(session: AsyncSession, tenant_id: UUID) -> None:
     """An operator route names its client in the path: a uuid naming nobody is a 404,
     never a business rule about a draft that an absent account cannot have."""
     if not await tenant_exists(session, tenant_id):
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
 
 
 _REPLACE_NOTE = (

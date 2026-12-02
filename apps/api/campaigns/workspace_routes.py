@@ -1434,7 +1434,7 @@ async def save_campaign_test_numbers(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return TestNumbersOut(numbers=list(row[0]))
 
 

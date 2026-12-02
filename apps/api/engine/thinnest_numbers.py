@@ -75,7 +75,12 @@ from apps.api.engine.thinnest import (
     wire_str,
 )
 from apps.api.engine.thinnest_workspace import workspace_headers
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    unreadable_answer,
+    vendor_request,
+)
 
 ENGINE: Final = "thinnest"
 
@@ -179,14 +184,7 @@ def digits(number: str) -> str:
 
 
 def _bad(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI /phone-numbers returned {detail}.",
-    )
+    return unreadable_answer(f"/phone-numbers returned {detail}")
 
 
 def _scoped(raw: str | None, workspace: str | None) -> str | None:

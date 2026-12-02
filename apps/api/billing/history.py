@@ -326,7 +326,7 @@ async def statement_page(
         )
     ).scalar()
     if created is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     first = ist_billing_month(created)
 
     newest = current

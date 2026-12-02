@@ -168,7 +168,7 @@ async def render(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Any]:
         )
     ).first()
     if org is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     kyc = await read_kyc(session, tenant_id=tenant_id)
     needs_contact = await bp.account_needs_contact(session)
     needs_address = await bp.account_needs_address(session, tenant_id=tenant_id)

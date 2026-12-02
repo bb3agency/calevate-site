@@ -943,7 +943,7 @@ async def recompute_spend_cap(
         if not await tenant_exists(session, tenant_id):
             # A mistyped uuid must not answer 200 with a cheerful "not capped" — read
             # mid-incident that says "fixed" while the real client is still stopped.
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Client")
 
         before = await read_spend_counters(session, tenant_id=tenant_id)
         # `None` means there is no row for the CURRENT month (nothing metered yet, or a row
@@ -1552,7 +1552,7 @@ async def recopy_call_recording_route(
     """
     async with tenant_session(tenant_id) as session:
         if not await tenant_exists(session, tenant_id):
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Client")
         target = await recopy_target(session, call_id)
     if target.refusal == "call_not_found":
         raise ProblemError.not_found("Call")

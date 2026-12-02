@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from apps.api.core import client_copy
 from apps.api.core.alerting import FailureStage, alert
 from apps.api.core.context import correlation_id_var
 from apps.api.core.logging import get_logger
@@ -308,7 +309,7 @@ def _message_for(rule: str, label: str, ctx: Mapping[str, Any], msg: str) -> str
     if rule in ("literal_error", "enum"):
         # pydantic quotes each choice ("'a' or 'b'"); the quotes are punctuation from a
         # repr, and the choices themselves are what the person picks between.
-        expected = str(ctx.get("expected") or "").replace("'", "").strip()
+        expected = _spoken(str(ctx.get("expected") or "").replace("'", "").strip())
         return (
             f"{label} has to be one of: {expected}."
             if expected
@@ -605,6 +606,11 @@ class ProblemError(Exception):
         )
 
 
+def _spoken(value: str) -> str:
+    """A stored status or choice as a person says it: `in_progress` -> "in progress"."""
+    return value.replace("_", " ")
+
+
 class InvalidStatusTransitionError(ProblemError):
     """The CAS-lost-the-race / illegal-state-machine-move error (BACKEND-PATTERNS §5)."""
 
@@ -613,7 +619,8 @@ class InvalidStatusTransitionError(ProblemError):
             kind="conflict",
             code="invalid_status_transition",
             title="That change is not possible",
-            detail=f"A {entity} cannot go from {frm} to {to}.",
+            # Statuses are stored `snake_case`; a person reads "in progress".
+            detail=f"A {entity} cannot go from {_spoken(frm)} to {_spoken(to)}.",
             remediation="Reload the page — someone else may have changed it.",
         )
 
@@ -648,10 +655,16 @@ def validation_fields(exc: Exception) -> list[dict[str, str]]:
 
 def problem_response(exc: ProblemError, path: str) -> JSONResponse:
     """The one problem+json renderer: the exception handlers here and the middlewares in
-    `core/middleware.py`, which answer before routing, both speak through it."""
+    `core/middleware.py`, which answer before routing, both speak through it.
+
+    `client_copy.for_client` is the last step on purpose: it is the one place every refusal
+    passes, so text assembled at run time is checked as surely as a literal."""
+    content, leaked = client_copy.for_client(exc.as_problem(path), path)
+    if leaked is not None:
+        log.warning("client_problem_text_replaced", extra={"code": exc.code, "leak": leaked})
     return JSONResponse(
         status_code=exc.status,
-        content=exc.as_problem(path),
+        content=content,
         media_type=PROBLEM_CONTENT_TYPE,
         headers=exc.headers,
     )
@@ -833,7 +846,10 @@ def install_error_handlers(app: FastAPI) -> None:
         # you are doing" when the thing to change is how the caller is calling.
         by_status_remediation: dict[int, str] = {
             404: "Check the address. If a link inside Calevate brought you here, contact us.",
-            405: "Use the method this address accepts — /docs lists them.",
+            405: (
+                "This address does not take that method. If a link inside Calevate brought "
+                "you here, contact us."
+            ),
         }
         # STARLETTE'S OWN TITLES ARE NOT SENTENCES A PERSON READS: an unknown address
         # arrives as "Not Found", a wrong verb as "Method Not Allowed", and both were

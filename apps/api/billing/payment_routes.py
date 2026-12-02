@@ -1456,7 +1456,7 @@ async def issue_tenant_refund(
     """
     async with tenant_session(tenant_id) as session:
         if not await tenant_exists(session, tenant_id):
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Business")
         existing_topup = await find_topup(session, tenant_id=tenant_id, ref=payload.payment_id)
         if existing_topup is None:
             # We only refund money we recorded arriving. Refunding a payment with no top-up

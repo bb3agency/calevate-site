@@ -316,7 +316,7 @@ async def purchase_engine_number(
             if str(row[4]) != wanted:
                 raise ProblemError.conflict(
                     "idempotency_key_reused",
-                    "This request key was used for a different number.",
+                    "This purchase was already started for a different number.",
                     remediation="Reload the page and try again.",
                 )
             workspace = str(row[5])

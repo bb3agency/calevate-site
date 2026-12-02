@@ -2624,9 +2624,8 @@ async def export_leads_csv(
             "lead_export_too_large",
             f"This export is over the {MAX_EXPORT_ROWS:,}-lead limit for a single file.",
             remediation=(
-                "Narrow it — filter by status or search on the Leads screen and export "
-                "again, or export one agent at a time with ?agent_id= — or ask us for a "
-                "full extract."
+                "Filter by status, search, or pick one agent on the Leads screen, then "
+                "export again. For everything at once, ask us for a full extract."
             ),
         )
     # The ROW COUNT is reported alongside the bytes rather than recovered from them.
