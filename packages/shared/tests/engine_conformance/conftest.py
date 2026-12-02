@@ -29,11 +29,12 @@ from apps.api.engine.thinnest import BASE_URL as THINNEST_BASE_URL
 from apps.api.engine.thinnest import ThinnestEngine
 from calevate_shared.engine import VoiceEngine
 from tests.engine_subjects.bolna import BOLNA
+from tests.engine_subjects.pipecat import PIPECAT, PipecatSubject
 from tests.engine_subjects.subject import Subject
 
 #: The engines on our own keys (D-1097), each over a double of its vendor in a module of its
 #: own under `tests/engine_subjects/`. Adding one is its import and its name here.
-OWN_KEY_SUBJECTS: dict[str, Subject] = {subject.engine_id: subject for subject in (BOLNA,)}
+OWN_KEY_SUBJECTS: dict[str, Subject] = {subject.engine_id: subject for subject in (BOLNA, PIPECAT)}
 
 #: THE SUBJECTS.
 #:
@@ -420,10 +421,11 @@ def http_speaking_engine_ids() -> frozenset[str]:
 
 
 #: THE ADAPTERS THAT REACH NO VENDOR OVER HTTP, so the transport ladder has nothing to
-#: measure on them. `FakeEngine` IS the vendor. A tuple rather than a name check, so
+#: measure on them. `FakeEngine` IS the vendor, and our own loop's records are our tables. A
+#: tuple rather than a name check, so
 #: `test_every_adapter_that_speaks_http_is_held_to_the_transport_clauses` still refuses an
 #: HTTP-speaking adapter that simply forgot to add a recipe.
-_IN_PROCESS_ADAPTERS: tuple[type, ...] = (FakeEngine,)
+_IN_PROCESS_ADAPTERS: tuple[type, ...] = (FakeEngine, PipecatSubject)
 
 
 def make_engine(engine_id: str, *, listing_rows: int = 1) -> VoiceEngine:

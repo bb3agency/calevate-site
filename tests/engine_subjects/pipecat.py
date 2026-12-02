@@ -5,12 +5,7 @@ phone company that accepts every dial, and a loop that has every conversation an
 Settings are pinned around each call rather than changed, so no other test meets a deployment
 that can place calls.
 
-Needs the migrated database, as every suite that touches a tenant table does. Registering it:
-
-    ENGINE_IDS += ["pipecat"]
-    _IN_PROCESS_ADAPTERS = (FakeEngine, PipecatSubject)
-    make_engine: `if engine_id == "pipecat": return PipecatSubject()`
-    saturated:   `if isinstance(engine, PipecatSubject): return engine.saturated()`
+Needs the migrated database, as every suite that touches a tenant table does.
 """
 
 from __future__ import annotations
@@ -19,12 +14,13 @@ import functools
 import uuid
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from apps.api.engine import voice_records as records
 from apps.api.engine.pipecat import PipecatEngine
 from calevate_shared.engine import AgentConfig, CallContext, ExecutionListing
+from tests.engine_subjects.subject import Subject
 from tests.own_loop_fakes import FakeCarrier, a_report, configured, ensure_tenant
 
 #: A voice the subject's agents speak, when the suite names none.
@@ -140,3 +136,11 @@ def _bare_config() -> AgentConfig:
 
 
 __all__ = ["SUBJECT_VOICE", "PipecatSubject"]
+
+
+PIPECAT: Final = Subject(
+    engine_id="pipecat",
+    make=lambda saturated: PipecatSubject(listing_cap=1 if saturated else None),
+)
+
+__all__ = ["PIPECAT", "PipecatSubject"]

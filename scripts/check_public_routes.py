@@ -543,7 +543,8 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         why=(
             "The in-call tools (opt-out, call-back, call-back cancel, handoff, and the "
             "read-only search of the business's own knowledge) called by the engine running "
-            "the call as its agent's custom actions (D-678 phase 2, D-1097). MUTATING. The credential is a per-vendor-agent secret we mint, hold "
+            "the call as its agent's custom actions (D-678 phase 2, D-1097). MUTATING. The "
+            "credential is a per-vendor-agent secret we mint, hold "
             "sealed on the agent's engine route and send as the action's header; the url "
             "names the agent, the header is compared in constant time, and an unknown "
             "agent, an inactive route and a wrong header are one 401. Writes run under the "
