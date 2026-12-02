@@ -7,7 +7,8 @@ asking "which call is this request about". Each engine answers those two here.
 
 from __future__ import annotations
 
-from typing import Protocol
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
 
 from calevate_shared.config import EngineName
 
@@ -53,6 +54,24 @@ class InCallClient(Protocol):
         ...
 
 
+@runtime_checkable
+class WritesActionsTogether(Protocol):
+    """A client whose engine holds an agent's tools in one document, so the changes of one
+    converge are one write and not one per tool."""
+
+    async def apply(
+        self,
+        agent_ref: str,
+        *,
+        remove: Sequence[str],
+        write: Sequence[ActionDefinition],
+        secret: str,
+    ) -> None:
+        """Take out the actions whose `action_id` is in `remove` and put `write` in place,
+        switched on, each over the one of its name."""
+        ...
+
+
 def in_call_client(engine: EngineName) -> InCallClient:
     """`engine`'s client. Raises `KeyError` for an engine with no in-call tools."""
     if engine == "thinnest":
@@ -68,4 +87,4 @@ def in_call_client(engine: EngineName) -> InCallClient:
     raise KeyError(engine)
 
 
-__all__ = ["InCallClient", "in_call_client"]
+__all__ = ["InCallClient", "WritesActionsTogether", "in_call_client"]

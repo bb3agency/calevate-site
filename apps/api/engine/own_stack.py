@@ -33,6 +33,7 @@ from calevate_shared.engine import (
     call_reason_value,
     call_variable_value,
     contact_call_variables,
+    introduction_names,
     phone_value,
     said_first_values,
     today_value,
@@ -140,6 +141,36 @@ def missing_own_keys() -> tuple[str, ...]:
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
 
 
+#: What the recogniser takes: `saaras:v4` refuses a list past 50 terms of 64 characters
+#: (`bolna-findings/snapshots/2026-12-02/pages/docs/sarvam-transcriber.md`).
+HEARING_TERMS_MAX: Final = 50
+HEARING_TERM_CHARS: Final = 64
+
+
+def hearing_terms(cfg: AgentConfig) -> list[str]:
+    """The names a caller says and a general model mishears: the business's and the agent's,
+    each also as the owner taught the voice to say it, because the recogniser writes a
+    caller's words in the call's own script."""
+    names = introduction_names(name=cfg.name, business=cfg.business, body=cfg.system_prompt)
+    terms: dict[str, None] = {}
+    for name in names:
+        term = " ".join(name.replace(",", " ").split())
+        if 1 < len(term) <= HEARING_TERM_CHARS:
+            terms.setdefault(term, None)
+    return list(terms)[:HEARING_TERMS_MAX]
+
+
+def nudge_line(cfg: AgentConfig) -> str:
+    """What the agent asks after a caller goes quiet: the business's own words, else the
+    line written for the call's language, else a short English hello. These engines have no
+    question of their own in the caller's language."""
+    if cfg.nudge_phrase and cfg.nudge_phrase.strip():
+        return cfg.nudge_phrase.strip()
+    entry = "still_there" if cfg.caller_has_screen else "on_the_line"
+    written = spoken_lines.lines(entry).get(cfg.language_primary)
+    return written or spoken_lines.lines("still_on_call")["en-IN"]
+
+
 def in_call_model(cfg: AgentConfig) -> str:
     """The Gemini model this agent answers with: its own choice, else the platform's."""
     return cfg.engine_own_model or get_settings().thinnest_own_model_default
@@ -168,14 +199,17 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 __all__ = [
     "CLEAR_PROVIDER",
+    "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
     "SpokenVoice",
     "call_variables",
     "clear_voice_id",
     "clear_voice_of",
+    "hearing_terms",
     "in_call_model",
     "missing_own_keys",
+    "nudge_line",
     "own_key_state",
     "preview_line",
     "spoken_voice",
