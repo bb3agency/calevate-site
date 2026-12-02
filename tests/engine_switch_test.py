@@ -113,7 +113,7 @@ def engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, NamedEngine]]
     held = {name: NamedEngine(name) for name in ("bolna", "pipecat")}
     previous = dict(engine_module._instances)
     engine_module._instances.update(held)
-    engine_module._built_from.clear()
+    engine_module._built_with.clear()
     monkeypatch.setattr(
         engine_module,
         "engines_holding_credentials",

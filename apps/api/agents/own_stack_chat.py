@@ -21,6 +21,7 @@ from uuid import UUID, uuid4
 
 import httpx
 from calevate_shared.call_script import substitute_variables
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import EngineAgentRef, VoiceEngine, google_openai_compat_base_url
 from sqlalchemy import text
 
@@ -42,9 +43,6 @@ from apps.workers.chat import ChatLeg, ChatMessage, ChatOutcome, ToolCall, compl
 from apps.workers.chat import replayed_tool_call as replayed
 
 log = get_logger(__name__)
-
-#: The engines whose agents run on our own keys, and so can be tried here.
-CHAT_ENGINES: Final = frozenset({"bolna", "pipecat"})
 
 _KEY: Final = "calevate:own-stack-chat:{session}"
 _TTL_S: Final = 3600
@@ -274,7 +272,7 @@ def chat_engine(engine: VoiceEngine | None = None) -> RunsTestChat | None:
     held = engine or get_engine()
     if isinstance(held, RunsTestChat):
         return held
-    return OwnStackChat(held) if held.name in CHAT_ENGINES else None
+    return OwnStackChat(held) if held.name in OWN_KEY_ENGINES else None
 
 
-__all__ = ["CHAT_ENGINES", "OWN_KNOWLEDGE_TOOL", "OwnStackChat", "chat_engine"]
+__all__ = ["OWN_KNOWLEDGE_TOOL", "OwnStackChat", "chat_engine"]

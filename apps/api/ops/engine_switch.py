@@ -21,7 +21,7 @@ from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.config import EngineName, Settings
+from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,9 +29,9 @@ from apps.api.agents.engine_voices import choose_voice_here
 from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     offered_hosted_voices,
-    rung_of_source,
     speaks_here,
 )
+from apps.api.agents.own_model import OWN_MODEL_PROVIDER
 from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES, attested_rate_keys
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -41,6 +41,7 @@ from apps.api.engine import engine_named, on_engine
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.own_stack import missing_own_keys
+from apps.api.ops.model_pricing import in_call_permitted_providers
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -56,14 +57,18 @@ ENGINE_LABELS: Final[dict[str, str]] = {
     "pipecat": "Our own call loop",
     "fake": "Test engine",
 }
-#: The engines whose calls run on our own speech, model and voice keys.
-_OWN_KEY_ENGINES: Final = frozenset({"bolna", "pipecat"})
-
 #: Rows listed in the preview and in a run's failures. Counts are exact.
 PREVIEW_LIST_MAX: Final = 200
 
 CheckCode = Literal[
-    "engine_key", "own_keys", "carrier", "stream_address", "callback_address", "price", "voices"
+    "engine_key",
+    "own_keys",
+    "speech_data_use",
+    "carrier",
+    "stream_address",
+    "callback_address",
+    "price",
+    "voices",
 ]
 RunStatus = Literal["running", "paused", "done", "cancelled"]
 
@@ -173,7 +178,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             )
         )
 
-    if engine in _OWN_KEY_ENGINES:
+    if engine in OWN_KEY_ENGINES:
         keys = [*missing_own_keys(), *_unset(cfg, ("cartesia_api_key",))]
         checks.append(
             Check(
@@ -182,6 +187,21 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 ok=not keys,
                 missing=_named(keys),
                 fix_path=_VOICE_SETTINGS,
+            )
+        )
+
+    if engine in OWN_KEY_ENGINES or (engine == "thinnest" and cfg.thinnest_own_model):
+        # Every call there sends what the caller says to our Google account (D-839).
+        permitted = OWN_MODEL_PROVIDER in await in_call_permitted_providers(session)
+        checks.append(
+            Check(
+                "speech_data_use",
+                "What Google may do with callers' speech",
+                ok=permitted,
+                missing=None
+                if permitted
+                else "Nobody has confirmed that our Google account does not train on it.",
+                fix_path="/admin/ops/config?section=language-models&panel=in_call_data_use",
             )
         )
 
@@ -201,7 +221,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
 
     with on_engine(engine):
         voices = await offered_hosted_voices(session)
-    rungs = {rung_of_source(engine, row.source) for row in voices} if engine != "fake" else set()
+    has_clear = any(row.source == "engine" for row in voices)
     if engine != "fake":
         wanted = {row.rate_key for row in voices}
         attested = (
@@ -223,8 +243,8 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             Check(
                 "voices",
                 "Clear voices switched on",
-                ok="clear" in rungs,
-                missing=None if "clear" in rungs else "No Clear voice is switched on for it.",
+                ok=has_clear,
+                missing=None if has_clear else "No Clear voice is switched on for it.",
                 fix_path="/admin/ops/voices",
             )
         )

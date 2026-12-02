@@ -224,7 +224,7 @@ function RowAction({
   if (field.key === "engine") {
     return (
       <Link href="/admin/ops/engine" className={TEXT_ACTION}>
-        Engine switch
+        Switch engine
       </Link>
     );
   }

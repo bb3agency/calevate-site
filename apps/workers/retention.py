@@ -121,6 +121,8 @@ from apps.api.compliance.engine_tenant_erasure import (
 )
 from apps.api.compliance.processor_erasure import (
     CONTACT_NOT_ASKED,
+    MANUAL_ERASURE_ENGINES,
+    MANUAL_ERASURE_SENTENCE,
     OWN_RUNTIME_ENGINES,
     VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION,
     VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE,
@@ -129,6 +131,7 @@ from apps.api.compliance.processor_erasure import (
     VOICE_PLATFORM_TENANT_CONTENT_SENTENCE,
     engine_held_call_refs,
     held_contact_erasures,
+    manual_erasure_refs,
     open_tasks_for_request,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
@@ -3459,6 +3462,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         engine_call_ids = engine_held_call_refs(
             str(row[0]) for row in vendor_call_ids if row[0] is not None
         )
+        # A platform that deletes no single call is asked in writing (D-1097): its own task,
+        # which only a person closes, and a proof that never says its copy is gone.
+        by_hand = manual_erasure_refs(str(row[0]) for row in vendor_call_ids if row[0] is not None)
         # THINNESTAI (D-798): EVERY CALL'S CONTENT IS ASKED DELETED, in whichever workspace
         # holds it, after this commits (the outbox job). The person's CONTACT is erased only
         # in the client's own workspace (D-691): `DELETE /contacts/{id}` acts on a whole
@@ -3493,6 +3499,12 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                         "subject": seal_subject(phone, request_id=request_id),
                     },
                 )
+        if by_hand:
+            proof["actions"]["voice_platform_by_hand"] = (
+                f"{len(by_hand)} call record(s) also held by a voice platform: "
+                f"{MANUAL_ERASURE_SENTENCE}"
+            )
+            proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
         # Calls carried on our own carrier before D-763, and that carrier's recordings of
         # them (D-668): quoted in the telephony task for the written request, the one
         # erasure path left for them now that no carrier client remains.
@@ -3523,6 +3535,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # cannot act on an engine's execution id, nor the engine on a carrier's call id.
         for processor, refs in (
             ("voice_engine", engine_call_ids),
+            ("voice_engine_manual", by_hand),
             ("telephony", carrier_call_ids),
         ):
             if refs:
@@ -4418,7 +4431,19 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # On ThinnestAI the task is not a written request (D-922): the platform deletes an
         # agent with its knowledge, a contact and a customer workspace on request, so
         # `erase_tenant_at_engine` does it after this commits and confirms the task.
-        own_engines = sorted(OWN_RUNTIME_ENGINES)
+        own_engines = sorted(OWN_RUNTIME_ENGINES | MANUAL_ERASURE_ENGINES)
+        by_hand = manual_erasure_refs(
+            str(ref)
+            for ref in (
+                await session.execute(
+                    text(
+                        "SELECT DISTINCT engine_agent_ref FROM engine_agent_routes "
+                        "WHERE tenant_id = :tid AND engine_agent_ref IS NOT NULL ORDER BY 1"
+                    ),
+                    {"tid": tenant_id},
+                )
+            ).scalars()
+        )
         engine_refs = [
             str(ref)
             for ref in (
@@ -4460,6 +4485,23 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 vendor_refs=engine_refs,
                 processors=("voice_engine",),
             )
+        if by_hand:
+            # The agents, not each call: deleting an agent there takes every call it ran.
+            await open_tasks_for_request(
+                session,
+                tenant_id=tenant_id,
+                request_ref=request_id,
+                request_kind="tenant",
+                subject_ref=None,
+                vendor_refs=by_hand,
+                processors=("voice_engine_manual",),
+            )
+            proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
+            proof["actions"]["voice_platform_by_hand"] = (
+                f"{len(by_hand)} agent(s) and every call they ran also held by a voice platform: "
+                "not confirmed deleted yet; a person asks for it and records the answer on the "
+                "erasure task"
+            )
         # OUR FORMER CARRIER (before D-763): every call it connected for this client, by its
         # own id. `carrier_call_id` is never cleared by an erasure arm, so it is still here.
         carrier_call_ids = [
@@ -4494,7 +4536,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # They quote nothing: neither keys its records on an id we hold, and the request
         # is "delete what you hold for this customer of ours". Ending an engagement is the
         # one moment that letter is both meaningful and answerable.
-        if engine_refs or carrier_call_ids or counts["calls_erased"]:
+        if engine_refs or by_hand or carrier_call_ids or counts["calls_erased"]:
             await open_tasks_for_request(
                 session,
                 tenant_id=tenant_id,

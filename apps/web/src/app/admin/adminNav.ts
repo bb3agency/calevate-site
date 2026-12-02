@@ -292,7 +292,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // D-1097: which voice engine runs, and moving every agent to another one or back.
         // `platform:config`, as every route on the surface (`apps/api/ops/engine_switch_routes.py`).
         href: "/admin/ops/engine",
-        label: "Engine switch",
+        label: "Switch engine",
         icon: ArrowLeftRight,
         permission: "platform:config",
         action: "switch the voice engine",

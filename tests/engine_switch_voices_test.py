@@ -18,7 +18,7 @@ from uuid import UUID
 
 import pytest
 import pytest_asyncio
-from apps.api.agents import engine_voices, own_stack_chat
+from apps.api.agents import engine_voices, own_stack_chat, voice_pick
 from apps.api.agents.hosted_voices import (
     list_hosted_voices,
     offered_hosted_voices,
@@ -55,6 +55,10 @@ def _priced(monkeypatch: pytest.MonkeyPatch) -> None:
         return frozenset({"studio", "premium", "standard", "byok_voice"})
 
     monkeypatch.setattr(engine_voices, "attested_rate_keys", every_key)
+    # The billing map's own subject (`own_key_engine_money_test`).
+    monkeypatch.setattr(
+        voice_pick, "rung_of_source", lambda _e, source: "studio" if source == "byok" else "clear"
+    )
 
 
 async def _add(
@@ -183,9 +187,6 @@ async def test_one_engines_listing_does_not_withdraw_anothers_voices(
     from apps.api.agents import hosted_voices
 
     monkeypatch.setattr(hosted_voices, "_studio_listing", none_ready)
-    # The catalogue's provider CHECK is another lane's migration; the engine's own name stands
-    # in for it here, which is what keeps the two listings apart either way.
-    monkeypatch.setattr(hosted_voices, "_CLEAR_PROVIDER", {"bolna": "cartesia"})
     monkeypatch.setattr(get_settings(), "engine", "bolna")
     async with admin_session() as session:
         await sync_hosted_voices(session, _Lists(name="bolna"), engine_name="bolna")  # type: ignore[arg-type]
@@ -281,6 +282,7 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     assert missing["carrier"] == "Missing the Plivo account id and the Plivo token."
     assert "the call loop's address" in (missing["stream_address"] or "")
     assert "the Gemini key" in (missing["own_keys"] or "")
+    assert "Google" in (missing["speech_data_use"] or ""), "caller speech to an unattested account"
     assert all(check.fix_path for check in ready.checks if not check.ok)
 
 

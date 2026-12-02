@@ -44,6 +44,7 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.languages import find_language, language_of_tag
 from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -68,7 +69,7 @@ from apps.api.billing.engine_minutes import (
     EngineRateKey,
     client_voice_tier,
 )
-from apps.api.billing.rates import PREMIUM_VOICE_TIER, VALUE_VOICE_TIER, VoiceTier
+from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -83,6 +84,7 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.tenancy.engine_workspace import studio_workspaces
@@ -150,10 +152,6 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
 #: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
 #: it. Bolna and our own loop speak these; ThinnestAI speaks only voices of its own.
 _OWN_STACK_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
-OWN_STACK_ENGINES: Final = frozenset({"bolna", "pipecat"})
-#: The provider a synced Clear voice is recorded under: the company behind it on our own keys,
-#: the engine itself where the engine hosts its own.
-_CLEAR_PROVIDER: Final[Mapping[str, str]] = dict.fromkeys(OWN_STACK_ENGINES, "sarvam")
 
 
 def is_own_stack_clear(voice_id: str | None) -> bool:
@@ -166,7 +164,7 @@ def speaks_here(engine: str, voice_id: str | None) -> bool:
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source == "byok" or engine == "fake":
         return True
-    return is_own_stack_clear(voice_id) == (engine in OWN_STACK_ENGINES)
+    return is_own_stack_clear(voice_id) == (engine in OWN_KEY_ENGINES)
 
 
 def sold_hosted_band() -> HostedVoiceBand:
@@ -183,8 +181,6 @@ def source_rate_key(source: HostedVoiceSource) -> EngineRateKey:
 def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
     """The client rung a sold voice from `source` is sold on, through the billing map. A
     source whose rate key is not sold raises: that is a code defect, not a state."""
-    if engine in OWN_STACK_ENGINES:
-        return PREMIUM_VOICE_TIER if source == "byok" else VALUE_VOICE_TIER
     rung = client_voice_tier(engine, source_rate_key(source))
     if rung is None:
         raise ValueError(f"{engine} sells no rung for hosted voices from {source!r}")
@@ -615,12 +611,13 @@ async def sync_hosted_voices(
             session,
             own,
             source="engine",
-            provider=_CLEAR_PROVIDER.get(name, name),
+            # On our own keys the company behind a Clear voice is Sarvam, not the engine.
+            provider=CLEAR_PROVIDER if name in OWN_KEY_ENGINES else name,
             stamp=stamp,
         )
         written += added
         pruned += dropped
-        if name not in OWN_STACK_ENGINES and not bands.get(sold_hosted_band()):
+        if name not in OWN_KEY_ENGINES and not bands.get(sold_hosted_band()):
             alert(
                 "CORE_LOGIC",
                 "voice_catalogue_no_studio_band",
@@ -1393,7 +1390,6 @@ __all__ = [
     "HOSTED_SOURCES",
     "MAX_AGENTS_ON_VOICE",
     "NO_SOLD_BAND_CODE",
-    "OWN_STACK_ENGINES",
     "PARTIAL_LISTING_CODE",
     "STUDIO_KEY_OFF_REASON",
     "STUDIO_NEEDS_PRO",

@@ -42,11 +42,11 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, TypeVar
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.paid_test_calls import (
-    OWN_ACCOUNT_ENGINES,
     own_number_call_seconds,
     own_test_workspace,
     read_paid_test_access,
@@ -139,7 +139,7 @@ async def note_publish_failure(exc: BaseException) -> None:
 
 def own_number_calls_placeable() -> bool:
     """Can the engine in use place a paying client's test call from the client's own number?"""
-    return acting_engine_name() in TRIAL_CALL_ENGINES | OWN_ACCOUNT_ENGINES
+    return acting_engine_name() in TRIAL_CALL_ENGINES | OWN_KEY_ENGINES
 
 
 def trial_calling_ready() -> bool:

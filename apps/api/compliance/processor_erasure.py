@@ -60,7 +60,7 @@ from typing import Final
 from uuid import UUID
 
 from calevate_shared.engine import names_vendor_execution
-from calevate_shared.engine_scope import raw_of
+from calevate_shared.engine_scope import engine_of_handle, raw_of, vendor_id
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -76,6 +76,8 @@ __all__ = [
     "CONTACT_NOT_ASKED",
     "HELD_PAST_FLOOR_SQL",
     "HELD_UNTIL_SQL",
+    "MANUAL_ERASURE_ENGINES",
+    "MANUAL_ERASURE_SENTENCE",
     "NOT_HELD_SQL",
     "OVERDUE_AFTER_DAYS",
     "OWN_RUNTIME_ENGINES",
@@ -95,8 +97,10 @@ __all__ = [
     "VendorRefRejectedError",
     "assert_vendor_refs_are_id_shaped",
     "engine_held_call_refs",
+    "erased_by_hand",
     "held_contact_erasures",
     "held_contacts",
+    "manual_erasure_refs",
     "mark_task_requested",
     "open_tasks_for_request",
     "overdue_tasks",
@@ -128,7 +132,23 @@ __all__ = [
 #: `voice_engine` is a third-party platform that ran the call and holds its own execution
 #: record. Calls our former owned runtime ran (`OWN_RUNTIME_ENGINES`) have no such record to
 #: ask for: the call row, the turns and the outcome are ours and the erasure reaches them.
-PROCESSORS: Final = ("voice_engine", "speech", "llm", "telephony")
+#:
+#: `voice_engine_manual` is a voice platform with no way to delete one call (`MANUAL_ERASURE_
+#: ENGINES`): a person writes to it, quoting its call ids, and records its answer. No code ever
+#: confirms one of these. Its own role because an erasure may reach calls on two platforms
+#: after an engine switch, and there is one task per (erasure, role).
+PROCESSORS: Final = ("voice_engine", "voice_engine_manual", "speech", "llm", "telephony")
+
+#: Engines asked in writing. Bolna's API documents no deletion of one call: what it offers is
+#: the whole agent with "ALL agent data including all batches, all executions"
+#: (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/delete.md`), which
+#: would erase every other caller of that agent too.
+MANUAL_ERASURE_ENGINES: Final = frozenset({"bolna"})
+#: What the certificate says of them.
+MANUAL_ERASURE_SENTENCE: Final = (
+    "not deleted yet: the voice platform gives no way to delete one call, so a written request "
+    "naming these calls is sent to it, and its answer is recorded on the erasure task"
+)
 
 #: The former owned-runtime engine, whose refs (`pipecat:<tenant>:<id>`, `pckb_<digest>`)
 #: still sit on historical call rows and name rows in OUR database rather than objects at a
@@ -331,7 +351,7 @@ CONTACT_HELD: Final = "held"
 
 def engine_held_call_refs(engine_call_ids: Iterable[str]) -> list[str]:
     """The vendor's own ids of the `calls.engine_call_id` values that name an execution at a
-    third-party engine.
+    third-party engine that deletes on request (`manual_erasure_refs` gives the others).
 
     `calls` carries no engine column, so the ref's own shape is the discriminator
     (`calevate_shared.engine.names_vendor_execution`): an id our former runtime minted, and
@@ -342,7 +362,21 @@ def engine_held_call_refs(engine_call_ids: Iterable[str]) -> list[str]:
     is also the only form `vendor_refs` accepts. Order is preserved so the task lists calls
     the way the erasure read them.
     """
-    return [raw_of(ref) for ref in engine_call_ids if names_vendor_execution(ref)]
+    return [
+        raw_of(ref)
+        for ref in engine_call_ids
+        if names_vendor_execution(ref) and not erased_by_hand(ref)
+    ]
+
+
+def erased_by_hand(handle: str) -> bool:
+    """Does this call or agent live on a platform that must be asked in writing?"""
+    return engine_of_handle(handle, selected="thinnest") in MANUAL_ERASURE_ENGINES
+
+
+def manual_erasure_refs(handles: Iterable[str]) -> list[str]:
+    """The platform's own ids of the calls or agents it must be asked in writing to erase."""
+    return [vendor_id(handle) for handle in handles if erased_by_hand(handle)]
 
 
 @dataclass(frozen=True, slots=True)

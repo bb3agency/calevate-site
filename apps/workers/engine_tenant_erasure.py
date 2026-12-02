@@ -258,7 +258,7 @@ async def erase_tenant_at_engine(ctx: dict[str, Any], payload: dict[str, Any]) -
         return await _erase(ctx, payload)
 
 
-async def _erase(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+async def _erase(job_ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     request_id = UUID(str(payload["request_id"]))
     task = await _read_task(request_id, tenant_id)
@@ -267,7 +267,7 @@ async def _erase(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     if task.status not in ("open", "requested"):
         return "already_settled"
     task_id = UUID(str(task.id))
-    attempt = job_try(ctx)
+    attempt = job_try(job_ctx)
 
     if task.vendor_reference == ENGINE_ERASURE_OWED and "subjects" in payload:
         try:

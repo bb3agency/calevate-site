@@ -108,7 +108,7 @@ from calevate_shared.call_script import (
 )
 from calevate_shared.calling_window import IST
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
-from calevate_shared.config import EngineName
+from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import (
     UNCONFIRMED_ENGINE_CALL_PREFIX,
     AgentConfig,
@@ -1737,7 +1737,7 @@ async def _bind_on_its_own_engine(
             "engine_inbound_binding_failed",
             detail=(
                 "a number held by another voice platform than the one in use was not pointed at "
-                "its agent, so an incoming call on it may reach nobody. The engine switch "
+                "its agent, so an incoming call on it may reach nobody. The Switch engine "
                 f"screen lists these numbers. Refusal: {exc.code}."
             ),
             agent_id=subject,
@@ -4201,6 +4201,10 @@ def _engine_choice(agent: AgentRow, *, engine: VoiceEngine) -> tuple[str | None,
     model = None if caps.is_ours("llm") else agent.get("engine_model_id")
     # A choice of OUR model (`byok:<id>`, D-764) is not one of the engine's models.
     if own_model_of_choice(model) is not None:
+        model = None
+    if engine.name in OWN_KEY_ENGINES:
+        # Every call there answers on our own model (`own_model_for`), so a model chosen from
+        # ThinnestAI's list is not asked for. It stays on the row: going back finds it.
         model = None
     return (None if caps.is_ours("tts") else agent.get("engine_voice_id"), model)
 

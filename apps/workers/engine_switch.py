@@ -48,7 +48,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, known_engine
-from apps.api.ops.engine_switch import MOVE_AGENTS_JOB, queue_walk
+from apps.api.ops.engine_switch import queue_walk
 from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
 
@@ -249,7 +249,7 @@ async def _pause_itself(run_id: UUID, to: str) -> None:
         detail=(
             f"moving agents to {to} stopped itself: it did not answer for "
             f"{STOP_AFTER_UNAVAILABLE} agents in a row. Every agent not moved still works on the "
-            "engine it was on. On the engine switch screen, resume once it answers, or go back"
+            "engine it was on. On the Switch engine screen, resume once it answers, or go back"
         ),
         engine=to,
     )
@@ -305,8 +305,11 @@ async def resume_engine_switch(ctx: dict[str, Any]) -> str:
     if stalled is None:
         return "resumed=0"
     tick = int(time.time()) // RESUME_INTERVAL_S
+    # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
     await enqueue(
-        MOVE_AGENTS_JOB, {"run_id": str(stalled)}, job_id=f"{MOVE_AGENTS_JOB}:{stalled}:{tick}"
+        "move_agents_to_engine",
+        {"run_id": str(stalled)},
+        job_id=f"move-agents:{stalled}:{tick}",
     )
     return "resumed=1"
 

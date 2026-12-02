@@ -638,7 +638,7 @@ async def offboard_engine_workspace(ctx: dict[str, Any], payload: dict[str, Any]
         return await _offboard(ctx, payload)
 
 
-async def _offboard(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+async def _offboard(job_ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     async with tenant_session(tenant_id) as session:
         row = (
@@ -709,7 +709,7 @@ async def _offboard(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             deleted += 1
         await thinnest_customers().delete(workspace)
     except Exception as exc:
-        _retry_or_give_up(exc, job_try(ctx))
+        _retry_or_give_up(exc, job_try(job_ctx))
         alert(
             "WORKER_TERMINAL",
             "engine_workspace_offboarding_failed",

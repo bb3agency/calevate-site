@@ -212,6 +212,10 @@ Environment = Literal["local", "staging", "prod"]
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
 EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
 
+#: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
+#: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
+OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset({"bolna", "pipecat"})
+
 #: The same set as a value, for the callers that need to CHECK membership rather than
 #: annotate a field — `get_args` on the Literal, never a second tuple beside it.
 #:

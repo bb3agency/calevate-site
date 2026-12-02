@@ -47,17 +47,14 @@ from apps.api.engine.catalogue import (
 )
 
 _instances: dict[str, VoiceEngine] = {}
-#: What each instance above was built from, so a key saved in the console reaches the next
-#: call rather than the next restart: an adapter keeps the credential it was built with.
-_built_from: dict[str, tuple[str | None, ...]] = {}
+#: The console-managed credential each cached adapter was built with. An adapter copies its key
+#: when it is built, so one whose key an operator has since replaced is built again; ThinnestAI's
+#: key is env-only and cannot change under a running process.
+_built_with: dict[str, str | None] = {}
 
 
-def _credentials_of(cfg: Settings, name: EngineName) -> tuple[str | None, ...]:
-    if name == "thinnest":
-        return (cfg.thinnest_api_key, cfg.thinnest_api_base_url)
-    if name == "bolna":
-        return (cfg.bolna_api_key,)
-    return ()
+def _console_credential(cfg: Settings) -> str | None:
+    return cfg.bolna_api_key if cfg.engine == "bolna" else None
 
 
 def build_engine(cfg: Settings) -> VoiceEngine:
@@ -103,15 +100,16 @@ def get_engine(settings: Settings | None = None) -> VoiceEngine:
     An existing call, published agent or knowledge handle is reached through `engine_for`, or
     inside a block that names its engine (`acting_for`): an operator may have switched engines
     since it was made (D-1097).
-    One adapter instance per engine name per process (httpx clients are reused)."""
+    One adapter instance per engine name per process (httpx clients are reused), until its
+    key is replaced in the console."""
     if settings is None and (acting := named_acting_engine()) is not None:
         return engine_named(acting)
     cfg = settings or get_settings()
     name = cfg.engine
-    held = _credentials_of(cfg, name)
-    if name not in _instances or _built_from.get(name, held) != held:
+    credential = _console_credential(cfg)
+    if name not in _instances or _built_with.get(name, credential) != credential:
         _instances[name] = build_engine(cfg)
-        _built_from[name] = held
+        _built_with[name] = credential
     return _instances[name]
 
 
@@ -323,7 +321,7 @@ async def engine_catalogue(engine: VoiceEngine | None = None) -> EngineCatalogue
 def reset_engine_cache() -> None:
     """Tests switch engines between cases; production never calls this."""
     _instances.clear()
-    _built_from.clear()
+    _built_with.clear()
 
 
 __all__ = [

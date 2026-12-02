@@ -555,8 +555,8 @@ def _refuse_engine_outside_switch(key: str) -> None:
         return
     raise ProblemError.conflict(
         "engine_changed_on_its_own_screen",
-        "The voice engine is changed on the engine switch screen.",
-        remediation="Open Engine switch: it checks the new engine and moves every agent.",
+        "The voice engine is changed on the Switch engine screen.",
+        remediation="Open Switch engine: it checks the new engine and moves every agent.",
     )
 
 

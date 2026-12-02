@@ -44,6 +44,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine_scope import engine_of_handle, scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,22 +90,17 @@ _CALLING_NUMBERS_SQL: Final = (
 #: Where a client's agents and numbers live on an engine with no workspaces: our one account
 #: there (D-1097). Stands where a workspace id does below, so every test-call rule reads alike.
 OUR_ACCOUNT: Final = "our-account"
-#: The engines that keep every client in our one account and can place a test call from a
-#: client's own number.
-OWN_ACCOUNT_ENGINES: Final = frozenset({"bolna", "pipecat"})
 
 
 def shared_test_line_ready() -> bool:
     """Is there a shared test number on the engine in use? It is a ThinnestAI number, so on
     another engine a test call rings from the client's own number or not at all."""
-    return acting_engine_name() not in OWN_ACCOUNT_ENGINES and bool(
-        get_settings().trial_caller_number
-    )
+    return acting_engine_name() not in OWN_KEY_ENGINES and bool(get_settings().trial_caller_number)
 
 
 async def _test_place(session: AsyncSession, tenant_id: UUID) -> str | None:
     """Where this client's own-number test calls are placed on the engine in use."""
-    if acting_engine_name() in OWN_ACCOUNT_ENGINES:
+    if acting_engine_name() in OWN_KEY_ENGINES:
         return OUR_ACCOUNT
     return await resolve_workspace(session, tenant_id)
 
