@@ -1002,6 +1002,36 @@ async def call_mistakes(session: AsyncSession, call_id: UUID) -> list[CallMistak
     ]
 
 
+async def agent_kind_calls(
+    session: AsyncSession, call_id: UUID, kinds: Collection[str], *, now: datetime | None = None
+) -> dict[str, int]:
+    """For each of `kinds`, the calls of this call's agent that showed it in the last
+    `WINDOW_DAYS`: how often it happens, which a single call cannot say (a call holds a kind
+    once)."""
+    if not kinds:
+        return {}
+    since = (now or datetime.now(UTC)) - timedelta(days=WINDOW_DAYS)
+    rows = await session.execute(
+        text(
+            "SELECT m.kind, count(*) FROM call_mistakes m "
+            "WHERE m.agent_id = (SELECT agent_id FROM call_mistakes WHERE call_id = :c LIMIT 1) "
+            "AND m.call_started_at >= :since AND m.kind = ANY(:kinds) GROUP BY m.kind"
+        ),
+        {"c": call_id, "since": since, "kinds": list(kinds)},
+    )
+    return {str(k): int(n) for k, n in rows}
+
+
+def call_rank(
+    kind: str, *, owner_fixes: bool, calls: int, turn_idx: int
+) -> tuple[int, int, int, int]:
+    """Where a mistake stands on its call page, most worth the owner's attention first: one
+    the owner can fix in their script, then a fail of the call's job (`turn_checks.JOB_KINDS`)
+    before a note on how it sounded, then the one this agent shows on most calls, then call
+    order."""
+    return (0 if owner_fixes else 1, 0 if kind in turn_checks.JOB_KINDS else 1, -calls, turn_idx)
+
+
 @dataclass(frozen=True, slots=True)
 class PlatformMistake:
     kind: str

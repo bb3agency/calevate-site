@@ -12,7 +12,7 @@ import Link from "next/link";
 import { StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { formatCount } from "@/components/ui";
-import { callMistakeFix } from "@/lib/api/callMistakes";
+import { AGENT_SPEECH_LINE, callMistakeFix, isAgentSpeech } from "@/lib/api/callMistakes";
 import { useClientRealm } from "@/lib/api/session";
 
 import { ImproveCard, WithDiagnosis, type ImproveCardProps } from "./ImproveCard";
@@ -32,6 +32,7 @@ export function MistakesCard({ slug, holder }: Pick<ImproveCardProps, "slug" | "
           mistakes.length === 0 ? (
             <p className="text-meta text-ink-muted">No mistakes found in the last {window_days} days.</p>
           ) : (
+            <>
             <ul className="divide-y divide-line" aria-label={MISTAKES_TITLE}>
               {mistakes.map((m) => {
                 const fix = callMistakeFix(m.status);
@@ -42,7 +43,7 @@ export function MistakesCard({ slug, holder }: Pick<ImproveCardProps, "slug" | "
                       <span className="text-meta text-ink-muted tabular-nums">
                         {formatCount(m.calls)} {m.calls === 1 ? "call" : "calls"}
                       </span>
-                      <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
+                      {fix ? <StatusPill tone={fix.tone}>{fix.words}</StatusPill> : null}
                       <Link
                         href={href(`/c/${slug}/calls/${m.last_call_id}`)}
                         className={`${TEXT_ACTION_SM} -mx-2`}
@@ -55,6 +56,10 @@ export function MistakesCard({ slug, holder }: Pick<ImproveCardProps, "slug" | "
                 );
               })}
             </ul>
+            {mistakes.some((m) => isAgentSpeech(m.status)) ? (
+              <p className="mt-2 text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p>
+            ) : null}
+            </>
           )
         }
       </WithDiagnosis>

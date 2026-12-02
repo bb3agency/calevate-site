@@ -133,7 +133,8 @@ describe("Mistakes on these calls", () => {
     const rows = within(await screen.findByRole("list", { name: "Mistakes on these calls" })).getAllByRole("listitem");
     expect(rows[0]!.textContent).toContain("3 calls");
     expect(rows[0]!.textContent).toContain("Fixed in your script");
-    expect(rows[1]!.textContent).toContain("Our team has been told");
+    expect(rows[1]!.textContent).not.toContain("Our team has been told");
+    expect(screen.getByText("Our team is fixing how the agent speaks.")).toBeTruthy();
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toContain("/c/acme/calls/call-9");
     await expectNoA11yViolations(container, "MistakesCard");
   });
@@ -241,6 +242,7 @@ describe("Your latest test call", () => {
           { step: 2, name: "Books a visit", state: "not_reached", turn_idx: null },
         ],
         mistakes: [{ kind: "said_again", label: "Said the same line again", instead: "", turn_idx: 3, fix: "repairing" }],
+        mistakes_shown: 3,
       },
     });
     const steps = within(await screen.findByRole("list", { name: "Steps on the test call" })).getAllByRole("listitem");

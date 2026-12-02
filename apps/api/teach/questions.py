@@ -54,7 +54,7 @@ from apps.api.retrieval.query_terms import expanded
 from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach import facts as fact_store
 from apps.api.teach.models import MAX_DISMISS_REASON_CHARS, MAX_QUESTION_KEY_CHARS
-from apps.api.tenancy.business_copy import capabilities_for
+from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.api.tenancy.business_profile import (
     Profile,
     fact_slots,
@@ -235,7 +235,9 @@ async def _open_questions(
     if has_premises and not profile.branches and not await _covered(session, _ADDRESS_PATTERN()):
         extra.append(_asked("location", "Location & directions", "setup"))
     extra.extend(
-        await _slot_questions(session, tenant_id=tenant_id, answered=profile, withheld=withheld)
+        await _slot_questions(
+            session, tenant_id=tenant_id, answered=profile, withheld=withheld, caps=caps
+        )
     )
     settled = await _settled_keys(session, [q.key for q in extra])
     for question in extra:
@@ -258,15 +260,23 @@ SLOT_KEY_PREFIX: Final = "fact."
 
 
 async def _slot_questions(
-    session: AsyncSession, *, tenant_id: UUID, answered: Profile, withheld: frozenset[str]
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    answered: Profile,
+    withheld: frozenset[str],
+    caps: Capabilities,
 ) -> list[Question]:
     """One setup question per fact the business type asks for that the profile does not
     hold. A slot that answers a caller topic is asked under that topic's key, so a caller's
-    question and the slot are one question; a topic this business cannot have is skipped."""
+    question and the slot are one question; a topic this business cannot have is skipped,
+    and so is a slot every capability it needs is judged False for (`FactSlot.needs`)."""
     held = {fact.slot for fact in answered.facts if fact.slot is not None}
     out: list[Question] = []
     for slot in await fact_slots(session, tenant_id=tenant_id):
         if slot.key in held or (slot.topic is not None and slot.topic in withheld):
+            continue
+        if slot.needs and all(getattr(caps, need).applies is False for need in slot.needs):
             continue
         out.append(
             replace(

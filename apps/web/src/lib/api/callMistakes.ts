@@ -210,23 +210,65 @@ export const FIX_FOUND_BY_WORDS: Record<FleetFix["found_by"], string> = {
 
 type CallMistakeFix = CallMistake["fix"];
 
-const CALL_MISTAKE_FIX_WORDS: Record<CallMistakeFix, string> = {
+const CALL_MISTAKE_FIX_WORDS: Record<Exclude<CallMistakeFix, "told">, string> = {
   repaired: "Fixed in your script",
   repairing: "Fixing it in your script",
-  told: "Our team has been told",
+  in_script: "In your script",
 };
 
 /**
- * What the call page says beside a mistake on that call (`CallMistakeOut.fix`): the script it
- * was spoken from repaired of it since, being repaired now, or else with our team. An API
- * older than this screen sends no `fix`, which reads as with our team.
+ * What a list says beside a mistake on a call (`CallMistakeOut.fix`): the script it was spoken
+ * from repaired of it since, being repaired now, or still causing it. Null for one no line of
+ * a script causes (`told`, and an API older than this screen that sends no `fix`): that is how
+ * the agent speaks, which the list says once for all of them (`AGENT_SPEECH_LINE`) rather than
+ * beside each, because nine rows each ending "our team has been told" read as a broken product.
  */
 export function callMistakeFix(fix: CallMistakeFix | undefined): {
   words: string;
-  tone: "ok" | "neutral";
-} {
-  const settled = fix ?? "told";
-  return { words: CALL_MISTAKE_FIX_WORDS[settled], tone: settled === "repaired" ? "ok" : "neutral" };
+  tone: "ok" | "neutral" | "warn";
+} | null {
+  if (fix === undefined || fix === "told") return null;
+  return {
+    words: CALL_MISTAKE_FIX_WORDS[fix],
+    tone: fix === "repaired" ? "ok" : fix === "in_script" ? "warn" : "neutral",
+  };
+}
+
+/** Said once under a list of mistakes when any of them is how the agent speaks (D-1091). */
+export const AGENT_SPEECH_LINE = "Our team is fixing how the agent speaks.";
+
+/** Whether a call's mistake is how the agent speaks: no line of a script causes it. */
+export function isAgentSpeech(fix: CallMistakeFix | undefined): boolean {
+  return fix === undefined || fix === "told";
+}
+
+/**
+ * The agent list's states that are ours, not the owner's (D-1091): a platform rule we fix,
+ * fixed, or seen again after our fix, and a mistake on a call with no script to fix. The
+ * owner's list says them in one line, with the full rows behind "Show all".
+ */
+export const AGENT_SPEECH_STATES: ReadonlySet<MistakeState> = new Set<MistakeState>([
+  "fixing",
+  "fixed",
+  "back",
+  "with_team",
+  "no_job",
+]);
+
+/**
+ * What "Fix in script" writes in Pip's ask box for a mistake a line of the call's script still
+ * causes. Names the line or campaign and the mistake, never the caller.
+ */
+export function fixInScriptPrompt(
+  script: { kind: "campaign" | "inbound_line"; name: string },
+  label: string,
+): string {
+  const where = script.kind === "campaign" ? "campaign" : "inbound line";
+  const what = label.charAt(0).toLowerCase() + label.slice(1);
+  return (
+    `Fix the script of my ${where} "${script.name}": on a call the agent ${what}. ` +
+    "Change the line that causes it."
+  );
 }
 
 export function callsLine(calls: number, windowDays: number): string {

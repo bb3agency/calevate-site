@@ -87,7 +87,7 @@ describe("the owner's Undo of our fix on Mistakes on real calls", () => {
       </>,
       {
         "/v1/me": OWNER,
-        [agentMistakesPath("agent-1")]: { items: [fixed], window_days: 30 },
+        [agentMistakesPath("agent-1")]: { items: [fixed], window_days: 30, shown: 3 },
         "/v1/agents/agent-1/script": SCRIPT,
         [`POST ${mistakeUndoPath("agent-1", "said_again")}`]: { kind: "said_again", version: 7 },
       },

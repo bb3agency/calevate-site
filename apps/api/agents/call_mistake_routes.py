@@ -31,6 +31,7 @@ from apps.api.core.deps import admin_db, db, global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.settings import get_settings
 from apps.api.healer import ledger
 
 router = APIRouter(tags=["agents"])
@@ -97,6 +98,9 @@ class AgentMistakeOut(Strict):
 class AgentMistakesOut(Strict):
     items: list[AgentMistakeOut]
     window_days: int
+    #: How many of the owner's own (a fix in their script) the list shows before "Show all"
+    #: (`call_mistakes_shown`); how the agent speaks is one line for the rest.
+    shown: int
 
 
 class PlatformMistakeOut(Strict):
@@ -172,6 +176,7 @@ async def list_agent_mistakes(agent_id: UUID, session: Session, _: AgentReader) 
             for m in found
         ],
         window_days=call_mistakes.WINDOW_DAYS,
+        shown=get_settings().call_mistakes_shown,
     )
 
 

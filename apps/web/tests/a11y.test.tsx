@@ -946,6 +946,7 @@ const AGENT_MISTAKE = {
   state: "back",
 } as const;
 const AGENT_MISTAKES = {
+  shown: 3,
   window_days: 30,
   items: [
     AGENT_MISTAKE,
@@ -2571,8 +2572,12 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         // On a turn that is on screen, so the card and its jump button are swept.
         mistakes: [
+          { kind: "brackets", label: "Read out something in brackets", instead: "Say each name once.", turn_idx: 0, fix: "in_script" },
           { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "told" },
+          { kind: "too_long", label: "Said too much in one turn", instead: "Say one or two short sentences.", turn_idx: 0, fix: "told" },
         ],
+        mistakes_shown: 2,
+        mistakes_script: { kind: "campaign", id: "camp-1", name: "App set-up" },
         // "Where the call got to", a done step jumping to a turn on screen, so it is swept too.
         steps: [
           { step: 1, name: "Remembers the app", state: "reached", turn_idx: 0 },
@@ -3392,6 +3397,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/calls/call-2": {
         steps: [{ step: 1, name: "Greets", state: "reached", turn_idx: 1 }],
         mistakes: [{ kind: "said_again", label: "Said the same line again", instead: "", turn_idx: 3, fix: "told" }],
+        mistakes_shown: 3,
       },
       [`/v1/inbound-lines/${INBOUND_LINE.id}/test-calls`]: [
         { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },

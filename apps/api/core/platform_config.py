@@ -381,6 +381,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "call_mistake_fix_wait_minutes": AppliesRule(LIVE),
     "call_mistake_fix_max_waits": AppliesRule(LIVE),
     "script_mistake_repair_passes": AppliesRule(LIVE),
+    # Read through `get_settings()` on every call page and mistakes list.
+    "call_mistakes_shown": AppliesRule(LIVE),
     "script_edit_repair_rounds": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),
     # D-1086: each read through `get_settings()` where it is used, on every request or run.
