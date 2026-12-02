@@ -323,8 +323,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Address of our call loop",
         "The wss:// address the phone carrier streams each call's sound to.",
         _OWN_LOOP,
-        details="On Pipecat Cloud it is the region's gateway. On our own server it is that server's "
-        "name. The next call uses a change; a call in progress is not moved.",
+        details="On Pipecat Cloud it is the region's gateway. On our own server it is that "
+        "server's name. The next call uses a change; a call in progress is not moved.",
     ),
     "voice_worker_service_host": _m(
         "voice-engine",

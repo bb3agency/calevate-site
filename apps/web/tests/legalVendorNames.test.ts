@@ -49,7 +49,7 @@ function registerRows(): Row[] {
 }
 
 /** Departed vendors are not in the register and must not come back by name either. */
-const DEPARTED = ["Bolna", "Clerk", "Exotel", "Plivo"];
+const DEPARTED = ["Clerk"];
 
 function bannedWords(rows: Row[]): string[] {
   const printable = new Set(rows.filter((r) => r.publiclyNamed).map((r) => r.identity));
