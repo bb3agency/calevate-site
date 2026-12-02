@@ -42,7 +42,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final
+from typing import Any, Final, Literal
 from urllib.parse import quote
 
 import httpx
@@ -81,6 +81,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.engine_scope import named_handle, vendor_id
 from calevate_shared.events import (
+    CallBackupUsage,
     CallEvent,
     CallLlmUsage,
     CallQuality,
@@ -336,6 +337,9 @@ BOLNA_CAPABILITIES: Final = EngineCapabilities(
     number_series=frozenset({"standard"}),
     caller_id=True,
     inbound_binding=True,
+    # "This deletes ALL agent data including all batches, all executions"
+    # (`agent/v2/delete.md`).
+    agent_delete_removes_calls=True,
     transfer=False,
     in_call_handoff=True,
     action_tools=True,
@@ -627,6 +631,41 @@ def parse_llm_usage(usage: Mapping[str, Any]) -> CallLlmUsage | None:
         output_tokens=sum(_int(row.get("output")) or 0 for row in spent),
         cached_input_tokens=sum(_int(row.get("cached_tokens")) or 0 for row in spent),
     )
+
+
+_BACKUP_COMPONENTS: Final[Mapping[str, Literal["model", "hearing", "voice"]]] = {
+    "llm": "model",
+    "transcriber": "hearing",
+    "synthesizer": "voice",
+}
+
+
+def parse_backup_usage(usage: Mapping[str, Any]) -> list[CallBackupUsage]:
+    """What each backup served (`fallback-models.md`, "What you see on the execution"). Ours
+    run on our own keys, so Bolna charges nothing for them and their providers bill us."""
+    served: list[CallBackupUsage] = []
+    for row in _rows(usage, "fallback_usage"):
+        component = _BACKUP_COMPONENTS.get(str(row.get("component")))
+        if component is None:
+            continue
+        used = _mapping(row.get("usage"))
+        provider = (_text(row.get("provider")) or "unknown").lower()
+        audio = used.get("audio_s")
+        heard = isinstance(audio, int | float) and not isinstance(audio, bool) and audio > 0
+        served.append(
+            CallBackupUsage(
+                component=component,
+                provider=provider,
+                # Some models are named with their provider in front (`azure/gpt-4.1-mini`).
+                model=(_text(row.get("model")) or "unknown").removeprefix(f"{provider}/"),
+                input_tokens=_int(used.get("input_tokens")) or 0,
+                output_tokens=_int(used.get("output_tokens")) or 0,
+                cached_input_tokens=_int(used.get("cached_tokens")) or 0,
+                audio_seconds=Decimal(str(audio)) if heard else Decimal(0),
+                characters=_int(used.get("characters")) or 0,
+            )
+        )
+    return served
 
 
 def _middle(values: list[int], share: float) -> int | None:
@@ -1168,6 +1207,14 @@ class BolnaEngine:
         queue a refused dial for tomorrow behind our back."""
         # The truthful-answer rule is agent state here, proved at publish.
         require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        if not ctx.from_e164:
+            # Left out, Bolna rings from the account's default number (`calls/make.md`), and
+            # one account holds every client's numbers.
+            raise _dial_precondition(
+                missing="calling number",
+                detail="This call has no number to ring from, so nobody was called.",
+                remediation="Give the agent a number that can place calls, then try again.",
+            )
         raw = vendor_id(ref)
         version = await self.placed_version(raw)
         if version is None:
@@ -1193,6 +1240,7 @@ class BolnaEngine:
             "agent_id": raw,
             "agent_version_id": version,
             "recipient_phone_number": to,
+            "from_phone_number": ctx.from_e164,
             "user_data": {
                 **variables,
                 # The date Bolna adds to every prompt is the zone's named here, and a US one
@@ -1204,8 +1252,6 @@ class BolnaEngine:
                 **({"calevate_call_id": ctx.call_id} if ctx.call_id else {}),
             },
         }
-        if ctx.from_e164:
-            body["from_phone_number"] = ctx.from_e164
         data = await self.request("POST", "/call", route="/call", json=body)
         handle = _text(data.get("execution_id"))
         if handle is None:
@@ -1282,6 +1328,7 @@ class BolnaEngine:
             engine_summary=_text(payload.get("summary")),
             quality=parse_quality(_mapping(payload.get("latency_data")), usage),
             llm_usage=parse_llm_usage(usage),
+            backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
             handoff=_handoff_leg(payload),
@@ -1934,6 +1981,7 @@ __all__ = [
     "BolnaEngine",
     "held_tools",
     "name_tag",
+    "parse_backup_usage",
     "parse_llm_usage",
     "parse_quality",
     "parse_transcript",

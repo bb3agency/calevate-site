@@ -608,6 +608,18 @@ SARVAM_LLM_PRICE_READ_ON: Final = date(2026, 10, 10)
 INR_PRICED_LLMS: Final[frozenset[str]] = frozenset({SARVAM_PRICED_LLM})
 
 
+#: Identifiers the vendor bills at another one's price: `sarvam-105b-conversations`, the
+#: model that stands in on a call (see `SARVAM_PRICED_LLM`).
+_BILLED_AS: Final[Mapping[str, str]] = MappingProxyType(
+    {"sarvam-105b-conversations": SARVAM_PRICED_LLM}
+)
+
+
+def billed_llm_name(model: str) -> str:
+    """The identifier `model`'s price is attested under."""
+    return _BILLED_AS.get(model, model)
+
+
 @dataclass(frozen=True, slots=True)
 class InrLlmPriceAttestation:
     """An operator's reading of a rupee-billed LLM's price, per MILLION tokens.
@@ -3109,6 +3121,7 @@ __all__ = [
     "assumed_speaking_rate",
     "attested_inr_llm_prices",
     "attested_llm_prices",
+    "billed_llm_name",
     "cached_input_inr_per_unit",
     "cached_input_rate_exact",
     "cartesia_best_marginal_cost_inr_per_min",

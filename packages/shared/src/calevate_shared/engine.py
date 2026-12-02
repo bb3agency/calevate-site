@@ -54,6 +54,7 @@ from calevate_shared.call_script import (
 from calevate_shared.calling_window import ist_wall_clock
 from calevate_shared.device_paths import depends_on_device, named_platforms
 from calevate_shared.events import (
+    CallBackupUsage,
     CallBilling,
     CallDirection,
     CallEvent,
@@ -367,6 +368,10 @@ class EngineCapabilities(BaseModel):
     #: still routes them, so one boolean for both would have made the engine that can do the
     #: half we need look like the engine that can do neither.
     inbound_binding: bool
+    #: Does deleting an agent here also delete the records and recordings of its calls? Then an
+    #: agent is deleted only once we hold our own copy of every one of them
+    #: (`reliability/agent_calls`).
+    agent_delete_removes_calls: bool = False
     #: Will `VoiceEngine.transfer` — a CONTROL-PLANE command issued from outside the call
     #: — actually work? False ⇒ it must refuse by name.
     #:
@@ -6432,6 +6437,8 @@ class ExecutionSnapshot(BaseModel):
     #: The language-model tokens the call's replies used (D-764), our own model key's
     #: included. None when the engine reported nothing.
     llm_usage: CallLlmUsage | None = None
+    #: What stood in for a provider of ours that failed on this call, beside `llm_usage`.
+    backup_usage: list[CallBackupUsage] = Field(default_factory=list)
     #: Characters the engine sent to the voice to be spoken, cut-off sentences, greeting and
     #: fillers included: what a voice provider bills. None when the engine reported none.
     tts_characters: int | None = None

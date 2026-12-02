@@ -11,7 +11,7 @@ from uuid import UUID
 import pytest
 from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
-from apps.api.billing import own_stack_costs
+from apps.api.billing import own_stack_costs, rates
 from apps.api.billing.credit_packs import card_margins
 from apps.api.billing.engine_minutes import (
     attest_engine_minute_price,
@@ -29,7 +29,7 @@ from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from calevate_shared.config import Settings
 from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import CallLlmUsage
+from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.cost_floor_test import _inputs
@@ -172,6 +172,104 @@ async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: Non
     _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
     assert unit is None
     assert meta["inr_per_min"] is None
+
+
+BACKUPS = [
+    CallBackupUsage(
+        component="model",
+        provider="sarvam",
+        model="sarvam-105b-conversations",
+        input_tokens=4000,
+        output_tokens=200,
+    ),
+    CallBackupUsage(
+        component="hearing",
+        provider="gemini",
+        model="gemini-3.5-transcribe-live",
+        audio_seconds=Decimal(60),
+    ),
+    CallBackupUsage(component="voice", provider="cartesia", model="sonic-3.6", characters=0),
+]
+
+
+async def test_what_a_backup_served_is_our_cost_at_its_attested_price_and_not_the_clients(
+    clean_prices: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _attest("bolna", "studio", "3.90")
+    alarms: list[str] = []
+    monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
+    rates.install_inr_llm_price_attestations(
+        lambda: {
+            rates.SARVAM_PRICED_LLM: rates.InrLlmPriceAttestation(
+                model=rates.SARVAM_PRICED_LLM,
+                in_inr_per_mtok=Decimal("30"),
+                cached_in_inr_per_mtok=None,
+                out_inr_per_mtok=Decimal("80"),
+                attested_by="test",
+                source=_NOTE,
+            )
+        }
+    )
+    billed: list[object] = []
+    try:
+        for backups in ([], BACKUPS):
+            tenant_id, call_id, ref = await _call_on("bolna", "studio")
+            snapshot = _snapshot("bolna", ref, call_id, 65)
+            snapshot = snapshot.model_copy(update={"backup_usage": backups})
+            assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+            # A second settlement writes nothing more.
+            assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+            async with tenant_session(tenant_id) as session:
+                spent = await session.execute(
+                    text("SELECT minutes_used, billed_inr FROM spend_state")
+                )
+                billed.append(tuple(spent.one()))
+    finally:
+        rates.install_inr_llm_price_attestations(None)
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT meta->>'unit', qty, unit_cost_paid FROM usage_events "
+                    "WHERE call_id = :c AND unit_type = 'other' "
+                    "AND meta->>'kind' = 'backup_provider' ORDER BY 1"
+                ),
+                {"c": call_id},
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        ("audio_min", Decimal(1), None),
+        ("ktok_in", Decimal(4), Decimal("0.03")),
+        ("ktok_out", Decimal("0.2"), Decimal("0.08")),
+    ]
+    assert "own_model_tokens_unpriced" in alarms
+    assert billed[0] == billed[1]
+
+
+async def test_a_backup_voice_is_priced_like_the_plan_it_draws_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Price:
+        inr_per_1k_chars = Decimal("4.2")
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, Price]:
+        return {"cartesia": Price()}
+
+    alarms: list[str] = []
+    monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
+    monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
+
+    async def metered(provider: str) -> object:
+        used = CallBackupUsage(component="voice", provider=provider, model="m", characters=500)
+        async with untenanted_session() as session:
+            return await pipeline._backup_rows(
+                session, used, tenant_id=uuid7(), call_id=uuid7(), at=datetime.now(UTC)
+            )
+
+    assert await metered("cartesia") == [("kchars", Decimal("0.5"), Decimal("4.2"))]
+    assert alarms == []
+    assert await metered("sarvam") == [("kchars", Decimal("0.5"), None)]
+    assert alarms == ["own_model_tokens_unpriced"]
 
 
 # --- what an operator attests ---------------------------------------------------------------

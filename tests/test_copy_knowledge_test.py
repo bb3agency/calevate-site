@@ -14,7 +14,6 @@ Driven through the real paths (`agents.service.publish_agent(onto_test_copy=True
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -70,15 +69,13 @@ async def _copy_ref(tenant_id: uuid.UUID) -> str | None:
 async def _retire(
     monkeypatch: pytest.MonkeyPatch, tenant_id: uuid.UUID, agent_id: uuid.UUID, ref: str
 ) -> None:
-    async def _no_live_call(_ref: str) -> bool:
+    async def _no_live_call(**_kw: Any) -> bool:
         return False
 
     async def _nothing(*_a: Any, **_k: Any) -> int:
         return 0
 
-    monkeypatch.setattr(
-        workspace_jobs, "thinnest_actions", lambda: SimpleNamespace(has_live_call=_no_live_call)
-    )
+    monkeypatch.setattr(workspace_jobs, "call_connected_on", _no_live_call)
     monkeypatch.setattr(workspace_jobs, "retire_in_call_actions", _nothing)
     payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": ref}
     assert await workspace_jobs.retire_moved_engine_agent({"job_try": 1}, payload) == "retired"

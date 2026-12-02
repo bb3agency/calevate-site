@@ -32,6 +32,7 @@ Ids and counts in every log line and alarm (hard rule 6).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -71,6 +72,7 @@ from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.go_live.moves import queue_agent_move
 from apps.api.kb.service import release_test_copy_claims
+from apps.api.reliability.agent_calls import call_not_kept
 from apps.api.reliability.engine_actions import call_connected_on
 from apps.api.reliability.engine_webhooks import retire_agent_webhook
 from apps.api.reliability.service import enqueue_outbox
@@ -116,6 +118,11 @@ DNC_BACKFILL_CHUNK: Final = 200
 
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 _LIVE_CALL_RETRY_S: Final = 300.0
+#: How long a deletion waits for our copies of the agent's calls before an operator is told:
+#: the time `recording_watch.COPY_GRACE` gives a recording to arrive.
+_CALLS_KEPT_WITHIN: Final = timedelta(hours=2)
+#: The first wait outlasts an ordinary settlement; the two together, `_CALLS_KEPT_WITHIN`.
+_CALLS_KEPT_RETRY_S: Final = (900.0, 6600.0)
 
 
 def _retry_or_give_up(exc: Exception, attempt: int) -> None:
@@ -803,7 +810,8 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     """Delete the vendor agent an agent was recreated FROM: in its client's own workspace
     (D-693), or on another engine (D-1097, `left`). Queued by the publish that recreated it, so
     it runs only once the new agent is verified and committed. Waits while the old agent still
-    has a call connected, on the engine that made it.
+    has a call connected, on the engine that made it, and, where deleting an agent
+    deletes its calls, until every one of them is charged and its recording is ours.
 
     One left on another engine is also kept while it answers a number that engine holds, and
     its failures raise no alarm: `engine_switch.settle_left_engine_agents` asks again every
@@ -848,6 +856,28 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
                 agent_id=str(agent_id),
             )
             return "left_live"
+        if engine.capabilities.agent_delete_removes_calls:
+            owed = await call_not_kept(
+                engine, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=old_ref
+            )
+            if owed is not None:
+                if datetime.now(UTC) - owed.since < _CALLS_KEPT_WITHIN:
+                    if left:
+                        return "calls_not_kept"
+                    if attempt < WORKER_MAX_TRIES:
+                        raise Retry(defer=ladder_delay_s(_CALLS_KEPT_RETRY_S, attempt))
+                alert(
+                    "WORKER_TERMINAL",
+                    "engine_agent_calls_not_kept",
+                    detail=(
+                        f"an agent on {engine.name} is not in use any more and was not deleted: "
+                        "deleting it there deletes its calls, and this call is not yet charged "
+                        "or its recording is not yet copied."
+                    ),
+                    agent_id=str(agent_id),
+                    call_id=str(owed.call_id),
+                )
+                return "calls_not_kept"
         await retire_in_call_actions(agent_id=agent_id, ref=old_ref)
         async with tenant_session(tenant_id) as session:
             await retire_agent_webhook(session, engine=engine.name, engine_agent_ref=old_ref)

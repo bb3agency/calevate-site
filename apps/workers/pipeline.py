@@ -29,6 +29,7 @@ SLO: lead visible in the client dashboard under 2 minutes after hangup — measu
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -51,6 +52,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import (
     TERMINAL_STATUSES,
+    CallBackupUsage,
     CallInsights,
     CallLlmUsage,
     TranscriptTurn,
@@ -123,6 +125,7 @@ from apps.api.billing.rates import (
     ROUNDING,
     VALUE_VOICE_TIER,
     VoiceTier,
+    billed_llm_name,
     cached_input_inr_per_unit,
     client_billed_minutes,
     client_billed_seconds,
@@ -145,6 +148,7 @@ from apps.api.billing.trials import TRIAL_COVERED_META_KEY, trial_covers
 from apps.api.billing.tts_speaking_rate import TTS_CHARACTERS_META_KEY, bump_speaking_rate
 from apps.api.billing.tts_volume import (
     CHARS_PER_KCHAR,
+    PLAN_BILLED_VOICE,
     PLAN_BILLED_VOICE_TIER,
     bump_cartesia_volume,
 )
@@ -2472,8 +2476,6 @@ def event_fields(data: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _json(value: Any) -> str:
-    import json
-
     return json.dumps(value, default=str)
 
 
@@ -4729,6 +4731,76 @@ def _own_model_rows(
     return rows
 
 
+#: `usage_events.meta.kind` of what a backup provider served on a call. An `other` row, not
+#: the leg's own unit: the ledger's unique keys admit one row per call and unit, and readers
+#: of `llm_ktok_in` and `tts_kchars` sample the agent's own model and voice. Written with the
+#: call's rows, under the same already-metered guard.
+BACKUP_USAGE_META_KIND: Final = "backup_provider"
+
+#: The unit of a backup row's `qty` (its `meta.unit`), how much of it, and its price.
+_BackupRow = tuple[str, Decimal, Decimal | None]
+
+
+def _backup_model_rows(used: CallBackupUsage) -> list[_BackupRow]:
+    name = billed_llm_name(used.model)
+    tokens_out = Decimal(used.output_tokens) / _THOUSAND
+    if not llm_price_is_billable(name):
+        return [
+            ("ktok_in", Decimal(used.input_tokens) / _THOUSAND, None),
+            ("ktok_out", tokens_out, None),
+        ]
+    price = llm_inr_per_ktok(name)
+    cached_rate = cached_input_inr_per_unit(name)
+    cached = 0 if cached_rate is None else min(used.cached_input_tokens, used.input_tokens)
+    return [
+        ("ktok_in", Decimal(used.input_tokens - cached) / _THOUSAND, price["in"]),
+        ("10ktok_cached_in", Decimal(cached) / CACHED_TOKENS_PER_UNIT, cached_rate),
+        ("ktok_out", tokens_out, price["out"]),
+    ]
+
+
+async def _backup_rows(
+    session: AsyncSession,
+    used: CallBackupUsage,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    at: datetime,
+) -> list[_BackupRow]:
+    """What one backup cost us at the price an operator attested for it, or with no cost and an
+    alarm where none is: there is nowhere to attest a price for the hearing backup's audio, nor
+    for Sarvam's voice (`TTS_PROVIDERS`). The attested minute holds none of it, and the client
+    pays the same minute whoever served it."""
+    if used.component == "model":
+        rows = _backup_model_rows(used)
+    elif used.component == "voice":
+        price = (await attested_tts_prices(session, at=at)).get(used.provider)
+        rows = [
+            (
+                "kchars",
+                Decimal(used.characters) / CHARS_PER_KCHAR,
+                None if price is None else price.inr_per_1k_chars,
+            )
+        ]
+    else:
+        rows = [("audio_min", used.audio_seconds / Decimal(60), None)]
+    # A zero quantity reads as a whole leg at its unit price (`_ROW_COST_SQL`).
+    rows = [row for row in rows if row[1] > 0]
+    if any(cost is None for _unit, _qty, cost in rows):
+        alert(
+            "WORKER_TERMINAL",
+            "own_model_tokens_unpriced",
+            detail=(
+                f"{used.component} backup {used.provider}/{used.model} served part of this call "
+                "on our own key and has no attested price, so what it used was metered with no "
+                "cost. The margin on this call reads better than it is."
+            ),
+            call_id=str(call_id),
+            tenant_id=str(tenant_id),
+        )
+    return rows
+
+
 def _engine_minute_voice_tier(
     engine: str, rate_key: str, *, tenant_id: UUID, call_id: UUID
 ) -> VoiceTier:
@@ -5168,8 +5240,32 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         spoken_kchars = sum(
             (qty for unit_type, qty, _ in rows if unit_type == "tts_kchars"), Decimal("0")
         )
+        ledger = [(unit_type, qty, unit_cost, meta) for unit_type, qty, unit_cost in rows]
+        for used in snapshot.backup_usage:
+            served = {
+                **json.loads(meta),
+                "kind": BACKUP_USAGE_META_KIND,
+                "backup_component": used.component,
+                "backup_provider": used.provider,
+                "backup_model": used.model,
+            }
+            backup_rows = await _backup_rows(
+                session, used, tenant_id=tenant_id, call_id=call_id, at=occurred_at
+            )
+            ledger.extend(
+                ("other", qty, unit_cost, _json({**served, "unit": unit}))
+                for unit, qty, unit_cost in backup_rows
+            )
+            if used.component == "voice" and used.provider == PLAN_BILLED_VOICE:
+                # Out of the plan's allotment like a Studio call's, with no Studio minute.
+                await bump_cartesia_volume(
+                    session,
+                    month=ist_billing_month(occurred_at),
+                    characters=Decimal(used.characters),
+                    call_minutes=Decimal(0),
+                )
 
-        for unit_type, qty, unit_cost in rows:
+        for unit_type, qty, unit_cost, row_meta in ledger:
             await session.execute(
                 text(
                     "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
@@ -5184,7 +5280,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                     "qty": qty,
                     "cost": unit_cost,
                     "at": occurred_at,
-                    "meta": meta,
+                    "meta": row_meta,
                 },
             )
 
