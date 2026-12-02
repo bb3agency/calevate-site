@@ -80,7 +80,7 @@ def refuse_wrong_engine() -> ProblemError:
     """
     return ProblemError.conflict(
         "worker_engine_not_enabled",
-        "This deployment is not running the engine this request came from, so it cannot act on it.",
+        "This deployment is not running the engine this call came from, so it cannot act on it.",
         remediation=(
             "An engine reaching an API configured for another engine is a deploy fault. "
             "Point the engine at the deployment whose ENGINE is this one."

@@ -170,7 +170,7 @@ async def read_switch(session: AsyncSession) -> bool:
     """The account's own switch, for the screen that renders it. RLS does the scoping."""
     row = (await session.execute(text(_SWITCH_SQL))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return bool(row[0])
 
 
@@ -196,7 +196,7 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
     """
     current = (await session.execute(text(f"{_SWITCH_SQL} FOR UPDATE"))).first()
     if current is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     if bool(current[0]) is enabled:
         # Re-asserting the value already on file is a success that touches nothing: a PUT
         # states the whole resource, so a repeat is idempotent by construction.

@@ -609,7 +609,7 @@ async def ingest_lead(
             kind="validation",
             code="ingest_no_phone",
             title="No usable phone number",
-            detail="The request did not contain a phone number we could dial.",
+            detail="This lead did not include a phone number we could dial.",
             fields=[{"field": "phone", "rule": "required", "message": "missing or malformed"}],
         )
     name = lead_name(mapped)

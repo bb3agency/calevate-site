@@ -248,7 +248,7 @@ _AGENT_MODELS = (
 async def _org_default(session: AsyncSession) -> tuple[UUID, str | None]:
     row = (await session.execute(text(_ORG_DEFAULT))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return UUID(str(row[0])), row[1]
 
 
@@ -361,7 +361,7 @@ _INHERITING_LIVE_AGENT = (
 async def _locked_org_default(session: AsyncSession) -> str | None:
     current = (await session.execute(text(_ORG_MODEL_FOR_UPDATE))).first()
     if current is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return None if current[0] is None else str(current[0])
 
 

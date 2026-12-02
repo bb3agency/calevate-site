@@ -47,7 +47,7 @@ async def read_policy(session: AsyncSession) -> bool:
     """
     row = (await session.execute(text(_READ_SQL))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return bool(row[0])
 
 
@@ -62,7 +62,7 @@ async def write_policy(session: AsyncSession, *, enabled: bool) -> bool:
     """
     row = (await session.execute(text(_LOCK_SQL))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     await session.execute(text(_WRITE_SQL), {"enabled": enabled})
     return bool(row[0]) != enabled
 

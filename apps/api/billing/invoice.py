@@ -433,7 +433,7 @@ async def build_invoice(
         )
     ).first()
     if org is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
 
     line_items: list[dict[str, Any]] = []
     monthly_fee = usage["monthly_fee_inr"]  # already paise-rounded, None without a plan fee

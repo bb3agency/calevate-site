@@ -284,8 +284,8 @@ async def claim_idempotency(
     if found_hash != request_hash:
         raise ProblemError.conflict(
             "idempotency_key_reused",
-            "This Idempotency-Key was already used for a different request body.",
-            remediation="Use a fresh key for a new request.",
+            "This was already sent once with different details.",
+            remediation="Reload the page, then try again.",
         )
     if status == "in_doubt":
         # Never re-claimed, by the lease or anything else: the holder reached a side effect

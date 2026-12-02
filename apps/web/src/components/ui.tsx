@@ -912,7 +912,7 @@ export function TermGloss({
  * are the ones whose answer is in a log line rather than on the screen
  * (`apps/api/core/errors.py`: `dependency`, `transient`, `internal`).
  */
-const REFERENCE_KINDS = new Set(["dependency", "transient", "internal"]);
+export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "transient", "internal"]);
 
 /**
  * Renders an RFC-9457 problem the way its fields intend.

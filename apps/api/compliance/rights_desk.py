@@ -57,6 +57,11 @@ ANSWERED_OUTCOMES: Final[dict[str, frozenset[str]]] = {
 REFUSED_OUTCOMES: Final = frozenset({"identity_not_confirmed", "explained"})
 
 
+def _spoken(outcomes: frozenset[str] | tuple[()]) -> list[str]:
+    """Stored outcome names as a person reads them: `not_held` -> "not held"."""
+    return [outcome.replace("_", " ") for outcome in outcomes]
+
+
 @dataclass(frozen=True, slots=True)
 class RightsRequest:
     id: UUID
@@ -106,7 +111,9 @@ async def log_request(
 ) -> RightsRequest:
     """Open one request. The deadline is fixed from when the person ASKED."""
     if kind not in RIGHTS_REQUEST_KINDS:
-        raise ProblemError.business_rule("rights_unknown_kind", "That is not a request we log.")
+        raise ProblemError.business_rule(
+            "rights_unknown_kind", "We do not log that kind of rights request."
+        )
     if channel not in RIGHTS_REQUEST_CHANNELS:
         raise ProblemError.business_rule("rights_unknown_channel", "Say how the person asked.")
     now = datetime.now(UTC)
@@ -122,7 +129,7 @@ async def log_request(
     if asked < now - MAX_BACKDATE:
         raise ProblemError.business_rule(
             "rights_received_too_old",
-            "That request is more than a year old.",
+            "That rights request is more than a year old.",
             remediation="Log the date it was received; if it is older, answer it directly.",
         )
     row = (
@@ -207,14 +214,14 @@ async def close_request(
         )
     ).first()
     if current is None:
-        raise ProblemError.not_found("Request")
+        raise ProblemError.not_found("Rights request")
     request = _row(current)
     allowed = REFUSED_OUTCOMES if status == "refused" else ANSWERED_OUTCOMES.get(request.kind)
     if status not in ("answered", "refused") or allowed is None or outcome not in allowed:
         raise ProblemError.business_rule(
             "rights_outcome_mismatch",
             "That answer does not fit this kind of request.",
-            remediation=f"Use one of: {', '.join(sorted(allowed or ()))}.",
+            remediation=f"Use one of: {', '.join(sorted(_spoken(allowed or ())))}.",
         )
     if outcome == "erased":
         await _assert_erasure_answers(session, request, deletion_request_id)
@@ -239,7 +246,7 @@ async def close_request(
     )
     if rowcount_of(result) == 0:
         raise ProblemError.conflict(
-            "rights_request_closed", "This request has already been answered."
+            "rights_request_closed", "This rights request has already been answered."
         )
     row = (
         await session.execute(
@@ -257,7 +264,7 @@ async def _assert_erasure_answers(
     if deletion_request_id is None:
         raise ProblemError.business_rule(
             "rights_erasure_not_linked",
-            "Say which erasure answered this request.",
+            "Say which erasure answered this rights request.",
             remediation="File the erasure from the person's own request, then mark it answered.",
         )
     match = (

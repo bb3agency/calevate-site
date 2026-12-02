@@ -34,7 +34,7 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.thinnest import AUTH_HEADER, AUTH_SCHEME, BASE_URL, NOTICE_EVENTS, wire_str
 from apps.api.engine.thinnest_workspace import workspace_headers
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, vendor_request
+from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, unreadable_answer, vendor_request
 
 ENGINE: Final = "thinnest"
 
@@ -119,14 +119,7 @@ def _events(value: Any) -> tuple[str, ...]:
 
 
 def _bad(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI /webhooks returned {detail}.",
-    )
+    return unreadable_answer(f"/webhooks returned {detail}")
 
 
 class ThinnestWebhooks:

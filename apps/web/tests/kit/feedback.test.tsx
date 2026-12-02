@@ -147,13 +147,15 @@ describe("useActionFeedback", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
-  it("puts a failure on the button and in an assertive toast with the server's words and code", async () => {
+  it("puts a failure on the button and in an assertive toast with the server's words, never its code", async () => {
     render(wrap(<Rename fail />));
     fireEvent.click(screen.getByRole("button", { name: "Rename agent" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Rename agent" }).dataset.status).toBe("error"));
     const toast = await screen.findByRole("group", { name: "Error: That name is taken" });
     expect(toast.textContent).toContain("Another agent is already called Reception.");
-    expect(toast.textContent).toContain("agent_name_taken");
+    expect(toast.textContent).not.toContain("agent_name_taken");
+    // A refusal the person can fix carries no support reference either.
+    expect(toast.textContent).not.toContain("Error code");
     // Not retryable, so no "Try again" in the toast.
     expect(toast.textContent).not.toContain("Try again");
     expect(screen.getByRole("alert").textContent).toContain("That name is taken");
@@ -186,12 +188,13 @@ describe("useActionFeedback", () => {
     render(wrap(<Save />));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const failed = await screen.findByRole("group", { name: "Error: The voice service did not answer" });
-    expect(failed.textContent).toContain("engine_unavailable");
+    expect(failed.textContent).not.toContain("engine_unavailable");
+    expect(failed.textContent).toContain("Error code abc123");
     fail = false;
     // Pressed again on the button itself, so the failure toast is still up to be replaced.
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const saved = await screen.findByRole("group", { name: "Done: Saved" });
-    expect(saved.textContent).not.toContain("engine_unavailable");
+    expect(saved.textContent).not.toContain("abc123");
     expect(saved.textContent).not.toContain("Nothing was changed.");
     expect(within(saved).queryByRole("button", { name: "Try again" })).toBeNull();
   });
@@ -354,12 +357,22 @@ describe("toast stack", () => {
 });
 
 describe("problemToast", () => {
-  it("keeps the plain message and the code, and never invents one", () => {
+  it("keeps the plain message, never prints the machine code, and never invents one", () => {
     expect(problemToast(TAKEN, "Could not save")).toEqual({
       title: "That name is taken",
       description: "Another agent is already called Reception.",
-      code: "agent_name_taken",
+      code: undefined,
     });
+    const down = new ApiProblem(502, {
+      type: "https://calevate.tech/problems/engine_bad_response",
+      kind: "dependency",
+      title: "Our phone service sent something we could not use",
+      detail: "We could not finish this just now.",
+      trace_id: "9c83825c",
+    });
+    expect(problemToast(down, "Could not save").code).toBe("9c83825c");
+    const unknown = new ApiProblem(400, { kind: "business_rule", trace_id: "9c83825c" });
+    expect(problemToast(unknown, "Could not save").code).toBeUndefined();
     expect(problemToast(new Error(""), "Could not save")).toEqual({
       title: "Could not save",
       description: "Try again in a moment.",

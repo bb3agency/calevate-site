@@ -1355,7 +1355,7 @@ async def move_into_client_workspace(
         raise _refuse_off_engine()
     row = (await session.execute(text(_MOVABLE_SQL), {"nid": number_id, "p": provider})).first()
     if row is None or not row[0]:
-        raise ProblemError.not_found("phone_number", str(number_id))
+        raise ProblemError.not_found("Number", str(number_id))
     if row[1] is not None:
         raise ProblemError.conflict(
             "engine_number_released",

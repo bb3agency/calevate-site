@@ -886,7 +886,7 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
             )
         ).first()
         if org is None:
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Business")
         found = await recorded_payments(
             session, tenant_id=tenant_id, payment_refs=[payment_ref.strip()]
         )

@@ -720,7 +720,7 @@ async def _load_admin_principal(
                 )
             ).first()
             if org is None:
-                raise ProblemError.not_found("Organization")
+                raise ProblemError.not_found("Business")
             tenant_id = org[0]
             # THE GRANT IS CHECKED AGAINST THE TENANT THIS REQUEST NAMED, which is why
             # it is checked here and not at the top: the header carries a slug and the

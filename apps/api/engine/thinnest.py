@@ -200,6 +200,7 @@ from apps.api.engine.vendor_http import (
     EngineRateLimitedError,
     EngineRejectedError,
     recipient_opted_out_error,
+    unreadable_answer,
     vendor_audio_request,
     vendor_request,
 )
@@ -1313,13 +1314,8 @@ def agent_allowance_used(route: str) -> ProblemError:
     )
 
 
-def _bad_response(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail=detail,
-    )
+def _bad_response(what: str) -> ProblemError:
+    return unreadable_answer(what)
 
 
 def _dial_precondition_failed(

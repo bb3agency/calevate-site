@@ -832,7 +832,7 @@ async def _assert_tenant_exists(session: AsyncSession, tenant_id: UUID) -> None:
     path had three copies of one SELECT, which is three places for "soft-deleted counts
     as absent" to be fixed in."""
     if not await tenant_exists(session, tenant_id):
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
 
 
 # The idempotency lookup lives in `billing/service.py`, next to `record_entry` and the

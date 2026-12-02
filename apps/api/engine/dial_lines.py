@@ -238,8 +238,8 @@ def engine_backoff_refusal() -> ProblemError:
     return ProblemError(
         kind="transient",
         code="engine_rate_limited",
-        title="Voice engine is rate limiting us",
-        detail="The voice platform is temporarily refusing new requests.",
+        title="Our phone lines are busy",
+        detail="Too many calls are starting at once just now.",
         remediation="The lines are busy. Try again in a minute.",
         failure_stage="CORE_LOGIC",
     )

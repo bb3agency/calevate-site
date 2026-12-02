@@ -729,7 +729,7 @@ class FakeEngine:
             raise ProblemError(
                 kind="dependency",
                 code="engine_rejected",
-                title="Voice engine rejected the request",
+                title="Our phone service could not do that",
                 detail="The voice platform does not hold that agent.",
             )
         return AgentSnapshot(
@@ -887,7 +887,7 @@ class FakeEngine:
             raise ProblemError(
                 kind="dependency",
                 code="engine_rejected",
-                title="Voice engine rejected the request",
+                title="Our phone service could not do that",
                 detail="The voice platform does not hold that call.",
             )
         # THE FAKE IS ITS OWN VENDOR, so unlike the two real adapters it can answer the
@@ -917,7 +917,7 @@ class FakeEngine:
             raise ProblemError(
                 kind="dependency",
                 code="engine_rejected",
-                title="Voice engine rejected the request",
+                title="Our phone service could not do that",
                 detail="The voice platform does not hold that call.",
             )
         call["transferred_to"] = to
@@ -1193,7 +1193,7 @@ class FakeEngine:
             raise ProblemError(
                 kind="dependency",
                 code="engine_rejected",
-                title="Voice engine rejected the request",
+                title="Our phone service could not do that",
                 detail="The voice platform does not hold that knowledge base.",
             )
         self._kb[ref] = remaining
@@ -1331,7 +1331,7 @@ class FakeEngine:
             raise ProblemError(
                 kind="dependency",
                 code="engine_rejected",
-                title="Voice engine rejected the request",
+                title="Our phone service could not do that",
                 detail="The voice platform could not complete this operation.",
                 failure_stage="CORE_LOGIC",
             )

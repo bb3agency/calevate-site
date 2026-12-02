@@ -224,6 +224,29 @@ def _raises_a_problem(call: ast.Call) -> bool:
     return False
 
 
+#: `ProblemError`'s constructors that take a rendered string POSITIONALLY, and where.
+#: `business_rule("code", "detail")` is how most refusals in the tree are written, so a
+#: scan of keywords alone missed the commonest sentence there is. `not_found`'s first
+#: argument is the noun its title and detail are built from ("{what} not found").
+POSITIONAL_TEXT: dict[str, tuple[int, str]] = {
+    "business_rule": (1, "detail"),
+    "conflict": (1, "detail"),
+    "forbidden": (0, "detail"),
+    "unauthorized": (0, "detail"),
+    "not_found": (0, "title"),
+}
+
+
+def _positional_messages(call: ast.Call, where: str) -> list[Message]:
+    func = call.func
+    if not isinstance(func, ast.Attribute) or func.attr not in POSITIONAL_TEXT:
+        return []
+    index, key = POSITIONAL_TEXT[func.attr]
+    if len(call.args) <= index or (text := _literal(call.args[index])) is None:
+        return []
+    return [Message(where, call.lineno, key, text)]
+
+
 def _strings_in(node: ast.expr) -> list[str]:
     """The strings a wording mapping HOLDS — never the keys it is looked up by.
 
@@ -276,6 +299,7 @@ def messages_in(source: str, where: str) -> list[Message]:
             for keyword in node.keywords:
                 if keyword.arg in RENDERED_KEYS and (text := _literal(keyword.value)):
                     found.append(Message(where, node.lineno, keyword.arg, text))
+            found.extend(_positional_messages(node, where))
         elif isinstance(node, ast.Assign | ast.AnnAssign):
             # The ladder's floors and the framework handler's per-status wording are
             # MAPPINGS, not calls: `_DEFAULT_REMEDIATION` alone is the next step on every
@@ -297,6 +321,10 @@ def rendered_messages(root: Path | None = None) -> list[Message]:
     found: list[Message] = []
     for scan_root in SCAN_ROOTS:
         for path in sorted((base / scan_root).rglob("*.py")):
+            if path.name.endswith("_test.py") or path.name.startswith("test_"):
+                # A test raises a bad sentence on purpose to prove it is caught; nothing
+                # in a test module reaches a screen.
+                continue
             relative = path.relative_to(base).as_posix()
             try:
                 found.extend(messages_in(path.read_text(encoding="utf-8"), relative))
@@ -328,28 +356,19 @@ _UNSWEPT: dict[str, int] = {
     "apps/api/actions/service.py": 8,
     "apps/api/admin/routes.py": 3,
     "apps/api/admin/service.py": 1,
-    "apps/api/agents/llm_models.py": 1,
-    "apps/api/compliance/consent.py": 1,
-    "apps/api/crm/routes.py": 1,
-    "apps/api/crm/service.py": 1,
-    "apps/api/ingest/service.py": 2,
+    "apps/api/ingest/service.py": 1,
     "apps/api/integrations/egress_guard.py": 1,
     "apps/api/ops/config_routes.py": 1,
     "apps/api/ops/config_service.py": 3,
     "apps/api/ops/model_pricing.py": 1,
     "apps/api/ops/routes.py": 2,
     "apps/api/ops/service.py": 1,
-    "apps/api/billing/payments.py": 2,
+    "apps/api/billing/payments.py": 1,
     # Reached by a person, in the console, on an ordinary day. These are the ones worth
     # rewriting first.
     "apps/api/agents/service.py": 1,
     "apps/api/authn/stepup.py": 1,
     "apps/api/core/stepup.py": 1,
-    "apps/api/flags/service.py": 1,
-    # The vendor leg. A voice-engine failure surfaces on an operator's screen, so these
-    # are not exempt in principle — they are unswept, and the adapter is one owner away.
-    "apps/api/engine/fake.py": 5,
-    "apps/api/engine/vendor_http.py": 2,
     # NOT a person on the other end: the voice engine POSTs these webhooks and an ARQ job
     # reads these, so the request-body wording is accurate for them. Listed rather
     # than exempted, because the day one of these reaches a screen it should be counted.

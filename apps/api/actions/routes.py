@@ -625,7 +625,13 @@ async def sheets_picker(
     # Ownership before configuration, so a neighbour's id is a 404 on every deployment.
     kind = await creds.credential_kind(session, credential_id=credential_id)
     if kind != "google_sheets":
-        raise ProblemError.not_found("Connect Google Sheets first.")
+        raise ProblemError(
+            kind="not_found",
+            code="not_found",
+            title="Google Sheets is not connected",
+            detail="We could not find a Google Sheets connection to open.",
+            remediation="Connect Google Sheets first, then try again.",
+        )
     if not gsheets.picker_configured():
         raise oauth.unavailable("google_sheets")
     try:

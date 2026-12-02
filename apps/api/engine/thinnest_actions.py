@@ -56,7 +56,12 @@ from apps.api.engine.thinnest import (
     wire_str,
 )
 from apps.api.engine.thinnest_workspace import workspace_headers
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    unreadable_answer,
+    vendor_request,
+)
 
 log = get_logger(__name__)
 
@@ -306,14 +311,7 @@ def _text(value: Any) -> str:
 
 
 def _bad(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI {detail}.",
-    )
+    return unreadable_answer(detail)
 
 
 def _param(row: Any) -> ActionParam | None:

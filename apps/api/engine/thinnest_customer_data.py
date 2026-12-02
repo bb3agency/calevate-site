@@ -46,7 +46,12 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.thinnest import AUTH_HEADER, AUTH_SCHEME, BASE_URL, KEY_SCOPE_CODES, wire_str
 from apps.api.engine.thinnest_workspace import WORKSPACE_HEADER, workspace_headers
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    unreadable_answer,
+    vendor_request,
+)
 
 ENGINE: Final = "thinnest"
 
@@ -105,14 +110,7 @@ def _instant(value: Any) -> datetime | None:
 
 
 def _bad(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI {detail}.",
-    )
+    return unreadable_answer(detail)
 
 
 def key_not_full() -> ProblemError:

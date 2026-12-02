@@ -259,7 +259,7 @@ async def _assert_tenant_exists(tenant_id: UUID, session: object) -> None:
     """A mistyped tenant id is a 404, not an FK violation rendered as a 500 — the rule
     `credit_routes._assert_tenant_exists` states, through the same shared predicate."""
     if not await tenant_exists(session, tenant_id):  # type: ignore[arg-type]
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
 
 
 @router.post(

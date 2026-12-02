@@ -49,6 +49,7 @@ import {
   PRIMARY_BUTTON_LG,
   PRIMARY_BUTTON_SM,
   SECONDARY_BUTTON,
+  REFERENCE_KINDS,
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 
@@ -63,7 +64,6 @@ const FALLBACK_ERROR_TITLE = "That did not go through";
 /** How long the success face stays before the button returns to its label. */
 export const SUCCESS_HOLD_MS = 2000;
 
-/** The toast fields a failure produces: the server's own words and its machine code. */
 /**
  * A toast's one line for a refusal whose server detail is written for an operator: the
  * owner reads a toast at a glance, and the measured parts stay on the script screen.
@@ -72,15 +72,20 @@ const SHORT_DESCRIPTIONS: Record<string, string> = {
   [PROMPT_TOO_LONG]: "Shorten the longest steps, or ask Pip for a shorter script.",
 };
 
+/**
+ * The toast fields a failure produces: the server's own words, and the support reference
+ * only for a failure only we can look into (`ProblemNotice`'s rule). The machine `code` is
+ * for screens to switch on and is never printed: `agent_name_taken` under "That name is
+ * taken" is noise to the owner reading it.
+ */
 export function problemToast(error: unknown, fallbackTitle: string) {
   if (error instanceof ApiProblem) {
-    const ref = error.traceId ? ` · ref ${error.traceId}` : "";
     return {
       title: error.title && error.title !== error.message ? error.title : fallbackTitle,
       description:
         lookup(SHORT_DESCRIPTIONS, error.code) ??
         (error.remediation ? `${error.message} ${error.remediation}` : error.message),
-      code: error.code !== "unknown" ? `${error.code}${ref}` : error.traceId ? `ref ${error.traceId}` : undefined,
+      code: REFERENCE_KINDS.has(error.kind) && error.traceId ? error.traceId : undefined,
     };
   }
   return {

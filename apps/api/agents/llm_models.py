@@ -994,9 +994,7 @@ def validate_llm_model(
             f"{value!r} is not a language model this platform runs. The models you can "
             f"choose are: {permitted}."
         ),
-        remediation=(
-            f"Choose one of {permitted}, or send null to fall back to the account default."
-        ),
+        remediation=f"Choose one of {permitted}, or clear it to use the account default.",
         fields=[{"name": field, "reason": "not one of the available language models"}],
     )
 
