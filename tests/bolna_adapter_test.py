@@ -26,6 +26,7 @@ from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
 from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
+from apps.workers import bolna_keys
 from calevate_shared.engine import AgentConfig, CallContext, HandoffSpec, compose_engine_prompt
 from calevate_shared.engine_scope import vendor_id
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
@@ -398,6 +399,31 @@ async def test_our_keys_are_put_in_place_and_a_right_one_is_left_alone() -> None
     )
     assert rotated.installed == ("cartesia_api_key",)
     assert vendor.providers["CARTESIA"] == "new-value"
+
+
+async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A call with our key missing still runs, on Bolna's account and at its rates, so nothing
+    else would report it."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+
+    async def stored() -> dict[str, str]:
+        return {}
+
+    async def install(values: Any, *, replace_settings: frozenset[str]) -> Any:
+        return await engine.install_own_keys(values, replace_settings=replace_settings)
+
+    monkeypatch.setattr(bolna_keys, "_stored", stored)
+    monkeypatch.setattr(bolna_keys, "install_keys", install)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await bolna_keys.push_bolna_keys({}, {"key": "bolna_api_key"})
+    assert raised == []
+    del vendor.providers["SARVAM"]
+    await bolna_keys.check_bolna_keys({})
+    assert "SARVAM" in vendor.providers and raised == ["bolna_keys_repaired"]
 
 
 async def test_a_key_saved_after_the_process_started_is_used(

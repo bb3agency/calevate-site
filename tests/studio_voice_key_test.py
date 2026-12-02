@@ -415,6 +415,9 @@ async def test_the_key_is_read_from_the_store_and_falls_back_to_settings(
             secret_routes.PUSH_COMPARISON_VOICE_KEY_JOB,
             "comparison-voice-key",
         ),
+        # Bolna's account holds our keys too (D-1097).
+        ("gemini_api_key", secret_routes.PUSH_BOLNA_KEYS_JOB, "bolna-keys:gemini_api_key"),
+        ("cartesia_api_key", secret_routes.PUSH_BOLNA_KEYS_JOB, "bolna-keys:cartesia_api_key"),
     ],
 )
 async def test_saving_a_key_the_voice_platform_holds_enqueues_one_push_per_version(
@@ -474,8 +477,10 @@ async def test_saving_a_key_the_voice_platform_holds_enqueues_one_push_per_versi
     async with admin_session() as session:
         jobs = (
             await session.execute(
-                text("DELETE FROM outbox_messages WHERE dedupe_key = :k RETURNING job"),
-                {"k": f"{dedupe}:{version}"},
+                text(
+                    "DELETE FROM outbox_messages WHERE dedupe_key LIKE :k RETURNING dedupe_key, job"
+                ),
+                {"k": f"%:{version}"},
             )
         ).all()
-    assert [row[0] for row in jobs] == [job]
+    assert (f"{dedupe}:{version}", job) in [(row[0], row[1]) for row in jobs]

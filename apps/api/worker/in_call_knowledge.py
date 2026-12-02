@@ -7,9 +7,9 @@ in the caller's own tenant session.
 
 THE CALLER HEARS THIS AS SILENCE. Two searches start together: the full one, which asks a model
 for the question's meaning, and the words alone, which asks nobody. The full one answers if it
-is back inside `FULL_SEARCH_S`; otherwise the words do. A full search that missed its moment is
-left to finish for `ABANDON_S`, because it has been paid for and its answer is cached for the
-next time somebody asks the same thing.
+is back inside `FULL_SEARCH_S` with something from the documents; otherwise the words do. A full
+search that missed its moment is left to finish for `ABANDON_S`, because it has been paid for and
+its answer is cached for the next time somebody asks the same thing.
 
 HARD RULE 6: counts and an outcome word in logs; never the question, which is the caller's, and
 never a passage.
@@ -124,8 +124,12 @@ async def search_knowledge(*, tenant_id: UUID, question: str) -> dict[str, str]:
     full, words = _start(_full(tenant_id, asked)), _start(_words(tenant_id, asked))
     result = await _answer(full, FULL_SEARCH_S)
     searched = "full"
-    if result is None:
-        result, searched = await _answer(words, WORDS_SEARCH_S), "words"
+    if result is None or not result.passages or result.served_tier != "t3":
+        # Late, or answered without the documents: a deployment with no meaning search serves
+        # only the facts the agent already carries, while the words reach every document.
+        by_words = await _answer(words, WORDS_SEARCH_S)
+        if by_words is not None and (result is None or by_words.passages):
+            result, searched = by_words, "words"
     if result is None:
         log.warning("in_call_knowledge_unavailable", extra={"tenant_id": str(tenant_id)})
         return {"status": "unavailable", "say": UNAVAILABLE_SAY}

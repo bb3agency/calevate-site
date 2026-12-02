@@ -349,6 +349,9 @@ def extract(payload: dict[str, Any], *, engine: str) -> IntakeEvent | None:
     agent_ref = scalar_hint(payload.get("agent_id"))
     ref = _keyable(agent_ref) if agent_ref else None
     if engine == "bolna":
+        if keyed_id.startswith("bolna:") or (ref or "").startswith("bolna:"):
+            # Bolna's ids are its own; one wearing our prefix is not a call of theirs.
+            return None
         # The ids as we hold them (`engine_scope.named_handle`), so the inbox, the job and the
         # stored call are keyed on one spelling.
         return IntakeEvent(
