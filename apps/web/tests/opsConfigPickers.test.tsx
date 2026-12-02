@@ -135,7 +135,7 @@ describe("the shared trial number is picked from what ThinnestAI holds", () => {
     });
 
     const choice = await screen.findByRole("radio", { name: /\+91 80412 34567/ });
-    expect(screen.getByText("Front desk · Rented from ThinnestAI · answered by Reception")).toBeTruthy();
+    expect(screen.getByText("Front desk · Rented by us · answered by Reception")).toBeTruthy();
     expect(screen.getByText("Brought from a carrier · nobody answers it")).toBeTruthy();
     // Never a text box: a typed number is the value that must not be trusted.
     expect(screen.queryByRole("textbox", { name: /New value/ })).toBeNull();
