@@ -499,14 +499,17 @@ class PipecatEngine:
                 detail="This agent has no number to call from, so nobody was called.",
                 remediation="Give the agent a number to call from.",
             )
-        values = call_variables(to, ctx, opening=ctx.opening or "")
-        opening = fill_spoken_line(ctx.opening or first_words(agent), {**values})
+        opening = fill_spoken_line(
+            ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
+        )
         if not opening:
             raise _precondition(
                 "opening line",
                 detail="This agent has no opening line, so nobody was called.",
                 remediation="Give the agent an opening line and publish it again.",
             )
+        # The prompt quotes the agent's own opening; words this dial brought it is told, as said.
+        values = call_variables(to, ctx, opening=opening if ctx.opening else "")
         tenant_id = UUID(agent.config.tenant_id)
         call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
         limit = ctx.max_call_seconds or agent.config.max_call_duration_s
@@ -647,7 +650,7 @@ class PipecatEngine:
 
     def parse_webhook(self, payload: dict[str, Any]) -> CallEvent:
         stated = payload.get("status")
-        status = cast("CallStatus", stated) if stated in _STATUSES else "failed"
+        status = cast("CallStatus", stated) if str(stated) in _STATUSES else "failed"
         agent = payload.get("agent_id")
         return CallEvent(
             call_id=str(payload.get("execution_id") or payload.get("id") or ""),

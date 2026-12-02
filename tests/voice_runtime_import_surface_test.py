@@ -301,6 +301,7 @@ ALLOWED_THIRD_PARTY: frozenset[str] = frozenset(
         "main",
         "webhook_routes",
         "engine_intake",
+        "carrier_routes",
         # D-678: per-agent HMAC verification for an engine that signs the body.
         "signed_intake",
         # The web layer.
