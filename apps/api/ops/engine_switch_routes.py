@@ -135,21 +135,21 @@ class SwitchPreviewOut(_Out):
     calls_running: int
 
 
-class SwitchIn(BaseModel):
+class EngineSwitchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     to: EngineName
     reason: str = Field(min_length=3, max_length=300)
 
 
-class RetryIn(BaseModel):
+class SwitchRetryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: One agent, or every one that could not be moved.
     agent_id: UUID | None = None
 
 
-class RetryOut(_Out):
+class SwitchRetryOut(_Out):
     queued: int
 
 
@@ -261,7 +261,7 @@ def _actor(principal: Principal) -> UUID:
     ),
 )
 async def start_engine_switch(
-    payload: SwitchIn,
+    payload: EngineSwitchIn,
     session: GlobalSession,
     request: Request,
     tasks: BackgroundTasks,
@@ -367,13 +367,13 @@ async def resume_engine_switch(
 
 @router.post(
     "/retry",
-    response_model=RetryOut,
+    response_model=SwitchRetryOut,
     openapi_extra=permission_meta("platform:config"),
     summary="Try again to move one agent, or every agent that could not be moved (audited)",
 )
 async def retry_engine_switch(
-    payload: RetryIn, session: GlobalSession, request: Request, principal: Operator
-) -> RetryOut:
+    payload: SwitchRetryIn, session: GlobalSession, request: Request, principal: Operator
+) -> SwitchRetryOut:
     queued = await switch.retry_failed(session, agent_id=payload.agent_id)
     await write_audit(
         session,
@@ -387,7 +387,7 @@ async def retry_engine_switch(
             "queued": str(queued),
         },
     )
-    return RetryOut(queued=queued)
+    return SwitchRetryOut(queued=queued)
 
 
 __all__ = ["router", "switch_confirmation"]

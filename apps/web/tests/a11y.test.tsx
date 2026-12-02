@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ENGINE_SWITCH } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
@@ -143,6 +144,7 @@ import ClientRealmLayout from "@/app/c/[slug]/layout";
 import DashboardPage from "@/app/c/[slug]/page";
 import PerformancePage from "@/app/c/[slug]/performance/page";
 import QualityPage from "@/app/c/[slug]/quality/page";
+import EngineSwitchPage from "@/app/admin/ops/engine/page";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import QaSamplingPage from "@/app/admin/qa-sampling/page";
 import QaSampleReviewPage from "@/app/admin/qa-sampling/[sampleId]/page";
@@ -4958,6 +4960,14 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/admin/me": { ...ADMIN_ME, permissions: ["copilot:admin"] },
       "/v1/admin/copilot/conversation?limit=50": { turns: [], has_more: false },
     },
+  },
+  {
+    // The engine switch (D-1097) with the most on it: the engine in use not answering, a
+    // paused run with an agent it could not move, one engine ready and one that is not.
+    file: "admin/ops/engine/page.tsx",
+    realm: "admin",
+    element: () => <EngineSwitchPage />,
+    routes: { "/v1/ops/engine-switch": ENGINE_SWITCH },
   },
   {
     // PLANNED MAINTENANCE. Swept in the state an operator opens it in most often — a

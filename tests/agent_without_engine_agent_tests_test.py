@@ -365,8 +365,8 @@ async def test_try_chat_without_an_engine_agent_talks_to_the_business_copy(
         seen.append((engine_agent_ref, session))
         return _turn()
 
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
-    monkeypatch.setattr(tc, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
+    monkeypatch.setattr(tc, "chat_engine", lambda engine: engine)
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", _send)
     async with tenant_session(tenant_id) as session:
@@ -392,7 +392,7 @@ async def test_a_draft_with_no_engine_agent_is_not_testable_and_a_ready_one_is(
 ) -> None:
     tenant_id, agent_id = await _tenant_with_published_agent()
     await _drop_own_ref(tenant_id, agent_id)
-    monkeypatch.setattr(tc, "RunsTestChat", object)
+    monkeypatch.setattr(tc, "chat_engine", lambda engine: engine)
     async with tenant_session(tenant_id) as session:
         assert (await tc.readiness(session, agent_id)).available
         await session.execute(

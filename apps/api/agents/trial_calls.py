@@ -82,8 +82,6 @@ TRIAL_CALL_ROUTE: Final = "/v1/trial/calls"
 
 #: Trial calls ring from a number held on ThinnestAI; no other engine carries them.
 TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"})
-#: The engines a paying client's test call can be placed on from its own number.
-TEST_CALL_ENGINES: Final = TRIAL_CALL_ENGINES | OWN_ACCOUNT_ENGINES
 
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
@@ -137,6 +135,11 @@ async def note_publish_failure(exc: BaseException) -> None:
     ten-second timeout on every press."""
     if counts_as_engine_down(exc):
         await note_dial_failure()
+
+
+def own_number_calls_placeable() -> bool:
+    """Can the engine in use place a paying client's test call from the client's own number?"""
+    return acting_engine_name() in TRIAL_CALL_ENGINES | OWN_ACCOUNT_ENGINES
 
 
 def trial_calling_ready() -> bool:
@@ -283,7 +286,7 @@ async def place_trial_call(
         or not paid_account
         or await _tests_on_shared_line(session, line_id=line_id, campaign_id=campaign_id)
     )
-    if not (trial_calling_ready() if on_trial_line else acting_engine_name() in TEST_CALL_ENGINES):
+    if not (trial_calling_ready() if on_trial_line else own_number_calls_placeable()):
         return TrialCallResult(
             status="blocked", blocked_reason=NOT_READY_REASON, blocked_rule=NOT_READY_RULE
         )
@@ -755,10 +758,10 @@ __all__ = [
     "LINE_TEST_NO_NUMBER_RULE",
     "NOT_READY_REASON",
     "NOT_READY_RULE",
-    "TEST_CALL_ENGINES",
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",
+    "own_number_calls_placeable",
     "place_trial_call",
     "trial_calling_ready",
 ]

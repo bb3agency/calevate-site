@@ -28,6 +28,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import dial_lines, reset_engine_cache, vendor_http
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.dial_lines import DialOrigin
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.recording_source import RecordingFetchRules
@@ -232,7 +233,7 @@ async def _in_use(tenant_id: uuid.UUID) -> int:
             session,
             agents_service._ENGINE_LINES_IN_USE_SQL,
             {
-                "statuses": agents_service._ENGINE_LINE_STATUSES,
+                "handles": handle_pattern("fake"),
                 "horizon": dial_lines.ENGINE_LINE_HORIZON.total_seconds(),
             },
         )

@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 
 import { PipIcon } from "@/components/illustration/pip";
 import {
+  ArrowLeftRight,
   AudioLines,
   BadgeCheck,
   BellRing,
@@ -286,6 +287,15 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: CalendarClock,
         permission: "ops:manage",
         action: "schedule or end a platform maintenance window",
+      },
+      {
+        // D-1097: which voice engine runs, and moving every agent to another one or back.
+        // `platform:config`, as every route on the surface (`apps/api/ops/engine_switch_routes.py`).
+        href: "/admin/ops/engine",
+        label: "Engine switch",
+        icon: ArrowLeftRight,
+        permission: "platform:config",
+        action: "switch the voice engine",
       },
       {
         // Its own entry rather than a panel on Operations, and the reason is discovery
