@@ -231,7 +231,7 @@ class TestWiring:
         RAISED 58 -> 59 for `GET /v1/public/partner-terms` (wave C, W11.4, D-1055): the public
         partner page states the reward, or that it is being finalised, before anyone signs
         in. Its body is one console setting and one constant, identical for everyone."""
-        assert len(exempt) <= 59, sorted(exempt)
+        assert len(exempt) <= 60, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

@@ -88,6 +88,7 @@ from calevate_shared.events import (
     CallTimeline,
     Speaker,
     TranscriptTurn,
+    TurnTiming,
 )
 from calevate_shared.languages import offered_language_tags
 
@@ -1239,7 +1240,7 @@ class BolnaEngine:
         telephony = _mapping(payload.get("telephony_data"))
         usage = _mapping(payload.get("usage_breakdown"))
         turns, unparsed = parse_transcript(payload.get("transcript"), call_id)
-        inbound = telephony.get("call_type") == "inbound"
+        inbound = (telephony.get("call_type") or payload.get("direction")) == "inbound"
         human, ours = _text(payload.get("user_number")), _text(payload.get("agent_number"))
         agent = _text(payload.get("agent_id"))
         duration = _int(payload.get("conversation_duration"))
@@ -1300,7 +1301,30 @@ class BolnaEngine:
         )
 
     async def get_call_timeline(self, call_id: str) -> CallTimeline | None:
-        return None
+        """What Bolna times in each turn (`concepts/call-latencies.md`): the model's first words
+        and the voice starting on them. It does not say when the caller stopped speaking, so
+        the waits before the model are left unknown."""
+        payload = await self.request(
+            "GET", f"/executions/{vendor_id(call_id)}", route="/executions/{id}"
+        )
+        latency = _mapping(payload.get("latency_data"))
+        spoken = {
+            turn.get("turn"): _int(turn.get("time_to_first_token"))
+            for turn in _rows(_mapping(latency.get("synthesizer")), "turns")
+        }
+        turns = [
+            TurnTiming(
+                turn=number,
+                model_first_sentence_ms=_int(row.get("time_to_first_token")),
+                voice_ms=spoken.get(number),
+            )
+            for row in _rows(_mapping(latency.get("llm")), "turns")
+            # The welcome message is turn -1 and nobody waited for it.
+            if (number := _int(row.get("turn"))) is not None and number > 0
+        ]
+        if not turns:
+            return None
+        return CallTimeline(turns=sorted(turns, key=lambda turn: turn.turn))
 
     def placed_reference(self, snapshot: ExecutionSnapshot) -> str | None:
         """Our `calls.id`, sent with the dial and returned in `context_details`."""

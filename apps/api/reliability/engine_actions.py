@@ -93,8 +93,10 @@ ACTION_NAMES: Final[dict[str, str]] = {
     CALLBACK: "arrange_return_call",
     CALLBACK_CANCEL: "cancel_return_call",
     HANDOFF: "connect_to_staff_member",
-    KNOWLEDGE: OWN_KNOWLEDGE_TOOL,
 }
+#: The search of the business's knowledge. Apart from the set above because only an engine
+#: with no search of its own is given it, and on ThinnestAI the name is the built-in one's.
+KNOWLEDGE_ACTION_NAME: Final = OWN_KNOWLEDGE_TOOL
 #: The names registered before 10 Oct 2026. An agent published under them may still hold
 #: them, so publishing and retiring remove them as ours.
 LEGACY_ACTION_NAMES: Final = frozenset(
@@ -152,7 +154,7 @@ def knowledge_definition(engine: str, engine_agent_ref: str) -> ActionDefinition
     is asked for in English because our store holds an English line beside every passage and a
     caller's own language may share no word with it (`retrieval/pgvector`)."""
     return ActionDefinition(
-        name=ACTION_NAMES[KNOWLEDGE],
+        name=KNOWLEDGE_ACTION_NAME,
         description=_KNOWLEDGE_DESCRIPTION,
         url=_url(engine, engine_agent_ref, KNOWLEDGE),
         parameters=(
@@ -580,6 +582,14 @@ async def _call_backs_allowed(session: AsyncSession, agent_id: UUID | None) -> b
     return tenant_id is None or await restricting_trial(session, tenant_id=tenant_id) is None
 
 
+def _platform_names(engine: str) -> frozenset[str]:
+    """The names that are ours on `engine`, whatever address they were registered with."""
+    names = frozenset(ACTION_NAMES.values())
+    if hosted_agent_limits(engine).knowledge_is_ours:
+        names |= {KNOWLEDGE_ACTION_NAME}
+    return names
+
+
 async def _has_knowledge(session: AsyncSession) -> bool:
     """Is any of this account's knowledge live? With none, a search is a wasted turn the
     caller waits through."""
@@ -670,7 +680,7 @@ async def ensure_agent_actions(
         action.action_id
         for action in held.values()
         if action.name in RETIRED_ACTION_NAMES
-        or (action.name in ACTION_NAMES.values() and action.name not in wanted_names)
+        or (action.name in _platform_names(engine) and action.name not in wanted_names)
         or (is_client_action(engine, action.url) and action.name not in wanted_names)
     ]
     removed = len(stale)
@@ -746,7 +756,7 @@ async def retire_agent_actions(
     if engine not in ACTION_ENGINES or not engine_agent_ref:
         return 0
     actions = client or _client_for(engine)
-    ours = set(ACTION_NAMES.values()) | RETIRED_ACTION_NAMES
+    ours = _platform_names(engine) | RETIRED_ACTION_NAMES
     going = [
         action.action_id
         for action in await actions.list_actions(engine_agent_ref)
@@ -843,6 +853,7 @@ __all__ = [
     "CLIENT_LEAF",
     "HANDOFF",
     "KNOWLEDGE",
+    "KNOWLEDGE_ACTION_NAME",
     "OPT_OUT",
     "RETIRED_ACTION_NAMES",
     "ActionsDrift",
