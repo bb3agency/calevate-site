@@ -353,14 +353,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Plivo Auth ID",
-        "The Auth ID on Plivo's console home page. Its token is in Keys and secrets.",
+        "The Auth ID on Plivo's console home page.",
         _OWN_LOOP,
     ),
     "exotel_account_sid": _m(
         "voice-engine",
         "own-loop",
         "Exotel account SID",
-        "The account SID in Exotel's API settings. Its key and token are in Keys and secrets.",
+        "The account SID in Exotel's API settings.",
         _OWN_LOOP,
     ),
     "exotel_api_host": _m(

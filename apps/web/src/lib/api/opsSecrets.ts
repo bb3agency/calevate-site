@@ -19,6 +19,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { rereadEngineSteps } from "./engineSwitch";
 import { apiRequest } from "./client";
 import { untilRefused } from "./queryRetry";
 import { OPS_MODEL_PRICES_QUERY_KEY } from "./opsModelPricing";
@@ -137,6 +138,7 @@ export function useSetSecret() {
     gcTime: CREDENTIAL_MUTATION_GC_MS,
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_SECRETS_QUERY_KEY });
+      rereadEngineSteps(client);
       // The key-management panel counts DEKs per KEK, and a new version adds one under
       // the ACTIVE key — so its numbers move on every write here.
       void client.invalidateQueries({ queryKey: OPS_KEK_QUERY_KEY });
@@ -160,6 +162,7 @@ export function useRemoveSecret() {
       ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_SECRETS_QUERY_KEY });
+      rereadEngineSteps(client);
       void client.invalidateQueries({ queryKey: OPS_KEK_QUERY_KEY });
       // Which models are offerable depends on which vendor keys are installed.
       void client.invalidateQueries({ queryKey: OPS_MODEL_PRICES_QUERY_KEY });
@@ -179,6 +182,7 @@ export function useRewrapKeks() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_KEK_QUERY_KEY });
       void client.invalidateQueries({ queryKey: OPS_SECRETS_QUERY_KEY });
+      rereadEngineSteps(client);
     },
   });
 }

@@ -278,6 +278,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.engine_minute_routes import cost_router as ops_cost_attestations_router
     from apps.api.ops.engine_minute_routes import router as ops_engine_minute_prices_router
     from apps.api.ops.engine_model_band_routes import router as ops_engine_model_bands_router
+    from apps.api.ops.engine_setup_routes import router as ops_engine_setup_router
     from apps.api.ops.engine_switch_routes import router as ops_engine_switch_router
     from apps.api.ops.fx_routes import router as ops_fx_router
     from apps.api.ops.hosted_voice_routes import router as ops_hosted_voice_router
@@ -696,6 +697,7 @@ def _mount_routers(application: FastAPI) -> None:
     # the "calls are paused" banner and the paused test-call button.
     application.include_router(ops_engine_health_router)
     application.include_router(ops_engine_switch_router)
+    application.include_router(ops_engine_setup_router)
     application.include_router(phone_service_router)
     # The per-minute ENGINE price (D-678): an engine that reports no cost per call is
     # metered only at a rate an operator attested (`billing/engine_minutes.py`).

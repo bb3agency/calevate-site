@@ -8,7 +8,13 @@
  * side fails a test rather than leaving the screen sending a header the API refuses.
  */
 
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
@@ -23,9 +29,20 @@ export const ENGINE_SWITCH_QUERY_KEY = ["admin", "ops", "engine-switch"] as cons
 
 export type EngineSwitch = Schemas["EngineSwitchOut"];
 export type SwitchEngine = Schemas["SwitchEngineOut"];
+export type SwitchCheck = Schemas["SwitchCheckOut"];
 export type SwitchRun = Schemas["SwitchRunOut"];
 export type SwitchPreview = Schemas["SwitchPreviewOut"];
 export type EngineName = EngineSwitch["selected"];
+
+/** A saved key or setting reaches every part of the platform within a few seconds, so the
+ *  steps are read at once and again when it has. */
+const APPLIED_AFTER_MS = 9_000;
+
+export function rereadEngineSteps(client: QueryClient): void {
+  const read = () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
+  read();
+  setTimeout(read, APPLIED_AFTER_MS);
+}
 
 export function switchConfirmation(to: EngineName): string {
   return `switch_engine:${to}`;

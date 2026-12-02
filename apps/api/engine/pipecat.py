@@ -91,6 +91,7 @@ from apps.api.engine.document import engine_document
 from apps.api.engine.own_stack import (
     STUDIO_PROVIDER,
     call_variables,
+    clear_voice_of,
     in_call_model,
     missing_own_keys,
     own_key_state,
@@ -762,8 +763,10 @@ class PipecatEngine:
         language: str | None,
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
-        from apps.api.engine.cartesia_voices import speak
+        """One line in either rung's voice, spoken by the provider it belongs to."""
+        from apps.api.engine import cartesia_voices, sarvam_voices
 
+        speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
 
     async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:

@@ -6775,6 +6775,20 @@
         "title": "AnnouncementUpdateIn",
         "type": "object"
       },
+      "AnswerAddressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "AnswerAddressOut",
+        "type": "object"
+      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "One answer, in the field its question's kind uses: `choices` for `choices` and\n`single_choice` (exactly one), `text` for `text` and `address`, `services`, `hours`.",
@@ -46006,6 +46020,41 @@
         "title": "ModelPricesOut",
         "type": "object"
       },
+      "MoveOneIn": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "agent_id"
+        ],
+        "title": "MoveOneIn",
+        "type": "object"
+      },
+      "MoveOneOut": {
+        "additionalProperties": false,
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "title": "MoveOneOut",
+        "type": "object"
+      },
       "MoveOut": {
         "additionalProperties": false,
         "properties": {
@@ -63361,6 +63410,218 @@
         "title": "Settings",
         "type": "object"
       },
+      "SetupAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "client",
+          "agent_id",
+          "agent"
+        ],
+        "title": "SetupAgentOut",
+        "type": "object"
+      },
+      "SetupAgentsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/SetupAgentOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agents"
+        ],
+        "title": "SetupAgentsOut",
+        "type": "object"
+      },
+      "SetupCheckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SetupProbeOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "SetupCheckOut",
+        "type": "object"
+      },
+      "SetupLanguageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "name"
+        ],
+        "title": "SetupLanguageOut",
+        "type": "object"
+      },
+      "SetupProbeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "ok",
+          "said"
+        ],
+        "title": "SetupProbeOut",
+        "type": "object"
+      },
+      "SetupVoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "voice_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Voice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice_id",
+          "offered"
+        ],
+        "title": "SetupVoiceIn",
+        "type": "object"
+      },
+      "SetupVoiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "voice_id": {
+            "title": "Voice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice_id",
+          "label",
+          "gender",
+          "language",
+          "offered"
+        ],
+        "title": "SetupVoiceOut",
+        "type": "object"
+      },
+      "SetupVoicesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/SetupLanguageOut"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "offered": {
+            "title": "Offered",
+            "type": "integer"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "boolean"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/SetupVoiceOut"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "voices",
+          "languages",
+          "offered",
+          "samples"
+        ],
+        "title": "SetupVoicesOut",
+        "type": "object"
+      },
       "SheetEndpointOut": {
         "additionalProperties": false,
         "properties": {
@@ -67192,16 +67453,16 @@
             "title": "Code",
             "type": "string"
           },
-          "fix_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fix Path"
+          "credentials": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "gives_address": {
+            "title": "Gives Address",
+            "type": "boolean"
           },
           "label": {
             "title": "Label",
@@ -67221,6 +67482,29 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "panel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "data_use",
+                  "price",
+                  "voices"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings",
+            "type": "array"
           }
         },
         "required": [
@@ -67228,7 +67512,10 @@
           "label",
           "ok",
           "missing",
-          "fix_path"
+          "credentials",
+          "settings",
+          "panel",
+          "gives_address"
         ],
         "title": "SwitchCheckOut",
         "type": "object"
@@ -121125,6 +121412,435 @@
           "ops"
         ],
         "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/agents": {
+      "get": {
+        "operationId": "agents_on_engine_v1_ops_engine_setup__engine__agents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupAgentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The agents working on one engine now",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      },
+      "post": {
+        "description": "The agent is made and checked on this engine before its calls go there, and its calls in progress finish where they are. Requires `X-Confirm-Action: move_agent_to_engine:<engine>`.",
+        "operationId": "move_one_agent_v1_ops_engine_setup__engine__agents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveOneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveOneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Move one agent to this engine, every other left where it is (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/answer-address": {
+      "post": {
+        "description": "It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.",
+        "operationId": "show_answer_address_v1_ops_engine_setup__engine__answer_address_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The address the phone carrier is given by hand (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/check": {
+      "post": {
+        "description": "Reads only. Places no call and changes nothing.",
+        "operationId": "check_engine_setup_v1_ops_engine_setup__engine__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask each account this engine runs on whether it answers now",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/voices": {
+      "get": {
+        "operationId": "setup_voices_v1_ops_engine_setup__engine__voices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupVoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One engine's Clear voices, offered or not, whether or not it is the engine in use",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      },
+      "put": {
+        "description": "An agent already on the voice keeps it. Idempotent.",
+        "operationId": "offer_setup_voice_v1_ops_engine_setup__engine__voices_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupVoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupVoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Offer one Clear voice on an engine, or stop offering it (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/voices/refresh": {
+      "post": {
+        "operationId": "refresh_setup_voices_v1_ops_engine_setup__engine__voices_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupVoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Read one engine's voices from it again (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/voices/sample": {
+      "get": {
+        "operationId": "setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Voice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Hear one line in a voice, spoken by its provider on our key",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
       }
     },
     "/v1/ops/engine-switch": {

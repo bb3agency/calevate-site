@@ -198,7 +198,7 @@ function credentialLabel(key: string): string {
     .join(" ");
 }
 
-function SecretRow({
+export function SecretRow({
   secret,
   access,
 }: {

@@ -170,15 +170,16 @@ def speaks_here(engine: str, voice_id: str | None) -> bool:
 
 
 def sold_hosted_band() -> HostedVoiceBand:
-    """The voice band sold as Clear on the engine in use (`engine_minutes.clear_rate_key`)."""
-    return clear_rate_key(get_settings().engine)
+    """The voice band sold as Clear on the engine being acted on (`engine_minutes.clear_rate_key`):
+    the one in use, or the one an operator is setting up."""
+    return clear_rate_key(acting_engine_name())
 
 
 def source_rate_key(source: HostedVoiceSource, engine: str | None = None) -> EngineRateKey:
-    """The minute rate a SOLD voice from `source` is metered at on `engine` (the one in use when
-    omitted): the band sold as Clear for a platform voice, the own-voice rate for a voice of our
-    own key."""
-    engine = engine or get_settings().engine
+    """The minute rate a SOLD voice from `source` is metered at on `engine` (the one being acted
+    on when omitted): the band sold as Clear for a platform voice, the own-voice rate for a voice
+    of our own key."""
+    engine = engine or acting_engine_name()
     return own_voice_rate_key(engine) if source == "byok" else clear_rate_key(engine)
 
 
@@ -511,7 +512,7 @@ def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
             f"was changed and the cached voices stand ({offered} offered to clients). Check the "
             "account on the voice platform, then refresh again."
         )
-    elif get_settings().engine in OWN_KEY_ENGINES:
+    elif acting_engine_name() in OWN_KEY_ENGINES:
         note = (
             f"{result.engine_listed} Clear voice(s) listed. {result.pruned} withdrawn; {offered} "
             "offered to clients. A newly seen voice must be added and enabled before a client "

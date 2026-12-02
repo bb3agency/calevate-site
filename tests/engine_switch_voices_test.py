@@ -287,7 +287,9 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     assert "the call loop's address" in (missing["stream_address"] or "")
     assert "the Gemini key" in (missing["own_keys"] or "")
     assert "Google" in (missing["speech_data_use"] or ""), "caller speech to an unattested account"
-    assert all(check.fix_path for check in ready.checks if not check.ok)
+    assert all(
+        check.credentials or check.settings or check.panel for check in ready.checks if not check.ok
+    )
 
 
 async def test_the_engine_is_not_saved_on_the_settings_screen() -> None:

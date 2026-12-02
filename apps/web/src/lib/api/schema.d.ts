@@ -15151,6 +15151,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-setup/{engine}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agents working on one engine now */
+        get: operations["agents_on_engine_v1_ops_engine_setup__engine__agents_get"];
+        put?: never;
+        /**
+         * Move one agent to this engine, every other left where it is (step-up, audited)
+         * @description The agent is made and checked on this engine before its calls go there, and its calls in progress finish where they are. Requires `X-Confirm-Action: move_agent_to_engine:<engine>`.
+         */
+        post: operations["move_one_agent_v1_ops_engine_setup__engine__agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/answer-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address the phone carrier is given by hand (step-up, audited)
+         * @description It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.
+         */
+        post: operations["show_answer_address_v1_ops_engine_setup__engine__answer_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask each account this engine runs on whether it answers now
+         * @description Reads only. Places no call and changes nothing.
+         */
+        post: operations["check_engine_setup_v1_ops_engine_setup__engine__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One engine's Clear voices, offered or not, whether or not it is the engine in use */
+        get: operations["setup_voices_v1_ops_engine_setup__engine__voices_get"];
+        /**
+         * Offer one Clear voice on an engine, or stop offering it (audited)
+         * @description An agent already on the voice keeps it. Idempotent.
+         */
+        put: operations["offer_setup_voice_v1_ops_engine_setup__engine__voices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read one engine's voices from it again (audited) */
+        post: operations["refresh_setup_voices_v1_ops_engine_setup__engine__voices_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hear one line in a voice, spoken by its provider on our key */
+        get: operations["setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/engine-switch": {
         parameters: {
             query?: never;
@@ -19505,6 +19621,11 @@ export interface components {
             target_tenant_id?: string | null;
             /** Tone */
             tone?: ("info" | "success" | "warning" | "critical") | null;
+        };
+        /** AnswerAddressOut */
+        AnswerAddressOut: {
+            /** Address */
+            address: string;
         };
         /**
          * AnswerIn
@@ -33652,6 +33773,24 @@ export interface components {
             /** Tts Prices */
             tts_prices: components["schemas"]["TtsPriceOut"][];
         };
+        /** MoveOneIn */
+        MoveOneIn: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** MoveOneOut */
+        MoveOneOut: {
+            /** Moved */
+            moved: boolean;
+        };
         /** MoveOut */
         MoveOut: {
             /** Agents */
@@ -39937,6 +40076,80 @@ export interface components {
              */
             stop_on_won_lost: boolean;
         };
+        /** SetupAgentOut */
+        SetupAgentOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Client */
+            client: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** SetupAgentsOut */
+        SetupAgentsOut: {
+            /** Agents */
+            agents: components["schemas"]["SetupAgentOut"][];
+        };
+        /** SetupCheckOut */
+        SetupCheckOut: {
+            /** Results */
+            results: components["schemas"]["SetupProbeOut"][];
+        };
+        /** SetupLanguageOut */
+        SetupLanguageOut: {
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+        };
+        /** SetupProbeOut */
+        SetupProbeOut: {
+            /** Label */
+            label: string;
+            /** Ok */
+            ok: boolean;
+            /** Said */
+            said: string;
+        };
+        /** SetupVoiceIn */
+        SetupVoiceIn: {
+            /** Offered */
+            offered: boolean;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** SetupVoiceOut */
+        SetupVoiceOut: {
+            /** Gender */
+            gender: string | null;
+            /** Label */
+            label: string;
+            /** Language */
+            language: string | null;
+            /** Offered */
+            offered: boolean;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** SetupVoicesOut */
+        SetupVoicesOut: {
+            /** Languages */
+            languages: components["schemas"]["SetupLanguageOut"][];
+            /** Offered */
+            offered: number;
+            /** Samples */
+            samples: boolean;
+            /** Voices */
+            voices: components["schemas"]["SetupVoiceOut"][];
+        };
         /** SheetEndpointOut */
         SheetEndpointOut: {
             /** Active */
@@ -41419,14 +41632,20 @@ export interface components {
              * @enum {string}
              */
             code: "engine_key" | "own_keys" | "speech_data_use" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
-            /** Fix Path */
-            fix_path: string | null;
+            /** Credentials */
+            credentials: string[];
+            /** Gives Address */
+            gives_address: boolean;
             /** Label */
             label: string;
             /** Missing */
             missing: string | null;
             /** Ok */
             ok: boolean;
+            /** Panel */
+            panel: ("data_use" | "price" | "voices") | null;
+            /** Settings */
+            settings: string[];
         };
         /** SwitchEngineOut */
         SwitchEngineOut: {
@@ -74389,6 +74608,269 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineModelBandOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    agents_on_engine_v1_ops_engine_setup__engine__agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupAgentsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    move_one_agent_v1_ops_engine_setup__engine__agents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveOneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveOneOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_answer_address_v1_ops_engine_setup__engine__answer_address_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_engine_setup_v1_ops_engine_setup__engine__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCheckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    setup_voices_v1_ops_engine_setup__engine__voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    offer_setup_voice_v1_ops_engine_setup__engine__voices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupVoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    refresh_setup_voices_v1_ops_engine_setup__engine__voices_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get: {
+        parameters: {
+            query: {
+                voice_id: string;
+                language: string;
+            };
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": unknown;
                 };
             };
             /** @description RFC-9457 problem+json */

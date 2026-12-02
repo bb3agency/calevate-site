@@ -1,0 +1,487 @@
+"""Getting an engine ready before anything is switched to it (D-1097).
+
+    GET  /v1/ops/engine-setup/{engine}/voices          its Clear voices, offered or not
+    POST /v1/ops/engine-setup/{engine}/voices/refresh  read them from it again (audited)
+    PUT  /v1/ops/engine-setup/{engine}/voices          offer one voice, or stop (audited)
+    GET  /v1/ops/engine-setup/{engine}/voices/sample   one spoken line in a voice
+    POST /v1/ops/engine-setup/{engine}/answer-address  the address our phone carrier is given
+                                                       by hand (step-up, audited)
+    POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer now
+    GET  /v1/ops/engine-setup/{engine}/agents          the agents working on it
+    POST /v1/ops/engine-setup/{engine}/agents          move ONE agent to it (step-up, audited)
+
+The voices screen acts on the engine in use, and a switch needs the next engine's voices on
+offer first, so these act on the engine named in the path (`engine.on_engine`).
+
+TRYING ONE AGENT is the ordinary move of a switch for a single agent, with the selection left
+alone: its calls run on the new engine while every other agent's stay where they are. Moving it
+back is the same request naming the engine in use. Refused while a switch is moving agents,
+which would move it again behind the operator's back.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Final
+from urllib.parse import urlsplit, urlunsplit
+from uuid import UUID
+
+import httpx
+from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
+from calevate_shared.languages import find_language, offered_language_tags
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.agents.hosted_voices import (
+    HostedVoiceRow,
+    add_hosted_voice,
+    list_hosted_voices,
+    parse_hosted_voice_id,
+    set_hosted_curation,
+    speaks_here,
+    sync_hosted_voices,
+)
+from apps.api.compliance.audit import write_audit
+from apps.api.core.auth import client_request_ip, requires
+from apps.api.core.context import Principal
+from apps.api.core.deps import global_db
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
+from apps.api.core.stepup import StepUpGate
+from apps.api.engine import engine_named, on_engine
+from apps.api.engine.carriers import callback_address, carrier
+from apps.api.engine.catalogue import HostsVoices
+from apps.api.ops import engine_switch as switch
+
+log = get_logger(__name__)
+
+router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
+
+GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
+EngineId = Annotated[EngineName, Path()]
+
+#: Long enough for our own server under load, short enough that the button answers.
+_LOOP_HEALTH_TIMEOUT_S: Final = 5.0
+
+
+def answer_address_confirmation(engine: str) -> str:
+    return f"show_answer_address:{engine}"
+
+
+def move_one_confirmation(engine: str) -> str:
+    """Names the engine, so a captured header cannot move an agent anywhere else."""
+    return f"move_agent_to_engine:{engine}"
+
+
+class _Out(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SetupVoiceOut(_Out):
+    voice_id: str
+    label: str
+    gender: str | None
+    #: The one language it speaks, or null for a voice that speaks every language.
+    language: str | None
+    offered: bool
+
+
+class SetupLanguageOut(_Out):
+    tag: str
+    name: str
+
+
+class SetupVoicesOut(_Out):
+    voices: list[SetupVoiceOut]
+    #: The languages an agent may have, in our own order, to choose a voice by.
+    languages: list[SetupLanguageOut]
+    offered: int
+    #: Its voices can be heard here: their provider speaks a line on our own key.
+    samples: bool
+
+
+class SetupVoiceIn(_In):
+    voice_id: str = Field(min_length=1, max_length=255)
+    offered: bool
+
+
+class AnswerAddressOut(_Out):
+    address: str
+
+
+class SetupProbeOut(_Out):
+    label: str
+    ok: bool
+    #: What it said, in plain words.
+    said: str
+
+
+class SetupCheckOut(_Out):
+    results: list[SetupProbeOut]
+
+
+class SetupAgentOut(_Out):
+    tenant_id: UUID
+    client: str
+    agent_id: UUID
+    agent: str
+
+
+class SetupAgentsOut(_Out):
+    agents: list[SetupAgentOut]
+
+
+class MoveOneIn(_In):
+    tenant_id: UUID
+    agent_id: UUID
+
+
+class MoveOneOut(_Out):
+    #: False when the agent is not published, so there was nothing to move.
+    moved: bool
+
+
+async def _audit(
+    session: AsyncSession,
+    request: Request,
+    principal: Principal,
+    *,
+    action: str,
+    object_type: str,
+    object_id: str,
+    summary: dict[str, object],
+) -> None:
+    await write_audit(
+        session,
+        action=action,
+        actor=principal,
+        object_type=object_type,
+        object_id=object_id,
+        ip=client_request_ip(request),
+        summary=summary,
+    )
+
+
+# --- voices -----------------------------------------------------------------------------
+
+
+def _hosting(engine: EngineName) -> HostsVoices:
+    adapter = engine_named(engine)
+    if not isinstance(adapter, HostsVoices) or adapter.capabilities.is_ours("tts"):
+        raise ProblemError.business_rule(
+            "voice_hosting_not_here",
+            f"{switch.ENGINE_LABELS[engine]} has no voices of its own to offer.",
+        )
+    return adapter
+
+
+def _is_clear_here(engine: EngineName, row: HostedVoiceRow) -> bool:
+    return (
+        row.source == "engine"
+        and row.sold
+        and row.withdrawn_at is None
+        and speaks_here(engine, row.voice_id)
+    )
+
+
+async def _voices(session: AsyncSession, engine: EngineName) -> SetupVoicesOut:
+    with on_engine(engine):
+        voices = [
+            SetupVoiceOut(
+                voice_id=row.voice_id,
+                label=row.label,
+                gender=row.shelf_gender,
+                language=row.native_language,
+                offered=row.offered,
+            )
+            for row in await list_hosted_voices(session, scope="all")
+            if _is_clear_here(engine, row)
+        ]
+    return SetupVoicesOut(
+        voices=voices,
+        languages=[
+            SetupLanguageOut(tag=tag, name=found.english_name)
+            for tag in offered_language_tags()
+            if (found := find_language(tag)) is not None
+        ],
+        offered=sum(voice.offered for voice in voices),
+        samples=engine in OWN_KEY_ENGINES and bool(get_settings().sarvam_voice_api_key),
+    )
+
+
+@router.get(
+    "/{engine}/voices",
+    response_model=SetupVoicesOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="One engine's Clear voices, offered or not, whether or not it is the engine in use",
+)
+async def setup_voices(session: GlobalSession, _: Operator, engine: EngineId) -> SetupVoicesOut:
+    return await _voices(session, engine)
+
+
+@router.post(
+    "/{engine}/voices/refresh",
+    response_model=SetupVoicesOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Read one engine's voices from it again (audited)",
+)
+async def refresh_setup_voices(
+    session: GlobalSession, request: Request, principal: Operator, engine: EngineId
+) -> SetupVoicesOut:
+    adapter = _hosting(engine)
+    with on_engine(engine):
+        result = await sync_hosted_voices(session, adapter, engine_name=engine)
+    await _audit(
+        session,
+        request,
+        principal,
+        action="ops.voice_catalogue_refresh",
+        object_type="platform_voice_catalog",
+        object_id=engine,
+        summary={"engine": engine, "seen": result.seen, "written": result.written},
+    )
+    return await _voices(session, engine)
+
+
+@router.put(
+    "/{engine}/voices",
+    response_model=SetupVoicesOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Offer one Clear voice on an engine, or stop offering it (audited)",
+    description="An agent already on the voice keeps it. Idempotent.",
+)
+async def offer_setup_voice(
+    payload: SetupVoiceIn,
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    engine: EngineId,
+) -> SetupVoicesOut:
+    if parse_hosted_voice_id(payload.voice_id) is None or not speaks_here(engine, payload.voice_id):
+        raise ProblemError.not_found("Voice")
+    with on_engine(engine):
+        if payload.offered:
+            await add_hosted_voice(session, voice_id=payload.voice_id)
+        row = await set_hosted_curation(
+            session,
+            voice_id=payload.voice_id,
+            state="enabled" if payload.offered else "disabled",
+        )
+    await _audit(
+        session,
+        request,
+        principal,
+        action="ops.hosted_voice_curation_set",
+        object_type="platform_voice_catalog",
+        object_id=row.voice_id,
+        summary={"engine": engine, "voice_id": row.voice_id, "state": row.state},
+    )
+    return await _voices(session, engine)
+
+
+@router.get(
+    "/{engine}/voices/sample",
+    response_class=Response,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Hear one line in a voice, spoken by its provider on our key",
+    responses={200: {"content": {"audio/mpeg": {}}}},
+)
+async def setup_voice_sample(
+    _: Operator,
+    engine: EngineId,
+    voice_id: Annotated[str, Query(min_length=1, max_length=255)],
+    language: Annotated[str, Query(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")],
+) -> Response:
+    ref = parse_hosted_voice_id(voice_id)
+    if ref is None or not speaks_here(engine, voice_id):
+        raise ProblemError.not_found("Voice")
+    with on_engine(engine):
+        audio = await _hosting(engine).preview_own_key_voice(
+            voice_id=ref.vendor_id, text=None, language=language
+        )
+    return Response(
+        content=audio.data,
+        media_type=audio.content_type,
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
+# --- the carrier and whether everything answers -----------------------------------------
+
+
+@router.post(
+    "/{engine}/answer-address",
+    response_model=AnswerAddressOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="The address the phone carrier is given by hand (step-up, audited)",
+    description=(
+        "It carries the secret that proves a call came through our carrier account, so it is "
+        "shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`."
+    ),
+)
+async def show_answer_address(
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    engine: EngineId,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> AnswerAddressOut:
+    step_up.require(x_confirm_action, answer_address_confirmation(engine))
+    cfg = get_settings()
+    if not switch.gives_address(cfg, engine):
+        raise ProblemError.business_rule(
+            "answer_address_not_needed",
+            "The phone carrier in use is given our address automatically.",
+        )
+    await _audit(
+        session,
+        request,
+        principal,
+        action="platform.answer_address_shown",
+        object_type="engine",
+        object_id=engine,
+        summary={"engine": engine, "carrier": cfg.carrier},
+    )
+    return AnswerAddressOut(address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"))
+
+
+async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupProbeOut:
+    """One account, asked now. A refusal is the answer, not an error of this request."""
+    try:
+        await ask()
+    except ProblemError as exc:
+        return SetupProbeOut(label=label, ok=False, said=exc.detail or exc.title)
+    except (httpx.HTTPError, OSError) as exc:
+        log.warning("engine_setup_probe_failed", extra={"reason": type(exc).__name__})
+        return SetupProbeOut(label=label, ok=False, said="It did not answer.")
+    return SetupProbeOut(label=label, ok=True, said="It answered.")
+
+
+async def _loop_health(cfg: Settings) -> SetupProbeOut:
+    """Our own server says whether it is taking calls. Pipecat Cloud starts a copy for each call
+    and has nothing to ask between them."""
+    label = "Our call loop"
+    if not cfg.voice_worker_stream_url:
+        return SetupProbeOut(label=label, ok=False, said="Its address is not set.")
+    if cfg.voice_worker_service_host:
+        return SetupProbeOut(
+            label=label,
+            ok=True,
+            said="Pipecat Cloud starts it for each call, so only a call tests it.",
+        )
+    parts = urlsplit(cfg.voice_worker_stream_url)
+    scheme = "https" if parts.scheme == "wss" else "http"
+    address = urlunsplit((scheme, parts.netloc, "/healthz", "", ""))
+    try:
+        async with httpx.AsyncClient(timeout=_LOOP_HEALTH_TIMEOUT_S) as client:
+            answer = await client.get(address)
+    except httpx.HTTPError as exc:
+        log.warning("engine_setup_loop_unreachable", extra={"reason": type(exc).__name__})
+        return SetupProbeOut(label=label, ok=False, said="It did not answer at its address.")
+    if answer.status_code != 200:
+        return SetupProbeOut(label=label, ok=False, said="It answered, but is not taking calls.")
+    said = "It is running and taking calls."
+    with contextlib.suppress(ValueError, KeyError, TypeError):
+        facts = answer.json()
+        said = f"It is running: {int(facts['calls'])} of {int(facts['max_calls'])} calls in use."
+    return SetupProbeOut(label=label, ok=True, said=said)
+
+
+@router.post(
+    "/{engine}/check",
+    response_model=SetupCheckOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Ask each account this engine runs on whether it answers now",
+    description="Reads only. Places no call and changes nothing.",
+)
+async def check_engine_setup(
+    session: GlobalSession, _: Operator, engine: EngineId
+) -> SetupCheckOut:
+    cfg = get_settings()
+    ready = await switch.readiness(session, engine)
+    unset = {check.code: check.missing for check in ready.checks if not check.ok}
+    if engine == "pipecat":
+        missing = unset.get("carrier")
+        line = (
+            SetupProbeOut(label="Phone carrier", ok=False, said=missing)
+            if missing
+            else await _answers("Phone carrier", carrier(cfg.carrier).ping)
+        )
+        return SetupCheckOut(results=[line, await _loop_health(cfg)])
+    label = f"{switch.ENGINE_LABELS[engine]} account"
+    if missing := unset.get("engine_key"):
+        return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing)])
+    with on_engine(engine):
+        answered = await _answers(label, engine_named(engine).list_engine_numbers)
+    return SetupCheckOut(results=[answered])
+
+
+# --- trying one agent -------------------------------------------------------------------
+
+
+@router.get(
+    "/{engine}/agents",
+    response_model=SetupAgentsOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="The agents working on one engine now",
+)
+async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
+    return SetupAgentsOut(
+        agents=[SetupAgentOut.model_validate(agent) for agent in await switch.agents_on(engine)]
+    )
+
+
+@router.post(
+    "/{engine}/agents",
+    response_model=MoveOneOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Move one agent to this engine, every other left where it is (step-up, audited)",
+    description=(
+        "The agent is made and checked on this engine before its calls go there, and its calls "
+        "in progress finish where they are. Requires "
+        "`X-Confirm-Action: move_agent_to_engine:<engine>`."
+    ),
+)
+async def move_one_agent(
+    payload: MoveOneIn,
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    engine: EngineId,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> MoveOneOut:
+    step_up.require(x_confirm_action, move_one_confirmation(engine))
+    run = await switch.latest_run(session)
+    if run is not None and run.status in ("running", "paused"):
+        raise ProblemError.conflict(
+            "engine_switch_open",
+            "A switch is already moving agents.",
+            remediation="Wait for it to finish, then move this agent.",
+        )
+    if engine != get_settings().engine:
+        switch.require_ready(await switch.readiness(session, engine))
+    moved = await switch.move_one(tenant_id=payload.tenant_id, agent_id=payload.agent_id, to=engine)
+    await _audit(
+        session,
+        request,
+        principal,
+        action="platform.agent_moved_to_engine",
+        object_type="agent",
+        object_id=str(payload.agent_id),
+        summary={"engine": engine, "tenant_id": str(payload.tenant_id), "moved": str(moved)},
+    )
+    return MoveOneOut(moved=moved)
+
+
+__all__ = ["answer_address_confirmation", "move_one_confirmation", "router"]

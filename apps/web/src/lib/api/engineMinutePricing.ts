@@ -19,6 +19,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { rereadEngineSteps } from "./engineSwitch";
 import { OPS_RATE_CARD_QUERY_KEY } from "./opsRateCard";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
@@ -64,6 +65,7 @@ export function useAttestEngineMinutePrice() {
       ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: QUERY_KEY });
+      rereadEngineSteps(client);
       // An attested band changes which of the platform's voices can be used.
       void client.invalidateQueries({ queryKey: ["engine-catalogue"] });
     },

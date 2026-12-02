@@ -32,7 +32,11 @@ from apps.api.agents.hosted_voices import (
     speaks_here,
 )
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER
-from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES, attested_rate_keys
+from apps.api.billing.engine_minutes import (
+    ATTESTED_MINUTE_ENGINES,
+    attested_rate_keys,
+    clear_rate_key,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
@@ -70,20 +74,27 @@ CheckCode = Literal[
     "price",
     "voices",
 ]
+#: A check whose fix is more than keys and settings, with a panel of its own on the set-up page.
+CheckPanel = Literal["data_use", "price", "voices"]
 RunStatus = Literal["running", "paused", "done", "cancelled"]
 
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    """One thing the engine needs before it can be switched to, and where to fix it."""
+    """One thing the engine needs before it can be switched to, and everything that fixes it."""
 
     code: CheckCode
     label: str
     ok: bool
     #: What is missing, in plain words; None when it is there.
     missing: str | None = None
-    #: The console setting or screen that fixes it.
-    fix_path: str | None = None
+    #: The stored keys and the settings this step is made of, by field name, in the order an
+    #: operator fills them in.
+    credentials: tuple[str, ...] = ()
+    settings: tuple[str, ...] = ()
+    panel: CheckPanel | None = None
+    #: The phone carrier needs our answer address pasted into its own console.
+    gives_address: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +148,35 @@ def _named(fields: Sequence[str]) -> str | None:
     return f"Missing {', '.join(words[:-1])} and {words[-1]}."
 
 
-_VOICE_SETTINGS: Final = "/admin/ops/config?section=voice-engine"
+#: What each carrier's step is made of. The carrier itself is chosen first.
+_CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
+    "plivo": (("plivo_auth_token",), ("carrier", "plivo_auth_id")),
+    "exotel": (
+        ("exotel_api_key", "exotel_api_token"),
+        ("carrier", "exotel_account_sid", "exotel_api_host", "exotel_flow_id"),
+    ),
+}
+#: Each vendor engine's own account: its key where the console stores it, and its settings.
+_ACCOUNT_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
+    "bolna": (("bolna_api_key",), ("bolna_telephony_provider", "bolna_max_concurrent_calls")),
+}
+
+
+def gives_address(cfg: Settings, engine: EngineName) -> bool:
+    """Must an operator paste our answer address into the carrier's console? Plivo is told it
+    through its API; Exotel's answering flow is made by hand (`runbooks/carriers.md`)."""
+    return engine == "pipecat" and cfg.carrier == "exotel"
+
+
+def require_ready(found: EngineReadiness) -> None:
+    """Refuse an act that needs the engine ready, naming everything still missing."""
+    if not found.ready:
+        missing = " ".join(c.missing for c in found.checks if not c.ok and c.missing)
+        raise ProblemError.business_rule(
+            "engine_not_ready",
+            f"{found.label} is not ready: {missing}",
+            remediation="Finish each step of its set-up first.",
+        )
 
 
 async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadiness:
@@ -147,34 +186,44 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
 
     if engine == "pipecat":
         carrier = _unset(cfg, _CARRIER_FIELDS[cfg.carrier])
+        keys_of, settings_of = _CARRIER_STEP[cfg.carrier]
         checks.append(
             Check(
                 "carrier",
                 "Phone carrier",
                 ok=not carrier,
                 missing=_named(carrier),
-                fix_path=_VOICE_SETTINGS,
+                credentials=keys_of,
+                settings=settings_of,
+                gives_address=gives_address(cfg, engine),
             )
         )
         stream = _unset(cfg, ("voice_worker_stream_url", "voice_worker_api_token"))
         checks.append(
             Check(
                 "stream_address",
-                "Call loop running",
+                "Where our call loop runs",
                 ok=not stream,
                 missing=_named(stream),
-                fix_path=_VOICE_SETTINGS,
+                credentials=("voice_worker_api_token",),
+                settings=(
+                    "voice_worker_stream_url",
+                    "voice_worker_service_host",
+                    "pipecat_max_concurrent_calls",
+                ),
             )
         )
     else:
         held = engine_named(engine).holds_credentials()
+        keys_of, settings_of = _ACCOUNT_STEP.get(engine, ((), ()))
         checks.append(
             Check(
                 "engine_key",
                 "Account key",
                 ok=held,
                 missing=None if held else f"Missing the {ENGINE_LABELS[engine]} key.",
-                fix_path=_VOICE_SETTINGS,
+                credentials=keys_of,
+                settings=settings_of,
             )
         )
 
@@ -186,7 +235,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 "Hearing, thinking and voice keys",
                 ok=not keys,
                 missing=_named(keys),
-                fix_path=_VOICE_SETTINGS,
+                credentials=("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"),
             )
         )
 
@@ -201,7 +250,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 missing=None
                 if permitted
                 else "Nobody has confirmed that our Google account does not train on it.",
-                fix_path="/admin/ops/config?section=language-models&panel=in_call_data_use",
+                panel="data_use",
             )
         )
 
@@ -215,7 +264,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             "Our address for call results",
             ok=addresses_ok,
             missing=None if addresses_ok else "The addresses calls report to are not public yet.",
-            fix_path=_VOICE_SETTINGS,
+            settings=("webhook_base_url", "engine_actions_base_url"),
         )
     )
 
@@ -223,20 +272,21 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
         voices = await offered_hosted_voices(session)
     has_clear = any(row.source == "engine" for row in voices)
     if engine != "fake":
-        wanted = {row.rate_key for row in voices}
+        # Clear is sold on every engine, so its price is wanted before any voice is on offer.
+        wanted = {clear_rate_key(engine)} | {row.rate_key for row in voices}
         attested = (
             await attested_rate_keys(session, engine=engine, at=datetime.now(UTC))
             if engine in ATTESTED_MINUTE_ENGINES
             else frozenset()
         )
-        priced = bool(wanted) and wanted <= set(attested)
+        priced = wanted <= set(attested)
         checks.append(
             Check(
                 "price",
                 "Price per minute",
                 ok=priced,
                 missing=None if priced else "The price we pay per minute is not recorded yet.",
-                fix_path="/admin/ops/config?section=voice-engine",
+                panel="price",
             )
         )
         checks.append(
@@ -245,7 +295,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 "Clear voices switched on",
                 ok=has_clear,
                 missing=None if has_clear else "No Clear voice is switched on for it.",
-                fix_path="/admin/ops/voices",
+                panel="voices",
             )
         )
     return EngineReadiness(engine=engine, label=ENGINE_LABELS[engine], checks=tuple(checks))
@@ -502,7 +552,8 @@ class Standing:
 async def standing(session: AsyncSession) -> list[Standing]:
     rows = await session.execute(
         text(
-            "SELECT engine, count(DISTINCT agent_id) FILTER (WHERE left_at IS NULL), "
+            "SELECT engine, "
+            "count(DISTINCT agent_id) FILTER (WHERE left_at IS NULL AND campaign_id IS NULL), "
             "count(*) FILTER (WHERE left_at IS NOT NULL) FROM engine_agent_routes "
             "WHERE active GROUP BY engine ORDER BY engine"
         )
@@ -550,6 +601,62 @@ async def open_run(
     await queue_walk(session, run.id)
     log.warning("engine_switch_started", extra={"from": from_engine, "to": to, "agents": total})
     return run
+
+
+async def move_one(*, tenant_id: UUID, agent_id: UUID, to: EngineName) -> bool:
+    """Move one agent and everything that answers or calls for it, made and checked on `to`
+    before its handle is swapped. False when there was nothing to move: a draft, archived or
+    deleted agent's first publish goes to the selected engine anyway."""
+    from apps.api.agents.live_apply import converge_agent
+    from apps.api.agents.service import give_back_test_holders_elsewhere
+
+    outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id, onto=to)
+    async with tenant_session(tenant_id) as session:
+        await give_back_test_holders_elsewhere(
+            session, tenant_id=tenant_id, agent_id=agent_id, engine=to
+        )
+    return outcome == "applied"
+
+
+@dataclass(frozen=True, slots=True)
+class AgentHere:
+    tenant_id: UUID
+    client: str
+    agent_id: UUID
+    agent: str
+
+
+async def agents_on(engine: EngineName) -> list[AgentHere]:
+    """The agents working on `engine` now: while it is not selected, the ones trying it. Read
+    from the agent and its lines: a campaign's old engine agent is kept, unmarked, until its
+    calls have settled."""
+    async with untenanted_session() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
+                    "WHERE active AND left_at IS NULL AND campaign_id IS NULL AND engine = :engine "
+                    "ORDER BY tenant_id, agent_id LIMIT :n"
+                ),
+                {"engine": engine, "n": PREVIEW_LIST_MAX},
+            )
+        ).all()
+    by_tenant: dict[UUID, list[UUID]] = {}
+    for tenant_id, agent_id in rows:
+        by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
+    found: list[AgentHere] = []
+    for tenant_id, ids in by_tenant.items():
+        async with tenant_session(tenant_id) as session:
+            found.extend(
+                AgentHere(
+                    tenant_id=tenant_id,
+                    client=str(row[6]),
+                    agent_id=UUID(str(row[0])),
+                    agent=str(row[1]),
+                )
+                for row in (await session.execute(_AGENTS_SQL, {"ids": ids})).all()
+            )
+    return found
 
 
 async def queue_walk(session: AsyncSession, run_id: UUID) -> None:
@@ -611,19 +718,25 @@ __all__ = [
     "MOVE_AGENTS_JOB",
     "MOVE_AGENT_JOB",
     "PREVIEW_LIST_MAX",
+    "AgentHere",
     "AgentToMove",
     "Check",
+    "CheckPanel",
     "EngineReadiness",
     "Failure",
     "NumberLeft",
     "Run",
     "Standing",
     "SwitchPreview",
+    "agents_on",
+    "gives_address",
     "latest_run",
+    "move_one",
     "open_run",
     "preview",
     "queue_walk",
     "readiness",
+    "require_ready",
     "retry_failed",
     "set_paused",
     "standing",

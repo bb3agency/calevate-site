@@ -24,6 +24,7 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { rereadEngineSteps } from "./engineSwitch";
 import { ApiProblem, apiRequest } from "./client";
 
 import type { components } from "./schema";
@@ -183,6 +184,8 @@ export function useSetConfig() {
     // held would show a fresh row inside a stale page.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_CONFIG_QUERY_KEY });
+      // Settings are steps of getting an engine ready.
+      rereadEngineSteps(client);
       // A setting live agents carry starts a live apply (D-720); show it at once.
       void client.invalidateQueries({ queryKey: ["admin", "ops", "live-apply"] });
       // The pickers' own reads say which choice is in force (`current`, `matches_setting`).
@@ -216,6 +219,8 @@ export function useRevertConfig() {
       ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_CONFIG_QUERY_KEY });
+      // Settings are steps of getting an engine ready.
+      rereadEngineSteps(client);
       // A setting live agents carry starts a live apply (D-720); show it at once.
       void client.invalidateQueries({ queryKey: ["admin", "ops", "live-apply"] });
       void client.invalidateQueries({ queryKey: ["ops"] });

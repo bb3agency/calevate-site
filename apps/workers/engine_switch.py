@@ -29,17 +29,15 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.config import EngineName
 from sqlalchemy import text
 
 from apps.api.agents.live_apply import (
     MAINTENANCE_CODE,
-    converge_agent,
     failure_code,
     failure_detail,
     is_permanent,
 )
-from apps.api.agents.service import give_back_test_holders_elsewhere, refresh_left_agent
+from apps.api.agents.service import refresh_left_agent
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -48,7 +46,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, known_engine
-from apps.api.ops.engine_switch import queue_walk
+from apps.api.ops.engine_switch import move_one, queue_walk
 from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
 
@@ -138,17 +136,6 @@ async def _record_failure(
     )
 
 
-async def _move(tenant_id: UUID, agent_id: UUID, to: EngineName) -> bool:
-    """Move one agent and everything that answers or calls for it. False when there was nothing
-    to move: a draft, archived or deleted agent's first publish goes to the new engine anyway."""
-    outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id, onto=to)
-    async with tenant_session(tenant_id) as session:
-        await give_back_test_holders_elsewhere(
-            session, tenant_id=tenant_id, agent_id=agent_id, engine=to
-        )
-    return outcome == "applied"
-
-
 async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Walk one batch of a switch. Idempotent: an agent already moved changes nothing."""
     del ctx
@@ -182,7 +169,7 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
             "gone": 0,
         }
         try:
-            done = await _move(tenant_id, agent_id, get_settings().engine)
+            done = await move_one(tenant_id=tenant_id, agent_id=agent_id, to=get_settings().engine)
         except Exception as exc:
             if failure_code(exc) == MAINTENANCE_CODE:
                 # Every publish waits for the window to close; the cursor stays here.
@@ -272,7 +259,7 @@ async def move_agent_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> 
         return "not_selected"
     attempt = job_try(ctx)
     try:
-        done = await _move(tenant_id, agent_id, selected)
+        done = await move_one(tenant_id=tenant_id, agent_id=agent_id, to=selected)
     except Exception as exc:
         if not is_permanent(exc) and attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc

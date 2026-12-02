@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { PageHeader } from "@/components/console/pageHeader";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   PRIMARY_BUTTON,
@@ -70,6 +71,9 @@ function Board({ state }: { state: EngineSwitch }) {
             </StatusPill>
           </div>
           <p className="text-body text-ink-muted">{agentsLine(inUse)}</p>
+          <Link href={`/admin/ops/engine/${inUse.engine}`} className={TEXT_ACTION}>
+            Open its settings
+          </Link>
           {inUse.held && (
             <NoticeBox
               tone="stop"
@@ -144,49 +148,43 @@ function EngineRow({
   onChoose: () => void;
 }) {
   const missing = engine.checks.filter((check) => !check.ok);
+  const next = missing[0];
   return (
-    <li className="space-y-3 py-4">
+    <li className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-body font-semibold text-ink">{engine.label}</h3>
             <StatusPill tone={engine.ready ? "ok" : "neutral"}>
-              {engine.ready ? "Ready" : "Not ready"}
+              {engine.ready
+                ? "Ready"
+                : `${engine.checks.length - missing.length} of ${engine.checks.length} done`}
             </StatusPill>
           </div>
+          {next && (
+            <p className="text-meta text-ink-muted">
+              Next: {next.label}. {next.missing}
+            </p>
+          )}
           {(engine.agents > 0 || engine.left_behind > 0) && (
             <p className="text-meta text-ink-muted">{agentsLine(engine)}</p>
           )}
         </div>
-        {engine.ready && (
-          <button type="button" className={SECONDARY_BUTTON} onClick={onChoose} disabled={locked}>
-            Switch to this
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/admin/ops/engine/${engine.engine}`}
+            className={engine.ready ? TEXT_ACTION : SECONDARY_BUTTON}
+            aria-label={`${engine.ready ? "Open" : "Set up"} ${engine.label}`}
+          >
+            {engine.ready ? "Open" : "Set up"}
+          </Link>
+          {engine.ready && (
+            <button type="button" className={SECONDARY_BUTTON} onClick={onChoose} disabled={locked}>
+              Switch to this
+            </button>
+          )}
+        </div>
       </div>
-      {missing.length > 0 && (
-        <ul className="space-y-2">
-          {missing.map((check) => (
-            <li
-              key={check.code}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
-            >
-              <span className="min-w-0 text-body text-ink-muted">
-                <span className="text-ink">{check.label}.</span> {check.missing}
-              </span>
-              {check.fix_path && (
-                <Link
-                  href={check.fix_path}
-                  className="text-body font-medium text-ink underline underline-offset-4"
-                  aria-label={`Fix: ${check.label}, ${engine.label}`}
-                >
-                  Fix
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </li>
   );
 }

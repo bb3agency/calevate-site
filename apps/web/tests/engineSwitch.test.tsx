@@ -32,10 +32,11 @@ describe("the engine switch screen", () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH });
     expect(await screen.findByText(/Bolna is not answering since/)).toBeTruthy();
     const others = screen.getByRole("region", { name: "Other engines" });
-    expect(within(others).getByText(/Missing the Plivo token/)).toBeTruthy();
+    // Only the next thing to do, and the page where every step is done.
+    expect(within(others).getByText(/Next: Phone carrier. Missing the Plivo token/)).toBeTruthy();
     expect(
-      within(others).getByRole("link", { name: "Fix: Phone carrier, Our own call loop" }),
-    ).toBeTruthy();
+      within(others).getByRole("link", { name: "Set up Our own call loop" }).getAttribute("href"),
+    ).toBe("/admin/ops/engine/pipecat");
     expect(within(others).getAllByRole("button", { name: "Switch to this" })).toHaveLength(1);
   });
 

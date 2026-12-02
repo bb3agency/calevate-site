@@ -1,6 +1,6 @@
 "use client";
 
-import { Section } from "@/components/console/section";
+import { PanelFrame } from "@/app/admin/ops/PanelFrame";
 import { useState } from "react";
 import { CheckCircle2, Lock } from "lucide-react";
 
@@ -124,7 +124,14 @@ function rowId(row: EngineMinutePrice): string {
  * rate opens that band's voices. Each recording is a new dated row — a correction is a new
  * recording, never an edit.
  */
-export function EngineMinutePricePanel({ access }: { access: Access }) {
+export function EngineMinutePricePanel({
+  access,
+  engine,
+}: {
+  access: Access;
+  /** Only this engine's rates, on its own set-up page; every engine's and the fees without it. */
+  engine?: string;
+}) {
   const prices = useEngineMinutePrices();
   const attest = useAttestEngineMinutePrice();
   const attestFeedback = useActionFeedback(attest, { errorDisplay: "inline" });
@@ -146,7 +153,9 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
     );
   }
 
-  const rows = prices.data ? prices.data.prices : null;
+  const rows = prices.data
+    ? prices.data.prices.filter((row) => engine === undefined || row.engine === engine)
+    : null;
   const fees = prices.data ? feeSentence(prices.data.costs) : null;
   const inUse = prices.data?.engine_in_use ?? "";
   const groups = rows ? byEngine(rows, inUse) : [];
@@ -155,14 +164,15 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
   );
 
   return (
-    <Section title="Per-minute rates">
-      <div className="space-y-4">
+    <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
+        {engine === undefined && (
         <p className="text-body text-ink-muted">
           What a minute costs us on each engine. Type the figure from a price page or your
           invoice. On ThinnestAI that is its posted rate per billed minute, before its wallet
           top-up fee — we add the fee{fees ? ` (${fees})` : ""}. On the others, add up the parts
           listed under each rate. Record an engine&apos;s rates before you switch to it.
         </p>
+        )}
 
         {prices.isLoading ? (
           <Skeleton rows={3} />
@@ -187,10 +197,12 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
 
         {groups.map((group) => (
           <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
-            <h3 className="text-body font-semibold text-ink">
-              {providerLabel(group.engine)}
-              {group.engine === inUse ? " · in use" : ""}
-            </h3>
+            {engine === undefined && (
+              <h3 className="text-body font-semibold text-ink">
+                {providerLabel(group.engine)}
+                {group.engine === inUse ? " · in use" : ""}
+              </h3>
+            )}
             <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
             <ul className="divide-y divide-line border-y border-line">
             {group.rows.map((row) => (
@@ -331,9 +343,8 @@ export function EngineMinutePricePanel({ access }: { access: Access }) {
           </form>
         )}
 
-        {prices.data && <CostInputs costs={prices.data.costs} access={access} />}
-      </div>
-    </Section>
+        {prices.data && engine === undefined && <CostInputs costs={prices.data.costs} access={access} />}
+    </PanelFrame>
   );
 }
 

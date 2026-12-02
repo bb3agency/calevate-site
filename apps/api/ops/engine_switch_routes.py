@@ -53,7 +53,13 @@ class SwitchCheckOut(_Out):
     label: str
     ok: bool
     missing: str | None
-    fix_path: str | None
+    #: The stored keys and settings this step is made of, in the order they are filled in.
+    credentials: list[str]
+    settings: list[str]
+    #: The step's own panel, for one that is more than keys and settings.
+    panel: switch.CheckPanel | None
+    #: Our answer address has to be pasted into the phone carrier's own console.
+    gives_address: bool
 
 
 class SwitchEngineOut(_Out):
@@ -278,14 +284,7 @@ async def start_engine_switch(
             f"{switch.ENGINE_LABELS[selected]} is already the engine in use.",
             remediation="Nothing was changed. Use Try again for an agent that was not moved.",
         )
-    ready = await switch.readiness(session, payload.to)
-    if not ready.ready:
-        missing = " ".join(c.missing for c in ready.checks if not c.ok and c.missing)
-        raise ProblemError.business_rule(
-            "engine_not_ready",
-            f"{ready.label} is not ready: {missing}",
-            remediation="Fix each item on this page, then switch.",
-        )
+    switch.require_ready(await switch.readiness(session, payload.to))
     result = await set_value(
         session,
         key="engine",

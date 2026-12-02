@@ -1,0 +1,138 @@
+"use client";
+
+import type { AdminAccess } from "@/app/admin/access";
+import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
+import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
+import { SecretRow } from "@/app/admin/ops/SecretsPanel";
+import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
+import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { CopyButton } from "@/components/interior/copy-button";
+import { ProblemNotice, Skeleton } from "@/components/ui";
+import { useAnswerAddress } from "@/lib/api/engineSetup";
+import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
+import { useOpsConfig } from "@/lib/api/opsConfig";
+import { useSecrets } from "@/lib/api/opsSecrets";
+
+import { SetupVoices } from "./SetupVoices";
+
+/**
+ * What finishes one step, in place. The key and setting rows are the configuration screen's
+ * own, so a value changed here is tested, confirmed and audited exactly as it is there.
+ */
+export function SetupStep({
+  engine,
+  check,
+  settings,
+  secrets,
+}: {
+  engine: EngineName;
+  check: SwitchCheck;
+  settings: AdminAccess;
+  secrets: AdminAccess;
+}) {
+  if (check.panel === "price") return <EngineMinutePricePanel access={settings} engine={engine} />;
+  if (check.panel === "data_use") return <InCallDataUsePanel access={settings} titled={false} />;
+  if (check.panel === "voices") return <SetupVoices engine={engine} />;
+  if (check.credentials.length === 0 && check.settings.length === 0) {
+    return (
+      <p className="max-w-prose text-body text-ink-muted">
+        Its key is kept in the server&apos;s own settings file, not in this console.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-5">
+      {check.settings.length > 0 && <SettingRows keys={check.settings} access={settings} />}
+      {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
+      {check.gives_address && <AnswerAddress engine={engine} />}
+    </div>
+  );
+}
+
+function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
+  const config = useOpsConfig();
+  if (config.error !== null) {
+    return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
+  }
+  if (!config.data) return <Skeleton rows={keys.length} label="Reading the settings" />;
+  const held = config.data.fields;
+  return (
+    <div className={HAIRLINE_LIST}>
+      {keys
+        .flatMap((key) => held.filter((field) => field.key === key))
+        .map((field) => (
+          // It is for this engine by being on its page, so "only for…" is not repeated per row.
+          <ConfigRow
+            key={field.key}
+            field={{ ...field, used_by_current_engine: true }}
+            access={access}
+          />
+        ))}
+    </div>
+  );
+}
+
+function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
+  const held = useSecrets(!access.refused);
+  if (access.refused) {
+    return <p className="max-w-prose text-body text-ink-muted">{access.reason}</p>;
+  }
+  if (held.error !== null) {
+    return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
+  }
+  if (!held.data) return <Skeleton rows={keys.length} label="Reading which keys are saved" />;
+  const saved = held.data.secrets;
+  return (
+    // The row pads itself for the wider credentials screen; here it lines up with the settings.
+    <ul className={`${HAIRLINE_LIST} sm:[&>li>div]:px-0`}>
+      {keys
+        .flatMap((key) => saved.filter((secret) => secret.key === key))
+        .map((secret) => (
+          <li key={secret.key}>
+            <SecretRow secret={secret} access={access} />
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/** The one address that is pasted by hand. It carries a secret, so it is asked for, not shown. */
+function AnswerAddress({ engine }: { engine: EngineName }) {
+  const ask = useAnswerAddress(engine);
+  const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
+  return (
+    <div className="space-y-3">
+      <div>
+        <h3 className="text-body font-semibold text-ink">Answering calls</h3>
+        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
+          In the carrier&apos;s console, make a flow with one Voicebot step and paste our address
+          into it. Then save the flow&apos;s number above.
+        </p>
+      </div>
+      {ask.data ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <code className="min-w-0 max-w-full rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [overflow-wrap:anywhere]">
+              {ask.data.address}
+            </code>
+            <CopyButton variant="text" value={ask.data.address} label="our answer address" />
+          </div>
+          <p className="text-meta text-ink-muted">
+            It holds a secret. Paste it into the flow and nowhere else.
+          </p>
+        </div>
+      ) : (
+        <ActionButton
+          variant="secondary"
+          status={feedback.status}
+          pendingLabel="Reading…"
+          onClick={() => feedback.run()}
+        >
+          Show our address
+        </ActionButton>
+      )}
+      {ask.error !== null && <ProblemNotice error={ask.error} />}
+    </div>
+  );
+}

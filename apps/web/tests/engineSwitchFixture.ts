@@ -1,3 +1,4 @@
+import type { SetupAgent, SetupVoices } from "@/lib/api/engineSetup";
 import type { EngineSwitch, SwitchPreview } from "@/lib/api/engineSwitch";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -41,7 +42,30 @@ export const ENGINE_SWITCH: EngineSwitch = {
           label: "Phone carrier",
           ok: false,
           missing: "Missing the Plivo token.",
-          fix_path: "/admin/ops/config?section=voice-engine",
+          credentials: ["plivo_auth_token"],
+          settings: ["carrier", "plivo_auth_id"],
+          panel: null,
+          gives_address: false,
+        },
+        {
+          code: "callback_address",
+          label: "Our address for call results",
+          ok: true,
+          missing: null,
+          credentials: [],
+          settings: ["webhook_base_url", "engine_actions_base_url"],
+          panel: null,
+          gives_address: false,
+        },
+        {
+          code: "voices",
+          label: "Clear voices switched on",
+          ok: false,
+          missing: "No Clear voice is switched on for it.",
+          credentials: [],
+          settings: [],
+          panel: "voices",
+          gives_address: false,
         },
       ],
       agents: 0,
@@ -104,4 +128,27 @@ export const SWITCH_PREVIEW: SwitchPreview = {
   ],
   numbers_total: 1,
   calls_running: 2,
+};
+
+export const SETUP_VOICES: SetupVoices = {
+  voices: [
+    {
+      voice_id: "engine:sarvam-v4-kavitha",
+      label: "Kavitha",
+      gender: "female",
+      language: "te-IN",
+      offered: false,
+    },
+    { voice_id: "engine:sarvam-v3-priya", label: "Priya", gender: "female", language: null, offered: false },
+  ],
+  languages: [
+    { tag: "te-IN", name: "Telugu" },
+    { tag: "hi-IN", name: "Hindi" },
+  ],
+  offered: 0,
+  samples: true,
+};
+
+export const SETUP_AGENTS: { agents: SetupAgent[] } = {
+  agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };

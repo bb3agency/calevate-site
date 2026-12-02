@@ -31,12 +31,8 @@ hand, a call we place cannot be put through to a person, and its price is on req
    the server for the account's region (Mumbai is `api.in.exotel.com`).
 2. In our console set **Exotel account SID** and **Exotel API address**, and save `exotel_api_key` and
    `exotel_api_token`. Each is tested together with the other, so save both and then press Test.
-3. **Make the flow by hand.** Its API cannot. Print its address on the server. It holds a secret, so paste it
-   into Exotel and nowhere else:
-
-   ```
-   sudo -u calevate bash -lc 'cd /var/www/calevate && docker compose -p calevate -f compose.prod.yml exec -T api python -c "from apps.api.engine.carriers import callback_address; print(callback_address(\"https://hooks.calevate.tech\", \"exotel\", \"answer\"))"'
-   ```
+3. **Make the flow by hand.** Its API cannot. On Switch engine, open **Our own call loop**, then Phone
+   carrier, and press **Show our address**. It holds a secret, so paste it into Exotel and nowhere else.
 
    In Exotel's App Bazaar make a flow with one **Voicebot** step and give that step the address. Put the
    flow's number, from its address in the browser, into **Exotel flow that answers calls**.
@@ -44,7 +40,7 @@ hand, a call we place cannot be put through to a person, and its price is on req
 
 ## Point our loop at the carrier
 
-Set **Phone carrier our call loop uses**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
+On the same page, set **Phone carrier our call loop uses**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
 Cloud name** (`voice-worker.md`). Then attach one number to a test agent and ring it.
 
 ## When something is wrong

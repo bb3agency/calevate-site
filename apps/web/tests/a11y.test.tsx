@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ENGINE_SWITCH } from "./engineSwitchFixture";
+import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
@@ -144,6 +144,7 @@ import ClientRealmLayout from "@/app/c/[slug]/layout";
 import DashboardPage from "@/app/c/[slug]/page";
 import PerformancePage from "@/app/c/[slug]/performance/page";
 import QualityPage from "@/app/c/[slug]/quality/page";
+import EngineSetupPage from "@/app/admin/ops/engine/[engine]/page";
 import EngineSwitchPage from "@/app/admin/ops/engine/page";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import QaSamplingPage from "@/app/admin/qa-sampling/page";
@@ -4968,6 +4969,22 @@ const ADMIN_SCREENS: Screen[] = [
     realm: "admin",
     element: () => <EngineSwitchPage />,
     routes: { "/v1/ops/engine-switch": ENGINE_SWITCH },
+  },
+  {
+    file: "admin/ops/engine/[engine]/page.tsx",
+    realm: "admin",
+    element: () => <EngineSetupPage params={Promise.resolve({ engine: "pipecat" })} />,
+    routes: {
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "platform:config", "platform:secrets"],
+      },
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-setup/pipecat/voices": SETUP_VOICES,
+      "/v1/ops/engine-setup/pipecat/agents": SETUP_AGENTS,
+      "/v1/ops/config": OPS_CONFIG,
+      "/v1/ops/secrets": OPS_SECRETS,
+    },
   },
   {
     // PLANNED MAINTENANCE. Swept in the state an operator opens it in most often — a
