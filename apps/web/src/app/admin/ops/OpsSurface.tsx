@@ -18,6 +18,7 @@ import { OpsStatusStrip } from "./OpsStatusStrip";
 import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
+import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
 import { WorkspacesSummaryPanel } from "./WorkspacesSummaryPanel";
 import { opsAccess } from "./opsAccess";
 import {
@@ -322,6 +323,11 @@ export function OpsSurface() {
         <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
       </div>
       <AuditChainPanel access={mayRecover} />
+
+      {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
+      <div id="vendor-deletions" className="scroll-mt-4">
+        <VendorDeletionsPanel access={mayRecover} />
+      </div>
 
       {/* READ-ONLY, both halves: the sweeps re-publish nothing, and the repair a drift
           invites starts on the agent's own screen (D-121/D-123). One card, two questions —

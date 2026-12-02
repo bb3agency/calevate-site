@@ -21058,7 +21058,7 @@ export interface components {
             /** Filler Lines Max */
             filler_lines_max: number;
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Nudge After Max S */
             nudge_after_max_s: number;
             /** Nudge After Min S */
@@ -23758,7 +23758,7 @@ export interface components {
             /** Emotions */
             emotions: string[];
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Previews Per Day */
             previews_per_day: number;
             /** Speed Max */
@@ -45316,7 +45316,7 @@ export interface components {
             /** Models */
             models: string[];
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Old Model */
             old_model: string;
             /** Preview Text Max Chars */

@@ -6,6 +6,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
 import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
+import { callsFollow } from "@/lib/api/callHandling";
 import {
   tuningNumber,
   useSetVoiceTuning,
@@ -140,7 +141,14 @@ export function VoiceTuningPanel({
   const studio = data.studio;
   const form = draft ?? draftOf(data);
   // A Clear voice takes the speed alone (D-884); Studio settings it still holds stay unsent.
-  const body = (): VoiceTuningIn => (studio ? bodyOf(form) : { speed: form.speed });
+  // A field calls ignore is neither drawn nor sent, so what is held stays held.
+  const loudness = callsFollow(options, "loudness");
+  const emotion = callsFollow(options, "emotion");
+  const body = (): VoiceTuningIn => {
+    if (!studio) return { speed: form.speed };
+    const { volume, emotion: feeling, ...rest } = bodyOf(form);
+    return { ...rest, ...(loudness ? { volume } : {}), ...(emotion ? { emotion: feeling } : {}) };
+  };
   const oldModel = form.model === options.old_model;
   const set = (patch: Partial<Draft>) => {
     setSaved(false);
@@ -156,7 +164,7 @@ export function VoiceTuningPanel({
       <p className="max-w-prose text-body text-ink-muted">
         {studio
           ? "For this agent alone. Empty leaves the voice as it is. The voice treats these as guidance, so listen before relying on a value."
-          : "For this agent alone. On a ThinnestAI voice only the speed applies, sent as the agent's speaking speed; volume, emotion, voice model and pronunciation are for a Studio voice. There is no sample at a chosen speed: the next call uses it."}
+          : "For this agent alone. On a Clear voice only the speed applies; the rest is for a Studio voice. There is no sample at a chosen speed: the next call uses it."}
       </p>
       <form
         className="grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2"
@@ -171,7 +179,7 @@ export function VoiceTuningPanel({
           hint={
             studio
               ? `${range(options.speed_min, options.speed_max)}; 1 is the voice's own pace. A Cartesia voice cloned from a long recording (a Professional Voice Clone) keeps its own.`
-              : `${range(options.speed_min, options.speed_max)} in steps of ${String(tuningNumber(options.speed_step))}; 1 is the voice's own pace. Every ThinnestAI voice follows it, clones included.`
+              : `${range(options.speed_min, options.speed_max)} in steps of ${String(tuningNumber(options.speed_step))}; 1 is the voice's own pace. Every Clear voice follows it.`
           }
           value={form.speed}
           onChange={(speed) => set({ speed })}
@@ -184,7 +192,7 @@ export function VoiceTuningPanel({
         />
         {studio && (
           <>
-            <NumberField
+            {loudness && <NumberField
               label="Volume"
               hint={`${range(options.volume_min, options.volume_max)}; raise it if calls sound quiet.`}
               value={form.volume}
@@ -195,8 +203,8 @@ export function VoiceTuningPanel({
               min={tuningNumber(options.volume_min) ?? undefined}
               max={tuningNumber(options.volume_max) ?? undefined}
               disabled={disabled}
-            />
-            <Field id={`${id}-emotion`} label="Emotion" hint="Empty lets the words decide.">
+            />}
+            {emotion && <Field id={`${id}-emotion`} label="Emotion" hint="Empty lets the words decide.">
               {(props) => (
                 <select
                   {...props}
@@ -213,7 +221,7 @@ export function VoiceTuningPanel({
                   ))}
                 </select>
               )}
-            </Field>
+            </Field>}
             <Field
               id={`${id}-model`}
               label="Voice model"
@@ -270,7 +278,7 @@ export function VoiceTuningPanel({
               pendingLabel="Speaking…"
               successLabel="Playing"
               disabled={disabled}
-              onClick={() => previewFeedback.run(bodyOf(form))}
+              onClick={() => previewFeedback.run(body())}
             >
               Hear it
             </ActionButton>

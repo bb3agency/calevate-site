@@ -97,6 +97,14 @@ export function AgentKnowledgePanel({
     );
   }
   const { holders } = state.data;
+  if (state.data.from_our_store) {
+    return (
+      <p className="text-body text-ink-muted">
+        Every call looks things up in our own store, so the voice platform holds no copy to check.
+        What the client has published is what the agent can find.
+      </p>
+    );
+  }
   if (holders.length === 0) {
     return (
       <p className="text-body text-ink-muted">

@@ -79,6 +79,7 @@ from apps.api.agents.hosted_voices import (
     consent_document_key,
     count_hosted_voices,
     count_listed_bands,
+    is_own_stack_clear,
     list_hosted_voices,
     live_studio_agents,
     no_sold_band_sentence,
@@ -384,7 +385,8 @@ class HostedVoiceOut(Strict):
             label=row.label,
             source=row.source,
             rung=rung_of_source(engine, row.source) if row.sold else None,
-            band=row.band,
+            # The bands are ThinnestAI's; a Clear voice of our Sarvam key is in none.
+            band=None if is_own_stack_clear(row.voice_id) else row.band,
             sold=row.sold,
             not_sold_reason=None if row.sold else band_not_sold(row).detail,
             is_custom=row.is_custom,

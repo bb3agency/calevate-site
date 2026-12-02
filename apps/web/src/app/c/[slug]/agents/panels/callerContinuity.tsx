@@ -94,6 +94,19 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
   const needsAttestation = problemCode(setCallerMemory.error) === NEEDS_ATTESTATION;
   const statement = needsAttestation ? remediation(setCallerMemory.error) : null;
 
+  // Calls cannot use a memory as they run now, so there is no switch to offer. What the owner
+  // chose is kept, and works again where calls can.
+  if (!agent.caller_memory_available) {
+    return (
+      <section>
+        <h3 className="text-heading text-ink">Remembering callers</h3>
+        <p className="mt-1 text-body text-ink-muted">
+          Not available right now. Each call starts fresh. It still books call-backs.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section>
       <h3 className="text-heading text-ink">Remembering callers</h3>

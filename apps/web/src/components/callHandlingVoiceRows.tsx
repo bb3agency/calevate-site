@@ -35,6 +35,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import {
   AMBIENCE_LABELS,
   ambienceSummary,
+  callsFollow,
   fillerSummary,
   formatSeconds,
   silenceSummary,
@@ -244,6 +245,8 @@ export function SilenceRow({
     inherited.nudge_after_seconds === 0 ? "never asks" : `asks after ${formatSeconds(inherited.nudge_after_seconds)}`;
   const asks = form.askDefault ? inherited.nudge_after_seconds !== 0 : form.ask === "after";
   const count = form.count ?? inherited.nudge_count;
+  // Where calls ask once per silence, "how many times" is neither asked for nor claimed.
+  const keepsAsking = callsFollow(bounds, "keeps_asking");
 
   return (
     <div>
@@ -253,7 +256,7 @@ export function SilenceRow({
         info={<p>{SILENCE_INFO}</p>}
         value={silenceSummary(
           effective.nudge_after_seconds,
-          effective.nudge_count,
+          keepsAsking ? effective.nudge_count : 1,
           effective.end_after_silence_seconds,
         )}
         action={
@@ -317,7 +320,7 @@ export function SilenceRow({
                   scale={[formatSeconds(bounds.nudge_after_min_s), formatSeconds(bounds.nudge_after_max_s)]}
                   onChange={(after) => set({ after })}
                 />
-                <div>
+                {keepsAsking && <div>
                   <p className={FIELD_LABEL} aria-hidden>
                     How many times
                   </p>
@@ -335,7 +338,7 @@ export function SilenceRow({
                     onValueChange={(value) => set({ count: Number(value) })}
                   />
                   <p className={FIELD_HINT}>{`Asks ${timesLabel(count)}, then hangs up if the silence goes on.`}</p>
-                </div>
+                </div>}
               </>
             )}
           </fieldset>
@@ -796,9 +799,13 @@ export function AgentVoiceRows({
   };
   const rowStatus = (which: VoiceRow): FeedbackStatus => (row === which ? status : "idle");
   const failed = (which: VoiceRow) => (row === which ? error : null);
+  const drawn = rows.filter((which) => {
+    if (which === "filler") return callsFollow(data.bounds, "filler_lines");
+    return which !== "sound" || callsFollow(data.bounds, "background_sound");
+  });
   return (
     <>
-      {rows.includes("silence") && <SilenceRow
+      {drawn.includes("silence") && <SilenceRow
         idPrefix={idPrefix}
         hint={rowSource([
           data.nudge_after_seconds_source,
@@ -827,7 +834,7 @@ export function AgentVoiceRows({
         scope={offer("silence")}
         onSave={(next, done, scope) => send("silence", next, done, scope)}
       />}
-      {rows.includes("filler") && <FillerLinesRow
+      {drawn.includes("filler") && <FillerLinesRow
         idPrefix={idPrefix}
         hint={rowSource([data.filler_lines_source])}
         bounds={data.bounds}
@@ -841,7 +848,7 @@ export function AgentVoiceRows({
         scope={offer("filler")}
         onSave={(next, done, scope) => send("filler", { filler_lines: next }, done, scope)}
       />}
-      {rows.includes("sound") && <BackgroundSoundRow
+      {drawn.includes("sound") && <BackgroundSoundRow
         idPrefix={idPrefix}
         hint={rowSource([data.ambience_source, data.ambience_volume_pct_source])}
         bounds={data.bounds}

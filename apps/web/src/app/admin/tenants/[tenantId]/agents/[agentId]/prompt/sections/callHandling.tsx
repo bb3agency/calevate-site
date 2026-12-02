@@ -21,6 +21,7 @@ import { SettingRows } from "@/components/console/settingRow";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import {
+  callsFollow,
   inheritLabels,
   openingWaitMs,
   useAdminApplyGiveCallersTime,
@@ -63,6 +64,7 @@ export function CallHandlingPanel({
   }
   const data = state.data;
   const labels = inheritLabels(data);
+  const waits = callsFollow(data.bounds, "waits_for_hello");
   // One write serves every row; the others wait while one saves.
   const waiting = (field: keyof NonNullable<typeof save.variables>) =>
     save.isPending && save.variables?.[field] === undefined
@@ -107,15 +109,15 @@ export function CallHandlingPanel({
           onSave={(next, done) => save.mutate({ end_call_on_finish: next }, { onSuccess: done })}
         />
         <OpeningWaitsRow
-          on={data.opening_waits_for_caller}
-          canChange={write.allowed}
+          on={waits && data.opening_waits_for_caller}
+          canChange={write.allowed && waits}
           status={save.variables?.opening_waits_for_caller !== undefined ? feedback.status : "idle"}
           waitingFor={waiting("opening_waits_for_caller")}
           error={save.variables?.opening_waits_for_caller !== undefined ? save.error : null}
           onSave={(next, done) => save.mutate({ opening_waits_for_caller: next }, { onSuccess: done })}
           waitMs={openingWaitMs(data)}
         />
-        {data.opening_waits_for_caller && data.bounds.opening_wait_available && (
+        {waits && data.opening_waits_for_caller && data.bounds.opening_wait_available && (
           <OpeningWaitRow
             idPrefix={`admin-${agentId}`}
             effective={openingWaitMs(data)}
@@ -132,7 +134,9 @@ export function CallHandlingPanel({
             onSave={(next, done) => save.mutate({ opening_wait_ms: next }, { onSuccess: done })}
           />
         )}
-        <TurnDetectionRow tenantId={tenantId} agentId={agentId} write={write} />
+        {callsFollow(data.bounds, "turn_detection") && (
+          <TurnDetectionRow tenantId={tenantId} agentId={agentId} write={write} />
+        )}
         <AgentVoiceRows
           idPrefix={`admin-${agentId}`}
           data={data}
@@ -146,36 +150,40 @@ export function CallHandlingPanel({
               : null
           }
         />
-        <FillerDelayRow
-          idPrefix={`admin-${agentId}`}
-          effective={data.thinking_delay_ms_effective}
-          source={data.thinking_delay_ms_source}
-          own={data.thinking_delay_ms}
-          inheritLabel={labels.fillerDelay}
-          minMs={data.bounds.thinking_delay_min_ms}
-          maxMs={data.bounds.thinking_delay_max_ms}
-          canChange={write.allowed}
-          status={save.variables?.thinking_delay_ms !== undefined ? feedback.status : "idle"}
-          waitingFor={waiting("thinking_delay_ms")}
-          error={save.variables?.thinking_delay_ms !== undefined ? save.error : null}
-          onSave={(next, done) => save.mutate({ thinking_delay_ms: next }, { onSuccess: done })}
-        />
-        <ReaskRow
-          idPrefix={`admin-${agentId}`}
-          effective={data.reask_after_ms_effective}
-          source={data.reask_after_ms_source}
-          own={data.reask_after_ms}
-          inheritLabel={labels.reask}
-          minMs={data.bounds.reask_after_min_ms}
-          maxMs={data.bounds.reask_after_max_ms}
-          stepMs={data.bounds.reask_after_step_ms}
-          seedMs={data.bounds.platform_reask_after_ms}
-          canChange={write.allowed}
-          status={save.variables?.reask_after_ms !== undefined ? feedback.status : "idle"}
-          waitingFor={waiting("reask_after_ms")}
-          error={save.variables?.reask_after_ms !== undefined ? save.error : null}
-          onSave={(next, done) => save.mutate({ reask_after_ms: next }, { onSuccess: done })}
-        />
+        {callsFollow(data.bounds, "filler_lines") && (
+          <FillerDelayRow
+            idPrefix={`admin-${agentId}`}
+            effective={data.thinking_delay_ms_effective}
+            source={data.thinking_delay_ms_source}
+            own={data.thinking_delay_ms}
+            inheritLabel={labels.fillerDelay}
+            minMs={data.bounds.thinking_delay_min_ms}
+            maxMs={data.bounds.thinking_delay_max_ms}
+            canChange={write.allowed}
+            status={save.variables?.thinking_delay_ms !== undefined ? feedback.status : "idle"}
+            waitingFor={waiting("thinking_delay_ms")}
+            error={save.variables?.thinking_delay_ms !== undefined ? save.error : null}
+            onSave={(next, done) => save.mutate({ thinking_delay_ms: next }, { onSuccess: done })}
+          />
+        )}
+        {callsFollow(data.bounds, "reask") && (
+          <ReaskRow
+            idPrefix={`admin-${agentId}`}
+            effective={data.reask_after_ms_effective}
+            source={data.reask_after_ms_source}
+            own={data.reask_after_ms}
+            inheritLabel={labels.reask}
+            minMs={data.bounds.reask_after_min_ms}
+            maxMs={data.bounds.reask_after_max_ms}
+            stepMs={data.bounds.reask_after_step_ms}
+            seedMs={data.bounds.platform_reask_after_ms}
+            canChange={write.allowed}
+            status={save.variables?.reask_after_ms !== undefined ? feedback.status : "idle"}
+            waitingFor={waiting("reask_after_ms")}
+            error={save.variables?.reask_after_ms !== undefined ? save.error : null}
+            onSave={(next, done) => save.mutate({ reask_after_ms: next }, { onSuccess: done })}
+          />
+        )}
       </SettingRows>
     </div>
   );

@@ -1426,6 +1426,7 @@ export function useProvisionNumber(tenantId: string) {
     // docstring calls `agent_id = null` "the ordinary onboarding order".
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["admin", "numbers"] });
+      void client.invalidateQueries({ queryKey: ["admin", "number-accounts"] });
       // The admin cost/attachment list is a different key and is the list this write is
       // usually made from — without this the new row simply does not appear.
       void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });

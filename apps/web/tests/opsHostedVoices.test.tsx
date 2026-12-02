@@ -169,6 +169,8 @@ const PERSON_CLONE = voice({
 function hosted(over: Partial<HostedVoices> = {}): HostedVoices {
   return {
     available: true,
+    platform: "ThinnestAI",
+    own_keys: false,
     scope: "added",
     voices: [voice(), CLONE, STOCK_NO_PREVIEW, STUDIO],
     cached: 37,

@@ -32,6 +32,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import {
+  callsFollow,
   othersWithOwn,
   useAgentCallHandling,
   useOrganizationCallHandling,
@@ -104,6 +105,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
       />
     );
   }
+  if (!callsFollow(state.data.bounds, "background_sound")) return null;
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
     <div className="space-y-2">

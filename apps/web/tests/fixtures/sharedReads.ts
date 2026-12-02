@@ -124,6 +124,7 @@ export const WHATSAPP_NEVER_ASKED = {
 
 /** Every call handling read's bounds: the pause (D-751) and the voice settings (F3, F9). */
 export const CALL_HANDLING_BOUNDS = {
+  not_followed: [],
   turn_silence_min_ms: 200,
   turn_silence_max_ms: 3000,
   platform_turn_silence_ms: 250,
@@ -471,6 +472,7 @@ export function agentRow(over: Partial<Agent> = {}): Agent {
     recording_notice_enabled: true,
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
+    caller_memory_available: true,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -723,6 +725,8 @@ export function clientLlmTiers(over: Partial<ClientLlmDefaults> = {}): ClientLlm
 export const HOSTED_VOICES_PROBE_PATH = "/v1/ops/voices/hosted?scope=added";
 export const NOT_HOSTED = {
   available: false,
+  platform: "the voice platform",
+  own_keys: false,
   scope: "added",
   voices: [],
   cached: 0,
@@ -943,6 +947,7 @@ export function clientVoiceTuning(agentId = "agent-1", over: Partial<ClientVoice
     volume: null,
     emotion: "calm",
     options: {
+      not_followed: [],
       speed_min: "0.6",
       speed_max: "1.5",
       speed_step: "0.01",

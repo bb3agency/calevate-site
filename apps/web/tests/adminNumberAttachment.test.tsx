@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantNumbersPage from "@/app/admin/tenants/[tenantId]/numbers/page";
 import type { TenantSummary } from "@/lib/api/admin";
-import type { TenantNumberCost } from "@/lib/api/numbers";
+import { NUMBER_ACCOUNTS_PATH, type NumberAccount, type TenantNumberCost } from "@/lib/api/numbers";
 
 import { agentAllowanceRoute, callLinesRoute } from "./fixtures/sharedReads";
 import { type Routes } from "./harness";
@@ -27,8 +27,8 @@ import { renderAdminRoute, routeParams } from "./adminRoute";
  * 3. Detaching is offered as an ordinary choice ("Nobody"), because it is the only way out
  *    of a wrong attachment — `release_number` refuses a client-owned connection and
  *    `phone_numbers.e164` is globally UNIQUE.
- * 4. Recording a number is on THIS screen, and its series default is `standard` — a
- *    client's own published business line — not a regulated DLT class.
+ * 4. Adding a number is on THIS screen: one we already hold, a new one, or, where numbers live
+ *    in the client's own workspace, one recorded by hand.
  */
 
 const TENANT = "0192f0aa-7777-7000-8000-0000000000ee";
@@ -64,6 +64,7 @@ function number(overrides: Partial<TenantNumberCost> = {}): TenantNumberCost {
     platform_held: false,
     on_engine: false,
     answers: false,
+    usable_now: true,
     ...overrides,
   };
 }
@@ -87,6 +88,7 @@ function healthy(numbers: TenantNumberCost[]): Routes {
       holds: [],
     } satisfies TenantSummary,
     [COSTS_PATH]: numbers,
+    [NUMBER_ACCOUNTS_PATH]: [],
     // The voice platform in these cases manages no numbers of its own (D-678).
     [`${COSTS_PATH}/engine`]: {
       managed_in_engine_console: false,
@@ -112,6 +114,7 @@ function healthy(numbers: TenantNumberCost[]): Routes {
         recording_notice_enabled: true,
         caller_memory_notice_line: "I may remember you.",
         caller_memory_enabled: false,
+        caller_memory_available: true,
         opening_line: "This is an AI assistant. This call is recorded.",
         truthful_answer_rule: "Always answer truthfully.",
       },
@@ -129,6 +132,7 @@ function healthy(numbers: TenantNumberCost[]): Routes {
         recording_notice_enabled: true,
         caller_memory_notice_line: "I may remember you.",
         caller_memory_enabled: false,
+        caller_memory_available: true,
         opening_line: "This is an AI assistant. This call is recorded.",
         truthful_answer_rule: "Always answer truthfully.",
       },
@@ -320,72 +324,42 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
   );
 });
 
-describe("recording a number is on the numbers screen, not on a campaign screen", () => {
-  it("is the screen's primary surface and defaults the series to standard, not a DLT class", async () => {
-    await render(healthy([]));
-    // Recording opens in a drawer from the page's action since D-661; the form, its one
-    // large button and its default are unchanged.
-    fireEvent.click((await screen.findAllByRole("button", { name: "Record a number" }))[0]!);
+const CLIENT_WORKSPACE_ROUTES: Routes = {
+  // The client's own workspace (D-693) is read on this engine; not the subject here.
+  [`/v1/admin/engine-workspaces/tenants/${TENANT}`]: { available: false },
+  ...agentAllowanceRoute(TENANT),
+  [`${COSTS_PATH}/engine`]: {
+    managed_in_engine_console: true,
+    platform: "ThinnestAI",
+    steps: [],
+    notes: [],
+    numbers: [],
+    other_numbers: 0,
+    agents: [],
+  },
+};
 
-    const submit = (await screen.findByRole("button", {
-      name: "Record this number",
-    })) as HTMLButtonElement;
-    // UX §1: exactly one PRIMARY_BUTTON_LG per screen, and it is this one. `px-5 py-3` is
-    // that class's own size — asserted so a refactor that demotes recording back into a
-    // small control beside the buy form goes red rather than merely looking different.
-    expect(submit.className).toContain("px-5 py-3");
+async function openDrawer() {
+  const add = await screen.findByRole("button", { name: "Add a number" });
+  await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(add);
+}
 
-    const series = (await screen.findByLabelText(
-      "Series",
-    )) as HTMLSelectElement;
-    expect(series.value).toBe("standard");
-  });
-
-  it("records through the admin route and asks for no agent at create time", async () => {
-    const calls: unknown[] = [];
-    await render({
-      ...healthy([]),
-      [RECORD_PATH]: (call: { body: string | null }) => {
-        calls.push(JSON.parse(call.body ?? "null"));
-        return {
-          id: NUMBER,
-          e164: "+918041234567",
-          series: "standard",
-          dlt_status: "pending",
-        };
-      },
-    });
-
-    // Recording opens in a drawer from the page's action since D-661; the form, its one
-    // large button and its default are unchanged.
-    fireEvent.click((await screen.findAllByRole("button", { name: "Record a number" }))[0]!);
-    fireEvent.change(
-      await screen.findByLabelText("The number, with its country code"),
-      { target: { value: "+918041234567" } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Record this number" }));
-
-    // NO `agent_id`. The console decides which agent answers in ONE place — the picker on
-    // the row — and never at the moment the operator knows least (D-576). `provider` is
-    // REQUIRED by `ProvisionNumberIn`: a body without it is a 422 on every submit.
-    await waitFor(() =>
-      expect(calls).toEqual([
-        { e164: "+918041234567", series: "standard", provider: "thinnest", direction: "inbound" },
-      ]),
-    );
-  });
-
+describe("a number in the client's own workspace is recorded on the numbers screen", () => {
   it("sends the direction and the voice platform's number id the operator chose", async () => {
     const calls: unknown[] = [];
     await render({
       ...healthy([]),
+      ...CLIENT_WORKSPACE_ROUTES,
       [RECORD_PATH]: (call: { body: string | null }) => {
         calls.push(JSON.parse(call.body ?? "null"));
         return { id: NUMBER, e164: "+918041234567", series: "standard", dlt_status: "pending" };
       },
     });
 
-    fireEvent.click((await screen.findAllByRole("button", { name: "Record a number" }))[0]!);
+    await openDrawer();
+    // An ordinary business line, not a DLT class, until the operator says otherwise.
+    expect(((await screen.findByLabelText("Series")) as HTMLSelectElement).value).toBe("standard");
     fireEvent.change(await screen.findByLabelText("The number, with its country code"), {
       target: { value: "+918041234567" },
     });
@@ -410,41 +384,117 @@ describe("recording a number is on the numbers screen, not on a campaign screen"
     );
   });
 
-  it("records a number under the voice platform that holds it, and names that platform", async () => {
+});
+
+const BOLNA: NumberAccount = {
+  engine: "bolna",
+  label: "Bolna",
+  in_use: true,
+  buying_blocked: null,
+  answering_blocked: null,
+};
+const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/bolna/held`;
+const HELD = { e164: "+918045678901", series: "standard", provider: "plivo", monthly_rental_usd: "5.00" };
+
+describe("a number from our own account", () => {
+  it("gives the client one we have, without asking which agent or typing a handle", async () => {
     const calls: unknown[] = [];
     await render({
       ...healthy([]),
-      // The client's own workspace (D-693) is read on this engine; not the subject here.
-      [`/v1/admin/engine-workspaces/tenants/${TENANT}`]: { available: false },
-      ...agentAllowanceRoute(TENANT),
-      [`${COSTS_PATH}/engine`]: {
-        managed_in_engine_console: true,
-        platform: "ThinnestAI",
-        steps: [],
-        notes: [],
-        numbers: [],
-        other_numbers: 0,
-        agents: [],
-      },
+      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [HELD_PATH]: [HELD],
       [RECORD_PATH]: (call: { body: string | null }) => {
         calls.push(JSON.parse(call.body ?? "null"));
-        return { id: NUMBER, e164: "+918041234567", series: "standard", dlt_status: "pending" };
+        return { id: NUMBER, e164: HELD.e164, series: "standard", dlt_status: "pending", answered_by_line: "Front desk" };
       },
     });
-
-    fireEvent.click((await screen.findAllByRole("button", { name: "Record a number" }))[0]!);
-    fireEvent.change(await screen.findByLabelText("The number, with its country code"), {
-      target: { value: "+918041234567" },
-    });
-    await screen.findByText("Held on: ThinnestAI");
-    fireEvent.change(screen.getByLabelText("Calls on this number"), { target: { value: "both" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record this number" }));
-
+    await openDrawer();
+    const give = (await screen.findByRole("button", { name: "Give it to Attach Clinic" })) as HTMLButtonElement;
+    expect(give.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /\+91 80456 78901/ }));
+    fireEvent.click(give);
     await waitFor(() =>
       expect(calls).toEqual([
-        { e164: "+918041234567", series: "standard", provider: "thinnest", direction: "both" },
+        { e164: HELD.e164, series: "standard", provider: "bolna", direction: "both" },
       ]),
     );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("buys a new one only after the price is confirmed", async () => {
+    const calls: unknown[] = [];
+    await render({
+      ...healthy([]),
+      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [HELD_PATH]: [],
+      "/v1/admin/numbers/available?engine=bolna": [
+        { e164: "+918045678999", provider: "plivo", region: "Karnataka", locality: "Bengaluru", monthly_price_usd: "5.00" },
+        { e164: "+918045678998", provider: "plivo", region: null, locality: null, monthly_price_usd: null },
+      ],
+      [`POST /v1/admin/numbers/tenants/${TENANT}/buy`]: (call: { body: string | null }) => {
+        calls.push(JSON.parse(call.body ?? "null"));
+        return {
+          id: NUMBER,
+          e164: "+918045678999",
+          engine_number_ref: "bolna:n1",
+          provider: "plivo",
+          purchase_price_usd: "5.00",
+          monthly_rental_usd: "5.00",
+          client_inr_per_month: "700.00",
+          answered_by_line: null,
+        };
+      },
+    });
+    await openDrawer();
+    fireEvent.click(await screen.findByRole("button", { name: "Buy a new one" }));
+    const unpriced = (await screen.findByRole("radio", { name: /78998/ })) as HTMLInputElement;
+    expect(unpriced.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /78999/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Buy for Attach Clinic" }));
+    expect(calls).toEqual([]);
+    const confirm = await screen.findByRole("dialog", { name: /^Buy / });
+    expect(confirm.textContent).toContain("$5.00");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Buy it" }));
+    await waitFor(() =>
+      expect(calls).toEqual([
+        {
+          e164: "+918045678999",
+          country: "IN",
+          provider: "plivo",
+          monthly_price_usd: "5.00",
+          engine: "bolna",
+          direction: "both",
+        },
+      ]),
+    );
+  });
+
+  it("says where a number is bought, and what stops it ringing, instead of a dead control", async () => {
+    await render({
+      ...healthy([]),
+      [NUMBER_ACCOUNTS_PATH]: [
+        {
+          engine: "pipecat",
+          label: "our own call loop",
+          in_use: false,
+          buying_blocked: "Buy the number in the Exotel dashboard. It then shows here.",
+          answering_blocked: "Incoming calls need one answering flow made by hand in Exotel.",
+        } satisfies NumberAccount,
+      ],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [],
+    });
+    await openDrawer();
+    expect(await screen.findByText(/starts ringing when you switch/)).toBeTruthy();
+    expect(screen.getByText("Incoming calls are not ready")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Buy a new one" }));
+    expect(await screen.findByText("Buy the number in the Exotel dashboard. It then shows here.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Buy for/ })).toBeNull();
+  });
+
+  it("says when a number is held where calls no longer run", async () => {
+    await render(healthy([number({ provider: "thinnest", held_by: "ThinnestAI", usable_now: false })]));
+    expect(await screen.findByText("Held by ThinnestAI")).toBeTruthy();
+    expect(screen.getByText(/nobody can call out from it/)).toBeTruthy();
   });
 });
 
@@ -476,9 +526,10 @@ describe("a recorded number the voice platform has lost can have our record rele
     await waitFor(() => expect(calls).toEqual([{ confirm: true }]));
   });
 
-  it("is not offered on a number outside the voice platform, nor on a released one", async () => {
-    await render(
-      healthy([
+  it("keeps a number of our own account when it is taken back, and offers nothing on a released one", async () => {
+    const kept: string[] = [];
+    await render({
+      ...healthy([
         number({ engine_owned: true, on_engine: false }),
         number({
           id: "0192f0aa-7777-7000-8000-000000000444",
@@ -489,12 +540,20 @@ describe("a recorded number the voice platform has lost can have our record rele
           released: true,
         }),
       ]),
-    );
+      [`POST /v1/admin/numbers/tenants/${TENANT}/${NUMBER}/release?keep=true`]: () => {
+        kept.push(NUMBER);
+        return {};
+      },
+    });
 
     fireEvent.click(await screen.findByRole("button", { name: "More actions for +91 80412 34567" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Give it up for good" })).toBeTruthy();
-    expect(within(menu).queryByRole("menuitem", { name: "Take it back" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More actions for +91 80412 34568" })).toBeNull();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Take it back" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/stays ours, free to give again/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take it back" }));
+    await waitFor(() => expect(kept).toEqual([NUMBER]));
   });
 });

@@ -868,6 +868,7 @@ const AGENT = {
   recording_notice_line: "This call is being recorded.",
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
+  caller_memory_available: true,
   recording_notice_enabled: true,
   opening_line:
     "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
@@ -5603,6 +5604,7 @@ const ADMIN_SCREENS: Screen[] = [
       // page and therefore the only thing with a label for axe to judge.
       // A voice platform that rents numbers in its own console (D-678), so the panel that
       // lists them and its steps is part of what axe judges.
+      "/v1/admin/numbers/accounts": [],
       "/v1/admin/numbers/tenants/t1/engine": {
         managed_in_engine_console: true,
         platform: "ThinnestAI",
@@ -6037,6 +6039,7 @@ const ADMIN_SCREENS: Screen[] = [
         model: "sonic-2",
         dictionary_id: null,
         options: {
+          not_followed: [],
           speed_min: "0.6",
           speed_max: "1.5",
           speed_step: "0.01",

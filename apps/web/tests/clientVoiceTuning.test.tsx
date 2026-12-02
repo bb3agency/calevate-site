@@ -31,6 +31,7 @@ function tuning(over: Partial<Tuning> = {}): Tuning {
     volume: null,
     emotion: "calm",
     options: {
+      not_followed: [],
       speed_min: "0.6",
       speed_max: "1.5",
       speed_step: "0.01",

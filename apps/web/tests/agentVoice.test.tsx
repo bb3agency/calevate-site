@@ -56,6 +56,7 @@ const EXPERIMENT_PATH = `/v1/agents/${AGENT}/experiment`;
 const TUNING_PATH = `/v1/admin/tenants/${TENANT}/agents/${AGENT}/voice-tuning`;
 
 const TUNING_OPTIONS: VoiceTuning["options"] = {
+  not_followed: [],
   speed_min: "0.6",
   speed_max: "1.5",
   speed_step: "0.01",

@@ -414,6 +414,7 @@ function agent(over: Partial<AgentWithLlm> = {}): AgentWithLlm {
     recording_notice_line: "This call is being recorded.",
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
+    caller_memory_available: true,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",

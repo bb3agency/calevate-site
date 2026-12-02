@@ -35,15 +35,15 @@ type Step = {
   done: boolean;
   detail: string;
   /** A page to go to, or the Studio ready dialog (with or without a first client). */
-  go: { href: string; label: string } | { dialog: "key" | "client"; label: string };
+  go: { href: string; label: string } | { dialog: "key" | "client"; label: string } | null;
 };
 
 /**
  * The five steps before Studio can be sold, in the order an operator does them, from the
  * server's booleans (`StudioVoicesOut`). Runbook: runbooks/thinnest-studio-voices.md §1-2.
  */
-export function studioSteps(data: StudioVoices): Step[] {
-  return [
+export function studioSteps(data: StudioVoices, ownKeys = false): Step[] {
+  const steps: Step[] = [
     {
       id: "key",
       label: "Save our Cartesia key",
@@ -80,6 +80,16 @@ export function studioSteps(data: StudioVoices): Step[] {
       go: { dialog: "key", label: "List the voices" },
     },
   ];
+  if (!ownKeys) return steps;
+  // Where every call carries our key there is no workspace to switch on, and Refresh at the top
+  // of the page lists the voices.
+  return steps
+    .filter((step) => step.id !== "held")
+    .map((step) => {
+      if (step.id === "minute") return { ...step, detail: "What one minute of a Studio call costs us." };
+      if (step.id === "listed") return { ...step, detail: "Press Refresh at the top of this page.", go: null };
+      return step;
+    });
 }
 
 /**
@@ -87,7 +97,7 @@ export function studioSteps(data: StudioVoices): Step[] {
  * (D-727) and in the workspace of each paying client that publishes a Studio agent (D-717). A
  * checklist with the one next step as the primary button, and two small stats.
  */
-export function StudioVoicesCard() {
+export function StudioVoicesCard({ ownKeys = false }: { ownKeys?: boolean }) {
   const studio = useStudioVoices(true);
   const enable = useEnableStudioVoices();
   // The dialog prints a refusal; a success closes it and the server's note is printed below.
@@ -120,7 +130,7 @@ export function StudioVoicesCard() {
   if (!studio.data) return <Skeleton rows={2} label="Reading whether Studio voices are ready" />;
 
   const data = studio.data;
-  const steps = studioSteps(data);
+  const steps = studioSteps(data, ownKeys);
   const next = steps.find((step) => !step.done);
   const failing = data.workspaces.filter((ws) => ws.error_code);
   const onStudio = new Set(data.workspaces.map((ws) => ws.tenant_id));
@@ -143,9 +153,8 @@ export function StudioVoicesCard() {
         <StatusPill tone={data.ready ? "ok" : "warn"}>{data.ready ? "Ready" : "Not ready"}</StatusPill>
         <InfoTip label="Studio voices">{data.explanation}</InfoTip>
         <p className="w-full text-meta tabular-nums text-ink-muted sm:ml-auto sm:w-auto">
-          {formatCount(data.workspaces.length)} client{" "}
-          {data.workspaces.length === 1 ? "workspace" : "workspaces"} on Studio
-          {" · "}
+          {!ownKeys &&
+            `${formatCount(data.workspaces.length)} client ${data.workspaces.length === 1 ? "workspace" : "workspaces"} on Studio · `}
           {formatCount(data.live_studio_agents)} live Studio{" "}
           {data.live_studio_agents === 1 ? "agent" : "agents"}
         </p>
@@ -158,7 +167,7 @@ export function StudioVoicesCard() {
         defaultOpen={!data.ready}
       />
 
-      {data.workspaces.length > 0 && (
+      {!ownKeys && data.workspaces.length > 0 && (
         <p className="text-meta text-ink-muted">
           On Studio:{" "}
           {data.workspaces.map((ws, i) => (
@@ -227,6 +236,7 @@ function StepAction({
   onDialog: (kind: "key" | "client") => void;
 }) {
   const className = primary ? PRIMARY_BUTTON_SM : TEXT_ACTION;
+  if (step.go === null) return null;
   if ("href" in step.go) {
     return (
       <Link href={step.go.href} className={className}>

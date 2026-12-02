@@ -11430,6 +11430,7 @@
                 "keeps_asking",
                 "loudness",
                 "reask",
+                "turn_detection",
                 "waits_for_hello"
               ],
               "type": "string"
@@ -18784,6 +18785,7 @@
                 "keeps_asking",
                 "loudness",
                 "reask",
+                "turn_detection",
                 "waits_for_hello"
               ],
               "type": "string"
@@ -77339,6 +77341,7 @@
                 "keeps_asking",
                 "loudness",
                 "reask",
+                "turn_detection",
                 "waits_for_hello"
               ],
               "type": "string"

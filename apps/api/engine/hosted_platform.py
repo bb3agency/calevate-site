@@ -185,17 +185,29 @@ CallSetting = Literal[
     "keeps_asking",
     "loudness",
     "reask",
+    "turn_detection",
     "waits_for_hello",
 ]
 #: What Bolna's agent document has no field for (`BolnaEngine._task_config`, `_synthesizer`):
 #: its opening plays at once, it asks "are you still there?" once per silence, and it takes no
-#: filler line, no re-ask, no loudness and no emotion.
+#: filler line, no re-ask, no loudness and no emotion. Neither engine of ours takes a turn
+#: detection mode: their recogniser ends the turn after the agent's own pause.
 _BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
-    {"emotion", "filler_lines", "keeps_asking", "loudness", "reask", "waits_for_hello"}
+    {
+        "emotion",
+        "filler_lines",
+        "keeps_asking",
+        "loudness",
+        "reask",
+        "turn_detection",
+        "waits_for_hello",
+    }
 )
 #: What our loop does not do (`voice_session.CallManners`): no sound is mixed in, and an
 #: unanswered question is followed by the quiet-caller question instead of being repeated.
-_OWN_LOOP_LACKS: Final[frozenset[CallSetting]] = frozenset({"background_sound", "reask"})
+_OWN_LOOP_LACKS: Final[frozenset[CallSetting]] = frozenset(
+    {"background_sound", "reask", "turn_detection"}
+)
 
 
 def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
