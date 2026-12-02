@@ -2242,6 +2242,72 @@ class AgentMistakeFix(PKMixin, TimestampMixin, Base):
     )
 
 
+#: `agent_speech_heals.state` (D-1089): the block is in the agent's call rules and its next
+#: calls are being watched; it held; it was put back.
+SpeechHealState = Literal["watching", "fixed", "rolled_back"]
+SPEECH_HEAL_STATES: Final[tuple[SpeechHealState, ...]] = get_args(SpeechHealState)
+#: Why a block was put back: a kind it named did not fall, or the agent's other mistakes rose.
+SpeechHealEnding = Literal["came_back", "worse"]
+SPEECH_HEAL_ENDINGS: Final[tuple[SpeechHealEnding, ...]] = get_args(SpeechHealEnding)
+
+
+class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
+    """One block of rules the healer wrote into one agent's call rules from its own real
+    calls (D-1089, `agents/speech_heal`). The newest watching or fixed row is the block in
+    force, so the rows are the rollback history. The block quotes the agent's own redacted
+    words, said on two or more calls, never a lead's name."""
+
+    __tablename__ = "agent_speech_heals"
+    __table_args__ = (
+        CheckConstraint(_among("state", SPEECH_HEAL_STATES), name="state_enum"),
+        CheckConstraint(
+            f"ended_because IS NULL OR {_among('ended_because', SPEECH_HEAL_ENDINGS)}",
+            name="ended_because_enum",
+        ),
+        CheckConstraint(
+            "(state IN ('fixed', 'rolled_back')) = (settled_at IS NOT NULL)", name="settled_iff"
+        ),
+        CheckConstraint(
+            "(state = 'rolled_back') = (ended_because IS NOT NULL)", name="ended_iff_rolled_back"
+        ),
+        CheckConstraint("block <> ''", name="block_not_blank"),
+        Index(
+            "uq_agent_speech_heals_watching",
+            "agent_id",
+            unique=True,
+            postgresql_where=text("state = 'watching'"),
+        ),
+        Index("ix_agent_speech_heals_agent", "tenant_id", "agent_id", text("applied_at DESC")),
+        Index("ix_agent_speech_heals_previous", "previous_id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    agent_id: Mapped[UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    kinds: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    block: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The words the block was built from (`speech_heal.Habits.as_json`).
+    habits: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default="watching")
+    ended_because: Mapped[str | None] = mapped_column(Text)
+    #: The calls before the block (`speech_heal.Tally`), and after it with each kind's verdict.
+    baseline: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    outcome: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: The block in force when this one went in.
+    previous_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("agent_speech_heals.id", ondelete="SET NULL")
+    )
+    #: The republish that carried it (`live_apply_runs`, a platform table: no foreign key).
+    live_apply_run_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
+    applied_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 #: What a company training material could be (the table is retired, D-996).
 TRAINING_MATERIAL_KINDS: Final = ("file", "link", "note")
 

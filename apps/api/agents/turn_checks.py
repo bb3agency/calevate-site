@@ -1703,6 +1703,17 @@ def _said_again(reply: str, earlier: Sequence[str]) -> str | None:
     )
 
 
+def said_again(reply: str, earlier: Sequence[str]) -> str | None:
+    """The sentence of `reply` an earlier sentence of the call already said, as the
+    `said_again` check reads it, or None."""
+    return _said_again(reply, earlier)
+
+
+def bracketed(reply: str) -> list[str]:
+    """Each bracketed piece the `brackets` check reads in `reply`, brackets included."""
+    return [m.group(0) for m in _BRACKETED.finditer(reply) if len(m.group(0)) > 2]
+
+
 #: Digits (or digit words) that make a sentence a number read out rather than a line.
 NUMBER_READ_DIGITS: Final = 4
 
@@ -3166,6 +3177,7 @@ __all__ = [
     "asks_to_repeat",
     "asks_where",
     "bare_line",
+    "bracketed",
     "caller_asks",
     "caller_says_done",
     "caller_signs_off",
@@ -3186,6 +3198,7 @@ __all__ = [
     "opened_again",
     "procedure_waits",
     "reaction_lead",
+    "said_again",
     "same_reply",
     "says_goodbye",
     "screen_places",

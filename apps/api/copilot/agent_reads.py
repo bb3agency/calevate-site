@@ -48,6 +48,7 @@ from apps.api.agents import (
     call_mistakes,
     field_suggestions,
     script_builder,
+    speech_heal,
     test_conversations,
     trial_results,
     voice_tuning,
@@ -106,6 +107,15 @@ _MISTAKE_STATES: Final[dict[str, str]] = {
     "has been told",
     "script_undone": "the owner undid our script fix",
     "with_team": "our team is fixing this",
+    "agent_pending": "a habit of how the agent speaks; if it shows on more calls, Calevate "
+    "writes a rule against it into this agent's call rules",
+    "agent_fixing": "a habit of how the agent speaks; Calevate is writing a rule against it "
+    "into this agent's call rules within the hour",
+    "agent_watching": "Calevate wrote a rule against it into this agent's call rules on the "
+    "date given; the next calls are being watched",
+    "agent_fixed": "fixed by a rule in this agent's call rules, and it held on the calls since",
+    "agent_rolled_back": "the rule Calevate wrote did not help, so it was taken out again; "
+    "our team has been told",
 }
 #: Versions listed in the `script` part.
 _VERSIONS_SHOWN: Final = 10
@@ -464,9 +474,19 @@ async def _mistakes_part(session: AsyncSession, agent_id: UUID) -> list[str]:
             if m.last_seen_at is not None
             else f"- {m.label}: found in the live script before any call; "
         )
-        + f"{_MISTAKE_STATES[m.state]}. What it should do: {m.instead}"
+        + f"{_MISTAKE_STATES[m.state]}"
+        + (f" ({ist_date(m.fixed_at)})" if m.state == "agent_watching" and m.fixed_at else "")
+        + f". What it should do: {m.instead}"
         for m in mistakes
     )
+    block = await speech_heal.live_block(session, agent_id=agent_id)
+    if block:
+        # The agent's own words, quoted back to its owner: Pip may explain them, and the owner
+        # cannot edit them, since the healer writes and takes them out (D-1089).
+        lines.append(
+            "Rules Calevate added to this agent's call rules from its own calls (only the "
+            f"healer changes them): {block}"
+        )
     return lines
 
 

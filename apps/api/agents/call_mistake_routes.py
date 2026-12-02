@@ -22,7 +22,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import call_mistakes, mistake_fixes
+from apps.api.agents import call_mistakes, mistake_fixes, speech_heal
 from apps.api.agents.models import MistakeFixFoundBy
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -80,6 +80,11 @@ class AgentMistakeOut(Strict):
     #: campaign, so there is no script to fix), `with_team` (no line of the script causes
     #: it, or the healer handed it to our team). A fix the healer put live itself before
     #: D-1005: `script_live`, `script_fixed` (held), `script_rolled_back`, `script_undone`.
+    #: A speech habit no script fix holds is fixed in the agent's own call rules (D-1089):
+    #: `agent_pending` (not on enough calls yet), `agent_fixing` (the next hourly run writes
+    #: it), `agent_watching` (in since `fixed_at`, the next calls watched), `agent_fixed`
+    #: (held; `clean_calls` since), `agent_rolled_back` (did not hold, so it was taken out
+    #: and our team has it).
     state: call_mistakes.AgentState
     #: Checked calls since the script fix went live that did not show it.
     clean_calls: int
@@ -299,6 +304,72 @@ async def list_fleet_fixes(
                 found_by=f.found_by,
             )
             for f in found
+        ],
+        window_days=FLEET_FIXES_DAYS,
+    )
+
+
+class FleetSpeechHealOut(Strict):
+    """One agent's speech-habit block (D-1089): kinds, state and counts, never its words."""
+
+    id: UUID
+    client_slug: str
+    agent_id: UUID
+    agent_name: str
+    kinds: list[str]
+    #: The owner's words for each kind, in `kinds` order.
+    labels: list[str]
+    #: `watching`, `fixed` or `rolled_back`.
+    state: speech_heal.HealState
+    #: Why it was put back: `came_back` (a habit did not fall) or `worse` (other mistakes rose).
+    ended_because: speech_heal.HealEnding | None
+    block_chars: int
+    #: Calls the verdict was read on; 0 while it is still watched.
+    calls_watched: int
+    applied_at: datetime
+    settled_at: datetime | None
+
+
+class FleetSpeechHealsOut(Strict):
+    items: list[FleetSpeechHealOut]
+    window_days: int
+
+
+@ops_router.get(
+    "/speech-heals",
+    response_model=FleetSpeechHealsOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="Every agent's speech-habit fixes in its call rules (D-1089)",
+)
+async def list_fleet_speech_heals(
+    session: AdminSession,
+    _: Operator,
+    limit: int = Query(100, ge=1, le=FLEET_FIXES_MAX, description="How many to return."),
+) -> FleetSpeechHealsOut:
+    """A read, so no step-up: kinds, states and counts, never the block's words."""
+    found = await speech_heal.fleet_heals(
+        session, since=datetime.now(UTC) - timedelta(days=FLEET_FIXES_DAYS), limit=limit
+    )
+    return FleetSpeechHealsOut(
+        items=[
+            FleetSpeechHealOut(
+                id=h.id,
+                client_slug=h.client_slug,
+                agent_id=h.agent_id,
+                agent_name=h.agent_name,
+                kinds=list(h.kinds),
+                labels=[
+                    call_mistakes.LESSONS[k].label if k in call_mistakes.LESSONS else k
+                    for k in h.kinds
+                ],
+                state=h.state,
+                ended_because=h.ended_because,
+                block_chars=h.block_chars,
+                calls_watched=h.calls_watched,
+                applied_at=h.applied_at,
+                settled_at=h.settled_at,
+            )
+            for h in found
         ],
         window_days=FLEET_FIXES_DAYS,
     )

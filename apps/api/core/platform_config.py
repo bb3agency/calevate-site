@@ -380,6 +380,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "call_mistake_fix_max_attempts": AppliesRule(LIVE),
     "call_mistake_fix_wait_minutes": AppliesRule(LIVE),
     "call_mistake_fix_max_waits": AppliesRule(LIVE),
+    # D-1089: `workers/speech_heal` reads all six through `get_settings()` on every run.
+    "speech_heal_min_calls": AppliesRule(LIVE),
+    "speech_heal_watch_calls": AppliesRule(LIVE),
+    "speech_heal_fixed_max_calls": AppliesRule(LIVE),
+    "speech_heal_worse_per_100_calls": AppliesRule(LIVE),
+    "speech_heal_block_max_chars": AppliesRule(LIVE),
+    "speech_heal_calls_read": AppliesRule(LIVE),
     "script_mistake_repair_passes": AppliesRule(LIVE),
     "script_edit_repair_rounds": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),

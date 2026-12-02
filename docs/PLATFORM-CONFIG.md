@@ -294,7 +294,16 @@ D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, al
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
 `call_mistake_fix_max_attempts` (default 2) drafts per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
-`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1005 retired
+`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1089 (2 Dec 2026) adds
+these under Auto-healer, Fixing speech habits in agents, all live, read by the
+`speech_habit_fix` playbook (`apps/workers/speech_heal.py`): `speech_heal_min_calls` (2, 1 to
+50) calls a habit must show on since the agent's block in force before the block is written
+with it; `speech_heal_watch_calls` (8, 2 to 100) calls watched after a block goes in;
+`speech_heal_fixed_max_calls` (1, 0 to 50) of those that may still show a habit for it to
+count as fixed; `speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other
+mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,500) the
+longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
+its habits' words. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
 fix the healer put live itself. D-989 (13 Nov 2026) adds `script_mistake_repair_passes` (2,
 live), the repair rounds Pip may spend on the lines the mistake checks still find in a script

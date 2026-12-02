@@ -107,6 +107,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # D-985: written by the healer as a script fix moves, read beside `call_mistakes` on the
     # agent's Training tab and the operator's board, so it moves the same screens.
     "agent_mistake_fixes": "calls",
+    # D-1089: the healer's speech-habit blocks, read beside them on the same screens.
+    "agent_speech_heals": "calls",
     "kb_sources": "knowledge",
     "kb_documents": "knowledge",
     "kb_uploads": "knowledge",

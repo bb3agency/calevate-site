@@ -197,6 +197,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-985: the healer could not fix a mistake in a script. One agent's quality, not an
     # outage: work, never a page.
     "call_mistake_fix_needs_person": "attention",
+    # D-1089: a speech-habit block in one agent's call rules did not hold and was put back.
+    # One agent's quality, already reverted: work, never a page.
+    "speech_habit_fix_rolled_back": "attention",
+    # D-1089: the hourly speech-habit sweep failed every try. No agent's calls changed;
+    # habits wait for the next hour: work, not an outage.
+    "speech_habit_sweep_abandoned": "attention",
     # D-1034: Pip's background rewrite of a client's company training failed its grounding
     # review or would not fit the box. The previous training stays live: work, not an outage.
     "company_training_not_saved": "attention",

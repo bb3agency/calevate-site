@@ -150,6 +150,7 @@ from apps.api.agents import (
     company_training,
     field_suggestions,
     hot_facts,
+    speech_heal,
     voice_notes,
 )
 from apps.api.agents import handoff as handoff_module
@@ -637,6 +638,9 @@ class AgentRow(TypedDict):
     #: Set on a campaign's or line's row whose engine agent carries "Give callers time"
     #: (`agents/give_callers_time.holder_row`); never on an agent's own.
     holder_gives_time: NotRequired[bool]
+    #: The block of habits the agent's own real calls showed, in force now (D-1089,
+    #: `agents/speech_heal.live_block`); '' when it has none.
+    speech_habits: NotRequired[str]
 
 
 #: Where `_load_agent`'s call settings start, the account's follow, and the columns after them.
@@ -851,6 +855,7 @@ async def _load_agent(
         "hot_facts": await hot_facts.load_texts(session, agent_id=agent_id),
         "voice_notes": await voice_notes.load(session, agent_id=agent_id),
         "company_training": await company_training.live_text(session),
+        "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
     }
     # The agent's own defaults only. A campaign's settings are laid over them on the
     # campaign's own engine agent (`campaign_config`, D-1003), never on the agent's.
@@ -1135,6 +1140,7 @@ def _to_config(
         has_phone_number=bool(agent.get("has_phone_number", False)),
         forwarded_line=bool(agent.get("forwarded_line", False)),
         caller_has_screen=bool(agent.get("caller_has_screen", False)),
+        speech_habits=str(agent.get("speech_habits") or ""),
         # THE NOTICES THE AGENT VOLUNTEERS BEFORE ITS OPENING LINE, composed from this
         # agent's two toggles by the one composer (D-163). The opening line itself (the
         # greeting) stays in the script and is never replaced by these (D-708). Empty is a

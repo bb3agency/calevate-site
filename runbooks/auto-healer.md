@@ -137,6 +137,32 @@ handled". Pause it with `healer_paused_playbooks=voice_fallback`; put it in dry 
   (`call_objective_fast_burn`). A single `voice_failed` with a healthy probe stays
   `attention` plus the owner's line.
 
+### 2d. A speech habit, fixed in the agent's own call rules (`speech_habit_fix`, D-1089)
+
+Some mistakes are how the agent talks, not a script line: the same opening or ending words,
+a line said twice, a textbook word, words in brackets read out, a greeting mid-call, long
+turns. Every hour (`heal_speech_habits`, :27) the playbook queues one step per agent with a
+block being watched or such a habit on `speech_heal_min_calls` calls. The step:
+
+1. reads the agent's newest `speech_heal_calls_read` calls (redacted text) for the words of
+   each habit, keeping only words said on two or more calls, never a lead's name, a
+   redaction mark or anything about AI or recording;
+2. joins them to the block already in force, cuts the block to `speech_heal_block_max_chars`
+   and writes it as a new row of `agent_speech_heals`; live apply republishes the agent's
+   lines and campaigns, and the block is read last in their call rules
+   (`voice.callInstructions`). The owner reads "Fixed on <date> · watching calls";
+3. after `speech_heal_watch_calls` calls, keeps it when each habit shows on at most
+   `speech_heal_fixed_max_calls` of them and the agent's other mistakes did not rise more than
+   `speech_heal_worse_per_100_calls` per 100 calls; otherwise takes it out (the block before is
+   in force again, republished) and raises `speech_habit_fix_rolled_back`.
+
+It never edits a script, the opening, the notices or the truthful answers. It does nothing
+while `thinnest_call_instructions` is off, since the block rides only on our call rules. What
+you do when a block is taken out: read the agent's calls, change the platform rule for the
+kind and mark it fixed on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
+block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
+blocks already in force as they are.
+
 ## 3. Every line at once (`engine_platform_outage`)
 
 Several clients' lines broke together, or the voice platform failed twice its spike

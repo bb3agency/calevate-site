@@ -190,6 +190,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("switches", "Kill switches"),
             Subsection("paging", "Paging"),
             Subsection("script-fixes", "Fixing mistakes in scripts"),
+            Subsection("speech-habits", "Fixing speech habits in agents"),
             Subsection("voice-fallback", "Moving an agent off a failing voice"),
             Subsection("call-checks", "Silent and dropped calls"),
             Subsection("slo", "Call success objective"),
@@ -1564,6 +1565,48 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Looks a fix may wait before a person is asked",
         "After this many looks the fix is handed to our team.",
     ),
+    "speech_heal_min_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls a habit shows on before it is fixed",
+        "A speech habit seen on this many of an agent's calls is written into its call rules.",
+        details="Counted since the agent's last block went in. Habits: the same opening or "
+        "ending words, a line said twice, textbook words, words in brackets, a greeting "
+        "mid-call, long turns.",
+    ),
+    "speech_heal_watch_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls watched after a block goes in",
+        "After this many of the agent's next calls, the block is kept or put back.",
+    ),
+    "speech_heal_fixed_max_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls a fixed habit may still show on",
+        "Of the watched calls, at most this many may still show a habit for it to count as "
+        "fixed; more puts the block back and hands the habit to our team.",
+    ),
+    "speech_heal_worse_per_100_calls": _m(
+        "healer",
+        "speech-habits",
+        "Rise in other mistakes that puts a block back",
+        "If the agent's other mistakes rise by more than this per 100 calls, the block is put "
+        "back.",
+    ),
+    "speech_heal_block_max_chars": _m(
+        "healer",
+        "speech-habits",
+        "Longest speech-habit block",
+        "The block is cut to this many characters, keeping each habit's most-used words.",
+        details="It is read on every turn of every call, after Calevate's call rules.",
+    ),
+    "speech_heal_calls_read": _m(
+        "healer",
+        "speech-habits",
+        "Calls read for an agent's habits",
+        "The agent's newest calls read for the words it keeps using.",
+    ),
     "script_mistake_repair_passes": _m(
         "healer",
         "script-fixes",
@@ -2084,6 +2127,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),
+    "speech_heal_min_calls": ControlHint(unit="calls", help="1 to 50."),
+    "speech_heal_watch_calls": ControlHint(unit="calls", help="2 to 100."),
+    "speech_heal_fixed_max_calls": ControlHint(unit="calls", help="0 to 50."),
+    "speech_heal_worse_per_100_calls": ControlHint(unit="per 100 calls", help="0 to 1,000."),
+    "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
+    "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
     "script_mistake_repair_passes": ControlHint(unit="rounds"),
     "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),

@@ -3717,11 +3717,18 @@ COMPUTER_SCREEN_CALL_INSTRUCTIONS: Final = SCREEN_CALL_INSTRUCTIONS.replace(
 )
 
 
-def call_instructions(cfg: AgentConfig) -> str:
-    """Our call frame for this agent, sent while `sends_our_call_rules` holds."""
+def _call_frame(cfg: AgentConfig) -> str:
     if not cfg.caller_has_screen:
         return CALL_INSTRUCTIONS
     return SCREEN_CALL_INSTRUCTIONS if screen_on_phone(cfg) else COMPUTER_SCREEN_CALL_INSTRUCTIONS
+
+
+def call_instructions(cfg: AgentConfig) -> str:
+    """Our call frame for this agent, sent while `sends_our_call_rules` holds, then the
+    agent's own speech-habit block (`AgentConfig.speech_habits`, D-1089) last, where the
+    engine reads it after everything else on a call."""
+    frame = _call_frame(cfg)
+    return f"{frame} {cfg.speech_habits}" if cfg.speech_habits else frame
 
 
 def sends_our_call_rules(cfg: AgentConfig) -> bool:
@@ -4725,6 +4732,13 @@ class AgentConfig(BaseModel):
     #: becomes `SCREEN_CALL_INSTRUCTIONS`. Excluded from every dump for `detect_machines`'
     #: reason; the prompt it composes is what publish and drift compare.
     caller_has_screen: bool = Field(default=False, exclude=True)
+    #: The habits this agent's own real calls showed, as one block of rules (D-1089,
+    #: `apps/api/agents/speech_heal`): the reply openers, endings, lines and words it kept
+    #: using. Composed after our call frame in `call_instructions`, so it reaches calls only
+    #: and only while `sends_our_call_rules` holds. Excluded from every dump for
+    #: `caller_has_screen`'s reason; the call rules it composes are what publish and drift
+    #: compare.
+    speech_habits: str = Field(default="", exclude=True)
     #: Hang up when an answering machine picks up an outbound call: the CLIENT's switch, off
     #: by default (founder decision 14, 10 Oct 2026; `lead_call_policies.detect_machines`).
     #: Only an engine with the setting reads it. Excluded from every dump for
