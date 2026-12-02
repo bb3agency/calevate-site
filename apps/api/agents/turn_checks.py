@@ -1747,7 +1747,7 @@ def said_again(reply: str, earlier: Sequence[str]) -> str | None:
 
 def bracketed(reply: str) -> list[str]:
     """Each bracketed piece the `brackets` check reads in `reply`, brackets included."""
-    return [m.group(0) for m in _BRACKETED.finditer(reply) if len(m.group(0)) > 2]
+    return [m.group(0) for m in BRACKETED.finditer(reply) if len(m.group(0)) > 2]
 
 
 #: Digits (or digit words) that make a sentence a number read out rather than a line.

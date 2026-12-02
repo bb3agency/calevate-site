@@ -3,6 +3,27 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.9.5 — 02-Dec-2026
+
+Calls sound right and everything a business reads is in plain words (D-1088..D-1096).
+
+- **Calls.** The agent starts each reply with its point, says at most two short sentences,
+  never reads out anything in brackets, says a web address once as words, gives one action
+  at a time, names only real buttons, and asks for a call-back day and time once (a day
+  alone gets this call's time offered). Our own model runs at the console temperature again.
+- **The healer fixes speech habits by itself.** When an agent keeps opening the same way,
+  repeating lines or using textbook words, it adds a short "stop saying these" list to that
+  agent's call rules, watches the next calls, and takes it back out if it does not help.
+- **Captured details.** A choice said in Telugu or Hindi letters counts as that choice
+  ("Android" no longer reads "Other"), and a call-back time shows as "Mon 7 Dec, 12:30 pm".
+- **Call page and agent page.** The few mistakes that matter, the ones your script causes
+  first with a Fix in script button; how the agent speaks is said once. Questions to answer
+  skip what does not apply to your kind of business.
+- **Plain words everywhere.** Pip, every screen, emails, WhatsApp, the bell, summaries,
+  call and lead text and error messages no longer show codes, ids, internal names or the
+  names of the services behind Calevate. Pip says why calls did not connect and what callers
+  really asked, and keeps your own test calls out of follow-ups.
+
 ## 0.9.4 — 30-Nov-2026
 
 A campaign's Calls open each call in place.
