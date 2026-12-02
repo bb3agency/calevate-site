@@ -89,10 +89,13 @@ def engine_concurrency_cap(settings: Settings | None = None) -> int | None:
     (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`) and, for our
     own loop, the phone carrier's account.
     """
-    cap: int | None = getattr(
-        settings or get_settings(), f"{acting_engine_name()}_max_concurrent_calls", None
-    )
-    return cap
+    cfg = settings or get_settings()
+    caps: dict[str, int] = {
+        "thinnest": cfg.thinnest_max_concurrent_calls,
+        "bolna": cfg.bolna_max_concurrent_calls,
+        "pipecat": cfg.pipecat_max_concurrent_calls,
+    }
+    return caps.get(acting_engine_name())
 
 
 def outbound_line_pool(settings: Settings | None = None) -> int:

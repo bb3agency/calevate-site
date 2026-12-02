@@ -28,6 +28,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_for, on_every_engine
+from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.inbound import lines
@@ -410,7 +411,8 @@ async def test_lines_are_counted_per_engine(
         async with untenanted_session() as session:
             # One line free on each, whatever other tests' calls still hold.
             held = await session.execute(
-                text("SELECT outbound_lines_on_engine(:h, interval '1 day')"), {"h": f"^{name}:"}
+                text("SELECT outbound_lines_on_engine(:h, :horizon)"),
+                {"h": f"^{name}:", "horizon": ENGINE_LINE_HORIZON},
             )
         monkeypatch.setattr(get_settings(), f"{name}_max_concurrent_calls", held.scalar_one() + 2)
     monkeypatch.setattr(get_settings(), "inbound_reserved_lines", 1)

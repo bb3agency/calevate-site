@@ -143,12 +143,6 @@ def known_engine(name: str) -> VoiceEngine | None:
     return engine_named(cast("EngineName", name)) if name in SELECTABLE_ENGINES else None
 
 
-def on_selected_engine(handle: str | None) -> bool:
-    """Was `handle` issued by the engine new work goes to? False for none at all."""
-    selected = get_settings().engine
-    return handle is not None and engine_of_handle(handle, selected=selected) == selected
-
-
 def engines_holding_credentials() -> list[VoiceEngine]:
     """The selected engine first, then every other real engine this deployment can reach: the
     ones whose calls may still be running or still settling. Never `fake` unless selected."""
@@ -346,7 +340,6 @@ __all__ = [
     "missing_engine_credential_keys",
     "on_engine",
     "on_every_engine",
-    "on_selected_engine",
     "on_the_jobs_engine",
     "reachable_among",
     "require_capability",
