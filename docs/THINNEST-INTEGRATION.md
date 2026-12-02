@@ -2,6 +2,9 @@
 
 ## Status
 
+- **ThinnestAI switches off on 31 Dec 2026.** Two engines are built beside it and an operator
+  switches to one of them: TRD §5.0, `runbooks/engine-switch.md` (D-1097). This document stays true
+  until then, and afterwards for the calls and bills made here.
 - **Decided 6 Oct 2026 by the founder.**
 - **Phase 1 built 6 Oct 2026; phase 2 (D-682) built 7 Oct 2026** against the 7 Oct snapshot of their docs (`thinnest-findings/mirror/snapshots/2026-10-07/pages/`). `runbooks/thinnest-first-live-call.md` is the founder's checklist for the first live call.
 - **Deployed to production with `ENGINE=thinnest` on 7 Oct 2026.**

@@ -999,7 +999,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "one row per engine in `billing/engine_minutes.ATTESTED_MINUTE_ENGINES` times "
             "`PRICED_RATE_KEYS` (the route keys and the carrier's fee, a CHECK on "
-            "`rate_key`), each the rate in force now, never the history."
+            "`rate_key`), each the rate in force now, never the history. A row's "
+            "`published_parts` are the four vendors of one minute, code constants in "
+            "`billing/own_stack_costs.py`."
+        )
+    ),
+    "POST /v1/ops/engine-minute-prices/{engine}/{rate_key}": BoundedByConstruction(
+        by=(
+            "one row: `published_parts` are the four vendors of one minute, code constants in "
+            "`billing/own_stack_costs.py`."
         )
     ),
     "GET /v1/ops/engine-model-bands": BoundedByConstruction(
