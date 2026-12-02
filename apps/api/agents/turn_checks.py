@@ -51,6 +51,7 @@ from calevate_shared.spoken_guard import (
     textbook_note,
     textbook_words,
 )
+from calevate_shared.spoken_marks import BRACKETED
 from calevate_shared.spoken_style import style_for
 
 from apps.api.agents.script_lint import (
@@ -60,9 +61,11 @@ from apps.api.agents.script_lint import (
     line_opener,
     names_caller_action,
     offers_call_back,
+    screen_labels,
     stacked_line,
     tells_caller_to_act,
     unbacked_promise,
+    unbacked_thing,
 )
 
 Kind = Literal[
@@ -163,6 +166,16 @@ Kind = Literal[
     "changed_place",
     # and the caller turning down an earlier choice while the agent carried on.
     "ignored_change",
+    # The production call of 1 Dec 2026 (D-1088): a web address spelled letter by letter
+    # before anyone asked, a question the caller had answered asked again with an option
+    # added, a screen label nothing gave ("Tap here to install"), and "it works offline",
+    # which nothing the agent was given said; and "tell me when you are free" said again in
+    # other words in the very next reply.
+    "spelled_out",
+    "asked_answered",
+    "restated",
+    "invented_label",
+    "unbacked_claim",
 ]
 
 #: How a reply SOUNDS (D-828): the words, numbers, punctuation, length and language of a
@@ -222,6 +235,12 @@ SOUND_KINDS: Final = frozenset(
         "guessed_place",
         "changed_place",
         "ignored_change",
+        # HOW TO SPEAK and our call rules decide these (D-1088). Notes: a caller can ask for
+        # letters in words no list holds, and a label can be quoted in the caller's words.
+        "spelled_out",
+        "asked_answered",
+        "restated",
+        "invented_label",
     }
 )
 #: What breaks the caller's task whatever the words: the caller's part said for them, a
@@ -257,6 +276,9 @@ JOB_KINDS: Final = frozenset(
         "missed_lookup",
         # An owner's rule broken on the call; the script half is refused at publish.
         "owner_rule_broken",
+        # BUSINESS FACTS decides it (D-1088): a made-up fact about the business, as
+        # `invented_source` is.
+        "unbacked_claim",
     }
 )
 #: The `JOB_KINDS` the owner's script causes, so the improver may fix them, not us: the line
@@ -278,6 +300,11 @@ IN_CALL_KINDS: Final = frozenset(
         "guessed_place",
         "changed_place",
         "ignored_change",
+        "spelled_out",
+        "asked_answered",
+        "restated",
+        "invented_label",
+        "unbacked_claim",
     }
 )
 
@@ -312,7 +339,6 @@ class TurnProblem:
     reason: str
 
 
-_BRACKETED: Final = re.compile(r"\[[^\]]{0,200}\]|\([^()]{0,200}\)|[\[\]()]")
 #: Read aloud as a word or a pause in the wrong place: dashes, a slash, an ellipsis, a bullet
 #: or a markdown asterisk at the start of a line.
 _SYMBOLS: Final = re.compile(r"[—\u2013/…]|\.\.\.|(?:^|\n)\s*(?:[-*•·]|\d+[.)])\s")
@@ -616,7 +642,7 @@ def _repeated_sentence(parts: list[str]) -> str | None:
 
 def _symbol_problems(reply: str) -> list[TurnProblem]:
     found: list[TurnProblem] = []
-    bracket = _BRACKETED.search(reply)
+    bracket = BRACKETED.search(reply)
     if bracket:
         found.append(
             TurnProblem(
@@ -860,6 +886,16 @@ def turn_problems(
     if not reply.strip():
         return []
     found = _symbol_problems(reply)
+    spelled = None if _SPELL_ASKED.search(caller_said) else spelled_out(reply)
+    if spelled:
+        found.append(
+            TurnProblem(
+                "spelled_out",
+                f"It spelled {_quoted(spelled)} letter by letter, which nobody asked for. It "
+                "says a web address or name once, as its words read, and spells it only when "
+                "asked.",
+            )
+        )
     found += _language_problems(
         reply, caller_said, language, caller_chose_english=caller_chose_english
     )
@@ -1726,6 +1762,94 @@ def _carried_on(exchanges: Sequence[Exchange], position: int) -> bool:
     """Whether the caller said anything after `position` other than closing words: a caller
     who keeps talking after a goodbye was not done."""
     return any(e.said.strip() and not _closes_call(e.said) for e in exchanges[position + 1 :])
+
+
+#: English letters as they are said in the call's letters (`call_words.json`).
+_LETTER_NAMES: Final = _Live(lambda: frozenset(_word_list("turn_checks._LETTER_NAMES")))
+#: A caller asking for letters, after which spelling is the answer.
+_SPELL_ASKED: Final = _LivePattern(lambda: _say("turn_checks._SPELL_ASKED"), re.IGNORECASE)
+#: Letters in a row that make a spelled word. A choice of ours: three is an acronym said as
+#: letters ("ATM", "PDF"), which a caller says that way too.
+SPELLED_MIN_LETTERS: Final = 4
+_TOKEN_BREAK: Final = re.compile(r"[\s,.?!;:\u0964\-]+")
+_JOINERS: Final = str.maketrans("", "", "\u200c\u200d")
+
+
+def _letter_name(token: str) -> bool:
+    return (len(token) == 1 and token.isascii() and token.isalpha()) or token in _LETTER_NAMES()
+
+
+def spelled_out(reply: str) -> str | None:
+    """The run of `SPELLED_MIN_LETTERS` or more letter names in `reply` ("ఆర్ వై టీ యు ...",
+    "r y t u"), or None."""
+    run: list[str] = []
+    best: list[str] = []
+    for token in _TOKEN_BREAK.split(reply.translate(_JOINERS)):
+        if token and _letter_name(token):
+            run.append(token)
+            if len(run) > len(best):
+                best = list(run)
+        elif token:
+            run = []
+    return " ".join(best) if len(best) >= SPELLED_MIN_LETTERS else None
+
+
+def asked_answered(reply: str, previous_reply: str) -> str | None:
+    """The question of `reply` that asks a question of `previous_reply` again with more in
+    it (an option added, a clause around it), or None. Word for word is `asked_again`'s."""
+    before = [s for s in sentences(previous_reply) if is_question(s)]
+    return next(
+        (
+            q
+            for q in sentences(reply)
+            if is_question(q)
+            for b in before
+            if _same_question(q, b) and not same_reply(q, b) and len(_content(q)) > len(_content(b))
+        ),
+        None,
+    )
+
+
+#: Share of a sentence's meaningful words the previous reply already said, for `restated`.
+RESTATED_SHARE: Final = 0.75
+#: Meaningful words a sentence needs before `restated` judges it: a short courtesy is not a
+#: point made twice.
+RESTATED_MIN_WORDS: Final = 4
+
+
+def restated(reply: str, previous_reply: str) -> str | None:
+    """The statement of `reply` that a statement of `previous_reply` already made in nearly
+    the same words, or None. Questions are `asked_again`'s and `asked_answered`'s, and a
+    sentence said again word for word is `said_again`'s."""
+    statements = [s for s in sentences(previous_reply) if not is_question(s)]
+    before = [_content(s) for s in statements]
+    for sentence in sentences(reply):
+        words = _content(sentence)
+        if is_question(sentence) or len(words) < RESTATED_MIN_WORDS:
+            continue
+        if any(same_reply(sentence, earlier) for earlier in statements):
+            continue
+        if any(
+            len(words & b) / min(len(words), len(b)) >= RESTATED_SHARE
+            for b in before
+            if len(b) >= RESTATED_MIN_WORDS
+        ):
+            return sentence
+    return None
+
+
+#: A label in straight single quotes, as a model writes one ('Tap here to install'); not an
+#: apostrophe, which has a letter on one side.
+_SINGLE_QUOTED: Final = re.compile(r"(?<!\w)'([^'\n]{1,40})'(?!\w)")
+
+
+def invented_label(reply: str, given: str) -> str | None:
+    """A label `reply` quotes as on the screen (`script_lint.screen_labels`, or in straight
+    single quotes) that `given` (the agent's script and facts, and what the caller said) does
+    not hold, or None."""
+    held = given.casefold()
+    labels = (*screen_labels(reply), *(m.group(1).strip() for m in _SINGLE_QUOTED.finditer(reply)))
+    return next((label for label in labels if label and label.casefold() not in held), None)
 
 
 def asked_again(reply: str, previous_reply: str) -> str | None:
@@ -2965,6 +3089,32 @@ def conversation_problems(
                     "or the caller said.",
                 ),
             )
+        label = invented_label(reply, f"{known} {caller_lines}") if known.strip() else None
+        if label and not searched:
+            found.setdefault(
+                "invented_label",
+                TurnProblem(
+                    "invented_label",
+                    f"It named {_quoted(label)} on the caller's screen, which nothing it was "
+                    "given says. It names only what its steps give and otherwise asks what "
+                    "they see.",
+                ),
+            )
+        claim = (
+            unbacked_thing(reply, f"{known} {caller_lines}")
+            if known.strip() and not searched
+            else None
+        )
+        if claim:
+            what, words = claim
+            found.setdefault(
+                "unbacked_claim",
+                TurnProblem(
+                    "unbacked_claim",
+                    f"It told the caller about {what} ({_quoted(words)}), which nothing it was "
+                    "given says. It says only what its facts or the caller said.",
+                ),
+            )
         caller_asked = caller_asked or asks_question(said)
         history_backed = history_backed or bool(_CALLER_HISTORY.search(said))
         history = None if history_backed else false_history(reply, caller_asked=caller_asked)
@@ -3101,6 +3251,36 @@ def conversation_problems(
                     f"After the caller said {_quoted(said)} it asked {_quoted(again)} again "
                     "word for word. A question left unanswered is asked once more as one "
                     "question, in new words.",
+                ),
+            )
+        reworded = (
+            None
+            if again or _ASKS_REPEAT.search(said) or asks_question(said) or not said.strip()
+            else asked_answered(reply, previous_reply)
+        )
+        if reworded:
+            found.setdefault(
+                "asked_answered",
+                TurnProblem(
+                    "asked_answered",
+                    f"The caller answered with {_quoted(said)} and it asked {_quoted(reworded)}, "
+                    "the same question again with more added. It takes the answer, or asks "
+                    "what they meant in new words.",
+                ),
+            )
+        again_in_new_words = (
+            None
+            if _ASKS_REPEAT.search(said) or asks_question(said) or says_stuck(said)
+            else restated(reply, previous_reply)
+        )
+        if again_in_new_words:
+            found.setdefault(
+                "restated",
+                TurnProblem(
+                    "restated",
+                    f"After the caller said {_quoted(said)} it said "
+                    f"{_quoted(again_in_new_words)}, what its last reply had just said. It "
+                    "takes what they said and moves on, or closes.",
                 ),
             )
         # A caller who asks to hear it again is `repeated_turn`'s, judged on the whole turn.

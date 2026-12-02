@@ -43,13 +43,16 @@ from calevate_shared.call_script import (
     without_outline,
 )
 from calevate_shared.engine import (
+    ADDRESS_RULE,
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     TURN_START_REMINDER,
+    WALK_THROUGH_REMINDER,
     AgentConfig,
     PromptLayer,
     call_instructions,
     engine_prompt_layers,
+    walks_callers_through,
 )
 from calevate_shared.languages import built_languages, find_language
 from calevate_shared.spoken_guard import WRITTEN_FORM_RULE
@@ -259,6 +262,14 @@ def test_the_grounding_and_turn_rules_reach_every_call(case_id: str) -> None:
     assert "one question a turn" in composed.layer("how_to_speak").casefold()
     assert "No answer after searching" in composed.layer("what_you_can_do")
     assert TURN_START_REMINDER in call_instructions(composed.cfg)
+    # D-1088: what a business does or needs is a fact; the reply rules read last on a call
+    # cap a reply, forbid brackets and repeats; a walk-through's frame says one action.
+    assert "what something is, does or needs" in facts
+    frame = call_instructions(composed.cfg)
+    assert "Two short sentences at most" in frame and "in brackets" in frame
+    assert (WALK_THROUGH_REMINDER in frame) == walks_callers_through(composed.cfg)
+    if composed.cfg.caller_has_screen:
+        assert ADDRESS_RULE in composed.layer("how_to_speak")
 
 
 @pytest.mark.parametrize("case_id", IDS)

@@ -50,6 +50,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from calevate_shared.device_paths import depends_on_device
 from calevate_shared.languages import built_languages
 from calevate_shared.opening_notices import NONE_SAID, OpeningNotices, SaidNotices, said_in
+from calevate_shared.spoken_marks import without_glosses
 
 # ---------------------------------------------------------------------------
 # The merge-field grammar.
@@ -1632,10 +1633,84 @@ class NativeStep:
     collect: tuple[str, ...] = ()
 
 
+def _stage_unglossed(stage: ConversationStage) -> ConversationStage:
+    examples = {
+        tag: said.model_copy(
+            update={
+                "turns": [without_glosses(turn) for turn in said.turns],
+                "confused": without_glosses(said.confused),
+                "stuck": without_glosses(said.stuck),
+                "busy": without_glosses(said.busy),
+            }
+        )
+        for tag, said in stage.examples.items()
+    }
+    qa = [
+        pair.model_copy(
+            update={
+                "answer": without_glosses(pair.answer),
+                "translations": {
+                    tag: said.model_copy(update={"answer": without_glosses(said.answer)})
+                    for tag, said in pair.translations.items()
+                },
+            }
+        )
+        for pair in stage.qa
+    ]
+    procedure = [
+        step.model_copy(
+            update={
+                "action": without_glosses(step.action),
+                "wait_for": without_glosses(step.wait_for),
+            }
+        )
+        for step in stage.procedure
+    ]
+    return stage.model_copy(
+        update={
+            "instruction": without_glosses(stage.instruction),
+            "sounds_like": without_glosses(stage.sounds_like),
+            "procedure": procedure,
+            "examples": examples,
+            "scripts": {tag: without_glosses(line) for tag, line in stage.scripts.items()},
+            "qa": qa,
+        }
+    )
+
+
+def without_script_glosses(script: CallScript) -> CallScript:
+    """`script` with every word glossed again in brackets said once (D-1088,
+    `spoken_marks.without_glosses`), in each line the in-call model follows or copies: a
+    step's instruction, line, small steps, example turns, scenario lines and answers, the
+    push-back answers, the agent's side of the example call and the ending.
+
+    The opening lines and the notices are left exactly as stored: the engine speaks them
+    verbatim and they are checked where they are written. The stored script is never
+    changed; only what is compiled from it."""
+    return script.model_copy(
+        update={
+            "stages": [_stage_unglossed(stage) for stage in script.stages],
+            "objections": [
+                o.model_copy(update={"response": without_glosses(o.response)})
+                for o in script.objections
+            ],
+            "example_exchange": [
+                line
+                if line.speaker == "caller"
+                else line.model_copy(update={"text": without_glosses(line.text)})
+                for line in script.example_exchange
+            ],
+            "ending": without_glosses(script.ending),
+        }
+    )
+
+
 def shown_in_call(script: CallScript, languages: Sequence[str]) -> CallScript:
-    """`script` with each stage's examples cut to the ones the call shows (`_example_tags`),
-    so a step whose only examples are left out (English turns in a Telugu call) does not
-    point the model at examples that are not there. Empty `languages`: unchanged."""
+    """`script` as the call shows it: without glossing brackets (`without_script_glosses`),
+    and with each stage's examples cut to the ones the call shows (`_example_tags`), so a
+    step whose only examples are left out (English turns in a Telugu call) does not point
+    the model at examples that are not there. Empty `languages`: every example kept."""
+    script = without_script_glosses(script)
     if not languages:
         return script
     stages = [

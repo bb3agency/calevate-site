@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.calling_window import Slot, SlotRefusal, resolve_slot
+from calevate_shared.calling_window import Slot, SlotRefusal, offer_on_day, resolve_slot
 from calevate_shared.worker_api import (
     CallbackBookIn,
     CallbackCancelIn,
@@ -63,6 +63,7 @@ from apps.api.compliance.trial_access import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON
@@ -281,6 +282,8 @@ async def callback_before_booking(
         return CallbackToolOut(
             status="not_booked", reason=TRIAL_CALLBACK_RULE, say=TRIAL_CALLBACK_SAY
         )
+    if request.callback_date and not (request.callback_time or "").strip():
+        return _offer_for_day(request.callback_date)
     slot = resolve_slot(request.callback_date, request.callback_time, now=datetime.now(UTC))
     if isinstance(slot, SlotRefusal):
         return CallbackToolOut(
@@ -300,6 +303,29 @@ async def callback_before_booking(
             ),
         )
     return slot
+
+
+def _offer_for_day(date_text: str) -> CallbackToolOut:
+    """A day with no time gets one concrete time to ask about (`calling_window.offer_on_day`),
+    rather than another "what time?" (D-1088)."""
+    offered = offer_on_day(
+        date_text,
+        now=datetime.now(UTC),
+        round_minutes=get_settings().callback_offer_round_minutes,
+    )
+    if isinstance(offered, SlotRefusal):
+        return CallbackToolOut(status="not_booked", reason=offered.code, say=offered.say)
+    clock = f"{offered.at_ist:%H:%M}"
+    return CallbackToolOut(
+        status="needs_confirmation",
+        booked_for=offered.spoken,
+        say=(
+            f"They gave a day only. Offer this time once, as a question: {offered.spoken}. "
+            f"If they agree or do not object, call this again with time {clock} and the "
+            "confirmation set. If they name another time, use theirs. Never ask for a time "
+            "again."
+        ),
+    )
 
 
 def callback_booked_say(slot: Slot) -> str:

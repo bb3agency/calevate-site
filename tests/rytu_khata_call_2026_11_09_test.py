@@ -99,10 +99,13 @@ def test_a_dropped_introduction_carries_the_name_and_a_title_only_before_a_break
 # --- 2. the web address -----------------------------------------------------------------------
 
 
-def test_a_web_address_is_said_as_it_reads_and_spelled_only_when_not_found() -> None:
+def test_a_web_address_is_said_as_it_reads_and_spelled_only_when_asked() -> None:
+    # D-1088 narrowed "spell it if they cannot find it" to "if they ask you to spell it":
+    # on the call of 1 Dec 2026 the agent spelled the address when the caller landed on
+    # another site.
     bullet = screen_steps_bullet("en-IN")
-    assert "Say a web address once, as it reads, no www: a word as a word" in bullet
-    assert "Spell a word by letters only if they cannot find it" in bullet
+    assert 'Say a web address once, as its words read, "dot" as a word, no www' in bullet
+    assert "letter by letter only if they ask you to spell it" in bullet
     assert "send the link if a tool can" in bullet
     assert "one letter at a time" not in bullet
 

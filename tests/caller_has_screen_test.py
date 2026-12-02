@@ -24,6 +24,7 @@ from apps.workers.agent_test_ai import SCREEN_BRIEF_LINE, brief_text
 from calevate_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
+    WALK_THROUGH_REMINDER,
     AgentConfig,
     call_instructions,
     compose_engine_prompt,
@@ -68,7 +69,7 @@ def test_off_composes_exactly_what_every_agent_had() -> None:
     assert screen_steps_bullet("te-IN") not in _how_to_speak(off)
     assert "Never re-ask what they said or repeat a sentence. Adapt" in _how_to_speak(off)
     assert compose_engine_prompt(off) == compose_engine_prompt(_cfg(caller_has_screen=False))
-    assert call_instructions(off) == CALL_INSTRUCTIONS
+    assert call_instructions(off) == f"{CALL_INSTRUCTIONS}{WALK_THROUGH_REMINDER}"
     assert "caller_has_screen" not in off.model_dump()
 
 

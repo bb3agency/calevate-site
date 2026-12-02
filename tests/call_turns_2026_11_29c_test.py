@@ -24,7 +24,7 @@ from calevate_shared.spoken_style import writer_guidance
 def test_every_call_reads_the_reply_start_and_polite_word_rules_last() -> None:
     for frame in (CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS):
         assert frame.endswith(TURN_START_REMINDER) or TURN_START_REMINDER in frame
-        assert "never with a word of agreement or praise" in frame
+        assert "never with a word of agreement, thanks, praise or comfort" in frame
         assert "at most once a reply" in frame
 
 
