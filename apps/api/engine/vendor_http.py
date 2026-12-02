@@ -749,10 +749,15 @@ def _throttle_details(response: httpx.Response) -> tuple[str | None, float | Non
     """`(limitType, retryAfter)` from a 429's error envelope, either one None when absent.
 
     ThinnestAI names the limit in the envelope's `code`; the older shape is
-    `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Anything else is no
-    information, and the ladder falls back to the header and its own backoff.
+    `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Bolna puts
+    `retry_after_seconds` at the top level while a number just bought is being activated
+    (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/calls/make.md`). Anything
+    else is no information, and the ladder falls back to the header and its own backoff.
     """
     envelope = _error_envelope(response)
+    stated = envelope.get("retry_after_seconds") if envelope is not None else None
+    if isinstance(stated, int | float) and not isinstance(stated, bool) and stated >= 0:
+        return None, float(stated)
     name = _vendor_error_name(envelope)
     if name is not None:
         # ThinnestAI: the code names the limit, and the wait is the `Retry-After` header.

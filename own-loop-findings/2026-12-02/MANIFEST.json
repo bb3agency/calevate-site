@@ -66,6 +66,11 @@
   "sarvam/api-reference_text-to-speech_convert.md": "6822d5c1db77c03c93a73a740bea6439c0dae4f4b4550914174f134aa15a50bc",
   "sarvam/pipecat-production-guide.md": "755af465307cb16232835844ef15ff27d3016f4e382ac29d841bc75901a112a0",
   "sarvam/speech-to-text_realtime-streaming.md": "78ec0bb8c634b998b5aa893e30245d70b50c6dcb0042a6dd661201757da185ea",
+  "sarvam/text-to-speech_best-practices.md": "8be8cb88ca1268e5a9da57a29477f8b98ee45041b60677e38b625588ab0530d9",
+  "sarvam/text-to-speech_change-the-speaker-voice.md": "c71606cee28b78a2221d0e73b6fb782b0234cb2a0f36eb902c68fca9cb25b08d",
+  "sarvam/text-to-speech_choose-a-model.md": "8dc32c5dadea03ba2a2f0885e3870aba38062c7ce0923e5a6d7c42b1542c627e",
+  "sarvam/text-to-speech_rest-api.md": "d9d14e0711832ae80fabbeb6d9ecf714f210e89b37fa7c72f600850ff083a21d",
+  "sarvam/text-to-speech_voices.md": "079dcda9a39b819505fcb300a8a97a41230e90feded1432955b11387e1494192",
   "sarvam/text-to-speech_web-socket.md": "458c433f3b75ea419155b200cef8e39d9f29feb2577287f333d493e971187f97"
  }
 }

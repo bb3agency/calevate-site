@@ -337,16 +337,19 @@ async def test_a_forged_or_misaddressed_delivery_is_refused_and_files_nothing(
     assert await _inbox_count(call_id) == 0
 
 
-async def test_a_delivery_for_an_engine_this_deployment_does_not_run_is_refused(
+async def test_a_signed_delivery_from_the_engine_being_left_is_still_taken(
     captured: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """It reports calls it carried before an operator switched (D-1097); the signature is what
+    admits it, and a wrong one is still refused."""
     secret = f"s3cr3t-{uuid.uuid4().hex}"
     ref = await _agent_with_secret(secret)
     monkeypatch.setattr(get_settings(), "engine", "fake")
     body = _analysed(ref)
-    response = await _post(body, ref=ref, signed=_signed(body, secret))
-    assert response.status_code == 401
+    assert (await _post(body, ref=ref, signed=_signed(body, "wrong"))).status_code == 401
     assert captured == []
+    assert (await _post(body, ref=ref, signed=_signed(body, secret))).status_code == 202
+    assert len(captured) == 1
 
 
 async def test_a_signed_event_we_do_not_consume_is_acked_and_ignored(

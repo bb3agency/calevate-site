@@ -550,6 +550,18 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_own_key_failed": "page",
     "carrier_not_configured": "page",
     "voice_worker_not_configured": "page",
+    # D-1097. An agent saved without its backup models still takes calls.
+    "engine_backups_refused": "attention",
+    # Two changes to one agent at once; the second is refused and its caller tries again.
+    "engine_agent_busy": "record",
+    # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
+    # its rates, until the old one is revoked.
+    "bolna_keys_not_installed": "page",
+    "bolna_keys_missing": "attention",
+    "bolna_keys_repaired": "attention",
+    # An engine stopped saying which call a tool request is about, so no opt-out and no booking
+    # is done on any of its calls.
+    "engine_action_call_unnamed": "page",
     # D-690. One calling number used its daily allowance: nothing rang, contacts wait for
     # tomorrow or another number, nothing is lost.
     "engine_number_daily_limit": "attention",

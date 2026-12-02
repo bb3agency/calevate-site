@@ -236,8 +236,11 @@ class TestWiring:
         (D-1097): open a call, report it, put its caller through. None has a person behind it;
         each checks the loop's standing secret in constant time (`voice_service.verify_loop`)
         before reading anything, takes no tenant or agent from the request, and acts only on a
-        call our own signed claim or id names."""
-        assert len(exempt) <= 62, sorted(exempt)
+        call our own signed claim or id names.
+
+        RAISED 62 -> 63 for `GET /v1/worker/engine-lookups/bolna` (D-1097), Bolna's caller lookup.
+        It checks the secret we gave Bolna before reading anything."""
+        assert len(exempt) <= 63, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

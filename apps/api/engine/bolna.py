@@ -23,6 +23,12 @@ WHAT SHAPES THIS ADAPTER
   whose deliveries were all lost.
 * **`completed` does not mean somebody talked.** `termination_reason` is the field that says
   what happened (`post-call/execution-payload.md`).
+* **A value nobody filled must read as nothing.** Bolna renders an unfilled `{{name}}` as the
+  words `{name}` and an unfilled `{name}` as nothing (`prompting/using-context.md`), so the
+  prompt's fields are sent in the single-brace form (`wire_text`) and an unanswered caller
+  lookup leaves a blank line rather than a field name the agent could say aloud.
+* **Each of the three legs has a backup on another of our keys** (`customizations/
+  fallback-models.md`), so one provider's outage is not silence on the line.
 * **Our handles are `bolna:<id>`** (`engine_scope.named_handle`), so an engine switch never
   sends one vendor's id to another.
 """
@@ -30,8 +36,10 @@ WHAT SHAPES THIS ADAPTER
 from __future__ import annotations
 
 import hashlib
+import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
@@ -70,7 +78,6 @@ from calevate_shared.engine import (
     call_temperature,
     compose_engine_prompt,
     compose_first_utterance,
-    without_this_call,
 )
 from calevate_shared.engine_scope import named_handle, vendor_id
 from calevate_shared.events import (
@@ -81,6 +88,7 @@ from calevate_shared.events import (
     CallTimeline,
     Speaker,
     TranscriptTurn,
+    TurnTiming,
 )
 from calevate_shared.languages import offered_language_tags
 
@@ -88,6 +96,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.capabilities import (
     DIAL_PRECONDITION_FAILED,
     NO_CREDENTIALS_REASON,
@@ -108,22 +117,43 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.document import engine_document
 from apps.api.engine.own_stack import (
+    CALL_CLOCK,
+    CLEAR_EVERY_LANGUAGE_MODEL,
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
+    KeysInstalled,
+    SpokenVoice,
     call_variables,
     clear_voice_id,
+    clear_voice_of,
+    hearing_terms,
     in_call_model,
+    nudge_line,
     own_key_state,
     spoken_voice,
 )
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, vendor_request
+from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 
 log = get_logger(__name__)
 
 BASE_URL: Final = "https://api.bolna.ai"
 _API_HOST: Final = "api.bolna.ai"
+#: Our caller lookup's address on the API, as an agent asks it (`worker/engine_lookups.py`).
+LOOKUP_PATH: Final = "/v1/worker/engine-lookups/bolna"
+#: A recording's address redirects to a signed link where the file is kept
+#: (`changelog/may-2026.md`), and these are the buckets the docs name. Which one serves our
+#: account is UNKNOWN until a first call; another is refused by name rather than followed.
+_RECORDING_HOSTS: Final = frozenset(
+    {
+        _API_HOST,
+        "bolna-recordings-india.s3.amazonaws.com",
+        "bolna-recordings-india.s3.ap-south-1.amazonaws.com",
+        "bolna-call-recordings.s3.amazonaws.com",
+        "bolna-call-recordings.s3.us-east-1.amazonaws.com",
+    }
+)
 
 #: The saved version every call we place runs on, and the variable its welcome message is.
 PLACED_VERSION: Final = "calevate-placed"
@@ -182,6 +212,20 @@ _STATUS_OF_REASON: Final[dict[str, CallStatus]] = {
 _ACCOUNT_REASONS: Final = frozenset(
     {"insufficient_balance", "provider_account_balance", "account_suspended", "caller_id_rejected"}
 )
+#: Ends that say a person (or a machine) picked up, whatever the length.
+_REACHED_REASONS: Final = frozenset(
+    {
+        "user_hung_up",
+        "agent_ended_call",
+        "call_transferred",
+        "inactivity_timeout",
+        "max_duration_reached",
+        "agent_llm_error",
+        "agent_transcription_error",
+        "agent_voice_error",
+        "agent_network_error",
+    }
+)
 #: Ends where one of our own three providers failed in the middle of a conversation.
 _PROVIDER_REASONS: Final = frozenset(
     {"agent_llm_error", "agent_transcription_error", "agent_voice_error"}
@@ -198,19 +242,66 @@ _SPEAKERS: Final[dict[str, Speaker]] = {"assistant": "agent", "user": "caller"}
 _PAGE_SIZE: Final = 50
 _MAX_PAGES: Final = 40
 _VOICE_PAGE_SIZE: Final = 100
-#: "At most seven days" of one agent's history per request is what the old account served;
-#: the current page states no bound (`api-reference/executions/get_executions.md`), so a
-#: wider window is read in steps of this.
+#: "The range between them cannot exceed 7 days" (`executions/get_executions.md`).
 _LISTING_STEP: Final = timedelta(days=7)
 
-#: `keywords` on `saaras:v4`: 50 terms of 64 characters (`sarvam-transcriber.md`).
-_KEYWORD_MAX: Final = 64
-#: The gap a caller's own unfinished sentence gets before the reply starts, on top of the
-#: end-of-speech silence the agent's setting names (`incremental_delay`).
-_INCREMENTAL_DELAY_MS: Final = 100
+#: A call's field in the prompt, unpadded, as Bolna's renderer matches one
+#: (`bolna-ai/bolna@dd8c71d`, `helpers/utils.py` `PROMPT_TOKEN_PATTERN`).
+_FIELD_RE: Final = re.compile(r"\{\{([A-Za-z_]\w*)\}\}|\{([A-Za-z_]\w*)\}")
+
+#: The models that take over when one of our three fails mid-call, each on a key of ours and
+#: none from the provider it stands in for. A language-model backup may not be Google's
+#: (`fallback-models.md`, "Checks when you save"), so the model is Sarvam's.
+_BACKUP_HEARING: Final = ("gemini", "gemini-3.5-transcribe-live")
+_BACKUP_MODEL: Final = ("sarvam", "sarvam-105b-conversations")
+_BACKUP_CLEAR_MODEL: Final = CLEAR_EVERY_LANGUAGE_MODEL
+#: The languages the hearing backup is offered in, as Bolna's codes (`gemini-transcriber.md`).
+_BACKUP_HEARING_LANGUAGES: Final = frozenset({"en", "hi", "ta", "te", "kn", "ml", "mr", "gu", "bn"})
+
+#: The Cartesia models Bolna takes; a dated snapshot is its family's current one here
+#: (`agent/v2/create.md`, `CartesiaConfig`).
+_STUDIO_MODELS: Final = ("sonic-3.6", "sonic-3.5", "sonic-3")
+
+#: The carriers that play a background sound (`agent/v2/create.md`, `ambient_noise_track`).
+_AMBIENCE_CARRIERS: Final = frozenset({"plivo"})
+
+#: Fields Get Agent returns that the update body does not take; everything else it returns is
+#: the configuration (`bolna-ai/mcp@71b83e1`, `READ_ONLY_AGENT_FIELDS`, which edits an agent
+#: the same way: read it, change it, put all of it back).
+_READ_ONLY_FIELDS: Final = frozenset(
+    {
+        "id",
+        "agent_status",
+        "created_at",
+        "updated_at",
+        "agent_prompts",
+        "version_id",
+        "version_name",
+        "version_status",
+        "tags",
+        "is_current",
+    }
+)
 #: The least audio Bolna gathers before it speaks (`buffer_size`, default 250; its Sarvam v4
 #: Flash example uses 150 for faster first audio, `sarvam-voice.md` §7).
 _VOICE_BUFFER: Final = 150
+
+#: The running call's own id, which Bolna fills (`prompting/using-context.md`, "System
+#: variables"), and the prompt's last line, which is where the model reads the id every tool
+#: asks for (`bolna_actions`). Ours alone, so it comes off again when the prompt is read back.
+EXECUTION_VARIABLE: Final = "execution_id"
+_CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
+
+#: A number on our own carrier's trunk, told apart in our handle because its routes differ.
+_TRUNK_NUMBER: Final = "trunk-"
+
+#: What every agent's document carries that only a deploy changes, so a change here reaches
+#: the live agents (`hosted_platform.PLATFORM_AGENT_VALUES`).
+PLATFORM_DOCUMENT_VALUES: Final[dict[str, Any]] = {
+    "bolna_voice_buffer": _VOICE_BUFFER,
+    "bolna_backups": [*_BACKUP_HEARING, *_BACKUP_MODEL, _BACKUP_CLEAR_MODEL],
+    "bolna_call_id_line": _CALL_ID_LINE,
+}
 
 #: The human hand-over tool (`tool-calling/transfer-calls.md`).
 HANDOFF_TOOL_NAME: Final = "transfer_call_to_team"
@@ -315,11 +406,93 @@ def _dial_precondition(*, missing: str, detail: str, remediation: str) -> Proble
     )
 
 
-def _base_language(tag: str) -> str:
+def _base_language(tag: str, provider: str) -> str:
     """`te-IN` as `te`. Every provider takes the plain code and Bolna resolves the locale
     (`api-reference/agent/v2/create.md`, "Transcriber"); Odia is `od` on Sarvam's side."""
     base = tag.split("-")[0].lower()
-    return "od" if base == "or" else base
+    return "od" if base == "or" and provider == CLEAR_PROVIDER else base
+
+
+def _held(setting: str) -> bool:
+    return bool((getattr(get_settings(), setting) or "").strip())
+
+
+def _saved_key() -> str | None:
+    return (get_settings().bolna_api_key or "").strip() or None
+
+
+@dataclass(frozen=True, slots=True)
+class _AgentVoice:
+    """A voice as Bolna names it, and the one that takes over if its provider fails."""
+
+    spoken: SpokenVoice
+    #: The display name Bolna requires beside the id (`create.md`, `SarvamTtsConfig`).
+    name: str
+    backup: _AgentVoice | None = None
+
+    def provider_config(self, tag: str) -> dict[str, Any]:
+        return {
+            "voice": self.name,
+            "voice_id": self.spoken.voice_id,
+            "model": self.spoken.model,
+            "language": _base_language(tag, self.spoken.provider),
+        }
+
+
+def _without_backups(body: dict[str, Any]) -> bool:
+    """Empty every backup list in `body`; False when there was none to blame."""
+    found = False
+    for task in _rows(_mapping(body.get("agent_config")), "tasks"):
+        tools = _mapping(task.get("tools_config"))
+        holders = (
+            _mapping(_mapping(tools.get("llm_agent")).get("llm_config")),
+            _mapping(tools.get("transcriber")),
+            _mapping(tools.get("synthesizer")),
+        )
+        for holder in holders:
+            if holder.get("fallbacks"):
+                holder["fallbacks"] = []
+                found = True
+    return found
+
+
+def _with_tools(document: Mapping[str, Any], tools: Mapping[str, Any]) -> dict[str, Any]:
+    """An agent or a version as Bolna returned it, as the body that saves it back with
+    `tools`. Refused when the answer is missing what a save without it would erase."""
+    source = _mapping(document.get("agent_config")) or document
+    config = {key: value for key, value in source.items() if key not in _READ_ONLY_FIELDS}
+    prompts = _mapping(document.get("agent_prompts"))
+    tasks = _rows(config, "tasks")
+    if not tasks or not prompts or "agent_welcome_message" not in config:
+        raise _bad_response("The voice platform did not return the whole agent.")
+    first = dict(tasks[0])
+    first["tools_config"] = {
+        **_mapping(first.get("tools_config")),
+        "api_tools": dict(tools) if tools.get("tools") else None,
+    }
+    config["tasks"] = [first, *tasks[1:]]
+    lookup = _mapping(config.get("ingest_source_config"))
+    if lookup.get("source_type") == "api":
+        # Sent rather than copied: a secret a vendor masks on the way out would be saved masked.
+        config["ingest_source_config"] = {
+            **lookup,
+            "source_auth_token": engine_callback_secret("bolna"),
+        }
+    return {"agent_config": config, "agent_prompts": prompts}
+
+
+def wire_text(words: str) -> str:
+    """`words` with `{{field}}` as `{field}` and the reverse, so each means on Bolna what it
+    means to us: a field nobody filled is blank, and a brace a client typed is spoken as
+    typed. It undoes itself, which is how a read-back is compared."""
+    return _FIELD_RE.sub(
+        lambda m: f"{{{m.group(1)}}}" if m.group(1) is not None else f"{{{{{m.group(2)}}}}}",
+        words,
+    )
+
+
+def _studio_model(model: str) -> str:
+    return next((m for m in _STUDIO_MODELS if model == m or model.startswith(f"{m}-")), "sonic-3.6")
 
 
 def name_tag(cfg: AgentConfig) -> str:
@@ -370,12 +543,9 @@ def _merged_tools(cfg: AgentConfig, held: Mapping[str, Any] | None) -> dict[str,
     hand-over as it is now. A full update drops whatever it leaves out
     (`bolna-ai/skills` `manage-agents/SKILL.md`), and a toolless agent cannot record an
     opt-out, so the registered ones are always carried across."""
-    tools = [t for t in _rows(_mapping(held), "tools") if t.get("name") != HANDOFF_TOOL_NAME]
-    params = {
-        k: v
-        for k, v in _mapping(_mapping(held).get("tools_params")).items()
-        if k != HANDOFF_TOOL_NAME
-    }
+    tools = [t for t in _rows(_mapping(held), "tools") if t.get("key") != "transfer_call"]
+    names = {t.get("name") for t in tools}
+    params = {k: v for k, v in _mapping(_mapping(held).get("tools_params")).items() if k in names}
     if cfg.handoff is not None:
         definition, execution = handoff_tool(cfg.handoff)
         tools.append(definition)
@@ -384,11 +554,21 @@ def _merged_tools(cfg: AgentConfig, held: Mapping[str, Any] | None) -> dict[str,
 
 
 def held_tools(agent: Mapping[str, Any]) -> dict[str, Any] | None:
-    """`tools_config.api_tools` of an agent as Get Agent returns it."""
-    tasks = _rows(agent, "tasks")
+    """`tools_config.api_tools` of an agent as Get Agent returns it, its `tools` as a list:
+    the reference shows a list and calls it a JSON string (`agent/v2/create.md`, `ApiTools`)."""
+    tasks = _rows(_mapping(agent.get("agent_config")) or agent, "tasks")
     config = _mapping(tasks[0].get("tools_config")) if tasks else {}
-    tools = config.get("api_tools")
-    return tools if isinstance(tools, dict) else None
+    held = config.get("api_tools")
+    if not isinstance(held, dict):
+        return None
+    tools = held.get("tools")
+    if isinstance(tools, str):
+        try:
+            tools = json.loads(tools)
+        except ValueError:
+            # Saved back, an unread list would be an agent with no tools.
+            raise _bad_response("The voice platform's list of tools could not be read.") from None
+    return {**held, "tools": tools if isinstance(tools, list) else []}
 
 
 def parse_transcript(raw: Any, call_id: str) -> tuple[list[TranscriptTurn], int]:
@@ -416,14 +596,23 @@ def parse_transcript(raw: Any, call_id: str) -> tuple[list[TranscriptTurn], int]
     return turns, lost
 
 
+def _on_our_model(name: Any) -> bool:
+    """Was this use of a model on our Google key? The platform's own checks (whether the
+    call is over, whether a machine answered) run on its model and its bill."""
+    return not isinstance(name, str) or "gemini" in name or "google" in name
+
+
 def parse_llm_usage(usage: Mapping[str, Any]) -> CallLlmUsage | None:
-    """The tokens every model use of the call took, conversation and the platform's own
-    end-of-call check alike, because each runs on our key."""
+    """The tokens the call took on our own model key."""
     rows = [
         _mapping(row)
         for row in _mapping(usage.get("llm_usage_breakdown")).values()
-        if isinstance(row, dict)
-    ] or [_mapping(row) for row in _mapping(usage.get("llmModel")).values()]
+        if isinstance(row, dict) and _on_our_model(row.get("model"))
+    ] or [
+        _mapping(row)
+        for model, row in _mapping(usage.get("llmModel")).items()
+        if _on_our_model(model)
+    ]
     spent = [row for row in rows if _int(row.get("input")) or _int(row.get("output"))]
     if not spent:
         return None
@@ -439,9 +628,16 @@ def _middle(values: list[int], share: float) -> int | None:
     return ordered[min(len(ordered) - 1, int(len(ordered) * share))] if ordered else None
 
 
-def parse_quality(latency: Mapping[str, Any]) -> CallQuality | None:
+def parse_quality(
+    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None
+) -> CallQuality | None:
     """How long replies took, from Bolna's per-turn timings (`latency_data`). Numbers only:
     the transcriber's entries also hold what was recognised, which is never read here."""
+    backups = [
+        _int(_mapping(row.get("usage")).get("turns")) or 0
+        for row in _rows(_mapping(usage), "fallback_usage")
+        if row.get("component") == "llm"
+    ]
     firsts = [
         value
         for turn in _rows(_mapping(latency.get("llm")), "turns")
@@ -456,6 +652,7 @@ def parse_quality(latency: Mapping[str, Any]) -> CallQuality | None:
         first_token_ms_p90=_middle(firsts, 0.9),
         first_token_ms_max=max(firsts, default=None),
         interruptions=_int(stats.get("total_interruptions")),
+        backup_answers=sum(backups) if backups else None,
     )
 
 
@@ -484,12 +681,15 @@ def _handoff_leg(payload: Mapping[str, Any]) -> HandoffLeg | None:
     )
 
 
-def our_status(raw: str, reason: str | None) -> CallStatus:
+def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> CallStatus:
     """The call's status in our vocabulary. The reason decides once the call is over; while
-    it is live there is none."""
+    it is live there is none. A call that ended with no conversation and no reason that says
+    somebody picked up reached nobody, however it is filed."""
     stated = _STATUS_OF_REASON.get(reason or "")
     if stated is not None and raw in _TERMINAL_RAW | {"call-disconnected"}:
         return stated
+    if raw == "completed" and talked_s == 0 and reason not in _REACHED_REASONS:
+        return "no_answer"
     return _STATUS_MAP.get(raw, "failed")
 
 
@@ -507,28 +707,44 @@ class BolnaEngine:
         base_url: str = BASE_URL,
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        self._api_key = (api_key or "").strip() or None
+        self._given = (api_key or "").strip() or None
+        # An adapter lives as long as its process and the key is saved in the console, so one
+        # built from the running settings reads the key as it is now.
+        self._follows_settings = self._given == _saved_key()
         self._base_url = base_url
+        self._injected = client is not None
         self._client = client
 
+    @property
+    def _api_key(self) -> str | None:
+        return _saved_key() if self._follows_settings else self._given
+
     def holds_credentials(self) -> bool:
-        return self._api_key is not None or self._client is not None
+        return self._api_key is not None or self._injected
 
     def _http(self) -> httpx.AsyncClient:
         if self._client is None:
-            if self._api_key is None:
-                raise engine_not_configured(f"{NO_CREDENTIALS_REASON}:{self.name}")
-            self._client = httpx.AsyncClient(
-                base_url=self._base_url,
-                timeout=REQUEST_TIMEOUT_S,
-                headers={"Authorization": f"Bearer {self._api_key}"},
-            )
+            self._client = httpx.AsyncClient(base_url=self._base_url, timeout=REQUEST_TIMEOUT_S)
         return self._client
+
+    def _auth(self) -> dict[str, str]:
+        if self._injected:
+            return {}
+        key = self._api_key
+        if key is None:
+            raise engine_not_configured(f"{NO_CREDENTIALS_REASON}:{self.name}")
+        return {"Authorization": f"Bearer {key}"}
 
     async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> dict[str, Any]:
         """One round trip. `route` is the path template, the only form that is logged."""
         return await vendor_request(
-            self._http(), method, path, engine=self.name, route=route, **kwargs
+            self._http(),
+            method,
+            path,
+            engine=self.name,
+            route=route,
+            headers=self._auth(),
+            **kwargs,
         )
 
     # --- agents ------------------------------------------------------------------------
@@ -538,7 +754,7 @@ class BolnaEngine:
         cfg: AgentConfig,
         *,
         placed: bool,
-        voice_name: str,
+        voice: _AgentVoice,
         tools: Mapping[str, Any] | None,
     ) -> dict[str, Any]:
         """`PUT`/`POST /v2/agent`'s body for the version that answers calls, or the one that
@@ -550,11 +766,7 @@ class BolnaEngine:
         ):
             require_speech_leg(leg, engine=self, value=value)  # type: ignore[arg-type]
         settings = get_settings()
-        prompt = compose_engine_prompt(cfg)
-        if not placed:
-            # The answering version's values come from our caller lookup, which answers only
-            # what it knows; the labelled lines of a placed call would read as their own names.
-            prompt = without_this_call(prompt)
+        prompt = wire_text(compose_engine_prompt(cfg)) + _CALL_ID_LINE
         telephony = {"provider": settings.bolna_telephony_provider, "format": "wav"}
         if settings.bolna_telephony_provider == "trunk":
             telephony["format"] = "linear16"
@@ -562,9 +774,9 @@ class BolnaEngine:
         config: dict[str, Any] = {
             "agent_name": _vendor_name(cfg),
             "agent_type": "other",
-            "agent_welcome_message": f"{{{{{FIRST_WORDS_VARIABLE}}}}}"
+            "agent_welcome_message": f"{{{FIRST_WORDS_VARIABLE}}}"
             if placed
-            else compose_first_utterance(cfg),
+            else wire_text(compose_first_utterance(cfg)),
             "webhook_url": webhook_address(cfg.webhook_url),
             # Our own reading is the record of what was said; a second summary would cost
             # tokens on our key and could disagree with it.
@@ -587,9 +799,10 @@ class BolnaEngine:
                                 "model": in_call_model(cfg),
                                 "max_tokens": cfg.max_reply_tokens,
                                 "temperature": call_temperature(cfg),
+                                "fallbacks": self._backup_model(),
                             },
                         },
-                        "synthesizer": self._synthesizer(cfg, voice_name),
+                        "synthesizer": self._synthesizer(cfg, voice),
                         "transcriber": self._transcriber(cfg),
                         "input": dict(telephony),
                         "output": dict(telephony),
@@ -602,10 +815,11 @@ class BolnaEngine:
         }
         if actions_base and not placed:
             # Who is calling, asked of us before the agent speaks
-            # (`customizations/identify-incoming-callers.md`).
+            # (`customizations/identify-incoming-callers.md`). It fills the prompt's fields,
+            # so a placed call, which brings its own, must not ask.
             config["ingest_source_config"] = {
                 "source_type": "api",
-                "source_url": f"{actions_base}/v1/worker/engine-lookups/bolna",
+                "source_url": f"{actions_base}{LOOKUP_PATH}",
                 "source_auth_token": engine_callback_secret("bolna"),
             }
         return {
@@ -615,43 +829,56 @@ class BolnaEngine:
 
     @staticmethod
     def _transcriber(cfg: AgentConfig) -> dict[str, Any]:
-        terms = [term[:_KEYWORD_MAX] for term in (cfg.business.strip(), cfg.name.strip()) if term]
+        # One language: the model hears a caller speaking another, and Bolna's per-language
+        # switch needs a voice and a whole prompt for each.
+        language = _base_language(cfg.language_primary, CLEAR_PROVIDER)
+        provider, model = _BACKUP_HEARING
+        backed = language in _BACKUP_HEARING_LANGUAGES and _held("gemini_api_key")
         return {
             "provider": CLEAR_PROVIDER,
             "model": get_settings().own_stack_stt_model,
-            # One language: the models detect a caller speaking another, and Bolna's
-            # per-language switch needs a voice and a prompt for each.
-            "language": _base_language(cfg.language_primary),
+            "language": language,
             "stream": True,
             "endpointing": cfg.turn_silence_ms,
-            "keywords": ",".join(term.replace(",", " ") for term in terms) or None,
+            "keywords": ",".join(hearing_terms(cfg)) or None,
+            "fallbacks": [{"provider": provider, "model": model, "language": language}]
+            if backed
+            else [],
         }
 
     @staticmethod
-    def _synthesizer(cfg: AgentConfig, voice_name: str) -> dict[str, Any]:
-        voice = spoken_voice(cfg)
-        config: dict[str, Any] = {
-            "voice": voice_name,
-            "voice_id": voice.voice_id,
-            "model": voice.model,
-            "language": _base_language(cfg.language_primary),
-        }
+    def _backup_model() -> list[dict[str, Any]]:
+        provider, model = _BACKUP_MODEL
+        return [{"provider": provider, "model": model}] if _held("sarvam_voice_api_key") else []
+
+    @staticmethod
+    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
+        config = voice.provider_config(cfg.language_primary)
         tuning = cfg.engine_byok_voice_tuning
         speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
         if speed is not None:
             config["speed"] = float(speed)
-        if voice.provider == STUDIO_PROVIDER and tuning is not None:
+        if voice.spoken.provider == STUDIO_PROVIDER and tuning is not None:
+            # Volume and emotion have no field on Bolna, so a call speaks them as the voice does.
             if tuning.model:
-                config["model"] = tuning.model
+                config["model"] = _studio_model(tuning.model)
             if tuning.dictionary_id:
                 config["pronunciation_dict_id"] = tuning.dictionary_id
         return {
-            "provider": voice.provider,
+            "provider": voice.spoken.provider,
             "provider_config": config,
             "stream": True,
             "caching": True,
             "buffer_size": _VOICE_BUFFER,
             "audio_format": "wav",
+            "fallbacks": [
+                {
+                    "provider": voice.backup.spoken.provider,
+                    "provider_config": voice.backup.provider_config(cfg.language_primary),
+                }
+            ]
+            if voice.backup is not None
+            else [],
         }
 
     @staticmethod
@@ -660,23 +887,37 @@ class BolnaEngine:
         (`api-reference/agent/v2/create.md`). Stated whole, so a console edit is undone by
         the next publish."""
         silence = cfg.end_after_silence_seconds or 0
-        nudge = cfg.nudge_after_seconds or 0
+        line = nudge_line(cfg)
+        nudge = (cfg.nudge_after_seconds or 0) if cfg.nudge_count > 0 and line else 0
+        ambience = (
+            cfg.ambience is not None
+            and get_settings().bolna_telephony_provider in _AMBIENCE_CARRIERS
+        )
         return {
             "call_terminate": cfg.max_call_duration_s,
-            # 0 is "never" in the engine's own source (`ConversationConfig`).
-            "hangup_after_silence": nudge * max(cfg.nudge_count, 0) + silence if silence else 0,
-            "check_if_user_online": nudge > 0 and cfg.nudge_count > 0,
+            # Both clocks run from the last sound on the line, the question included, and one
+            # question is asked per silence, so a hang-up set below the question would come
+            # before it. 0 is "never" (`bolna-ai/bolna@dd8c71d`, `ConversationConfig` and
+            # `TaskManager.__check_for_completion`).
+            "hangup_after_silence": max(silence, nudge + 1) if silence else 0,
+            "check_if_user_online": nudge > 0,
             "trigger_user_online_message_after": nudge or 15,
-            **({"check_user_online_message": cfg.nudge_phrase} if cfg.nudge_phrase else {}),
+            **({"check_user_online_message": line} if nudge else {}),
             "hangup_after_LLMCall": cfg.end_call_on_finish,
             # The caller's last question, asked over the goodbye, is still answered.
             "interruptible_hangup_message": True,
             "call_hangup_message": None,
-            "number_of_words_for_interruption": cfg.interrupt_words,
-            "incremental_delay": _INCREMENTAL_DELAY_MS,
+            # The agent stops on MORE words than this, and 0 switches being interrupted off
+            # (`bolna-ai/bolna@dd8c71d`, `InterruptionManager.should_trigger_interruption`).
+            "number_of_words_for_interruption": max(cfg.interrupt_words - 1, 1),
+            # Sarvam ends a turn on its own clock and Bolna's end-of-speech wait does not
+            # reach it; this is the wait that applies to every recogniser
+            # (`agent-setup/engine-tab.md`, "Linear Delay still applies to every
+            # transcriber").
+            "incremental_delay": cfg.turn_silence_ms,
             "backchanneling": cfg.acknowledgements,
-            "ambient_noise": cfg.ambience is not None,
-            "ambient_noise_track": "office-ambience" if cfg.ambience is not None else None,
+            "ambient_noise": ambience,
+            "ambient_noise_track": "office-ambience" if ambience else None,
             "voicemail": cfg.detect_machines,
             # A call-back is booked by our own action, through our dial gate and our
             # do-not-call list; Bolna's would ring from their side of both.
@@ -690,96 +931,130 @@ class BolnaEngine:
     async def _find_agent(self, cfg: AgentConfig) -> str | None:
         """The agent an earlier create made and whose answer we lost, by its tag."""
         tag = name_tag(cfg)
-        agents, _reason, _pages = await self._agents()
-        for row in agents:
+        for row in await self._agents():
             if (_text(row.get("agent_name")) or "").endswith(tag):
                 return _text(row.get("id"))
         return None
 
-    async def _agents(self) -> tuple[list[dict[str, Any]], ListingIncompleteReason | None, int]:
-        found: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        for page in range(1, _MAX_PAGES + 1):
-            payload = await self.request(
-                "GET",
-                "/v2/agent/all",
-                route="/v2/agent/all",
-                params={"page_number": page, "page_size": _PAGE_SIZE},
-            )
-            rows = _rows(payload, "agents")
-            fresh = [r for r in rows if (i := _text(r.get("id"))) is not None and i not in seen]
-            seen.update(str(r["id"]).strip() for r in fresh)
-            found.extend(fresh)
-            if len(rows) < _PAGE_SIZE:
-                return found, None, page
-            if not fresh:
-                return found, "next_link_no_progress", page
-        return found, "page_cap_reached", _MAX_PAGES
+    async def _agents(self) -> list[dict[str, Any]]:
+        """Every agent of the account: the route takes no page and returns them all
+        (`agent/v2/get_all.md`; `bolna-ai/mcp@71b83e1`, `src/tools/index.ts`, measured there
+        against the live API)."""
+        payload = await self.request("GET", "/v2/agent/all", route="/v2/agent/all")
+        return [row for row in _rows(payload, "agents") if _text(row.get("id")) is not None]
 
     async def read_agent(self, raw: str) -> dict[str, Any]:
         return await self.request("GET", f"/v2/agent/{raw}", route="/v2/agent/{id}")
 
-    async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
-        voice_name = await self._voice_name(cfg)
-        existing = await self._find_agent(cfg)
-        if existing is not None:
-            log.info("engine_agent_adopted", extra={"engine": self.name})
-            await self._write(existing, cfg, voice_name)
-            return named_handle("bolna", existing)
-        created = await self.request(
-            "POST",
-            "/v2/agent",
-            route="/v2/agent",
-            json=self._agent_body(cfg, placed=False, voice_name=voice_name, tools=None),
-        )
-        raw = _text(created.get("agent_id"))
-        if raw is None:
-            raise _bad_response("The voice platform did not return an agent id.")
-        ref = named_handle("bolna", raw)
+    async def _put(self, method: str, path: str, *, route: str, body: dict[str, Any]) -> Any:
+        """Save an agent's document. A backup Bolna will not take (a voice it dropped, a
+        pairing no region serves) refuses the whole save, and an agent without a backup is
+        better than no agent, so it is saved once more without any and an operator is told."""
         try:
-            await self._save_placed(raw, cfg, voice_name, None)
-        except ProblemError:
-            # The caller never learns the id of an agent whose create raised, so nobody else
-            # could remove it.
-            await self.delete_agent(ref)
-            raise
-        return ref
+            return await self.request(method, path, route=route, json=body)
+        except EngineRejectedError as exc:
+            if exc.vendor_status != 400 or not _without_backups(body):
+                raise
+            saved = await self.request(method, path, route=route, json=body)
+        alert(
+            "CORE_LOGIC",
+            "engine_backups_refused",
+            detail="Bolna refused an agent with its backup models and took it without them, so "
+            "a provider failing mid-call ends that call. Bolna's message is in the line before "
+            "this one.",
+            episode="bolna:backups",
+        )
+        return saved
+
+    async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
+        voice = await self._agent_voice(cfg)
+        # Two creates of one holder at once would each find nothing and make two agents.
+        async with writing_agent("bolna", name_tag(cfg)):
+            existing = await self._find_agent(cfg)
+            if existing is not None:
+                log.info("engine_agent_adopted", extra={"engine": self.name})
+                await self._write(existing, cfg, voice)
+                return named_handle("bolna", existing)
+            created = await self._put(
+                "POST",
+                "/v2/agent",
+                route="/v2/agent",
+                body=self._agent_body(cfg, placed=False, voice=voice, tools=None),
+            )
+            raw = _text(created.get("agent_id"))
+            if raw is None:
+                raise _bad_response("The voice platform did not return an agent id.")
+            ref = named_handle("bolna", raw)
+            try:
+                await self._save_placed(raw, cfg, voice, None)
+            except ProblemError:
+                # The caller never learns the id of an agent whose create raised, so nobody
+                # else could remove it.
+                await self.delete_agent(ref)
+                raise
+            return ref
 
     async def update_agent(self, ref: EngineAgentRef, cfg: AgentConfig) -> None:
-        await self._write(vendor_id(ref), cfg, await self._voice_name(cfg))
+        await self._write(vendor_id(ref), cfg, await self._agent_voice(cfg))
 
-    async def _write(self, raw: str, cfg: AgentConfig, voice_name: str) -> None:
-        tools = held_tools(await self.read_agent(raw))
-        await self.request(
-            "PUT",
-            f"/v2/agent/{raw}",
-            route="/v2/agent/{id}",
-            json=self._agent_body(cfg, placed=False, voice_name=voice_name, tools=tools),
-        )
-        await self._save_placed(raw, cfg, voice_name, tools)
+    async def _write(self, raw: str, cfg: AgentConfig, voice: _AgentVoice) -> None:
+        async with writing_agent("bolna", raw):
+            tools = held_tools(await self.read_agent(raw))
+            await self._put(
+                "PUT",
+                f"/v2/agent/{raw}",
+                route="/v2/agent/{id}",
+                body=self._agent_body(cfg, placed=False, voice=voice, tools=tools),
+            )
+            await self._save_placed(raw, cfg, voice, tools)
 
     async def _save_placed(
-        self, raw: str, cfg: AgentConfig, voice_name: str, tools: Mapping[str, Any] | None
+        self, raw: str, cfg: AgentConfig, voice: _AgentVoice, tools: Mapping[str, Any] | None
     ) -> None:
-        body = self._agent_body(cfg, placed=True, voice_name=voice_name, tools=tools)
+        body = self._agent_body(cfg, placed=True, voice=voice, tools=tools)
         await self.save_placed_version(raw, body)
+
+    async def edit_tools(
+        self, raw: str, change: Callable[[dict[str, Any]], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Replace the agent's `api_tools` with `change(held)` in the version that answers and
+        in the one that places, and return what was saved. Each document is read whole and put
+        back whole, so the same lock covers this and a publish."""
+        async with writing_agent("bolna", raw):
+            live = await self.read_agent(raw)
+            tools = change(held_tools(live) or {"tools": [], "tools_params": {}})
+            await self._put(
+                "PUT",
+                f"/v2/agent/{raw}",
+                route="/v2/agent/{id}",
+                body=_with_tools(live, tools),
+            )
+            version = await self.placed_version(raw)
+            if version is not None:
+                saved = await self.request(
+                    "GET",
+                    f"/v2/agent/{raw}/versions/{version}",
+                    route="/v2/agent/{id}/versions/{version}",
+                )
+                await self.save_placed_version(raw, _with_tools(saved, tools))
+        return tools
 
     async def save_placed_version(self, raw: str, body: dict[str, Any]) -> None:
         """Save `body` as the version placed calls run on, over the one held already."""
         held = await self.placed_version(raw)
         if held is None:
-            await self.request(
+            await self._put(
                 "POST",
                 f"/v2/agent/{raw}/versions",
                 route="/v2/agent/{id}/versions",
-                json={**body, "version_name": PLACED_VERSION},
+                body={**body, "version_name": PLACED_VERSION},
             )
             return
-        await self.request(
+        await self._put(
             "PUT",
             f"/v2/agent/{raw}/versions/{held}",
             route="/v2/agent/{id}/versions/{version}",
-            json=body,
+            body=body,
         )
 
     async def placed_version(self, raw: str) -> str | None:
@@ -811,15 +1086,19 @@ class BolnaEngine:
         """`PATCH /v2/agent/{id}` touches only what it names (`patch_update.md`), so the voice,
         the tools and the number stay. The placed version is left alone: a paused account's
         dials are refused by our own gate."""
-        await self.request(
-            "PATCH",
-            f"/v2/agent/{vendor_id(ref)}",
-            route="/v2/agent/{id}",
-            json={
-                "agent_config": {"agent_welcome_message": opening_line.strip()},
-                "agent_prompts": {"task_1": {"system_prompt": system_prompt}},
-            },
-        )
+        raw = vendor_id(ref)
+        # Under the lock: a tool sync that read the agent before this would put the old words
+        # back.
+        async with writing_agent("bolna", raw):
+            await self.request(
+                "PATCH",
+                f"/v2/agent/{raw}",
+                route="/v2/agent/{id}",
+                json={
+                    "agent_config": {"agent_welcome_message": wire_text(opening_line.strip())},
+                    "agent_prompts": {"task_1": {"system_prompt": wire_text(system_prompt)}},
+                },
+            )
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         raw = vendor_id(ref)
@@ -850,9 +1129,11 @@ class BolnaEngine:
         return AgentSnapshot(
             engine_agent_ref=ref,
             name=_NAME_TAG_RE.sub("", name) if name else None,
-            system_prompt=prompt if isinstance(prompt, str) else None,
+            system_prompt=wire_text(prompt.removesuffix(_CALL_ID_LINE))
+            if isinstance(prompt, str)
+            else None,
             system_prompt_readable=isinstance(prompt, str),
-            greeting=greeting if isinstance(greeting, str) else "",
+            greeting=wire_text(greeting) if isinstance(greeting, str) else "",
             greeting_readable="agent_welcome_message" in data,
             knowledge_base_refs=[],
             knowledge_base_refs_readable=True,
@@ -897,7 +1178,8 @@ class BolnaEngine:
         opening = fill_spoken_line(ctx.opening or "", values)
         if not opening:
             agent = await self.read_agent(raw)
-            opening = fill_spoken_line(_text(agent.get("agent_welcome_message")) or "", values)
+            held = _text(agent.get("agent_welcome_message")) or ""
+            opening = fill_spoken_line(wire_text(held), values)
         if not opening:
             raise _dial_precondition(
                 missing="opening line",
@@ -910,6 +1192,9 @@ class BolnaEngine:
             "recipient_phone_number": to,
             "user_data": {
                 **variables,
+                # The date Bolna adds to every prompt is the zone's named here, and a US one
+                # where none is (`prompting/using-context.md`, "Setting the timezone").
+                **CALL_CLOCK,
                 FIRST_WORDS_VARIABLE: opening,
                 # Read back from `context_details`, so a dial whose answer was lost is still
                 # matched to the row written before it.
@@ -948,7 +1233,7 @@ class BolnaEngine:
         telephony = _mapping(payload.get("telephony_data"))
         usage = _mapping(payload.get("usage_breakdown"))
         turns, unparsed = parse_transcript(payload.get("transcript"), call_id)
-        inbound = telephony.get("call_type") == "inbound"
+        inbound = (telephony.get("call_type") or payload.get("direction")) == "inbound"
         human, ours = _text(payload.get("user_number")), _text(payload.get("agent_number"))
         agent = _text(payload.get("agent_id"))
         duration = _int(payload.get("conversation_duration"))
@@ -976,7 +1261,9 @@ class BolnaEngine:
             engine_call_id=call_id,
             engine_agent_ref=named_handle("bolna", agent) if agent else None,
             direction="inbound" if inbound else "outbound",
-            status=our_status(raw_status, reason),
+            status="voicemail"
+            if payload.get("answered_by_voice_mail") is True and raw_status in _TERMINAL_RAW
+            else our_status(raw_status, reason, talked_s=duration),
             raw_status=raw_status,
             terminal=raw_status in _TERMINAL_RAW,
             billable_ready=raw_status in _TERMINAL_RAW,
@@ -990,7 +1277,7 @@ class BolnaEngine:
             transcript_lines_unparsed=unparsed,
             billable_ready_at=ended if raw_status in _TERMINAL_RAW else None,
             engine_summary=_text(payload.get("summary")),
-            quality=parse_quality(_mapping(payload.get("latency_data"))),
+            quality=parse_quality(_mapping(payload.get("latency_data")), usage),
             llm_usage=parse_llm_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
@@ -1007,7 +1294,30 @@ class BolnaEngine:
         )
 
     async def get_call_timeline(self, call_id: str) -> CallTimeline | None:
-        return None
+        """What Bolna times in each turn (`concepts/call-latencies.md`): the model's first words
+        and the voice starting on them. It does not say when the caller stopped speaking, so
+        the waits before the model are left unknown."""
+        payload = await self.request(
+            "GET", f"/executions/{vendor_id(call_id)}", route="/executions/{id}"
+        )
+        latency = _mapping(payload.get("latency_data"))
+        spoken = {
+            turn.get("turn"): _int(turn.get("time_to_first_token"))
+            for turn in _rows(_mapping(latency.get("synthesizer")), "turns")
+        }
+        turns = [
+            TurnTiming(
+                turn=number,
+                model_first_sentence_ms=_int(row.get("time_to_first_token")),
+                voice_ms=spoken.get(number),
+            )
+            for row in _rows(_mapping(latency.get("llm")), "turns")
+            # The welcome message is turn -1 and nobody waited for it.
+            if (number := _int(row.get("turn"))) is not None and number > 0
+        ]
+        if not turns:
+            return None
+        return CallTimeline(turns=sorted(turns, key=lambda turn: turn.turn))
 
     def placed_reference(self, snapshot: ExecutionSnapshot) -> str | None:
         """Our `calls.id`, sent with the dial and returned in `context_details`."""
@@ -1019,16 +1329,27 @@ class BolnaEngine:
     def recording_source(self, snapshot: ExecutionSnapshot) -> EngineRecordingSource | None:
         """The recording behind our key: required on every request since the week of 30 Nov
         2026 (`changelog/november-2026.md`, "API key authentication for recording URLs")."""
-        if self._api_key is None or not snapshot.terminal or snapshot.recording_url is None:
+        if snapshot.recording_url is None:
+            return None
+        return self._recording(snapshot, "call")
+
+    def transfer_recording_source(
+        self, snapshot: ExecutionSnapshot
+    ) -> EngineRecordingSource | None:
+        """The recording of the leg a person took, which needs our key as the first does."""
+        if snapshot.handoff is None or snapshot.handoff.recording_url is None:
+            return None
+        return self._recording(snapshot, "transfer")
+
+    def _recording(self, snapshot: ExecutionSnapshot, kind: str) -> EngineRecordingSource | None:
+        if self._api_key is None or not snapshot.terminal:
             return None
         raw = vendor_id(snapshot.engine_call_id)
         return EngineRecordingSource(
-            url=f"{self._base_url.rstrip('/')}/recordings/call/{quote(raw, safe='')}",
+            url=f"{self._base_url.rstrip('/')}/recordings/{kind}/{quote(raw, safe='')}",
             rules=RecordingFetchRules(
                 # The address redirects to where the file is kept (`changelog/may-2026.md`).
-                allowed_hosts=frozenset(
-                    {_API_HOST, "bolna-call-recordings.s3.us-east-1.amazonaws.com"}
-                ),
+                allowed_hosts=_RECORDING_HOSTS,
                 content_types=frozenset({"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"}),
             ),
             auth_headers={"Authorization": f"Bearer {self._api_key}"},
@@ -1039,9 +1360,10 @@ class BolnaEngine:
         """Every call of every agent since `since`, one agent at a time: Bolna lists no
         account-wide history (`executions/get_executions.md`)."""
         now = datetime.now(UTC)
-        agents, reason, pages = await self._agents()
+        reason: ListingIncompleteReason | None = None
+        pages = 1
         snapshots: dict[str, ExecutionSnapshot] = {}
-        for row in agents:
+        for row in await self._agents():
             start = since.astimezone(UTC)
             while start < now:
                 until = min(start + _LISTING_STEP, now)
@@ -1061,7 +1383,9 @@ class BolnaEngine:
                     found = _rows(payload, "executions")
                     before = len(snapshots)
                     for item in found:
-                        snapshot = self._snapshot({"agent_id": row["id"], **item})
+                        # A listed row may leave its agent out; it was asked for by agent.
+                        agent = item.get("agent_id") or row["id"]
+                        snapshot = self._snapshot({**item, "agent_id": agent})
                         snapshots.setdefault(snapshot.engine_call_id, snapshot)
                     more = payload.get("has_more")
                     if more is not True:
@@ -1192,6 +1516,10 @@ class BolnaEngine:
         return None
 
     async def release_number(self, number: ProvisionedNumber) -> None:
+        if self._number_id(number).startswith(_TRUNK_NUMBER):
+            # The carrier rents it, not Bolna; taking it off the agent is all there is to do.
+            await self.unbind_inbound_number(number)
+            return
         await self.request(
             "DELETE",
             f"/phone-numbers/{self._number_id(number)}",
@@ -1200,6 +1528,8 @@ class BolnaEngine:
         )
 
     async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
+        if get_settings().bolna_telephony_provider == "trunk":
+            return await self._trunk_numbers()
         payload = await self.request("GET", "/phone-numbers/all", route="/phone-numbers/all")
         held: list[ProvisionedNumber] = []
         for row in _rows(payload):
@@ -1219,6 +1549,35 @@ class BolnaEngine:
             )
         return held
 
+    async def _trunk_numbers(self) -> list[ProvisionedNumber]:
+        """The numbers on our own carrier's SIP trunks (`api-reference/trunks/list.md`), which
+        are assigned to an agent by a route of their own."""
+        payload = await self.request("GET", "/trunk/trunks", route="/trunk/trunks")
+        return [
+            ProvisionedNumber(
+                e164=e164,
+                provider=_text(trunk.get("preset")),
+                engine_number_ref=named_handle("bolna", f"{_TRUNK_NUMBER}{raw}"),
+                engine_owned=False,
+                answering_agent_ref=named_handle("bolna", agent)
+                if (agent := _text(row.get("agent_id"))) is not None
+                else None,
+            )
+            for trunk in _rows(payload, "trunks")
+            for row in _rows(trunk, "numbers")
+            if (e164 := _text(row.get("e164")) or "").startswith("+")
+            and (raw := _text(row.get("id"))) is not None
+        ]
+
+    async def _assign_trunk_number(self, raw: str, agent: str | None) -> None:
+        await self.request(
+            "PATCH",
+            f"/trunk/numbers/{raw.removeprefix(_TRUNK_NUMBER)}",
+            route="/trunk/numbers/{id}",
+            absent_is_success=agent is None,
+            json={"agent_id": agent},
+        )
+
     @staticmethod
     def _number_id(number: ProvisionedNumber) -> str:
         if not number.engine_number_ref:
@@ -1233,20 +1592,30 @@ class BolnaEngine:
         return vendor_id(number.engine_number_ref)
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
+        raw = self._number_id(number)
+        if raw.startswith(_TRUNK_NUMBER):
+            await self._assign_trunk_number(raw, vendor_id(ref))
+            return
         await self.request(
             "POST",
             "/inbound/setup",
             route="/inbound/setup",
-            json={"agent_id": vendor_id(ref), "phone_number_id": self._number_id(number)},
+            # An agent may answer several numbers; without this a second one would unlink the
+            # first (`inbound/agent.md`, `allow_multiple`).
+            json={"agent_id": vendor_id(ref), "phone_number_id": raw, "allow_multiple": True},
         )
 
     async def unbind_inbound_number(self, number: ProvisionedNumber) -> None:
+        raw = self._number_id(number)
+        if raw.startswith(_TRUNK_NUMBER):
+            await self._assign_trunk_number(raw, None)
+            return
         await self.request(
             "POST",
             "/inbound/unlink",
             route="/inbound/unlink",
             absent_is_success=True,
-            json={"phone_number_id": self._number_id(number)},
+            json={"phone_number_id": raw},
         )
 
     # --- knowledge: ours, through the lookup tool ----------------------------------------
@@ -1275,28 +1644,45 @@ class BolnaEngine:
     ) -> LlmCredentialPlacement:
         raise engine_lacks("llm", engine=self.name)
 
-    async def installed_keys(self) -> frozenset[str]:
-        """Which of our three keys Bolna holds (`GET /providers`, names only)."""
+    async def installed_keys(self) -> dict[str, str]:
+        """Which of our three keys Bolna holds, each with its masked value
+        (`api-reference/providers/get.md`: all but the last characters are `x`)."""
         payload = await self.request("GET", "/providers", route="/providers")
-        return frozenset(
-            name
+        return {
+            name: _text(row.get("provider_value")) or ""
             for row in _rows(payload, "providers")
-            if (name := _text(row.get("provider_name"))) in _PROVIDER_KEYS
-        )
+            if (name := _text(row.get("provider_name"))) in _PROVIDER_KEYS and name is not None
+        }
 
-    async def install_own_keys(self) -> tuple[str, ...]:
-        """Put our speech and model keys in Bolna's integrations, replacing what is there, and
-        return the settings still missing. A leg with no key of ours is billed at Bolna's own
-        rates on top of its fee, so a gap is reported rather than passed over."""
+    async def install_own_keys(
+        self,
+        values: Mapping[str, str] | None = None,
+        *,
+        replace_settings: frozenset[str] | None = None,
+    ) -> KeysInstalled:
+        """Put our speech and model keys in Bolna's integrations. A leg with no key of ours is
+        billed at Bolna's own rates on top of its fee, so a gap is reported rather than passed
+        over.
+
+        `values` are the keys by setting name, for a caller that read them newer than this
+        process's settings. `replace_settings` names the ones to replace whatever is there; a
+        key outside it whose visible end is ours is left, because replacing one is a delete and
+        an add and a call between the two runs on Bolna's. None replaces all three."""
         settings = get_settings()
         held = await self.installed_keys()
+        installed: list[str] = []
         missing: list[str] = []
         for name, setting in _PROVIDER_KEYS.items():
-            value = (getattr(settings, setting) or "").strip()
+            stored = values.get(setting) if values is not None else None
+            value = (stored or getattr(settings, setting) or "").strip()
             if not value:
                 missing.append(setting)
                 continue
             if name in held:
+                end = held[name].lstrip("x*")
+                asked = replace_settings is None or setting in replace_settings
+                if not asked and (not end or value.endswith(end)):
+                    continue
                 await self.request(
                     "DELETE",
                     f"/providers/{name}",
@@ -1309,7 +1695,8 @@ class BolnaEngine:
                 route="/providers",
                 json={"provider_name": name, "provider_value": value},
             )
-        return tuple(missing)
+            installed.append(setting)
+        return KeysInstalled(tuple(installed), tuple(missing))
 
     async def own_key_state(self) -> OwnVoiceKeyState:
         state = own_key_state()
@@ -1332,10 +1719,11 @@ class BolnaEngine:
         """Which voice an agent speaks is decided by its voice alone on this engine."""
 
     async def _voices(
-        self, provider: str, *, language: str
+        self, provider: str, *, language: str, model: str | None = None
     ) -> tuple[list[tuple[str, dict[str, Any]]], bool]:
-        """`(model, voice row)` for every voice `provider` offers in `language`, and whether
-        the listing was whole (`api-reference/voice/get_providers.md`, `get_all.md`)."""
+        """`(model, voice row)` for every voice `provider` offers in `language`, of one `model`
+        when it is named, and whether the listing was whole (`api-reference/voice/
+        get_providers.md`, `get_all.md`)."""
         listing = await self.request(
             "GET",
             "/api/v1/voice-config/tts",
@@ -1350,9 +1738,11 @@ class BolnaEngine:
             return [], True
         found: list[tuple[str, dict[str, Any]]] = []
         whole = True
-        for model in _rows(row, "models"):
-            model_id, internal = _text(model.get("model_id")), _text(model.get("id"))
-            if model_id is None or model.get("is_supported") is False:
+        for offered in _rows(row, "models"):
+            model_id, internal = _text(offered.get("model_id")), _text(offered.get("id"))
+            if model_id is None or internal is None or offered.get("is_supported") is False:
+                continue
+            if model is not None and model_id != model:
                 continue
             for page in range(1, _MAX_PAGES + 1):
                 payload = await self.request(
@@ -1362,7 +1752,7 @@ class BolnaEngine:
                     params={
                         "language": language,
                         "provider_id": provider_id,
-                        **({"model_id": internal} if internal else {}),
+                        "model_id": internal,
                         "page": page,
                         "page_size": _VOICE_PAGE_SIZE,
                     },
@@ -1379,8 +1769,15 @@ class BolnaEngine:
         voices: dict[str, HostedVoice] = {}
         complete = True
         for tag in offered_language_tags():
-            base = _base_language(tag)
-            found, whole = await self._voices(CLEAR_PROVIDER, language=base)
+            base = _base_language(tag, CLEAR_PROVIDER)
+            found, whole = await self._voices(
+                CLEAR_PROVIDER, language=base, model=get_settings().own_stack_clear_tts_model
+            )
+            if not found and whole:
+                # The model the console names has no voice in this language.
+                found, whole = await self._voices(
+                    CLEAR_PROVIDER, language=base, model=CLEAR_EVERY_LANGUAGE_MODEL
+                )
             complete = complete and whole
             for model, row in found:
                 speaker = _text(row.get("voice_id"))
@@ -1405,11 +1802,13 @@ class BolnaEngine:
         complete = True
         wanted = get_settings().own_stack_studio_tts_model
         for tag in offered_language_tags():
-            found, whole = await self._voices(STUDIO_PROVIDER, language=_base_language(tag))
+            found, whole = await self._voices(
+                STUDIO_PROVIDER, language=_base_language(tag, STUDIO_PROVIDER), model=wanted
+            )
             complete = complete and whole
-            for model, row in found:
+            for _model, row in found:
                 voice_id = _text(row.get("voice_id"))
-                if voice_id is None or voice_id in voices or model != wanted:
+                if voice_id is None or voice_id in voices:
                     continue
                 voices[voice_id] = HostedVoice(
                     voice_id=voice_id,
@@ -1425,25 +1824,69 @@ class BolnaEngine:
             voices=list(voices.values()), provider=STUDIO_PROVIDER, complete=complete
         )
 
-    async def _voice_name(self, cfg: AgentConfig) -> str:
-        """The display name Bolna requires beside a voice id (`create.md`, `SarvamTtsConfig`).
+    async def _agent_voice(self, cfg: AgentConfig) -> _AgentVoice:
+        """The agent's voice with the name Bolna requires beside its id, and its backup.
         Refused when Bolna does not list the voice: it would refuse the publish itself, in
         words an owner cannot act on."""
-        voice = spoken_voice(cfg)
+        spoken = spoken_voice(cfg)
+        if spoken.provider == STUDIO_PROVIDER:
+            spoken = replace(spoken, model=_studio_model(spoken.model))
         found, whole = await self._voices(
-            voice.provider, language=_base_language(cfg.language_primary)
+            spoken.provider,
+            language=_base_language(cfg.language_primary, spoken.provider),
+            model=spoken.model,
         )
-        for _model, row in found:
-            if _text(row.get("voice_id")) == voice.voice_id:
-                return _text(row.get("name")) or voice.voice_id
-        if not whole:
-            return voice.voice_id
-        raise ProblemError(
-            kind="business_rule",
-            code="engine_voice_not_in_catalogue",
-            title="This voice is not offered",
-            detail="The agent's voice cannot be used for calls in its language.",
-            remediation="Choose another voice on the agent's voice settings.",
+        row = next((r for _m, r in found if _text(r.get("voice_id")) == spoken.voice_id), None)
+        if row is None and whole:
+            raise ProblemError(
+                kind="business_rule",
+                code="engine_voice_not_in_catalogue",
+                title="This voice is not offered",
+                detail="The agent's voice cannot be used for calls in its language.",
+                remediation="Choose another voice on the agent's voice settings.",
+            )
+        row = row or {}
+        return _AgentVoice(
+            spoken=spoken,
+            name=_text(row.get("name")) or spoken.voice_id,
+            backup=await self._backup_voice(cfg, spoken, _text(row.get("gender"))),
+        )
+
+    async def _backup_voice(
+        self, cfg: AgentConfig, spoken: SpokenVoice, gender: str | None
+    ) -> _AgentVoice | None:
+        """A voice of our other provider in the call's language and, where both are known, the
+        same gender, spoken only if the agent's own provider fails mid-call. Never a reason to
+        refuse a publish."""
+        if spoken.provider == CLEAR_PROVIDER:
+            provider, key = STUDIO_PROVIDER, "cartesia_api_key"
+            model = _studio_model(get_settings().own_stack_studio_tts_model)
+        else:
+            provider, key, model = CLEAR_PROVIDER, "sarvam_voice_api_key", _BACKUP_CLEAR_MODEL
+        if not _held(key):
+            return None
+        try:
+            found, _whole = await self._voices(
+                provider, language=_base_language(cfg.language_primary, provider), model=model
+            )
+        except ProblemError as exc:
+            log.warning("engine_backup_voice_unread", extra={"reason": exc.code})
+            return None
+        rows = [row for _model, row in found if _text(row.get("voice_id"))]
+        if not rows:
+            return None
+        chosen = min(
+            rows,
+            key=lambda row: (
+                gender is not None and _text(row.get("gender")) != gender,
+                row.get("is_native") is not True,
+                str(row["voice_id"]),
+            ),
+        )
+        voice_id = str(chosen["voice_id"]).strip()
+        return _AgentVoice(
+            spoken=SpokenVoice(provider, model, voice_id),
+            name=_text(chosen.get("name")) or voice_id,
         )
 
     async def preview_own_key_voice(
@@ -1454,8 +1897,10 @@ class BolnaEngine:
         language: str | None,
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
-        from apps.api.engine.cartesia_voices import speak
+        """One line in either rung's voice, spoken by its provider and not by Bolna."""
+        from apps.api.engine import cartesia_voices, sarvam_voices
 
+        speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
 
     async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
@@ -1478,9 +1923,11 @@ class BolnaEngine:
 
 __all__ = [
     "BOLNA_CAPABILITIES",
+    "EXECUTION_VARIABLE",
     "FIRST_WORDS_VARIABLE",
     "HANDOFF_TOOL_NAME",
     "PLACED_VERSION",
+    "PLATFORM_DOCUMENT_VALUES",
     "BolnaEngine",
     "held_tools",
     "name_tag",
@@ -1488,4 +1935,5 @@ __all__ = [
     "parse_quality",
     "parse_transcript",
     "webhook_address",
+    "wire_text",
 ]

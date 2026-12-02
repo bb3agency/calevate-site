@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import quote
 
@@ -257,6 +257,9 @@ class VendorAction:
     header_names: frozenset[str]
     enabled: bool
     speak_before: str | None = None
+    #: The value of our header, on an engine that returns it (ThinnestAI never does), so a
+    #: secret that is not the one we hold is seen rather than assumed.
+    secret: str | None = field(default=None, repr=False)
 
     def matches(self, wanted: ActionDefinition) -> bool:
         """Does the vendor hold exactly what we would send, our header included?"""

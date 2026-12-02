@@ -1,7 +1,7 @@
 """Our own call loop's agents and calls (D-1097)
 
 Revision ID: f7b1d9c3a5e8
-Revises: d1f8a3c6e2b9
+Revises: e5a1c7d3b904
 Create Date: 2026-12-02 22:30:00.000000
 
 `ENGINE=pipecat` has no vendor holding its agents and calls, so they are held here.
@@ -37,7 +37,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "f7b1d9c3a5e8"
-down_revision: str | None = "d1f8a3c6e2b9"
+down_revision: str | None = "e5a1c7d3b904"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

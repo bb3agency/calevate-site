@@ -28,10 +28,17 @@ from apps.api.engine.fake import (
 from apps.api.engine.thinnest import BASE_URL as THINNEST_BASE_URL
 from apps.api.engine.thinnest import ThinnestEngine
 from calevate_shared.engine import VoiceEngine
+from tests.engine_subjects.bolna import BOLNA
+from tests.engine_subjects.subject import Subject
 
-#: FOUR SUBJECTS, ONE OF THEM A REAL ADAPTER.
+#: The engines on our own keys (D-1097), each over a double of its vendor in a module of its
+#: own under `tests/engine_subjects/`. Adding one is its import and its name here.
+OWN_KEY_SUBJECTS: dict[str, Subject] = {subject.engine_id: subject for subject in (BOLNA,)}
+
+#: THE SUBJECTS.
 #:
-#: `thinnest` is the production adapter, over a stub of its documented REST surface.
+#: `thinnest` is the production adapter, over a stub of its documented REST surface, and
+#: `OWN_KEY_SUBJECTS` are the two it is being replaced by.
 #:
 #: `fake-restricted` is the `FakeEngine` class running an engine-dictates-speech descriptor
 #: with a signed-webhook verifier, so the speech-control refusals and the `hmac` branch stay
@@ -47,6 +54,7 @@ ENGINE_IDS = [
     "fake-restricted",
     "fake-deployed",
     "thinnest",
+    *OWN_KEY_SUBJECTS,
 ]
 
 
@@ -377,6 +385,11 @@ VendorHandler = Callable[[httpx.Request], httpx.Response]
 #: answer 429 forever cannot leak into the next clause's subject.
 TRANSPORT_RECIPES: dict[str, Callable[[VendorHandler], VoiceEngine]] = {
     "thinnest": _thinnest_engine,
+    **{
+        engine_id: subject.over
+        for engine_id, subject in OWN_KEY_SUBJECTS.items()
+        if subject.over is not None
+    },
 }
 
 
@@ -436,6 +449,8 @@ def make_engine(engine_id: str, *, listing_rows: int = 1) -> VoiceEngine:
         )
     if engine_id == "thinnest":
         return _thinnest_engine(_thinnest_handler(listing_rows=listing_rows))
+    if engine_id in OWN_KEY_SUBJECTS:
+        return OWN_KEY_SUBJECTS[engine_id].make(listing_rows > 1)
     raise AssertionError(f"no engine in the roster is called {engine_id!r}")
 
 
@@ -479,6 +494,8 @@ def saturated(engine: VoiceEngine) -> VoiceEngine:
                 to_e164="+911140000000",
             )
         return saturated_fake
+    if engine.name in OWN_KEY_SUBJECTS:
+        return OWN_KEY_SUBJECTS[engine.name].make(True)
     assert isinstance(engine, ThinnestEngine), f"no saturation recipe for {type(engine).__name__}"
     return make_engine("thinnest", listing_rows=THINNEST_FULL_PAGE)
 

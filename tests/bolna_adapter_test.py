@@ -1,0 +1,488 @@
+"""The Bolna adapter where a mistake would reach a caller, a bill or another agent (D-1097).
+
+Bolna is `tests/engine_subjects/bolna.BolnaDouble`, its documented REST surface in memory. What
+the contract asks of every engine is the conformance suite's; this file is what is Bolna's own.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Iterator
+from typing import Any
+
+import httpx
+import pytest
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.engine.bolna import (
+    EXECUTION_VARIABLE,
+    BolnaEngine,
+    parse_llm_usage,
+    parse_transcript,
+    webhook_address,
+    wire_text,
+)
+from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
+from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
+from apps.api.engine.vendor_http import EngineRateLimitedError
+from apps.api.reliability.engine_intake_keys import engine_callback_secret
+from apps.workers import bolna_keys
+from calevate_shared.engine import AgentConfig, CallContext, HandoffSpec, compose_engine_prompt
+from calevate_shared.engine_scope import vendor_id
+from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
+
+CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
+
+
+@pytest.fixture(autouse=True)
+def keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
+        monkeypatch.setattr(get_settings(), name, f"{name}-value")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    yield
+
+
+def _cfg(**changes: Any) -> AgentConfig:
+    values: dict[str, Any] = {
+        "tenant_id": "0199a0b0-0000-7000-8000-000000000001",
+        "agent_id": "0199a0b0-0000-7000-8000-000000000002",
+        "name": "Varsha",
+        "business": "Sunrise",
+        "direction": "both",
+        "language_primary": "te-IN",
+        "system_prompt": "Greet {{lead_name}} and offer {{offer}}. Say {sic} as written.",
+        "opening_line": "",
+        "engine_voice_id": "sarvam-v3-priya",
+        "webhook_url": "https://hooks.calevate.example/hooks/v1/engine/bolna",
+    }
+    return AgentConfig(**{**values, **changes})
+
+
+def _task(document: dict[str, Any]) -> dict[str, Any]:
+    tools: dict[str, Any] = document["tasks"][0]["tools_config"]
+    return tools
+
+
+def _tool(name: str = "arrange_return_call") -> ActionDefinition:
+    return ActionDefinition(
+        name=name,
+        description="Book a call back.",
+        url=f"https://api.calevate.example/v1/worker/engine-actions/bolna/{name}?agent=x",
+        parameters=(
+            ActionParam("callback_date", "The day.", True),
+            ActionParam("note", "What for.", False),
+        ),
+    )
+
+
+# --- fields nobody filled -------------------------------------------------------------
+
+
+def test_a_field_travels_in_the_form_that_is_blank_when_unfilled_and_comes_back_whole() -> None:
+    """Bolna says `{{name}}` as `{name}` when nobody filled it and `{name}` as nothing, so the
+    two are exchanged on the way out; a brace the client typed is then spoken as typed."""
+    ours = 'Name: {{lead_name}}. Keep {sic} and {"json": 1} and {{a.b}}.'
+    sent = wire_text(ours)
+    assert sent == 'Name: {lead_name}. Keep {{sic}} and {"json": 1} and {{a.b}}.'
+    assert wire_text(sent) == ours
+
+
+async def test_the_engine_holds_our_prompt_and_reads_it_back_as_we_composed_it() -> None:
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _cfg()
+    ref = await engine.create_agent(cfg)
+    held = vendor.agents[vendor_id(ref)]["agent_prompts"]["task_1"]["system_prompt"]
+    # An unanswered lookup leaves the line blank rather than a field name to say aloud.
+    assert "{today}" in held and "{{today}}" not in held
+    assert held.endswith(f"{{{EXECUTION_VARIABLE}}}")
+    assert (await engine.get_agent(ref)).system_prompt == compose_engine_prompt(cfg)
+
+
+async def test_both_versions_exist_and_only_the_answering_one_asks_who_is_calling() -> None:
+    vendor = BolnaDouble()
+    ref = await over(vendor).create_agent(_cfg())
+    raw = vendor_id(ref)
+    lookup = vendor.agents[raw]["ingest_source_config"]
+    assert lookup["source_auth_token"] == engine_callback_secret("bolna")
+    placed = vendor.placed(raw)["body"]["agent_config"]
+    assert placed["agent_welcome_message"] == "{first_words}"
+    assert "ingest_source_config" not in placed
+
+
+# --- backups --------------------------------------------------------------------------
+
+
+async def test_each_leg_has_a_backup_on_another_of_our_keys() -> None:
+    vendor = BolnaDouble()
+    ref = await over(vendor).create_agent(_cfg())
+    tools = _task(vendor.agents[vendor_id(ref)])
+    assert [f["provider"] for f in tools["transcriber"]["fallbacks"]] == ["gemini"]
+    assert [f["provider"] for f in tools["llm_agent"]["llm_config"]["fallbacks"]] == ["sarvam"]
+    (voice,) = tools["synthesizer"]["fallbacks"]
+    # The other provider, and the same gender as the agent's own voice.
+    assert (voice["provider"], voice["provider_config"]["voice_id"]) == ("cartesia", "cv-female")
+
+
+async def test_a_studio_agent_backs_up_to_a_voice_of_the_other_provider() -> None:
+    vendor = BolnaDouble()
+    cfg = _cfg(engine_voice_id=None, engine_byok_voice_id="cv-male")
+    ref = await over(vendor).create_agent(cfg)
+    speech = _task(vendor.agents[vendor_id(ref)])["synthesizer"]
+    assert speech["provider"] == "cartesia"
+    assert speech["fallbacks"][0]["provider_config"]["voice_id"] == "shubh"
+
+
+async def test_a_refused_backup_never_costs_the_publish(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(
+        "apps.api.engine.bolna.alert", lambda _stage, code, **_kw: raised.append(code)
+    )
+    vendor = BolnaDouble()
+    vendor.refuse_backups = True
+    ref = await over(vendor).create_agent(_cfg())
+    assert _task(vendor.agents[vendor_id(ref)])["synthesizer"]["fallbacks"] == []
+    assert set(raised) == {"engine_backups_refused"}
+
+
+@pytest.mark.parametrize(
+    ("model", "start"), [("bulbul:v4-flash", "sarvam-v4-"), ("bulbul:v3", "sarvam-v3-")]
+)
+async def test_the_console_chooses_which_clear_voices_bolna_lists(
+    monkeypatch: pytest.MonkeyPatch, model: str, start: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "own_stack_clear_tts_model", model)
+    voices = (await over(BolnaDouble()).list_hosted_voices()).voices
+    assert voices and all(voice.voice_id.startswith(start) for voice in voices)
+    assert {voice.band for voice in voices} == {"studio"}
+
+
+async def test_a_voice_bolna_does_not_list_is_refused_before_anything_is_made() -> None:
+    vendor = BolnaDouble()
+    with pytest.raises(ProblemError) as refused:
+        await over(vendor).create_agent(_cfg(engine_voice_id="sarvam-v3-nobody"))
+    assert refused.value.code == "engine_voice_not_in_catalogue"
+    assert vendor.agents == {}
+
+
+# --- tools, and the two writers of one document ------------------------------------------
+
+
+async def test_a_tool_reaches_both_versions_and_its_values_survive_a_callers_own_words() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    raw = vendor_id(ref)
+    made = await BolnaActions(engine).create(ref, _tool(), secret="s-1")
+    assert made.matches(_tool()) and made.secret == "s-1" and made.enabled
+    for tools in (
+        vendor.tools(raw),
+        vendor.placed(raw)["body"]["agent_config"]["tasks"][0]["tools_config"]["api_tools"],
+    ):
+        (tool,) = tools["tools"]
+        request = tools["tools_params"][tool["name"]]
+        # Filled whole: pasted into JSON text, a quotation mark in a note would break the body.
+        assert request["param"]["note"] == {"$var": "note"}
+        assert request["param"]["call_id"] == {"$var": EXECUTION_VARIABLE}
+        assert EXECUTION_VARIABLE in tool["parameters"]["required"]
+        # Bolna announces a tool with no line of its own in English.
+        assert request["pre_call_message"] == {"en": ""}
+
+
+async def test_a_publish_keeps_the_tools_and_moves_the_hand_over() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    await BolnaActions(engine).create(ref, _tool(), secret="s-1")
+    person = HandoffSpec(
+        destination_e164="+919000000042", trigger="Asked for a person.", spoken_line="One moment."
+    )
+    await engine.update_agent(ref, _cfg(handoff=person))
+    assert (await engine.get_agent(ref)).handoff_destinations == ("+919000000042",)
+    assert [a.name for a in await BolnaActions(engine).list_actions(ref)] == ["arrange_return_call"]
+    await engine.update_agent(ref, _cfg())
+    assert (await engine.get_agent(ref)).handoff_destinations == ()
+    assert [a.name for a in await BolnaActions(engine).list_actions(ref)] == ["arrange_return_call"]
+
+
+async def test_a_publish_and_a_tool_change_at_once_lose_neither() -> None:
+    """Both read the whole agent and put it back. Interleaved, the later write undoes the
+    earlier one and nothing reports it."""
+    vendor = BolnaDouble()
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0)
+        return vendor(request)
+
+    engine = BolnaEngine(
+        api_key="bn-test",
+        client=httpx.AsyncClient(
+            base_url="https://api.bolna.ai", transport=httpx.MockTransport(slow)
+        ),
+    )
+    ref = await engine.create_agent(_cfg())
+    actions = BolnaActions(engine)
+    await asyncio.gather(
+        *(actions.create(ref, _tool(f"client_tool_{n}"), secret="s") for n in range(4)),
+        engine.update_agent(ref, _cfg(max_call_duration_s=300)),
+    )
+    held = vendor.agents[vendor_id(ref)]
+    assert len(vendor.tools(vendor_id(ref))["tools"]) == 4
+    assert held["tasks"][0]["task_config"]["call_terminate"] == 300
+
+
+async def test_a_pause_survives_a_tool_change() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    await engine.override_call_script(ref, opening_line="We are closed.", system_prompt="Say so.")
+    await BolnaActions(engine).create(ref, _tool(), secret="s")
+    snapshot = await engine.get_agent(ref)
+    assert (snapshot.greeting, snapshot.system_prompt) == ("We are closed.", "Say so.")
+
+
+async def test_a_half_read_agent_is_never_written_back() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    del vendor.agents[vendor_id(ref)]["agent_welcome_message"]
+    with pytest.raises(ProblemError) as refused:
+        await BolnaActions(engine).create(ref, _tool(), secret="s")
+    assert refused.value.code == "engine_bad_response"
+
+
+def test_a_name_the_engine_acts_on_itself_is_sent_under_another() -> None:
+    """An action called `book_appointment` would be answered "the host isn't available" by
+    Bolna's calendar code, whatever our door said."""
+    assert wire_name("book_appointment") != "book_appointment"
+    for name in ("book_appointment", "transfer_call_now", "arrange_return_call", "our_story"):
+        assert our_name(wire_name(name)) == name
+        assert our_name(f"custom_task_{wire_name(name)}") == name
+
+
+async def test_a_create_whose_answer_was_lost_is_adopted_and_not_made_twice() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    first = await engine.create_agent(_cfg())
+    again = await engine.create_agent(_cfg())
+    other = await engine.create_agent(_cfg(holder="line-1"))
+    assert first == again != other
+    assert len(vendor.agents) == 2
+
+
+async def test_two_creates_of_one_holder_at_once_make_one_agent() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    refs = await asyncio.gather(*(engine.create_agent(_cfg()) for _ in range(3)))
+    assert len(set(refs)) == 1 and len(vendor.agents) == 1
+
+
+# --- placing a call -----------------------------------------------------------------------
+
+
+async def test_a_dial_fills_every_field_names_its_row_and_says_its_own_opening() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    handle = await engine.start_outbound_call(
+        ref,
+        "+919876543210",
+        CallContext(
+            call_id=CALL_REF,
+            from_e164="+918035739222",
+            lead_name="Asha",
+            opening="Namaste {{lead_name}}.",
+        ),
+    )
+    (body,) = vendor.sent("POST", "/call")
+    assert body["agent_version_id"] == vendor.placed(vendor_id(ref))["id"]
+    assert body["user_data"]["first_words"] == "Namaste Asha."
+    assert body["user_data"]["timezone"] == "Asia/Kolkata"
+    assert body["user_data"]["call_details"] == ""
+    snapshot = await engine.get_execution(handle)
+    assert engine.placed_reference(snapshot) == CALL_REF
+
+
+async def test_a_number_still_being_activated_says_how_long_and_is_not_a_failed_dial() -> None:
+    def vendor(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429, json={"message": "still being activated", "retry_after_seconds": 95}
+        )
+
+    with pytest.raises(EngineRateLimitedError) as held:
+        await over(vendor).request("POST", "/call", route="/call", json={})
+    assert held.value.retry_after_s == 95
+
+
+# --- reading a call -----------------------------------------------------------------------
+
+
+def _read(**changes: Any) -> Any:
+    return over(BolnaDouble())._snapshot(
+        completed_call("e-1", agent="a-1", to="+919876543210", frm=None, **changes)
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({}, "completed"),
+        ({"termination_reason": "declined", "conversation_duration": 0}, "busy"),
+        ({"termination_reason": "no_answer", "conversation_duration": 0}, "no_answer"),
+        ({"termination_reason": "unknown", "conversation_duration": 0}, "no_answer"),
+        ({"termination_reason": None, "conversation_duration": 0}, "no_answer"),
+        # Somebody picked up and put the phone down: reached, however short.
+        ({"termination_reason": "user_hung_up", "conversation_duration": 0}, "completed"),
+        ({"answered_by_voice_mail": True}, "voicemail"),
+        ({"termination_reason": "voicemail_reached"}, "voicemail"),
+        ({"status": "call-disconnected", "termination_reason": None}, "completed"),
+        ({"status": "some-new-word", "termination_reason": None}, "failed"),
+    ],
+)
+def test_what_a_call_came_to_is_read_from_its_reason(changes: dict[str, Any], status: str) -> None:
+    assert _read(**changes).status == status
+
+
+def test_a_call_is_settled_only_once_its_figures_are_in() -> None:
+    """Deliveries arrive in any order; `call-disconnected` carries a status and no figures."""
+    early = _read(status="call-disconnected", termination_reason=None)
+    assert not early.terminal and not early.billable_ready
+    assert _read().billable_ready
+
+
+def test_only_tokens_spent_on_our_own_model_key_are_ours() -> None:
+    usage = parse_llm_usage(completed_call("e", agent="a", to="+1", frm=None)["usage_breakdown"])
+    assert usage is not None
+    assert (usage.input_tokens, usage.output_tokens, usage.cached_input_tokens) == (4100, 120, 3000)
+
+
+def test_a_turn_spoken_over_two_lines_stays_one_turn() -> None:
+    turns, lost = parse_transcript("noise\nassistant: One.\nTwo.\nuser: Yes: now.\n", "c")
+    assert [(t.speaker, t.text) for t in turns] == [("agent", "One. Two."), ("caller", "Yes: now.")]
+    assert lost == 1
+
+
+def test_a_recording_is_asked_for_with_our_key_and_only_of_hosts_bolna_keeps_them_on() -> None:
+    engine = over(BolnaDouble())
+    source = engine.recording_source(_read())
+    assert source is not None
+    assert source.url.endswith("/recordings/call/e-1")
+    assert source.auth_headers["Authorization"] == "Bearer bn-test"
+    # The signed link it redirects to must not be sent our key.
+    assert source.auth_hosts == frozenset({"api.bolna.ai"}) < source.rules.allowed_hosts
+    leg = _read(
+        transfer_call_data={"status": "completed", "duration": 30, "recording_url": "https://x/y"}
+    )
+    second = engine.transfer_recording_source(leg)
+    assert second is not None and second.url.endswith("/recordings/transfer/e-1")
+
+
+async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    handle = await engine.start_outbound_call(
+        ref, "+919876543210", CallContext(call_id=CALL_REF, opening="Hello.")
+    )
+    vendor.executions[vendor_id(handle)]["agent_id"] = vendor_id(ref)
+    from datetime import UTC, datetime, timedelta
+
+    listing = await engine.list_executions(since=datetime.now(UTC) - timedelta(days=20))
+    assert listing.complete
+    assert [(s.engine_call_id, s.engine_agent_ref) for s in listing.snapshots] == [(handle, ref)]
+
+
+# --- keys, numbers, settings ----------------------------------------------------------------
+
+
+async def test_our_keys_are_put_in_place_and_a_right_one_is_left_alone() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    first = await engine.install_own_keys()
+    assert set(vendor.providers) == {"SARVAM", "GOOGLE", "CARTESIA"} and not first.missing
+    again = await engine.install_own_keys(replace_settings=frozenset())
+    assert again.installed == ()
+    vendor.providers["GOOGLE"] = "someone-elses-key-zz"
+    repaired = await engine.install_own_keys(replace_settings=frozenset())
+    assert repaired.installed == ("gemini_api_key",)
+    rotated = await engine.install_own_keys(
+        {"cartesia_api_key": "new-value"}, replace_settings=frozenset({"cartesia_api_key"})
+    )
+    assert rotated.installed == ("cartesia_api_key",)
+    assert vendor.providers["CARTESIA"] == "new-value"
+
+
+async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A call with our key missing still runs, on Bolna's account and at its rates, so nothing
+    else would report it."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+
+    async def stored() -> dict[str, str]:
+        return {}
+
+    async def install(values: Any, *, replace_settings: frozenset[str]) -> Any:
+        return await engine.install_own_keys(values, replace_settings=replace_settings)
+
+    monkeypatch.setattr(bolna_keys, "_stored", stored)
+    monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await bolna_keys.push_bolna_keys({}, {"key": "bolna_api_key"})
+    assert raised == []
+    del vendor.providers["SARVAM"]
+    await bolna_keys.check_bolna_keys({})
+    assert "SARVAM" in vendor.providers and raised == ["bolna_keys_repaired"]
+
+
+async def test_a_key_saved_after_the_process_started_is_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "bolna_api_key", None)
+    engine = BolnaEngine()
+    assert not engine.holds_credentials()
+    monkeypatch.setattr(get_settings(), "bolna_api_key", "bn-live")
+    assert engine.holds_credentials()
+
+
+async def test_a_trunk_number_is_assigned_by_the_trunks_own_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
+    asked: list[tuple[str, str, bytes]] = []
+
+    def vendor(request: httpx.Request) -> httpx.Response:
+        asked.append((request.method, request.url.path, request.content))
+        number = {"id": "n-1", "e164": "+918035739222", "agent_id": None}
+        return httpx.Response(200, json={"trunks": [{"preset": "plivo", "numbers": [number]}]})
+
+    engine = over(vendor)
+    (held,) = await engine.list_engine_numbers()
+    await engine.bind_inbound_number("bolna:a-1", held)
+    await engine.unbind_inbound_number(held)
+    assert asked[1:] == [
+        ("PATCH", "/trunk/numbers/n-1", b'{"agent_id":"a-1"}'),
+        ("PATCH", "/trunk/numbers/n-1", b'{"agent_id":null}'),
+    ]
+
+
+async def test_a_quiet_caller_is_asked_before_the_call_is_ended() -> None:
+    """Both of Bolna's clocks start at the last sound, so a hang-up set below the question
+    would come first."""
+    vendor = BolnaDouble()
+    cfg = _cfg(nudge_after_seconds=15, end_after_silence_seconds=10)
+    ref = await over(vendor).create_agent(cfg)
+    task = vendor.agents[vendor_id(ref)]["tasks"][0]["task_config"]
+    assert task["hangup_after_silence"] > task["trigger_user_online_message_after"] == 15
+    assert task["check_user_online_message"]
+    never = await over(vendor).create_agent(_cfg(holder="h", end_after_silence_seconds=None))
+    assert vendor.agents[vendor_id(never)]["tasks"][0]["task_config"]["hangup_after_silence"] == 0
+
+
+def test_the_webhook_address_carries_the_secret_the_receiver_checks() -> None:
+    address = webhook_address("https://hooks.calevate.example/hooks/v1/engine/bolna")
+    assert address is not None and address.endswith(engine_callback_secret("bolna"))
+    assert webhook_address(None) is None

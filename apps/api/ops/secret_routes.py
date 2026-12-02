@@ -331,6 +331,12 @@ PUSH_OWN_MODEL_KEY_JOB = "push_own_model_key"
 #: The Sarvam voice key the voice comparison speaks on (D-946), and its rotation job.
 COMPARISON_VOICE_SECRET = "sarvam_voice_api_key"
 PUSH_COMPARISON_VOICE_KEY_JOB = "push_voice_comparison_key"
+#: The keys Bolna's calls run on, which its account holds, and its own, which says which account
+#: that is. Saving any of them puts ours there (D-1097, `apps/workers/bolna_keys.py`).
+BOLNA_HELD_SECRETS = frozenset(
+    {"bolna_api_key", STUDIO_VOICE_SECRET, OWN_MODEL_SECRET, COMPARISON_VOICE_SECRET}
+)
+PUSH_BOLNA_KEYS_JOB = "push_bolna_keys"
 
 
 @router.put(
@@ -431,6 +437,13 @@ async def set_secret_route(
             job=PUSH_COMPARISON_VOICE_KEY_JOB,
             payload={"version": record.version},
             dedupe_key=f"comparison-voice-key:{record.version}",
+        )
+    if key in BOLNA_HELD_SECRETS:
+        await enqueue_outbox_once(
+            session,
+            job=PUSH_BOLNA_KEYS_JOB,
+            payload={"key": key, "version": record.version},
+            dedupe_key=f"bolna-keys:{key}:{record.version}",
         )
     tasks.add_task(propagate)
     # Which LLM legs hold a key decides which models are offered; refresh it here rather

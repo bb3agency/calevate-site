@@ -15,10 +15,12 @@ that could disagree with it.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 
+from calevate_shared import spoken_lines
 from calevate_shared.engine import (
     DETAILS_VARIABLE,
     NAME_VARIABLE,
@@ -32,14 +34,44 @@ from calevate_shared.engine import (
     call_reason_value,
     call_variable_value,
     contact_call_variables,
+    introduction_names,
     phone_value,
     said_first_values,
     today_value,
 )
+from calevate_shared.spoken_style import opening_in
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.catalogue import OwnVoiceKeyState
+
+#: The zone an engine works out the date and time of a call in, sent with a call's values.
+CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
+
+
+@dataclass(frozen=True, slots=True)
+class KeysInstalled:
+    """What putting our keys in an engine's account came to, by setting name."""
+
+    installed: tuple[str, ...]
+    #: Not saved on our side, so the engine's own is used and billed.
+    missing: tuple[str, ...]
+
+
+async def install_bolna_keys(
+    values: Mapping[str, str], *, replace_settings: frozenset[str]
+) -> KeysInstalled | None:
+    """`BolnaEngine.install_own_keys` for a worker holding the stored keys, Bolna's own among
+    them. None on a deployment with no Bolna key."""
+    from apps.api.engine.bolna import BolnaEngine
+
+    key = values.get("bolna_api_key") or get_settings().bolna_api_key
+    if not (key or "").strip():
+        return None
+    return await BolnaEngine(api_key=key).install_own_keys(
+        values, replace_settings=replace_settings
+    )
+
 
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
@@ -66,6 +98,18 @@ def clear_voice_id(model: str, speaker: str) -> str | None:
     return None
 
 
+#: The generation whose voices speak every language, used where the chosen one has none.
+CLEAR_EVERY_LANGUAGE_MODEL: Final = "bulbul:v3"
+
+
+def clear_voice_of(voice_id: str | None) -> SpokenVoice | None:
+    """The Bulbul voice one of our Clear ids names; None for an id that is not one."""
+    matched = _CLEAR_ID.match(voice_id or "")
+    if matched is None:
+        return None
+    return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
+
+
 def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
     """The voice `cfg` names. Refused by name when it names none, or one of another engine's:
     sent on, either would speak a voice nobody chose and nobody priced."""
@@ -73,8 +117,8 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
         return SpokenVoice(
             STUDIO_PROVIDER, get_settings().own_stack_studio_tts_model, cfg.engine_byok_voice_id
         )
-    matched = _CLEAR_ID.match(cfg.engine_voice_id or "")
-    if matched is None:
+    voice = clear_voice_of(cfg.engine_voice_id)
+    if voice is None:
         raise ProblemError(
             kind="business_rule",
             code="engine_voice_not_in_catalogue",
@@ -82,7 +126,29 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
             detail="The agent's voice is not one this account's calls can be spoken in.",
             remediation="Choose a voice from the list on the agent's voice settings.",
         )
-    return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
+    return voice
+
+
+#: The longest line a preview speaks; each is charged to our key per character.
+PREVIEW_TEXT_MAX: Final = 200
+
+
+def preview_line(text: str | None, language: str | None) -> str:
+    """The words a preview speaks: `text`, else our greeting in `language`, else a fixed line
+    in English."""
+    words = (text or "").strip()
+    if len(words) > PREVIEW_TEXT_MAX:
+        raise ProblemError(
+            kind="validation",
+            code="engine_preview_text_too_long",
+            title="The preview line is too long",
+            detail=f"A preview line can be at most {PREVIEW_TEXT_MAX} characters.",
+            remediation="Shorten the line and play it again.",
+        )
+    if words:
+        return words
+    greeting = opening_in(language, "inbound") or spoken_lines.lines("handover")["en-IN"]
+    return greeting.replace("{business}", "Calevate").strip()
 
 
 def own_key_state() -> OwnVoiceKeyState:
@@ -106,6 +172,36 @@ def missing_own_keys() -> tuple[str, ...]:
     cfg = get_settings()
     wanted = ("sarvam_voice_api_key", "gemini_api_key")
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
+
+
+#: What the recogniser takes: `saaras:v4` refuses a list past 50 terms of 64 characters
+#: (`bolna-findings/snapshots/2026-12-02/pages/docs/sarvam-transcriber.md`).
+HEARING_TERMS_MAX: Final = 50
+HEARING_TERM_CHARS: Final = 64
+
+
+def hearing_terms(cfg: AgentConfig) -> list[str]:
+    """The names a caller says and a general model mishears: the business's and the agent's,
+    each also as the owner taught the voice to say it, because the recogniser writes a
+    caller's words in the call's own script."""
+    names = introduction_names(name=cfg.name, business=cfg.business, body=cfg.system_prompt)
+    terms: dict[str, None] = {}
+    for name in names:
+        term = " ".join(name.replace(",", " ").split())
+        if 1 < len(term) <= HEARING_TERM_CHARS:
+            terms.setdefault(term, None)
+    return list(terms)[:HEARING_TERMS_MAX]
+
+
+def nudge_line(cfg: AgentConfig) -> str:
+    """What the agent asks after a caller goes quiet: the business's own words, else the
+    line written for the call's language, else a short English hello. These engines have no
+    question of their own in the caller's language."""
+    if cfg.nudge_phrase and cfg.nudge_phrase.strip():
+        return cfg.nudge_phrase.strip()
+    entry = "still_there" if cfg.caller_has_screen else "on_the_line"
+    written = spoken_lines.lines(entry).get(cfg.language_primary)
+    return written or spoken_lines.lines("still_on_call")["en-IN"]
 
 
 def in_call_model(cfg: AgentConfig) -> str:
@@ -135,13 +231,23 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 
 __all__ = [
+    "CALL_CLOCK",
+    "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
+    "HEARING_TERMS_MAX",
+    "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
+    "KeysInstalled",
     "SpokenVoice",
     "call_variables",
     "clear_voice_id",
+    "clear_voice_of",
+    "hearing_terms",
     "in_call_model",
+    "install_bolna_keys",
     "missing_own_keys",
+    "nudge_line",
     "own_key_state",
+    "preview_line",
     "spoken_voice",
 ]

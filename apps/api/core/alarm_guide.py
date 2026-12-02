@@ -191,6 +191,14 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop has no address",
         "Every client whose calls run on our own call loop. A call connects to nothing.",
     ),
+    "bolna_keys_not_installed": _s(
+        "Our keys did not reach the Bolna account",
+        "Calls on Bolna use the previous keys, or Bolna's own at its rates.",
+    ),
+    "engine_action_call_unnamed": _s(
+        "Agents' actions arrive without saying which call they are for",
+        "Callers asking not to be called, or to be called back, are told it could not be done.",
+    ),
     "engine_agent_settings_drifted": _s(
         "A live agent's settings are wrong and could not be repaired",
         "One client's agent may be able to dial, message or transfer outside our controls.",
