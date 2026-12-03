@@ -251,5 +251,5 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
     assert "background_sound" not in settings_not_followed("bolna")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
     assert "background_sound" in settings_not_followed("bolna")
-    ours = settings_not_followed("pipecat")
-    assert "reask" in ours and "loudness" not in ours and "waits_for_hello" not in ours
+    # Our own loop follows every one (D-1100).
+    assert settings_not_followed("pipecat") == frozenset()
