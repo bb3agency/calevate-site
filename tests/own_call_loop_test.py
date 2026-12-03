@@ -1745,7 +1745,8 @@ def test_the_loop_waits_longer_than_we_take_to_give_an_honest_answer() -> None:
             r"^(\w+_S): Final = ([\d.]+)$", (loop / part).read_text(encoding="utf-8"), re.M
         )
     }
-    assert IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S < waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
+    assert waits["TOOL_TIMEOUT_S"] > IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S
+    assert waits["REPLY_WRITTEN_S"] + waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
     assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S
     # It asks twice, and a stream that closes meanwhile waits for both.
     assert waits["HAND_OVER_TIMEOUT_S"] * 2 < waits["PUT_THROUGH_ANSWER_S"] < waits["HAND_OVER_S"]

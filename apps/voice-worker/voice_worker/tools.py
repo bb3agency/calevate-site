@@ -24,13 +24,14 @@ from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import FunctionCallResultProperties
 from pipecat.services.llm_service import FunctionCallParams
 
-from voice_worker.api_client import TOOL_TIMEOUT_S, ApiClient
-from voice_worker.manners import REPLY_WRITTEN_S, Conductor
+from voice_worker.api_client import ApiClient
+from voice_worker.manners import Conductor
 from voice_worker.providers import Thinking
 
-#: Pipecat stops waiting a little after the request itself has given up, and the request begins
-#: once the reply that asked for it is written: cut off sooner, what it did is told as cancelled.
-_TOOL_LIMIT_S: Final = REPLY_WRITTEN_S + TOOL_TIMEOUT_S + 0.5
+#: Pipecat stops waiting a little after the request itself has given up (`api_client.
+#: TOOL_TIMEOUT_S`), and that begins once the reply that asked for it is written (`manners.
+#: REPLY_WRITTEN_S`): cut off sooner, what it did is told as cancelled.
+_TOOL_LIMIT_S: Final = 10.0
 #: How long "I am putting you through" may take to say.
 _SAY_BEFORE_S: Final = 12.0
 
