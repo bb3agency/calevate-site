@@ -698,6 +698,25 @@ async def test_one_press_writes_only_to_the_clients_named_and_whose_turn_it_is(
     assert queued == 0
 
 
+async def test_writing_to_the_whole_list_leaves_a_client_on_the_platform_chosen_for_it(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _old_only(account)
+    monkeypatch.setattr(
+        new_numbers, "next_engine", lambda *wanted: next(filter(None, wanted), None)
+    )
+    async with tenant_session(account.tenant_id) as session:
+        await new_numbers.start(session, tenant_id=account.tenant_id, engine="pipecat")
+    async with _http(await _headers()) as ops:
+        told = await ops.post(
+            f"{BOARD}/tell", json={"tenant_ids": [str(account.tenant_id)], "engine": "bolna"}
+        )
+        assert told.status_code == 200, told.text
+    async with tenant_session(account.tenant_id) as session:
+        task = await new_numbers.read_task(session, tenant_id=account.tenant_id)
+    assert task is not None and task.engine == "pipecat"
+
+
 async def test_another_clients_session_sees_none_of_it(
     account: Account, engines: dict[str, NamedEngine], plivo: PlivoAccount
 ) -> None:

@@ -418,8 +418,10 @@ async def tell_client(
     note: str | None = None,
 ) -> Journey:
     """Write to the client about the one thing that is its turn, starting its journey if it has
-    none. `certificate` asks for a further certificate, which makes that its turn."""
-    await start(session, tenant_id=tenant_id, engine=engine)
+    none. `certificate` asks for a further certificate, which makes that its turn. `engine` is the
+    platform to plan for where none was chosen: a client that has its own stays on it."""
+    planned = (await read_journey(session, tenant_id=tenant_id, prefer=engine)).engine
+    await start(session, tenant_id=tenant_id, engine=planned)
     if certificate is not None:
         if (await read_journey(session, tenant_id=tenant_id)).step not in (
             "send",
