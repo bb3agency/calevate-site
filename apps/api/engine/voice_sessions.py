@@ -14,14 +14,11 @@ from typing import Final
 
 from calevate_shared.call_script import fill_spoken_line, substitute_variables
 from calevate_shared.engine import (
-    LAYER_SEPARATOR,
     AgentConfig,
     HandoffSpec,
-    call_instructions,
     call_temperature,
     compose_engine_prompt,
     compose_first_utterance,
-    without_this_call,
 )
 from calevate_shared.events import CallDirection
 from calevate_shared.voice_session import (
@@ -43,6 +40,7 @@ from apps.api.engine.own_stack import (
     STUDIO_PROVIDER,
     in_call_model,
     spoken_voice,
+    with_call_frame,
 )
 from apps.api.engine.thinnest_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.voice_records import HeldAgent
@@ -56,16 +54,11 @@ _KEYTERM_MAX: Final = 64
 
 
 def call_prompt(agent: HeldAgent) -> str:
-    """The instructions a call on this agent runs on, its `{{fields}}` still to be filled.
-
-    Our call frame (`call_instructions`) goes after every rule and before this call's values:
-    late enough to weigh, as the other engines place it, and still ahead of what changes per
-    call, so the model's cached prefix covers it."""
+    """The instructions a call on this agent runs on, its `{{fields}}` still to be filled."""
     if agent.override is not None:
         return agent.override[1]
     composed = compose_engine_prompt(agent.config)
-    rules = without_this_call(composed)
-    return f"{rules}{LAYER_SEPARATOR}{call_instructions(agent.config)}{composed[len(rules) :]}"
+    return with_call_frame(composed, agent.config)
 
 
 def first_words(agent: HeldAgent) -> str:

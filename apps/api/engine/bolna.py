@@ -132,6 +132,7 @@ from apps.api.engine.own_stack import (
     nudge_line,
     own_key_state,
     spoken_voice,
+    with_call_frame,
 )
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
@@ -811,7 +812,7 @@ class BolnaEngine:
         ):
             require_speech_leg(leg, engine=self, value=value)  # type: ignore[arg-type]
         settings = get_settings()
-        prompt = wire_text(compose_engine_prompt(cfg)) + _CALL_ID_LINE
+        prompt = wire_text(with_call_frame(compose_engine_prompt(cfg), cfg)) + _CALL_ID_LINE
         telephony = {"provider": settings.bolna_telephony_provider, "format": "wav"}
         if settings.bolna_telephony_provider == "trunk":
             telephony["format"] = "linear16"
