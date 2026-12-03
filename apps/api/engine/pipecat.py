@@ -547,6 +547,11 @@ class PipecatEngine:
         second call: the first one's handle is the answer."""
         # The truthful-answer rule is in the agent's own record, proved at publish.
         require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(ref, to, ctx)
+
+    async def _dial(self, ref: EngineAgentRef, to: E164, ctx: CallContext) -> CallHandle:
+        """Under the two verbs that ring a phone, each with its own gate above it:
+        `start_outbound_call` and `place_forwarding_test_call`."""
         agent = await records.read_agent(ref)
         self._ready_to_dial(agent.config)
         if not ctx.from_e164:
@@ -646,7 +651,9 @@ class PipecatEngine:
     async def place_forwarding_test_call(
         self, *, agent_ref: str, from_e164: str, to_e164: str, reference: str
     ) -> str:
-        return await self.start_outbound_call(
+        # The test's agent is composed like every other, so the rule is in its record too.
+        require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(
             agent_ref,
             to_e164,
             CallContext(

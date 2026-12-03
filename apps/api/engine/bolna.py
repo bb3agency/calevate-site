@@ -1279,6 +1279,11 @@ class BolnaEngine:
         queue a refused dial for tomorrow behind our back."""
         # The truthful-answer rule is agent state here, proved at publish.
         require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(ref, to, ctx)
+
+    async def _dial(self, ref: EngineAgentRef, to: E164, ctx: CallContext) -> CallHandle:
+        """Under the two verbs that ring a phone, each with its own gate above it:
+        `start_outbound_call` and `place_forwarding_test_call`."""
         if not ctx.from_e164:
             # Left out, Bolna rings from the account's default number (`calls/make.md`), and
             # one account holds every client's numbers.
@@ -1356,7 +1361,9 @@ class BolnaEngine:
     async def place_forwarding_test_call(
         self, *, agent_ref: str, from_e164: str, to_e164: str, reference: str
     ) -> str:
-        return await self.start_outbound_call(
+        # The test's agent is composed like every other, so the rule is in its record too.
+        require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(
             agent_ref,
             to_e164,
             CallContext(call_id=reference, from_e164=from_e164, opening=TEST_CALL_PURPOSE),
