@@ -3,7 +3,8 @@
 ThinnestAI switches off on **31 December 2026**. After that an agent still on it answers nobody. This
 is everything left, in order, and who it waits for. Each step is done when its last line is true.
 
-**Which engine.** Our own call loop on Plivo, with Bolna as the spare. The loop runs in India, and two
+**Which engine.** Our own call loop on Plivo, with Bolna as the spare. The loop's server is in India
+(the AI companies it calls may not be), and two
 questions that only Bolna's support can answer (gates E-4 and E-8) do not arise. Both can be got ready,
 and switching between them later is one button.
 
