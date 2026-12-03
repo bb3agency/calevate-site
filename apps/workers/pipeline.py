@@ -1273,6 +1273,8 @@ async def _copy_recording_once(
             key = await copy_recording(
                 source_url=source_url, tenant_id=tenant_id, call_id=call_id, leg=leg
             )
+        elif engine_source.held:
+            key = await storage.seen_recording(source_url)
         else:
             key = await copy_recording(
                 source_url=source_url,

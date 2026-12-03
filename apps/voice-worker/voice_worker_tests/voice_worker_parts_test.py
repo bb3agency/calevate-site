@@ -9,6 +9,7 @@ import re
 import wave
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 from calevate_shared.engine import (
@@ -17,10 +18,10 @@ from calevate_shared.engine import (
     PLATFORM_RULES_TAIL_HEADER,
 )
 from calevate_shared.languages import offered_language_tags, staged_language_tags
-from calevate_shared.voice_session import HearingConfig, VoiceSession
+from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
-from voice_worker import logs
+from voice_worker import api_client, logs
 from voice_worker.carrier import read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
@@ -46,6 +47,39 @@ def test_the_claim_is_read_from_the_query_and_from_pipecat_clouds_object() -> No
 @pytest.mark.parametrize("body", [None, "", "%%%", "bm90LWpzb24", "WzEsMl0=", {}, [1]])
 def test_anything_else_is_no_claim(body: object) -> None:
     assert read_claim(body) == ("", "")
+
+
+# -- our API ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("away_for", [3, 99])
+async def test_a_call_outlasts_an_api_that_is_restarting(
+    away_for: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waited: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waited.append(seconds)
+
+    monkeypatch.setattr(api_client.asyncio, "sleep", wait)
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        if len(asked) <= away_for:
+            return httpx.Response(502)
+        return httpx.Response(200, json={"refused": True, "reason": "over"})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    api = api_client.ApiClient(worker_settings("http://api"), client=client)
+    request = OpenSession(carrier="plivo", carrier_call_id="c1")
+    if away_for > 5:
+        with pytest.raises(api_client.ApiUnavailableError):
+            await api.open(request)
+    else:
+        assert isinstance(await api.open(request), RefusedSession)
+    assert len(asked) == min(away_for + 1, 5)
+    assert sum(waited) <= api_client.OPEN_PATIENCE_S
 
 
 # -- the guard ---------------------------------------------------------------------------------

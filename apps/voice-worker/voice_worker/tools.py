@@ -11,7 +11,13 @@ import asyncio
 from collections.abc import Mapping
 from typing import Any, Final
 
-from calevate_shared.voice_session import SessionTool, VoiceSession
+from calevate_shared.voice_session import (
+    END_CALL,
+    HAND_OVER,
+    VOICEMAIL,
+    SessionTool,
+    VoiceSession,
+)
 from loguru import logger
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
@@ -21,12 +27,6 @@ from pipecat.services.llm_service import FunctionCallParams
 from voice_worker.api_client import ApiClient
 from voice_worker.manners import Conductor
 from voice_worker.providers import Thinking
-
-END_CALL: Final = "end_call"
-VOICEMAIL: Final = "voicemail_reached"
-#: The name Bolna's adapter gives the same tool, so a script that mentions it means one thing
-#: on either engine.
-HAND_OVER: Final = "transfer_call_to_team"
 
 #: The model is told it can run before the answer comes; pipecat stops waiting a little after
 #: the request itself has given up.
@@ -184,4 +184,4 @@ class CallTools:
             task.cancel()
 
 
-__all__ = ["END_CALL", "HAND_OVER", "VOICEMAIL", "CallTools"]
+__all__ = ["CallTools"]

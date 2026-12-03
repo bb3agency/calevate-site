@@ -191,15 +191,17 @@ def clashes_with_built_in(name: str) -> bool:
     return _squashed(name) in _BUILT_IN_SQUASHED
 
 
-def action_problems(definition: ActionDefinition) -> list[str]:
-    """Every documented rule `definition` breaks, as sentences an owner can act on."""
+def action_problems(definition: ActionDefinition, *, has_built_ins: bool = True) -> list[str]:
+    """Every documented rule `definition` breaks, as sentences an owner can act on.
+    `has_built_ins` is False for an engine whose agents have no tools but ours, where
+    `search_knowledge` is our own action and not a clash."""
     problems: list[str] = []
     if not _ACTION_NAME_RE.match(definition.name):
         problems.append(
             "its name must be 3 to 40 lower-case letters, numbers or underscores, "
             "starting with a letter"
         )
-    elif clashes_with_built_in(definition.name):
+    elif has_built_ins and clashes_with_built_in(definition.name):
         problems.append(f"its name '{definition.name}' is taken by one of the agent's own tools")
     if len(definition.description.strip()) < _MIN_DESCRIPTION:
         problems.append("its description must say in a sentence when to use it")
@@ -232,9 +234,9 @@ def action_problems(definition: ActionDefinition) -> list[str]:
     return problems
 
 
-def assert_action_acceptable(definition: ActionDefinition) -> None:
+def assert_action_acceptable(definition: ActionDefinition, *, has_built_ins: bool = True) -> None:
     """Refuse, in words, an action the calling system would reject."""
-    problems = action_problems(definition)
+    problems = action_problems(definition, has_built_ins=has_built_ins)
     if problems:
         raise ProblemError(
             kind="validation",

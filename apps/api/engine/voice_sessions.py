@@ -22,6 +22,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import CallDirection
 from calevate_shared.voice_session import (
+    LINE_TOOLS,
     CallManners,
     HandOver,
     HearingConfig,
@@ -38,7 +39,9 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
     STUDIO_PROVIDER,
+    hearing_terms,
     in_call_model,
+    nudge_line,
     spoken_voice,
     with_call_frame,
 )
@@ -49,8 +52,6 @@ from apps.api.engine.voice_records import HeldAgent
 STOPPED_CALL_SECONDS: Final = 60
 #: The wait of an opening held for the other person, when the client set none.
 OPENING_WAIT_MS: Final = 4000
-#: The recogniser's own bounds on a hinted word (`own-loop-findings/2026-12-02/sarvam/`).
-_KEYTERM_MAX: Final = 64
 
 
 def call_prompt(agent: HeldAgent) -> str:
@@ -68,12 +69,6 @@ def first_words(agent: HeldAgent) -> str:
 
 def prompt_digest(prompt: str) -> str:
     return hashlib.sha256(prompt.encode()).hexdigest()
-
-
-def _keyterms(cfg: AgentConfig) -> list[str]:
-    """The names a recogniser is least likely to know and most needs to."""
-    named = (" ".join(term.split())[:_KEYTERM_MAX] for term in (cfg.business, cfg.name))
-    return list(dict.fromkeys(term for term in named if term))
 
 
 def _speaking(cfg: AgentConfig) -> SpeakingConfig:
@@ -114,7 +109,7 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         else None,
         nudge_after_s=cfg.nudge_after_seconds,
         nudge_count=cfg.nudge_count if cfg.nudge_after_seconds else 0,
-        nudge_phrase=cfg.nudge_phrase or "",
+        nudge_phrase=nudge_line(cfg),
         end_after_silence_s=cfg.end_after_silence_seconds,
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,
@@ -124,12 +119,15 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
 
 def session_tools(agent: HeldAgent, *, secret: str | None, call_ref: str) -> list[SessionTool]:
     """What the agent can do on this call. None while it is stopped, and none without the
-    secret our own door asks for: a tool that can only be refused is worse than no tool."""
+    secret our own door asks for: a tool that can only be refused is worse than no tool.
+
+    A business's action named like something the loop does itself is sent under another name:
+    the model is refused two functions of one name, and then the whole call fails."""
     if agent.override is not None or secret is None:
         return []
     return [
         SessionTool(
-            name=str(tool["name"]),
+            name=f"our_{tool['name']}" if tool["name"] in LINE_TOOLS else str(tool["name"]),
             description=str(tool["description"]),
             properties={
                 str(p["name"]): {"type": "string", "description": str(p["description"])}
@@ -178,7 +176,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             model=settings.own_stack_stt_model,
             # One language is pinned; an agent of several lets the recogniser decide.
             language=None if cfg.languages_extra else cfg.language_primary,
-            keyterms=_keyterms(cfg),
+            keyterms=hearing_terms(cfg),
             silence_ms=min(max(cfg.turn_silence_ms, 100), 3000),
         ),
         thinking=ThinkingConfig(

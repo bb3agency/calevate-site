@@ -130,6 +130,36 @@ running one has; nginx shares calls between them and a deploy then replaces one 
 waiting for its calls to end. `PIPECAT_MAX_CONCURRENT_CALLS` in the console is the total, and the
 carrier account has a limit of its own.
 
+## Walk whole calls before a release
+
+```
+docker compose build minio          # once: the object store's image is made here
+python scripts/walk_own_loop.py     # about 15 minutes, longer the first time
+```
+
+It starts Postgres, Redis, the object store, the API, voice-runtime, both workers and two loop
+processes in containers of their own (`calevate-walk-*`), with stand-ins for Plivo, Exotel, Sarvam,
+Gemini and Cartesia at those companies' own host names. The network they are on has no way out, so it
+can ring nobody and cost nothing, and it does not touch the development database. Everything is
+removed at the end.
+
+It publishes an agent and checks, from the client's own screens and the ledger: a call in, a call
+out, a campaign, somebody who cuts in, a question looked up, a call-back booked, "do not call me
+again", silence, the time limit, each provider failing, a person put through, a free trial running
+out, both phone companies, a loop stopped during a call and the API away at each end of one. The cost
+and the charge of each call are worked out again from its length and compared.
+
+| To | Run |
+|---|---|
+| Name the parts | `--list` |
+| Walk some of them | `--only inbound,campaign` |
+| Keep it up to read its logs, then walk again | `--keep`, then `--again --only ...`; `docker restart calevate-walk-api` picks up changed code |
+| Take it down | `--down` |
+
+Parts that ring somebody are walked between 09:00 and 21:00 IST only, as for a client; at another hour
+the last lines name them as not walked. What it cannot
+show is in `docs/VOICE-WORKER.md`, "What only a real account can show".
+
 ## Something is wrong
 
 Logs are one JSON line each and hold ids, never words or numbers:

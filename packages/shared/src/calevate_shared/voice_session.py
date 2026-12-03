@@ -92,6 +92,14 @@ class SessionKeys(BaseModel):
     cartesia: SecretStr | None = None
 
 
+#: What the loop itself lets an agent do on the line. The last is the name Bolna's adapter gives
+#: the same tool, so a script that mentions it means one thing on either engine.
+END_CALL: Final = "end_call"
+VOICEMAIL: Final = "voicemail_reached"
+HAND_OVER: Final = "transfer_call_to_team"
+LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER})
+
+
 class SessionTool(BaseModel):
     """One thing the agent can do mid-call: a POST to our API carrying the model's values."""
 
@@ -235,7 +243,11 @@ class CallReport(BaseModel):
 
 
 __all__ = [
+    "END_CALL",
+    "HAND_OVER",
+    "LINE_TOOLS",
     "SESSIONS_PATH",
+    "VOICEMAIL",
     "CallManners",
     "CallReport",
     "CallSpend",

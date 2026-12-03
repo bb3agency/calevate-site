@@ -20,7 +20,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, cast
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from calevate_shared.call_script import fill_spoken_line
@@ -99,7 +98,7 @@ from apps.api.engine.own_stack import (
     own_key_state,
     spoken_voice,
 )
-from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
+from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.engine.voice_sessions import call_prompt, first_words
@@ -674,26 +673,15 @@ class PipecatEngine:
         )
 
     def recording_source(self, snapshot: ExecutionSnapshot) -> EngineRecordingSource | None:
-        """The loop puts the recording straight where the pipeline keeps it, so this reads our
-        own store back; the copy onto itself is what records the pointer and tells the client's
+        """The loop puts the recording straight where the pipeline keeps it, so there is nothing
+        to fetch: the pipeline sees that it is there, records the pointer and tells the client's
         CRM, as for every other engine."""
         if not snapshot.terminal or snapshot.recording_url is None:
             return None
-        from apps.workers.storage import presigned_url, recording_key
+        from apps.workers.storage import recording_key
 
-        url = presigned_url(recording_key(*records.parse_call_ref(snapshot.engine_call_id)))
-        if url is None:
-            return None
-        host = (urlsplit(url).hostname or "").lower()
-        return EngineRecordingSource(
-            url=url,
-            rules=RecordingFetchRules(
-                allowed_hosts=frozenset({host}),
-                content_types=frozenset(
-                    {"audio/wav", "audio/x-wav", "application/octet-stream", "binary/octet-stream"}
-                ),
-            ),
-        )
+        key = recording_key(*records.parse_call_ref(snapshot.engine_call_id))
+        return EngineRecordingSource(url=key, held=True)
 
     def verify_webhook(
         self, headers: dict[str, str], body: bytes, source_ip: str
