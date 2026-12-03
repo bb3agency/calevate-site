@@ -38,6 +38,7 @@ from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from arq import create_pool
+from arq.jobs import JobStatus
 from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.conftest import (
@@ -348,12 +349,20 @@ READ = {
 
 
 async def tick(job: str) -> None:
-    """Run one of the workers' scheduled jobs now, in the worker, instead of at its hour."""
+    """Run one of the workers' scheduled jobs now, in the worker, instead of at its hour, and
+    wait until it has run."""
     for settings in (WorkerSettings, BulkWorkerSettings):
         found = [c for c in settings.cron_jobs if c.name.endswith(job)]
         if found:
             pool = await create_pool(settings.redis_settings)
-            await pool.enqueue_job(found[0].name, _queue_name=settings.queue_name)
+            queued = await pool.enqueue_job(found[0].name, _queue_name=settings.queue_name)
+            must(queued, f"{job} was not queued")
+            ended = (JobStatus.complete, JobStatus.not_found)
+
+            async def ran(held: Any = queued) -> bool | None:
+                return True if await held.status() in ended else None
+
+            await until(f"{job} ran", ran, 240)
             await pool.aclose()
             return
     raise Fault(f"no scheduled job is called {job}")
@@ -907,10 +916,9 @@ async def care(world: World) -> None:
     async def answering() -> bool | None:
         # Only the sweep's own reading lifts it: the line's first, then the agent's.
         await tick("sweep_engine_drift")
-        await asyncio.sleep(4)
         return True if await agent_there() else None
 
-    await until("the number answers again once the sweep has read the agent", answering)
+    await until("the number answers again once the sweep has read the agent", answering, 240)
     world.ok("an agent that lost the truthful answers takes no calls until it is put live again")
 
     person = "+919876500051"
@@ -991,7 +999,9 @@ PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
 
 
 async def main(wanted: list[str]) -> int:
-    async with httpx.AsyncClient(timeout=60) as http:
+    # A kept connection can be closed by the other side just as the next request goes out.
+    fresh = httpx.Limits(max_keepalive_connections=0)
+    async with httpx.AsyncClient(timeout=60, limits=fresh) as http:
         operator = uuid.uuid4()
         async with untenanted_session() as session:
             await session.execute(

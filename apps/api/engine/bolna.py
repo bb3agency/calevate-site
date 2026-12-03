@@ -589,8 +589,14 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
     def some(held: Mapping[str, Any], *names: str) -> dict[str, Any]:
         return {name: held[name] for name in names if name in held}
 
+    def voice_of(leg: Mapping[str, Any]) -> dict[str, Any]:
+        config = _mapping(leg.get("provider_config"))
+        # `voice` is the display name beside the id.
+        named = {key: value for key, value in config.items() if key != "voice"}
+        return {**some(leg, "provider"), "provider_config": named}
+
     return {
-        "voice": some(speaking, "provider", "provider_config"),
+        "voice": voice_of(speaking),
         "model": some(model, "provider", "model"),
         "temperature": some(model, "temperature"),
         "reply_length": some(model, "max_tokens"),
@@ -599,7 +605,7 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
             "languages": {
                 key: {
                     "language": _mapping(entry.get("transcriber")).get("language"),
-                    **some(_mapping(entry.get("synthesizer")), "provider", "provider_config"),
+                    **voice_of(_mapping(entry.get("synthesizer"))),
                 }
                 for key, entry in _mapping(switch.get("languages")).items()
             }
@@ -673,6 +679,14 @@ def wire_text(words: str) -> str:
 
 def _studio_model(model: str) -> str:
     return next((m for m in _STUDIO_MODELS if model == m or model.startswith(f"{m}-")), "sonic-3.6")
+
+
+def _spoken(cfg: AgentConfig) -> SpokenVoice:
+    """The agent's voice with its model as Bolna takes it."""
+    spoken = spoken_voice(cfg)
+    if spoken.provider == STUDIO_PROVIDER:
+        return replace(spoken, model=_studio_model(spoken.model))
+    return spoken
 
 
 def name_tag(cfg: AgentConfig) -> str:
@@ -1430,7 +1444,8 @@ class BolnaEngine:
         words are `verify_publish`'s; nothing else reads the placing one, so it is listed whole
         when it is gone or has lost the truthful answers."""
         raw = vendor_id(ref)
-        voice = await self._agent_voice(cfg)
+        # Neither its name nor a backup is compared, so Bolna's voices are not listed for it.
+        voice = _AgentVoice(spoken=_spoken(cfg), name="")
         live = await self.read_agent(raw)
         tools = held_tools(live)
         wanted = self._agent_body(cfg, placed=False, voice=voice, tools=tools)["agent_config"]
@@ -2254,9 +2269,7 @@ class BolnaEngine:
         """The agent's voice with the name Bolna requires beside its id, and its backup.
         Refused when Bolna does not list the voice: it would refuse the publish itself, in
         words an owner cannot act on."""
-        spoken = spoken_voice(cfg)
-        if spoken.provider == STUDIO_PROVIDER:
-            spoken = replace(spoken, model=_studio_model(spoken.model))
+        spoken = _spoken(cfg)
         found, whole = await self._voices(
             spoken.provider,
             language=_base_language(cfg.language_primary, spoken.provider),

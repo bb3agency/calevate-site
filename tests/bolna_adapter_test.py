@@ -176,7 +176,10 @@ async def test_what_somebody_changes_on_bolnas_screen_is_put_back_and_the_words_
     )
     ref = await engine.create_agent(cfg)
     raw = vendor_id(ref)
+    vendor.requests.clear()
     assert await engine.settings_drift(ref, cfg) == []
+    # The sweep asks this of every agent twice an hour.
+    assert len(vendor.requests) == 3
 
     # Who takes the calls changes by the hour, and no publish happens when it does.
     evening = cfg.model_copy(
@@ -200,7 +203,8 @@ async def test_what_somebody_changes_on_bolnas_screen_is_put_back_and_the_words_
     task["tools_config"]["llm_agent"]["llm_config"]["model"] = "gemini-x"
     task["tools_config"]["multilingual_config"]["languages"].pop("en")
     task["task_config"]["call_terminate"] = 7200
-    moved = ["model", "language", "max_call_seconds", "call_reports", "caller_lookup"]
+    task["tools_config"]["synthesizer"]["provider_config"]["voice_id"] = "somebody"
+    moved = ["voice", "model", "language", "max_call_seconds", "call_reports", "caller_lookup"]
     assert sorted(await engine.settings_drift(ref, evening)) == sorted(moved)
     await engine.repair_settings(ref, evening, moved)
     assert await engine.settings_drift(ref, evening) == []
