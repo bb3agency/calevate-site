@@ -154,6 +154,13 @@ class Journey:
     def turn(self) -> Turn:
         return WHOSE_TURN[self.step]
 
+    def reaches_new(self, line: ForwardedHere) -> bool:
+        """An existing number sends its callers to the new one, shown by a test where one can be
+        made."""
+        return any(line.to_number_id == n.id for n in self.new_numbers) and (
+            line.working or not forwarding_calls_ready()
+        )
+
     @property
     def in_own_name(self) -> bool:
         """The number is, or will be, rented under this business's own accepted application."""
@@ -168,6 +175,8 @@ _APPLICATION_SQL: Final = (
     "SELECT account, status, vendor_ref, filed_by, attempt, note, sent_at, checked_at "
     "FROM number_applications WHERE tenant_id = :tid AND account = :account"
 )
+#: A client rents one or two.
+MAX_NUMBERS: Final = 100
 #: What answers each number, as `campaigns/routes.list_numbers` reads it.
 _NUMBERS_SQL: Final = (
     "SELECT n.id, n.e164, n.provider, n.engine_number_ref, n.direction, "
@@ -178,7 +187,7 @@ _NUMBERS_SQL: Final = (
     f"{number_on_hold_sql('n')} "
     "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
     "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
-    "WHERE n.released_at IS NULL ORDER BY n.created_at, n.id"
+    "WHERE n.released_at IS NULL ORDER BY n.created_at, n.id LIMIT :most"
 )
 
 
@@ -215,7 +224,7 @@ def next_engine(*wanted: EngineName | None) -> EngineName | None:
 
 
 async def _held(session: AsyncSession) -> list[HeldNumber]:
-    rows = (await session.execute(text(_NUMBERS_SQL))).all()
+    rows = (await session.execute(text(_NUMBERS_SQL), {"most": MAX_NUMBERS})).all()
     selected = ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
     return [
         HeldNumber(
@@ -463,11 +472,7 @@ async def callers_told(session: AsyncSession, *, tenant_id: UUID) -> Journey:
             "Your new number is not ready for your callers yet.",
             remediation="Keep using your old number. We will write to you when it is.",
         )
-    leaving = {number.id for number in journey.old_numbers}
-    tested = forwarding_calls_ready()
-    if any(
-        line.to_number_id in leaving or (tested and not line.working) for line in journey.forwarded
-    ):
+    if not all(journey.reaches_new(line) for line in journey.forwarded):
         raise ProblemError.business_rule(
             "new_number_still_forwards",
             "Your existing number does not reach the new one yet.",
@@ -560,6 +565,7 @@ def engine_choice(name: EngineName | None) -> EngineName | None:
 
 
 __all__ = [
+    "MAX_NUMBERS",
     "WHOSE_TURN",
     "Application",
     "ForwardedHere",

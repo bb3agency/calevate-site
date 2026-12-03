@@ -39307,6 +39307,10 @@
               }
             ]
           },
+          "can_send": {
+            "title": "Can Send",
+            "type": "boolean"
+          },
           "certificate_wanted": {
             "anyOf": [
               {
@@ -39441,6 +39445,7 @@
           "account",
           "account_label",
           "sends",
+          "can_send",
           "kyc_status",
           "application",
           "in_own_name",

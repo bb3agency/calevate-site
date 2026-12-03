@@ -31529,6 +31529,8 @@ export interface components {
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
+            /** Can Send */
+            can_send: boolean;
             /** Certificate Wanted */
             certificate_wanted: ("registration" | "gst") | null;
             /** Client */

@@ -330,16 +330,25 @@ function Next({
       );
     case "switch":
       return (
-        <Link className={SECONDARY_BUTTON_SM} href="/admin/ops/engine" aria-label={named("Switch engine")}>
-          Switch engine
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          {client.can_send && papers}
+          <Link className={SECONDARY_BUTTON_SM} href="/admin/ops/engine" aria-label={named("Switch engine")}>
+            Switch engine
+          </Link>
+        </div>
       );
     case "release":
       return <Release client={client} write={write} />;
     case "done":
       return null;
     default:
-      return <Tell client={client} engine={on} write={write} />;
+      return (
+        <div className="flex flex-wrap items-center gap-4">
+          {/* Given a number before its documents went: they still have to. */}
+          {client.new_numbers.length > 0 && client.can_send && papers}
+          <Tell client={client} engine={on} write={write} />
+        </div>
+      );
   }
 }
 

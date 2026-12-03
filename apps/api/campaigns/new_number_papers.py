@@ -270,6 +270,7 @@ async def record_by_hand(
     before = journey.application
     if state.ref is None and before is not None:
         state = replace(state, ref=before.ref)
+    await _link_held(session, account=journey.account, state=state)
     await _store(
         session,
         tenant_id=tenant_id,
@@ -303,6 +304,8 @@ async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersStat
         # Deleted there, or it never arrived: it has to be sent again.
         state = PapersState(status="expired", note="The account holds no such application.")
     async with tenant_session(tenant_id) as session:
+        if application.status != "accepted":
+            await _link_held(session, account=account, state=state)
         await _store(
             session,
             tenant_id=tenant_id,
@@ -313,6 +316,27 @@ async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersStat
             sent=False,
         )
     return state
+
+
+async def _link_held(session: AsyncSession, *, account: PapersAccount, state: PapersState) -> None:
+    """Put the numbers this client already has on that account under the application just accepted.
+    Before it is recorded as accepted, so one that cannot be linked is tried again at the next
+    reading instead of being called the client's own."""
+    if state.status != "accepted" or state.ref is None or account not in TAKES_PAPERS:
+        return
+    on: EngineName = "bolna" if account == "bolna" else "pipecat"
+    held = (
+        await session.scalars(
+            text("SELECT e164 FROM phone_numbers WHERE provider = :on AND released_at IS NULL"),
+            {"on": on},
+        )
+    ).all()
+    desk = number_papers(account) if held else None
+    if desk is None:
+        return
+    with acting_on(on):
+        for e164 in held:
+            await desk.link(str(e164), state.ref)
 
 
 async def application_for(

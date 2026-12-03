@@ -38,6 +38,7 @@ export function journey(
     account: "plivo",
     account_label: "Plivo",
     sends: true,
+    can_send: step === "send" || step === "fix",
     kyc_status: "verified",
     application: null,
     in_own_name: false,

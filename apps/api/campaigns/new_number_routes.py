@@ -121,7 +121,6 @@ async def _client_out(session: AsyncSession, journey: Journey) -> NewNumberOut:
     started = journey.task is not None
     new = journey.new_numbers[0] if journey.new_numbers else None
     price = await attested_price_inr(session)
-    ours = {number.id for number in journey.new_numbers}
     return NewNumberOut(
         step=_CLIENT_STEP[journey.step] if started else "not_started",
         e164=new.e164 if new and started else None,
@@ -133,9 +132,7 @@ async def _client_out(session: AsyncSession, journey: Journey) -> NewNumberOut:
         if journey.task and journey.step == "certificate"
         else None,
         forwarded=[
-            ForwardedOut(
-                id=line.id, e164=line.e164, reaches_new=line.to_number_id in ours and line.working
-            )
+            ForwardedOut(id=line.id, e164=line.e164, reaches_new=journey.reaches_new(line))
             for line in journey.forwarded
         ],
         inr_per_month=str(price.inr_per_month) if price is not None else None,
@@ -237,6 +234,8 @@ class JourneyOut(Strict):
     account_label: str | None
     #: Its documents are sent from here; else a person files them and records the result.
     sends: bool
+    #: Its documents can go now: it is verified and they are with nobody.
+    can_send: bool
     kyc_status: str | None
     application: JourneyApplicationOut | None
     #: Its number is, or will be, rented under its own accepted application.
@@ -304,6 +303,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         account=journey.account,
         account_label=ACCOUNT_NAMES[journey.account] if journey.account else None,
         sends=journey.account in TAKES_PAPERS,
+        can_send=journey.account is not None and _can_send(journey),
         kyc_status=journey.kyc.status,
         application=JourneyApplicationOut(
             status=application.status,
@@ -412,6 +412,14 @@ async def tell_clients(
     return ClientsToldOut(told=told, passed_over=len(payload.tenant_ids) - told)
 
 
+def _can_send(journey: Journey) -> bool:
+    """Its documents can go now: it is verified and they are with nobody. Whatever its step, since
+    a client may have been given a number before they went."""
+    return journey.kyc.is_verified and (
+        journey.application is None or journey.application.status in new_number_papers.SENDABLE
+    )
+
+
 def _wanted_out(
     wanted: Sequence[tuple[str, CertificateKind, bool]], rows: Sequence[KycDocumentRow]
 ) -> list[WantedPaperOut]:
@@ -451,16 +459,18 @@ async def read_one_new_number(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
     wanted: list[tuple[str, CertificateKind, bool]] = []
-    if journey.account and journey.engine and journey.step in ("send", "fix"):
+    if journey.account and journey.engine and _can_send(journey):
         desk = number_papers(journey.account)
         if desk is not None:
             with acting_on(journey.engine):
                 wanted = [(w.name, w.certificate, w.must) for w in await desk.wanted()]
+    more = journey.account != "plivo"
     return JourneyDetailOut(
         journey=_journey_out(journey),
         legal_name=journey.kyc.legal_business_name,
-        owner_name=new_number_papers.owner_name(journey.kyc) or None,
-        gstin=journey.kyc.gstin if journey.kyc.gst_registered else None,
+        # Plivo is given the name and the files (`PlivoPapers.send`); the others these two as well.
+        owner_name=(new_number_papers.owner_name(journey.kyc) or None) if more else None,
+        gstin=journey.kyc.gstin if more and journey.kyc.gst_registered else None,
         papers=[
             PaperOut(id=row.id, kind=row.kind, filename=row.filename, content_type=row.content_type)
             for row in rows

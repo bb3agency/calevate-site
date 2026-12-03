@@ -56,7 +56,7 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
   const place = task.step === "waiting" ? (task.e164 ? 3 : 2) : PLACE[task.step];
   return (
     <Section title="Your new number">
-      <div className="space-y-4 p-4">
+      <div className="space-y-4">
         <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4</p>
         <Body task={task} />
         {task.note && (

@@ -94,6 +94,13 @@ _PIN_CARD = BoundedByConstruction(
 )
 
 #: The promo check (D-943): one report, its findings cut to `call_purpose.MAX_FINDINGS`.
+_ONE_JOURNEY = BoundedByConstruction(
+    by=(
+        "one client's numbers, read with LIMIT `campaigns/new_numbers.MAX_NUMBERS`; its forwarded "
+        "lines, capped at `forwarding.models.MAX_LINES`; and its certificates and the phone "
+        "company's list of them, one per slot of `kyc_documents` and one per certificate kind."
+    )
+)
 _PROMO_FINDINGS = BoundedByConstruction(
     by="one report; `findings` is cut to `compliance/call_purpose.MAX_FINDINGS` (20)."
 )
@@ -646,6 +653,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="`compliance.dnc.MAX_OPTOUT_EVIDENCE` in the LIMIT, and the schema's `max_length`."
     ),
     # --- forwarded lines (D-746) ------------------------------------------------------------
+    # --- D-1099: one client's way to its new number --------------------------------------
+    "GET /v1/new-number": _ONE_JOURNEY,
+    "POST /v1/new-number/start": _ONE_JOURNEY,
+    "POST /v1/new-number/callers-told": _ONE_JOURNEY,
+    "GET /v1/admin/new-numbers/{tenant_id}": _ONE_JOURNEY,
+    "POST /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
+    "PUT /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
+    "POST /v1/admin/new-numbers/{tenant_id}/application/check": _ONE_JOURNEY,
+    "POST /v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": _ONE_JOURNEY,
     "GET /v1/forwarding": BoundedByConstruction(
         by=(
             "lines capped at `forwarding.models.MAX_LINES` per client, refused at create; "
@@ -968,34 +984,35 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             )
         )
     ),
-    # --- D-692 KYC: `documents` is the CURRENT file per slot, and there are two slots ----
+    # --- D-692 KYC: `documents` is the CURRENT file per slot, and there are three slots ----
     "POST /v1/compliance/promo-check": _PROMO_FINDINGS,
     "GET /v1/compliance/promo-check/agents/{agent_id}": _PROMO_FINDINGS,
     "GET /v1/compliance/call-purpose/campaigns/{campaign_id}": _PROMO_FINDINGS,
     "GET /v1/compliance/kyc": BoundedByConstruction(
         by=(
-            "`documents` lists the current file per slot; `kyc_documents` has two slots "
-            "(`business`, `owner_id`, a CHECK) and `ux_kyc_documents_current_per_slot` allows "
-            "one current row each, so at most two entries."
+            "`documents` lists the current file per slot; `kyc_documents` has three "
+            "slots (`business`, `business_second`, `owner_id`, a CHECK) and "
+            "`ux_kyc_documents_current_per_slot` allows one current row each, so at most three "
+            "entries."
         )
     ),
     "PUT /v1/compliance/kyc/details": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "POST /v1/compliance/kyc/submit": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "POST /v1/compliance/kyc/verification/complete": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "GET /v1/admin/tenants/{tenant_id}/kyc": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "POST /v1/admin/tenants/{tenant_id}/kyc/review": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "POST /v1/admin/tenants/{tenant_id}/kyc/digilocker-requirement": BoundedByConstruction(
-        by="the same two-slot `documents` list as `GET /v1/compliance/kyc`."
+        by="the same three-slot `documents` list as `GET /v1/compliance/kyc`."
     ),
     "GET /v1/ops/spoken-style": BoundedByConstruction(
         by=(

@@ -94,7 +94,7 @@ function Papers({
 }) {
   const client = detail.journey;
   const to = client.account_label ?? "the phone company";
-  const open = client.step === "send" || client.step === "fix";
+  const open = client.can_send;
   const missing = detail.wanted.filter((paper) => !paper.on_file);
   const blocked = missing.some((paper) => paper.must);
   const send = useSendPapers(client.tenant_id);
@@ -114,7 +114,7 @@ function Papers({
         <dl className="divide-y divide-line border-y border-line">
           <Value label="Business" value={detail.legal_name} />
           {detail.gstin && <Value label="GST number" value={detail.gstin} />}
-          <Value label="Owner" value={detail.owner_name} />
+          {detail.owner_name && <Value label="Owner" value={detail.owner_name} />}
         </dl>
         <Files tenantId={client.tenant_id} papers={detail.papers} />
         {open && missing.length > 0 && (
@@ -141,7 +141,16 @@ function Papers({
         </div>
       )}
 
-      {open && <AskForPaper client={client} missing={missing[0]?.certificate ?? "registration"} engine={engine} write={write} onClose={onClose} />}
+      {/* A certificate is asked for before there is a number; with one, the client's turn is it. */}
+      {open && client.new_numbers.length === 0 && (
+        <AskForPaper
+          client={client}
+          missing={missing[0]?.certificate ?? "registration"}
+          engine={engine}
+          write={write}
+          onClose={onClose}
+        />
+      )}
 
       {client.sends ? (
         <Disclosure title={`I filed it at ${to} myself`}>

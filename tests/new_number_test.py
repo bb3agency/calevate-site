@@ -487,6 +487,42 @@ async def test_a_number_we_hold_is_put_in_the_clients_name_when_given(
     assert plivo.numbers[number[1:]]["compliance_application_id"] in plivo.applications
 
 
+async def test_a_number_given_before_its_papers_is_put_in_its_name_once_they_are_accepted(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _old_only(account)
+    await _verify(account)
+    number = _e164()
+    _hold(monkeypatch, engines["pipecat"], number)
+    async with tenant_session(account.tenant_id) as session:
+        await number_accounts.record_held_number(
+            session,
+            tenant_id=account.tenant_id,
+            provider="pipecat",
+            e164=number,
+            series="standard",
+            direction="inbound",
+            agent_id=None,
+            purpose=None,
+        )
+    async with _http(await _headers()) as ops:
+        row = await _on_board(ops, account)
+        assert (row["step"], row["can_send"], row["in_own_name"]) == ("switch", True, False)
+        await _send(ops, account)
+        plivo.decide("accepted")
+        # Plivo does not hold it: nothing is called the client's own, and the next reading tries.
+        check = f"{BOARD}/{account.tenant_id}/application/check"
+        failed = await ops.post(check)
+        assert failed.json()["type"].endswith("number_papers_refused")
+        assert (await _on_board(ops, account))["in_own_name"] is False
+        plivo.numbers[number[1:]] = {"number": number[1:], "voice_enabled": True}
+        assert (await ops.post(check)).json()["in_own_name"] is True
+    assert plivo.numbers[number[1:]]["compliance_application_id"] in plivo.applications
+
+
 async def test_one_rent_is_paid_while_a_client_has_both_numbers(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
