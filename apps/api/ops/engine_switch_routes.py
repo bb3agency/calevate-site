@@ -32,7 +32,8 @@ from apps.api.ops.config_service import current_revision, propagate, set_value
 
 router = APIRouter(prefix="/v1/ops/engine-switch", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 
@@ -58,6 +59,8 @@ class SwitchCheckOut(_Out):
     settings: list[str]
     #: The step's own panel, for one that is more than keys and settings.
     panel: switch.CheckPanel | None
+    #: The model a `model_price` panel prices.
+    model: str | None
     #: Our answer address has to be pasted into the phone carrier's own console.
     gives_address: bool
 
@@ -82,9 +85,12 @@ class SwitchFailureOut(_Out):
     tenant_id: UUID
     agent_id: UUID
     agent: str | None
+    client: str | None
     code: str
     detail: str | None
     at: Instant
+    #: Try again was pressed and the new engine has not answered for it yet.
+    trying: bool
 
 
 class SwitchRunOut(_Out):
@@ -119,6 +125,9 @@ class SwitchAgentOut(_Out):
     campaigns: int
     voice: str | None
     new_voice: str | None
+    #: Set together when the new voice's own language is not the agent's.
+    new_voice_language: str | None
+    language: str | None
     blocked: str | None
 
 
@@ -130,6 +139,11 @@ class SwitchNumberOut(_Out):
     held_by: str
     answered_by: str | None
     calls_for: str | None
+
+
+class SwitchNumbersOut(_Out):
+    numbers: list[SwitchNumberOut]
+    total: int
 
 
 class SwitchPreviewOut(_Out):
@@ -245,6 +259,19 @@ async def preview_engine_switch(
         numbers_total=found.numbers_total,
         calls_running=found.calls_running,
         trial_number_left=found.trial_number_left,
+    )
+
+
+@router.get(
+    "/numbers",
+    response_model=SwitchNumbersOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Numbers in use that the engine in use cannot answer or call from",
+)
+async def read_numbers_left(_: Operator) -> SwitchNumbersOut:
+    numbers, total = await switch.numbers_left(get_settings().engine)
+    return SwitchNumbersOut(
+        numbers=[SwitchNumberOut.model_validate(n) for n in numbers], total=total
     )
 
 

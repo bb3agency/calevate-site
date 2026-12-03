@@ -345,6 +345,9 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
 
     for call in ("unbind_inbound_number", "release_number", "delete_agent", "detach_kb"):
         monkeypatch.setattr(engines["bolna"], call, refuse)
+    assert (await engine_gone.what_is_left("bolna")).numbers_in_use == 1, (
+        "the line's, not the spare"
+    )
     closed = await close()
     # The agent's, the line's and the campaign's; the client's spare number as well.
     assert (closed.routes, closed.numbers) == (3, 2)

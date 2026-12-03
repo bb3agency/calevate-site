@@ -12,7 +12,7 @@ import {
   Skeleton,
   formatIST,
 } from "@/components/ui";
-import type { useAdminAccess } from "@/app/admin/access";
+import { useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { HeldBackNotice } from "@/components/heldBackNotice";
 import {
   agentVerification,
@@ -23,6 +23,8 @@ import {
   type EngineVerification,
   type PendingState,
 } from "@/lib/api/publishing";
+import { useEngineSwitch } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 /*
  * THE LIVE SECTION — what callers hear, the two levers that change it, and the read-back
@@ -30,6 +32,16 @@ import {
  * disclosure verdicts (hard rule 5), and a compliance verdict is never behind a section
  * switch (UX-DOCTRINE §8.7).
  */
+
+/** The engine by name for someone who may read the engine list, and "the voice platform" for
+ *  everyone else. Asked only once the permission is known, so nobody sends a sure refusal. */
+function useEngineName(engine: string | undefined): string {
+  const known = useAdminMe().data !== undefined;
+  const { allowed } = useAdminAccess("platform:config", "see the voice engines");
+  const engines = useEngineSwitch({ enabled: known && allowed }).data?.engines;
+  const label = engines?.find((one) => one.engine === engine)?.label;
+  return label ? engineInSentence(label) : "the voice platform";
+}
 
 /**
  * The FIRST publish — FLOWS §1 step 7, and the seam that had no control anywhere.
@@ -68,10 +80,13 @@ export function GoLivePanel({
   slug,
   pending,
   hasAScript,
+  engine,
   isLoading,
   readFailed,
   write,
 }: {
+  /** The engine this agent is on; undefined until the roster answers. */
+  engine: string | undefined;
   tenantId: string;
   agentId: string;
   slug: string;
@@ -91,6 +106,7 @@ export function GoLivePanel({
   readFailed: boolean;
   write: ReturnType<typeof useAdminAccess>;
 }) {
+  const on = useEngineName(engine);
   const publish = usePublishAgent({ tenantId, agentId, slug });
   const publishFeedback = useActionFeedback(publish, { errorDisplay: "inline" });
 
@@ -131,8 +147,8 @@ export function GoLivePanel({
             {/* Only a `live` agent stages a save (`prompts.py::write_prompt_version`); a
                 ready or paused one is re-sent with each save. */}
             {pending.agent_status === "live"
-              ? "This agent is on the voice platform. Script changes reach it through Apply to live calls."
-              : "This agent is on the voice platform and not taking calls. Each saved script is sent to it straight away; nothing waits for Apply."}
+              ? `This agent is on ${on}. Script changes reach it through Apply to live calls.`
+              : `This agent is on ${on} and not taking calls. Each saved script is sent to it straight away; nothing waits for Apply.`}
           </p>
         ) : (
           <>

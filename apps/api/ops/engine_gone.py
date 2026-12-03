@@ -47,7 +47,12 @@ _LEFT_SQL: Final = text(
     "AND status IN ('running', 'paused')), "
     "(SELECT count(*) FROM engine_agent_routes WHERE engine = :engine AND active), "
     "(SELECT count(*) FROM engine_kb_routes WHERE engine = :engine), "
-    "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL)"
+    "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL), "
+    "(SELECT count(*) FROM phone_numbers n WHERE n.provider = :provider "
+    "AND n.released_at IS NULL AND (n.agent_id IS NOT NULL OR EXISTS (SELECT 1 FROM "
+    "inbound_lines l WHERE l.id = n.inbound_line_id AND l.archived_at IS NULL) OR EXISTS "
+    "(SELECT 1 FROM campaigns c WHERE c.number_id = n.id AND c.archived_at IS NULL "
+    "AND c.status IN ('scheduled', 'running', 'paused'))))"
 )
 
 _CLOSE_ROUTES: Final = text(
@@ -83,6 +88,8 @@ class Left:
     routes: int = 0
     documents: int = 0
     numbers: int = 0
+    #: Of those numbers, the ones a client's callers ring or its campaigns call from.
+    numbers_in_use: int = 0
 
     def __add__(self, other: Left) -> Left:
         return Left(*(getattr(self, f.name) + getattr(other, f.name) for f in fields(self)))

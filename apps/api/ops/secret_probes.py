@@ -66,7 +66,9 @@ _TIMEOUT_S = 8.0
 #: What we tell the operator. OUR codes, never the vendor's — a vendor's own error string
 #: is a payload we would then be parsing, and the console has to switch on something
 #: stable.
-ProbeOutcome = Literal["accepted", "rejected", "unreachable", "no_probe"]
+#:
+#: `incomplete`: there is a check, and it needs another setting nobody has saved yet.
+ProbeOutcome = Literal["accepted", "rejected", "unreachable", "incomplete", "no_probe"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,12 +317,9 @@ async def probe_credential(key: str, candidate: str) -> ProbeResult:
     if missing:
         wanted = " and ".join(humanise(name) for name in missing)
         return ProbeResult(
-            outcome="no_probe",
+            outcome="incomplete",
             status=None,
-            detail=(
-                f"This credential is checked together with {wanted}, which is not saved yet, "
-                "so it has NOT been checked. Save that first, then test again."
-            ),
+            detail=f"It can be checked once {wanted} is saved too. Saving this one now is fine.",
             verified=probe.verified,
             source=probe.source,
         )

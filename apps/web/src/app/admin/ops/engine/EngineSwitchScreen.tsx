@@ -15,8 +15,15 @@ import {
   formatCountOf,
   formatIST,
 } from "@/components/ui";
-import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
+import {
+  useEngineSwitch,
+  useNumbersLeft,
+  type EngineSwitch,
+  type SwitchEngine,
+} from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
+import { NumbersLeft } from "./NumbersLeft";
 import { SwitchDrawer } from "./SwitchDrawer";
 import { SwitchProgress } from "./SwitchProgress";
 
@@ -89,7 +96,7 @@ function Board({ state }: { state: EngineSwitch }) {
                     className={PRIMARY_BUTTON}
                     onClick={() => setChoosing(ready)}
                   >
-                    Switch to {ready.label}
+                    Switch to {engineInSentence(ready.label)}
                   </button>
                 )
               }
@@ -110,6 +117,8 @@ function Board({ state }: { state: EngineSwitch }) {
           onGoBack={setChoosing}
         />
       )}
+
+      {inUse && <NumbersToReplace inUse={inUse} />}
 
       <section aria-labelledby="engine-others" className="space-y-3">
         <h2 id="engine-others" className="text-heading text-ink">
@@ -132,10 +141,30 @@ function Board({ state }: { state: EngineSwitch }) {
   );
 }
 
+/** What a switch leaves to a person: a number cannot move, so each client needs another. */
+function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
+  const left = useNumbersLeft();
+  if (left.error !== null) {
+    return <ProblemNotice error={left.error} onRetry={() => void left.refetch()} />;
+  }
+  if (!left.data || left.data.total === 0) return null;
+  return (
+    <section aria-labelledby="engine-numbers" className="space-y-3">
+      <h2 id="engine-numbers" className="text-heading text-ink">
+        {formatCountOf(left.data.total, "number")} to replace
+      </h2>
+      <p className="max-w-prose text-body text-ink-muted">
+        {inUse.label} cannot call from them. They ring only while the engine that holds them answers.
+      </p>
+      <NumbersLeft numbers={left.data.numbers} total={left.data.total} to={inUse.engine} />
+    </section>
+  );
+}
+
 function agentsLine(engine: SwitchEngine): string {
   const here = `${formatCountOf(engine.agents, "agent")} on it.`;
   if (engine.left_behind === 0) return here;
-  return `${here} ${engine.left_behind} more only finishing a call or answering a number it holds.`;
+  return `${here} ${engine.left_behind} moved away, still finishing a call or answering a number it holds.`;
 }
 
 function EngineRow({
@@ -179,7 +208,13 @@ function EngineRow({
             {engine.ready ? "Open" : "Set up"}
           </Link>
           {engine.ready && (
-            <button type="button" className={SECONDARY_BUTTON} onClick={onChoose} disabled={locked}>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON}
+              onClick={onChoose}
+              disabled={locked}
+              aria-label={`Switch to this: ${engine.label}`}
+            >
               Switch to this
             </button>
           )}

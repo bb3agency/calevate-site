@@ -328,9 +328,17 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
     return `Use a full address, starting ${control.placeholder ?? "https://"}`;
   }
   if (!patternMatches(control.pattern, trimmed)) {
-    return control.help ? `Not in the right format: ${control.help}` : "Not in the right format.";
+    return wrongFormat(field);
   }
   return null;
+}
+
+/** A refused format says what a right one looks like, whenever the server told us. */
+function wrongFormat(field: ConfigField): string {
+  const { help, placeholder } = field.control;
+  if (help) return `Not in the right format: ${help}`;
+  if (placeholder) return `Not in the right format. It looks like ${placeholder}`;
+  return "Not in the right format.";
 }
 
 /**
@@ -345,7 +353,7 @@ export function serverFieldMessage(
   const mine = error?.fields?.find((entry) => entry.field === field.key);
   if (!mine) return null;
   if (mine.rule === "string_pattern_mismatch") {
-    return field.control.help ? `Not in the right format: ${field.control.help}` : "Not in the right format.";
+    return wrongFormat(field);
   }
   if (mine.rule === "literal_error") return "That is not one of the choices.";
   return mine.message.replace(/^Value error,\s*/i, "").replace(/^Input should be/i, "Should be");
@@ -366,6 +374,11 @@ export function confirmPhrase(field: ConfigField, value: ConfigValue): string {
   if (kind === "percent" && typeof value === "number") return trimNumber(value * 100);
   const shown = displayValue(field, value);
   return shown.length <= 24 ? shown : field.label;
+}
+
+/** A setting given its first value has an obvious reason; a change to one has not. */
+export function firstReason(field: ConfigField): string {
+  return field.value === null && field.source !== "db" ? "First set-up" : "";
 }
 
 // --- what state a setting is in --------------------------------------------------------

@@ -28661,6 +28661,10 @@
             "title": "Numbers",
             "type": "integer"
           },
+          "numbers_in_use": {
+            "title": "Numbers In Use",
+            "type": "integer"
+          },
           "routes": {
             "title": "Routes",
             "type": "integer"
@@ -28674,7 +28678,8 @@
           "working",
           "routes",
           "documents",
-          "numbers"
+          "numbers",
+          "numbers_in_use"
         ],
         "title": "EngineLeftOut",
         "type": "object"
@@ -62700,6 +62705,17 @@
             "title": "Last Four",
             "type": "string"
           },
+          "ours_also_goes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ours Also Goes"
+          },
           "shadowed_by_env": {
             "title": "Shadowed By Env",
             "type": "boolean"
@@ -62729,6 +62745,7 @@
           "created_by",
           "shadowed_by_env",
           "testable",
+          "ours_also_goes",
           "applies",
           "caveat"
         ],
@@ -62776,7 +62793,7 @@
       },
       "SecretTestOut": {
         "additionalProperties": false,
-        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the\nlast two are deliberately NOT collapsed into a failure: \"we could not check this\" and\n\"the vendor said no\" send an operator to different systems.",
+        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /\n`no_probe`, and the last three are deliberately NOT collapsed into a failure: \"we could\nnot check this\" and \"the vendor said no\" send an operator to different systems.",
         "properties": {
           "candidate_last_four": {
             "title": "Candidate Last Four",
@@ -62795,6 +62812,7 @@
               "accepted",
               "rejected",
               "unreachable",
+              "incomplete",
               "no_probe"
             ],
             "title": "Outcome",
@@ -67691,6 +67709,17 @@
             "title": "Client",
             "type": "string"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "lines": {
             "title": "Lines",
             "type": "integer"
@@ -67705,6 +67734,17 @@
               }
             ],
             "title": "New Voice"
+          },
+          "new_voice_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Voice Language"
           },
           "tenant_id": {
             "format": "uuid",
@@ -67732,6 +67772,8 @@
           "campaigns",
           "voice",
           "new_voice",
+          "new_voice_language",
+          "language",
           "blocked"
         ],
         "title": "SwitchAgentOut",
@@ -67745,6 +67787,7 @@
               "engine_key",
               "own_keys",
               "speech_data_use",
+              "language_model",
               "carrier",
               "stream_address",
               "callback_address",
@@ -67780,6 +67823,17 @@
             ],
             "title": "Missing"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -67789,6 +67843,7 @@
               {
                 "enum": [
                   "data_use",
+                  "model_price",
                   "price",
                   "voices"
                 ],
@@ -67816,6 +67871,7 @@
           "credentials",
           "settings",
           "panel",
+          "model",
           "gives_address"
         ],
         "title": "SwitchCheckOut",
@@ -67916,6 +67972,17 @@
             "title": "At",
             "type": "string"
           },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -67935,15 +68002,21 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "trying": {
+            "title": "Trying",
+            "type": "boolean"
           }
         },
         "required": [
           "tenant_id",
           "agent_id",
           "agent",
+          "client",
           "code",
           "detail",
-          "at"
+          "at",
+          "trying"
         ],
         "title": "SwitchFailureOut",
         "type": "object"
@@ -68020,6 +68093,28 @@
           "calls_for"
         ],
         "title": "SwitchNumberOut",
+        "type": "object"
+      },
+      "SwitchNumbersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchNumberOut"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numbers",
+          "total"
+        ],
+        "title": "SwitchNumbersOut",
         "type": "object"
       },
       "SwitchPreviewOut": {
@@ -122695,6 +122790,34 @@
           }
         },
         "summary": "Switch the voice engine, or go back, and start moving every agent (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/numbers": {
+      "get": {
+        "operationId": "read_numbers_left_v1_ops_engine_switch_numbers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchNumbersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Numbers in use that the engine in use cannot answer or call from",
         "tags": [
           "ops"
         ],

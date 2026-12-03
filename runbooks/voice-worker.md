@@ -12,7 +12,7 @@ that need a real account say so.
 |---|---|---|
 | Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
 | Calls in one process | `MAX_CALLS` | one |
-| Console, "Call service address" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
+| Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
 | `VOICE_WORKER_SERVICE_HOST` | empty | `calevate-voice-worker.<organization>` |
 
 Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.calevate.tech`) and
@@ -56,7 +56,7 @@ curl -fsS https://voice.calevate.tech/healthz
 
 `healthz` answers `{"status": "ok", "calls": 0, "max_calls": 20, "full": false, ...}`.
 
-**4. The console.** Set "Call service address" to `wss://voice.calevate.tech` and press Check now.
+**4. The console.** Set "Address of our call loop" to `wss://voice.calevate.tech` and press Check now.
 
 To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
 

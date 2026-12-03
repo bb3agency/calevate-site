@@ -65,7 +65,8 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[EngineName, Path()]
 
@@ -161,6 +162,8 @@ class EngineLeftOut(_Out):
     #: Copies of clients' documents.
     documents: int
     numbers: int
+    #: Of those numbers, the ones a client's callers ring or its campaigns call from.
+    numbers_in_use: int
 
 
 class MoveOneOut(_Out):

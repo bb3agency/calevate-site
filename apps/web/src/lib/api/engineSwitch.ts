@@ -32,6 +32,8 @@ export type SwitchEngine = Schemas["SwitchEngineOut"];
 export type SwitchCheck = Schemas["SwitchCheckOut"];
 export type SwitchRun = Schemas["SwitchRunOut"];
 export type SwitchPreview = Schemas["SwitchPreviewOut"];
+export type SwitchNumber = Schemas["SwitchNumberOut"];
+export type SwitchNumbers = Schemas["SwitchNumbersOut"];
 export type EngineName = EngineSwitch["selected"];
 
 /** A saved key or setting reaches every part of the platform within a few seconds, so the
@@ -50,13 +52,18 @@ export function switchConfirmation(to: EngineName): string {
 export const PAUSE_CONFIRMATION = "pause_engine_switch";
 export const RESUME_CONFIRMATION = "resume_engine_switch";
 
+function moving(run: SwitchRun | null | undefined): boolean {
+  return run?.status === "running" || (run?.failures.some((failure) => failure.trying) ?? false);
+}
+
 /** Polled every five seconds while agents are moving, so the count is watched, not guessed. */
-export function useEngineSwitch(): UseQueryResult<EngineSwitch> {
+export function useEngineSwitch({ enabled = true }: { enabled?: boolean } = {}): UseQueryResult<EngineSwitch> {
   return useQuery({
+    enabled,
     queryKey: ENGINE_SWITCH_QUERY_KEY,
     queryFn: () => apiRequest<EngineSwitch>(adminSession(), ENGINE_SWITCH_PATH),
     refetchInterval: untilRefused((query) =>
-      query.state.data?.run?.status === "running" ? 5_000 : 60_000,
+      moving(query.state.data?.run) ? 5_000 : 60_000,
     ),
   });
 }
@@ -87,6 +94,14 @@ export function useStartSwitch() {
         "Switching the voice engine.",
       ),
     onSuccess: settle,
+  });
+}
+
+/** Numbers in use that the engine in use cannot answer or call from. */
+export function useNumbersLeft(): UseQueryResult<SwitchNumbers> {
+  return useQuery({
+    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers"],
+    queryFn: () => apiRequest<SwitchNumbers>(adminSession(), `${ENGINE_SWITCH_PATH}/numbers`),
   });
 }
 

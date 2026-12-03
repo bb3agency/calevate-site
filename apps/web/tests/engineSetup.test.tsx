@@ -31,7 +31,7 @@ const AROUND = {
   },
   "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
-  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0 },
+  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0, numbers_in_use: 0 },
 };
 
 function ready(): EngineSwitch {
@@ -45,6 +45,27 @@ function ready(): EngineSwitch {
     ),
   };
 }
+
+const MODEL_PRICE = {
+  model: "gemini-3.1-flash-lite",
+  provider: "google",
+  offerable: false,
+  off_call_only: true,
+  credential_installed: true,
+  price_attested: false,
+  reference_verified: false,
+  withheld_reason: null,
+  used_by: [],
+  input_usd_per_mtok: null,
+  output_usd_per_mtok: null,
+  cached_input_usd_per_mtok: null,
+  reference_input_usd_per_mtok: "0.25",
+  reference_output_usd_per_mtok: "1.50",
+  attested_at: null,
+  attested_by: null,
+  source_note: null,
+  effective_from: null,
+};
 
 async function open(routes: Parameters<typeof renderAdminPage>[1]) {
   let page: ReturnType<typeof renderAdminPage> | undefined;
@@ -104,7 +125,7 @@ describe("the engine set-up page", () => {
       [`${BASE}/agents`]: SETUP_AGENTS,
       "POST /v1/ops/engine-setup/bolna/agents": { moved: true },
     });
-    const here = await screen.findByRole("list", { name: "Agents on Our own call loop" });
+    const here = await screen.findByRole("list", { name: "Agents on our own call loop" });
     fireEvent.click(within(here).getByRole("button", { name: "Move Front desk back to Bolna" }));
     await waitFor(() => {
       const sent = calls.find((r) => r.method === "POST" && r.path.endsWith("/bolna/agents"));
@@ -114,6 +135,63 @@ describe("the engine set-up page", () => {
         agent_id: agent?.agent_id,
       });
     });
+  });
+
+  it("goes on to the next step that needs something", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+    });
+    const done = (await screen.findByRole("heading", { name: "Our address for call results" })).closest(
+      "details",
+    );
+    const next = (await screen.findByRole("heading", { name: "Phone carrier" })).closest("details");
+    if (!done || !next) throw new Error("the steps did not render");
+    next.open = false;
+    fireEvent.click(within(done).getByText("Next: Phone carrier"));
+    await waitFor(() => expect(document.activeElement).toBe(next.querySelector("summary")));
+    expect(next.open).toBe(true);
+  });
+
+  it("takes the price of the model calls answer with", async () => {
+    const step = {
+      code: "language_model" as const,
+      label: "Language model",
+      ok: false,
+      missing: "The price of Gemini 3.1 Flash-Lite is not recorded yet.",
+      credentials: [],
+      settings: ["thinnest_own_model_default"],
+      panel: "model_price" as const,
+      model: "gemini-3.1-flash-lite",
+      gives_address: false,
+    };
+    const { calls } = await open({
+      "/v1/ops/engine-switch": {
+        ...NOT_READY,
+        engines: NOT_READY.engines.map((engine) =>
+          engine.engine === "pipecat" ? { ...engine, checks: [step] } : engine,
+        ),
+      },
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      "/v1/ops/model-prices": {
+        as_of: "2026-12-02T10:00:00Z",
+        prices: [MODEL_PRICE],
+        tts_prices: [],
+        embedding_prices: [],
+      },
+      "POST /v1/ops/model-prices/gemini-3.1-flash-lite": { ...MODEL_PRICE, price_attested: true },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Enter the price" }));
+    fireEvent.change(screen.getByLabelText(/^Input price/), { target: { value: "0.25" } });
+    fireEvent.change(screen.getByLabelText(/^Output price/), { target: { value: "1.50" } });
+    fireEvent.change(screen.getByLabelText(/^Source/), { target: { value: "Google invoice, Nov 2026" } });
+    fireEvent.change(screen.getByLabelText(/to confirm/), { target: { value: "CONFIRM" } });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm price/ }));
+    await waitFor(() =>
+      expect(calls.some((r) => r.method === "POST" && r.path.includes("/model-prices/gemini"))).toBe(true),
+    );
   });
 
   it("says a tried agent stays where it is tried", async () => {
@@ -131,12 +209,13 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: { agents: [] },
-      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
-      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
+      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
+      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
     expect(calls.some((r) => r.path.endsWith("/gone"))).toBe(false);
     const asked = await screen.findByRole("dialog", { name: /gone for good/ });
+    expect(within(asked).getByText("1 number still in use by clients")).toBeTruthy();
     expect(within(asked).getByText(/2 agents and 1 number/)).toBeTruthy();
     fireEvent.click(within(asked).getByRole("button", { name: "Close its records" }));
     await waitFor(() => {
@@ -149,7 +228,7 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: SETUP_AGENTS,
-      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0 },
+      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0, numbers_in_use: 0 },
     });
     const button = await screen.findByRole<HTMLButtonElement>("button", {
       name: "This engine is gone",

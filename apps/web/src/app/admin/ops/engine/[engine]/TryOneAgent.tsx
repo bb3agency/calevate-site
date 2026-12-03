@@ -8,8 +8,10 @@ import { Combobox } from "@/components/arc/combobox";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
+import { newVoice } from "../SwitchDrawer";
 import { useAgentsOnEngine, useMoveOneAgent, type SetupAgent } from "@/lib/api/engineSetup";
 import { useSwitchPreview, type SwitchEngine, type SwitchPreview } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 /** Agents listed before "Show all". */
 const FIRST_SHOWN = 5;
@@ -39,7 +41,7 @@ export function TryOneAgent({
           {moving
             ? "Wait for the switch under way to finish."
             : engine.ready
-              ? `Its calls run on ${engine.label}. Every other agent stays on ${inUse.label}.`
+              ? `Its calls run on ${engineInSentence(engine.label)}. Every other agent stays on ${engineInSentence(inUse.label)}. Choose one of ours, not a client's.`
               : "Finish the steps above first."}
         </p>
       </div>
@@ -68,14 +70,14 @@ function Trying({
   const back = useMoveOneAgent(engine.engine);
   const feedback = useActionFeedback(back, {
     errorDisplay: "inline",
-    successToast: `Back on ${inUse.label}`,
+    successToast: `Back on ${engineInSentence(inUse.label)}`,
   });
   // Usually one or two; after a switch that left agents behind, it can be every one of them.
   const [all, setAll] = useState(false);
   const shown = all ? agents : agents.slice(0, FIRST_SHOWN);
   return (
     <div className="space-y-3">
-      <ul aria-label={`Agents on ${engine.label}`} className={HAIRLINE_LIST}>
+      <ul aria-label={`Agents on ${engineInSentence(engine.label)}`} className={HAIRLINE_LIST}>
         {shown.map((agent) => (
           <li
             key={agent.agent_id}
@@ -100,7 +102,7 @@ function Trying({
                 }
                 pendingLabel="Moving…"
                 disabled={disabled || back.isPending}
-                aria-label={`Move ${agent.agent} back to ${inUse.label}`}
+                aria-label={`Move ${agent.agent} back to ${engineInSentence(inUse.label)}`}
                 onClick={() => feedback.run({ to: inUse.engine, agent })}
               >
                 Move back
@@ -127,7 +129,7 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
   const move = useMoveOneAgent(engine.engine);
   const feedback = useActionFeedback(move, {
     errorDisplay: "inline",
-    successToast: `Moved to ${engine.label}`,
+    successToast: `Moved to ${engineInSentence(engine.label)}`,
     successDescription: "Place a test call to hear it.",
   });
   const [chosen, setChosen] = useState<string | null>(null);
@@ -178,7 +180,7 @@ function WhatChanges({ agent }: { agent: SwitchPreview["agents"][number] }) {
   if (agent.new_voice === null) return null;
   return (
     <p className="text-body text-ink-muted">
-      Its voice becomes {agent.new_voice} there, and its own again when it comes back.
+      Its voice becomes {newVoice(agent)}. Its own comes back with it.
     </p>
   );
 }

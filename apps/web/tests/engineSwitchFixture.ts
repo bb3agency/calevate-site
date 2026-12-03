@@ -1,5 +1,5 @@
 import type { SetupAgent, SetupVoices } from "@/lib/api/engineSetup";
-import type { EngineSwitch, SwitchPreview } from "@/lib/api/engineSwitch";
+import type { EngineSwitch, SwitchNumbers, SwitchPreview } from "@/lib/api/engineSwitch";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const AGENT = "22222222-2222-4222-8222-222222222222";
@@ -45,6 +45,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           credentials: ["plivo_auth_token"],
           settings: ["carrier", "plivo_auth_id"],
           panel: null,
+          model: null,
           gives_address: false,
         },
         {
@@ -55,6 +56,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           credentials: [],
           settings: ["webhook_base_url", "engine_actions_base_url"],
           panel: null,
+          model: null,
           gives_address: false,
         },
         {
@@ -65,6 +67,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           credentials: [],
           settings: [],
           panel: "voices",
+          model: null,
           gives_address: false,
         },
       ],
@@ -88,9 +91,11 @@ export const ENGINE_SWITCH: EngineSwitch = {
         tenant_id: TENANT,
         agent_id: AGENT,
         agent: "Front desk",
+        client: "Asha Stores",
         code: "engine_has_no_voice_for_agent",
         detail: "None of the voices on offer can speak this agent's language right now.",
         at: "2026-12-02T10:05:00Z",
+        trying: false,
       },
     ],
     created_at: "2026-12-02T09:55:00Z",
@@ -112,6 +117,8 @@ export const SWITCH_PREVIEW: SwitchPreview = {
       campaigns: 0,
       voice: "Kavitha",
       new_voice: "Meera",
+      new_voice_language: null,
+      language: null,
       blocked: null,
     },
   ],
@@ -154,3 +161,6 @@ export const SETUP_VOICES: SetupVoices = {
 export const SETUP_AGENTS: { agents: SetupAgent[] } = {
   agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };
+
+/** What the switch left behind: the client's number another engine holds. */
+export const SWITCH_NUMBERS: SwitchNumbers = { numbers: SWITCH_PREVIEW.numbers, total: 1 };

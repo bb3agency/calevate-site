@@ -31,7 +31,12 @@ from decimal import Decimal
 import pytest
 from apps.api.core import platform_config as pc
 from apps.api.core.redis import get_redis
-from apps.api.core.settings import ENV_ONLY_KEYS, apply_platform_overrides, get_settings
+from apps.api.core.settings import (
+    ENV_ONLY_KEYS,
+    apply_platform_overrides,
+    get_settings,
+    settings_scope,
+)
 from apps.api.db.session import untenanted_session
 from calevate_shared.config import Settings
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
@@ -311,6 +316,22 @@ async def test_a_write_that_publishes_through_is_seen_by_the_next_poll() -> None
     second = await pc.refresh()
     assert second.version > first.version
     assert get_settings().self_serve_inr_per_min == Decimal("11.00")
+
+
+async def test_a_job_a_save_queued_reads_it_behind_an_old_shared_version() -> None:
+    """A job's settings are pinned when it starts and the version in Redis outlives a save by
+    seconds. An engine switch took the old engine for the selected one and moved nobody until
+    the five-minute resume; a saved setting was published with its old value."""
+    from apps.workers.live_apply import read_what_was_saved
+
+    await pc.refresh(force=True)
+    old = pc.snapshot().version
+    await _write_row(DEMO_KEY, '"11.00"')
+    await pc.publish_version(old)
+    with settings_scope() as before:
+        assert before.self_serve_inr_per_min != Decimal("11.00")
+        await read_what_was_saved()
+        assert get_settings().self_serve_inr_per_min == Decimal("11.00")
 
 
 async def test_a_row_changed_out_of_band_is_picked_up_when_the_cached_sentinel_expires() -> None:

@@ -379,6 +379,9 @@ function CodeWithCopy({ term, value }: { term: string; value: string }) {
   );
 }
 
+/** Longer than a saved setting takes to reach every process. */
+const LATE_AFTER_MS = 12_000;
+
 /**
  * What the SERVER stored, after it stored it — every value from `ConfigWriteOut`, never the
  * draft. The write went to the STORE; the row above is what the process serving this
@@ -406,13 +409,18 @@ function WriteReceipt({
   // once a minute. Read again every two seconds until the new value is in force, for at
   // most half a minute; past that the notice below is the operator's answer.
   const waiting = recorded && !inForceHere;
+  // Every save waits a few seconds, so only a wait longer than that is worth a warning.
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!waiting) return;
+    setSlow(false);
+    const late = window.setTimeout(() => setSlow(true), LATE_AFTER_MS);
     const every = window.setInterval(() => void client.invalidateQueries({ queryKey: OPS_CONFIG_QUERY_KEY }), 2000);
     const stop = window.setTimeout(() => window.clearInterval(every), 30_000);
     return () => {
       window.clearInterval(every);
       window.clearTimeout(stop);
+      window.clearTimeout(late);
     };
   }, [waiting, client]);
 
@@ -445,15 +453,14 @@ function WriteReceipt({
       {recorded && applies.applies !== "live" && (
         <p className="text-meta text-ink-muted">{applies.sentence}</p>
       )}
-      {recorded && !inForceHere && (
+      {waiting && slow && (
         <NoticeBox
           tone="warn"
           title="This screen has not picked up the change yet"
         >
           <p className="mt-1">
-            It still shows {shown(field.value)}. That is normal for a few seconds;
-            if it lasts, check the notice at the top of this screen about reaching the
-            configuration store.
+            It still shows {shown(field.value)}. Reload this page; if it stays, the
+            configuration store is not being reached.
           </p>
         </NoticeBox>
       )}

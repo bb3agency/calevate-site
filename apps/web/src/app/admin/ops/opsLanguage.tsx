@@ -190,14 +190,14 @@ export function provenanceCopy(source: string): ProvenanceCopy {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 3. TESTING A CREDENTIAL  (four honest outcomes)
+ * 3. TESTING A CREDENTIAL  (five honest outcomes)
  *
- * The "test this key" button never reveals the value; it reports one of four states. The
+ * The "test this key" button never reveals the value; it reports one of five states. The
  * copy is deliberately plain and non-blaming, and separates "the vendor said no" from "we
  * couldn't ask" — the two are different problems with different fixes.
  * ──────────────────────────────────────────────────────────────────────────── */
 
-export type SecretTestOutcome = "accepted" | "rejected" | "unreachable" | "no_probe";
+export type SecretTestOutcome = "accepted" | "rejected" | "unreachable" | "incomplete" | "no_probe";
 
 type OutcomeCopy = { title: string; help: string; tone: NoticeTone };
 
@@ -216,6 +216,11 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
     title: "We couldn't reach the vendor to check",
     help: "This doesn't mean the key is wrong — we just couldn't reach the vendor right now. Try again in a moment.",
     tone: "warn",
+  },
+  incomplete: {
+    title: "Not checked yet",
+    help: "Its other half is not saved yet. Saving this one now is fine.",
+    tone: "neutral",
   },
   no_probe: {
     title: "We can't test this type of key yet",
@@ -247,23 +252,27 @@ export function testOutcomeCopy(outcome: string, verified = true): OutcomeCopy {
   return base;
 }
 
-/** The four-outcome result box shown after a credential test. */
+/** The result box shown after a credential test. */
 export function TestOutcome({
   outcome,
   verified = true,
+  detail,
   lastFour,
 }: {
   outcome: string;
+  /** The server's own sentence, shown for `incomplete`: only it knows what else is wanted. */
+  detail?: string;
   verified?: boolean;
   lastFour?: string | null;
 }) {
   const copy = testOutcomeCopy(outcome, verified);
   return (
     <NoticeBox tone={copy.tone} title={copy.title}>
-      <p className="mt-1">{copy.help}</p>
+      <p className="mt-1">{outcome === "incomplete" && detail ? detail : copy.help}</p>
       {lastFour ? (
         <p className="mt-1 text-meta opacity-80">
-          Checked the key ending <MonoValue>…{lastFour}</MonoValue>.
+          {outcome === "incomplete" ? "This key ends" : "Checked the key ending"}{" "}
+          <MonoValue>…{lastFour}</MonoValue>.
         </p>
       ) : null}
     </NoticeBox>

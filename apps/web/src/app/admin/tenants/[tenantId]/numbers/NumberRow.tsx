@@ -41,6 +41,7 @@ import {
   type TenantNumberCost,
 } from "@/lib/api/numbers";
 import { useWorkspaceForget } from "@/lib/api/engineWorkspaces";
+import { withoutPadding } from "@/lib/numberDisplay";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { StatusPill } from "@/components/admin/kit";
@@ -94,7 +95,7 @@ export function NumberRow({
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
           {number.engine_owned && number.monthly_rental_usd
-            ? ` · $${number.monthly_rental_usd} / month`
+            ? ` · $${withoutPadding(number.monthly_rental_usd)} / month`
             : ""}
           {number.released ? " · released — no longer charged" : ""}
         </span>

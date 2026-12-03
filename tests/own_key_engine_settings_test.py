@@ -129,7 +129,7 @@ async def test_plivos_token_is_tried_with_the_saved_id(
 ) -> None:
     monkeypatch.setattr(get_settings(), "plivo_auth_id", None)
     waiting = await probe_credential("plivo_auth_token", "candidate")
-    assert waiting.outcome == "no_probe"
+    assert waiting.outcome == "incomplete"
     assert "Plivo auth ID" in waiting.detail
     assert asked == []
 
@@ -145,7 +145,7 @@ async def test_each_half_of_exotels_pair_is_tried_with_the_other(
     monkeypatch.setattr(get_settings(), "exotel_account_sid", "acct1")
     monkeypatch.setattr(get_settings(), "exotel_api_key", "key1")
     monkeypatch.setattr(get_settings(), "exotel_api_token", None)
-    assert (await probe_credential("exotel_api_key", "candidate")).outcome == "no_probe"
+    assert (await probe_credential("exotel_api_key", "candidate")).outcome == "incomplete"
     assert (await probe_credential("exotel_api_token", "candidate")).outcome == "accepted"
     assert asked[0].url.host == "api.in.exotel.com"
     assert asked[0].url.path == "/v2_beta/Accounts/acct1/IncomingPhoneNumbers"

@@ -24,6 +24,7 @@ import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.campaigns import engine_agent
+from apps.api.campaigns.service import campaign_progress, dispatch_blockers
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -141,7 +142,7 @@ def engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, NamedEngine]]
     monkeypatch.setattr(jobs, "call_connected_on", none_connected)
     monkeypatch.setattr(jobs, "retire_in_call_actions", no_actions)
     monkeypatch.setattr(jobs, "retire_agent_webhook", nothing)
-    monkeypatch.setattr(walk, "_reload", nothing)
+    monkeypatch.setattr(walk, "read_what_was_saved", nothing)
     _select(monkeypatch, "bolna")
     yield held
     engine_module._instances.clear()
@@ -717,6 +718,7 @@ async def test_the_walk_moves_records_a_failure_and_tries_it_again(
     run = await _run(run_id)
     assert [f.agent_id for f in run.failures] == [account.agent_id]
     assert run.failures[0].code == "engine_unreachable" and run.moved == 0
+    assert run.failures[0].agent and run.failures[0].client, "a hundred clients have a Front desk"
     assert _all_on(await account.refs(), "bolna")
 
     engines["pipecat"].down = False
@@ -729,6 +731,54 @@ async def test_the_walk_moves_records_a_failure_and_tries_it_again(
     run = await _run(run_id)
     assert run.failures == () and run.moved == 1
     assert _all_on(await account.refs(), "pipecat")
+
+    # An earlier Try again that was waiting to ask later finds it done: one agent, counted once.
+    await walk.move_agent_to_engine({"job_try": 2}, payload)
+    assert (await _run(run_id)).moved == 1
+
+
+async def test_a_try_again_is_shown_until_it_is_answered(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    engines["pipecat"].down = True
+    await walk.move_agents_to_engine({}, {"run_id": str(run_id)})
+    async with untenanted_session() as session:
+        assert await engine_switch.retry_failed(session, agent_id=account.agent_id) == 1
+    assert (await _run(run_id)).failures[0].trying
+    async with untenanted_session() as session:
+        assert await engine_switch.retry_failed(session, agent_id=None) == 0, "queued twice"
+
+    # It failed in a way worth trying later: the person who pressed is told now.
+    payload = {
+        "run_id": str(run_id),
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+    }
+    with pytest.raises(Retry):
+        await walk.move_agent_to_engine({"job_try": 1}, payload)
+    assert [f.trying for f in (await _run(run_id)).failures] == [False]
+
+
+async def test_an_agent_a_resumed_walk_moves_is_no_longer_listed_as_not_moved(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    monkeypatch.setattr(walk, "STOP_AFTER_UNAVAILABLE", 1)
+    monkeypatch.setattr(walk, "alert", lambda *_a, **_kw: None)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    engines["pipecat"].down = True
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("paused")
+    assert len((await _run(run_id)).failures) == 1
+    engines["pipecat"].down = False
+    async with untenanted_session() as session:
+        await engine_switch.set_paused(session, paused=False)
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("done")
+    run = await _run(run_id)
+    assert run.failures == () and run.moved == 1
 
 
 async def test_a_paused_or_reversed_run_moves_nobody(
@@ -780,6 +830,65 @@ async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
     number = next(n for n in found.numbers if n.tenant_id == account.tenant_id)
     assert (number.held_by, number.answered_by) == ("Bolna", "Front desk")
     assert _all_on(await account.refs(), "bolna"), "a preview moved something"
+
+
+async def test_a_number_left_behind_is_listed_until_the_client_has_another(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The switch is finished and the campaign rings nobody: the operator still sees the number
+    to replace, and the client is told, until a number of the new engine makes its calls."""
+    from apps.api.crm.attention import stalled_campaigns
+
+    async def told() -> list[str]:
+        async with tenant_session(account.tenant_id) as session:
+            found = await stalled_campaigns(session)
+            assert found.total == len(found.items)
+            return [str(item.rule) for item in found.items]
+
+    async def to_replace() -> int:
+        numbers, _ = await engine_switch.numbers_left("pipecat")
+        return len([n for n in numbers if n.tenant_id == account.tenant_id])
+
+    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
+    ref = await _number_on(account, "bolna", line=True)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE provider = 'pipecat'")
+        )
+        await session.execute(
+            text(
+                "UPDATE campaigns SET number_id = (SELECT id FROM phone_numbers WHERE "
+                "engine_number_ref = :r) WHERE id = :c"
+            ),
+            {"r": ref, "c": account.campaign_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status) "
+                "VALUES (:i, :t, :c, '+919000000123', 'pending')"
+            ),
+            {"i": uuid7(), "t": account.tenant_id, "c": account.campaign_id},
+        )
+    _select(monkeypatch, "pipecat")
+    # Not moved yet: the campaign still calls from the engine its number is on.
+    assert await told() == []
+    await account.move("pipecat")
+    assert await told() == [agents_service.NUMBER_NOT_ON_CARRIER_RULE]
+    async with tenant_session(account.tenant_id) as session:
+        reasons = await dispatch_blockers(
+            session, tenant_id=account.tenant_id, campaign_id=account.campaign_id
+        )
+    numbered = [b.rule for b in reasons if b.rule.startswith("number_")]
+    assert numbered == [agents_service.NUMBER_NOT_ON_CARRIER_RULE], "one reason for one number"
+    assert await to_replace() == 1
+
+    given = await _number_on(account, "pipecat", line=False)
+    assert await told() == []
+    async with tenant_session(account.tenant_id) as session:
+        shown = await campaign_progress(session, account.campaign_id)
+        assert shown["number_e164"] == await session.scalar(
+            text("SELECT e164 FROM phone_numbers WHERE engine_number_ref = :r"), {"r": given}
+        ), "the campaign page names the number that calls, not the one it lost"
 
 
 async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_selected(

@@ -1,15 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageHeader } from "@/components/console/pageHeader";
-import { Disclosure, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
+import {
+  Disclosure,
+  PRIMARY_BUTTON,
+  ProblemNotice,
+  SECONDARY_BUTTON,
+  Skeleton,
+  formatCountOf,
+} from "@/components/ui";
 import { useCheckSetup } from "@/lib/api/engineSetup";
 import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 import { SwitchDrawer } from "../SwitchDrawer";
 import { EngineGone } from "./EngineGone";
@@ -55,7 +64,12 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
   const [switching, setSwitching] = useState(false);
   const done = engine.checks.filter((check) => check.ok).length;
   // Decided once: finishing a step must not fold it away under the hand that finished it.
-  const [firstOpen] = useState(() => engine.checks.find((check) => !check.ok)?.code);
+  const asked = useSearchParams().get("step");
+  const [firstOpen] = useState(() => asked ?? engine.checks.find((check) => !check.ok)?.code);
+  useEffect(() => {
+    if (asked !== null) goTo(asked);
+  }, [asked]);
+  const next = engine.checks.find((check) => !check.ok);
   const moving = state.run?.status === "running" || state.run?.status === "paused";
   const inUse = state.engines.find((other) => other.selected);
   return (
@@ -75,7 +89,9 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
         description={
           engine.selected
             ? "What this engine runs on. A change here reaches the next call."
-            : "Nothing here changes a call until you switch to it."
+            : engine.agents > 0
+              ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
+              : "Nothing here changes a call until you switch to it."
         }
         actions={
           !engine.selected &&
@@ -86,7 +102,7 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
               disabled={state.locked_by_environment}
               onClick={() => setSwitching(true)}
             >
-              Switch to {engine.label}
+              Switch to {engineInSentence(engine.label)}
             </button>
           )
         }
@@ -94,18 +110,26 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
 
       <div className={HAIRLINE_LIST}>
         {engine.checks.map((check) => (
-          <Disclosure
-            key={check.code}
-            variant="row"
-            title={check.label}
-            subtitle={check.ok ? undefined : check.missing}
-            status={
-              <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
-            }
-            defaultOpen={check.code === firstOpen}
-          >
-            <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
-          </Disclosure>
+          <div key={check.code} id={stepId(check.code)} className="scroll-mt-4">
+            <Disclosure
+              variant="row"
+              title={check.label}
+              subtitle={check.ok ? undefined : check.missing}
+              status={
+                <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
+              }
+              defaultOpen={check.code === firstOpen}
+            >
+              <div className="space-y-5">
+                <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
+                {check.ok && next && (
+                  <button type="button" className={SECONDARY_BUTTON} onClick={() => goTo(next.code)}>
+                    Next: {next.label}
+                  </button>
+                )}
+              </div>
+            </Disclosure>
+          </div>
         ))}
       </div>
 
@@ -118,6 +142,19 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
       {switching && <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} />}
     </>
   );
+}
+
+/** Opens a step, even one the reader has folded away, and puts them on it. */
+function goTo(code: string): void {
+  const details = document.getElementById(stepId(code))?.querySelector("details");
+  if (!details) return;
+  details.open = true;
+  details.scrollIntoView?.({ block: "start" });
+  details.querySelector("summary")?.focus({ preventScroll: true });
+}
+
+function stepId(code: string): string {
+  return `step-${code}`;
 }
 
 /** Saved is not the same as working: this asks each account, now. */

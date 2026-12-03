@@ -15365,6 +15365,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-switch/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Numbers in use that the engine in use cannot answer or call from */
+        get: operations["read_numbers_left_v1_ops_engine_switch_numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/engine-switch/pause": {
         parameters: {
             query?: never;
@@ -27666,6 +27683,8 @@ export interface components {
             documents: number;
             /** Numbers */
             numbers: number;
+            /** Numbers In Use */
+            numbers_in_use: number;
             /** Routes */
             routes: number;
             /** Working */
@@ -39950,6 +39969,8 @@ export interface components {
             key: string;
             /** Last Four */
             last_four: string;
+            /** Ours Also Goes */
+            ours_also_goes: string | null;
             /** Shadowed By Env */
             shadowed_by_env: boolean;
             /** Testable */
@@ -39975,9 +39996,9 @@ export interface components {
          * SecretTestOut
          * @description The vendor's verdict, in OUR vocabulary.
          *
-         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the
-         *     last two are deliberately NOT collapsed into a failure: "we could not check this" and
-         *     "the vendor said no" send an operator to different systems.
+         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
+         *     `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we could
+         *     not check this" and "the vendor said no" send an operator to different systems.
          */
         SecretTestOut: {
             /** Candidate Last Four */
@@ -39990,7 +40011,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "accepted" | "rejected" | "unreachable" | "no_probe";
+            outcome: "accepted" | "rejected" | "unreachable" | "incomplete" | "no_probe";
             /** Status */
             status: number | null;
             /** Verified */
@@ -41837,10 +41858,14 @@ export interface components {
             campaigns: number;
             /** Client */
             client: string;
+            /** Language */
+            language: string | null;
             /** Lines */
             lines: number;
             /** New Voice */
             new_voice: string | null;
+            /** New Voice Language */
+            new_voice_language: string | null;
             /**
              * Tenant Id
              * Format: uuid
@@ -41855,7 +41880,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "engine_key" | "own_keys" | "speech_data_use" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
             /** Credentials */
             credentials: string[];
             /** Gives Address */
@@ -41864,10 +41889,12 @@ export interface components {
             label: string;
             /** Missing */
             missing: string | null;
+            /** Model */
+            model: string | null;
             /** Ok */
             ok: boolean;
             /** Panel */
-            panel: ("data_use" | "price" | "voices") | null;
+            panel: ("data_use" | "model_price" | "price" | "voices") | null;
             /** Settings */
             settings: string[];
         };
@@ -41909,6 +41936,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Client */
+            client: string | null;
             /** Code */
             code: string;
             /** Detail */
@@ -41918,6 +41947,8 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /** Trying */
+            trying: boolean;
         };
         /** SwitchIn */
         SwitchIn: {
@@ -41946,6 +41977,13 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** SwitchNumbersOut */
+        SwitchNumbersOut: {
+            /** Numbers */
+            numbers: components["schemas"]["SwitchNumberOut"][];
+            /** Total */
+            total: number;
         };
         /** SwitchPreviewOut */
         SwitchPreviewOut: {
@@ -75371,6 +75409,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_numbers_left_v1_ops_engine_switch_numbers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchNumbersOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

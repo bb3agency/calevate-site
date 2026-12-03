@@ -1,7 +1,10 @@
 "use client";
 
+import Link from "next/link";
+
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { ProblemNotice, SECONDARY_BUTTON, formatCountOf, formatCount, formatIST } from "@/components/ui";
 import {
@@ -10,6 +13,7 @@ import {
   type SwitchEngine,
   type SwitchRun,
 } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "warn" | "ok" }> = {
   running: { label: "Moving agents", tone: "neutral" },
@@ -44,9 +48,11 @@ export function SwitchProgress({
     <section aria-labelledby="engine-switch-run" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="engine-switch-run" className="text-heading text-ink">
-          {run.from_label} to {run.to_label}
+          {run.from_label} to {engineInSentence(run.to_label)}
         </h2>
-        <StatusPill tone={STATE[run.status].tone}>{STATE[run.status].label}</StatusPill>
+        <StatusPill tone={run.status === "done" && failures.length > 0 ? "warn" : STATE[run.status].tone}>
+          {STATE[run.status].label}
+        </StatusPill>
       </div>
 
       <div className="max-w-md space-y-2">
@@ -84,7 +90,7 @@ export function SwitchProgress({
             disabled={!goBack.ready}
             onClick={() => onGoBack(goBack)}
           >
-            Go back to {goBack.label}
+            Go back to {engineInSentence(goBack.label)}
           </button>
         )}
       </div>
@@ -107,19 +113,19 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
     successToast: "Trying again",
     successDescription: "The list updates as each agent is moved.",
   });
-  const busy = retry.isPending;
+  const idle = failures.filter((failure) => !failure.trying).length;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-body font-semibold text-ink">
           {formatCountOf(failures.length, "agent")} not moved, still working on the old engine
         </h3>
-        {failures.length > 1 && (
+        {idle > 1 && (
           <ActionButton
             variant="secondary"
             status={retry.variables === null ? feedback.status : "idle"}
             pendingLabel="Trying…"
-            disabled={busy}
+            disabled={retry.isPending}
             onClick={() => feedback.run(null)}
           >
             Try all again
@@ -134,8 +140,14 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
             className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3"
           >
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
-                {failure.agent ?? "An agent"}
+              <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
+                <Link
+                  href={`/admin/tenants/${failure.tenant_id}/agents/${failure.agent_id}/prompt`}
+                  className={TEXT_ACTION}
+                >
+                  {failure.agent ?? "An agent"}
+                </Link>
+                {failure.client ? `, ${failure.client}` : ""}
               </p>
               <p className="max-w-prose text-meta text-ink-muted [overflow-wrap:anywhere]">
                 {failure.detail ?? "The new engine refused it."} {formatIST(failure.at)}
@@ -143,9 +155,11 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
             </div>
             <ActionButton
               variant="secondary"
-              status={retry.variables === failure.agent_id ? feedback.status : "idle"}
+              status={
+                failure.trying ? "pending" : retry.variables === failure.agent_id ? feedback.status : "idle"
+              }
               pendingLabel="Trying…"
-              disabled={busy}
+              disabled={retry.isPending || failure.trying}
               aria-label={`Try again: ${failure.agent ?? "this agent"}`}
               onClick={() => feedback.run(failure.agent_id)}
             >

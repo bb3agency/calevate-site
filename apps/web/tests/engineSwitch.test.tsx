@@ -8,7 +8,7 @@ import {
   switchConfirmation,
 } from "@/lib/api/engineSwitch";
 
-import { ENGINE_SWITCH, SWITCH_PREVIEW } from "./engineSwitchFixture";
+import { ENGINE_SWITCH, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
 import { renderAdminPage } from "./harness";
 
 /**
@@ -18,6 +18,7 @@ import { renderAdminPage } from "./harness";
  */
 
 const PATH = "/v1/ops/engine-switch";
+const NUMBERS = { [`${PATH}/numbers`]: SWITCH_NUMBERS };
 
 describe("the engine switch screen", () => {
   it("builds the confirmations the API expects", () => {
@@ -29,7 +30,7 @@ describe("the engine switch screen", () => {
   });
 
   it("says the engine in use is down and offers the one that is ready", async () => {
-    renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH });
+    renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
     expect(await screen.findByText(/Bolna is not answering since/)).toBeTruthy();
     const others = screen.getByRole("region", { name: "Other engines" });
     // Only the next thing to do, and the page where every step is done.
@@ -37,12 +38,22 @@ describe("the engine switch screen", () => {
     expect(
       within(others).getByRole("link", { name: "Set up Our own call loop" }).getAttribute("href"),
     ).toBe("/admin/ops/engine/pipecat");
-    expect(within(others).getAllByRole("button", { name: "Switch to this" })).toHaveLength(1);
+    expect(within(others).getAllByRole("button", { name: "Switch to this: ThinnestAI" })).toHaveLength(1);
+  });
+
+  it("keeps naming the numbers a client still needs replaced, and opens that client", async () => {
+    renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
+    const left = await screen.findByRole("region", { name: "1 number to replace" });
+    const number = SWITCH_NUMBERS.numbers[0]!;
+    expect(
+      within(left).getByRole("link", { name: /to add a number/ }).getAttribute("href"),
+    ).toBe(`/admin/tenants/${number.tenant_id}/numbers?add=bolna`);
   });
 
   it("tries one agent again by its id", async () => {
     const { calls } = renderAdminPage(<EngineSwitchPage />, {
       [PATH]: ENGINE_SWITCH,
+      ...NUMBERS,
       [`POST ${PATH}/retry`]: { queued: 1 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Try again: Front desk" }));
@@ -52,9 +63,44 @@ describe("the engine switch screen", () => {
     });
   });
 
+  it("shows an agent asked for again as being tried, and waits for its answer", async () => {
+    const run = ENGINE_SWITCH.run;
+    if (!run) throw new Error("the fixture has no switch");
+    renderAdminPage(<EngineSwitchPage />, {
+      ...NUMBERS,
+      [PATH]: {
+        ...ENGINE_SWITCH,
+        run: { ...run, failures: run.failures.map((failure) => ({ ...failure, trying: true })) },
+      },
+    });
+    const button = await screen.findByRole("button", { name: "Try again: Front desk" });
+    expect(button.getAttribute("aria-busy") ?? button.getAttribute("aria-disabled") ?? button.hasAttribute("disabled")).toBeTruthy();
+  });
+
+  it("names an agent whose new voice has another language's accent, and where to fix it", async () => {
+    renderAdminPage(<EngineSwitchPage />, {
+      [PATH]: ENGINE_SWITCH,
+      ...NUMBERS,
+      "/v1/ops/engine-switch/preview?to=thinnest": {
+        ...SWITCH_PREVIEW,
+        agents: SWITCH_PREVIEW.agents.map((agent) => ({
+          ...agent,
+          new_voice_language: "Telugu",
+          language: "Hindi",
+        })),
+      },
+    });
+    fireEvent.click((await screen.findAllByRole("button", { name: /Switch to/ }))[0]!);
+    expect(await screen.findByText("No Hindi voice is switched on for ThinnestAI")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Choose voices" }).getAttribute("href")).toBe(
+      "/admin/ops/engine/thinnest?step=voices",
+    );
+  });
+
   it("shows what stays behind before it will switch, and asks why", async () => {
     const { calls } = renderAdminPage(<EngineSwitchPage />, {
       [PATH]: ENGINE_SWITCH,
+      ...NUMBERS,
       [`${PATH}/preview?to=thinnest`]: SWITCH_PREVIEW,
       [`POST ${PATH}`]: { ...ENGINE_SWITCH, selected: "thinnest" },
     });

@@ -13,19 +13,22 @@ it moves nothing that already exists (D-1097, TRD §5.0):
 
 Do all of this while the old engine is still carrying calls. Ops console, **Switch engine**, then **Set up**
 beside the engine. Each thing it needs is a step on that page, with the keys and settings that finish it.
-`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from.
+`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from. The call loop's shared
+secret is ours: **Make one** on its row, copy it, and put it on the loop's server too.
 
 1. **Account key or phone carrier, and where our call loop runs.** Press Test before saving a key.
 2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
 3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
-4. **Our address for call results.** Both addresses are public `https://` ones. On the server,
+4. **Language model.** The model calls answer with needs its price. Publishing refuses one without, so
+   every agent would be left behind.
+5. **Our address for call results.** Both addresses are public `https://` ones. On the server,
    `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
-5. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
+6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
    published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
    speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
-6. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
-   speaks. Studio voices are the same Cartesia voices on every engine.
+7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
+   speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
 Then press **Check now**: it asks each account whether it answers.
 
@@ -55,14 +58,15 @@ was, working, with the reason beside it and a retry.
 **Numbers are the part that needs a person.** A number rented by ThinnestAI cannot answer an agent
 on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
-client's numbers on the new engine; with none there it stops calling and says so on the campaign, and
-goes on by itself once the client has one.
+client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
+client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
+listing every number still **to replace**, each with **Add a number**, until none is left.
 
 ## 5. Watch the first hour
 
 - Calls arrive and finish: the Calls list, and `runbooks/calls-stopped.md` if they do not.
 - Call results land within a few minutes. `GET /healthz/ready` is green on api and voice-runtime.
-- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.5 is missing: record it, and
+- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.6 is missing: record it, and
   know that the calls already metered keep no cost.
 - Listen to two recordings from start to end.
 
@@ -77,7 +81,7 @@ engine, so keep its keys, rates and one test agent ready.
 
 After its last day, or once our account there is closed, what moved agents left behind can never be
 cleared up by asking it. Move every agent first, then open that engine's **Set up** page and press
-**This engine is gone**. It closes what is left in our records (agents, knowledge copies, numbers) and
+**This engine is gone**. It first says how many of its numbers clients still use: replace those before you go on. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
 own console first. Removing its key alone also stops the number charges, but leaves the records.
 

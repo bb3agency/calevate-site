@@ -33,6 +33,7 @@ from apps.api.billing.rates import attested_llm_prices, llm_price_is_billable
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
+from apps.api.ops import pricing_snapshot
 from apps.api.ops.model_price_routes import attest_confirmation
 from apps.api.ops.model_pricing import (
     PROVIDER_CREDENTIAL,
@@ -392,6 +393,8 @@ async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> No
         )
     assert ok.status_code == 200, ok.text
     price = ok.json()["price"]
+    # In this process already, not at its next poll: the engine set-up page reads it at once.
+    assert OPENAI_MODEL in pricing_snapshot._read_attestations()
     # A STRING on the wire (hard rule 7), and exact — the NUMERIC(12,6) round-trip pads it
     # to "0.200000", which is the same number. Compared as Decimal, never as a float.
     assert isinstance(price["input_usd_per_mtok"], str)

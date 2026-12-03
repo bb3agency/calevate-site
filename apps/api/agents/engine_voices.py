@@ -74,9 +74,13 @@ async def voice_here(session: AsyncSession, *, agent_id: UUID, voice_id: str | N
     return await _paired(session, agent_id=agent_id, voice_id=voice_id, engine=engine) or voice_id
 
 
-def nearest(rows: Iterable[HostedVoiceRow], like: HostedVoiceRow | None) -> HostedVoiceRow | None:
+def nearest(
+    rows: Iterable[HostedVoiceRow], like: HostedVoiceRow | None, *, language: str
+) -> HostedVoiceRow | None:
     """The voice of `rows` (already best-first for the agent's language) closest to `like`: the
-    same gender before anything else, then the most tones in common, then the given order."""
+    same gender before anything else, then one whose own language is the agent's (every Sarvam
+    voice speaks them all, with its own accent), then the most tones in common, then the given
+    order."""
     ranked = list(rows)
     if like is None or not ranked:
         return ranked[0] if ranked else None
@@ -85,6 +89,7 @@ def nearest(rows: Iterable[HostedVoiceRow], like: HostedVoiceRow | None) -> Host
         enumerate(ranked),
         key=lambda pair: (
             like.shelf_gender is not None and pair[1].shelf_gender != like.shelf_gender,
+            pair[1].native_language not in (None, language),
             -len(wanted & set(pair[1].tones)),
             pair[0],
         ),
@@ -114,6 +119,7 @@ async def choose_voice_here(
             voice_key_priced=tts_price_is_billable(STUDIO_VOICE_PROVIDER),
         ),
         catalogue.get(voice_id),
+        language=language,
     )
     if found is None:
         raise ProblemError(

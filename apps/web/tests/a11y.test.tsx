@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES } from "./engineSwitchFixture";
+import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_NUMBERS } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
@@ -4528,7 +4528,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     gender: null,
     languages: ["te-IN", "hi-IN", "en-IN"],
     description: "Warm and calm",
-    language_note: "Speaks the agent's language, with an accent: Telugu.",
+    language_note: "Its own language is Telugu. It speaks others with that accent.",
     state: "enabled",
     added: true,
     offered: true,
@@ -4969,7 +4969,10 @@ const ADMIN_SCREENS: Screen[] = [
     file: "admin/ops/engine/page.tsx",
     realm: "admin",
     element: () => <EngineSwitchPage />,
-    routes: { "/v1/ops/engine-switch": ENGINE_SWITCH },
+    routes: {
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
+    },
   },
   {
     file: "admin/ops/engine/[engine]/page.tsx",
@@ -4983,7 +4986,7 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-switch": ENGINE_SWITCH,
       "/v1/ops/engine-setup/pipecat/voices": SETUP_VOICES,
       "/v1/ops/engine-setup/pipecat/agents": SETUP_AGENTS,
-      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, documents: 1, numbers: 1 },
+      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, documents: 1, numbers: 1, numbers_in_use: 1 },
       "/v1/ops/config": OPS_CONFIG,
       "/v1/ops/secrets": OPS_SECRETS,
     },

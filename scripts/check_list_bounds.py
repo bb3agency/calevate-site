@@ -286,6 +286,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
+    "GET /v1/ops/engine-switch/numbers": BoundedByConstruction(
+        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) numbers, with `total` beside them."
+    ),
     "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
         by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) agents and as many numbers, "
         "with exact totals."

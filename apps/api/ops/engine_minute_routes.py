@@ -71,7 +71,8 @@ from apps.api.core.stepup import StepUpGate
 router = APIRouter(prefix="/v1/ops/engine-minute-prices", tags=["ops"])
 cost_router = APIRouter(prefix="/v1/ops/cost-attestations", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 PriceOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[str, Path(max_length=32, pattern=r"^[a-z][a-z0-9_-]*$")]
 RateKeyId = Annotated[str, Path(max_length=32, pattern=r"^[a-z][a-z0-9_]*$")]

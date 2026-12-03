@@ -514,7 +514,8 @@ def _channel_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     # the dial lends it to the campaign's agent (`agents.service._lend_client_number`).
     refused = number_dial_refusal(facts.number_provider, facts.number_direction)
     if refused is not None:
-        blockers.append(refused)
+        # One reason per number: a number this engine does not hold has no workspace in it.
+        return [*blockers, refused]
     # The number is lent to the campaign's agent at each dial, which the platform does only
     # inside one workspace: a Calevate-held number recorded for the client but not yet moved
     # into its workspace refuses every dial (`engine_number_other_workspace`).
@@ -546,15 +547,15 @@ def number_dial_refusal(provider: str | None, direction: str | None) -> LaunchBl
     return None
 
 
-def _where_it_calls_from[**P](
-    ask: Callable[P, Awaitable[list[LaunchBlocker]]],
-) -> Callable[P, Coroutine[Any, Any, list[LaunchBlocker]]]:
+def _where_it_calls_from[**P, R](
+    ask: Callable[P, Awaitable[R]],
+) -> Callable[P, Coroutine[Any, Any, R]]:
     """Ask on the engine the campaign is on, or will start on: which numbers can make its calls
     is that engine's to say, and while agents are being moved it is not always the selected
     one (D-1097)."""
 
     @wraps(ask)
-    async def asked(*args: P.args, **kwargs: P.kwargs) -> list[LaunchBlocker]:
+    async def asked(*args: P.args, **kwargs: P.kwargs) -> R:
         named = cast(dict[str, Any], kwargs)
         with on_engine(
             await engine_of_holder(cast(AsyncSession, args[0]), campaign_id=named["campaign_id"])
@@ -680,6 +681,59 @@ PAUSE_REASON_SQL = (
     "WHEN c.paused_by_heal_id IS NOT NULL THEN 'healer' "
     "ELSE 'person' END"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class StoppedCampaign:
+    id: UUID
+    name: str
+    since: datetime
+
+
+async def campaigns_without_a_number(session: AsyncSession) -> list[StoppedCampaign]:
+    """The running campaigns with people left to call that no number of this client's can ring
+    from: their number stayed on an engine they have left (D-1097). The gate decides; the query
+    only spares it the campaigns whose number is where calls are made now."""
+    carrier = outbound_number_provider()
+    if carrier is None:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT c.id, c.name, c.updated_at FROM campaigns c "
+            "JOIN phone_numbers n ON n.id = c.number_id "
+            "WHERE c.status = 'running' AND c.archived_at IS NULL "
+            "AND n.provider IS DISTINCT FROM :carrier AND EXISTS (SELECT 1 FROM "
+            "campaign_contacts k WHERE k.campaign_id = c.id AND k.status = 'pending') "
+            "ORDER BY c.updated_at DESC, c.id"
+        ),
+        {"carrier": carrier},
+    )
+    return [
+        StoppedCampaign(id=row[0], name=str(row[1]), since=row[2])
+        for row in rows.all()
+        if any(
+            blocker.rule == NUMBER_NOT_ON_CARRIER_RULE
+            for blocker in await _number_blockers(session, campaign_id=row[0])
+        )
+    ]
+
+
+@_where_it_calls_from
+async def _calls_from(
+    session: AsyncSession, *, campaign_id: UUID, chosen: str | None
+) -> str | None:
+    """The number that shows on the handset: the campaign's, or the one that makes its calls
+    while its own is on an engine it has left."""
+    facts = await _campaign_facts(session, campaign_id)
+    if not facts.another_number_calls:
+        return chosen
+    lines = await caller_lines(session, agent_id=facts.agent_id, workspace=facts.client_workspace)
+    return lines[0].e164
+
+
+@_where_it_calls_from
+async def _number_blockers(session: AsyncSession, *, campaign_id: UUID) -> list[LaunchBlocker]:
+    return _channel_blockers(await _campaign_facts(session, campaign_id))
 
 
 async def not_calling_reasons(
@@ -2393,7 +2447,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         # which the screen must SAY rather than leave blank, because "the platform picks
         # one at dial time" and "we could not read it" are different facts to a client
         # deciding whether to authorise the calls.
-        "number_e164": campaign[8],
+        "number_e164": await _calls_from(session, campaign_id=campaign_id, chosen=campaign[8]),
         # The campaign's own days, None when it follows the business's; the business's
         # hours and days beside them, so the screen can say what "the business's" is.
         "calling_days": list(campaign[10]) if campaign[10] is not None else None,
@@ -2470,6 +2524,7 @@ __all__ = [
     "campaign_progress",
     "campaign_status_counts",
     "campaign_window_open",
+    "campaigns_without_a_number",
     "create_campaign",
     "declare_consent_provenance",
     "dispatch_blockers",

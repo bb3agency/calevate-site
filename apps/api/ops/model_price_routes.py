@@ -124,7 +124,8 @@ tts_router = APIRouter(prefix="/v1/ops/tts-prices", tags=["ops"])
 #: spelling.
 embedding_router = APIRouter(prefix="/v1/ops/embedding-prices", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 PriceOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 # A model identifier on the wire. Bounded because it is interpolated into a step-up string

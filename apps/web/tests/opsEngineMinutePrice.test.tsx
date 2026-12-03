@@ -161,7 +161,7 @@ describe("the top-up fee and the costs beside the minute", () => {
     expect(
       await screen.findByText(/posted rate per billed minute, before its wallet top-up fee — we add the fee \(2\.36%\)/),
     ).toBeTruthy();
-    expect(screen.getByText(/₹2\.5590 with the 2\.36% top-up fee/)).toBeTruthy();
+    expect(screen.getByText(/₹2.559 with the 2\.36% top-up fee/)).toBeTruthy();
     expect(screen.getAllByText("Not recorded — left out of costs")).toHaveLength(2);
   });
 
@@ -170,7 +170,7 @@ describe("the top-up fee and the costs beside the minute", () => {
     expect(feeSentence(COSTS.slice(1))).toMatch(/no fee recorded/);
     expect(
       allInNote(row({ inr_per_min: "2.50", inr_per_min_with_fee: "2.5590" })),
-    ).toBe("₹2.5590 with the 2.36% top-up fee");
+    ).toBe("₹2.559 with the 2.36% top-up fee");
     expect(allInNote(row({}))).toBeNull();
     expect(allInNote(row({ inr_per_min_with_fee: "2.50", topup_fee_percent: null }))).toBeNull();
     expect(costValue(COSTS[0])).toBe("2.36%");

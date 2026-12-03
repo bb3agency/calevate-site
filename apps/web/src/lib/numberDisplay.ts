@@ -140,3 +140,8 @@ export function formatPayableINR(value: string | null | undefined): string {
 export function formatRupeeRateExact(value: string): string {
   return `₹${value}`;
 }
+
+/** The same exact figure without the zeros its column pads it with: "2.900000" is "2.90". */
+export function withoutPadding(value: string): string {
+  return value.replace(/(\.\d{2}\d*?)0+$/, "$1");
+}

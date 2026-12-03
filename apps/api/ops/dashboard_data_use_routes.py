@@ -73,7 +73,8 @@ from apps.api.ops.pricing_snapshot import refresh_pricing_snapshot
 
 router = APIRouter(prefix="/v1/ops/dashboard-data-use", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 DataUseOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 #: A provider on the wire. Bounded and character-classed because it is interpolated into a

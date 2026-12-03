@@ -415,6 +415,7 @@ const SECRETS_FIXTURE: SecretsList = {
       created_by: "Ops",
       shadowed_by_env: false,
       testable: true,
+      ours_also_goes: null,
       applies: "on_restart",
       caveat: "the engine adapter captures this key at construction (D-101)",
     },
@@ -430,6 +431,7 @@ const SECRETS_FIXTURE: SecretsList = {
       created_by: null,
       shadowed_by_env: true,
       testable: true,
+      ours_also_goes: null,
       applies: "live",
       caveat: null,
     },
@@ -3507,15 +3509,56 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
   });
 });
 
+const GEMINI_ROW = {
+  ...SECRETS_FIXTURE.secrets[0],
+  key: "gemini_api_key",
+  env_var: "GEMINI_API_KEY",
+  last_four: "a1b2",
+};
+
+describe("a first key", () => {
+  beforeEach(() => openSection("credentials"));
+  const fresh = (over: Partial<SecretsList["secrets"][number]>) => ({
+    [OPS_SECRETS_PATH]: secretsList({
+      secrets: [
+        { ...GEMINI_ROW, installed: false, version: 0, versions: 0, last_four: "", created_at: null, created_by: null, ...over },
+      ],
+    }),
+  });
+
+  it("is stored without typing its name, since it replaces nothing", async () => {
+    const { calls } = renderAdminPage(<OpsConfigPage />, {
+      ...configRoutes(SUPERADMIN, fresh({})),
+      [`PUT ${OPS_SECRETS_PATH}/gemini_api_key`]: { ...GEMINI_ROW },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key" } });
+    const form = screen.getByLabelText(/^Key/).closest("form");
+    if (!form) throw new Error("the form did not open");
+    expect(within(form).queryByText(/to confirm/)).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Install" }));
+    await waitFor(() => {
+      const sent = calls.find((r) => r.method === "PUT" && r.path.endsWith("/gemini_api_key"));
+      expect(JSON.parse(sent?.body ?? "null")).toEqual({ value: "AIza-first-key", reason: "First set-up" });
+    });
+  });
+
+  it("of our own making is made here, and says where else it goes", async () => {
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, fresh({ testable: false, ours_also_goes: "Put the same value on the server." })),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    expect(screen.queryByRole("button", { name: /Test with the vendor/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make one" }));
+    expect((screen.getByLabelText(/^Key/) as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/);
+    expect(screen.getByRole("button", { name: /Copy new value/ })).toBeTruthy();
+    expect(screen.getByText(/Put the same value on the server/)).toBeTruthy();
+  });
+});
+
 describe("removing a credential", () => {
   beforeEach(() => openSection("credentials"));
-
-  const GEMINI_ROW = {
-    ...SECRETS_FIXTURE.secrets[0],
-    key: "gemini_api_key",
-    env_var: "GEMINI_API_KEY",
-    last_four: "a1b2",
-  };
 
   it("offers a quiet Remove that confirms the consequence, the typed key and the bound header", async () => {
     const { calls, container } = renderAdminPage(
@@ -3598,7 +3641,7 @@ describe("removing a credential", () => {
     await screen.findByText("gemini_api_key");
     expect(container.textContent).toMatch(/Removed .* by Ops \(version 3 of 3\)/);
     expect(container.textContent).not.toContain("never stored one here");
-    expect(screen.getAllByRole("button", { name: "Install" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });
