@@ -16,6 +16,7 @@ import json
 import math
 import struct
 import sys
+import time
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -89,6 +90,8 @@ class CallWorld:
     speech_config: dict[str, Any] = field(default_factory=dict)
     hearing_query: dict[str, str] = field(default_factory=dict)
     hearing_sockets: int = 0
+    #: When the hearing first had two words of what is being said, which is when it may cut in.
+    two_words_at: float = 0.0
     speech_sockets: int = 0
     cancelled: list[str] = field(default_factory=list)
     recording: bytes = b""
@@ -249,6 +252,8 @@ def build(world: World) -> FastAPI:
                         partial_at += 300.0
                         said = words.split()
                         part = said[: max(1, min(len(said), int(heard_ms / 250)))]
+                        if len(part) >= 2 and not call.two_words_at:
+                            call.two_words_at = time.monotonic()
                         await ws.send_json({"event": "transcript.partial", "text": " ".join(part)})
                 elif speaking:
                     quiet += span

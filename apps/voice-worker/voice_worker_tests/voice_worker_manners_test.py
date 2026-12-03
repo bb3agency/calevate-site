@@ -30,13 +30,13 @@ async def test_talking_over_the_agent_stops_it_and_both_remember_where(
     await phone.until_agent_speaks()
     await asyncio.sleep(2.0)
     # Every turn tells the carrier to drop what it holds, so only the next one is the cut.
-    before_cut, turns = time.monotonic(), len(phone.clears)
+    before_cut, turns, call.two_words_at = time.monotonic(), len(phone.clears), 0.0
     phone.say(1.0)
     while len(phone.clears) == turns:
         await asyncio.sleep(0.01)
-        assert time.monotonic() < before_cut + 2, "the agent was never stopped"
-    # Two words take the double half a second to hear; the rest is ours.
-    assert time.monotonic() - before_cut < 0.9
+        assert time.monotonic() < before_cut + 4, "the agent was never stopped"
+    # Counted from the second word: how long they take to hear is the double's and the machine's.
+    assert 0 < time.monotonic() - call.two_words_at < 0.4
     await phone.until_agent_speaks()
     await phone.until_agent_stops()
     await phone.hang_up()

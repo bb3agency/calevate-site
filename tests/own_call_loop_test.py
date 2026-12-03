@@ -1146,7 +1146,7 @@ async def _nobody_picks_up(
     if answer.status_code == 200:
         busy = {"DialALegUUID": call, "DialStatus": "busy"}
         assert await callback(handle, busy, kind="person") == "person:earlier"
-    return {"status": answer.status_code, **answer.json(), "_carrier_call_id": call}
+    return {**answer.json(), "_carrier_call_id": call, "_status": answer.status_code}
 
 
 async def test_a_caller_nobody_picked_up_for_is_back_with_the_agent_on_the_same_call(
@@ -1203,8 +1203,9 @@ async def test_the_agent_is_told_what_was_said_though_the_first_report_is_late(
     await _somebody_on_duty(place)
     opened = await rings(loop, place.e164)
     handle = opened["engine_call_id"]
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", 600.0)
     early = await _nobody_picks_up(loop, opened, first_report=False)
-    assert (early["status"], early["code"]) == (503, "voice_part_not_reported")
+    assert early["_status"] == 503 and early["type"].endswith("voice_part_not_reported")
     # Past the wait the caller is answered without it, and it is added when it comes.
     monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
     back = await _nobody_picks_up(loop, opened, first_report=False)
@@ -1277,18 +1278,14 @@ async def test_a_second_try_is_the_clients_to_allow_and_is_its_own_transfer(
     late = {"DialALegUUID": call, "DialStatus": "busy", "transfer": "1"}
     assert await callback(handle, late, kind="person") == "person:earlier"
     await report(loop, handle, part=1, end_reason="handed_over")
-    person = {
-        "DialALegUUID": call,
-        "DialAction": "hangup",
-        "DialBLegDuration": "90",
-        "transfer": "2",
-    }
-    await callback(handle, person, kind="person")
+    second = {"DialALegUUID": call, "transfer": "2"}
+    await callback(handle, {**second, "DialAction": "answer"}, kind="person")
+    talked = {**second, "DialAction": "hangup", "DialBLegDuration": "90"}
+    await callback(handle, talked, kind="person")
     over = {"CallUUID": call, "CallStatus": "completed", "Duration": "240", "AnswerTime": "x"}
     assert await callback(handle, over) == "closed_after_hand_over"
     leg = (await PipecatEngine().get_execution(handle)).handoff
     assert leg is not None and (leg.outcome, leg.duration_s) == ("connected", 90)
-    # A third is past what was allowed.
     assert (await records.read_call(handle)).facts().parts[0].seconds == 42
 
 
