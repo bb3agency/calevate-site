@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -24,7 +24,8 @@ import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.campaigns import engine_agent
-from apps.api.campaigns.service import campaign_progress, dispatch_blockers
+from apps.api.campaigns.service import campaign_progress, dispatch_blockers, not_calling_reasons
+from apps.api.compliance import autodialer
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -884,6 +885,33 @@ async def test_a_number_left_behind_is_listed_until_the_client_has_another(
 
     given = await _number_on(account, "pipecat", line=False)
     assert await told() == []
+    # Every call from a number the client has not confirmed is refused (D-941), and each
+    # contact's refusal alone left the campaign reading "Calling".
+    with monkeypatch.context() as rule:
+        rule.setattr(autodialer, "enforced_from", lambda: date(2026, 10, 1))
+        assert await told() == [autodialer.A2P_DECLARATION_MISSING_RULE]
+        async with tenant_session(account.tenant_id) as session:
+            why = await not_calling_reasons(
+                session,
+                tenant_id=account.tenant_id,
+                campaign_id=account.campaign_id,
+                agent_status="live",
+            )
+        assert autodialer.A2P_DECLARATION_MISSING_RULE in {b.rule for b in why}
+        async with tenant_session(account.tenant_id) as session:
+            lines_out = await agents_service.caller_lines(session, agent_id=account.agent_id)
+            await autodialer.record_declaration(
+                session,
+                tenant_id=account.tenant_id,
+                notified_on=date(2026, 10, 1),
+                recorded_by=await session.scalar(
+                    text("SELECT user_id FROM memberships WHERE role = 'owner' LIMIT 1")
+                ),
+                attestation_version=autodialer.DECLARATION_VERSION,
+                attestation_sha256=autodialer.DECLARATION_TEXT_SHA256,
+                declared_clis=[line.e164 for line in lines_out],
+            )
+        assert await told() == []
     async with tenant_session(account.tenant_id) as session:
         shown = await campaign_progress(session, account.campaign_id)
         assert shown["number_e164"] == await session.scalar(

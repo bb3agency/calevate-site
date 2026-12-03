@@ -39,7 +39,7 @@ from apps.api.agents.service import NUMBER_NOT_ON_CARRIER_RULE
 from apps.api.billing.display import display_inr
 from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
-from apps.api.campaigns.service import campaigns_without_a_number
+from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
 from apps.api.core.logging import get_logger
@@ -476,8 +476,8 @@ async def failed_deliveries(
 async def stalled_campaigns(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
-    """Campaigns that are paused, running with nothing left they can dial, or running with no
-    number that can make their calls.
+    """Campaigns that are paused, running with nothing left they can dial, or stopped by the
+    number they would ring from.
 
     A campaign whose remaining contacts are all `dnc_blocked` or `failed` will never
     finish on its own and will never dial again — from the dashboard it looks busy, and
@@ -534,23 +534,33 @@ async def stalled_campaigns(
                 href="/campaigns",
             )
         )
-    numberless = await campaigns_without_a_number(session)
+    stopped = await campaigns_stopped_by_their_number(
+        session, tenant_id=await session_tenant(session)
+    )
     items += [
         AttentionItem(
             kind="campaign_stalled",
             id=str(campaign.id),
             title=f"Campaign “{campaign.name}” is not making calls",
-            detail="It has no number that can make calls. It goes on by itself once you have one.",
-            rule=NUMBER_NOT_ON_CARRIER_RULE,
+            detail=(
+                "It has no number that can make calls. It goes on by itself once you have one."
+                if campaign.rule == NUMBER_NOT_ON_CARRIER_RULE
+                else "Confirm the number it calls from, and it goes on by itself."
+            ),
+            rule=campaign.rule,
             occurred_at=campaign.since,
-            href="/phone-number",
+            href=(
+                "/phone-number"
+                if campaign.rule == NUMBER_NOT_ON_CARRIER_RULE
+                else "/verify-business"
+            ),
         )
-        for campaign in numberless
+        for campaign in stopped
     ]
     return AttentionSource(
         kind="campaign_stalled",
         items=sorted(items, key=lambda item: item.occurred_at, reverse=True)[:limit],
-        total=_matching(rows) + len(numberless),
+        total=_matching(rows) + len(stopped),
     )
 
 

@@ -473,6 +473,12 @@ async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
     )
 
 
+async def _its_voices_read(_: Operator, engine: EngineId) -> None:
+    """The engine's own voice list, read before the route holds a database session of its own."""
+    if engine != get_settings().engine:
+        await switch.read_its_voices(engine)
+
+
 @router.post(
     "/{engine}/agents",
     response_model=MoveOneOut,
@@ -486,9 +492,10 @@ async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
 )
 async def move_one_agent(
     payload: MoveOneIn,
+    principal: Operator,
+    _voices: Annotated[None, Depends(_its_voices_read)],
     session: GlobalSession,
     request: Request,
-    principal: Operator,
     step_up: StepUpGate,
     engine: EngineId,
     x_confirm_action: Annotated[str | None, Header()] = None,
@@ -502,7 +509,6 @@ async def move_one_agent(
             remediation="Wait for it to finish, then move this agent.",
         )
     if engine != get_settings().engine:
-        await switch.read_its_voices(engine)
         switch.require_ready(await switch.readiness(session, engine))
     moved = await switch.move_one(tenant_id=payload.tenant_id, agent_id=payload.agent_id, to=engine)
     await _audit(

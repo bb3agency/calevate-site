@@ -41,7 +41,11 @@ export const KIND_COPY: Record<AttentionKind, { label: string; dot: string; acti
 };
 
 /** Where one cause of a kind has a fix of its own, the words its button says. */
-const RULE_ACTION: Record<string, string> = { number_not_on_carrier: "Get a number" };
+const RULE_ACTION: Record<string, string> = {
+  number_not_on_carrier: "Get a number",
+  a2p_declaration_missing: "Confirm the number",
+  a2p_number_undeclared: "Confirm the number",
+};
 
 /** Most urgent first, newest first within one kind. An unknown kind sorts after the known ones. */
 export function byUrgency(items: AttentionItem[]): AttentionItem[] {
