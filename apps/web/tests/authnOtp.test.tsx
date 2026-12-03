@@ -82,6 +82,8 @@ describe("the one-time-code field", () => {
 
   it("keeps digits only and never more than the code's length", () => {
     expect(sanitizeOtp("12a3 4-5678", 6)).toBe("123456");
+    // The same code from a Telugu keyboard.
+    expect(sanitizeOtp("౧౨౩", 6)).toBe("123");
     render(<Harness />);
     fireEvent.change(field(), { target: { value: "1a" } });
     expect(field().value).toBe("1");

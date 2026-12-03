@@ -1075,6 +1075,20 @@ describe("the payment window", () => {
     ).toHaveLength(1);
   });
 
+  it("withdraws the order when the amount typed changes, so the old figure cannot be paid", async () => {
+    const opened = stubRazorpay();
+    await renderBillingHub(routes({ [INTENT]: ORDER_INTENT }), "Credits");
+    await payCustomAmount();
+    await waitFor(() => expect(opened).toHaveLength(1));
+    await act(async () => {
+      opened[0].options.modal.ondismiss();
+    });
+    await screen.findByRole("button", { name: "Pay ₹2,500.10 now" });
+
+    fireEvent.change(screen.getByLabelText("Other amount"), { target: { value: "5000" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Pay .* now$/ })).toBeNull());
+  });
+
   it("reports a failed payment in our words, never the provider's string", async () => {
     const opened = stubRazorpay();
     const { container, calls } = await renderBillingHub(

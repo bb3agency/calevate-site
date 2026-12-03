@@ -21,10 +21,11 @@ import { CARRIER_LABEL, LINE_KIND_CHOICE, modeSummary } from "./copy";
 import { ForwardingCodes } from "./ForwardingCodes";
 import { ModeChoice } from "./ModeChoice";
 import { TestPanel } from "./TestPanel";
+import { asciiDigits } from "@/lib/phoneNumber";
 
 /** Typed digits, the shape the server accepts: 10 digits, or 0/91 in front. */
 export function looksLikeIndianNumber(raw: string): boolean {
-  const digits = raw.replace(/\D/g, "");
+  const digits = asciiDigits(raw);
   return digits.length === 10 || (digits.length === 11 && digits.startsWith("0")) || (digits.length === 12 && digits.startsWith("91"));
 }
 

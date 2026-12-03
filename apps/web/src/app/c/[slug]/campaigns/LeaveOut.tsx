@@ -10,6 +10,7 @@ import { useLeaveOut, useLeftOut, usePutBack } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 
 import { FoldSection } from "./FoldSection";
+import { asciiDigits } from "@/lib/phoneNumber";
 
 /** Digits a number reaches before the next space can start another (an Indian mobile's ten). */
 const NUMBER_DIGITS = 10;
@@ -25,11 +26,11 @@ const NUMBER_DIGITS = 10;
  */
 export function phonesIn(text: string): string[] {
   const phones: string[] = [];
-  for (const run of text.match(/\+?\d[\d ()-]{7,}\d/g) ?? []) {
+  for (const run of text.match(/\+?\p{Nd}[\p{Nd} ()-]{7,}\p{Nd}/gu) ?? []) {
     let current = "";
     for (const part of run.split(/ +/)) {
       current = current ? `${current} ${part}` : part;
-      if (current.replace(/\D/g, "").length >= NUMBER_DIGITS) {
+      if (asciiDigits(current).length >= NUMBER_DIGITS) {
         phones.push(current);
         current = "";
       }

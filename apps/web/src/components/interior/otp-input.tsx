@@ -37,20 +37,19 @@ import {
   type Ref,
 } from "react";
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
+import { asciiDigits } from "@/lib/phoneNumber";
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 export type OtpMode = "numeric" | "alphanumeric";
 export type OtpStatus = "idle" | "error" | "success";
 
-const NOT_ALLOWED: Record<OtpMode, RegExp> = {
-  numeric: /[^0-9]/g,
-  alphanumeric: /[^0-9a-zA-Z]/g,
-};
+const NOT_ALLOWED = /[^0-9a-zA-Z]/g;
 
 /** Only the characters a code can hold, at most `length` of them. */
 export function sanitizeOtp(raw: string, length: number, mode: OtpMode = "numeric"): string {
-  return raw.replace(NOT_ALLOWED[mode], "").slice(0, length);
+  const kept = mode === "numeric" ? asciiDigits(raw) : raw.replace(NOT_ALLOWED, "");
+  return kept.slice(0, length);
 }
 
 export type OtpInputProps = {
