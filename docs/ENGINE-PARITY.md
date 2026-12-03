@@ -32,7 +32,7 @@ shapes and our own stub servers.
 | Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
 | Checking a forwarded number by ringing it | yes | yes | yes | `apps/api/forwarding/testing.py`, once a shared trial number is chosen; on Bolna a connected leg cannot be hung up, so it ends at its one-minute limit |
 | Live calls | yes | yes | yes | `apps/api/live/topics.py` |
-| Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py` |
+| Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py`. Bolna's transcript has no times, so on it a key moment is shown on its line and cannot be played from |
 | The healer: speech habits and script | yes | yes | yes | `runs_our_call_rules`, `apps/api/engine/hosted_platform.py` |
 | The healer: moving off a failed voice | yes | yes | yes | live on ThinnestAI, from the finished call elsewhere (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
 | The healer: ringing callers through to the owner's phone | yes | absent | carrier | `can_forward_line`, `apps/api/agents/service.py`; where it cannot, callers are asked to ring later and the screen says so |

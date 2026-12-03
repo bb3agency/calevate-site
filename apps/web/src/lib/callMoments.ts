@@ -44,19 +44,24 @@ export function spokenClock(startMs: number, approximate: boolean): string {
 }
 
 export function momentClock(moment: Pick<CallMoment, "at_ms" | "precision">): string {
-  return turnClock(moment.at_ms, moment.precision === "approximate");
+  return moment.at_ms === null ? "" : turnClock(moment.at_ms, moment.precision === "approximate");
 }
 
-/** Where playback should start for a moment: a little early when its time is approximate. */
-export function momentSeekMs(moment: Pick<CallMoment, "at_ms" | "precision">): number {
+/**
+ * Where playback should start for a moment: a little early when its time is approximate. Null
+ * when the call's lines have no times, so there is nowhere to play from.
+ */
+export function momentSeekMs(moment: Pick<CallMoment, "at_ms" | "precision">): number | null {
+  if (moment.at_ms === null) return null;
   return moment.precision === "approximate"
     ? Math.max(0, moment.at_ms - MOMENT_LEAD_IN_MS)
     : moment.at_ms;
 }
 
-/** Whole seconds for a `?t=` link into the call page. */
-export function momentLinkSeconds(moment: Pick<CallMoment, "at_ms" | "precision">): number {
-  return Math.floor(momentSeekMs(moment) / 1000);
+/** The query of a link into the call page at a moment: `?t=` its whole seconds, or none. */
+export function momentLinkQuery(moment: Pick<CallMoment, "at_ms" | "precision">): string {
+  const start = momentSeekMs(moment);
+  return start === null ? "" : `?t=${Math.floor(start / 1000)}`;
 }
 
 /**

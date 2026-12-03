@@ -275,7 +275,9 @@ class CallMomentOut(Strict):
     (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
     """
 
-    at_ms: int
+    #: Null when the voice platform gives its transcript lines no times: the moment is then
+    #: shown on its line and cannot be played from.
+    at_ms: int | None
     #: The transcript turn the moment is on, for the marker on that turn's bubble.
     turn_idx: int | None
     kind: MomentKindOut

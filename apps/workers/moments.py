@@ -21,7 +21,7 @@ time, which is "when it was written down, not where it falls in the audio"
 (thinnest-findings get-call-transcript.md:7), so the turn carries `start_approximate` and
 the marker carries `precision: "approximate"`. The founder chose that over paying to
 re-transcribe (11 Oct 2026): show "~0:21" and seek a couple of seconds early. A turn with no
-time at all still cannot carry a marker.
+time at all (every turn on Bolna) carries its markers on the line alone.
 
 ## PII
 
@@ -123,7 +123,7 @@ def _precision(turn: Turn) -> MomentPrecision:
 
 
 def anchor_turn(value: Any, turns: Sequence[Turn]) -> Turn | None:
-    """The LATEST timed turn containing `value` verbatim, or None.
+    """The LATEST turn containing `value` verbatim, or None.
 
     The latest rather than the earliest because the value stored is the caller's final
     answer: a value first named inside a refusal or a question ("not Gachibowli, Kondapur")
@@ -142,8 +142,6 @@ def anchor_turn(value: Any, turns: Sequence[Turn]) -> Turn | None:
     if len(needle) < MIN_ANCHOR_CHARS or needle in ANSWER_WORDS():
         return None
     for turn in sorted(turns, key=lambda t: t.idx, reverse=True):
-        if turn.start_ms is None:
-            continue
         if needle in _normalize(turn.text):
             return turn
     return None
@@ -166,7 +164,7 @@ def content_words(text: str) -> set[str]:
 
 
 def supporting_turn(value: Any, turns: Sequence[Turn]) -> Turn | None:
-    """The timed turn sharing the most words with a text `value`, the latest on a tie, or
+    """The turn sharing the most words with a text `value`, the latest on a tie, or
     None when no turn shares one. For checking a model's line, never for placing a derived
     marker: shared words show a turn is ABOUT the value, not that it says it."""
     if not isinstance(value, str):
@@ -177,8 +175,6 @@ def supporting_turn(value: Any, turns: Sequence[Turn]) -> Turn | None:
     best: Turn | None = None
     best_score = 0
     for turn in sorted(turns, key=lambda t: t.idx):
-        if turn.start_ms is None:
-            continue
         score = len(wanted & content_words(turn.text))
         if score and score >= best_score:
             best, best_score = turn, score
@@ -295,10 +291,10 @@ def moment(
     """One marker, in the shape the column stores.
 
     `label_redacted` defaults to `label` because a derived or field label carries no value.
-    Every marker has every key, so the read path never asks which kind it holds.
+    Every marker has every key, so the read path never asks which kind it holds. `at_ms` is
+    None on an engine whose transcript has no times (Bolna): the marker then names its line
+    and cannot be played from.
     """
-    if turn.start_ms is None:
-        raise ValueError("a moment needs a turn with a time")
     return {
         "at_ms": turn.start_ms,
         "turn_idx": turn.idx,
@@ -311,6 +307,11 @@ def moment(
         "importance": importance,
         "field": field,
     }
+
+
+def in_call_order(stored: Mapping[str, Any]) -> tuple[int, int]:
+    """A marker's place in the call: its time, or on a call without times its line."""
+    return (stored.get("at_ms") or 0, stored.get("turn_idx") or 0)
 
 
 def _field_label(key: str, field_labels: dict[str, str]) -> str:
@@ -365,7 +366,7 @@ def derive_moments(
         # words but no place in the audio, and a reviewer asked why a number stopped being
         # dialled needs to hear the sentence.
         spoken = next((t for t in turns if t.idx == opt_out_turn_idx), None)
-        if spoken is not None and spoken.start_ms is not None:
+        if spoken is not None:
             out.append(
                 moment(
                     turn=spoken,
@@ -381,7 +382,7 @@ def derive_moments(
         # that no action of the call did (D-749): the owner must follow it up or the
         # caller waits for something nobody started.
         claim = next((t for t in heard if t.idx == claimed_not_done_turn_idx), None)
-        if claim is not None and claim.start_ms is not None:
+        if claim is not None:
             out.append(
                 moment(
                     turn=claim,
@@ -391,7 +392,7 @@ def derive_moments(
                     importance=3,
                 )
             )
-    return sorted(out, key=lambda m: m["at_ms"])
+    return sorted(out, key=in_call_order)
 
 
 def prompt_line_turns(turns: Sequence[Any]) -> list[Any]:
@@ -450,7 +451,7 @@ def model_moments(
             if checked is None:
                 continue
             turn = checked
-        if turn.start_ms is None or turn.idx in unheard:
+        if turn.idx in unheard:
             continue
         if candidate.kind in CALLER_ONLY_KINDS and turn.speaker != "caller":
             # What the caller said or felt, pinned on the agent's line, is the agent's own
@@ -622,10 +623,10 @@ def merge_moments(
         key=lambda m: (
             -int(m.get("importance") or 2),
             0 if m["source"] == "derived" else 1,
-            m["at_ms"],
+            in_call_order(m),
         ),
     )
-    return sorted(ranked[:MAX_MOMENTS], key=lambda m: (m["at_ms"], m.get("turn_idx") or 0))
+    return sorted(ranked[:MAX_MOMENTS], key=in_call_order)
 
 
 __all__ = [
@@ -642,6 +643,7 @@ __all__ = [
     "content_words",
     "derive_moments",
     "field_backed",
+    "in_call_order",
     "languages_named",
     "merge_moments",
     "model_moments",

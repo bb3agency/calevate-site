@@ -1068,7 +1068,7 @@ def _moments_out(
             line_play = play_from.get(turn_idx) if play_from and isinstance(turn_idx, int) else None
             out.append(
                 CallMomentOut(
-                    at_ms=line_play if line_play is not None else int(item["at_ms"]),
+                    at_ms=line_play if line_play is not None else item["at_ms"],
                     turn_idx=int(turn_idx) if isinstance(turn_idx, int) else None,
                     kind=kind,
                     # Rows written before categories existed carry none; the kind decides.
@@ -1083,7 +1083,7 @@ def _moments_out(
             )
         except (KeyError, TypeError, ValueError, ValidationError):
             continue
-    return sorted(out, key=lambda m: m.at_ms)
+    return sorted(out, key=lambda m: (m.at_ms or 0, m.turn_idx or 0))
 
 
 async def _call_moments(

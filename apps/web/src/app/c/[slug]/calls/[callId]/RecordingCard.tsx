@@ -83,12 +83,18 @@ export function RecordingCard({
           fallbackDurationS={link.duration_s ?? durationS}
           onTimeUpdate={onTimeUpdate}
           extraControls={download}
-          marks={moments.map((m) => ({
-            atS: m.at_ms / 1000,
-            seekS: momentSeekMs(m) / 1000,
-            label: `${momentClock(m)} ${m.label}`,
-            tone: MARK_TONE[m.category],
-          }))}
+          marks={moments.flatMap((m) => {
+            const seekMs = momentSeekMs(m);
+            if (m.at_ms === null || seekMs === null) return [];
+            return [
+              {
+                atS: m.at_ms / 1000,
+                seekS: seekMs / 1000,
+                label: `${momentClock(m)} ${m.label}`,
+                tone: MARK_TONE[m.category],
+              },
+            ];
+          })}
           onExpired={async () => {
             // Mint a replacement rather than surfacing the browser's bare media error.
             // `mutateAsync` rejects on failure, and the catch turns that into the

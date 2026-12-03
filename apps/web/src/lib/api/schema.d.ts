@@ -21772,7 +21772,7 @@ export interface components {
          */
         CallMomentOut: {
             /** At Ms */
-            at_ms: number;
+            at_ms: number | null;
             /**
              * Category
              * @enum {string}
