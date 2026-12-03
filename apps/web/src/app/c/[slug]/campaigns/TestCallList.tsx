@@ -181,7 +181,7 @@ function TestCallRow({
               disabled={!canWrite || ending}
               title={refusal}
               onClick={() => end.mutate(call.call_id)}
-              aria-label={`End the test call of ${formatIST(call.placed_at)}`}
+              aria-label={`End call: test call of ${formatIST(call.placed_at)}`}
             >
               <PhoneOff aria-hidden className="h-3.5 w-3.5" />
               {ending ? "Ending…" : "End call"}
