@@ -131,7 +131,7 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
           In the carrier&apos;s console, make a flow that starts with a Voicebot step and paste our
           address into it. Then save the flow&apos;s number above. To put callers through to a
-          person, add the Connect step too.
+          person, add the Connect step too, then turn on that setting above.
         </p>
       </div>
       {ask.data ? (
@@ -139,12 +139,12 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
           <PastedAddress
             step="Voicebot step, and the second one after “If nobody answers”"
             value={ask.data.address}
-            label="our answer address"
+            label="Copy our answer address"
           />
           <PastedAddress
             step="Connect step, as its URL"
             value={ask.data.hand_over_address}
-            label="our hand-over address"
+            label="Copy our hand-over address"
           />
           <p className="text-meta text-ink-muted">
             They hold a secret. Paste them into the flow and nowhere else.

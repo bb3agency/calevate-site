@@ -161,7 +161,13 @@ _CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
     "plivo": (("plivo_auth_token",), ("carrier", "plivo_auth_id")),
     "exotel": (
         ("exotel_api_key", "exotel_api_token"),
-        ("carrier", "exotel_account_sid", "exotel_api_host", "exotel_flow_id"),
+        (
+            "carrier",
+            "exotel_account_sid",
+            "exotel_api_host",
+            "exotel_flow_id",
+            "exotel_flow_transfers",
+        ),
     ),
 }
 #: Each vendor engine's own account: its key where the console stores it, and its settings.

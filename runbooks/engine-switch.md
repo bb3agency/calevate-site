@@ -63,6 +63,12 @@ client's numbers on the new engine; with none there it stops calling, says so on
 client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
 listing every number still **to replace**, each with **Add a number**, until none is left.
 
+**The client then confirms the new number** (Verify your business, Calling numbers). Until it does, every
+call it would place is refused by law (D-941); its campaign and Needs attention say so, with the button.
+
+**Voices.** Each engine lists its own share of Sarvam's voices. The preview reads that list first and
+names every agent whose voice changes; one on a voice the new engine lacks is given the nearest.
+
 ## 5. Watch the first hour
 
 - Calls arrive and finish: the Calls list, and `runbooks/calls-stopped.md` if they do not.
