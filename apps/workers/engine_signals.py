@@ -515,6 +515,22 @@ async def _problem(payload: dict[str, Any]) -> str:
     return problem.kind
 
 
+async def record_call_problem(
+    tenant_id: UUID, agent_id: UUID, *, engine_call_id: str, kind: str, at: datetime | None
+) -> None:
+    """A problem a finished call's own record names, for the engines that send none while the
+    call is live. Filed once however often the call is read again, and the operator's alarm
+    about the failed provider is the adapter's."""
+    first = await _file_signal(
+        _Route(tenant_id=tenant_id, agent_id=agent_id, rate_key=None),
+        engine_call_id=engine_call_id,
+        kind=kind,
+        occurred_at=at,
+    )
+    if first and kind == "voice_failed":
+        await on_caller_heard_failure(tenant_id, agent_id, trigger=AGENT_VOICE_FAILED, at=at)
+
+
 @on_the_jobs_engine
 async def ingest_engine_problem(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """File one `call.problem` on its call, and alarm the kinds an operator must act on."""
@@ -537,4 +553,5 @@ __all__ = [
     "ingest_engine_notice",
     "ingest_engine_opt_out",
     "ingest_engine_problem",
+    "record_call_problem",
 ]

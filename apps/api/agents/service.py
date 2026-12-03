@@ -294,7 +294,7 @@ from apps.api.engine.dial_lines import (
     outbound_line_pool,
     start_dial_backoff,
 )
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import hosted_agent_limits, runs_our_call_rules
 from apps.api.engine.outage import (
     OUTAGE_HOLD_CODE,
     PROBE_INTERVAL_S,
@@ -1146,7 +1146,7 @@ def _to_config(
         # The engine's own hand-over and lead sentences left out, ours in the prompt (D-847).
         engine_own_rules=engine.name == "thinnest" and settings.thinnest_own_rules,
         # Our call rules in place of the engine's default call rules (D-850).
-        engine_call_instructions=engine.name == "thinnest" and settings.thinnest_call_instructions,
+        engine_call_instructions=runs_our_call_rules(engine),
         detect_machines=bool(agent.get("detect_machines", False)),
         opening_waits_for_caller=bool(agent.get("opening_waits_for_caller", False)),
         **_call_settings_fields(
@@ -1185,13 +1185,13 @@ def _to_config(
         # an agent on a leg that records nothing stops telling callers otherwise
         # (`calevate_shared.engine.truthful_answer_directive`).
         call_is_recorded=engine.capabilities.records_audio,
-        # DOES THIS AGENT REMEMBER ITS CALLERS (D-507/D-513)? It reaches the engine as a
-        # PROMPT SECTION and nothing else — the facts are per-call and ride the dial or the
-        # worker's inbound caller-memory read, because a fact about ONE person may not be written
-        # onto an agent object every caller shares. The same column also governs
-        # auto-reschedule callbacks (D-514): one switch, one reader.
+        # DOES THIS AGENT REMEMBER ITS CALLERS (D-507/D-513)? Only the rule for using what it is
+        # told goes on the agent; what was said rides each call, because a fact about ONE
+        # person may not be written onto an agent object every caller shares. The same column
+        # also governs auto-reschedule callbacks (D-514): one switch, one reader.
         caller_memory_enabled=bool(agent["caller_memory_enabled"]),
         caller_memory_in_engine=hosted_agent_limits(engine).remembers_callers,
+        caller_memory_from_our_calls=hosted_agent_limits(engine).recalls_our_calls,
         models=ModelConfig(
             **_model_legs(agent, engine=engine),
         ),
@@ -2496,8 +2496,10 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 
 @runtime_checkable
 class ForwardsLine(Protocol):
-    """An adapter that can hand every caller of an agent to another phone by the agent's own
-    hand-over. ThinnestAI forwards the number instead (`apply_healer_silence`, D-743)."""
+    """An adapter that can put every caller of an agent through to another phone, on a carrier
+    that moves a live call (`can_forward_line`). ThinnestAI forwards the number instead
+    (`apply_healer_silence`, D-743), and Bolna moves a call only when the agent's model decides
+    to, which is not a forward while the agent is what is broken."""
 
     async def forward_line(
         self,
@@ -2508,6 +2510,15 @@ class ForwardsLine(Protocol):
         opening_line: str,
         system_prompt: str,
     ) -> None: ...
+
+
+def can_forward_line(engine: VoiceEngine) -> bool:
+    """Can a broken agent's callers be rung through to the client's own phone?"""
+    from apps.api.campaigns.engine_numbers import numbers_can_forward
+
+    return numbers_can_forward() or (
+        isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
+    )
 
 
 def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
@@ -2569,7 +2580,7 @@ async def apply_healer_silence(
             session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
         )
         held: HealerHold = "forwarded" if forwarded else "paused"
-    elif forward_to and isinstance(engine, ForwardsLine):
+    elif forward_to and isinstance(engine, ForwardsLine) and can_forward_line(engine):
 
         async def forward(target: str) -> None:
             speaker = _adapter_of(target, engine)
@@ -7610,6 +7621,7 @@ async def dispatch_call(
         await _lend_client_number(tenant_id, call_id=call_id, number=borrowed, agent_ref=dial_ref)
     from apps.api.actions.pre_dial import CallerPrefill, for_person, pre_dial_lookup
     from apps.api.campaigns.contact_details import known_name, lead_details
+    from apps.api.crm.caller_lookup import earlier_calls
 
     # A dial for a known lead that brings no list row of its own (a new lead's first call,
     # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
@@ -7642,6 +7654,11 @@ async def dispatch_call(
         person,
     )
     person = person or prefill.name
+    recalled = (
+        await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
+        if hosted_agent_limits(engine).recalls_our_calls
+        else ""
+    )
     try:
         handle = await engine.start_outbound_call(
             dial_ref,
@@ -7653,6 +7670,7 @@ async def dispatch_call(
                 fields=prefill.variables,
                 contact_details=details,
                 context_note=context_note,
+                earlier_calls=recalled,
                 # The per-call prompt with `{{ }}` merge fields resolved from THIS lead's
                 # data (structured builder, D-script). Only the values known at dial time
                 # are supplied; an unfilled field collapses to nothing rather than being
@@ -8649,6 +8667,7 @@ __all__ = [
     "attach_number_to_agent",
     "call_cap_default_s",
     "campaign_dial_backoff_s",
+    "can_forward_line",
     "carrier_of_provider",
     "credit_stop_greeting",
     "credit_stop_prompt",

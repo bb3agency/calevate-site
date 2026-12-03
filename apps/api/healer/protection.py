@@ -6,8 +6,8 @@ empty-wallet path already uses. On ThinnestAI the agent is paused and each of it
 is forwarded with `forwardTo` (D-743, `campaigns/engine_numbers.forward_agent_numbers`),
 which rings the phone before any agent speaks and works whether or not the agent answers
 (docs.thinnest.ai channels/phone-numbers "Forwarding a whole line", read 11 Oct 2026);
-the restore clears it. An engine with only an agent hand-over uses
-`agents/service.ForwardsLine`.
+the restore clears it. On our own loop the phone company is asked to move each call as it
+opens (`agents/service.ForwardsLine`), where the carrier can move one.
 
 THE CALL-BACK LIST IS THE INCIDENT'S OWN LIST OF CALLS, NOT `scheduled_callbacks`. That
 table is dialled automatically by the agent at the booked time, and these callers never

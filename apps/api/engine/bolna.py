@@ -42,6 +42,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
@@ -87,6 +88,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     Speaker,
     TranscriptTurn,
     TurnTiming,
@@ -132,6 +134,7 @@ from apps.api.engine.own_stack import (
     nudge_line,
     own_key_state,
     spoken_voice,
+    with_call_frame,
 )
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
@@ -227,10 +230,13 @@ _REACHED_REASONS: Final = frozenset(
         "agent_network_error",
     }
 )
-#: Ends where one of our own three providers failed in the middle of a conversation.
-_PROVIDER_REASONS: Final = frozenset(
-    {"agent_llm_error", "agent_transcription_error", "agent_voice_error"}
-)
+#: Ends where one of our own three providers failed in the middle of a conversation, and
+#: what that was for the caller.
+_PROVIDER_REASONS: Final[dict[str, EngineProblemKind]] = {
+    "agent_llm_error": "no_answer_from_model",
+    "agent_transcription_error": "own_key_failed",
+    "agent_voice_error": "voice_failed",
+}
 
 _NAME_TAG_PREFIX: Final = " #cv-"
 _NAME_TAG_RE: Final = re.compile(r" #cv-[0-9a-f]{12}$")
@@ -449,6 +455,14 @@ class _AgentVoice:
         }
 
 
+def _language_entries(tools_config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The languages Bolna holds for an agent beyond its own, each with what it changes."""
+    switch = _mapping(tools_config.get("multilingual_config"))
+    if switch.get("enabled") is not True:
+        return []
+    return [_mapping(entry) for entry in _mapping(switch.get("languages")).values()]
+
+
 def _without_backups(body: dict[str, Any]) -> bool:
     """Empty every backup list in `body`; False when there was none to blame."""
     found = False
@@ -458,6 +472,11 @@ def _without_backups(body: dict[str, Any]) -> bool:
             _mapping(_mapping(tools.get("llm_agent")).get("llm_config")),
             _mapping(tools.get("transcriber")),
             _mapping(tools.get("synthesizer")),
+            *(
+                _mapping(entry.get(leg))
+                for entry in _language_entries(tools)
+                for leg in ("transcriber", "synthesizer")
+            ),
         )
         for holder in holders:
             if holder.get("fallbacks"):
@@ -673,11 +692,22 @@ def _middle(values: list[int], share: float) -> int | None:
     return ordered[min(len(ordered) - 1, int(len(ordered) * share))] if ordered else None
 
 
+def answered_turns(turns: Sequence[TranscriptTurn]) -> int:
+    """Caller turns the agent answered, from what was said."""
+    return sum(
+        before.speaker == "caller" and after.speaker == "agent" for before, after in pairwise(turns)
+    )
+
+
 def parse_quality(
-    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None
+    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None, *, answered: int = 0
 ) -> CallQuality | None:
     """How long replies took, from Bolna's per-turn timings (`latency_data`). Numbers only:
-    the transcriber's entries also hold what was recognised, which is never read here."""
+    the transcriber's entries also hold what was recognised, which is never read here.
+
+    `answered` stands in for the turns where a record carries no per-turn timings, as Bolna's
+    own example does not (`executions/get_execution.md`): a talked call with no figures at all
+    reads as one the caller heard nothing on (`healer/health.silent_call_sql`)."""
     backups = [
         _int(_mapping(row.get("usage")).get("turns")) or 0
         for row in _rows(_mapping(usage), "fallback_usage")
@@ -689,10 +719,10 @@ def parse_quality(
         if (value := _int(turn.get("time_to_first_token"))) is not None
     ]
     stats = _mapping(latency.get("interruption_stats"))
-    if not firsts and not stats:
+    if not firsts and not stats and not answered:
         return None
     return CallQuality(
-        turns=len(firsts) or None,
+        turns=len(firsts) or answered or None,
         first_token_ms_median=_middle(firsts, 0.5),
         first_token_ms_p90=_middle(firsts, 0.9),
         first_token_ms_max=max(firsts, default=None),
@@ -811,7 +841,7 @@ class BolnaEngine:
         ):
             require_speech_leg(leg, engine=self, value=value)  # type: ignore[arg-type]
         settings = get_settings()
-        prompt = wire_text(compose_engine_prompt(cfg)) + _CALL_ID_LINE
+        prompt = wire_text(with_call_frame(compose_engine_prompt(cfg), cfg)) + _CALL_ID_LINE
         telephony = {"provider": settings.bolna_telephony_provider, "format": "wav"}
         if settings.bolna_telephony_provider == "trunk":
             telephony["format"] = "linear16"
@@ -847,12 +877,12 @@ class BolnaEngine:
                                 "fallbacks": self._backup_model(),
                             },
                         },
-                        "synthesizer": self._synthesizer(cfg, voice),
-                        "transcriber": self._transcriber(cfg),
+                        "synthesizer": self._synthesizer(cfg, voice, cfg.language_primary),
+                        "transcriber": self._transcriber(cfg, cfg.language_primary),
                         "input": dict(telephony),
                         "output": dict(telephony),
                         "api_tools": _merged_tools(cfg, tools),
-                        "multilingual_config": None,
+                        "multilingual_config": self._languages(cfg, voice),
                     },
                     "task_config": self._task_config(cfg),
                 }
@@ -873,10 +903,8 @@ class BolnaEngine:
         }
 
     @staticmethod
-    def _transcriber(cfg: AgentConfig) -> dict[str, Any]:
-        # One language: the model hears a caller speaking another, and Bolna's per-language
-        # switch needs a voice and a whole prompt for each.
-        language = _base_language(cfg.language_primary, CLEAR_PROVIDER)
+    def _transcriber(cfg: AgentConfig, tag: str) -> dict[str, Any]:
+        language = _base_language(tag, CLEAR_PROVIDER)
         provider, model = _BACKUP_HEARING
         backed = language in _BACKUP_HEARING_LANGUAGES and _held("gemini_api_key")
         return {
@@ -891,14 +919,44 @@ class BolnaEngine:
             else [],
         }
 
+    def _languages(self, cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any] | None:
+        """Every language the agent takes, so a caller who changes to one is heard in it
+        (`customizations/multilingual-config-reference.md`). None for an agent of one language:
+        Bolna refuses a list of fewer than two.
+
+        One voice in all of them, because the caller is talking to one person. A v4 Flash voice
+        keeps its own language in the document: it speaks whatever script the reply is in, and
+        is listed under that language alone (`sarvam-voice.md`). No prompt of its own for any:
+        ours names the languages, and a second one would lack hard rule 5's answers."""
+        tags: dict[str, str] = {}
+        for tag in (cfg.language_primary, *cfg.languages_extra):
+            tags.setdefault(_base_language(tag, CLEAR_PROVIDER), tag)
+        if len(tags) < 2:
+            return None
+        own_script = voice.spoken.model.startswith("bulbul:v4")
+        return {
+            "enabled": True,
+            "active_language": _base_language(cfg.language_primary, CLEAR_PROVIDER),
+            "language_switch_trigger": "requested_or_auto_detected",
+            "languages": {
+                key: {
+                    "transcriber": self._transcriber(cfg, tag),
+                    "synthesizer": self._synthesizer(
+                        cfg, voice, cfg.language_primary if own_script else tag
+                    ),
+                }
+                for key, tag in tags.items()
+            },
+        }
+
     @staticmethod
     def _backup_model() -> list[dict[str, Any]]:
         provider, model = _BACKUP_MODEL
         return [{"provider": provider, "model": model}] if _held("sarvam_voice_api_key") else []
 
     @staticmethod
-    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
-        config = voice.provider_config(cfg.language_primary)
+    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice, tag: str) -> dict[str, Any]:
+        config = voice.provider_config(tag)
         tuning = cfg.engine_byok_voice_tuning
         speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
         if speed is not None:
@@ -919,7 +977,7 @@ class BolnaEngine:
             "fallbacks": [
                 {
                     "provider": voice.backup.spoken.provider,
-                    "provider_config": voice.backup.provider_config(cfg.language_primary),
+                    "provider_config": voice.backup.provider_config(tag),
                 }
             ]
             if voice.backup is not None
@@ -1175,6 +1233,13 @@ class BolnaEngine:
             if isinstance(prompt, str)
             else None,
             system_prompt_readable=isinstance(prompt, str),
+            # A prompt somebody gave one language in Bolna's own console, which a caller of that
+            # language is answered from.
+            alternate_prompts=tuple(
+                wire_text(said)
+                for entry in _language_entries(config)
+                if (said := _text(entry.get("system_prompt"))) is not None
+            ),
             greeting=wire_text(greeting) if isinstance(greeting, str) else "",
             greeting_readable="agent_welcome_message" in data,
             knowledge_base_refs=[],
@@ -1326,7 +1391,10 @@ class BolnaEngine:
             transcript_lines_unparsed=unparsed,
             billable_ready_at=ended if raw_status in _TERMINAL_RAW else None,
             engine_summary=_text(payload.get("summary")),
-            quality=parse_quality(_mapping(payload.get("latency_data")), usage),
+            quality=parse_quality(
+                _mapping(payload.get("latency_data")), usage, answered=answered_turns(turns)
+            ),
+            problem=_PROVIDER_REASONS.get(reason or ""),
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),

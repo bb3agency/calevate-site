@@ -19,6 +19,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.call_script import STYLE_HEADER
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -267,8 +268,11 @@ async def publish_config(
 
 def measure_config(cfg: AgentConfig, engine: VoiceEngine) -> PromptSize:
     limits = hosted_agent_limits(engine)
-    # Ours replace the engine's default call rules only where it has them (D-850).
-    ours = sends_our_call_rules(cfg) and limits.default_call_rules_chars is not None
+    # Ours replace the engine's default call rules where it has them (D-850), and are the only
+    # ones on our own keys.
+    ours = sends_our_call_rules(cfg) and (
+        limits.default_call_rules_chars is not None or engine.name in OWN_KEY_ENGINES
+    )
     return measure(
         cfg,
         limits.prompt_chars,

@@ -53,6 +53,7 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.step_progress import StepProgress, holder_script
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine.hosted_platform import runs_our_call_rules
 from apps.api.insights import detection
 
 log = get_logger(__name__)
@@ -908,7 +909,7 @@ def speech_state(
     if heal is not None:
         return _HEAL_STATES[heal.state], heal
     settings = get_settings()
-    if settings.engine != "thinnest" or not settings.thinnest_call_instructions:
+    if not runs_our_call_rules(settings.engine):
         return None
     current = speech_heal.in_force(heals)
     since = [at for at in calls if current is None or at > current.applied_at]

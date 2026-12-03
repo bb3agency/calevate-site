@@ -285,6 +285,7 @@ def _config_view(cfg: AgentConfig) -> PublishView:
         "greeting": greeting,
         "steps": steps,
         "settings": [(s.key, s.value) for s in settings],
+        "call_rules": call_instructions(cfg) if sends_our_call_rules(cfg) else "",
         "filler": list(cfg.filler_lines),
         **_own_key_payload(cfg),
     }

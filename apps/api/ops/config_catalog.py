@@ -395,6 +395,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "The Sarvam speech-to-text model every agent on our own keys listens with.",
         _OWN_KEYS,
     ),
+    "caller_memory_calls_recalled": _m(
+        "voice-engine",
+        "own-keys",
+        "Earlier calls an agent remembers",
+        "How many earlier calls with a caller an agent that remembers callers is told about.",
+        _OWN_KEYS,
+        details="Each is the call's short summary, read on every turn. ThinnestAI keeps its own.",
+    ),
     "own_stack_clear_tts_model": _m(
         "voice-engine",
         "own-keys",
@@ -2296,6 +2304,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_fixed_max_calls": ControlHint(unit="calls", help="0 to 50."),
     "speech_heal_worse_per_100_calls": ControlHint(unit="per 100 calls", help="0 to 1,000."),
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
+    "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
     "script_mistake_repair_passes": ControlHint(unit="rounds"),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),

@@ -617,6 +617,26 @@ async def test_working_voices_come_from_clean_calls_and_drop_after_a_failure() -
 def test_a_backup_is_never_in_the_failed_voices_domain() -> None:
     assert voices.failure_domain(STUDIO) == voices.failure_domain(STUDIO_B)
     assert voices.failure_domain(CLEAR) != voices.failure_domain(CLEAR_B)
+    on_our_key = voices.failure_domain("engine:sarvam-v3-priya")
+    assert on_our_key == voices.failure_domain("engine:sarvam-v2-anushka")
+    assert on_our_key not in {voices.failure_domain(STUDIO), voices.failure_domain(CLEAR)}
+
+
+async def test_a_voice_failure_a_finished_calls_record_names_opens_the_playbook_once(
+    pages: list[str],
+) -> None:
+    """Bolna and our own loop say it in the call's own record, which is read more than once."""
+    from apps.workers.engine_signals import record_call_problem
+
+    tenant_id, agent_id = await _agent("told")
+    call = f"bolna:{uuid.uuid4()}"
+    for _ in range(2):
+        await record_call_problem(
+            tenant_id, agent_id, engine_call_id=call, kind="voice_failed", at=datetime.now(UTC)
+        )
+    assert (await _incident(agent_id)).trigger_code == "agent_voice_failed"
+    assert pages.count("agent_voice_failed") <= 1
+    assert "caller_heard_failure_repeat" not in pages
 
 
 # --- call checks --------------------------------------------------------------------------------

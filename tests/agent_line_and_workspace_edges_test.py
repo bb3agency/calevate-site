@@ -40,7 +40,7 @@ class _Caps:
     script_override: bool = False
 
     def has(self, name: str) -> bool:
-        return name == "script_override" and self.script_override
+        return name == "in_call_handoff" or (name == "script_override" and self.script_override)
 
 
 @dataclass

@@ -13,8 +13,10 @@ This module holds the facts the playbook (`workers/voice_fallback`) decides on:
   platform reports (`record_failure`). A call's voice is the one it was published with
   (`calls.voice_settings ->> 'engine_voice'`, `agents/voice_stamp.ENGINE_VOICE`).
 * **The failure domain** of a voice: every Studio voice speaks on our one Cartesia key, so
-  they fail together and a Studio agent's backup is a Clear voice; a Clear voice is its own
-  catalogue voice on the platform, so its backup is Studio or another Clear voice.
+  they fail together and a Studio agent's backup is a Clear voice. A Clear voice of the
+  platform's own is its own catalogue voice, so its backup is Studio or another Clear voice;
+  on the engines that run on our keys every Clear voice speaks on one Sarvam key, so its
+  backup is Studio.
 * **The backup voices** (`backup_voices`): the agent's working voices outside the failed
   domain, newest first, then the voices an operator added and enabled for clients
   (`hosted_voices.offered_hosted_voices`, the client picker's own list and pricing ground)
@@ -45,6 +47,7 @@ from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
     hosted_voice_unofferable_reason,
+    is_own_stack_clear,
     offered_hosted_voices,
     parse_hosted_voice_id,
     studio_listing_workspace,
@@ -69,6 +72,8 @@ log = get_logger(__name__)
 Rung = Literal["clear", "studio"]
 #: The one failure domain every Studio voice shares: our own voice key.
 OWN_VOICE_DOMAIN: Final = "own_voice_key"
+#: The one every Clear voice shares on the engines that speak them on our key.
+OWN_CLEAR_DOMAIN: Final = "own_clear_voice_key"
 
 
 def rung_of(voice_id: str | None) -> Rung:
@@ -76,9 +81,11 @@ def rung_of(voice_id: str | None) -> Rung:
 
 
 def failure_domain(voice_id: str | None) -> str:
-    """What fails together with this voice: our voice key for Studio, else the voice."""
+    """What fails together with this voice: the key of ours it speaks on, else the voice."""
     if is_studio_voice(voice_id):
         return OWN_VOICE_DOMAIN
+    if is_own_stack_clear(voice_id):
+        return OWN_CLEAR_DOMAIN
     return voice_id or "none"
 
 
@@ -294,6 +301,7 @@ async def probe_studio_voice(voice_id: str, agent: AgentVoice) -> Probe:
 
 
 __all__ = [
+    "OWN_CLEAR_DOMAIN",
     "OWN_VOICE_DOMAIN",
     "AgentVoice",
     "Probe",

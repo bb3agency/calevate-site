@@ -225,7 +225,7 @@ describe("Your latest test call", () => {
   it("waits while the call is on", async () => {
     await render(<TestCallReviewCard slug="acme" holder={LINE} />, LINE, diagnosis(), {
       "/v1/inbound-lines/line-1/test-calls": [
-        { call_id: "call-7", placed_at: "2026-11-24T05:00:00Z", status: "in_progress", duration_s: null, has_recording: false },
+        { call_id: "call-7", placed_at: "2026-11-24T05:00:00Z", status: "in_progress", duration_s: null, has_recording: false, can_end: false },
       ],
     });
     expect(await screen.findByText("The call is still on. Its review shows here once it ends.")).toBeTruthy();
@@ -234,7 +234,7 @@ describe("Your latest test call", () => {
   it("shows the steps reached and the mistakes found, with the call's page", async () => {
     const { container } = await render(<TestCallReviewCard slug="acme" holder={LINE} />, LINE, diagnosis(), {
       "/v1/inbound-lines/line-1/test-calls": [
-        { call_id: "call-7", placed_at: "2026-11-24T05:00:00Z", status: "completed", duration_s: 60, has_recording: false },
+        { call_id: "call-7", placed_at: "2026-11-24T05:00:00Z", status: "completed", duration_s: 60, has_recording: false, can_end: false },
       ],
       "/v1/calls/call-7": {
         steps: [

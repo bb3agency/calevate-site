@@ -10,7 +10,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 import openpyxl
@@ -1450,6 +1450,26 @@ class CampaignTestCallItem(_Out):
     duration_s: int | None
     #: A recording of our own exists; it is played through `/v1/calls/{id}/recording`.
     has_recording: bool
+    #: Still on the line, and on an engine that lets us end it; without this the owner hangs
+    #: up on their own phone.
+    can_end: bool
+
+
+#: A test call still on the line, by our call row's status.
+_LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
+
+
+def test_call_item(row: Any) -> CampaignTestCallItem:
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle)."""
+    status = str(row[2])
+    return CampaignTestCallItem(
+        call_id=row[0],
+        placed_at=row[1],
+        status=status,
+        duration_s=row[3],
+        has_recording=bool(row[4]),
+        can_end=status in _LIVE_CALL_STATUSES and isinstance(engine_for(str(row[5])), HangsUpCalls),
+    )
 
 
 @router.get(
@@ -1464,22 +1484,14 @@ async def campaign_test_calls(
     await _campaign_visible(session, campaign_id)
     rows = await session.execute(
         text(
-            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL "
+            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
+            "k.engine_call_id "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
         {"c": campaign_id, "n": TEST_CALLS_SHOWN},
     )
-    return [
-        CampaignTestCallItem(
-            call_id=r[0],
-            placed_at=r[1],
-            status=str(r[2]),
-            duration_s=r[3],
-            has_recording=bool(r[4]),
-        )
-        for r in rows
-    ]
+    return [test_call_item(r) for r in rows]
 
 
 @router.delete(
@@ -1498,10 +1510,6 @@ async def remove_campaign_test_call(
         ),
         {"c": campaign_id, "call": call_id},
     )
-
-
-#: A test call still on the line, by our call row's status.
-_LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
 @router.post(

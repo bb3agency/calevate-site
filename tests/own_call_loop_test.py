@@ -3,6 +3,7 @@ the session a call is given, the report it files, and what settles a call nobody
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -16,7 +17,11 @@ import httpx
 import pytest
 from apps.api.agents.engine_moves import leave_engine_agent
 from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY
-from apps.api.agents.service import CREDIT_STOP_MESSAGE, INBOUND_SILENCE_TRUTHFUL_ANSWER
+from apps.api.agents.service import (
+    CREDIT_STOP_MESSAGE,
+    INBOUND_SILENCE_TRUTHFUL_ANSWER,
+    can_forward_line,
+)
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -719,6 +724,7 @@ async def test_a_call_run_on_other_instructions_and_a_lost_recording_are_alarmed
         "voice_recording_lost",
     ]
     assert (await records.read_call(handle)).settled_at is not None
+    assert (await PipecatEngine().get_execution(handle)).problem == "voice_failed"
 
 
 async def test_a_report_about_another_call_changes_nothing(
@@ -1085,12 +1091,48 @@ async def test_a_hand_over_nobody_can_take_says_so(
         ).scalar_one() == 0
 
 
+async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    """The line-protection phone: asked of the phone company as the call opens, with nobody on
+    the roster and no word from the model, and not followed by a call-back."""
+    assert can_forward_line(PipecatEngine())
+    await PipecatEngine().forward_line(
+        place.ref,
+        phone_e164=STAFF,
+        line="Please hold.",
+        opening_line="One moment.",
+        system_prompt="Hand the caller over.",
+    )
+    opened = await rings(loop, place.e164)
+    await asyncio.gather(*service._FORWARDING)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    assert carrier.handed_over == [{"id": call, "ref": handle, "to": STAFF, "from": place.e164}]
+    # The agent's own try, if the phone company has not moved the caller yet, rings nobody twice.
+    assert opened["first_words"] == "One moment." and opened["hand_over"]["say_before"]
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).json()["status"] == "connecting"
+    assert len(carrier.handed_over) == 1
+    async with tenant_session(place.tenant) as session:
+        tried = (await session.execute(text("SELECT count(*) FROM handoff_attempts"))).scalar_one()
+    assert tried == 0
+    await report(loop, handle, end_reason="handed_over")
+    person = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "30"}
+    await callback(handle, person, kind="person")
+    over = {"CallUUID": call, "CallStatus": "completed", "Duration": "40", "AnswerTime": "x"}
+    assert await callback(handle, over) == "closed_after_hand_over"
+    # Publishing gives the line back.
+    await PipecatEngine().update_agent(place.ref, config(place.tenant, place.agent))
+    assert (await records.read_agent(place.ref)).forward is None
+
+
 async def test_exotel_never_offers_a_hand_over(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "carrier", "exotel")
     engine = PipecatEngine()
     assert not engine.capabilities.in_call_handoff
+    # Nor says a broken agent's callers will ring the client's phone.
+    assert not can_forward_line(engine)
     with pytest.raises(ProblemError):
         await engine.create_agent(_filled(place.tenant, place.agent))
 

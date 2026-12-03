@@ -3319,7 +3319,7 @@ const CLIENT_SCREENS: Screen[] = [
       [`/v1/campaigns/${CAMPAIGN.id}/notes`]: notesFixture(),
       [`/v1/campaigns/${CAMPAIGN.id}/team-alert`]: jobTeamAlert("campaign", CAMPAIGN.id),
       [`/v1/campaigns/${CAMPAIGN.id}/test-calls`]: [
-        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },
+        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false, can_end: false },
       ],
       [`/v1/campaigns/${CAMPAIGN.id}/test-numbers`]: { numbers: ["+919876543210"] },
       // People: nobody left out of this campaign (W6.2).
@@ -3404,7 +3404,7 @@ const CLIENT_SCREENS: Screen[] = [
         mistakes_shown: 3,
       },
       [`/v1/inbound-lines/${INBOUND_LINE.id}/test-calls`]: [
-        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },
+        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false, can_end: false },
       ],
       "/v1/agents": [AGENT],
       "/v1/kb/notes": {

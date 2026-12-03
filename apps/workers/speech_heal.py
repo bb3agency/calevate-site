@@ -25,9 +25,8 @@ Both steps are idempotent: the watch settles with a CAS on the row still watchin
 act inserts behind a partial unique index, so a redelivery finds nothing to do. Ids, kinds
 and counts are logged and ledgered, never a phrase (hard rule 6).
 
-The block reaches calls only while our call rules replace the engine's
-(`calevate_shared.engine.sends_our_call_rules`); with the console's `thinnest_call_instructions`
-off, the sweep does nothing.
+The block reaches calls only where they run on our call rules
+(`engine/hosted_platform.runs_our_call_rules`); anywhere else the sweep does nothing.
 """
 
 from __future__ import annotations
@@ -50,6 +49,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.engine.hosted_platform import runs_our_call_rules
 from apps.api.healer import ledger
 from apps.api.healer.playbooks import in_shadow, may_run
 from apps.api.reliability.service import enqueue_outbox_once
@@ -64,11 +64,6 @@ AGENTS_PER_TICK: Final = 200
 RETRY_AFTER_S: Final = 60
 ROLLED_BACK: Final = "speech_habit_fix_rolled_back"
 ABANDONED: Final = "speech_habit_sweep_abandoned"
-
-
-def _enabled() -> bool:
-    settings = get_settings()
-    return settings.engine == "thinnest" and settings.thinnest_call_instructions
 
 
 def _since(now: datetime) -> datetime:
@@ -89,7 +84,7 @@ _DUE: Final = (
 
 
 async def _sweep(now: datetime) -> str:
-    if not _enabled():
+    if not runs_our_call_rules(get_settings().engine):
         return "skipped:call_rules_off"
     settings = get_settings()
     async with admin_session() as directory:
@@ -304,7 +299,7 @@ async def heal_agent_speech(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     and the outbox keeps the message as a dead letter for `outbox_replay`."""
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
-    if not may_run(PLAYBOOK) or not _enabled():
+    if not may_run(PLAYBOOK) or not runs_our_call_rules(get_settings().engine):
         return "skipped:healer_paused"
     try:
         outcome = await heal_agent(tenant_id, agent_id)
