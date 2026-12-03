@@ -90,6 +90,8 @@ uv run mypy
 | Our API is down when a call connects | The line closes |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
+| The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process hangs | A thread ends it after half a minute, and the row above applies |
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.
@@ -139,15 +141,30 @@ before it.
 
 **One process carries 30 calls on one CPU with no change the caller could hear; at 40 it starts to
 be late, and at 50 it is.** A second CPU barely helps, because Python runs one thread: more calls
-means more processes, one to a CPU. `MAX_CALLS` is 20 by default, a third below the measured figure,
-for what this leaves out: TLS on every socket, a slower server core than the one measured on, and
-calls all starting at once. The measuring machine (a 16-thread laptop running Docker) was also
+means more processes, one to a CPU. 20 is the most to set for one with a CPU to itself, a third below
+the measured figure, for what this leaves out: TLS on every socket, a slower server core than the one
+measured on, and calls all starting at once. The measuring machine (a 16-thread laptop running Docker) was also
 building images and running other work during some rows, so read them as about right and measure
 again on the real host before raising the cap:
 
 ```
 python scripts/load_voice_worker.py --cpus 1 --calls 20,30,40
 ```
+
+**On a CPU it shares.** The starter server has one, with everything on it. The same measurement on
+3 Dec 2026 with the loop and two programs that never rest held to one core, where "share" is Docker's
+`cpu_shares`:
+
+| Share | Calls at once | Answer, median | Answer, 95th | Gaps in a minute of sound |
+|---|---|---|---|---|
+| 1024, the ordinary one | 10 | 608 ms | 703 ms | 0.0 |
+| 1024 | 20 | 1414 ms | 1829 ms | 131 |
+| 4096 | 10 | 590 ms | 608 ms | 0.0 |
+| 4096 | 20 | 626 ms | 849 ms | 0.4 |
+
+So `compose.voice.yml` gives the loop 4096 and 10 calls. The laptop was doing other work: one run at 20
+calls with a still larger share broke up as the ordinary one does, so 20 on a shared CPU is not proven.
+To repeat it: `--core 2 --neighbours 2 --shares 4096`.
 
 Two stalls found this way are gone (`voice_worker/warm_up.py`, `providers._gemini`): a full garbage
 collection held every call for about 110 ms, and building a Gemini client for each call for about 80.
@@ -160,6 +177,9 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
   audio is already there.
+- `GET /v1/worker/voice` answers 200 to the loop's secret and 401 to another. The loop asks every
+  minute and says the answer on `/healthz` as `api`, so a wrong secret raises an alarm before a caller
+  meets it.
 - `POST .../open` is tried twice, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
 - The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,

@@ -1123,8 +1123,13 @@ The steps for both are in `runbooks/voice-worker.md`.
 - **Its public name is `voice.<domain>`** (`infra/nginx/voice.conf.template`), behind Cloudflare and
   the origin lock like the others. It needs a DNS record and a place on the certificate, and
   `render_nginx` refuses a certificate it can read that does not hold the name.
-- **CPU and memory**: one CPU and 1 GB for each of the two while both run. Measure before putting it on
-  the §2b starter box: a loop short of CPU breaks up the speech of every call on it.
+- **What it needs**: `scripts/voice-loop-check.sh` says what is missing on this server, a line each.
+- **CPU and memory**: about 145 MB at ten calls, and two processes during a deploy; §2b's 1061 MiB
+  holds them. `VOICE_MEM_LIMIT` (512m) is the ceiling. It takes ten calls (`VOICE_MAX_CALLS`) and is
+  ahead of the other containers for the CPU (`cpu_shares`), because a loop short of CPU breaks up the
+  speech of every call on it. Measured on a laptop, not on the box (`docs/VOICE-WORKER.md`, "How many
+  calls"): after the first busy day look at the answer times, and move the loop to a server of its own
+  or to Pipecat Cloud if they grow. Both are a change of address in the console.
 
 ## 5. nginx + TLS + Cloudflare (raghava config, four adaptations)
 
