@@ -14,7 +14,7 @@ import {
 import { expectNoA11yViolations } from "./a11y";
 import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES, WITH_LINE } from "./fixtures/forwarding";
 import { JOURNEYS, REJECTED, detailOf, journey, newNumber } from "./fixtures/newNumbers";
-import { renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
 
 /**
  * A client's way to its new number (D-1099). `tests/new_number_test.py` owns the steps; here: each
@@ -266,6 +266,21 @@ describe("the client's new number", () => {
       expect(JSON.parse(sent?.body ?? "null").calevate_number_id).toBe(fresh.id);
     });
   });
+
+  it("says so when the existing number it waits for could not be read", async () => {
+    const line = WITH_LINE.lines[0]!;
+    await renderClientPage(
+      <PhoneNumberPage />,
+      phone(
+        newNumber("callers", {
+          e164: "+918047110001",
+          forwarded: [{ id: line.id, e164: line.e164, reaches_new: false }],
+        }),
+        { "/v1/forwarding": problem(500, { title: "Not now", detail: "We could not read your number.", kind: "internal", retryable: true }) },
+      ),
+    );
+    expect(await screen.findByText("We could not read your number.", undefined, { timeout: 9_000 })).toBeTruthy();
+  }, 15_000);
 
   it("asks once more before the old number stops", async () => {
     const { calls } = await renderClientPage(
