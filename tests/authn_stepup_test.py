@@ -564,7 +564,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # calls run. Three on an engine's set-up page (`ops/engine_setup_routes.py`): making the
     # answer address changes what our phone carrier calls, trying one agent moves a client's
     # agent to another engine, and "This engine is gone" closes its records for good.
-    assert sites == 102, f"found {sites} step-up call sites, expected 102; the census went stale"
+    # TWO MORE are on the new-numbers board (D-1099, `campaigns/new_number_routes.py`): sending a
+    # business's papers to a phone company, and giving up a client's old number.
+    assert sites == 104, f"found {sites} step-up call sites, expected 104; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
