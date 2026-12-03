@@ -74,7 +74,14 @@ class CallLedger:
     _playing: str = ""
     _heard: list[_Heard] = field(default_factory=list)
     _speech_began_ms: int | None = None
+    #: The language the voice speaks now; empty until it has spoken.
+    language: str = ""
     _turn_from_ms: int | None = None
+    #: The last turn's answer has neither sounded nor been given up.
+    _answer_owed: bool = False
+    _final_at: int | None = None
+    _asked_at: int | None = None
+    _token_at: int | None = None
     _measured_chars: float = 0.0
     _measured_seconds: float = 0.0
 
@@ -86,6 +93,10 @@ class CallLedger:
     def caller_started(self) -> None:
         self._speech_began_ms = self.now_ms()
 
+    def words_in(self) -> None:
+        """The recogniser's final words for what the caller said have arrived."""
+        self._final_at = self.now_ms()
+
     def caller_said(self, text: str, ended_ms: int) -> None:
         start = self._speech_began_ms if self._speech_began_ms is not None else ended_ms
         self._speech_began_ms = None
@@ -93,24 +104,58 @@ class CallLedger:
 
     # -- one reply's delay --------------------------------------------------
 
+    def model_asked(self) -> None:
+        self._asked_at, self._token_at = self.now_ms(), None
+
     def turn_began(self, caller_stopped_ms: int) -> None:
-        """The model was asked to answer; the delay counts from the caller's last sound."""
+        """An answer is owed, and the model has been asked for it; the delay counts from the
+        caller's last sound."""
         self._turn_from_ms = caller_stopped_ms
-        self.timings.append(TurnTiming(turn=len(self.timings)))
+        self._answer_owed = True
+        self.timings.append(
+            TurnTiming(
+                turn=len(self.timings),
+                caller_stopped_ms=caller_stopped_ms,
+                heard_ms=self._since_caller(self._final_at),
+                decided_ms=self._since_caller(self.now_ms()),
+                asked_ms=self._since_caller(self._asked_at),
+                first_token_ms=self._since_caller(self._token_at),
+            )
+        )
+
+    def _since_caller(self, at: int | None) -> int | None:
+        if at is None or self._turn_from_ms is None:
+            return None
+        return max(0, at - self._turn_from_ms)
+
+    def _owed(self) -> TurnTiming | None:
+        """The turn whose answer has not begun to sound."""
+        return self.timings[-1] if self._answer_owed and self.timings else None
 
     def first_token(self) -> None:
-        if self.timings and self._turn_from_ms is not None:
-            timing = self.timings[-1]
-            if timing.first_token_ms is None:
-                timing.first_token_ms = max(0, self.now_ms() - self._turn_from_ms)
+        """Words of an answer left the model. Asked early, before their turn has begun."""
+        if self._token_at is None:
+            self._token_at = self.now_ms()
+        timing = self._owed()
+        if timing is not None and timing.first_token_ms is None:
+            timing.first_token_ms = self._since_caller(self._token_at)
+
+    def first_sentence(self) -> None:
+        timing = self._owed()
+        if timing is not None and timing.first_sentence_ms is None:
+            timing.first_sentence_ms = self._since_caller(self.now_ms())
 
     def _first_sound(self, kind: Kind) -> None:
-        if self._turn_from_ms is None or not self.timings:
+        timing = self._owed()
+        if timing is None:
             return
-        timing = self.timings[-1]
+        since = self._since_caller(self.now_ms())
         if timing.first_audio_ms is None:
-            timing.first_audio_ms = max(0, self.now_ms() - self._turn_from_ms)
+            timing.first_audio_ms = since
             timing.filler_first = kind == "filler"
+        if kind == "reply":
+            timing.answer_audio_ms = since
+            self._answer_owed = False
 
     # -- the agent's speech --------------------------------------------------
 
@@ -170,12 +215,35 @@ class CallLedger:
         self._measured_chars += len(said.text)
         self._measured_seconds += said.played / BYTES_PER_SECOND
 
+    def last_line(self) -> str:
+        """The last thing the agent said, or is saying."""
+        for said in reversed(self._speech.values()):
+            if said.text and said.kind != "filler" and said.started_ms is not None:
+                return said.text
+        return ""
+
+    def said_since(self, at_ms: int) -> str:
+        """The agent's words that sounded from `at_ms` on, as near as the sound played tells."""
+        pieces: list[str] = []
+        for said in self._speech.values():
+            if said.started_ms is None or (said.ended_ms or said.started_ms) < at_ms:
+                continue
+            after = (said.ended_ms or said.started_ms) - max(at_ms, said.started_ms)
+            before = max(0, said.played - after * BYTES_PER_SECOND // 1000)
+            start, end = self._reached(said, before), self._reached(said, said.played)
+            # Whole words, and the one on either side: the place is an estimate.
+            start = said.text.rfind(" ", 0, max(0, said.text.rfind(" ", 0, start))) + 1
+            stop = said.text.find(" ", min(len(said.text), end + 1))
+            pieces.append(said.text[start : stop if stop >= 0 else None])
+        return " ".join(pieces)
+
     def speech_open(self) -> bool:
         """Anything sent to the voice that has not been played to its end or cut."""
         return any(not said.over for said in self._speech.values())
 
     def cut(self) -> None:
         """The caller took the turn: keep only what they had heard of everything unfinished."""
+        self._answer_owed = False
         for said in self._speech.values():
             if said.over or not said.interruptible:
                 continue
@@ -217,9 +285,8 @@ class CallLedger:
                 break
         said.message = None
 
-    def _heard_part(self, said: Utterance) -> str:
-        if not said.played:
-            return ""
+    def _reached(self, said: Utterance, played: int) -> int:
+        """How far into its text a piece of speech is once `played` of its sound has been."""
         if said.complete and said.received:
             total = float(said.received)
         else:
@@ -229,9 +296,14 @@ class CallLedger:
                 else _CHARS_PER_SECOND
             )
             total = max(float(said.received), len(said.text) / rate * BYTES_PER_SECOND)
-        if said.played >= total:
+        return min(len(said.text), int(len(said.text) * played / total))
+
+    def _heard_part(self, said: Utterance) -> str:
+        if not said.played:
+            return ""
+        upto = self._reached(said, said.played)
+        if upto >= len(said.text):
             return said.text
-        upto = int(len(said.text) * said.played / total)
         # Never half a word: the caller heard it begin, and the model cannot finish it.
         head = said.text[:upto]
         if upto < len(said.text) and not said.text[upto].isspace():

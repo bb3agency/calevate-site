@@ -59,6 +59,40 @@ class HearingConfig(BaseModel):
     keyterms: list[str] = Field(default_factory=list, max_length=50)
     #: The quiet that ends the caller's turn.
     silence_ms: int = Field(ge=100, le=3000)
+    #: How sure the recogniser must be that a sound is speech, and how long it must last; None
+    #: leaves its own.
+    threshold: float | None = Field(default=None, ge=0, le=1)
+    min_speech_ms: int | None = Field(default=None, ge=50, le=1000)
+
+
+class TurnTaking(BaseModel):
+    """How the loop knows the caller has finished, and a listener's word from an interruption.
+    The words come with the session so that one the founder edits reaches the next call."""
+
+    model_config = _STRICT
+
+    #: `timer`: the quiet alone ends a turn. `ear`: it waits through a pause in the middle of a
+    #: sentence or of a number. `check`: as `ear`, and the model is asked when the words cannot say.
+    mode: Literal["timer", "ear", "check"] = "ear"
+    #: Ask the model as the caller falls quiet, before the final words are in. The answer is held
+    #: until they are, and thrown away when they differ.
+    early_answers: bool = True
+    #: The longest wait for a caller who stopped in the middle of a sentence.
+    unfinished_wait_ms: int = Field(default=1200, ge=0, le=5000)
+    #: The same in the middle of a phone number.
+    number_wait_ms: int = Field(default=2500, ge=0, le=8000)
+    #: A sound that goes on this long without a new word is a noise, and the caller is done.
+    noise_wait_ms: int = Field(default=2000, ge=500, le=10_000)
+    #: Said while the agent speaks, these only show that the person is listening.
+    listening: list[str] = Field(default_factory=list, max_length=600)
+    #: These stop the agent at once, however few words it takes to interrupt it.
+    stop: list[str] = Field(default_factory=list, max_length=200)
+    #: A sentence that ends on one of these has more to come.
+    more_to_come: list[str] = Field(default_factory=list, max_length=300)
+    #: Digits as they are said.
+    digits: list[str] = Field(default_factory=list, max_length=300)
+    #: A pattern found in a line of the agent's that asks for a phone number.
+    number_question: str = Field(default="", max_length=4000)
 
 
 class ThinkingConfig(BaseModel):
@@ -80,6 +114,10 @@ class SpeakingConfig(BaseModel):
     volume: float | None = None
     emotion: str | None = None
     dictionary_id: str | None = None
+    #: The other languages the agent speaks. A reply in the letters of one of them is spoken as it.
+    other_languages: list[str] = Field(default_factory=list, max_length=20)
+    #: Whose way of reading digits, dates and amounts, when it is not the language's own (Cartesia).
+    read_numbers_as: str | None = None
 
 
 class SessionKeys(BaseModel):
@@ -142,7 +180,13 @@ class CallManners(BaseModel):
     end_after_silence_s: int | None = None
     filler_lines: list[str] = Field(default_factory=list, max_length=20)
     filler_after_ms: int = Field(ge=200, le=10_000)
+    #: The quiet after one filler before the next.
+    filler_repeat_ms: int = Field(default=2500, ge=500, le=20_000)
     leave_on_voicemail: bool = False
+    #: A question nobody answered is asked once more after this quiet; None never.
+    reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
+    background_sound: Literal["office", "office-quiet"] | None = None
+    background_volume_pct: int = Field(default=15, ge=0, le=100)
 
 
 class ReportedTurn(BaseModel):
@@ -185,6 +229,7 @@ class VoiceSession(BaseModel):
     thinking: ThinkingConfig
     speaking: SpeakingConfig
     keys: SessionKeys
+    turn_taking: TurnTaking = Field(default_factory=TurnTaking)
     tools: list[SessionTool] = Field(default_factory=list, max_length=20)
     hand_over: HandOver | None = None
     manners: CallManners
@@ -205,13 +250,27 @@ class RefusedSession(BaseModel):
 
 
 class TurnTiming(BaseModel):
-    """How long one reply took, in milliseconds from the end of the caller's speech."""
+    """Where the time of one reply went, each in milliseconds from the caller's last sound. A step
+    that did not happen is None."""
 
     model_config = _STRICT
 
     turn: int = Field(ge=0)
+    #: The caller's last sound, on this part's clock.
+    caller_stopped_ms: int | None = None
+    #: Their final words arrived.
+    heard_ms: int | None = None
+    #: The turn was taken as over.
+    decided_ms: int | None = None
+    #: The model was asked. Before `decided_ms` when it was asked early.
+    asked_ms: int | None = None
     first_token_ms: int | None = None
+    #: The answer's first sentence went to the voice.
+    first_sentence_ms: int | None = None
+    #: The first sound of any kind.
     first_audio_ms: int | None = None
+    #: The first sound of the answer itself.
+    answer_audio_ms: int | None = None
     #: The first sound was a filler line rather than the answer.
     filler_first: bool = False
 
@@ -284,6 +343,7 @@ __all__ = [
     "SpeakingConfig",
     "SpeechProvider",
     "ThinkingConfig",
+    "TurnTaking",
     "TurnTiming",
     "VoiceSession",
 ]

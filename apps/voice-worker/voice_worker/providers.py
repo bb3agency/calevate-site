@@ -21,13 +21,15 @@ from typing import Any, Final
 import aiohttp
 import google.genai as genai
 import httpx
+import numpy as np
 from calevate_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
-from google.genai.types import HttpOptions
+from google.genai.types import GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (
     AggregatedTextFrame,
     Frame,
     InterruptionFrame,
+    LLMTextFrame,
     TTSAudioRawFrame,
     TTSSpeakFrame,
     TTSStoppedFrame,
@@ -43,6 +45,7 @@ from pipecat.services.tts_service import TTSService
 from websockets.protocol import State
 
 from voice_worker.ledger import CallLedger, Kind
+from voice_worker.letters import language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 
@@ -71,6 +74,19 @@ _SARVAM_SPEED: Final = (0.5, 2.0)
 _SARVAM_VOLUME: Final = (0.1, 2.5)
 #: The version `cartesia/tts-bytes.md` requires on every request.
 _CARTESIA_VERSION: Final = "2026-08-14"
+#: A voice's sound begins with a moment of nothing. Anything quieter than this is nothing (-50 dB),
+#: and this much is kept in front of the first that is not, for a soft first consonant.
+_SILENT_BELOW: Final = 100
+_KEPT_BYTES: Final = BYTES_PER_SECOND * 30 // 1000
+#: Whether a caller has finished, asked about the last few of their words and the agent's line.
+_FINISHED_QUESTION: Final = (
+    "You hear one side of a phone call through speech recognition, in any Indian language or "
+    "English. Say whether the caller has finished their turn. Finished means it can be answered: "
+    "one word can be a whole answer, and so can a question or a correction. Not finished means "
+    "they stopped in the middle: the last words leave a phrase open, a list or a number is not "
+    "complete, or they asked the agent to wait. Answer with one word, FINISHED or MORE."
+)
+_FINISHED_CHARS: Final = 600
 LAST_WORDS_TIMEOUT_S: Final = 4.0
 
 
@@ -135,6 +151,8 @@ def build_hearing(
             mode="transcribe",
             stream_type="fast",
             silence_duration_ms=hearing.silence_ms,
+            threshold=hearing.threshold,
+            min_speech_duration_ms=hearing.min_speech_ms,
         ),
         **_SOCKET,
     )
@@ -171,14 +189,53 @@ class Thinking(GoogleLLMService):
     async def _close_client(self) -> None:
         """The client outlives the call."""
 
+    async def push_frame(
+        self, frame: Frame, direction: FrameDirection = FrameDirection.DOWNSTREAM
+    ) -> None:
+        if isinstance(frame, LLMTextFrame) and frame.text.strip():
+            # Here and not further on, because an answer asked for early waits in this service
+            # until its turn is over.
+            self._ledger.first_token()
+        await super().push_frame(frame, direction)
+
     async def start_llm_usage_metrics(self, tokens: LLMTokenUsage) -> None:
         """Called at the end of every request, an interrupted one too, with what Google had
         counted by then."""
-        spend = self._ledger.spend
-        spend.input_tokens += tokens.prompt_tokens
-        spend.cached_input_tokens += tokens.cache_read_input_tokens or 0
-        spend.output_tokens += tokens.completion_tokens
+        self._spent(
+            tokens.prompt_tokens, tokens.cache_read_input_tokens or 0, tokens.completion_tokens
+        )
         await super().start_llm_usage_metrics(tokens)
+
+    def _spent(self, asked: int, cached: int, answered: int) -> None:
+        spend = self._ledger.spend
+        spend.input_tokens += asked
+        spend.cached_input_tokens += cached
+        spend.output_tokens += answered
+
+    async def caller_finished(self, agent: str, caller: str) -> bool:
+        """Whether what the caller has said so far is a whole turn, asked of the agent's own model
+        so that it is charged and counted as the call's other words are."""
+        held: Any = self._settings
+        wanted: dict[str, Any] = {
+            "system_instruction": _FINISHED_QUESTION,
+            "temperature": 0.0,
+            # Room for a model that cannot be told not to think.
+            "max_output_tokens": 64,
+        }
+        self._maybe_apply_thinking_default(wanted)
+        answered = await self._client.aio.models.generate_content(
+            model=held.model,
+            contents=f"Agent: {agent[-_FINISHED_CHARS:]}\nCaller: {caller[-_FINISHED_CHARS:]}",
+            config=GenerateContentConfig(**wanted),
+        )
+        usage = answered.usage_metadata
+        if usage is not None:
+            self._spent(
+                usage.prompt_token_count or 0,
+                usage.cached_content_token_count or 0,
+                (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),
+            )
+        return "MORE" not in (answered.text or "").upper()
 
     def held_prompt(self) -> str:
         """The instructions the model is given, read from the service that sends them."""
@@ -223,10 +280,26 @@ class Line(TTSSpeakFrame):
     anchor: int | None = None
 
 
+def _without_lead_in(sound: bytes) -> bytes:
+    """`sound` from just before its first sample that can be heard; empty when none can."""
+    if len(sound) % 2:
+        return sound
+    samples = np.frombuffer(sound, dtype=np.int16)
+    # Wider than the samples, whose lowest has no positive.
+    heard = np.flatnonzero(np.abs(samples.astype(np.int32)) >= _SILENT_BELOW)
+    return sound[max(0, int(heard[0]) * 2 - _KEPT_BYTES) :] if heard.size else b""
+
+
 class _Accounted(TTSService):
     """Tells the ledger what went to the voice and what came back."""
 
     _ledger: CallLedger
+    #: The agent's own language, and the ones it changes to when a caller does.
+    _languages: tuple[str, list[str]]
+    #: The language each piece of speech is spoken in: a voice is told once, before its first word.
+    _spoken_in: dict[str, str]
+    #: Speech whose first sound has been heard from the voice.
+    _sounding: set[str]
     _line: Line | None = None
     _anchor: int = 0
     _websocket: Any
@@ -259,6 +332,14 @@ class _Accounted(TTSService):
             self._anchor = src_frame.anchor
         await super()._handle_aggregated_text(src_frame, context_id)
 
+    def _language_for(self, text: str, context_id: str) -> str:
+        """Pinned with the first sentence: a reply is in one language, and neither provider takes
+        a change in the middle of one."""
+        if context_id not in self._spoken_in:
+            self._spoken_in[context_id] = language_of(text, *self._languages)
+        self._ledger.language = self._spoken_in[context_id]
+        return self._spoken_in[context_id]
+
     def _account(self, text: str, context_id: str) -> None:
         line = self._line
         if line is None:
@@ -273,6 +354,11 @@ class _Accounted(TTSService):
 
     async def append_to_audio_context(self, context_id: str | None, frame: Any) -> None:
         if isinstance(frame, TTSAudioRawFrame):
+            if context_id and context_id not in self._sounding:
+                frame.audio = _without_lead_in(frame.audio)
+                if not frame.audio:
+                    return
+                self._sounding.add(context_id)
             self._ledger.received(context_id, len(frame.audio))
         elif isinstance(frame, TTSStoppedFrame):
             self._ledger.synthesis_done(context_id)
@@ -284,9 +370,18 @@ class _Accounted(TTSService):
 
 
 class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
-    def __init__(self, ledger: CallLedger, *, dictionary_id: str | None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        ledger: CallLedger,
+        *,
+        languages: tuple[str, list[str]],
+        dictionary_id: str | None,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(**kwargs)
         self._ledger = ledger
+        self._languages, self._spoken_in, self._sounding = languages, {}, set()
+        self._told_language = languages[0]
         self._dictionary_id = dictionary_id
         self._reopening: asyncio.Task[None] | None = None
 
@@ -297,7 +392,7 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
             raise ConnectionError("no voice socket")
         held: Any = self._settings
         data: dict[str, Any] = {
-            "language_code": held.language,
+            "language_code": _sarvam_language(self._told_language),
             "speaker": held.voice,
             "speech_sample_rate": self._speech_sample_rate,
             "output_audio_codec": "linear16",
@@ -317,6 +412,12 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
             with suppress(asyncio.CancelledError):
                 await asyncio.wait({self._reopening})
         await self._socket_settled()
+        language = self._language_for(text, context_id)
+        if language != self._told_language:
+            # "You can send a new config later in the session" (`text-to-speech_web-socket.md`).
+            self._told_language = language
+            if self._websocket is not None and self._websocket.state is State.OPEN:
+                await self._send_config()
         self._account(text, context_id)
         async for frame in super().run_tts(text, context_id):
             yield frame
@@ -360,12 +461,32 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
 
 
 class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
-    def __init__(self, ledger: CallLedger, **kwargs: Any) -> None:
+    def __init__(
+        self, ledger: CallLedger, *, languages: tuple[str, list[str]], **kwargs: Any
+    ) -> None:
         super().__init__(**kwargs)
         self._ledger = ledger
+        self._languages, self._spoken_in, self._sounding = languages, {}, set()
+
+    def _build_msg(
+        self,
+        text: str = "",
+        continue_transcript: bool = True,
+        add_timestamps: bool = True,
+        context_id: str = "",
+    ) -> str:
+        """In the language of this piece of speech. Pipecat's is the service's, and changing that
+        would change it for whatever is still being said."""
+        whole = json.loads(
+            super()._build_msg(text, continue_transcript, add_timestamps, context_id)
+        )
+        if context_id in self._spoken_in:
+            whole["language"] = self._spoken_in[context_id]
+        return json.dumps(whole)
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
         await self._socket_settled()
+        self._language_for(text, context_id)
         self._account(text, context_id)
         async for frame in super().run_tts(text, context_id):
             yield frame
@@ -386,6 +507,7 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
         # Both voices join the pieces they are sent exactly as they came, and "six.Anything"
         # is one word to them.
         "append_trailing_space": True,
+        "languages": (speaking.language, speaking.other_languages),
         **_SOCKET,
     }
     if speaking.provider == "cartesia":
@@ -403,6 +525,7 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
                     speed=speaking.speed, volume=speaking.volume, emotion=speaking.emotion
                 ),
                 pronunciation_dict_id=speaking.dictionary_id,
+                normalization=speaking.read_numbers_as,
             ),
             **common,
         )
@@ -441,7 +564,8 @@ async def _cartesia_bytes(
             "model_id": speaking.model,
             "transcript": text,
             "voice": {"mode": "id", "id": speaking.voice},
-            "language": speaking.language.split("-")[0],
+            "language": speaking.language,
+            **({"normalization": speaking.read_numbers_as} if speaking.read_numbers_as else {}),
             "output_format": {
                 "container": "raw",
                 "encoding": "pcm_s16le",

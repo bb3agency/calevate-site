@@ -39,6 +39,7 @@ from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import Sentence
+from voice_worker.turn_taking import plain_words
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
 _RUN: Final = 10
@@ -47,11 +48,35 @@ _CODE: Final = re.compile(r"(?<![\w@.])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?!
 _SPACES: Final = re.compile(r"[^\S\n]{2,}")
 #: Emoji variation selectors, which are marks (Mn) like an Indian vowel sign is.
 _SELECTORS: Final = {0xFE0E: None, 0xFE0F: None}
+#: An Indian mobile as it is written, and a figure too long to be an amount nobody grouped. A
+#: voice may read either as crores: Cartesia's page promises an American number's reading only
+#: (`cartesia/text-normalization.md`), and Sarvam's promise no phone number's.
+_MOBILE: Final = re.compile(r"(?<![\w.,])(?:\+?91[\s-]?)?([6-9]\d{4})[\s-]?(\d{5})(?![\w]|[.,]\d)")
+_LONG_FIGURE: Final = re.compile(r"(?<![\w.,₹$])\d{7,}(?![\w]|[.,]\d)")
+_IN_A_BREATH: Final = 4
+#: Marks that end a sentence whatever comes after them. A full stop may be inside a figure or
+#: follow an initial, so it waits for the next letter.
+_ENDS: Final = ("?", "!", "।", "॥")
+
+
+def _by_digit(*groups: str) -> str:
+    return ", ".join(" ".join(group) for group in groups)
+
+
+def digits_one_by_one(text: str) -> str:
+    """Phone numbers and long codes as they are said: digit by digit, a mobile in fives."""
+    out = _MOBILE.sub(lambda found: _by_digit(found[1], found[2]), text)
+    return _LONG_FIGURE.sub(
+        lambda found: _by_digit(
+            *(found[0][at : at + _IN_A_BREATH] for at in range(0, len(found[0]), _IN_A_BREATH))
+        ),
+        out,
+    )
 
 
 def said_aloud(text: str, language: str) -> str:
     """`text` as the voice should have it; empty when nothing in it is speech."""
-    out = honorific_once(said_as_read(text))
+    out = digits_one_by_one(honorific_once(said_as_read(text)))
     # Pictures and leftover marks: the voice names them or stumbles on them.
     out = "".join(
         " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
@@ -61,19 +86,8 @@ def said_aloud(text: str, language: str) -> str:
     return out if any(ch.isalnum() for ch in out) else ""
 
 
-def _words(text: str) -> list[str]:
-    """Casefolded words with the punctuation around them gone. Split on spaces, because `\\w`
-    does not match an Indian vowel sign and would cut the words apart."""
-    words = []
-    for raw in text.split():
-        word = raw.strip("".join(ch for ch in raw if unicodedata.category(ch)[0] in "PS"))
-        if word:
-            words.append(word.casefold())
-    return words
-
-
 def _runs(text: str) -> Iterable[tuple[str, ...]]:
-    words = _words(text)
+    words = plain_words(text)
     return (tuple(words[i : i + _RUN]) for i in range(len(words) - _RUN + 1))
 
 
@@ -139,9 +153,12 @@ class SpokenGuard(FrameProcessor):
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMTextFrame):
-            self._ledger.first_token()
             async for piece in self._sentences.aggregate(frame.text):
                 await self._release(piece.text)
+            if self._sentences.text.text.endswith(_ENDS):
+                whole = await self._sentences.flush()
+                if whole is not None:
+                    await self._release(whole.text)
             return
         if isinstance(frame, InterruptionFrame):
             await self._sentences.handle_interruption()
@@ -179,6 +196,7 @@ class SpokenGuard(FrameProcessor):
 
     async def _say(self, text: str) -> None:
         self._spoke = True
+        self._ledger.first_sentence()
         if self._reply is not None:
             self._on_speech(self._reply)
         await self.push_frame(Sentence(text=text, text_type=TextType.SENTENCE, anchor=self._anchor))
