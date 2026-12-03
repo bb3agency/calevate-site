@@ -29,6 +29,9 @@ import {
   type CallWord,
 } from "@/lib/api/callWords";
 import { lookup } from "@/lib/lookup";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { useOpenRows } from "../useOpenRows";
 
 type Show = "asked" | "edited" | "all";
 
@@ -71,8 +74,10 @@ function EntryEditor({ entry, onClose }: { entry: CallWord; onClose: () => void 
     errorDisplay: "inline",
     successToast: (_data, vars) => (vars.value === null ? "Shipped words back in use" : "Saved"),
   });
-  const [text, setText] = useState(() => valueToText(entry.shape, entry.value));
+  const [from] = useState(() => valueToText(entry.shape, entry.value));
+  const [text, setText] = useState(from);
   const [note, setNote] = useState("");
+  useUnsavedGuard(text !== from || note.trim() !== "");
   const parsed = textToValue(entry.shape, text);
   const id = `words-${entry.key.replace(/[^A-Za-z0-9]/g, "-")}`;
   const pressedReset = change.variables?.value === null;
@@ -226,31 +231,34 @@ export function CallWordsScreen() {
   const list = useCallWords(!access.refused);
   const [show, setShow] = useState<Show>("asked");
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
+  const editing = useOpenRows();
 
+  const isOpen = editing.has;
   const entries = useMemo(() => list.data?.entries ?? [], [list.data]);
   const asked = entries.filter(needsWords).length;
   const groups = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const shown = entries.filter(
       (entry) =>
-        (show === "all" || (show === "asked" ? needsWords(entry) : entry.edited)) &&
-        (!needle ||
-          entry.key.toLowerCase().includes(needle) ||
-          entryName(entry.key).includes(needle) ||
-          (entry.note ?? "").toLowerCase().includes(needle)),
+        // A list being written stays, whatever is looked for next.
+        isOpen(entry.key) ||
+        ((show === "all" || (show === "asked" ? needsWords(entry) : entry.edited)) &&
+          (!needle ||
+            entry.key.toLowerCase().includes(needle) ||
+            entryName(entry.key).includes(needle) ||
+            (entry.note ?? "").toLowerCase().includes(needle))),
     );
     const byGroup = new Map<string, CallWord[]>();
     for (const entry of shown) byGroup.set(entry.group, [...(byGroup.get(entry.group) ?? []), entry]);
     return [...byGroup.entries()];
-  }, [entries, show, search]);
+  }, [entries, show, search, isOpen]);
 
   return (
     <div className="max-w-4xl space-y-8 pb-12">
       <PageHeader description="The words each call check listens for, in every language. A save is used on calls within a minute." />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
-      ) : list.error != null ? (
+      ) : list.error != null && !list.data ? (
         <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Skeleton rows={6} label="Loading the word lists" />
@@ -308,9 +316,9 @@ export function CallWordsScreen() {
                     <EntryRow
                       key={entry.key}
                       entry={entry}
-                      editing={editing === entry.key}
-                      onEdit={() => setEditing(entry.key)}
-                      onClose={() => setEditing(null)}
+                      editing={editing.has(entry.key)}
+                      onEdit={() => editing.open(entry.key)}
+                      onClose={() => editing.close(entry.key)}
                     />
                   ))}
                 </ul>

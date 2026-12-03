@@ -150,7 +150,7 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
                 {failure.client ? `, ${failure.client}` : ""}
               </p>
               <p className="max-w-prose text-meta text-ink-muted [overflow-wrap:anywhere]">
-                {failure.detail ?? "The new engine refused it."} {formatIST(failure.at)}
+                {failure.detail ?? "It could not be made there. Try again."} {formatIST(failure.at)}
               </p>
             </div>
             <ActionButton

@@ -36,6 +36,7 @@ import {
   type RecordApplication,
 } from "@/lib/api/newNumbers";
 import { lookup } from "@/lib/lookup";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 const KIND: Record<string, string> = {
   gst: "GST certificate",
@@ -71,7 +72,7 @@ export function PapersDrawer({
   const detail = useJourneyDetail(client.tenant_id, engine);
   return (
     <Drawer open onClose={onClose} title="Documents" description={`For ${client.client}.`}>
-      {detail.error ? (
+      {detail.error && !detail.data ? (
         <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
       ) : !detail.data || !engine ? (
         <Skeleton rows={5} label="Reading the documents" />
@@ -273,6 +274,7 @@ function AskForPaper({
   });
   const [certificate, setCertificate] = useState<CertificateKind>(missing);
   const [note, setNote] = useState("");
+  useUnsavedGuard(note.trim() !== "" && feedback.status !== "success");
   return (
     <Disclosure title="Ask the client for a certificate">
       <div className="space-y-4">
@@ -339,6 +341,10 @@ function RecordForm({
   const [status, setStatus] = useState<RecordApplication["status"]>("accepted");
   const [reference, setReference] = useState(client.application?.reference ?? "");
   const [reason, setReason] = useState("");
+  useUnsavedGuard(
+    (reference !== (client.application?.reference ?? "") || reason.trim() !== "") &&
+      feedback.status !== "success",
+  );
   // A number is rented under this id where the account takes applications by request.
   const needed = client.sends && status === "accepted";
   return (

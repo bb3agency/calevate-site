@@ -39,10 +39,16 @@ export type EngineName = EngineSwitch["selected"];
  *  steps are read at once and again when it has. */
 const APPLIED_AFTER_MS = 9_000;
 
+function rereadWhenApplied(client: QueryClient): void {
+  setTimeout(
+    () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY }),
+    APPLIED_AFTER_MS,
+  );
+}
+
 export function rereadEngineSteps(client: QueryClient): void {
-  const read = () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
-  read();
-  setTimeout(read, APPLIED_AFTER_MS);
+  void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
+  rereadWhenApplied(client);
 }
 
 export function switchConfirmation(to: EngineName): string {
@@ -84,6 +90,7 @@ function useSettled() {
 }
 
 export function useStartSwitch() {
+  const client = useQueryClient();
   const settle = useSettled();
   return useMutation({
     mutationFn: ({ to, reason }: { to: EngineName; reason: string }) =>
@@ -92,14 +99,18 @@ export function useStartSwitch() {
         { method: "POST", body: { to, reason }, confirmAction: switchConfirmation(to) },
         "Switching the voice engine.",
       ),
-    onSuccess: settle,
+    onSuccess: (state) => {
+      settle(state);
+      rereadWhenApplied(client);
+    },
   });
 }
 
-/** How many clients still have a number the engine in use cannot use. */
-export function useClientsToMove(): UseQueryResult<ClientsToMove> {
+/** How many clients still have a number the engine in use cannot use. Kept per engine, so a
+ *  switch never shows the old engine's count under the new one's name. */
+export function useClientsToMove(inUse: EngineName): UseQueryResult<ClientsToMove> {
   return useQuery({
-    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers"],
+    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers", inUse],
     queryFn: () => apiRequest<ClientsToMove>(adminSession(), `${ENGINE_SWITCH_PATH}/numbers`),
   });
 }
