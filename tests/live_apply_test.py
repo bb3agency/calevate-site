@@ -470,6 +470,42 @@ async def test_a_platform_setting_live_agents_carry_queues_the_platform_run() ->
             )
 
 
+async def test_a_run_that_never_started_is_resumed_however_many_saves_it_absorbs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A platform run whose first message was lost holds every client's change until it is walked.
+    Each change it absorbs touches the row, and that must not make it look as if it were moving."""
+    resumed: list[uuid.UUID] = []
+
+    async def resume(run_id: uuid.UUID, *, tick: int) -> None:
+        resumed.append(run_id)
+
+    monkeypatch.setattr(worker, "resume_walk", resume)
+    tenant_id, _agent_id, _bearer = await _tenant()
+    async with untenanted_session() as session:
+        stuck = await queue_live_apply(session, scope="platform", reason="test")
+    try:
+        await worker.resume_live_apply({})
+        assert stuck not in resumed, "a run just made has its own message on the way"
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE live_apply_runs SET created_at = now() - interval '10 minutes' "
+                    "WHERE id = :id"
+                ),
+                {"id": stuck},
+            )
+        assert await _queue(tenant_id, "a_client_saved") == stuck
+        await worker.resume_live_apply({})
+        assert stuck in resumed
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("UPDATE live_apply_runs SET status = 'superseded' WHERE id = :id"),
+                {"id": stuck},
+            )
+
+
 def test_a_live_setting_is_not_a_live_agents_setting() -> None:
     from apps.api.core.platform_config import LIVE, applies_rule
 

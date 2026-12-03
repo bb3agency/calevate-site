@@ -188,6 +188,15 @@ async def _operator() -> dict[str, str]:
 
 
 async def _make_live(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    # Nothing walks a run in this suite, and one another test left pending for the whole platform
+    # would absorb the request the caller is about to look for.
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE live_apply_runs SET status = 'superseded' "
+                "WHERE scope = 'platform' AND status = 'pending'"
+            )
+        )
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE agents SET status = 'live', engine_agent_ref = :ref WHERE id = :aid"),
