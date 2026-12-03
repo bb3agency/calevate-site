@@ -81,7 +81,7 @@ engine, so keep its keys, rates and one test agent ready.
 
 After its last day, or once our account there is closed, what moved agents left behind can never be
 cleared up by asking it. Move every agent first, then open that engine's **Set up** page and press
-**This engine is gone**. It closes what is left in our records (agents, knowledge copies, numbers) and
+**This engine is gone**. It first says how many of its numbers clients still use: replace those before you go on. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
 own console first. Removing its key alone also stops the number charges, but leaves the records.
 

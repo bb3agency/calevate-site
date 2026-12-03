@@ -345,7 +345,7 @@ def language_note(row: PlatformVoiceCatalogEntry) -> str:
         # list-voices.md:7: "Every voice speaks every supported language; the agent's
         # language decides which." The tag is the accent the voice carries.
         return (
-            f"Speaks the agent's language, with an accent: {name}."
+            f"Its own language is {name}. It speaks others with that accent."
             if name
             else "Speaks the agent's language."
         )

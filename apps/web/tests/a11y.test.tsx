@@ -4528,7 +4528,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     gender: null,
     languages: ["te-IN", "hi-IN", "en-IN"],
     description: "Warm and calm",
-    language_note: "Speaks the agent's language, with an accent: Telugu.",
+    language_note: "Its own language is Telugu. It speaks others with that accent.",
     state: "enabled",
     added: true,
     offered: true,
