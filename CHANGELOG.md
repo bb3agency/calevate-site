@@ -3,6 +3,34 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.11.0 — unreleased
+
+New phone numbers for every client, and our own call loop made ready to be the main engine
+(D-1099..D-1102). Calls stay on ThinnestAI until the switch is pressed.
+
+- **New numbers (admin).** One list of every client on the way to a phone number of its own, with
+  whose turn it is and one button for the next step. A business's documents go to Plivo or Bolna
+  from here and the answer shows by itself; for Exotel the page gives the values to copy.
+- **Your new number.** Clients get one task on Phone numbers, a sentence and a button at a time,
+  and pay one rent while they hold both numbers. A number is always rented under the client's own
+  papers. The last number that answers is not given up until the new one answers and the client
+  says its callers have it.
+- **Our own call loop sounds better.** It starts thinking as the caller pauses, waits when they
+  stop inside a sentence or a phone number, carries on through "haan ji" and stops at "wait". Phone
+  numbers are read digit by digit, and the voice follows a caller who changes language. Background
+  sound, asking a question again and turn detection work on it.
+- **No silence.** When our call loop cannot take a call, the caller is put through to the business's
+  backup phone or hears a busy line; the call is on the list and is not charged. Nobody on a
+  campaign is rung while it could not speak to them.
+- **Fair lines.** One client can hold only a share of our call loop's lines, and callers come before
+  campaigns.
+- **Call lines (admin).** Write what agents say when they put a caller through, when a caller goes
+  quiet and when a call goes wrong. The page shows which lines still wait, and what is said meanwhile.
+- **Call words (admin).** The words nearly every check listens for are here, each with a note.
+- **Safer.** Idle connections cannot take a caller's place, secrets in addresses stay out of the
+  server's error log, a full disk loses a recording and never a call, and an agent no longer says a
+  slow booking failed.
+
 ## 0.10.1 — 03-Dec-2026
 
 Whole calls were run on both new engines with stand-ins for the outside companies, and what did
