@@ -103,6 +103,11 @@ async def list_clear_voices() -> HostedVoiceListing:
     return HostedVoiceListing(voices=chosen, complete=True)
 
 
+def every_language_voice() -> str:
+    """A Clear voice for a call that belongs to no client: the first that speaks any language."""
+    return _of_model(CLEAR_EVERY_LANGUAGE_MODEL)[0].voice_id
+
+
 def _of_model(model: str) -> list[HostedVoice]:
     return [
         voice
