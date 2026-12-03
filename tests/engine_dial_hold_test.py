@@ -433,7 +433,7 @@ async def test_a_lost_dial_adopted_while_the_engine_was_asked_is_not_retried(
     await get_redis().delete(*outage.state_keys())
     await _age_calls(tenant_id, 11)
 
-    async def adopted_meanwhile(_reference: str) -> None:
+    async def adopted_meanwhile(_reference: str, **_kw: Any) -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(
                 text("UPDATE calls SET engine_call_id = :e, status = 'in_progress'"),

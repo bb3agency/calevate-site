@@ -33,6 +33,8 @@ from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
+from apps.api.engine.fake import FakeEngine
 from apps.api.engine.publish_view import publish_view
 from apps.api.engine.thinnest import (
     CALL_INSTRUCTIONS_FIELD,
@@ -288,6 +290,21 @@ async def test_a_publish_that_cannot_be_summarised_still_stands_and_claims_no_re
     monkeypatch.setattr(agents_service, "publish_digest", unreadable)
     assert await _publish(tenant_id, campaign_id) == ref
     assert await recorded() is None
+
+
+async def test_a_campaigns_config_is_composed_as_its_publish_sent_it() -> None:
+    tenant_id, agent_id = await _live_agent()
+    campaign_id = await _campaign(tenant_id, agent_id, script=OTHER, status="running")
+    await _publish(tenant_id, campaign_id)
+    ref = await _route_ref(tenant_id, campaign_id)
+    async with tenant_session(tenant_id) as session:
+        agent = await agents_service._load_agent(session, tenant_id, agent_id)
+        now = await agents_service.holder_config(
+            session, tenant_id=tenant_id, agent=agent, kind="campaign", holder_id=campaign_id
+        )
+    engine = get_engine()
+    assert now is not None and isinstance(engine, FakeEngine)
+    assert now.system_prompt == engine._agents[ref].system_prompt
 
 
 async def test_another_tenants_routes_never_appear() -> None:

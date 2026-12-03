@@ -269,7 +269,6 @@ async def test_the_platforms_starting_outcomes_are_not_offered_and_a_stage_offer
         assert code == 200, body
         return {s["key"]: s["names"] for s in body["suggestions"]}
 
-    # Nothing of its own written yet: the platform's starting ones stand in.
     assert await offered([]) == {}
     many = [
         {"key": f"plot_{n}", "label": f"Plot {word}", "lead_status": "interested"}

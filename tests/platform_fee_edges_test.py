@@ -44,6 +44,7 @@ from apps.api.billing.platform_fee import (
     record_payment,
 )
 from apps.api.billing.platform_fee_routes import fee_receipt
+from apps.api.billing.trials import start_trial
 from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -501,6 +502,17 @@ async def test_an_account_whose_trial_ended_unpaid_stays_exempt() -> None:
                 "ends": now - timedelta(days=6),
             },
         )
+        assert await exemption_of(session, tenant_id=tenant_id, at=now) == "trial"
+
+
+async def test_an_account_on_a_running_trial_owes_no_fee() -> None:
+    tenant_id = await _tenant()
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET plan_tier = 'prepaid' WHERE id = :t"), {"t": tenant_id}
+        )
+        await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None)
         assert await exemption_of(session, tenant_id=tenant_id, at=now) == "trial"
 
 

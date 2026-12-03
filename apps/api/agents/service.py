@@ -5299,7 +5299,8 @@ async def _republish_holder(
 #: How long after its last publish a test holder in a client's workspace is left to the call
 #: it was made for, before a Start or a line put live may take its place. The publish commits
 #: before the dial writes its call row, so for these seconds no live call can be seen on it.
-TEST_HOLDER_GRACE: Final = timedelta(minutes=2)
+_GRACE_SECONDS: Final = "120"
+TEST_HOLDER_GRACE: Final = timedelta(seconds=int(_GRACE_SECONDS))
 
 #: A campaign whose engine agent it no longer needs: archived; ended (completed or stopped)
 #: and not published for `TEST_HOLDER_GRACE`, the gap between a direct call's hold
@@ -5313,7 +5314,7 @@ CAMPAIGN_AGENT_UNNEEDED_WHERE: Final = (
     "OR (NOT (status = ANY(:holding)) AND (engine_agent_at IS NULL "
     "OR engine_agent_at < now() - make_interval(secs => CASE WHEN status IN "
     "('completed', 'cancelled') THEN LEAST(CAST(:idle AS double precision), "
-    f"{int(TEST_HOLDER_GRACE.total_seconds())}) "
+    f"{_GRACE_SECONDS}) "
     "ELSE CAST(:idle AS double precision) END))))"
 )
 
