@@ -8,6 +8,7 @@ the caller through to the person on duty.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -137,8 +138,9 @@ class CallTools:
         self._late.discard(request)
         if request.cancelled() or request.exception() is not None:
             return
-        said = request.result().get("say") or request.result().get("status") or "done"
-        self._conductor.note(f"The {name} tool finished after the person spoke: {said}")
+        # All of it: what it says to do is about what it found ("answer from 'facts' only").
+        found = json.dumps(request.result(), ensure_ascii=False)
+        self._conductor.note(f"The {name} tool finished after the person spoke: {found}")
 
     async def _end_call(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()
