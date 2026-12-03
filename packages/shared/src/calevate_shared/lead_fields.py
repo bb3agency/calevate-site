@@ -30,6 +30,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.extraction import (
     CALLER_LANGUAGE_KEY,
     CALLER_LANGUAGE_REASON,
@@ -191,35 +192,22 @@ def with_core(
 #: "Shop number" each name something else and stay business details, and so does a
 #: "Preferred day" with choices of its own (a visit's weekday or Saturday). Matched against the
 #: label folded to lower-case words (`core_meaning`).
-_CORE_MEANINGS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
+_CORE_MEANINGS: Final[tuple[tuple[str, LivePattern], ...]] = (
     (
         CALLER_LANGUAGE_KEY,
-        re.compile(
-            r"^(?:(?:preferred|caller|callers|customer|customers|their|call|spoken|"
-            r"speaking|conversation)\s+)*language(?:\s+(?:spoken|preferred|preference))?$"
-        ),
+        LivePattern(lambda: say("lead_fields._CORE_MEANINGS.language")),
     ),
     (
         "preferred_time",
-        re.compile(
-            r"^(?:(?:preferred|requested|best)\s+)?(?:call\s*back|callback)"
-            r"(?:\s+(?:time|day|date|day\s+and\s+time|date\s+and\s+time|request(?:ed)?))?$"
-            r"|^(?:best\s+time\s+to|when\s+to)\s+call(?:\s+back)?$"
-        ),
+        LivePattern(lambda: say("lead_fields._CORE_MEANINGS.preferred_time")),
     ),
     (
         "name",
-        re.compile(
-            r"^(?:(?:caller|callers|customer|customers|contact|person|persons|lead|their|"
-            r"full)\s+)*name$"
-        ),
+        LivePattern(lambda: say("lead_fields._CORE_MEANINGS.name")),
     ),
     (
         "other_number",
-        re.compile(
-            r"^(?:other|alternate|alternative|another|second|extra)\s+"
-            r"(?:phone\s+|mobile\s+|contact\s+)?(?:number|phone|mobile)$"
-        ),
+        LivePattern(lambda: say("lead_fields._CORE_MEANINGS.other_number")),
     ),
 )
 

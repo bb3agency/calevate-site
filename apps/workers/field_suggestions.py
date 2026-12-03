@@ -34,6 +34,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.business_frame import BUSINESS_KIND
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import ExtractionField, FieldType, call_level_detail
 from calevate_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_meaning
@@ -416,7 +417,7 @@ ADOPTION_REASON_WHY: Final = (
 #: Why a detail the owner's request lists is offered, as the owner reads it.
 NOTED_DETAIL_WHY: Final = "Your request asks the calls to note this."
 #: A detail about which device the person has: its choices are the devices the text names.
-_DEVICE_DETAIL: Final = re.compile(r"\b(?:phone|device|mobile|handset)\b", re.IGNORECASE)
+_DEVICE_DETAIL: Final = LivePattern(lambda: say("field_suggestions._DEVICE_DETAIL"), re.IGNORECASE)
 
 
 def _offered(field: ExtractionField, reason: str) -> Suggestion:

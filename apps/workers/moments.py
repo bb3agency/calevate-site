@@ -41,6 +41,7 @@ import unicodedata
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any, Final, Literal, Protocol
 
+from calevate_shared.call_words import Live, words
 from calevate_shared.extraction import (
     MAX_CALL_MOMENTS,
     MOMENT_KINDS,
@@ -70,9 +71,7 @@ _WHITESPACE = re.compile(r"\s+")
 
 #: Choice values that answer any question ("Yes", "No"): found verbatim in a turn they
 #: prove only that the caller said the word, about whatever was asked then.
-ANSWER_WORDS: Final[frozenset[str]] = frozenset(
-    {"yes", "no", "maybe", "not sure", "other", "none", "unknown", "ok", "okay"}
-)
+ANSWER_WORDS: Final = Live(lambda: frozenset(words("moments.ANSWER_WORDS")))
 _YES_WORDS: Final[frozenset[str]] = frozenset({"yes", "true"})
 
 #: Word splitting for `supporting_turn`: anything that is neither a letter, a digit nor an
@@ -80,32 +79,7 @@ _YES_WORDS: Final[frozenset[str]] = frozenset({"yes", "true"})
 _TOKEN_SPLIT = re.compile(f"[^\\w{chr(0x900)}-{chr(0xDFF)}]+")
 MIN_SUPPORT_TOKEN_CHARS: Final = 4
 #: English words a summary-style value shares with any sentence.
-_FUNCTION_WORDS: Final[frozenset[str]] = frozenset(
-    {
-        "that",
-        "this",
-        "with",
-        "they",
-        "them",
-        "their",
-        "have",
-        "from",
-        "will",
-        "what",
-        "when",
-        "your",
-        "about",
-        "would",
-        "there",
-        "were",
-        "been",
-        "into",
-        "only",
-        "also",
-        "caller",
-        "agent",
-    }
-)
+_FUNCTION_WORDS: Final = Live(lambda: frozenset(words("moments._FUNCTION_WORDS")))
 
 #: The model kinds that are something the CALLER did, and so can only sit on a caller line.
 CALLER_ONLY_KINDS: Final[frozenset[str]] = frozenset(
@@ -165,7 +139,7 @@ def anchor_turn(value: Any, turns: Sequence[Turn]) -> Turn | None:
         # `True` is not a thing anyone said, and `"true"` would match the word.
         return None
     needle = _normalize(str(value))
-    if len(needle) < MIN_ANCHOR_CHARS or needle in ANSWER_WORDS:
+    if len(needle) < MIN_ANCHOR_CHARS or needle in ANSWER_WORDS():
         return None
     for turn in sorted(turns, key=lambda t: t.idx, reverse=True):
         if turn.start_ms is None:
@@ -187,7 +161,7 @@ def content_words(text: str) -> set[str]:
     return {
         token
         for token in _TOKEN_SPLIT.split(plain)
-        if len(token) >= MIN_SUPPORT_TOKEN_CHARS and token not in _FUNCTION_WORDS
+        if len(token) >= MIN_SUPPORT_TOKEN_CHARS and token not in _FUNCTION_WORDS()
     }
 
 

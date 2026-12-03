@@ -26,6 +26,7 @@ from apps.api.core.context import Principal
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest import ThinnestEngine
+from calevate_shared import spoken_lines
 from calevate_shared.call_script import CallScript
 from calevate_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -130,7 +131,7 @@ async def test_the_screen_question_is_asked_only_on_a_guided_holder() -> None:
     tid, aid = UUID(str(tenant_id)), UUID(str(agent_id))
     line_id = await _line(tid, aid)
     guided = await _line_config(tid, line_id, GUIDED)
-    phrase = gct.NUDGE_PHRASES.get(guided.language_primary)
+    phrase = spoken_lines.lines("still_there").get(guided.language_primary)
     assert phrase, "the founder's line exists for the agent's language"
     assert guided.nudge_phrase == phrase
 

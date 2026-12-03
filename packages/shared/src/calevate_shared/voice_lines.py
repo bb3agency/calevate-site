@@ -2,7 +2,7 @@
 
 `voice_lines.json` beside this module is the shipped default. The founder writes over a line,
 one language at a time, on Ops > Call lines; each API process installs what he
-wrote with `install`, and the API sends a call the lines of its language when it opens
+wrote (`spoken_lines.install`), and the API sends a call the lines of its language when it opens
 (`VoiceSession.own_lines`), so a change is said on the next call without a deploy. The loop holds
 the same file for a line it was not sent.
 
@@ -20,15 +20,17 @@ from functools import cache
 from importlib import resources
 from typing import Any, Final, Literal, get_args
 
+from calevate_shared import spoken_lines
 from calevate_shared.languages import find_language
-from calevate_shared.spoken_lines import in_own_script
+from calevate_shared.spoken_lines import AgentLineKey, in_own_script
 
 LineKey = Literal["say_again", "trouble", "time_up", "cannot_share"]
 LINE_KEYS: Final[tuple[LineKey, ...]] = get_args(LineKey)
 
 #: Where a line comes from: the founder wrote it, the file has it, the file has a machine's draft
 #: of it, or nobody wrote it in this language and the English one is said.
-LineSource = Literal["written", "shipped", "draft", "missing"]
+#: "platform" is a line nobody wrote where the voice platform asks in its own words.
+LineSource = Literal["written", "shipped", "draft", "missing", "platform"]
 
 ENGLISH: Final = "en-IN"
 #: A line is said to a caller who is waiting, so it is a sentence or two.
@@ -64,16 +66,6 @@ def shipped(key: LineKey) -> Mapping[str, str]:
     return by_language
 
 
-#: The founder's lines by (line, language tag).
-_written: Mapping[tuple[str, str], str] = {}
-
-
-def install(written: Mapping[tuple[str, str], str] | None) -> None:
-    """Put the founder's lines in front of the file in this process; None for the file alone."""
-    global _written
-    _written = dict(written or {})
-
-
 def _in_language(key: LineKey, tag: str, written: Mapping[tuple[str, str], str]) -> SaidLine | None:
     own = written.get((key, tag))
     if own:
@@ -94,7 +86,7 @@ def said(
     """What a call in `language` says: its own line, one in the same language under another tag,
     or the English one. `written` reads those lines instead of the installed ones, for a screen
     that shows what was saved before this process has installed it."""
-    lines = _written if written is None else written
+    lines = spoken_lines.written() if written is None else written
     if (found := _in_language(key, language, lines)) is not None:
         return found
     for tag in dict.fromkeys((*(t for k, t in lines if k == key), *shipped(key))):
@@ -103,6 +95,31 @@ def said(
     english = _in_language(key, ENGLISH, lines)
     assert english is not None, f"voice_lines.json has no English line {key!r}"
     return SaidLine(english.text, ENGLISH, "missing")
+
+
+def agent_line(
+    key: AgentLineKey,
+    language: str,
+    *,
+    written: Mapping[tuple[str, str], str],
+    platform_asks: bool,
+) -> SaidLine:
+    """What an agent in `language` says for `key` (`spoken_lines`). `platform_asks`: the voice
+    platform has its own "are you still there?" in the caller's language, so a quiet caller is
+    asked that where nobody wrote a line."""
+    if written.get((key, language)):
+        return SaidLine(written[key, language], language, "written")
+    text = spoken_lines.lines(key, over={}).get(language)
+    if text is not None and in_own_script(text, language):
+        ours = language == ENGLISH or language in spoken_lines.founder_wrote(key)
+        return SaidLine(text, language, "shipped" if ours else "draft")
+    if key == "handover":
+        english = spoken_lines.lines(key, over=written)[ENGLISH]
+        return SaidLine(english, ENGLISH, "missing")
+    if platform_asks:
+        return SaidLine("", language, "platform")
+    english = spoken_lines.lines("still_on_call", over=written)[ENGLISH]
+    return SaidLine(english, ENGLISH, "shipped" if language == ENGLISH else "missing")
 
 
 def lines_for(language: str) -> dict[str, str]:
@@ -139,7 +156,7 @@ __all__ = [
     "LineKey",
     "LineSource",
     "SaidLine",
-    "install",
+    "agent_line",
     "lines_for",
     "problem",
     "said",

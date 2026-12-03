@@ -189,6 +189,7 @@ HANDOFF_TRIGGER_DEFAULT: Final = (
 #: agree because they read one row, not because two comments say they should.
 _FALLBACK_LANGUAGE: Final = get_language("english_india").bcp47
 
+
 #: WHAT THE CALLER HEARS while the handover is placed, per language: the founder's lines
 #: (`calevate_shared/spoken_lines.json`, entry `handover`), never typed here (G4-1).
 #:
@@ -197,7 +198,10 @@ _FALLBACK_LANGUAGE: Final = get_language("english_india").bcp47
 #: decision, not a per-agent field. It promises only what this platform can keep — that
 #: somebody is being rung — and never "they know why you are calling", which would be a claim
 #: about a whisper that does not exist.
-HANDOFF_SPOKEN_TEMPLATES: Final[dict[str, str]] = spoken_lines.lines("handover")
+def handover_lines() -> dict[str, str]:
+    """Read where it is said: the founder writes over it on Ops > Call lines."""
+    return spoken_lines.lines("handover")
+
 
 #: Why nobody is on duty. Each value is a sentence a CLIENT is shown and an operator
 #: metric label, so the set is closed and each member has an authored remediation below.
@@ -403,10 +407,11 @@ def spoken_line_for(language: str) -> str:
     person is being rung, so English is safe, while a Telugu sentence in Latin letters is read
     by the voice as English anyway, and wrongly (D-745).
     """
-    line = HANDOFF_SPOKEN_TEMPLATES.get(language)
+    said = handover_lines()
+    line = said.get(language)
     if line and spoken_lines.in_own_script(line, language):
         return line
-    return HANDOFF_SPOKEN_TEMPLATES[_FALLBACK_LANGUAGE]
+    return said[_FALLBACK_LANGUAGE]
 
 
 def handoff_spec(duty: OnDuty, *, trigger: str | None, language: str) -> HandoffSpec | None:
@@ -533,7 +538,6 @@ __all__ = [
     "HANDOFF_DEGRADED_SAY",
     "HANDOFF_NUMBER_NOT_INDIA",
     "HANDOFF_NUMBER_PROMOTIONAL",
-    "HANDOFF_SPOKEN_TEMPLATES",
     "HANDOFF_TRIGGER_DEFAULT",
     "MAX_BRIEF_CHARS",
     "MAX_HANDOFF_MEMBERS",

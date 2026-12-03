@@ -39,6 +39,7 @@ from calevate_shared.call_script import (
     StepOutcome,
     stage_steps,
 )
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.script_lint import closes_the_call, next_steps
@@ -150,27 +151,22 @@ _BULLET_LABEL_WORDS: Final = 20
 #: Labels that open the request's general part after the steps ("Rules: one question per
 #: turn ..."): the plan ends there, so they are never read as a way out of the last step or
 #: of a side step.
-_CLOSING_LABEL: Final = re.compile(
-    r"(?:^|(?<=[.!?]\s)|(?<=[.!?][\"')]\s))(?:general\s+)?"
-    r"(?:rules?|notes|throughout|for\s+(?:every|each)\s+(?:step|turn))\s*:",
-    re.IGNORECASE | re.MULTILINE,
+_CLOSING_LABEL: Final = LivePattern(
+    lambda: say("owner_plan._CLOSING_LABEL"), re.IGNORECASE | re.MULTILINE
 )
 _LABEL_WORDS: Final = 8
 _OUTCOME_LABELS: Final = frozenset({"outcome", "done when", "result", "expected outcome", "goal"})
-_GO_TO_NUMBER: Final = re.compile(
-    r"\b(?:go|goes|skip|move|jump)\s+(?:on\s+|straight\s+|back\s+)?to\s+step\s+(\d{1,2})\b",
-    re.IGNORECASE,
-)
-_GO_TO_NAME: Final = re.compile(
-    r"\b(?:go|goes|skip|move|jump)\s+(?:on\s+|straight\s+|back\s+)?to\s+"
-    rf"[{_QUOTES}]?(?P<name>[^{_QUOTES}.;,!?]+)",
+_GO_TO_NUMBER: Final = LivePattern(lambda: say("owner_plan._GO_TO_NUMBER"), re.IGNORECASE)
+_GO_TO_NAME: Final = LivePattern(
+    lambda: (
+        rf"\b(?:{say('owner_plan._GO_TO_NAME')})\s+(?:on\s+|straight\s+|back\s+)?to\s+"
+        rf"[{_QUOTES}]?(?P<name>[^{_QUOTES}.;,!?]+)"
+    ),
     re.IGNORECASE,
 )
 _CALL_BACK_WORDS: Final = re.compile(r"\bcall[\s-]?back\b|\bcall\s+(?:them\s+)?later\b", re.I)
 _HAND_OVER_WORDS: Final = re.compile(r"\bhand(?:\s|-)?over\b|\btransfer\b", re.I)
-_END_WORDS: Final = re.compile(
-    r"\b(?:end|close|finish)\s+(?:the\s+|this\s+)?call\b|\bhang\s+up\b|\bend\s+politely\b", re.I
-)
+_END_WORDS: Final = LivePattern(lambda: say("owner_plan._END_WORDS"), re.I)
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,41 +361,10 @@ def owner_plan(text: str | None) -> OwnerPlan | None:
 
 #: What a placed call's opening line already does, as a plan step's English says it: greet,
 #: introduce the agent, say who is calling, ask whether now suits.
-_OPENING_ACTS: Final = re.compile(
-    r"\b(?:greet\w*(?:\s+(?:them|the\s+\w+))?(?:\s+by\s+(?:their\s+)?name)?|"
-    r"introduce\s+(?:yourself|herself|himself|the\s+agent|the\s+business|us)|"
-    r"identify\s+(?:yourself|herself|himself)|"
-    r"say\s+who\s+(?:you\s+are|is\s+calling|(?:we|i)\s+(?:are|am))|"
-    r"(?:ask|check)\w*(?:\s+them)?\s+(?:if|whether)\s+[^.;]{0,30}?"
-    r"\b(?:talk|speak|good\s+time|convenient|free)\b(?:\s+now)?)",
-    re.IGNORECASE,
-)
-_OPENING_STEP_NAME: Final = re.compile(
-    r"^\s*(?:intro(?:duction|duce\w*)?|greeting|greet|opening|hello|who\s+is\s+calling)\b",
-    re.IGNORECASE,
-)
+_OPENING_ACTS: Final = LivePattern(lambda: say("owner_plan._OPENING_ACTS"), re.IGNORECASE)
+_OPENING_STEP_NAME: Final = LivePattern(lambda: say("owner_plan._OPENING_STEP_NAME"), re.IGNORECASE)
 #: Words that only place a step ("right after the opening, from the business").
-_PLACING_WORDS: Final = frozenset(
-    {
-        "right",
-        "after",
-        "before",
-        "opening",
-        "line",
-        "first",
-        "from",
-        "then",
-        "with",
-        "their",
-        "them",
-        "name",
-        "calling",
-        "call",
-        "briefly",
-        "politely",
-        "warmly",
-    }
-)
+_PLACING_WORDS: Final = Live(lambda: frozenset(words("owner_plan._PLACING_WORDS")))
 
 
 def opening_only(step: PlannedStep) -> bool:
@@ -417,7 +382,7 @@ def opening_only(step: PlannedStep) -> bool:
         if (word := token.strip(".,;:!?()\"'"))
         and len(word) > 3
         and not word[0].isupper()
-        and word.casefold() not in _PLACING_WORDS
+        and word.casefold() not in _PLACING_WORDS()
     ]
     return not jobs
 
@@ -455,12 +420,7 @@ def opening_folded(plan: OwnerPlan) -> OwnerPlan:
 
 #: A case where the person cannot do something ("Cannot log in", "They are unable to find
 #: the icon"), with where "still" goes in it.
-_CANNOT: Final = re.compile(
-    r"^\s*(?P<who>(?:they|the person|he|she|the caller)\s+(?:(?:is|are)\s+)?)?"
-    r"(?P<cannot>cannot|can'?t|can not|could not|couldn'?t|unable to|"
-    r"do(?:es)? not know how to|do(?:es)?n'?t know how to)\b",
-    re.IGNORECASE,
-)
+_CANNOT: Final = LivePattern(lambda: say("owner_plan._CANNOT"), re.IGNORECASE)
 _STILL: Final = re.compile(r"\b(?:still|after)\b", re.IGNORECASE)
 LAST_RESORT_TAIL: Final = " after being guided step by step"
 
@@ -532,11 +492,7 @@ def plan_block(plan: OwnerPlan) -> str:
 #: A step that is only where a way out goes. Call back, end and hand over are end points the
 #: engine acts on (`call_script.SPECIAL_TARGETS`); written as steps they draw a second path
 #: beside the way out and say nothing the platform's own call-back and closing rules do not.
-_END_POINT_NAME: Final = re.compile(
-    r"^(?:(?:arrange|schedule|offer|book)\s+(?:a\s+)?)?(?:call\s*back|callback|end(?:\s+the)?"
-    r"(?:\s+call)?|hang\s*up|hand\s*over|transfer(?:\s+the\s+call)?)$",
-    re.IGNORECASE,
-)
+_END_POINT_NAME: Final = LivePattern(lambda: say("owner_plan._END_POINT_NAME"), re.IGNORECASE)
 
 
 def _reach(script: CallScript, starts: set[int]) -> set[str]:

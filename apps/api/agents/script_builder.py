@@ -44,6 +44,7 @@ from calevate_shared.call_script import (
     splice_quick_facts,
     without_outline,
 )
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.engine import (
     AgentConfig,
     DisclosurePosture,
@@ -198,17 +199,10 @@ class JobDetails:
 #: A business detail that is the person's own name under another label ("Caller Name",
 #: "Customer name"), which the core name already is: asked twice otherwise. A name of
 #: something else ("Shop name", "Crop name", "Spouse name") is the business's own detail.
-_PERSON_NAME: Final = re.compile(
-    r"^(?:(?:caller|customer|client|contact|lead|person|user|member|full|your)\s+)?name$",
-    re.IGNORECASE,
-)
+_PERSON_NAME: Final = LivePattern(lambda: say("script_builder._PERSON_NAME"), re.IGNORECASE)
 #: A business detail that is a phone number: the call is on one, and another is the core's
 #: "other number", asked on the call-back path. "Phone type" or "mobile model" is not one.
-_PHONE_NUMBER: Final = re.compile(
-    r"\b(?:phone|mobile|cell|contact|whatsapp|alternate|alternative|other|another|second|"
-    r"callback|call back|landline)\s+(?:number|no)\b",
-    re.IGNORECASE,
-)
+_PHONE_NUMBER: Final = LivePattern(lambda: say("script_builder._PHONE_NUMBER"), re.IGNORECASE)
 
 
 def _known_already(key: str, label: str) -> bool:

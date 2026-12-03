@@ -78039,13 +78039,34 @@
             "type": "array"
           },
           "line": {
-            "enum": [
-              "say_again",
-              "trouble",
-              "time_up",
-              "cannot_share"
+            "anyOf": [
+              {
+                "enum": [
+                  "handover",
+                  "on_the_line",
+                  "still_there",
+                  "still_on_call"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "say_again",
+                  "trouble",
+                  "time_up",
+                  "cannot_share"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Line",
+            "title": "Line"
+          },
+          "said_by": {
+            "enum": [
+              "agents",
+              "loop"
+            ],
+            "title": "Said By",
             "type": "string"
           },
           "use": {
@@ -78055,6 +78076,7 @@
         },
         "required": [
           "line",
+          "said_by",
           "use",
           "languages"
         ],
@@ -78103,6 +78125,17 @@
             "title": "Confirmation",
             "type": "string"
           },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -78124,7 +78157,8 @@
               "written",
               "shipped",
               "draft",
-              "missing"
+              "missing",
+              "platform"
             ],
             "title": "Source",
             "type": "string"
@@ -78139,6 +78173,7 @@
           "language_name",
           "said",
           "source",
+          "draft",
           "offered",
           "waiting",
           "changed_at",
@@ -127316,7 +127351,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "What our own call loop says on its own account, in every language",
+        "summary": "The fixed lines agents and our own call loop say, in every language",
         "tags": [
           "ops"
         ],
@@ -127325,7 +127360,7 @@
     },
     "/v1/ops/voice-lines/{line}/{language}": {
       "put": {
-        "description": "The line as the caller hears it, in the language's own letters, or null for the shipped one. The next call says it, without a deploy. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.",
+        "description": "The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.",
         "operationId": "change_voice_line_v1_ops_voice_lines__line___language__put",
         "parameters": [
           {
@@ -127333,14 +127368,27 @@
             "name": "line",
             "required": true,
             "schema": {
-              "enum": [
-                "say_again",
-                "trouble",
-                "time_up",
-                "cannot_share"
+              "anyOf": [
+                {
+                  "enum": [
+                    "handover",
+                    "on_the_line",
+                    "still_there",
+                    "still_on_call"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "say_again",
+                    "trouble",
+                    "time_up",
+                    "cannot_share"
+                  ],
+                  "type": "string"
+                }
               ],
-              "title": "Line",
-              "type": "string"
+              "title": "Line"
             }
           },
           {
@@ -127399,7 +127447,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Save one line of our own call loop, or put the shipped one back (step-up, audited)",
+        "summary": "Save one line callers hear, or put the shipped one back (step-up, audited)",
         "tags": [
           "ops"
         ],

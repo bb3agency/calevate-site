@@ -25,6 +25,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import thinnest
 from apps.api.engine.thinnest import PLATFORM_VOICE_VALUES, ThinnestEngine
+from calevate_shared import spoken_lines
 from sqlalchemy import text
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
 from tests.thinnest_engine_test import _cfg
@@ -139,10 +140,10 @@ async def test_the_owner_sets_it_for_one_agent_or_all_and_the_live_agent_follows
 def test_only_the_founders_lines_are_asked() -> None:
     """A-12: the lines come from the founder's data file; a language with no line there
     gets none, and the machine drafts are never asked."""
-    assert set(give_callers_time.NUDGE_PHRASES) <= set(BUILT_LANGUAGES)
-    assert set(give_callers_time.NUDGE_PHRASES) == {"te-IN", "en-IN"}
+    assert set(spoken_lines.lines("still_there")) <= set(BUILT_LANGUAGES)
+    assert set(spoken_lines.lines("still_there")) == {"te-IN", "en-IN"}
     assert give_callers_time.nudge_phrase_for("hi-IN", caller_has_screen=True) == ""
-    for phrase in give_callers_time.NUDGE_PHRASES.values():
+    for phrase in spoken_lines.lines("still_there").values():
         assert phrase.strip() == phrase and 0 < len(phrase) <= NUDGE_PHRASE_MAX_CHARS
     assert give_callers_time.nudge_phrase_for("te-IN", caller_has_screen=True) == "కనిపించిందా అండి?"
     # A language with none asks the platform's own question in the caller's language.
@@ -152,12 +153,12 @@ def test_only_the_founders_lines_are_asked() -> None:
 def test_can_you_see_it_is_asked_only_of_callers_following_a_screen() -> None:
     """D-915: an agent whose callers have no screen is not set to ask "Can you see it?" in
     any language; the platform's own "are you still there?" stays."""
-    for language in give_callers_time.NUDGE_PHRASES:
+    for language in spoken_lines.lines("still_there"):
         assert give_callers_time.nudge_phrase_for(language, caller_has_screen=False) == ""
     assert give_callers_time.preset_changes("te-IN", caller_has_screen=False)["nudge_phrase"] == ""
     assert (
         give_callers_time.preset_changes("te-IN", caller_has_screen=True)["nudge_phrase"]
-        == (give_callers_time.NUDGE_PHRASES["te-IN"])
+        == (spoken_lines.lines("still_there")["te-IN"])
     )
 
 

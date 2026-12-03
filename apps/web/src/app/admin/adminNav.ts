@@ -282,14 +282,14 @@ export const ADMIN_NAV: NavGroup[] = [
         action: "change the words the call checks listen for",
       },
       {
-        // What our own call loop says when something behind a call fails (D-1101): the founder
-        // writes each line in each language and the next call says it. `ops:manage` is what every
-        // route the screen calls carries (`apps/api/ops/voice_lines_routes.py`).
+        // The fixed lines agents say and what our own call loop says when a call fails (D-1101),
+        // written by the founder in each language. `ops:manage` is what every route the screen
+        // calls carries (`apps/api/ops/voice_lines_routes.py`).
         href: "/admin/ops/call-lines",
         label: "Call lines",
         icon: MessageSquareText,
         permission: "ops:manage",
-        action: "change what callers hear when a call goes wrong",
+        action: "change the fixed lines callers hear",
       },
       {
         // PLANNED MAINTENANCE. Its own entry rather than a panel on Operations, for the

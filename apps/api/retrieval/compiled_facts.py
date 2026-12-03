@@ -69,6 +69,7 @@ import time
 from typing import Final
 from uuid import UUID
 
+from calevate_shared.call_words import Live, words
 from calevate_shared.retrieval import (
     Passage,
     Provenance,
@@ -124,13 +125,7 @@ _MAX_AGENTS = 25
 #: a long stop list is a language model in disguise, and this tier is not allowed one. A
 #: Telugu question simply carries no stop words and ranks on its content tokens, which is
 #: the correct behaviour, not a gap.
-_STOPWORDS: Final[frozenset[str]] = frozenset(
-    {
-        "a", "an", "and", "are", "at", "be", "by", "can", "do", "does", "for", "from",
-        "have", "how", "i", "in", "is", "it", "me", "my", "of", "on", "or", "our", "the",
-        "to", "we", "what", "when", "where", "which", "who", "you", "your",
-    }
-)  # fmt: skip
+_STOPWORDS: Final = Live(lambda: frozenset(words("compiled_facts._STOPWORDS")))
 
 
 #: What the widened question (`query_terms.expansion`) can add to a line's score: less than
@@ -177,7 +172,7 @@ def tokens(value: str) -> frozenset[str]:
     """
     content = (
         frozenset(token for token in (w.casefold() for w in WORD.findall(value)) if len(token) > 1)
-        - _STOPWORDS
+        - _STOPWORDS()
     )
     return frozenset(_singular(token) for token in content)
 

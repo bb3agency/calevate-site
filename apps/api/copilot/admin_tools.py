@@ -1046,11 +1046,7 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ),
     ReadTool(
         name="admin_new_numbers",
-        description=(
-            "Every client still moving to its new phone number: its step, whose turn it is and "
-            "when it was last written to. Use it for 'who still needs a new number', 'whose "
-            "documents can be sent', 'which old numbers can go'."
-        ),
+        description="Clients still moving to a new phone number: step and whose turn.",
         parameters=_NO_ARGS,
         permission="admin:tenants",
         scope="platform",

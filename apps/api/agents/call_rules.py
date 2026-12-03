@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from calevate_shared.call_script import CallScript
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.opening_notices import (
     WOVEN_AI_CHARS,
     WOVEN_RECORDING_CHARS,
@@ -656,12 +657,7 @@ def said_line_problem(
 
 #: A step's English instruction telling the agent to say why it called, which a placed call's
 #: opening already said.
-_SAYS_WHY_CALLED: Final = re.compile(
-    r"\b(?:say|tell|explain|remind)\w*\s+(?:them\s+|the\s+\w+\s+)?(?:in\s+one\s+line\s+)?"
-    r"(?:that\s+)?(?:why\s+(?:we|you|i|the\s+agent)\s+(?:are\s+|is\s+|am\s+)?call\w*|"
-    r"(?:we\s+are|we're|you\s+are|you're|i\s+am|i'm)\s+calling\s+(?:because|since|as)\b)",
-    re.IGNORECASE,
-)
+_SAYS_WHY_CALLED: Final = LivePattern(lambda: say("call_rules._SAYS_WHY_CALLED"), re.IGNORECASE)
 
 
 def reason_redone_problems(script: CallScript, context: LintContext) -> list[str]:
@@ -825,11 +821,7 @@ def owner_rules(pinned: Sequence[tuple[str, str]]) -> tuple[OwnerRule, ...]:
 #: A rule against offering more ("Do not offer anything else", "Do not ask 'anything else?'
 #: more than once"), which `script_lint` gives no kind: no script line breaks it, the agent
 #: does, so it is read here against the agent's offers (`turn_checks.offers_more`).
-_OFFER_MORE_RULE: Final = re.compile(
-    r"\banything (?:else|more)\b|\boffer (?:anything|more|other|extra)\b|"
-    r"\bany other (?:help|question)s?\b",
-    re.IGNORECASE,
-)
+_OFFER_MORE_RULE: Final = LivePattern(lambda: say("call_rules._OFFER_MORE_RULE"), re.IGNORECASE)
 _MORE_THAN_ONCE: Final = re.compile(r"\bmore than once\b|\btwice\b|\bagain\b", re.IGNORECASE)
 
 

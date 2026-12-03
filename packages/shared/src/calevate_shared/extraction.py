@@ -97,58 +97,35 @@ _SPEAKER_PREFIX_RE = re.compile(rf"^\s*({'|'.join(sorted(SPEAKER_LABELS))})\s*:\
 #: What a model says when it will not say null. Stored literally these become callers
 #: named "Unknown" and callback times of "N/A" — fabricated rows that read as captured,
 #: which is worse than an empty column because the client acts on them.
-_NULL_PLACEHOLDERS = frozenset(
-    {
-        "-",
-        "--",
-        "?",
-        "n/a",
-        "na",
-        "n.a.",
-        "nil",
-        "none",
-        "null",
-        "nan",
-        "tbd",
-        "undefined",
-        "unspecified",
-        "unknown",
-        "not applicable",
-        "not available",
-        "not given",
-        "not mentioned",
-        "not provided",
-        "not specified",
-        "not stated",
-        "no value",
-        # Telugu/Hindi for "not known" / "did not say" — the same refusal in the
-        # language this product is actually spoken in.
-        "teliyadu",
-        "cheppaledu",
-        "pata ledu",
-        "maalum nahi",
-    }
+_NULL_PLACEHOLDERS = call_words.Live(
+    lambda: frozenset({"?", *call_words.words("extraction._NULL_PLACEHOLDERS")})
 )
 
 #: Ten or more digits, however the model chose to punctuate them (`+91 99999-99999`).
 #: Below ten it is a party size, an age, a flat number; at ten it is somebody's phone.
 _PHONE_SHAPED_RE = re.compile(r"\d(?:[\s\-().+]*\d){9,}")
 
+
 #: The words that name a phone line. Mentioning one does not make a field ask for a number:
 #: "Phone type", "Phone model" and "which phone do you use?" ask about the handset, and a
 #: field read as a phone number had "Android" flagged as not an Indian mobile (27 Nov 2026).
-_PHONE_WORDS: Final = r"(?:phone|mobile|cell|cellphone|telephone|whatsapp|contact)"
+def _phone_words() -> str:
+    return f"(?:{call_words.say('extraction._PHONE_WORDS')})"
+
+
 #: Wording that asks for the number itself, anywhere in key, label or reason. A bare "number"
 #: is not it: "number of bedrooms" or "flat number" is not a phone, so "number" counts only
 #: after a word that makes it one ("other number", "contact no", "whatsapp number").
-_PHONE_NUMBER_RE = re.compile(
-    rf"\b(?:{_PHONE_WORDS}|callback|call back|alternate|alternative|other|another|second|"
-    r"landline) (?:number|no|num)\b"
+_PHONE_NUMBER_RE = call_words.LivePattern(
+    lambda: (
+        rf"\b(?:{_phone_words()}|{call_words.say('extraction._PHONE_NUMBER_RE')})"
+        rf" (?:{call_words.say('extraction._NUMBER')})\b"
+    )
 )
 #: A key or label whose head noun is the phone line itself ("Phone", "Best contact",
 #: "Alternate mobile", "Mobile whatsapp"): the last word names the line, so the line's
 #: number is what it holds. "Phone type" ends on "type" and is not one.
-_PHONE_HEAD_RE = re.compile(rf"\b{_PHONE_WORDS}(?: (?:details|info))?$")
+_PHONE_HEAD_RE = call_words.LivePattern(lambda: rf"\b{_phone_words()}(?: (?:details|info))?$")
 
 #: The call list shows one line; the headline is cut to this at a word boundary.
 HEADLINE_MAX = 90
@@ -220,10 +197,7 @@ PROGRESS_DETAIL_KEY: Final = "extraction._PROGRESS_DETAIL"
 #: too; those wordings are the founder's (`PROGRESS_DETAIL_KEY`), on top of these.
 _WHOLE_CALL_DETAIL: Final = call_words.LivePattern(
     lambda: call_words.extend(
-        r"\b(?:status|outcome|outcomes|progress|result|results|disposition|sentiment|"
-        r"goal|goals|comfort|interest|interests|awareness|familiarity|engagement|readiness|"
-        r"likelihood|intent|mood|savvy|"
-        r"(?:skill|knowledge|confidence|tech|technical|experience)\s+level)\b",
+        call_words.say("extraction._WHOLE_CALL_DETAIL"),
         PROGRESS_DETAIL_KEY,
     ),
     re.I,
@@ -241,7 +215,7 @@ def whole_call_detail(key: str, label: str = "") -> bool:
 #: caller said: an agent pitching expense tracking is not the caller's interest in it.
 _CALL_LEVEL_DETAIL: Final = call_words.LivePattern(
     lambda: call_words.extend(
-        r"\b(?:status|outcome|outcomes|progress|result|results|disposition|goal|goals)\b",
+        call_words.say("extraction._CALL_LEVEL_DETAIL"),
         PROGRESS_DETAIL_KEY,
     ),
     re.I,
@@ -488,7 +462,7 @@ def clean_unlisted(spec: ExtractionSchemaSpec, raw: Any, data: dict[str, Any]) -
             continue
         words = " ".join(_SPEAKER_PREFIX_RE.sub("", value).split())
         bare = words.lower().strip(" .-?")
-        if not bare or bare in _NULL_PLACEHOLDERS or bare in SPEAKER_LABELS:
+        if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
             continue
         if len(words) > UNLISTED_MAX or _PHONE_SHAPED_RE.search(words):
             continue
@@ -628,7 +602,7 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         # with the formatting stuck to it, and filing it raw shows `caller: Kiran`.
         stripped = _SPEAKER_PREFIX_RE.sub("", raw).strip()
         bare = stripped.lower().strip(" .-?")
-        if stripped.lower() in _NULL_PLACEHOLDERS or bare in _NULL_PLACEHOLDERS or not bare:
+        if stripped.lower() in _NULL_PLACEHOLDERS() or bare in _NULL_PLACEHOLDERS() or not bare:
             # The model saying "absent" in prose. That is null, not a validation
             # failure — and a required field still reports the miss downstream.
             return None, None
@@ -675,9 +649,9 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
             if isinstance(raw, bool):
                 return raw, None
             token = str(raw).strip().lower()
-            if token in ("true", "yes", "y", "1", "avunu", "ha"):
+            if token in call_words.words("extraction.yes_words"):
                 return True, None
-            if token in ("false", "no", "n", "0", "kadu", "ledu"):
+            if token in call_words.words("extraction.no_words"):
                 return False, None
             return None, f"could not read yes/no from {field.label}"
         if field.type == "enum":
@@ -1501,16 +1475,13 @@ def settled_next_step(
 
 #: "The business needs to ..." and its kin at the start of a next step: the owner reading it
 #: IS the business, so the sentence reads as a report about them rather than a step for them.
-_THIRD_PERSON_STEP_RE: Final = re.compile(
-    r"^\s*(?:the\s+)?(?:business(?:'s)?(?:\s+owner|\s+team)?|owner|team)\s+"
-    r"(?:needs\s+to|need\s+to|should|must|has\s+to|have\s+to|will\s+need\s+to|is\s+to)\s+"
-    r"(?P<rest>\S.*)$",
-    re.IGNORECASE | re.DOTALL,
+_THIRD_PERSON_STEP_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._THIRD_PERSON_STEP_RE"), re.IGNORECASE | re.DOTALL
 )
 
 
-_GENDERED_PRONOUN_RE: Final = re.compile(
-    r"\b(?:he|she|him|her|his|hers|himself|herself)\b", re.IGNORECASE
+_GENDERED_PRONOUN_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._GENDERED_PRONOUN_RE"), re.IGNORECASE
 )
 
 
@@ -1523,12 +1494,8 @@ def genders_a_person(text: str) -> bool:
 
 #: A feeling or a verdict on how the call went, stated of someone. The prompt keeps our
 #: summary to what the caller said; a summary written elsewhere is checked with this.
-_FEELING_RE: Final = re.compile(
-    r"\b(?:(?:dis|un)?satisf(?:ied|action|actory)|(?:un)?happy|(?:dis)?pleased|delighted|"
-    r"thrilled|glad|grateful|thankful|frustrated|angry|annoyed|upset|irritated|"
-    r"disappointed|relieved|excited|impressed|ended\s+(?:well|positively|on\s+a\s+(?:good|"
-    r"positive|high)\s+note))\b",
-    re.IGNORECASE,
+_FEELING_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._FEELING_RE"), re.IGNORECASE
 )
 _SENTENCE_RE: Final = re.compile(r"[^.!?]+(?:[.!?]+|$)")
 
@@ -1538,30 +1505,26 @@ def asserts_feeling(text: str) -> bool:
     return _FEELING_RE.search(text) is not None
 
 
+def _felt() -> str:
+    """The verb a feeling is stated with, then the feeling."""
+    return f"{call_words.say('extraction._FELT_RE')}(?:{call_words.say('extraction._FEELING_RE')})"
+
+
 #: "<someone> was upset that <a fact>": the feeling wraps the fact, so it is restated as said.
-_FELT_REASON_RE: Final = re.compile(
-    r"\b(?:is|was|were|are|seems|seemed|feels|felt|appears|appeared|became|got|remained)\s+"
-    r"(?:(?:very|quite|really|extremely|clearly|visibly|rather|somewhat|a\s+bit|a\s+little)\s+)?"
-    rf"(?:{_FEELING_RE.pattern})\s+(?P<link>that|because|since|about|over|regarding)\s+",
+_FELT_REASON_RE: Final = call_words.LivePattern(
+    lambda: rf"{_felt()}\s+(?P<link>{call_words.say('extraction._FELT_REASON_RE')})\s+",
     re.IGNORECASE,
 )
 #: The verb a feeling is stated with, so its subject can be carried onto what is kept.
-_FELT_RE: Final = re.compile(
-    r"\b(?:is|was|were|are|seems|seemed|feels|felt|appears|appeared|became|got|remained)\s+"
-    r"(?:(?:very|quite|really|extremely|clearly|visibly|rather|somewhat|a\s+bit|a\s+little)\s+)?"
-    rf"(?:{_FEELING_RE.pattern})",
-    re.IGNORECASE,
-)
+_FELT_RE: Final = call_words.LivePattern(lambda: _felt(), re.IGNORECASE)
 #: Where one clause ends and the next begins. "and" before a determiner usually joins two
 #: things one verb governs ("happy with the price and the timing"), so it does not split.
-_CLAUSE_SPLIT_RE: Final = re.compile(
-    r"\s*(?:,\s*(?:and|but|so)?|;|\s+(?:but|so)\s+|"
-    r"\s+and\s+(?!(?:the|a|an|their|his|her|its|my|your|our)\b))\s*",
-    re.IGNORECASE,
+_CLAUSE_SPLIT_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._CLAUSE_SPLIT_RE"), re.IGNORECASE
 )
 #: A clause that already names who did it, so no subject is carried onto it.
-_HAS_SUBJECT_RE: Final = re.compile(
-    r"(?i:the|a|an|they|he|she|it|we|i|this|that|their|his|her)\b|[A-Z]"
+_HAS_SUBJECT_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._HAS_SUBJECT_RE")
 )
 
 
@@ -1932,10 +1895,8 @@ BUYING_MOMENT_KINDS: Final[frozenset[str]] = frozenset(
 
 #: A model label that describes a call back or the call ending, not a purchase. The labels
 #: are the model's own English (`MOMENT_LABEL_MAX`), so an English pattern is the right test.
-_CALL_AGAIN_LABEL_RE: Final = re.compile(
-    r"\b(?:call(?:s|ing|ed)?|ring|talk|speak)\b[^.]{0,30}\b(?:back|again|later)\b"
-    r"|\bcall[\s-]?back\b|\bends?\b[^.]{0,15}\bcall\b|\bhangs? up\b|\bbusy\b",
-    re.IGNORECASE,
+_CALL_AGAIN_LABEL_RE: Final = call_words.LivePattern(
+    lambda: call_words.say("extraction._CALL_AGAIN_LABEL_RE"), re.IGNORECASE
 )
 
 

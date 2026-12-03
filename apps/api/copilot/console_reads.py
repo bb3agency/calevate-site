@@ -560,7 +560,7 @@ async def _new_number(session: AsyncSession, tenant_id: UUID) -> str:
 
     journey = await read_journey(session, tenant_id=tenant_id)
     seen = await client_view(session, journey)
-    if seen.step == "not_started" and seen.old_numbers:
+    if seen.step == "not_started" and seen.old_numbers and journey.engine is not None:
         if journey.engine == get_settings().engine:
             return (
                 "\nIts calls need a new phone number. Next for the client: press Ask for a "

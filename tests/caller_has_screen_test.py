@@ -21,6 +21,7 @@ from apps.api.engine import get_engine, thinnest
 from apps.api.engine.thinnest import CALL_INSTRUCTIONS_FIELD, ThinnestEngine
 from apps.api.main import app
 from apps.workers.agent_test_ai import SCREEN_BRIEF_LINE, brief_text
+from calevate_shared import spoken_lines
 from calevate_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
@@ -260,7 +261,7 @@ async def test_switching_on_gives_callers_time_where_the_owner_kept_the_default(
     assert tuple(row) == (
         give_callers_time.NUDGE_AFTER_S,
         2,
-        give_callers_time.NUDGE_PHRASES["te-IN"],
+        spoken_lines.lines("still_there")["te-IN"],
         give_callers_time.END_AFTER_SILENCE_S,
         None,
         give_callers_time.preset_call_cap_s(),

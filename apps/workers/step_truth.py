@@ -39,6 +39,7 @@ from typing import Any, Final
 
 from calevate_shared.business_outcomes import BusinessOutcome
 from calevate_shared.call_script import CallScript
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.events import TranscriptTurn
 from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec, whole_call_detail
 
@@ -59,51 +60,27 @@ _WORD: Final = re.compile(r"[A-Za-z]+")
 #: Words too general to say which step a sentence is about: the verbs every step uses and
 #: the call's own vocabulary. Without them "the agent checked the app" would claim any step
 #: named "Check ...".
-_GENERAL: Final = frozenset(
-    {
-        "about", "account", "agent", "already", "call", "caller", "check", "complete",
-        "confirm", "customer", "details", "done", "enter", "explain", "final", "finalise",
-        "finalize", "finish", "first", "from", "give", "help", "into", "make", "next", "open",
-        "person", "phone", "press", "record", "screen", "show", "start", "step", "take",
-        "tell", "that", "their", "them", "then", "they", "this", "verify", "what", "when",
-        "with", "your",
-    }
-)  # fmt: skip
+_GENERAL: Final = Live(lambda: frozenset(words("step_truth._GENERAL")))
 #: A scenario named for something NOT being so ("Not registered") is a branch about an
 #: absence; its words say nothing about a step being done.
-_ABSENCE: Final = re.compile(r"\b(?:not|no|never|without|non)\b", re.I)
+_ABSENCE: Final = LivePattern(lambda: say("step_truth._ABSENCE"), re.I)
 #: A clause about the step being asked for, explained or not done is true of a call that
 #: never reached it.
-_PENDING: Final = re.compile(
-    r"(?:\b(?:not|no|never|without|before|until|yet|asked?|asking|told|tell|telling|"
-    r"instruct\w*|guid\w*|explain\w*|want\w*|will|would|could|should|about\s+to|going\s+to|"
-    r"next|try|tried|trying|attempt\w*|request\w*|suggest\w*|while|remind\w*|unable|"
-    r"cannot|pending)\b|n[\u2019']t\b)",
-    re.I,
-)
+_PENDING: Final = LivePattern(lambda: say("step_truth._PENDING"), re.I)
 #: A value that says the whole job is done. `complet\w*`, not `complete\w*`: "confirmed
 #: completion of all steps" kept a summary false on a call that stopped at step 9 of 11
 #: (28 Nov 2026). "Working" counts only beside "now": bare, it is as often the person's own
 #: day ("they are working until six") as a finished job, and a clause about that is true.
-_DONE: Final = re.compile(
-    r"\b(?:success\w*|complet\w*|fully|finish\w*|done|all\s+set|set\s*up|operational|"
-    r"now\s+working|working\s+now|(?:all|each|every)\s+(?:of\s+)?(?:the\s+)?steps?|"
-    r"everything)\b",
-    re.I,
-)
+_DONE: Final = LivePattern(lambda: say("step_truth._DONE"), re.I)
 #: What keeps a completion word from claiming completion in the summary's prose: a denial,
 #: a wish or something still to come. Narrower than `_PENDING`, whose "guided" and
 #: "explained" excuse an "asked to record" clause but also let "completed the setup with the
 #: agent's guidance" stand on a call that stopped two steps short.
-_NOT_DONE: Final = re.compile(
-    r"\b(?:not|no|never|yet|before|until|will|would|could|should|about\s+to|going\s+to|"
-    r"try|tried|trying|pending|wants?|wanted|asked)\b|n[\u2019']t\b",
-    re.I,
-)
+_NOT_DONE: Final = LivePattern(lambda: say("step_truth._NOT_DONE"), re.I)
 _SENTENCE: Final = re.compile(r"(?<=[.!?])\s+")
-_CLAUSE: Final = re.compile(r"\s*(?:;|,\s*(?:and|but|then)\s+|,\s+|\s+(?:and|but|then)\s+)\s*")
+_CLAUSE: Final = LivePattern(lambda: say("step_truth._CLAUSE"))
 _GOAL_DETAIL: Final = re.compile(r"\bgoals?\b", re.I)
-_YES: Final = frozenset({"yes", "true", "met", "reached", "achieved"})
+_YES: Final = Live(lambda: frozenset(words("step_truth._YES")))
 _NO: Final = ("no", "false", "not met", "not reached")
 
 
@@ -118,7 +95,7 @@ def _stem(word: str) -> str:
     return w[:6]
 
 
-_GENERAL_STEMS: Final = frozenset(_stem(w) for w in _GENERAL)
+_GENERAL_STEMS: Final = frozenset(_stem(w) for w in _GENERAL())
 
 
 def _stems(text: str) -> set[str]:
@@ -450,7 +427,7 @@ def settle(
             "enum",
         ):
             said_met = value is True or (
-                isinstance(value, str) and value.strip().casefold() in _YES
+                isinstance(value, str) and value.strip().casefold() in _YES()
             )
             if said_met and goal_judged:
                 put(field.key, _goal_detail_value(field.type, field.enum_values or [], goal_missed))

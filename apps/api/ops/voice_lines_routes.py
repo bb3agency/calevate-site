@@ -1,35 +1,44 @@
-"""Ops > Call lines: the founder writes what our own call loop says on its own account (D-1101).
+"""Ops > Call lines: the founder writes the fixed lines agents say, and what our own call loop says
+when something goes wrong (D-1101).
 
     GET /v1/ops/voice-lines                    every line in every language: what is said now and
                                                 where it comes from
     PUT /v1/ops/voice-lines/{line}/{language}  save one line, or put the shipped one back (null);
                                                 step-up `change_voice_line:<line>:<language>`
 
-The lines are the keys of `calevate_shared/voice_lines.json`. A save is a revision beside the call
-words' (`call_words_store`), reaches each API process within its poll, and is sent to a call when
-the call opens, so the next call says it. A caller hears it word for word, so it takes the
-step-up gate.
+Two kinds, one list. The agents' lines (`spoken_lines.AgentLineKey`: the hand-over and the
+questions to a quiet caller) are written into each agent when it is published, so a save queues a
+platform live-apply. The loop's own (`voice_lines.LineKey`) are sent when a call opens, so the next
+call says them. The AI and recording notices, and everything joined to them, are not on this
+screen and cannot be changed through these routes.
+
+A save is a revision beside the call words' (`call_words_store`) and reaches each API process
+within its poll. A caller hears it word for word, so it takes the step-up gate.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from calevate_shared import voice_lines
+from calevate_shared import spoken_lines, voice_lines
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.languages import Language, built_languages
-from calevate_shared.voice_lines import LineKey, LineSource
+from calevate_shared.spoken_lines import AgentLineKey
+from calevate_shared.voice_lines import ENGLISH, LineKey, LineSource
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.languages import client_language_tags
+from apps.api.agents.live_apply import queue_live_apply
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.ops import call_words_store as store
 
@@ -39,6 +48,10 @@ router = APIRouter(prefix="/v1/ops/voice-lines", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 LinesOperator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 LanguageTag = Annotated[str, Path(max_length=16, pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
+
+
+#: Every line the screen holds: the agents' and the loop's own.
+CallLineKey = AgentLineKey | LineKey
 
 
 def change_confirmation(line: str, language: str) -> str:
@@ -53,11 +66,15 @@ class VoiceLineOut(BaseModel):
 
     language: str
     language_name: str
-    #: What a caller in this language hears now.
+    #: What a caller in this language hears now; empty where the voice platform asks in its own
+    #: words.
     said: str
     #: "written" by the founder, "shipped" with the product, "draft" for a machine's draft of it,
-    #: or "missing": nobody wrote it in this language, and `said` is the English line.
+    #: "missing": nobody wrote it in this language, and `said` is the English line, or "platform":
+    #: nobody did, and the voice platform asks in the caller's language.
     source: LineSource
+    #: A machine's draft nobody hears, to start from.
+    draft: str | None
     #: Clients may have an agent in this language, so a caller can hear the line.
     offered: bool
     #: The founder is asked for it: offered, and a draft or missing.
@@ -70,7 +87,10 @@ class VoiceLineOut(BaseModel):
 class VoiceLineGroupOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    line: LineKey
+    line: CallLineKey
+    #: "agents": written into each agent, so a save republishes the live ones. "loop": said by our
+    #: own call loop when something goes wrong, from the next call.
+    said_by: Literal["agents", "loop"]
     #: When it is said.
     use: str
     languages: list[VoiceLineOut]
@@ -93,16 +113,56 @@ class VoiceLineIn(BaseModel):
     text: str | None = Field(max_length=1000)
 
 
+def _agents(line: CallLineKey) -> AgentLineKey | None:
+    return next((key for key in spoken_lines.AGENT_LINE_KEYS if key == line), None)
+
+
+def _loops(line: CallLineKey) -> LineKey | None:
+    return next((key for key in voice_lines.LINE_KEYS if key == line), None)
+
+
+def _use(line: CallLineKey) -> str:
+    mine = _loops(line)
+    if mine is not None:
+        return voice_lines.use(mine)
+    theirs = _agents(line)
+    assert theirs is not None
+    return spoken_lines.said_when(theirs)
+
+
+def _languages(line: CallLineKey) -> tuple[Language, ...]:
+    """The languages a line is written in. The last resort for a quiet caller is English by
+    definition: it is asked when nothing is written in theirs."""
+    rows = built_languages()
+    return tuple(r for r in rows if r.bcp47 == ENGLISH) if line == "still_on_call" else rows
+
+
 def _line(
-    line: LineKey, row: Language, revisions: dict[str, store.Revision], offered: bool
+    line: CallLineKey, row: Language, revisions: dict[str, store.Revision], offered: bool
 ) -> VoiceLineOut:
-    now = voice_lines.said(line, row.bcp47, written=store.written_lines(revisions))
+    written = store.written_lines(revisions)
+    draft: str | None = None
+    mine, theirs = _loops(line), _agents(line)
+    if mine is not None:
+        now = voice_lines.said(mine, row.bcp47, written=written)
+    else:
+        assert theirs is not None
+        now = voice_lines.agent_line(
+            theirs,
+            row.bcp47,
+            written=written,
+            platform_asks=get_settings().engine not in OWN_KEY_ENGINES,
+        )
+        offer = spoken_lines.drafts(theirs).get(row.bcp47)
+        if offer and voice_lines.problem(row.bcp47, offer) is None:
+            draft = str(offer)
     revision = revisions.get(store.line_key(line, row.bcp47))
     return VoiceLineOut(
         language=row.bcp47,
         language_name=row.english_name,
         said=now.text,
         source=now.source,
+        draft=draft,
         offered=offered,
         waiting=offered and now.source in ("draft", "missing"),
         changed_at=revision.created_at if revision is not None else None,
@@ -116,12 +176,13 @@ async def _view(session: AsyncSession) -> VoiceLinesOut:
     groups = [
         VoiceLineGroupOut(
             line=line,
-            use=voice_lines.use(line),
+            said_by="agents" if _agents(line) else "loop",
+            use=_use(line),
             languages=[
-                _line(line, row, revisions, row.bcp47 in offered) for row in built_languages()
+                _line(line, row, revisions, row.bcp47 in offered) for row in _languages(line)
             ],
         )
-        for line in voice_lines.LINE_KEYS
+        for line in (*spoken_lines.AGENT_LINE_KEYS, *voice_lines.LINE_KEYS)
     ]
     return VoiceLinesOut(
         waiting=sum(row.waiting for group in groups for row in group.languages),
@@ -133,7 +194,7 @@ async def _view(session: AsyncSession) -> VoiceLinesOut:
 @router.get(
     "",
     response_model=VoiceLinesOut,
-    summary="What our own call loop says on its own account, in every language",
+    summary="The fixed lines agents and our own call loop say, in every language",
     openapi_extra=permission_meta("ops:manage"),
 )
 async def list_voice_lines(session: GlobalSession, _operator: LinesOperator) -> VoiceLinesOut:
@@ -143,10 +204,11 @@ async def list_voice_lines(session: GlobalSession, _operator: LinesOperator) -> 
 @router.put(
     "/{line}/{language}",
     response_model=VoiceLinesOut,
-    summary="Save one line of our own call loop, or put the shipped one back (step-up, audited)",
+    summary="Save one line callers hear, or put the shipped one back (step-up, audited)",
     description=(
         "The line as the caller hears it, in the language's own letters, or null for the shipped "
-        "one. The next call says it, without a deploy. Requires "
+        "one. A line of our own call loop is said on the next call; a line of the agents' "
+        "republishes every live agent with it. Requires "
         "`X-Confirm-Action: change_voice_line:<line>:<language>`."
     ),
     openapi_extra=permission_meta("ops:manage"),
@@ -156,13 +218,13 @@ async def change_voice_line(
     session: GlobalSession,
     request: Request,
     principal: LinesOperator,
-    line: LineKey,
+    line: CallLineKey,
     language: LanguageTag,
     step_up: StepUpGate,
     tasks: BackgroundTasks,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> VoiceLinesOut:
-    if language not in {row.bcp47 for row in built_languages()}:
+    if language not in {row.bcp47 for row in _languages(line)}:
         raise ProblemError.not_found("Language")
     step_up.require(x_confirm_action, change_confirmation(line, language))
     if principal.user_id is None:
@@ -192,6 +254,10 @@ async def change_voice_line(
     revision = await store.add_revision(
         session, key=key, value=said, note=None, actor_id=principal.user_id
     )
+    if _agents(line):
+        await queue_live_apply(
+            session, scope="platform", reason=f"call_line:{line}", requested_by=principal.user_id
+        )
     await write_audit(
         session,
         action="platform.voice_line_reset" if said is None else "platform.voice_line_changed",

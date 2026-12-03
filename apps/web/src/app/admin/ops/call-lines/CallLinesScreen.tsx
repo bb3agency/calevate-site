@@ -28,6 +28,10 @@ import {
 } from "@/lib/api/voiceLines";
 
 const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
+  handover: "Putting the caller through",
+  on_the_line: "Are you still on the line?",
+  still_there: "Can you see it?",
+  still_on_call: "Are you still there?",
   say_again: "The answer did not come",
   trouble: "The call cannot go on",
   time_up: "The call ran out of time",
@@ -39,11 +43,27 @@ const SOURCE_PILLS: Record<VoiceLine["source"], { tone: "ok" | "neutral" | "warn
   shipped: { tone: "neutral", label: "As shipped" },
   draft: { tone: "warn", label: "Needs your words" },
   missing: { tone: "warn", label: "Needs your words" },
+  platform: { tone: "neutral", label: "As shipped" },
 };
+
+/** The two kinds of line, and how a saved one reaches callers. */
+const KINDS: readonly { said_by: VoiceLineGroup["said_by"]; title: string; description: string }[] = [
+  {
+    said_by: "agents",
+    title: "What agents say",
+    description: "A saved line goes to every live agent over the next few minutes.",
+  },
+  {
+    said_by: "loop",
+    title: "When something goes wrong on our own call service",
+    description: "A saved line is said on the next call.",
+  },
+];
 
 /** What is said until the founder writes the line. */
 function meanwhile(row: VoiceLine): string | null {
   if (row.source === "draft") return "Until then callers hear this draft, written by a machine.";
+  if (row.source === "platform") return "The voice platform asks in its own words, in the caller's language.";
   if (row.source === "missing") return `No ${row.language_name} line yet. Callers hear the English one.`;
   return null;
 }
@@ -65,11 +85,13 @@ export function waitingByLanguage(lines: VoiceLines): string {
 
 function LineEditor({
   line,
+  saidBy,
   row,
   maxChars,
   onClose,
 }: {
   line: VoiceLineGroup["line"];
+  saidBy: VoiceLineGroup["said_by"];
   row: VoiceLine;
   maxChars: number;
   onClose: () => void;
@@ -78,10 +100,16 @@ function LineEditor({
   const feedback = useActionFeedback(change, {
     errorDisplay: "inline",
     successToast: (_data, vars) =>
-      vars.text === null ? "Shipped line back in use" : "Saved. The next call says it",
+      vars.text === null
+        ? "Shipped line back in use"
+        : saidBy === "loop"
+          ? "Saved. The next call says it"
+          : "Saved. Live agents are getting it",
   });
-  // A line nobody wrote starts empty: the English one is no start for another language.
-  const [text, setText] = useState(row.source === "missing" ? "" : row.said);
+  // A line nobody wrote starts from a draft when there is one, else empty: the English one is
+  // no start for another language.
+  const unwritten = row.source === "missing" || row.source === "platform";
+  const [text, setText] = useState(unwritten ? (row.draft ?? "") : row.said);
   const id = `line-${line}-${row.language}`;
   const pressedReset = change.variables?.text === null;
 
@@ -118,6 +146,9 @@ function LineEditor({
           className={FIELD}
         />
       </label>
+      {unwritten && row.draft ? (
+        <p className="text-meta text-ink-muted">This starts from a draft written by a machine. No caller has heard it.</p>
+      ) : null}
       {change.error ? <WriteFailure error={change.error} actionLabel="Save" /> : null}
       <div className="flex flex-wrap gap-2">
         <ActionButton
@@ -170,18 +201,22 @@ function LineRow({
         {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
           <p className="text-body font-medium text-ink">{row.language_name}</p>
-          <p
-            className="break-words text-body text-ink-muted"
-            lang={row.source === "missing" ? "en-IN" : row.language}
-          >
-            {row.said}
-          </p>
+          {row.said ? (
+            <p
+              className="break-words text-body text-ink-muted"
+              lang={row.source === "missing" ? "en-IN" : row.language}
+            >
+              {row.said}
+            </p>
+          ) : null}
           {note && row.offered ? <p className="text-meta text-ink-muted">{note}</p> : null}
         </div>
-        {row.offered || row.source === "written" ? (
-          <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
-        ) : (
+        {!row.offered && row.source === "missing" ? (
           <StatusPill tone="neutral">English is said</StatusPill>
+        ) : !row.offered && row.source === "draft" ? (
+          <StatusPill tone="neutral">Draft</StatusPill>
+        ) : (
+          <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
         )}
         {!editing ? (
           <button
@@ -194,17 +229,26 @@ function LineRow({
           </button>
         ) : null}
       </div>
-      {editing ? <LineEditor line={group.line} row={row} maxChars={maxChars} onClose={onClose} /> : null}
+      {editing ? (
+        <LineEditor
+          line={group.line}
+          saidBy={group.said_by}
+          row={row}
+          maxChars={maxChars}
+          onClose={onClose}
+        />
+      ) : null}
     </li>
   );
 }
 
 /**
- * Ops > Call lines (D-1101): the sentences our own call service says when something behind a
- * call fails. The founder writes each in each language; the next call says it.
+ * Ops > Call lines (D-1101): the fixed sentences agents say, and what our own call service says
+ * when something behind a call fails. The founder writes each in each language. The AI and
+ * recording notices are not here.
  */
 export function CallLinesScreen() {
-  const access = useAdminAccess("ops:manage", "change what callers hear when a call goes wrong");
+  const access = useAdminAccess("ops:manage", "change the fixed lines callers hear");
   const list = useVoiceLines(!access.refused);
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -228,7 +272,7 @@ export function CallLinesScreen() {
 
   return (
     <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="What our own call service says when something goes wrong on a call. The next call uses what you save." />
+      <PageHeader description="The fixed sentences callers hear, in every language. Write any of them in your own words." />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : list.error != null ? (
@@ -246,24 +290,37 @@ export function CallLinesScreen() {
               <p className="mt-1">{waitingByLanguage(list.data)}.</p>
             </NoticeBox>
           ) : null}
-          {list.data.lines.map((group) => {
-            const later = rows(group, false, list.data.max_chars);
-            return (
-              <Section key={group.line} title={LINE_NAMES[group.line]} description={group.use}>
-                <ul className="divide-y divide-line border-y border-line">
-                  {rows(group, true, list.data.max_chars)}
-                </ul>
-                {later.length > 0 ? (
-                  <details className="mt-3 text-body text-ink-muted">
-                    <summary className="cursor-pointer text-ink">
-                      Languages clients cannot choose yet ({later.length})
-                    </summary>
-                    <ul className="mt-2 divide-y divide-line border-y border-line">{later}</ul>
-                  </details>
-                ) : null}
-              </Section>
-            );
-          })}
+          {KINDS.map((kind) => (
+            <Section key={kind.said_by} title={kind.title} description={kind.description}>
+              <div className="mt-4 space-y-8">
+                {list.data.lines
+                  .filter((group) => group.said_by === kind.said_by)
+                  .map((group) => {
+                    const later = rows(group, false, list.data.max_chars);
+                    return (
+                      <Section
+                        key={group.line}
+                        headingLevel={3}
+                        title={LINE_NAMES[group.line]}
+                        description={group.use}
+                      >
+                        <ul className="divide-y divide-line border-y border-line">
+                          {rows(group, true, list.data.max_chars)}
+                        </ul>
+                        {later.length > 0 ? (
+                          <details className="mt-3 text-body text-ink-muted">
+                            <summary className="cursor-pointer text-ink">
+                              Languages clients cannot choose yet ({later.length})
+                            </summary>
+                            <ul className="mt-2 divide-y divide-line border-y border-line">{later}</ul>
+                          </details>
+                        ) : null}
+                      </Section>
+                    );
+                  })}
+              </div>
+            </Section>
+          ))}
         </>
       )}
     </div>

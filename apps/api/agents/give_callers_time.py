@@ -78,18 +78,14 @@ REASK_AFTER_MS: Final = REASK_NEVER
 #: 10-minute default.
 CALL_CAP_S: Final = 900
 
-#: "Can you see it?" per language: the founder's lines (`calevate_shared/spoken_lines.json`, entry
-#: `still_there`, A-12). A language with no line there gets none, which leaves the
-#: platform's own "are you still there?" in the caller's language (D-915).
-NUDGE_PHRASES: Final[dict[str, str]] = spoken_lines.lines("still_there")
-
 
 def nudge_phrase_for(language: str, *, caller_has_screen: bool) -> str:
-    """The preset's question in `language` for an agent whose callers follow along on a
+    """The preset's question in `language` ("Can you see it?": the founder's line, entry
+    `still_there` of `spoken_lines`, A-12) for an agent whose callers follow along on a
     screen (D-906); '' otherwise, and for a language with none, which leaves the platform's
     own "are you still there?" in the caller's language (D-915). "Can you see it?" asked of
     a caller fetching a document or thinking it over is the wrong question."""
-    return NUDGE_PHRASES.get(language, "") if caller_has_screen else ""
+    return spoken_lines.lines("still_there").get(language, "") if caller_has_screen else ""
 
 
 def preset_changes(language: str, *, caller_has_screen: bool) -> dict[str, object]:
@@ -393,7 +389,6 @@ __all__ = [
     "HOLDER_ROW_KEY",
     "NUDGE_AFTER_S",
     "NUDGE_COUNT",
-    "NUDGE_PHRASES",
     "REASK_AFTER_MS",
     "GiveCallersTime",
     "GiveCallersTimeApplied",

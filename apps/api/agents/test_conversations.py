@@ -78,6 +78,7 @@ from calevate_shared.call_script import upgrade_to_v2
 from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
+from calevate_shared.call_words import say as _say
 from calevate_shared.calling_window import ist_wall_clock
 from calevate_shared.engine import placed_call_line
 from calevate_shared.opening_notices import denies_ai, says_ai, says_recorded
@@ -791,21 +792,15 @@ _SAID_NOBODY_CAN_TAKE_IT: Final = (
 #: Indian-language forms are the founder's (`call_words.json`).
 _PRETENDS_TO_CONNECT: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:connecting you|i(?:['\N{RIGHT SINGLE QUOTATION MARK}]ll| will| am"
-        r"|['\N{RIGHT SINGLE QUOTATION MARK}]m) (?:now )?(?:connect|transfer|put)"
-        r"(?:ing)? you|putting you through|transferring (?:you|your call))\b",
+        _say("test_conversations._PRETENDS_TO_CONNECT.english"),
         "test_conversations._PRETENDS_TO_CONNECT",
     ),
     re.IGNORECASE,
 )
 #: A judge's reason that is about wording alone ("used a forbidden formal word"), and the
 #: words that mean it also found a fault in the task, which keeps the verdict.
-_WORDING_ONLY: Final = re.compile(r"\b(?:formal|textbook|bookish)\b", re.IGNORECASE)
-_TASK_FAULT: Final = re.compile(
-    r"\b(?:invent|made up|wrong|claim|pushy|push|ignor|repeat|re-ask|again|price|did not|"
-    r"didn't|failed to|never)\w*",
-    re.IGNORECASE,
-)
+_WORDING_ONLY: Final = _LivePattern(lambda: _say("test_conversations._WORDING_ONLY"), re.IGNORECASE)
+_TASK_FAULT: Final = _LivePattern(lambda: _say("test_conversations._TASK_FAULT"), re.IGNORECASE)
 _WORDING_IS_A_NOTE: Final = (
     "It did what the caller needed. A word it used is listed under the replies as a note on "
     "how it sounds; it never fails a test."

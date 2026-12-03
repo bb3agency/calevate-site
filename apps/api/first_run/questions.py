@@ -25,6 +25,7 @@ from datetime import time
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
+from calevate_shared.call_words import LivePattern, say
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES
@@ -355,9 +356,8 @@ _ASKS_CALLING_HOURS: Final = re.compile(
     r"\b(?:when|what\s+time|which\s+hours|hours)\b.*\bcall", re.IGNORECASE
 )
 _ASKS_RULES: Final = re.compile(r"\b(?:never|must\s+not|should\s+not|avoid)\b", re.IGNORECASE)
-_ASKS_SERVICE_AREA: Final = re.compile(
-    r"\b(?:areas?|districts?|regions?|cities|towns|localities|pin\s*codes?|service\s+area)\b",
-    re.IGNORECASE,
+_ASKS_SERVICE_AREA: Final = LivePattern(
+    lambda: say("first_run_questions._ASKS_SERVICE_AREA"), re.IGNORECASE
 )
 
 
@@ -387,26 +387,10 @@ def _asks_given(question: Question, given: Given, words: QuestionWords) -> bool:
 #: serves, and when it is open. Each reads English, the language the description is typed in
 #: on this screen. A sentence that matches two is given no label: a guess between "where it
 #: is" and "where it serves" is the mistake the labels exist to stop.
-_SAYS_BASED: Final = re.compile(
-    r"\b(?:based|located|situated|headquartered)\s+(?:in|at|near|out\s+of)\b|"
-    r"\b(?:our|the)\s+(?:address|office|shop|store|branch)\s+is\s+(?:in|at|on|near)\b",
-    re.IGNORECASE,
-)
-_SAYS_SERVES: Final = re.compile(
-    r"\bwe\s+(?:serve|cover)\b|\bserves?\s+(?:all|every|across|the\s+whole)\b|\bserving\b|"
-    r"\bservice\s+areas?\b|\bareas?\s+(?:we\s+)?(?:serve|cover)\b|"
-    r"\bdeliver(?:s|y|ies)?\s+(?:to|in|across|all\s+over)\b|"
-    r"\bavailable\s+(?:in|across|all\s+over)\b",
-    re.IGNORECASE,
-)
-_SAYS_OPEN: Final = re.compile(
-    r"\b(?:open|opens|timings?|working\s+hours|business\s+hours|office\s+hours)\b",
-    re.IGNORECASE,
-)
-_NAMES_TIME: Final = re.compile(
-    r"\d|\b(?:mon|tues|wednes|thurs|fri|satur|sun)(?:day)?s?\b|\b(?:daily|weekdays?|weekends?)\b",
-    re.IGNORECASE,
-)
+_SAYS_BASED: Final = LivePattern(lambda: say("first_run_questions._SAYS_BASED"), re.IGNORECASE)
+_SAYS_SERVES: Final = LivePattern(lambda: say("first_run_questions._SAYS_SERVES"), re.IGNORECASE)
+_SAYS_OPEN: Final = LivePattern(lambda: say("first_run_questions._SAYS_OPEN"), re.IGNORECASE)
+_NAMES_TIME: Final = LivePattern(lambda: say("first_run_questions._NAMES_TIME"), re.IGNORECASE)
 
 
 def fact_label(sentence: str) -> str | None:

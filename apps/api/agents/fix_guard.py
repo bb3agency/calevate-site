@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
 from calevate_shared.call_script import CallScript
+from calevate_shared.call_words import Live, LivePattern, say, words
 from pydantic import ValidationError
 
 from apps.api.agents.script_edits import ScriptEdit, added_text, kept_problem, sentences
@@ -36,33 +37,20 @@ if TYPE_CHECKING:
 
 #: A sentence that refuses or forbids doing something: "never accept", "tell them you cannot
 #: do that", "do not send".
-_REFUSES: Final = re.compile(
-    r"\b(?:never|not|no longer|cannot|can't|can not|don't|do not|won't|must not|refuse|"
-    r"decline|unable to)\b\W+(?:\w+\W+){0,3}?(?:accept|take|taking|collect|note|confirm|"
-    r"send|share|use|offer|book|arrange|transfer|connect|hand|give|do that|do this|help|"
-    r"handle|record|save|call|process|write|read back|repeat)",
-    re.IGNORECASE,
-)
+_REFUSES: Final = LivePattern(lambda: say("fix_guard._REFUSES"), re.IGNORECASE)
 #: What the agent can always do: take a caller's number (the platform's read-back rule).
-_NUMBERS: Final = re.compile(r"number|digits|phone|mobile", re.IGNORECASE)
+_NUMBERS: Final = LivePattern(lambda: say("fix_guard._NUMBERS"), re.IGNORECASE)
 #: Words naming each kind of in-call action, for the capability check.
-_ACTION_WORDS: Final[dict[str, re.Pattern[str]]] = {
-    "whatsapp": re.compile(r"whats\s?app|send|message|details|brochure", re.IGNORECASE),
-    "payment_link": re.compile(r"payment|link|send|pay", re.IGNORECASE),
-    "calendar": re.compile(r"book|appointment|slot|visit|schedule", re.IGNORECASE),
+_ACTION_WORDS: Final[dict[str, LivePattern]] = {
+    "whatsapp": LivePattern(lambda: say("fix_guard._ACTION_WORDS.whatsapp"), re.IGNORECASE),
+    "payment_link": LivePattern(lambda: say("fix_guard._ACTION_WORDS.payment_link"), re.IGNORECASE),
+    "calendar": LivePattern(lambda: say("fix_guard._ACTION_WORDS.calendar"), re.IGNORECASE),
 }
-_CALL_BACK: Final = re.compile(r"call(?:ing)?\s?back|callback", re.IGNORECASE)
-_HAND_OVER_WORDS: Final = re.compile(
-    r"person|human|transfer|hand(?:ing)?\s?over|connect|manager|team member", re.IGNORECASE
-)
+_CALL_BACK: Final = LivePattern(lambda: say("fix_guard._CALL_BACK"), re.IGNORECASE)
+_HAND_OVER_WORDS: Final = LivePattern(lambda: say("fix_guard._HAND_OVER_WORDS"), re.IGNORECASE)
 #: An instruction that shrinks what the agent deals with to a list ("you only handle property
 #: enquiries", "nothing else"): the business decides its agent's scope, never a test fix.
-_NARROWS: Final = re.compile(
-    r"\b(?:only|just|solely|exclusively)\s+(?:handle|handles|handling|deal|deals|dealing|help|"
-    r"helps|answer|answers|talk|talks|discuss|discusses|cover|covers|take|takes)\b"
-    r"|\bnothing else\b|\boutside (?:your|its|the agent's|their) (?:scope|role|remit)\b",
-    re.IGNORECASE,
-)
+_NARROWS: Final = LivePattern(lambda: say("fix_guard._NARROWS"), re.IGNORECASE)
 #: A `why` that reports an effect nobody has tested, or a restriction (founder, 27 Oct 2026:
 #: "I have restricted the agent to only handling property enquiries").
 _CLAIMED_EFFECT: Final = re.compile(
@@ -70,49 +58,13 @@ _CLAIMED_EFFECT: Final = re.compile(
 )
 #: A `why` written as the AI speaking ("I have", "we changed"): the owner reads a sentence
 #: about their script, in the third person ("Asks the agent to ...").
-_FIRST_PERSON: Final = re.compile(
-    r"\bI\b|\bI'(?:m|ve|d|ll)\b|(?i:\b(?:me|my|we|we've|we're|we'll|our|us)\b)"
-)
+_FIRST_PERSON: Final = LivePattern(lambda: say("fix_guard._FIRST_PERSON"))
 _CONTENT_WORD: Final = re.compile(r"[a-z]{4,}")
-_NOT_CONTENT: Final = frozenset(
-    {
-        "agent",
-        "caller",
-        "callers",
-        "call",
-        "calls",
-        "that",
-        "this",
-        "with",
-        "they",
-        "them",
-        "their",
-        "what",
-        "when",
-        "then",
-        "than",
-        "have",
-        "from",
-        "your",
-        "will",
-        "only",
-        "just",
-        "each",
-        "more",
-        "about",
-        "before",
-        "after",
-        "never",
-        "always",
-        "into",
-    }
-)
+_NOT_CONTENT: Final = Live(lambda: frozenset(words("fix_guard._NOT_CONTENT")))
 #: A refusal that only limits HOW ("not until all ten are read back", "never on part of a
 #: number") rather than WHETHER, unless it also reaches every case ("partial or full").
-_ONLY_HOW: Final = re.compile(
-    r"\b(?:until|before|unless|part of|fewer|less than|only after)\b", re.IGNORECASE
-)
-_EVERY_CASE: Final = re.compile(r"\b(?:full|any|every|at all|anything)\b", re.IGNORECASE)
+_ONLY_HOW: Final = LivePattern(lambda: say("fix_guard._ONLY_HOW"), re.IGNORECASE)
+_EVERY_CASE: Final = LivePattern(lambda: say("fix_guard._EVERY_CASE"), re.IGNORECASE)
 
 
 def refuses(sentence: str) -> bool:
@@ -124,18 +76,20 @@ def refuses(sentence: str) -> bool:
 
 def _content(text: str) -> set[str]:
     return {
-        word.rstrip("s") for word in _CONTENT_WORD.findall(text.lower()) if word not in _NOT_CONTENT
+        word.rstrip("s")
+        for word in _CONTENT_WORD.findall(text.lower())
+        if word not in _NOT_CONTENT()
     }
 
 
-def _capabilities(brief: AgentBrief) -> list[tuple[str, re.Pattern[str]]]:
+def _capabilities(brief: AgentBrief) -> list[tuple[str, LivePattern]]:
     """What this agent can do that a suggested fix may never take away, each with the words
     that name it. Taking a caller's number is every agent's."""
-    out: list[tuple[str, re.Pattern[str]]] = [("taking a caller's number", _NUMBERS)]
+    out: list[tuple[str, LivePattern]] = [("taking a caller's number", _NUMBERS)]
     for kind, what in brief.actions:
-        words = _ACTION_WORDS.get(kind)
-        if words is not None:
-            out.append((f"its {kind} action ({what[:60]})", words))
+        named_by = _ACTION_WORDS.get(kind)
+        if named_by is not None:
+            out.append((f"its {kind} action ({what[:60]})", named_by))
     if brief.call_backs:
         out.append(("call backs", _CALL_BACK))
     if brief.hand_over != "off":
@@ -221,8 +175,8 @@ def grounding_problem(
         return stored
     refusals = [s for s in sentences(added_text(edit, script)) if refuses(s)]
     for sentence in refusals:
-        for name, words in _capabilities(brief):
-            if words.search(sentence):
+        for name, named_by in _capabilities(brief):
+            if named_by.search(sentence):
                 return f"{where}: refuses {name}, which this agent does; never take it away"
     affirmed = _content(" ".join(s for s in sentences(good_answer) if not refuses(s)))
     for sentence in refusals:

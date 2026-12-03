@@ -1,7 +1,8 @@
 {
-  "about": "Founder-owned fixed lines in Indian languages (audit of 5 Nov 2026, G4): every sentence a caller hears, or a practice caller says, that we wrote rather than the client or a model. Words a check LISTENS for (the do-not-call phrases among them) are in call_words.json. Moved here from code unchanged, so the founder can correct them without a code change. Each entry: use (English, what it is for), review (needs_native_review or native_reviewed), reviewed_by, by_language (live: what the code reads) and, where present, drafts (machine-drafted lines that are NOT used; the founder approves one by moving it into by_language). A spoken line is written wholly in the language's own letters (D-861). Code never invents a line for a language missing here: it says so, skips the step, or uses English only where that is safe, as each consumer documents.",
+  "about": "Founder-owned fixed lines in Indian languages (audit of 5 Nov 2026, G4): every sentence a caller hears, or a practice caller says, that we wrote rather than the client or a model. Words a check LISTENS for (the do-not-call phrases among them) are in call_words.json. Moved here from code unchanged, so the founder can correct them without a code change; the ones with a said_when he writes over on Ops > Call lines. Each entry: use (English, what it is for), review (needs_native_review or native_reviewed), reviewed_by, by_language (live: what the code reads) and, where present, drafts (machine-drafted lines that are NOT used; the founder approves one by moving it into by_language). A spoken line is written wholly in the language's own letters (D-861). Code never invents a line for a language missing here: it says so, skips the step, or uses English only where that is safe, as each consumer documents.",
   "entries": {
     "handover": {
+      "said_when": "The caller is being put through to a person.",
       "use": "What the caller hears while a handover to a person is placed (the engine's hand-over line). Written in the language's own letters (D-745): a line in Latin letters is read as English, so the Telugu and Hindi drafts are NOT used, and those callers hear the English line until a line in their own letters is written here.",
       "review": "needs_native_review",
       "reviewed_by": null,
@@ -18,6 +19,8 @@
       }
     },
     "still_there": {
+      "said_when": "The caller has gone quiet while following along on a screen.",
+      "founder_wrote": ["te-IN"],
       "use": "'Can you see it?': what an agent whose callers follow along on a screen asks after a silence (Give callers time, D-907). The Telugu line is the founder's (27 Oct 2026). The drafts were never reviewed by a native speaker and are NOT used: until a line is written here, the platform's own 'are you still there?' is said in the caller's language.",
       "review": "needs_native_review",
       "reviewed_by": null,
@@ -34,6 +37,7 @@
       }
     },
     "still_on_call": {
+      "said_when": "The caller has gone quiet, and neither line above is written in their language.",
       "use": "'Are you still there?': what an agent on Bolna or on our own call loop asks after the caller goes quiet, when neither the business nor `on_the_line` has a line in the call's language (D-1097). Those engines have no question of their own, so the English line is said.",
       "review": "needs_native_review",
       "reviewed_by": null,
@@ -42,6 +46,8 @@
       }
     },
     "on_the_line": {
+      "said_when": "The caller has gone quiet.",
+      "founder_wrote": ["te-IN"],
       "use": "'Are you still on the line?': what an agent asks after the caller goes quiet (the voice platform's question, voice.nudgePhrase) when the agent speaks one language and neither it nor its account wrote its own question. The Telugu line is the founder's (6 Nov 2026), given in Latin letters as 'line lo unnara andi?' and written here in Telugu letters; he is to confirm the spelling. A language with no line keeps the platform's own 'are you still there?' in the caller's language.",
       "review": "needs_native_review",
       "reviewed_by": null,

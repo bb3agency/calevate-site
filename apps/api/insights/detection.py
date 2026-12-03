@@ -86,11 +86,7 @@ class Turn(Protocol):
 # data (`call_words.json`, `detection.dont_know`).
 _DONT_KNOW_RE = _LivePattern(
     lambda: (
-        r"(?<!\w)(?:"
-        r"i\s+(?:don'?t|do\s+not)\s+know|"
-        r"i'?m\s+not\s+sure|i\s+am\s+not\s+sure|"
-        r"i\s+don'?t\s+have\s+(?:that|the|any)|we\s+don'?t\s+have\s+that\s+(?:info|information)|"
-        r"not\s+sure\s+about\s+(?:that|this)|" + _say("detection.dont_know") + r")(?!\w)"
+        rf"(?<!\w)(?:{_say('detection.dont_know.english')}|{_say('detection.dont_know')})(?!\w)"
     ),
     re.IGNORECASE,
 )
@@ -103,28 +99,15 @@ _DONT_KNOW_RE = _LivePattern(
 # still `dont_know` above.
 _DEFERRED_RE = _LivePattern(
     lambda: (
-        r"(?<!\w)(?:"
-        r"(?:the\s+)?team\s+will\s+(?:call|get\s+back|reach|contact|send|whats\s?app)|"
-        r"(?:have|get)\s+(?:someone|the\s+team|our\s+team)\s+(?:to\s+)?(?:call|contact|whats\s?app)|"
-        r"someone\s+will\s+(?:call|contact|get\s+back)|"
-        r"call\s+you\s+back|get\s+back\s+to\s+you|"
-        # Sending what the agent could have SAID (a price, the details) is a punt; sending a
-        # thing (a link, a form, a photo) is not, whatever channel carries it.
-        r"(?:send|share|whats\s?app)\s+(?:you\s+)?(?:the\s+|our\s+|all\s+the\s+)?"
-        r"(?:prices?|pricing|rates?|cost|details|information|info)\b|"
-        r"(?:message|whats\s?app|call|contact|email|reach)\s+us\b|"
-        r"(?:visit|check)\s+(?:our|the)\s+(?:website|page|office|shop)|"
-        + _say("detection.later_by_a_person")
-        + r")(?!\w)"
+        rf"(?<!\w)(?:{_say('detection.later_by_a_person.english')}|{_say('detection.later_by_a_person')})(?!\w)"
     ),
     re.IGNORECASE,
 )
 
 # A caller who asked to be called back or put through to a person gets "we'll call you back"
 # as the answer, not as a punt.
-_ASKED_FOR_A_PERSON_RE = re.compile(
-    r"(?<!\w)(?:call\s+(?:me|back)|callback|ring\s+me|talk\s+to\s+(?:a|someone|the|your))(?!\w)",
-    re.IGNORECASE,
+_ASKED_FOR_A_PERSON_RE = _LivePattern(
+    lambda: _say("detection._ASKED_FOR_A_PERSON_RE"), re.IGNORECASE
 )
 
 # The agent STALLING on a direct question without answering or committing to a channel:

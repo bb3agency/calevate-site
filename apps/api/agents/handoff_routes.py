@@ -201,7 +201,7 @@ class HandoffOut(Strict):
     #: SHOW the default rather than an empty box that implies nothing happens.
     effective_trigger: str
     #: What the caller hears while the handover is placed, in this agent's language.
-    #: Composed by us and not editable: see `agents/handoff.HANDOFF_SPOKEN_TEMPLATES`.
+    #: Composed by us and not editable: see `agents/handoff.spoken_line_for`.
     spoken_line: str
     members: list[HandoffMemberOut]
     #: Null when nobody is on duty; then `unavailable_reason` and `remediation` say why.

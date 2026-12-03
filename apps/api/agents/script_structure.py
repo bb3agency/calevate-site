@@ -33,6 +33,7 @@ from calevate_shared.call_script import (
     stage_steps,
     without_fixed_ending,
 )
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.device_paths import named_platforms
 from calevate_shared.extraction import whole_call_detail
 from calevate_shared.spoken_guard import empty_title, without_empty_title
@@ -476,7 +477,7 @@ def settled(
 
 #: Digits, a rupee sign or a word for a price: what a source must hold before an agent may
 #: be allowed to quote a price.
-_PRICE: Final = re.compile(r"₹|\b(?:rs\.?|inr|rupees?|price|cost|fee|charges?)\b|\d", re.I)
+_PRICE: Final = LivePattern(lambda: say("script_structure._PRICE"), re.I)
 
 
 def policies_for_job(

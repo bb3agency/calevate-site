@@ -72,7 +72,7 @@ from apps.api.reliability.engine_intake_keys import (
 from apps.api.worker import voice_service as service
 from apps.workers import pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
-from calevate_shared import voice_lines
+from calevate_shared import spoken_lines, voice_lines
 from calevate_shared.carrier import NOT_TAKEN_MESSAGE
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
@@ -497,11 +497,11 @@ async def test_a_call_is_sent_the_loops_lines_and_the_consoles_waits(
     monkeypatch.setattr(get_settings(), "own_loop_wrap_up_seconds", 45)
     handle = await dial(place)
     language = (await open_placed(loop, handle))["speaking"]["language"]
-    voice_lines.install({("trouble", language): "The founder wrote this."})
+    spoken_lines.install({("trouble", language): "The founder wrote this."})
     try:
         session = await open_placed(loop, handle)
     finally:
-        voice_lines.install(None)
+        spoken_lines.install(None)
     assert session["own_lines"][language] == {
         **voice_lines.lines_for(language),
         "trouble": "The founder wrote this.",

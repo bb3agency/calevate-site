@@ -47,6 +47,7 @@ _EXTRA_BODIES: dict[str, dict[str, Any] | None] = {
         "engine_number_ref": "census-ref"
     },
     "POST /v1/admin/numbers/tenants/{tenant_id}/{number_id}/release": None,
+    "POST /v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": None,
     # Takes no body; `absent_tenant_answer_test` lists it under NOT_A_404 because its
     # step-up answers first, which this sweep echoes past.
     "DELETE /v1/admin/tenants/{tenant_id}/members/{user_id}": None,

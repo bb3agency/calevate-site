@@ -16785,7 +16785,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What our own call loop says on its own account, in every language */
+        /** The fixed lines agents and our own call loop say, in every language */
         get: operations["list_voice_lines_v1_ops_voice_lines_get"];
         put?: never;
         post?: never;
@@ -16804,8 +16804,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Save one line of our own call loop, or put the shipped one back (step-up, audited)
-         * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. The next call says it, without a deploy. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
+         * Save one line callers hear, or put the shipped one back (step-up, audited)
+         * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
          */
         put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
         post?: never;
@@ -45853,11 +45853,13 @@ export interface components {
         VoiceLineGroupOut: {
             /** Languages */
             languages: components["schemas"]["VoiceLineOut"][];
+            /** Line */
+            line: ("handover" | "on_the_line" | "still_there" | "still_on_call") | ("say_again" | "trouble" | "time_up" | "cannot_share");
             /**
-             * Line
+             * Said By
              * @enum {string}
              */
-            line: "say_again" | "trouble" | "time_up" | "cannot_share";
+            said_by: "agents" | "loop";
             /** Use */
             use: string;
         };
@@ -45875,6 +45877,8 @@ export interface components {
             changed_at: string | null;
             /** Confirmation */
             confirmation: string;
+            /** Draft */
+            draft: string | null;
             /** Language */
             language: string;
             /** Language Name */
@@ -45887,7 +45891,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "written" | "shipped" | "draft" | "missing";
+            source: "written" | "shipped" | "draft" | "missing" | "platform";
             /** Waiting */
             waiting: boolean;
         };
@@ -78403,7 +78407,7 @@ export interface operations {
                 "x-confirm-action"?: string | null;
             };
             path: {
-                line: "say_again" | "trouble" | "time_up" | "cannot_share";
+                line: ("handover" | "on_the_line" | "still_there" | "still_on_call") | ("say_again" | "trouble" | "time_up" | "cannot_share");
                 language: string;
             };
             cookie?: never;
