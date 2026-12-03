@@ -739,7 +739,7 @@ async def list_hosted(
         for row in rows
     ]
     offered = sum(1 for v in voices if v.offered)
-    bands = await count_listed_bands(session)
+    bands = await count_listed_bands(session, engine=engine.name)
     listed = sum(bands.values())
     return HostedVoicesOut(
         available=True,

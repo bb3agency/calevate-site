@@ -246,7 +246,8 @@ async def assert_clear_band_listed(session: AsyncSession, band: object) -> None:
     whichever way the vendor behaves: refused only while the cache holds the engine's voices
     and none in `band`. A deployment never synced, or one whose engine hosts no voices,
     proves nothing and the write is allowed."""
-    bands = await count_listed_bands(session)
+    # The bands are ThinnestAI's, whichever engine is in use when the setting is changed.
+    bands = await count_listed_bands(session, engine="thinnest")
     listed = sum(bands.values())
     if not listed or bands.get(cast(HostedVoiceBand, band)):
         return
@@ -929,13 +930,16 @@ async def count_hosted_voices(session: AsyncSession) -> int:
     )
 
 
-async def count_listed_bands(session: AsyncSession) -> dict[HostedVoiceBand, int]:
-    """How many of the engine's own voices it still lists, per band."""
+async def count_listed_bands(session: AsyncSession, *, engine: str) -> dict[HostedVoiceBand, int]:
+    """How many of its own voices `engine` still lists, per band. The engines on our keys share
+    Sarvam's, every one kept as Studio, and none of them is a voice ThinnestAI has."""
+    sarvam = PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER
     rows = await session.execute(
         select(PlatformVoiceCatalogEntry.vendor_band, func.count())
         .where(
             PlatformVoiceCatalogEntry.tts_model == "engine",
-            _listed_by(acting_engine_name()),
+            sarvam if engine in OWN_KEY_ENGINES else ~sarvam,
+            _listed_by(engine),
             PlatformVoiceCatalogEntry.vendor_band.is_not(None),
         )
         .group_by(PlatformVoiceCatalogEntry.vendor_band)
