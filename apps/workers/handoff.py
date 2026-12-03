@@ -93,7 +93,7 @@ async def settle_handoff(
             "cid": call_id,
         },
     )
-    if leg.outcome == "unreached":
+    if leg.outcome == "unreached" and not leg.talked_after:
         booked = await _book_callback_for(
             session,
             tenant_id=tenant_id,

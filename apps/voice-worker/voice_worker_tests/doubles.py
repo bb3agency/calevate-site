@@ -16,6 +16,7 @@ import json
 import math
 import struct
 import sys
+import time
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -68,6 +69,8 @@ class CallWorld:
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
     hand_over_wait_s: float = 0.0
+    #: The carrier moves the caller only once our loop has left.
+    hand_over_closes: bool = False
     #: Failures, each consumed as it happens.
     drop_hearing: int = 0
     refuse_hearing: bool = False
@@ -87,6 +90,8 @@ class CallWorld:
     speech_config: dict[str, Any] = field(default_factory=dict)
     hearing_query: dict[str, str] = field(default_factory=dict)
     hearing_sockets: int = 0
+    #: When the hearing first had two words of what is being said, which is when it may cut in.
+    two_words_at: float = 0.0
     speech_sockets: int = 0
     cancelled: list[str] = field(default_factory=list)
     recording: bytes = b""
@@ -140,7 +145,11 @@ def build(world: World) -> FastAPI:
         call.handed_over += 1
         await asyncio.sleep(call.hand_over_wait_s)
         connecting = call.hand_over_status == 200
-        answer = {"status": "connecting" if connecting else "unavailable", "say": NOBODY_FREE}
+        answer = {
+            "status": "connecting" if connecting else "unavailable",
+            "say": NOBODY_FREE,
+            "close": call.hand_over_closes,
+        }
         return JSONResponse(answer, status_code=call.hand_over_status)
 
     @app.post("/tools/{key}/{name}")
@@ -158,6 +167,11 @@ def build(world: World) -> FastAPI:
         world.calls[key].recording = await request.body()
         world.calls[key].recording_type = request.headers.get("content-type", "")
         return Response(status_code=200)
+
+    @app.get("/recordings/{key}")
+    async def recording_so_far(key: str) -> Response:
+        held = world.calls[key].recording
+        return Response(held, status_code=200 if held else 404, media_type="audio/wav")
 
     # -- Gemini --------------------------------------------------------------------------------
 
@@ -238,6 +252,8 @@ def build(world: World) -> FastAPI:
                         partial_at += 300.0
                         said = words.split()
                         part = said[: max(1, min(len(said), int(heard_ms / 250)))]
+                        if len(part) >= 2 and not call.two_words_at:
+                            call.two_words_at = time.monotonic()
                         await ws.send_json({"event": "transcript.partial", "text": " ".join(part)})
                 elif speaking:
                     quiet += span

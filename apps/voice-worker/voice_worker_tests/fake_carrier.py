@@ -17,6 +17,9 @@ from pipecat.audio import g711
 from voice_worker_tests.doubles import RATE, tone
 
 _SILENCE = bytes(RATE * 2 // 50)
+#: Less than this is not the agent speaking: the piece being written when a caller cuts in is
+#: still sent after the carrier is told to drop the rest (Pipecat's `handle_interruptions`).
+_SPEECH_BYTES = RATE * 2 // 10
 
 
 def claim_query(claim: str, signature: str = "signed") -> str:
@@ -156,7 +159,7 @@ class FakePhone:
         before = len(self.received)
         until = time.monotonic() + limit_s
         while time.monotonic() < until:
-            spoke = len(self.received) > before
+            spoke = len(self.received) - before >= _SPEECH_BYTES
             if spoke and time.monotonic() - self.last_sound_at >= quiet_s:
                 return
             await asyncio.sleep(0.02)
@@ -166,7 +169,7 @@ class FakePhone:
         before = len(self.received)
         until = time.monotonic() + limit_s
         while time.monotonic() < until:
-            if len(self.received) > before:
+            if len(self.received) - before >= _SPEECH_BYTES:
                 return
             await asyncio.sleep(0.01)
         raise AssertionError("the agent never spoke")

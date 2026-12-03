@@ -23,7 +23,7 @@ shapes and our own stub servers.
 | AI and recording notices | yes | yes | yes | in the opening line on every engine; `packages/shared/src/calevate_shared/opening_notices.py` |
 | In-call actions, look-ups, the caller's details on an incoming call | yes | yes | yes | `apps/api/reliability/engine_actions.py`, `apps/api/reliability/engine_lookups.py` |
 | Opt-out, call-back and hand-over said on a call | yes | yes | yes | `apps/api/worker/engine_actions.py` |
-| Hand-over to a person | yes | yes | carrier | Plivo moves a live call; Exotel does not, so the agent offers a call-back (`apps/api/engine/carriers.py`) |
+| Hand-over to a person | yes | yes | yes | on our own loop a caller nobody picks up for comes back to the agent on the same call. Plivo moves a live call by request; on Exotel the call moves when our loop leaves it, which needs two more steps in the flow made by hand (`runbooks/carriers.md`). Until an operator turns on **The Exotel flow can put a caller through**, agents there offer a call-back instead (`apps/api/engine/carriers.py`) |
 | Remembering callers | yes | yes | yes | ThinnestAI keeps its own memory; on the others the agent is told the last calls' summaries from our records (`apps/api/crm/caller_lookup.py`, setting `caller_memory_calls_recalled`), so an erasure clears it |
 | Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |

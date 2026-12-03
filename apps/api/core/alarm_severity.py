@@ -557,6 +557,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our own provider keys run every call on Bolna and on our own loop (D-1097).
     "engine_own_key_failed": "page",
     "carrier_not_configured": "page",
+    "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
     # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",

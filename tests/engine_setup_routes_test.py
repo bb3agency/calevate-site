@@ -132,6 +132,8 @@ async def test_the_answer_address_is_shown_only_when_confirmed(
         shown = await http.post(path, headers=confirmed)
         assert shown.status_code == 200, shown.text
         assert "/hooks/v1/carrier/exotel/answer?callback_key=" in shown.json()["address"]
+        connect = shown.json()["hand_over_address"]
+        assert "/hooks/v1/carrier/exotel/hand-over?callback_key=" in connect
         monkeypatch.setattr(get_settings(), "carrier", "plivo")
         assert (await http.post(path, headers=confirmed)).status_code >= 400
 

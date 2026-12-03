@@ -6365,6 +6365,9 @@ class HandoffLeg(BaseModel):
     #: caller's whole leg, and both legs after this are the line's price alone. None where the
     #: engine bills the call to its end itself.
     engine_left_after_s: int | None = None
+    #: Nobody picked up, and the caller came back and talked with the agent (D-1098). What they
+    #: agreed stands, so no call-back is booked on our own account.
+    talked_after: bool = False
     #: A SECOND recording of the same caller exists on the vendor's side.
     #:
     #: **IT IS NOW COPIED, RETAINED AND ERASED LIKE ANY OTHER RECORDING**, and this field

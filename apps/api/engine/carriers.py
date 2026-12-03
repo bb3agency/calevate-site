@@ -35,19 +35,27 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import CallDirection, CallStatus
 from calevate_shared.voice_session import CarrierName
+from redis.exceptions import RedisError
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 from apps.api.reliability.call_claims import (
     callback_address,
     hand_over_address,
+    hand_over_claim,
     placed_claim,
     stream_address,
+    waiting_transfer_key,
 )
+from apps.api.reliability.engine_intake_keys import sign_call_claim
 
 #: How long a dialled phone rings before it counts as unanswered.
 RING_SECONDS: Final = 30
+#: How long a transfer left for the phone company to collect is kept. It asks as soon as our
+#: stream has closed.
+TRANSFER_WAITS_S: Final = 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +74,9 @@ class CarrierEvent:
     ended_at: datetime | None = None
     duration_s: int | None = None
     cause: str = ""
+    #: What became of the person a caller was put through to, where the call's own account has it.
+    person_status: str = ""
+    person_s: int | None = None
 
 
 def _instant(value: object) -> datetime | None:
@@ -159,6 +170,7 @@ def _direction(value: object) -> CallDirection | None:
 
 def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent | None:
     """One status callback; None when it names no call or no status we know."""
+    person: tuple[str, int | None] = ("", None)
     if carrier == "plivo":
         call_id = str(fields.get("CallUUID") or fields.get("RequestUUID") or "")
         status = _STATUSES.get(str(fields.get("CallStatus") or "").lower())
@@ -170,7 +182,7 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
     else:
         call_id = str(fields.get("CallSid") or "")
         status = _STATUSES.get(str(fields.get("Status") or fields.get("CallStatus") or "").lower())
-        duration = _exotel_duration(fields)
+        duration, person = _exotel_duration(fields), _exotel_person(fields)
         cause, ended = "", None
     if not call_id or status is None:
         return None
@@ -185,34 +197,66 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
         ended_at=ended,
         duration_s=duration,
         cause=cause[:64],
+        person_status=person[0],
+        person_s=person[1],
     )
 
 
-def _exotel_duration(fields: Mapping[str, Any]) -> int | None:
-    """The answered seconds of the one leg these calls have. `ConversationDuration` is the time
-    BOTH parties were connected (`exotel/voice-v1_api-reference_status-callback.md`), which a
-    call into a stream may report as nothing, so the leg's own count is read after it."""
-    talked = _seconds(fields.get("ConversationDuration"))
+def _exotel_legs(fields: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     legs = fields.get("Legs")
-    for leg in legs if isinstance(legs, list) else ():
-        inner = leg.get("Leg", leg) if isinstance(leg, dict) else {}
-        talked = talked or _seconds(inner.get("OnCallDuration"))
+    return [
+        leg.get("Leg", leg)
+        for leg in (legs if isinstance(legs, list) else ())
+        if isinstance(leg, dict)
+    ]
+
+
+def _exotel_person(fields: Mapping[str, Any]) -> tuple[str, int | None]:
+    """What became of the person a caller was put through to: the call's second leg."""
+    legs = _exotel_legs(fields)
+    if len(legs) < 2:
+        return "", None
+    return str(legs[1].get("Status") or "").lower(), _seconds(legs[1].get("OnCallDuration"))
+
+
+def _exotel_duration(fields: Mapping[str, Any]) -> int | None:
+    """The answered seconds of the caller's leg. `ConversationDuration` is the time BOTH parties
+    were connected (`exotel/voice-v1_api-reference_status-callback.md`): nothing on some calls
+    into a stream, and only the person's part of a call that was put through."""
+    legs = _exotel_legs(fields)
+    if len(legs) > 1 and (own := _seconds(legs[0].get("OnCallDuration"))):
+        return own
+    talked = _seconds(fields.get("ConversationDuration"))
+    for leg in legs:
+        talked = talked or _seconds(leg.get("OnCallDuration"))
     return talked or _seconds(fields.get("Duration")) or _seconds(fields.get("DialCallDuration"))
 
 
 class Carrier(Protocol):
     name: CarrierName
-    #: A live caller can be put through to a person's phone.
-    hands_over: bool
+    #: How many times one caller can be put through, whatever the console allows.
+    most_transfers: int
+    #: The caller is moved by our loop closing its stream, and not by a request.
+    moves_on_close: bool
+
+    @property
+    def hands_over(self) -> bool:
+        """A live caller can be put through to a person's phone."""
+        ...
 
     def ready(self) -> bool: ...
 
-    async def dial(self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int) -> str: ...
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
+        """`movable`: this caller may be put through to a person, so the call must be placed in a
+        way that allows it."""
+        ...
 
     async def hang_up(self, carrier_call_id: str) -> bool: ...
 
     async def hand_over(
-        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
     ) -> None: ...
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
@@ -273,6 +317,8 @@ class _Http:
 class PlivoCarrier:
     name: CarrierName = "plivo"
     hands_over = True
+    most_transfers = 3
+    moves_on_close = False
 
     _BASE: Final = "https://api.plivo.com"
     #: The one voice application our numbers point at; made on first use, found by name.
@@ -298,7 +344,9 @@ class PlivoCarrier:
             **kwargs,
         )
 
-    async def dial(self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int) -> str:
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
         base = get_settings().webhook_base_url
         answered = await self._request(
             "POST",
@@ -340,10 +388,17 @@ class PlivoCarrier:
                 return True
         return False
 
-    async def hand_over(self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164) -> None:
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+    ) -> None:
         """Move the caller's leg to a document that dials the person."""
         address = hand_over_address(
-            get_settings().webhook_base_url, "plivo", ref=ref, to=to, caller_id=caller_id
+            get_settings().webhook_base_url,
+            "plivo",
+            ref=ref,
+            to=to,
+            caller_id=caller_id,
+            number=number,
         )
         safe = quote(carrier_call_id, safe="")
         await self._request(
@@ -510,9 +565,19 @@ class PlivoCarrier:
 
 class ExotelCarrier:
     name: CarrierName = "exotel"
-    #: A call placed straight into a stream cannot be put through to a person
-    #: (`exotel/agentstream_connect-voice-ai.md`, "When to use").
-    hands_over = False
+    #: Our flow is drawn once by hand and has one Connect step, with one Voicebot step after it
+    #: (`runbooks/carriers.md`).
+    most_transfers = 1
+    moves_on_close = True
+
+    @property
+    def hands_over(self) -> bool:
+        """Only a call in a flow can be put through: when our Voicebot step's stream closes "the
+        call flow proceeds to the next applet", which is a Connect step that asks us who to ring
+        (`own-loop-findings/2026-12-03/exotel/`). A flow made without that step would end the call
+        there, and no API of Exotel's reads a flow, so an operator says it is drawn."""
+        cfg = get_settings()
+        return bool(cfg.exotel_flow_transfers and (cfg.exotel_flow_id or "").strip())
 
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
         self._http = _Http(client)
@@ -538,8 +603,28 @@ class ExotelCarrier:
             **kwargs,
         )
 
-    async def dial(self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int) -> str:
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
+        """Straight into our stream, or through the flow that can also put a caller through. A
+        call in a flow is known by the phone company's own id when its stream opens, and Exotel
+        refuses `StatusCallbackEvents` on one, so it says only how the call ended
+        (`exotel/connect-voice-ai-with-flow-api.md`)."""
         cfg = get_settings()
+        way: dict[str, Any] = (
+            {
+                "Url": f"https://my.exotel.com/{cfg.exotel_account_sid}/exoml/start_voice/"
+                f"{cfg.exotel_flow_id}"
+            }
+            if movable
+            else {
+                "StreamUrl": stream_address(
+                    cfg, "exotel", claim=placed_claim(ref), sample_rate=8000
+                ),
+                "StreamType": "bidirectional",
+                "StatusCallbackEvents[]": ["answered", "terminal"],
+            }
+        )
         answered = await self._request(
             "POST",
             "/Calls/connect",
@@ -547,16 +632,12 @@ class ExotelCarrier:
             data={
                 "From": to,
                 "CallerId": caller_id,
-                "StreamUrl": stream_address(
-                    cfg, "exotel", claim=placed_claim(ref), sample_rate=8000
-                ),
-                "StreamType": "bidirectional",
                 "TimeLimit": str(time_limit_s),
                 "CustomField": ref[:128],
                 "StatusCallback": callback_address(
                     cfg.webhook_base_url, "exotel", "status", ref=ref
                 ),
-                "StatusCallbackEvents[]": ["answered", "terminal"],
+                **way,
             },
         )
         call_id = (answered.get("Call") or {}).get("Sid")
@@ -569,11 +650,26 @@ class ExotelCarrier:
         ends a live one, and a ringing one stops at its ring limit."""
         return False
 
-    async def hand_over(self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164) -> None:
-        raise ProblemError.business_rule(
-            "carrier_cannot_hand_over",
-            "This phone line cannot put a caller through to a person.",
-        )
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+    ) -> None:
+        """Leave who to ring where the flow's Connect step asks for it, the moment our loop closes
+        its stream (`voice-runtime/carrier_routes.exotel_hand_over`). The number is hidden in the
+        claim, as it is in an address."""
+        claim = hand_over_claim(ref, to=to, caller_id=caller_id)
+        try:
+            await get_redis().set(
+                waiting_transfer_key(carrier_call_id),
+                f"{claim}.{sign_call_claim(claim)}",
+                ex=TRANSFER_WAITS_S,
+            )
+        except RedisError as exc:
+            raise ProblemError(
+                kind="dependency",
+                code="carrier_transfer_not_left",
+                title="The caller could not be put through",
+                detail="The transfer could not be left for the phone company to collect.",
+            ) from exc
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         """`GET /v1/Accounts/{sid}/Calls/{CallSid}.json?details=true`

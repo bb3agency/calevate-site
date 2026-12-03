@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
+from xml.etree import ElementTree
 
 import carrier_routes
 import httpx
@@ -17,9 +18,15 @@ import pytest
 import webhook_routes
 from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
-from apps.api.reliability.call_claims import CARRIER_PATH, hand_over_address, read_claim
+from apps.api.reliability.call_claims import (
+    CARRIER_PATH,
+    hand_over_address,
+    read_claim,
+    waiting_transfer_key,
+)
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, open_delivery
 from calevate_shared.engine import NumberSearch, NumberSpec
 from calevate_shared.events import CallStatus
@@ -72,7 +79,8 @@ def _claim_in(address: str) -> Any:
 async def test_a_plivo_dial_names_the_call_and_keeps_every_number_out_of_the_addresses() -> None:
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(_always(201, {"request_uuid": "r-1"}), sent))
-    assert await plivo.dial(to=CALLER, caller_id=OURS, ref=REF, time_limit_s=660) == "r-1"
+    way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
+    assert await plivo.dial(**way, movable=True) == "r-1"
     asked = json.loads(sent[0].content)
     assert (asked["from"], asked["to"], asked["time_limit"]) == (OURS[1:], CALLER[1:], 660)
     for address in (asked["answer_url"], asked["hangup_url"]):
@@ -84,7 +92,8 @@ async def test_a_plivo_dial_names_the_call_and_keeps_every_number_out_of_the_add
 async def test_an_exotel_dial_goes_straight_to_the_loop_with_the_call_signed() -> None:
     sent: list[httpx.Request] = []
     exotel = ExotelCarrier(_client(_always(200, {"Call": {"Sid": "ex-1"}}), sent))
-    assert await exotel.dial(to=CALLER, caller_id=OURS, ref=REF, time_limit_s=660) == "ex-1"
+    way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
+    assert await exotel.dial(**way, movable=False) == "ex-1"
     asked = parse_qs(sent[0].content.decode())
     claim = _claim_in(asked["StreamUrl"][0])
     assert claim.engine_call_id == REF and claim.fresh()
@@ -92,11 +101,26 @@ async def test_an_exotel_dial_goes_straight_to_the_loop_with_the_call_signed() -
     assert "/exotel/status?" in asked["StatusCallback"][0]
 
 
+async def test_an_exotel_call_that_may_be_put_through_is_placed_through_the_flow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exotel refuses the event list on one, and takes no stream address with it."""
+    monkeypatch.setattr(get_settings(), "exotel_flow_id", "4242")
+    sent: list[httpx.Request] = []
+    exotel = ExotelCarrier(_client(_always(200, {"Call": {"Sid": "ex-1"}}), sent))
+    way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
+    assert await exotel.dial(**way, movable=True) == "ex-1"
+    asked = parse_qs(sent[0].content.decode())
+    assert asked["Url"][0].endswith("/exoml/start_voice/4242")
+    assert not {"StreamUrl", "StreamType", "StatusCallbackEvents[]"} & set(asked)
+    assert "/exotel/status?" in asked["StatusCallback"][0]
+
+
 @pytest.mark.parametrize("carrier", [PlivoCarrier, ExotelCarrier])
 async def test_a_dial_accepted_without_a_name_is_not_called_placed(carrier: Any) -> None:
     with pytest.raises(ProblemError) as unusable:
         await carrier(_client(_always(200, {}), [])).dial(
-            to=CALLER, caller_id=OURS, ref=REF, time_limit_s=60
+            to=CALLER, caller_id=OURS, ref=REF, time_limit_s=60, movable=False
         )
     assert unusable.value.code == "engine_bad_response"
 
@@ -117,7 +141,7 @@ async def test_a_plivo_hang_up_reaches_a_queued_dial_and_never_the_whole_account
 async def test_plivo_moves_the_caller_to_a_document_only_we_can_write() -> None:
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(_always(202), sent))
-    await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS)
+    await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
     asked = json.loads(sent[0].content)
     assert asked["legs"] == "aleg" and STAFF[3:] not in asked["aleg_url"]
 
@@ -320,7 +344,9 @@ async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> N
         "plivo/hand-over",
         "plivo/hangup",
         "plivo/hand-over-result",
+        "plivo/hand-over-after",
         "exotel/answer",
+        "exotel/hand-over-result",
         "exotel/status",
     ],
 )
@@ -340,7 +366,9 @@ async def test_nobody_without_our_key_is_answered(
 async def test_the_hand_over_document_rings_only_the_person_we_signed_for(
     hooks: httpx.AsyncClient,
 ) -> None:
-    address = hand_over_address("http://hooks", "plivo", ref=REF, to=STAFF, caller_id=OURS)
+    address = hand_over_address(
+        "http://hooks", "plivo", ref=REF, to=STAFF, caller_id=OURS, number=1
+    )
     document = (await hooks.post(address)).text
     assert f"<Number>{STAFF[1:]}</Number>" in document and f'callerId="{OURS[1:]}"' in document
     assert f'timeLimit="{get_settings().hand_over_max_minutes * 60}"' in document
@@ -348,6 +376,80 @@ async def test_the_hand_over_document_rings_only_the_person_we_signed_for(
     unsigned = re.sub(r"signature=[^&]+", "signature=0", address)
     for wrong in (moved, unsigned):
         assert "<Dial" not in (await hooks.post(wrong)).text
+
+
+async def test_a_caller_nobody_picked_up_for_is_sent_back_to_the_agent(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
+) -> None:
+    """Plivo asks the Dial's own address what happens next. A conversation that is over and a
+    caller who hung up on the ringing have nothing next."""
+    address = hand_over_address(
+        "http://hooks", "plivo", ref=REF, to=STAFF, caller_id=OURS, number=2
+    )
+    dial = ElementTree.fromstring((await hooks.post(address)).text).find("Dial")
+    assert dial is not None and dial.get("redirect") == "true"
+    after = str(dial.get("action")).split("example.test")[-1]
+    for status in ("busy", "failed", "timeout", "no-answer"):
+        call = f"c-{uuid.uuid4()}"
+        back = await hooks.post(after, data={"DialALegUUID": call, "DialStatus": status})
+        claim = _stream(back.text)
+        assert (claim.engine_call_id, claim.carrier_call_id, claim.came_back) == (REF, call, True)
+        assert _fields_of(queued[-1])["transfer"] == "2"
+    for status in ("completed", "cancel"):
+        over = await hooks.post(after, data={"DialALegUUID": "c-1", "DialStatus": status})
+        assert "<Stream" not in over.text and "<Hangup/>" in over.text
+
+
+async def test_the_caller_goes_back_even_when_nothing_can_be_written_down(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def full(*_: Any, **__: Any) -> dict[str, str]:
+        raise ProblemError(kind="transient", code="x", title="x", detail="x")
+
+    monkeypatch.setattr(carrier_routes, "settle", full)
+    back = await hooks.post(
+        _at("plivo/hand-over-after", ref=REF), data={"DialALegUUID": "c", "DialStatus": "busy"}
+    )
+    assert _stream(back.text).came_back
+
+
+async def test_exotel_is_told_who_to_ring_only_while_a_caller_is_being_put_through(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
+) -> None:
+    call = uuid.uuid4().hex
+    asked = _at("exotel/hand-over", CallSid=call)
+    assert (await hooks.get(asked)).json() == {"destination": {"numbers": []}}
+    await ExotelCarrier().hand_over(call, ref=REF, to=STAFF, caller_id=OURS, number=1)
+    assert STAFF[3:] not in str(await get_redis().get(waiting_transfer_key(call)))
+    said = (await hooks.get(asked)).json()
+    assert said["destination"] == {"numbers": [STAFF]} and said["outgoing_phone_number"] == OURS
+    assert (await hooks.get(_at("exotel/hand-over", CallSid=uuid.uuid4().hex))).json() == {
+        "destination": {"numbers": []}
+    }
+    assert (await hooks.get(f"{CARRIER_PATH}/exotel/hand-over?CallSid={call}")).status_code == 401
+
+    told = said["dial_passthru_event_url"].split("example.test")[-1]
+    began = await hooks.get(f"{told}&CallSid={call}&DialCallStatus=in-progress")
+    assert began.status_code == 200 and queued == []
+    await hooks.get(f"{told}&CallSid={call}&DialCallStatus=completed&DialCallDuration=40")
+    assert (queued[0]["kind"], queued[0]["ref"]) == ("person", REF)
+
+
+def test_exotels_own_account_of_a_transferred_call_has_both_legs() -> None:
+    event = read_event(
+        "exotel",
+        {
+            "CallSid": "e",
+            "Status": "completed",
+            "ConversationDuration": 60,
+            "Legs": [
+                {"OnCallDuration": 100, "Status": "completed"},
+                {"OnCallDuration": 60, "Status": "completed"},
+            ],
+        },
+    )
+    assert event is not None
+    assert (event.duration_s, event.person_status, event.person_s) == (100, "completed", 60)
 
 
 def _fields_of(job: dict[str, Any]) -> dict[str, Any]:

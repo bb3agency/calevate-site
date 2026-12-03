@@ -51,6 +51,8 @@ RECORDING_WAITS_S: Final = (1.0, 4.0)
 @dataclass(frozen=True, slots=True)
 class HandOverAnswer:
     connecting: bool
+    #: The carrier moves the caller once this loop has closed its stream.
+    close: bool = False
     #: What to tell the caller when nobody can take them; empty when the API did not say.
     say: str = ""
 
@@ -155,7 +157,10 @@ class ApiClient:
                 logger.bind(error=type(exc).__name__).warning("hand_over_failed")
                 continue
             if answered.is_success:
-                return HandOverAnswer(connecting=True)
+                close = False
+                with suppress(ValueError, AttributeError):
+                    close = bool(answered.json().get("close"))
+                return HandOverAnswer(connecting=True, close=close)
             logger.bind(status=answered.status_code).warning("hand_over_refused")
             say = ""
             if answered.status_code == 409:
@@ -191,6 +196,31 @@ class ApiClient:
             return None
 
         return await _tried(attempt, REPORT_WAITS_S, "report") == "taken"
+
+    async def recording_so_far(self, address: str, into: Path) -> bool | None:
+        """The audio of this call that is already put away, written to `into`. False when there
+        is none, None when the store could not say."""
+
+        async def attempt() -> Literal["here", "none"] | None:
+            try:
+                async with self._http.stream(
+                    "GET", address, timeout=RECORDING_TIMEOUT_S
+                ) as answered:
+                    if answered.status_code == 404:
+                        return "none"
+                    if not answered.is_success:
+                        logger.bind(status=answered.status_code).warning("recording_unread")
+                        return None
+                    with into.open("wb") as audio:
+                        async for chunk in answered.aiter_bytes(1 << 16):
+                            await asyncio.to_thread(audio.write, chunk)
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("recording_unread")
+                return None
+            return "here"
+
+        found = await _tried(attempt, RECORDING_WAITS_S, "recording_so_far")
+        return None if found is None else found == "here"
 
     async def put_recording(self, address: str, path: Path) -> bool:
         """Upload the call's audio to the address the API signed for it."""

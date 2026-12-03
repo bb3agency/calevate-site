@@ -720,6 +720,12 @@ async def failures(world: World) -> None:
 async def hand_over(world: World) -> None:
     """The caller is put through to a person; then nobody picks up; each leg is paid for."""
     shop, staff = await new_shop(world), somebody()
+    await on_duty(shop, staff, shop.agent)
+    await person_takes_the_call(world, shop, staff)
+    await caller_comes_back(world, shop, staff)
+
+
+async def on_duty(shop: Client, staff: str, *agents: object) -> None:
     days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     saved = await shop.owner.ask(
         "PATCH",
@@ -730,33 +736,98 @@ async def hand_over(world: World) -> None:
         },
     )
     members = [{"contact_id": saved["contacts"][0]["id"]}]
-    path = f"/v1/agents/{shop.agent}/handoff"
-    await shop.owner.ask("PUT", path, {"enabled": True, "members": members})
-    for how, outcome, person_s in (
-        ({"answers": "yes", "talks_s": 35}, "transferred", 35),
-        ({"answers": "busy"}, "call_back_booked", 0),
-    ):
-        await world.outside.post("people", **{staff: how})
-        caller = somebody()
-        await world.outside.post("script", replies=[{"calls": [["transfer_call_to_team", {}]]}])
-        phone = await ring(world, shop, caller)
-        await phone.do("say", text="let me talk to a person")
-        await over(world, phone, 80)
-        call = await settled(shop, caller)
-        must(call["outcome_tag"] == outcome, f"{outcome}: {call['outcome_tag']}")
-        agent_s = (
-            await rows(
-                shop.tenant,
-                "SELECT ceil(extract(epoch FROM handed_over_at - answered_at))::int "
-                "FROM voice_calls WHERE carrier_call_id = :c",
-                c=phone.call,
-            )
-        )[0][0]
-        # The agent's minute has the caller's line in it; the line alone is what is left of the
-        # caller's leg once the agent is off it, and the person's own leg.
-        alone = half_minutes(call["duration_s"]) - half_minutes(agent_s) + half_minutes(person_s)
-        world.ok(f"{how['answers']}: the agent had {agent_s} s of {call['duration_s']}")
-        await check_money(world, shop, call, agent_s=agent_s, line=alone)
+    for agent in agents:
+        asked = {"enabled": True, "members": members}
+        await shop.owner.ask("PUT", f"/v1/agents/{agent}/handoff", asked)
+
+
+async def ask_for_a_person(
+    world: World, shop: Client, staff: str, how: dict[str, Any], carrier: str, **at: str
+) -> tuple[Phone, str]:
+    await world.outside.post("people", **{staff: how})
+    caller = somebody()
+    sorry = "I am sorry, nobody is free. Shall we call you back?"
+    put_through = {"calls": [["transfer_call_to_team", {}]]}
+    await world.outside.post("script", replies=[put_through, sorry, "Okay, we will."])
+    phone = await ring(world, shop, caller, carrier, **at)
+    await phone.do("say", text="let me talk to a person")
+    return phone, caller
+
+
+async def person_takes_the_call(
+    world: World, shop: Client, staff: str, carrier: str = "plivo", **at: str
+) -> None:
+    how = {"answers": "yes", "talks_s": 35}
+    phone, caller = await ask_for_a_person(world, shop, staff, how, carrier, **at)
+    await over(world, phone, 80)
+    call = await settled(shop, caller)
+    must(call["outcome_tag"] == "transferred", str(call["outcome_tag"]))
+    await check_parts(world, shop, call, phone, person_s=35)
+
+
+async def caller_comes_back(
+    world: World,
+    shop: Client,
+    staff: str,
+    carrier: str = "plivo",
+    *,
+    loop_stops: bool = False,
+    **at: str,
+) -> None:
+    """Nobody picks up: the caller is with the agent again, on the same call. `loop_stops`: the
+    loop they were on is told to leave while the person's phone rings."""
+    how = {"answers": "busy", "rings_s": 12 if loop_stops else 3}
+    phone, caller = await ask_for_a_person(world, shop, staff, how, carrier, **at)
+    if loop_stops:
+        was_on = [name for name in LOOPS if (await loop_facts(world, name))["calls"]]
+        await phone.do("closes")
+        host("kill -s TERM", *was_on)
+
+    async def back() -> bool | None:
+        return (await world.outside.line(phone.call))["streams"] == 2 or None
+
+    await until("the caller came back", back, 30)
+    # Their audio starts a new stream, so what they hear is counted from here.
+    await phone.do("stops")
+    asked = (await world.outside.seen())["asked"][-1]["contents"]
+    told = [part["text"] for turn in asked for part in turn["parts"] if "text" in part]
+    must("let me talk to a person" in told and "nobody picked up" in told[-1], str(told))
+    await phone.says("yes, tomorrow at five")
+    await phone.do("hang-up")
+    call = await settled(shop, caller)
+    agent = said(call, "agent")
+    must(
+        agent[-2:] == ["I am sorry, nobody is free. Shall we call you back?", "Okay, we will."],
+        str(agent),
+    )
+    must(agent.count(agent[0]) == 1, f"the opening was said again: {agent}")
+    must(said(call, "caller") == ["let me talk to a person", "yes, tomorrow at five"], str(call))
+    times = [turn["start_ms"] for turn in call["transcript"]]
+    must(times == sorted(times) and times[-1] < call["duration_s"] * 1000, str(times))
+    made = await rows(shop.tenant, "SELECT count(*) FROM calls WHERE from_e164 = :p", p=caller)
+    must(made[0][0] == 1, f"{made[0][0]} calls")
+    booked = await rows(
+        shop.tenant, "SELECT count(*) FROM scheduled_callbacks WHERE phone_e164 = :p", p=caller
+    )
+    must(booked[0][0] == 0, "a call-back nobody agreed was booked")
+    if loop_stops:
+        host("start", *was_on)
+    world.ok("nobody picked up: back with the agent, one call and one transcript")
+    await check_recording(world, shop, call)
+    await check_parts(world, shop, call, phone, person_s=0)
+
+
+async def check_parts(
+    world: World, shop: Client, call: dict[str, Any], phone: Phone, *, person_s: int
+) -> None:
+    """The money of a call that was put through. The agent's minute has the caller's line in it;
+    the line alone is what is left of the caller's leg while the agent is off it, and the person's
+    own leg."""
+    agent_s = round((await world.outside.line(phone.call))["with_agent_s"])
+    whole = half_minutes(call["duration_s"])
+    alone = whole - half_minutes(agent_s) + half_minutes(person_s)
+    world.ok(f"the agent had {agent_s} s of {call['duration_s']}, the person {person_s}")
+    await check_money(world, shop, call, agent_s=agent_s, line=alone)
 
 
 async def one_call(world: World) -> None:
@@ -904,7 +975,14 @@ async def exotel(world: World) -> None:
         await check_money(world, shop, call)
         await check_recording(world, shop, call)
 
+        staff = somebody()
+        await set_config(world, "exotel_flow_transfers", "true")
         agent, _number = await calling_agent(world, shop)
+        await on_duty(shop, staff, shop.agent, agent)
+        steps = {"address": shown["address"], "connect": shown["hand_over_address"]}
+        await person_takes_the_call(world, shop, staff, "exotel", **steps)
+        await caller_comes_back(world, shop, staff, "exotel", **steps)
+
         person = somebody()
         await world.outside.post("script", replies=["Thank you."])
         await shop.owner.ask(
@@ -916,10 +994,20 @@ async def exotel(world: World) -> None:
         await phone.do("hang-up")
         call = await settled(shop, person)
         must(said(call, "caller") == ["thank you"], str(call["transcript"]))
-        world.ok("somebody was rung")
+        world.ok("somebody was rung, through the flow that can put them through")
         await check_money(world, shop, call)
     finally:
+        await set_config(world, "exotel_flow_transfers", "false")
         await set_config(world, "carrier", "plivo")
+
+
+def both_loops(world: World) -> Callable[[], Awaitable[bool | None]]:
+    async def look() -> bool | None:
+        with contextlib.suppress(httpx.HTTPError):
+            return all([(await loop_facts(world, n))["status"] == "ok" for n in LOOPS]) or None
+        return None
+
+    return look
 
 
 async def drain(world: World) -> None:
@@ -941,6 +1029,10 @@ async def drain(world: World) -> None:
         await check_recording(world, shop, call)
     host("start", on[0])
     world.ok(f"{on[0]} finished its call and left; the next call was on the other")
+    await until("both loops are back", both_loops(world))
+    shop, staff = await new_shop(world), somebody()
+    await on_duty(shop, staff, shop.agent)
+    await caller_comes_back(world, shop, staff, loop_stops=True)
 
 
 async def api_down(world: World) -> None:

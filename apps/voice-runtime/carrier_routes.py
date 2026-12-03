@@ -25,6 +25,7 @@ Hard rule 6: no number is logged, and none is in any address we write in the cle
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -37,14 +38,18 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_id_for
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
+    CallClaim,
     callback_address,
+    came_back_claim,
     inbound_claim,
     placed_claim,
     read_claim,
     stream_address,
+    waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import (
     callback_secret_matches,
@@ -57,6 +62,7 @@ from calevate_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
 from starlette.datastructures import Headers
 from starlette.formparsers import MultiPartException, MultiPartParser
 from webhook_routes import (
@@ -78,6 +84,8 @@ ENGINE: Final = "pipecat"
 CARRIER_EVENT_JOB = "settle_carrier_event"
 #: How long a person being put through to is rung.
 PERSON_RING_S: Final = 30
+#: The most spent asking whether a transfer is waiting. Exotel gives our answer five seconds.
+TRANSFER_LOOK_S: Final = 1.0
 #: Our handle for a call: the engine, the tenant and the call.
 _REF: Final = re.compile(r"^pipecat:[0-9a-f-]{36}:[0-9a-f-]{36}$")
 _LEG_FIELD: Final = re.compile(r"^Legs\[(\d{1,2})\]\[(\w{1,40})\]$")
@@ -86,14 +94,29 @@ _LEG_FIELD: Final = re.compile(r"^Legs\[(\d{1,2})\]\[(\w{1,40})\]$")
 #: (`plivo/voice_xml_routing.md`, "Dial Action URL Parameters" and "Dial Callback URL
 #: Parameters"; Exotel's own names beside Plivo's).
 _CALL_FIELDS: Final = (("CallUUID", "CallSid", "RequestUUID"), ("CallStatus", "Status"))
-_PERSON_FIELDS: Final = (("DialALegUUID", "CallUUID"), ("DialAction", "DialStatus"))
+_PERSON_FIELDS: Final = (
+    ("DialALegUUID", "CallUUID", "CallSid"),
+    ("DialAction", "DialStatus", "DialCallStatus"),
+)
+#: `DialStatus` after which the caller is sent back to the agent. Not `cancel`, which is the
+#: caller hanging up on the ringing.
+_COMES_BACK: Final = frozenset({"busy", "failed", "timeout", "no-answer"})
+#: `DialCallStatus` of a person's leg that is over (Exotel, "Conditional Parameters").
+_PERSON_OVER: Final = frozenset({"completed", "busy", "no-answer", "failed", "canceled"})
+#: Exotel's most for one conversation (`exotel/connect-applet-for-agent-handover.md`).
+_EXOTEL_TALK_MAX_S: Final = 4500
 
 _XML: Final = "application/xml"
 _HANG_UP: Final = (
     '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup reason="busy"/></Response>'
 )
 
+#: A call that has nothing more to do.
+_OVER: Final = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
+
 _RefParam = Annotated[str, Query(max_length=200)]
+#: Which transfer of the call this is about.
+_TransferParam = Annotated[str, Query(pattern=r"^\d$")]
 
 
 # --- the two documents ----------------------------------------------------------------------
@@ -109,13 +132,16 @@ def plivo_stream_document(address: str) -> str:
     )
 
 
-def plivo_hand_over_document(*, to: str, caller_id: str, result_address: str) -> str:
-    """Ring the person, showing the number the caller rang."""
+def plivo_hand_over_document(
+    *, to: str, caller_id: str, result_address: str, after_address: str
+) -> str:
+    """Ring the person, showing the number the caller rang. When that is over the phone company
+    asks `after_address` what the call does next ("Dial Attributes", `action` and `redirect`)."""
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
         f'<Dial callerId={quoteattr(caller_id)} timeout="{PERSON_RING_S}" '
-        f'timeLimit="{get_settings().hand_over_max_minutes * 60}" redirect="false" '
-        f"action={quoteattr(result_address)} callbackUrl={quoteattr(result_address)}>"
+        f'timeLimit="{get_settings().hand_over_max_minutes * 60}" redirect="true" '
+        f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
 
@@ -161,7 +187,7 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
     query = {
         key: value
         for key, value in request.query_params.items()
-        if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature")
+        if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer")
     }
     raw = await read_bounded(request, engine=ENGINE, meter=WEBHOOK_ACK)
     if raw is None:
@@ -266,7 +292,11 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
 
 @router.api_route("/plivo/hand-over", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_hand_over(
-    request: Request, ref: _RefParam = "", claim: _RefParam = "", signature: _RefParam = ""
+    request: Request,
+    ref: _RefParam = "",
+    claim: _RefParam = "",
+    signature: _RefParam = "",
+    transfer: _TransferParam = "1",
 ) -> Response:
     started = time.perf_counter()
     _admit(request, "plivo")
@@ -274,13 +304,55 @@ async def plivo_hand_over(
     if who is None or who.engine_call_id != ref or not who.fresh() or not who.to_number:
         log.warning("carrier_hand_over_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
+    base = get_settings().webhook_base_url
     document = plivo_hand_over_document(
         to=who.to_number.lstrip("+"),
         caller_id=who.from_number.lstrip("+"),
         result_address=callback_address(
-            get_settings().webhook_base_url, "plivo", "hand-over-result", ref=ref
+            base, "plivo", "hand-over-result", ref=ref, transfer=transfer
+        ),
+        after_address=callback_address(
+            base, "plivo", "hand-over-after", ref=ref, transfer=transfer
         ),
     )
+    return _measure(Response(document, media_type=_XML), started)
+
+
+@router.post("/plivo/hand-over-after", include_in_schema=False)
+async def plivo_hand_over_after(
+    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
+) -> Response:
+    """The person's leg is over. Nobody picked up: the caller goes back to the agent, on whichever
+    of our loops has room. They talked, or the caller has gone: the call ends."""
+    started = time.perf_counter()
+    _admit(request, "plivo")
+    fields = await carrier_fields(request)
+    call_id = _word(fields, "DialALegUUID", "CallUUID")
+    status = _word(fields, "DialStatus").lower()
+    document = _OVER
+    if call_id and status in _COMES_BACK and _known_ref(ref):
+        try:
+            document = plivo_stream_document(
+                stream_address(
+                    get_settings(),
+                    "plivo",
+                    claim=came_back_claim(ref, carrier_call_id=call_id),
+                )
+            )
+        except ProblemError as exc:
+            _not_answerable("plivo", exc)
+    try:
+        await _take_in(
+            {**fields, "transfer": transfer},
+            Response(),
+            "plivo",
+            _known_ref(ref),
+            kind="person",
+            started=started,
+        )
+    except ProblemError as exc:
+        # The caller is waiting for this document, and the sweep settles what was not noted.
+        log.warning("carrier_hand_over_unnoted", extra={"code": exc.code})
     return _measure(Response(document, media_type=_XML), started)
 
 
@@ -303,9 +375,9 @@ async def plivo_hangup(request: Request, response: Response, ref: _RefParam = ""
     include_in_schema=False,
 )
 async def plivo_hand_over_result(
-    request: Request, response: Response, ref: _RefParam = ""
+    request: Request, response: Response, ref: _RefParam = "", transfer: _TransferParam = "1"
 ) -> dict[str, str]:
-    return await _callback(request, response, "plivo", ref, kind="person")
+    return await _callback(request, response, "plivo", ref, kind="person", transfer=transfer)
 
 
 # --- Exotel -------------------------------------------------------------------------------------
@@ -335,6 +407,77 @@ async def exotel_answer(request: Request) -> Response:
     return _measure(JSONResponse({"url": address}), started)
 
 
+@router.get("/exotel/hand-over", include_in_schema=False)
+async def exotel_hand_over(request: Request) -> Response:
+    """The Connect step after our Voicebot asks who to ring, on every call that reaches it. Our
+    API left a name only if the agent was putting the caller through; "an empty destination"
+    otherwise, which dials nobody and ends the call
+    (`own-loop-findings/2026-12-03/exotel/connect-applet-for-agent-handover.md`)."""
+    started = time.perf_counter()
+    _admit(request, "exotel")
+    who = await _waiting_transfer(_word(await carrier_fields(request), "CallSid"))
+    if who is None:
+        return _measure(JSONResponse({"destination": {"numbers": []}}), started)
+    cfg = get_settings()
+    return _measure(
+        JSONResponse(
+            {
+                "fetch_after_attempt": False,
+                "destination": {"numbers": [who.to_number]},
+                "outgoing_phone_number": who.from_number,
+                "record": False,
+                "max_ringing_duration": PERSON_RING_S,
+                "max_conversation_duration": min(
+                    cfg.hand_over_max_minutes * 60, _EXOTEL_TALK_MAX_S
+                ),
+                "music_on_hold": {"type": "operator_tone"},
+                "dial_passthru_event_url": callback_address(
+                    cfg.webhook_base_url, "exotel", "hand-over-result", ref=who.engine_call_id
+                ),
+            }
+        ),
+        started,
+    )
+
+
+async def _waiting_transfer(call_id: str) -> CallClaim | None:
+    if not call_id:
+        return None
+    try:
+        async with asyncio.timeout(TRANSFER_LOOK_S):
+            left = await get_redis().get(waiting_transfer_key(call_id))
+    except (RedisError, TimeoutError) as exc:
+        log.warning("carrier_transfer_unread", extra={"error": type(exc).__name__})
+        return None
+    claim, _, signature = str(left or "").partition(".")
+    who = read_claim(claim, signature) if claim else None
+    return who if who is not None and who.fresh() and who.engine_call_id else None
+
+
+@router.api_route(
+    "/exotel/hand-over-result",
+    methods=["GET", "POST"],
+    status_code=200,
+    response_model=WebhookAckOut,
+    response_model_exclude_none=True,
+    include_in_schema=False,
+)
+async def exotel_hand_over_result(
+    request: Request, response: Response, ref: _RefParam = ""
+) -> dict[str, str]:
+    """The person's leg began or ended. Only its end says what became of it."""
+    started = time.perf_counter()
+    _admit(request, "exotel")
+    fields = await carrier_fields(request)
+    if _word(fields, "DialCallStatus").lower() not in _PERSON_OVER:
+        return acknowledge_ignored(
+            response, started, ENGINE, reason="the person's leg is not over", meter=WEBHOOK_ACK
+        )
+    return await _take_in(
+        fields, response, "exotel", _known_ref(ref), kind="person", started=started
+    )
+
+
 @router.post(
     "/exotel/status",
     status_code=200,
@@ -352,19 +495,35 @@ async def exotel_status(
 
 
 async def _callback(
-    request: Request, response: Response, carrier: CarrierName, ref: str, *, kind: str
+    request: Request,
+    response: Response,
+    carrier: CarrierName,
+    ref: str,
+    *,
+    kind: str,
+    transfer: str | None = None,
 ) -> dict[str, str]:
     started = time.perf_counter()
+
+    async def receive() -> dict[str, str]:
+        _admit(request, carrier)
+        fields = await carrier_fields(request)
+        if transfer is not None:
+            fields["transfer"] = transfer
+        return await _take_in(
+            fields, response, carrier, _known_ref(ref), kind=kind, started=started
+        )
+
     return await measured(
         started,
         ENGINE,
-        _receive(request, response, carrier, _known_ref(ref), kind=kind, started=started),
+        receive(),
         meter=WEBHOOK_ACK,
     )
 
 
-async def _receive(
-    request: Request,
+async def _take_in(
+    fields: dict[str, Any],
     response: Response,
     carrier: CarrierName,
     ref: str,
@@ -372,8 +531,6 @@ async def _receive(
     kind: str,
     started: float,
 ) -> dict[str, str]:
-    _admit(request, carrier)
-    fields = await carrier_fields(request)
     # A transfer's callbacks are told apart by their own words only. Any `CallStatus` beside them
     # is the caller's, the same on each, and would make the one that carries the person's
     # seconds a repeat of the one before it.
@@ -385,7 +542,10 @@ async def _receive(
         return acknowledge_ignored(
             response, started, ENGINE, reason="unusable execution key", meter=WEBHOOK_ACK
         )
-    key_id, event_name = f"{carrier}:{call_id}", f"{kind}:{status}"
+    # A second transfer of one call says the same words as the first.
+    again = fields.get("transfer", "1")
+    event_name = f"{kind}:{status}" if again == "1" else f"{kind}:{status}:{again}"
+    key_id = f"{carrier}:{call_id}"
     sealed = seal_delivery(
         json.dumps(fields), engine=ENGINE, execution_id=key_id, event_name=event_name
     )

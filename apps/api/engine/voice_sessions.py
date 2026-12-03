@@ -24,6 +24,7 @@ from calevate_shared.events import CallDirection
 from calevate_shared.voice_session import (
     LINE_TOOLS,
     CallManners,
+    CameBack,
     HandOver,
     HearingConfig,
     SessionKeys,
@@ -157,6 +158,9 @@ class SessionCall:
     #: Who takes the caller now, when somebody can.
     hand_over: HandoffSpec | None = None
     recording_url: str | None = None
+    #: Which time on the line this is, and where the call stood when the caller came back.
+    part: int = 0
+    came_back: CameBack | None = None
 
 
 def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
@@ -171,7 +175,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         direction=call.direction,
         system_prompt=prompt,
         prompt_sha256=prompt_digest(prompt),
-        first_words=fill_spoken_line(said, values),
+        # A caller who came back has heard the opening and the notices in it.
+        first_words="" if call.came_back is not None else fill_spoken_line(said, values),
         hearing=HearingConfig(
             model=settings.own_stack_stt_model,
             # One language is pinned; an agent of several lets the recogniser decide.
@@ -198,6 +203,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         else None,
         manners=_manners(agent, direction=call.direction, time_limit_s=call.time_limit_s),
         recording_url=SecretStr(call.recording_url) if call.recording_url else None,
+        part=call.part,
+        came_back=call.came_back,
     )
 
 

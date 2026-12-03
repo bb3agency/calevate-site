@@ -145,7 +145,8 @@ removed at the end.
 
 It publishes an agent and checks, from the client's own screens and the ledger: a call in, a call
 out, a campaign, somebody who cuts in, a question looked up, a call-back booked, "do not call me
-again", silence, the time limit, each provider failing, a person put through, a free trial running
+again", silence, the time limit, each provider failing, a person put through, a caller who comes back when
+nobody picks up, a free trial running
 out, both phone companies, a loop stopped during a call and the API away at each end of one. The cost
 and the charge of each call are worked out again from its length and compared.
 
