@@ -136,12 +136,13 @@ class Conductor:
         self._asked_again = False
         self._filler_at: float | None = None
         self._owed = True
+        #: The agent has answered this turn, if only to say it will look.
+        self._spoke = False
         self._fillers = 0
         self._replies_lost = 0
         self._speech_lost = 0
         self._speech_sent_at = began
         self._tools = 0
-        self._tools_from = began
         self._tasks: set[asyncio.Task[None]] = set()
         self._written = asyncio.Event()
         self._written.set()
@@ -239,7 +240,7 @@ class Conductor:
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = self._goodbye = False
+        self._asked_again = self._goodbye = self._spoke = False
         self._filler_at, self._owed = None, True
         self._ledger.turn_began(caller_stopped_ms)
 
@@ -255,7 +256,7 @@ class Conductor:
     def reply_speaks(self, reply: int) -> None:
         self._speech_sent_at = self._now()
         if reply == self._turn:
-            self._awaiting = None
+            self._awaiting, self._spoke = None, True
 
     async def reply_written(self) -> None:
         """Until the reply that called a tool has been written to its end. A tool starts while
@@ -271,7 +272,7 @@ class Conductor:
             self._replies_lost = 0
         elif called:
             # The answer comes after the tool's, so the wait starts again.
-            self._awaiting = self._now()
+            self._awaiting, self._spoke = self._now(), False
         else:
             await self._reply_lost()
 
@@ -301,9 +302,12 @@ class Conductor:
     # -- what the tools ask for --------------------------------------------------
 
     def tool_started(self) -> None:
-        if not self._tools:
-            self._tools_from = self._now()
+        """The caller is owed what it finds, also when the agent has said it will look: an "okay"
+        to that is listening, and taken for a turn it would call the tool off."""
         self._tools += 1
+        self._owed = True
+        if self._awaiting is None:
+            self._awaiting = self._now()
 
     def tool_ended(self) -> None:
         self._tools -= 1
@@ -312,7 +316,7 @@ class Conductor:
 
     @property
     def spoke_this_turn(self) -> bool:
-        return self._awaiting is None
+        return self._spoke
 
     def after_goodbye_hang_up(self) -> None:
         self._goodbye = True
@@ -329,7 +333,7 @@ class Conductor:
         self._owed = owed
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = False
+        self._asked_again = self._spoke = False
         await self._model.queue_frame(LLMContextFrame(self._ledger.context))
 
     def handing_over(self, under_way: bool) -> None:
@@ -518,24 +522,31 @@ class Conductor:
             self._warned = True
             self.note(_WRAP_UP_NOTE.format(seconds=wrap_up))
         if self._handing_over is not None:
-            if now - self._handing_over >= HAND_OVER_S:
+            # Not while our API is asked: it may still say that nobody can take them.
+            if self._asked_over.is_set() and now - self._handing_over >= HAND_OVER_S:
                 await self.finish("handed_over")
             return
         if not self._opened:
             await self._tick_opening(now)
+        elif self._speech_lost_by(now):
+            self._speech_sent_at = now
+            await self._voice_failed(usable=True)
         elif self._awaiting is not None:
             await self._tick_awaiting(now)
-        elif not self._agent_speaking and self._ledger.speech_open():
-            if now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S:
-                self._speech_sent_at = now
-                await self._voice_failed(usable=True)
-        elif self._agent_speaking or self._caller_talks(now):
-            return
-        elif self._tools:
-            # It said it would look, and is still looking.
-            await self._fill(now, self._tools_from)
-        else:
+        elif not (
+            self._agent_speaking
+            or self._ledger.speech_open()
+            or self._caller_talks(now)
+            or self._tools
+        ):
             await self._tick_quiet(now)
+
+    def _speech_lost_by(self, now: float) -> bool:
+        return (
+            not self._agent_speaking
+            and self._ledger.speech_open()
+            and now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S
+        )
 
     async def _tick_closing(self, now: float) -> None:
         assert self._closing_at is not None
@@ -558,9 +569,14 @@ class Conductor:
 
     async def _tick_awaiting(self, now: float) -> None:
         assert self._awaiting is not None
-        if not self._agent_speaking:
+        if not (self._agent_speaking or self._caller_talks(now)):
             await self._fill(now, self._awaiting)
-        if not self._tools and now - self._awaiting >= REPLY_LOST_S:
+        if self._tools:
+            return
+        if self._ledger.answer_open():
+            # What a tool found is asked about once the words before it have been said.
+            self._awaiting = now
+        elif now - self._awaiting >= REPLY_LOST_S:
             self._turn += 1
             await self._reply_lost()
 

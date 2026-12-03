@@ -241,6 +241,10 @@ class CallLedger:
         """Anything sent to the voice that has not been played to its end or cut."""
         return any(not said.over for said in self._speech.values())
 
+    def answer_open(self) -> bool:
+        """The same of words that answer, and not only fill a wait."""
+        return any(not said.over and said.kind != "filler" for said in self._speech.values())
+
     def cut(self) -> None:
         """The caller took the turn: keep only what they had heard of everything unfinished."""
         self._answer_owed = False
