@@ -66,6 +66,7 @@ from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
 from apps.api.db.session import dialled_number_session, tenant_session
 from apps.api.engine import voice_records as records
+from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import carrier, plus
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.voice_parts import (
@@ -79,6 +80,7 @@ from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
 from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.reliability.untaken_callers import note_untaken
 
 log = get_logger(__name__)
 
@@ -117,6 +119,7 @@ Refusal = Literal[
     "account_closed",
     "not_published",
     "not_set_up",
+    "business_full",
 ]
 #: Refusals that mean something of ours is wrong, with what to do about it.
 _ALARMED: Final[dict[Refusal, str]] = {
@@ -324,6 +327,11 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
             time_limit_s=agent.config.max_call_duration_s,
             facts=facts,
         )
+        if fresh and not await has_room(session, get_settings(), tenant_id=tenant_id, caller=True):
+            # The row goes with the transaction. The phone company then asks what the caller hears
+            # instead (`voice-runtime/carrier_routes`), and says when the call is over.
+            await note_untaken(request.carrier_call_id, "business_full")
+            raise _RefusedError("business_full", tenant_id=str(tenant_id))
         if fresh:
             await record_inbound_call(
                 session,

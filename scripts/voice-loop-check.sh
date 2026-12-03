@@ -38,6 +38,12 @@ missing() {
   [[ -n "$NEXT" ]] || NEXT="$2"
 }
 
+# asked <address> <seconds>: what it answers us. The loop gives its counts to our secret only, which
+# goes by standard input, so it is not on a command line other accounts can list.
+asked() {
+  printf '%s' "${token:+header = \"Authorization: Bearer $token\"}" \
+    | curl -sS --max-time "$2" --config - "$1" 2>/dev/null
+}
 value_of() { sed -n "s/^$1=//p" .env.voice 2>/dev/null | tail -n 1 | tr -d '\r'; }
 field_of() { sed -n "s/.*\"$2\": *\"\{0,1\}\([a-z0-9_]*\).*/\1/p" <<<"$1"; }
 
@@ -132,14 +138,18 @@ fi
 
 running=0
 for service in voice-a:8200 voice-b:8201; do
-  answer="$(curl -sS --max-time 5 "http://127.0.0.1:${service#*:}/healthz" 2>/dev/null)"
+  answer="$(asked "http://127.0.0.1:${service#*:}/healthz" 5)"
   case "$(field_of "$answer" status)" in
     ok)
       running=$((running + 1))
       most="$(field_of "$answer" max_calls)"
-      ok "${service%:*} takes calls: $(field_of "$answer" calls) on now, $most at most"
+      if [[ -n "$most" ]]; then
+        ok "${service%:*} takes calls: $(field_of "$answer" calls) on now, $most at most"
+      else
+        ok "${service%:*} takes calls (it runs with another WORKER_API_TOKEN than .env.voice, so it does not say how many)"
+      fi
       # A CPU of its own carries 20. Several programs on one carry ten.
-      if (( $(nproc) == 1 && most > 10 )); then
+      if (( $(nproc) == 1 && ${most:-0} > 10 )); then
         note "this server has one CPU for everything: above 10 calls speech may break up (VOICE_MAX_CALLS in .env)"
       fi ;;
     "") ;;
@@ -162,7 +172,7 @@ else
 fi
 
 if [[ -z "$NEXT" && -n "$domain" ]]; then
-  answer="$(curl -sS --max-time 10 "https://$name/healthz" 2>/dev/null)"
+  answer="$(asked "https://$name/healthz" 10)"
   if [[ "$(field_of "$answer" status)" == ok ]]; then
     ok "https://$name/healthz answers"
   else

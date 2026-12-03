@@ -47,7 +47,8 @@ request.
 
    Then turn on **The Exotel flow can put a caller through** (Platform configuration, Voice engine) and
    publish again the agents that hand over. Turned on without those steps, a caller who asks for a
-   person is cut off. Test it with your own phone: let it ring out once and answer it once.
+   person is cut off. The same Connect step rings the business's own phone when our loop cannot take a
+   caller, so without it those callers hear the call end. Test it with your own phone: let it ring out once and answer it once.
 
 ## Point our loop at the carrier
 

@@ -319,6 +319,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
     "bolna_low_wallet_usd": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
+    "own_loop_places_per_business_pct": AppliesRule(LIVE),
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),
     "hand_over_tries": AppliesRule(LIVE),

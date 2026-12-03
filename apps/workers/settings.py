@@ -420,8 +420,9 @@ from apps.workers.voice_calls import (
 )
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
 from apps.workers.voice_comparison_key import push_voice_comparison_key
+from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECONDS
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
-from apps.workers.voice_loop_watch import watch_voice_loop
+from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
@@ -1053,6 +1054,11 @@ CRON_JOBS = [
         walk=bounded("one existence check and one HTTP reading, taken twice when it is bad"),
         minute=VOICE_LOOP_WATCH_MINUTES,
         max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(read_voice_loop),
+        walk=bounded("one existence check and one HTTP reading, taken twice when it is down"),
+        second=VOICE_LOOP_READ_SECONDS,
     ),
     _cron(
         traced_job(prune_voice_calls),

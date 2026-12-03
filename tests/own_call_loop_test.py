@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, replace
@@ -14,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
+from xml.etree import ElementTree
 
 import httpx
 import pytest
@@ -54,7 +56,7 @@ from apps.api.engine.thinnest_actions import (
 )
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
-from apps.api.reliability import call_claims
+from apps.api.reliability import call_claims, loop_reading
 from apps.api.reliability.call_claims import (
     came_back_claim,
     inbound_claim,
@@ -62,10 +64,15 @@ from apps.api.reliability.call_claims import (
     unnamed_claim,
 )
 from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
-from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
+from apps.api.reliability.engine_intake_keys import (
+    engine_callback_secret,
+    seal_delivery,
+    sign_call_claim,
+)
 from apps.api.worker import voice_service as service
 from apps.workers import pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
+from calevate_shared.carrier import NOT_TAKEN_MESSAGE
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -80,6 +87,7 @@ from calevate_shared.voice_session import (
     ReportedTurn,
     VoiceSession,
 )
+from main import app as voice_app
 from sqlalchemy import text
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
@@ -112,7 +120,7 @@ def carrier(monkeypatch: pytest.MonkeyPatch, s3: FakeS3) -> Iterator[FakeCarrier
     cfg = get_settings()
     for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(cfg, name, value)
-    monkeypatch.setattr(pipecat, "loop_standing", loop_says("takes_calls"))
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls"))
     before = dict(carriers._CARRIERS)
     fake = FakeCarrier()
     carriers.install_carrier(fake)
@@ -424,11 +432,16 @@ async def test_nobody_is_rung_while_our_loop_would_not_speak_to_them(
     call_id = str(uuid7())
     try:
         with acting_on("pipecat"):
-            monkeypatch.setattr(pipecat, "loop_standing", loop_says("full"))
+            monkeypatch.setattr(pipecat, "loop_reading", loop_says("full"))
             with pytest.raises(ProblemError) as busy:
                 await dial(place, call_id=call_id)
             assert dial_was_not_placed(busy.value) and not await outage.hold_is_on()
-            monkeypatch.setattr(pipecat, "loop_standing", loop_says("down"))
+            # The last three of its ten places are for people who ring in.
+            monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls", calls=7))
+            with pytest.raises(ProblemError) as busy:
+                await dial(place, call_id=call_id)
+            assert dial_was_not_placed(busy.value)
+            monkeypatch.setattr(pipecat, "loop_reading", loop_says("down"))
             for _ in range(outage.TRIP_AFTER_FAILURES):
                 with pytest.raises(ProblemError) as refused:
                     await dial(place, call_id=call_id)
@@ -762,6 +775,218 @@ async def test_a_call_we_placed_through_a_flow_is_never_answered_as_a_callers(
     await set_call(handle, "carrier_call_id = :sid", sid=sid)
     opened = (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()
     assert (opened["engine_call_id"], opened["direction"]) == (row.ref, "outbound")
+
+
+# --- callers our loop does not take ----------------------------------------------------------
+
+
+@pytest.fixture
+async def hooks() -> AsyncIterator[httpx.AsyncClient]:
+    await get_redis().delete(loop_reading.KEY)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=voice_app), base_url="http://hooks"
+    ) as client:
+        yield client
+    await get_redis().delete(loop_reading.KEY)
+
+
+def _asks(path: str, **query: str) -> str:
+    key = {"callback_key": engine_callback_secret("pipecat"), **query}
+    return f"{call_claims.CARRIER_PATH}/{path}?{httpx.QueryParams(key)}"
+
+
+async def _loop_is(standing: loop_reading.LoopStanding, *, age_s: float = 0) -> None:
+    await loop_reading.keep_reading(
+        loop_reading.LoopReading(standing, taken_at=time.time() - age_s)
+    )
+
+
+async def _give_a_phone(place: Place, phone: str = STAFF) -> None:
+    await _tenant_sql(
+        place,
+        "INSERT INTO heal_fallback_phones (id, tenant_id, phone_e164, created_at, updated_at) "
+        "VALUES (:id, :t, :phone, now(), now())",
+        id=uuid7(),
+        phone=phone,
+    )
+
+
+def _comes_in(place: Place, call: str, caller: str = CALLER) -> dict[str, str]:
+    said = {"CallUUID": call, "From": caller[1:], "To": place.e164[1:], "Direction": "inbound"}
+    return {**said, "CallStatus": "ringing"}
+
+
+async def _calls_of(place: Place) -> list[tuple[str, str, int | None]]:
+    async with tenant_session(place.tenant) as session:
+        rows = await session.execute(text("SELECT status, cause, duration_s FROM voice_calls"))
+        return [(str(r[0]), str(r[1]), r[2]) for r in rows.all()]
+
+
+@pytest.mark.parametrize("standing,cause", [("down", "loop_down"), ("full", "loop_full")])
+async def test_a_caller_hears_a_busy_line_and_is_kept_as_missed_while_our_loop_takes_nobody(
+    place: Place,
+    hooks: httpx.AsyncClient,
+    standing: loop_reading.LoopStanding,
+    cause: str,
+) -> None:
+    await _loop_is(standing)
+    call = f"in-{uuid.uuid4()}"
+    answer = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+    assert '<Hangup reason="busy"/>' in answer.text and "<Stream" not in answer.text
+    with alert_scope() as raised:
+        await callback(
+            None,
+            {**_comes_in(place, call), "CallStatus": "completed", "Duration": "0"},
+        )
+    # The watch pages about the loop itself; each caller is not a second outage.
+    assert raised == []
+    assert await _calls_of(place) == [("no_answer", cause, None)]
+    async with tenant_session(place.tenant) as session:
+        seen = (await session.execute(text("SELECT from_e164 FROM calls"))).all()
+    assert [str(row[0]) for row in seen] == [CALLER]
+
+
+async def test_a_business_that_gave_a_phone_has_it_rung_and_pays_nothing(
+    place: Place, hooks: httpx.AsyncClient
+) -> None:
+    await _loop_is("down")
+    await _give_a_phone(place)
+    call = f"in-{uuid.uuid4()}"
+    said = (await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))).text
+    dial = ElementTree.fromstring(said)
+    assert [part.tag for part in dial] == ["Dial", "Hangup"]
+    assert dial.findtext("Dial/Number") == STAFF[1:] and dial[0].get("callerId") == place.e164[1:]
+    over = {
+        **_comes_in(place, call),
+        "CallStatus": "completed",
+        "Duration": "95",
+        "AnswerTime": "x",
+    }
+    await callback(None, over)
+    assert await _calls_of(place) == [("failed", "loop_down", None)]
+
+    # A phone that forwards to us shows our own number: ringing it again would never end.
+    again = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-again", place.e164))
+    themselves = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-self", STAFF))
+    assert "<Dial" not in again.text and "<Dial" not in themselves.text
+
+
+async def test_no_phone_is_rung_for_a_number_whose_agent_is_off(
+    place: Place, hooks: httpx.AsyncClient
+) -> None:
+    await _loop_is("down")
+    await _give_a_phone(place)
+    await _tenant_sql(place, "UPDATE agents SET status = 'paused' WHERE id = :a", a=place.agent)
+    said = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, f"in-{uuid.uuid4()}"))
+    assert "<Dial" not in said.text and 'reason="busy"' in said.text
+
+
+async def test_an_old_reading_or_none_tries_the_loop(
+    place: Place, hooks: httpx.AsyncClient
+) -> None:
+    for age in (None, loop_reading.ANSWER_READING_S + 1):
+        if age is not None:
+            await _loop_is("down", age_s=age)
+        said = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-x"))
+        assert "<Stream" in said.text
+    handle = await dial(place)
+    await _loop_is("down")
+    ours = await hooks.post(_asks("plivo/answer", ref=handle), data={"CallUUID": "out-1"})
+    assert "<Hangup/>" in ours.text and "<Dial" not in ours.text
+
+
+async def test_a_stream_that_never_reached_the_loop_is_not_left_silent(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """ "Subsequent XML executes only after stream disconnects": our address is what follows the
+    stream of every call that comes in."""
+    call = f"in-{uuid.uuid4()}"
+    first = (await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))).text
+    then = str(ElementTree.fromstring(first).findtext("Redirect")).split("example.test")[-1]
+    assert ElementTree.fromstring(first)[-1].tag == "Redirect"
+    failed = (await hooks.post(then, data=_comes_in(place, call))).text
+    assert NOT_TAKEN_MESSAGE in failed and "<Hangup/>" in failed
+    await _give_a_phone(place)
+    phoned = ElementTree.fromstring((await hooks.post(then, data=_comes_in(place, call))).text)
+    assert [part.tag for part in phoned] == ["Dial", "Speak", "Hangup"]
+
+    opened = await rings(loop, place.e164)
+    over = await hooks.post(then, data=_comes_in(place, opened["_carrier_call_id"]))
+    assert [part.tag for part in ElementTree.fromstring(over.text)] == ["Hangup"]
+
+
+async def test_exotels_connect_step_rings_the_phone_only_for_a_caller_we_never_had(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    await _give_a_phone(place)
+    nobody = {"destination": {"numbers": []}}
+    who = {"CallFrom": f"0{CALLER[3:]}", "CallTo": f"0{place.e164[3:]}", "Direction": "incoming"}
+    call = uuid.uuid4().hex
+    said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
+    assert said["destination"] == {"numbers": [STAFF]}
+    assert said["outgoing_phone_number"] == place.e164
+    told = said["dial_passthru_event_url"].split("example.test")[-1]
+    assert (await hooks.get(f"{told}&CallSid={call}&DialCallStatus=completed")).status_code == 200
+    placed = {**who, "Direction": "outbound-dial"}
+    assert (await hooks.get(_asks("exotel/hand-over", CallSid=call, **placed))).json() == nobody
+
+    had = uuid.uuid4().hex
+    claim = inbound_claim(had, from_number=CALLER, to_number=place.e164)
+    body = {**_signed(claim, had), "carrier": "exotel"}
+    assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()["direction"] == "inbound"
+    assert (await hooks.get(_asks("exotel/hand-over", CallSid=had, **who))).json() == nobody
+
+
+async def test_one_business_never_has_every_place_and_its_callers_come_before_its_campaigns(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "pipecat_max_concurrent_calls", 10)
+    monkeypatch.setattr(get_settings(), "own_loop_places_per_business_pct", 40)
+    # Four places, of which two are kept for callers.
+    await dial(place)
+    await dial(place)
+    with pytest.raises(ProblemError) as busy:
+        await dial(place)
+    assert busy.value.code == "carrier_lines_busy" and len(carrier.dials) == 2
+    first, second = [await rings(loop, place.e164, caller=f"+9198765002{n:02d}") for n in (1, 2)]
+    assert first["direction"] == second["direction"] == "inbound"
+    call = f"in-{uuid.uuid4()}"
+    with alert_scope() as raised:
+        over = await rings(loop, place.e164, call=call, caller="+919876500203")
+    assert over["reason"] == "business_full" and raised == []
+    # Asked again, the calls it has go on.
+    assert (await open_placed(loop, carrier.dials[0]["ref"]))["direction"] == "outbound"
+    elsewhere = await make_place()
+    assert (await rings(loop, elsewhere.e164))["direction"] == "inbound"
+
+    ended = {
+        **_comes_in(place, call, "+919876500203"),
+        "CallStatus": "completed",
+        "AnswerTime": "x",
+    }
+    await callback(None, {**ended, "Duration": "3"})
+    async with tenant_session(place.tenant) as session:
+        missed = await session.execute(
+            text("SELECT status, cause, duration_s FROM voice_calls WHERE carrier_call_id = :c"),
+            {"c": call},
+        )
+        assert tuple(missed.one()) == ("failed", "business_full", None)
+    # One that ends gives its place back.
+    await report(loop, first["engine_call_id"])
+    assert (await rings(loop, place.e164))["direction"] == "inbound"
+
+
+async def test_a_plan_that_allows_fewer_calls_at_once_counts_for_callers_too(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    await _tenant_sql(
+        place,
+        "INSERT INTO plans (id, tenant_id, overage_rate, concurrency_ceiling) "
+        "VALUES (:id, :t, 6, 1)",
+        id=uuid7(),
+    )
+    assert (await rings(loop, place.e164))["direction"] == "inbound"
+    assert (await rings(loop, place.e164))["reason"] == "business_full"
 
 
 # --- the report -----------------------------------------------------------------------------

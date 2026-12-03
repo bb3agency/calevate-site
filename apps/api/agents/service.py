@@ -107,7 +107,7 @@ from calevate_shared.call_script import (
     without_placed_opening,
 )
 from calevate_shared.calling_window import IST
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NOT_TAKEN_MESSAGE, engine_holding
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import (
     UNCONFIRMED_ENGINE_CALL_PREFIX,
@@ -1970,7 +1970,7 @@ async def retire_in_call_actions(*, agent_id: UUID, ref: str | None) -> int:
 #: What is left is the true, reasonless sentence the founder asked for: we cannot take the
 #: call, try again later. "Later" is the only promise in it and it is one we keep — the
 #: moment a top-up lands the agent answers properly again, with no human in the loop.
-CREDIT_STOP_MESSAGE: Final = "Sorry, we cannot take your call right now. Please try again later."
+CREDIT_STOP_MESSAGE: Final = NOT_TAKEN_MESSAGE
 
 
 def credit_stop_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
