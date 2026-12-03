@@ -260,7 +260,7 @@ function configRoutes(
     // The rate-card panel shares this screen too, and is stubbed for the same reason.
     [OPS_RATE_CARD_PATH]: OPS_RATE_CARD,
     // The voice-engine section mounts the engine minute-price panel.
-    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], as_of: "2026-10-07T06:30:00Z" },
+    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     [OPS_SECRETS_PATH]: secretsList(),
     [`${OPS_SECRETS_PATH}/kek`]: kekState(),
     ...extra,
@@ -2881,6 +2881,49 @@ describe("the platform configuration panel", () => {
     expect(disclosure?.textContent).toContain("The engine in force is Test engine");
     // Still there, still editable: an operator prepares an engine switch here.
     expect(within(disclosure as HTMLElement).getByText("thinnest_byok_enabled")).toBeTruthy();
+  });
+
+  it("opens the fold for a link straight to a setting only another engine reads", async () => {
+    openSection("voice-engine&setting=thinnest_byok_enabled");
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, {
+        [OPS_CONFIG_PATH]: configList({
+          fields: [
+            configField({
+              key: "engine",
+              env_var: "ENGINE",
+              value: "fake",
+              default: "fake",
+              kind: "enum",
+              options: [
+                labelled("thinnest", "ThinnestAI"),
+                labelled("fake", "Test engine"),
+              ],
+              control: control("select", { risk: "high", risk_reason: "Every call moves." }),
+              ...placed("voice-engine", "engine", "Active voice engine"),
+            }),
+            configField({
+              key: "thinnest_byok_enabled",
+              env_var: "THINNEST_BYOK_ENABLED",
+              value: false,
+              default: false,
+              kind: "boolean",
+              engine_scope: "Used only when the voice engine is ThinnestAI.",
+              control: control("switch"),
+              used_by_current_engine: false,
+              ...placed("voice-engine", "thinnest", "ThinnestAI runs on our own keys (BYOK)"),
+            }),
+          ],
+        }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Not used by the current engine" }).closest("details")?.open,
+      ).toBe(true),
+    );
   });
 
   it("searches across every section and narrows to settings that differ from default", async () => {
