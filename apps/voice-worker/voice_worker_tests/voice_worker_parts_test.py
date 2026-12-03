@@ -54,9 +54,9 @@ def test_anything_else_is_no_claim(body: object) -> None:
 # -- our API ------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("away_for", [3, 99])
-async def test_a_call_outlasts_an_api_that_is_restarting(
-    away_for: int, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("away_for", "says"), [(3, 502), (99, 502), (1, 429)])
+async def test_a_call_outlasts_an_api_that_is_restarting_or_busy(
+    away_for: int, says: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     waited: list[float] = []
 
@@ -69,7 +69,7 @@ async def test_a_call_outlasts_an_api_that_is_restarting(
     def answer(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.path)
         if len(asked) <= away_for:
-            return httpx.Response(502)
+            return httpx.Response(says)
         return httpx.Response(200, json={"refused": True, "reason": "over"})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
@@ -79,7 +79,8 @@ async def test_a_call_outlasts_an_api_that_is_restarting(
         with pytest.raises(api_client.ApiUnavailableError):
             await api.open(request)
     else:
-        assert isinstance(await api.open(request), RefusedSession)
+        refused = await api.open(request)
+        assert isinstance(refused, RefusedSession) and refused.reason == "over"
     assert len(asked) == min(away_for + 1, 5)
     assert sum(waited) <= api_client.OPEN_PATIENCE_S
 

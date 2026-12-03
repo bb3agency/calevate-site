@@ -72,6 +72,11 @@ class ApiUnavailableError(Exception):
     """Our API did not answer, so the call has no configuration to run on."""
 
 
+def _later(status: int) -> bool:
+    """Asking again can change this answer: no 4xx but the two that say so."""
+    return status >= 500 or status in (408, 429)
+
+
 async def _tried[T](
     attempt: Callable[[], Awaitable[T | None]], waits: tuple[float, ...], what: str
 ) -> T | None:
@@ -130,9 +135,9 @@ class ApiClient:
             except httpx.HTTPError as exc:
                 logger.bind(error=type(exc).__name__).warning("open_failed")
                 continue
-            if answered.status_code < 500:
+            if not _later(answered.status_code):
                 break
-        if answered is None or answered.status_code >= 500:
+        if answered is None or _later(answered.status_code):
             raise ApiUnavailableError
         if answered.status_code >= 400:
             # A claim our API did not sign, or one already used: there is no call here.
@@ -214,8 +219,7 @@ class ApiClient:
                 return None
             if answered.is_success:
                 return "taken"
-            # Asking again cannot change a 4xx, save the two that mean "later".
-            if answered.status_code < 500 and answered.status_code not in (408, 429):
+            if not _later(answered.status_code):
                 logger.bind(status=answered.status_code).error("report_refused")
                 return "refused"
             logger.bind(status=answered.status_code).warning("report_failed")
