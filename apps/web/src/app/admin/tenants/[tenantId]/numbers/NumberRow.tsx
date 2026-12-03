@@ -26,7 +26,7 @@ import { useState } from "react";
 import { FileX, PhoneOff } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { RowMenu } from "@/components/arc/menu";
 import {
   FIELD_INLINE,
@@ -153,20 +153,22 @@ export function NumberRow({
       </div>
 
       {forgetting && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Take ${formatPhone(number.e164)} back`}
           confirmLabel="Take it back"
           pendingLabel="Taking it back…"
           status={forgetFeedback.status}
           error={forget.error}
           onCancel={() => setForgetting(false)}
-          onConfirm={() => forget.mutate(number.id, { onSuccess: () => setForgetting(false) })}
+          onConfirm={(knowingly) =>
+            forget.mutate({ numberId: number.id, knowingly }, { onSuccess: () => setForgetting(false) })
+          }
         >
           <p>
             This client stops using and paying for it. If the number is still held, it comes back
             to Calevate&apos;s account with the same digits, free to give again.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
 
       {!number.released && (

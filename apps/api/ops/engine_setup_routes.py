@@ -84,6 +84,11 @@ def gone_confirmation(engine: str) -> str:
     return f"engine_is_gone:{engine}"
 
 
+def gone_knowingly_confirmation(engine: str) -> str:
+    """The same, by an operator who was told that clients are left without a number."""
+    return f"engine_is_gone_leaving_clients:{engine}"
+
+
 class _Out(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
@@ -162,8 +167,6 @@ class EngineLeftOut(_Out):
     #: Copies of clients' documents.
     documents: int
     numbers: int
-    #: Of those numbers, the ones a client's callers ring or its campaigns call from.
-    numbers_in_use: int
 
 
 class MoveOneOut(_Out):
@@ -572,7 +575,9 @@ async def left_on_engine(_: Operator, engine: EngineId) -> EngineLeftOut:
         "Retires what agents left there, the knowledge copies and the numbers, whose monthly "
         "charge stops. Nothing is asked of the engine, so a number it still rents us goes on "
         "being charged there. Cannot be undone. Refused for the engine in use and while any "
-        "agent, line or campaign works there. Answers with what was closed. Requires "
+        "agent, line or campaign works there, and with `number_is_the_last_that_answers` while a "
+        "client has no other number that answers, unless the confirmation is "
+        "`engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires "
         "`X-Confirm-Action: engine_is_gone:<engine>`."
     ),
 )
@@ -584,7 +589,11 @@ async def engine_is_gone(
     engine: EngineId,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> EngineLeftOut:
-    step_up.require(x_confirm_action, gone_confirmation(engine))
+    knowingly = x_confirm_action == gone_knowingly_confirmation(engine)
+    step_up.require(
+        x_confirm_action,
+        gone_knowingly_confirmation(engine) if knowingly else gone_confirmation(engine),
+    )
     run = await switch.latest_run(session)
     if run is not None and run.status in ("running", "paused"):
         raise ProblemError.conflict(
@@ -597,6 +606,7 @@ async def engine_is_gone(
         label=switch.ENGINE_LABELS[engine],
         actor=principal,
         ip=client_request_ip(request),
+        knowingly=knowingly,
     )
     await _audit(
         session,

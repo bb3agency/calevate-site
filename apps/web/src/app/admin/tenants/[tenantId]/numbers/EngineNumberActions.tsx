@@ -17,6 +17,7 @@ import { formatPhone } from "@/components/ui";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import {
@@ -111,37 +112,41 @@ export function EngineNumberActions({
         </ConfirmDialog>
       )}
       {confirming === "forget" && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Take ${number} back`}
           confirmLabel="Take it back"
           pendingLabel="Taking it back…"
           status={forgetFeedback.status}
           error={forget.error}
           onCancel={() => setConfirming(null)}
-          onConfirm={() => forget.mutate(numberId, { onSuccess: () => setConfirming(null) })}
+          onConfirm={(knowingly) =>
+            forget.mutate({ numberId, knowingly }, { onSuccess: () => setConfirming(null) })
+          }
         >
           <p>
             This client stops using and paying for it. The number comes back to Calevate&apos;s
             account with the same digits, free to give to another client or to use for free-trial
             test calls again.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
       {confirming === "release" && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Give up ${number} for good`}
           confirmLabel="Give it up for good"
           pendingLabel="Giving it up…"
           status={releaseFeedback.status}
           error={release.error}
           onCancel={() => setConfirming(null)}
-          onConfirm={() => release.mutate(numberId, { onSuccess: () => setConfirming(null) })}
+          onConfirm={(knowingly) =>
+            release.mutate({ numberId, knowingly }, { onSuccess: () => setConfirming(null) })
+          }
         >
           <p>
             The number goes back to ThinnestAI and anybody may take it next. It cannot be got back.
             This month is not refunded. The client is no longer charged for it.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
     </div>
   );

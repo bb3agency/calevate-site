@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -420,16 +421,16 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
         Give up the old number
       </ActionButton>
       {asking && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Give up ${formatPhone(old.e164)} for good?`}
           confirmLabel="Give it up"
           pendingLabel="Giving it up…"
           status={feedback.status}
           error={release.error}
           onCancel={() => setAsking(false)}
-          onConfirm={() =>
+          onConfirm={(knowingly) =>
             release.mutate(
-              { tenantId: client.tenant_id, numberId: old.id },
+              { tenantId: client.tenant_id, numberId: old.id, knowingly },
               { onSuccess: () => setAsking(false) },
             )
           }
@@ -438,7 +439,7 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
             It is held by {engineInSentence(old.held_by)}. Calls to it reach nobody and its rent stops. It
             cannot be got back.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
     </>
   );

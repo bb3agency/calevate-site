@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
-import { NoticeBox, SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
+import { SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engineSetup";
 import type { SwitchEngine } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
@@ -57,40 +56,25 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
         This engine is gone
       </button>
       {asking && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Is ${engineInSentence(engine.label)} gone for good?`}
           confirmLabel="Close its records"
+          anywayLabel="Close them anyway"
           pendingLabel="Closing…"
           status={feedback.status}
-          successLabel="Closed"
           error={gone.error}
           onCancel={() => setAsking(false)}
-          onConfirm={() => {
-            gone.mutate(undefined, { onSuccess: () => setAsking(false) });
-          }}
+          onConfirm={(knowingly) => gone.mutate(knowingly, { onSuccess: () => setAsking(false) })}
         >
           <p className="text-ink">
             We close {listed(held)} in our records. This cannot be undone.
           </p>
-          {held.numbers_in_use > 0 && (
-            <NoticeBox
-              tone="warn"
-              title={`${formatCountOf(held.numbers_in_use, "number")} still in use by clients`}
-              action={
-                <Link href="/admin/ops/engine" className={SECONDARY_BUTTON}>
-                  Replace them
-                </Link>
-              }
-            >
-              <p className="mt-1">Give each client a new number first.</p>
-            </NoticeBox>
-          )}
           {held.numbers > 0 && <p>Clients stop paying for those numbers today.</p>}
           <p>
             {engine.label} is not told. If it still rents us a number, give that up in its own
             console.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
     </section>
   );

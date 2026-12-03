@@ -21,7 +21,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
 from calevate_shared.languages import find_language
 from sqlalchemy import text
@@ -39,10 +38,11 @@ from apps.api.billing.engine_minutes import (
     attested_rate_keys,
     clear_rate_key,
 )
+from apps.api.campaigns.new_numbers import ToMove, clients_to_move
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
@@ -350,9 +350,6 @@ _TO_MOVE_SQL: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
     "WHERE active AND left_at IS NULL AND engine <> :to ORDER BY tenant_id, agent_id"
 )
-_CLIENTS_WITH_AGENTS_SQL: Final = text(
-    "SELECT DISTINCT tenant_id FROM engine_agent_routes WHERE active ORDER BY tenant_id"
-)
 _AGENTS_SQL: Final = text(
     "SELECT a.id, a.name, a.language_primary, a.engine_voice_id, "
     "(SELECT count(*) FROM inbound_lines l WHERE l.agent_id = a.id AND l.archived_at IS NULL "
@@ -362,19 +359,6 @@ _AGENTS_SQL: Final = text(
     "JOIN organizations o ON o.id = a.tenant_id WHERE a.id = ANY(:ids) "
     "AND a.status IN ('live', 'paused') AND a.deleted_at IS NULL AND a.archived_at IS NULL "
     "ORDER BY a.created_at, a.id"
-)
-#: Numbers in use that another engine holds, with who answers them and the going campaign that
-#: calls from them.
-_NUMBERS_SQL: Final = text(
-    "SELECT n.id, n.e164, n.provider, a.name, l.name, o.name, c.name FROM phone_numbers n "
-    "JOIN organizations o ON o.id = n.tenant_id LEFT JOIN agents a ON a.id = n.agent_id "
-    "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
-    "LEFT JOIN LATERAL (SELECT k.name FROM campaigns k WHERE k.number_id = n.id "
-    "AND k.archived_at IS NULL AND k.status IN ('scheduled', 'running', 'paused') "
-    "ORDER BY k.created_at, k.id LIMIT 1) c ON true "
-    "WHERE n.released_at IS NULL AND n.provider = ANY(:elsewhere) "
-    "AND (n.agent_id IS NOT NULL OR l.id IS NOT NULL OR c.name IS NOT NULL) "
-    "ORDER BY n.created_at, n.id"
 )
 
 
@@ -398,28 +382,12 @@ class AgentToMove:
 
 
 @dataclass(frozen=True, slots=True)
-class NumberLeft:
-    """A number the next engine can neither answer nor call from, because the engine being left
-    holds it. A campaign that calls from one uses another of the client's numbers there, or
-    stops and says why when there is none."""
-
-    number_id: UUID
-    tenant_id: UUID
-    client: str
-    e164: str
-    held_by: str
-    answered_by: str | None
-    #: The campaign that calls from it, when one is going.
-    calls_for: str | None
-
-
-@dataclass(frozen=True, slots=True)
 class SwitchPreview:
     to: EngineName
     agents: tuple[AgentToMove, ...]
     agents_total: int
-    numbers: tuple[NumberLeft, ...]
-    numbers_total: int
+    #: Clients with a number `to` cannot use (`campaigns/new_numbers`).
+    to_move: ToMove
     #: Outbound calls running on the engine being left; they finish there.
     calls_running: int
     #: The shared trial number, when our account on `to` does not hold it: trial accounts'
@@ -476,32 +444,6 @@ async def _voice_change(
     )
 
 
-async def numbers_left(to: EngineName) -> tuple[list[NumberLeft], int]:
-    """Numbers in use that `to` cannot answer or call from, and how many there are: before a
-    switch what it would leave behind, after it what each client still has to be given. Each
-    client's rows are read in its own session."""
-    async with untenanted_session() as session:
-        tenants = [UUID(str(t)) for t in (await session.scalars(_CLIENTS_WITH_AGENTS_SQL)).all()]
-    elsewhere = [p for e, p in ENGINE_NUMBER_PROVIDER.items() if e != to]
-    found: list[NumberLeft] = []
-    for tenant_id in tenants:
-        async with tenant_session(tenant_id) as session:
-            rows = (await session.execute(_NUMBERS_SQL, {"elsewhere": elsewhere})).all()
-        found += [
-            NumberLeft(
-                number_id=UUID(str(row[0])),
-                tenant_id=tenant_id,
-                client=str(row[5]),
-                e164=str(row[1]),
-                held_by=ENGINE_LABELS.get(str(row[2]), str(row[2])),
-                answered_by=row[4] or row[3],
-                calls_for=row[6],
-            )
-            for row in rows
-        ]
-    return found[:PREVIEW_LIST_MAX], len(found)
-
-
 async def read_its_voices(to: EngineName) -> None:
     """Read `to`'s own voice list before agents are given voices there. The hourly read may be
     up to an hour behind a key saved today, and each agent on a voice `to` turns out not to
@@ -555,7 +497,8 @@ async def preview(to: EngineName) -> SwitchPreview:
     for tenant_id, agent_id in rows:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
     agents: list[AgentToMove] = []
-    numbers, numbers_total = await numbers_left(to)
+    async with admin_session() as directory:
+        to_move = await clients_to_move(directory, on=to)
     for tenant_id, ids in by_tenant.items():
         with on_engine(to):
             async with tenant_session(tenant_id) as session:
@@ -588,8 +531,7 @@ async def preview(to: EngineName) -> SwitchPreview:
         # What needs a person first.
         agents=tuple(sorted(agents, key=lambda a: a.blocked is None)[:PREVIEW_LIST_MAX]),
         agents_total=len(agents),
-        numbers=tuple(numbers),
-        numbers_total=numbers_total,
+        to_move=to_move,
         calls_running=running,
         trial_number_left=trial,
     )
@@ -884,7 +826,6 @@ __all__ = [
     "CheckPanel",
     "EngineReadiness",
     "Failure",
-    "NumberLeft",
     "Run",
     "Standing",
     "SwitchPreview",

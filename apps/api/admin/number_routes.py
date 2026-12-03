@@ -47,6 +47,7 @@ from apps.api.admin import service
 from apps.api.admin.engine_workspace_routes import (
     buy_number_confirmation,
     release_number_confirmation,
+    step_up_for_release,
 )
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import number_on_hold_sql, series_for_e164
@@ -619,7 +620,9 @@ async def set_engine_ref(
         "operator, and with `number_released_in_voice_workspace` for a number the voice "
         "platform holds, which is released from the client's voice workspace. Releasing an "
         "already-released number succeeds and changes nothing. With `keep=true` the number "
-        "leaves this client and stays in our account, so another client can be given it."
+        "leaves this client and stays in our account, so another client can be given it. Refused "
+        "with `number_is_the_last_that_answers` unless the confirmation is "
+        "`give_up_last_number:<tenant_id>:<number_id>`."
     ),
 )
 async def release_number(
@@ -633,12 +636,16 @@ async def release_number(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> None:
     # Step-up first (D-731): a released number can be taken by someone else at once.
-    step_up.require(x_confirm_action, release_number_confirmation(tenant_id, number_id))
+    knowingly = step_up_for_release(
+        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    )
     # One transaction for the release and its audit row. Unlike a purchase this may be
     # rolled back safely: both vendor steps treat an absent number as success, so the
     # retry an operator makes after a failed audit completes rather than compounds.
     async with tenant_session(tenant_id) as scoped:
-        released = await release_where_held(scoped, tenant_id, number_id, keep=keep)
+        released = await release_where_held(
+            scoped, tenant_id, number_id, keep=keep, knowingly=knowingly
+        )
         await write_audit(
             scoped,
             action="number.released",
@@ -647,12 +654,12 @@ async def release_number(
             object_type="phone_number",
             object_id=str(number_id),
             ip=client_request_ip(request),
-            summary={"kept": str(keep), "released": str(released)},
+            summary={"kept": str(keep), "released": str(released), "last": str(knowingly)},
         )
 
 
 async def release_where_held(
-    session: AsyncSession, tenant_id: UUID, number_id: UUID, *, keep: bool
+    session: AsyncSession, tenant_id: UUID, number_id: UUID, *, keep: bool, knowingly: bool
 ) -> bool:
     """Release a number on the platform that holds it, whichever is in use.
 
@@ -667,8 +674,10 @@ async def release_where_held(
     holder = engine_holding(provider)
     if holder is not None and engine_has_workspaces(holder) and holder != get_settings().engine:
         done = forget_engine_number if keep else partial(release_engine_number, by_admin=True)
-        return await done(session, tenant_id=tenant_id, number_id=number_id)
-    await number_supply.release_number(session, get_engine(), number_id=number_id, keep=keep)
+        return await done(session, tenant_id=tenant_id, number_id=number_id, knowingly=knowingly)
+    await number_supply.release_number(
+        session, get_engine(), number_id=number_id, keep=keep, knowingly=knowingly
+    )
     return True
 
 

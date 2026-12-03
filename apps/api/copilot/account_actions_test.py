@@ -359,6 +359,17 @@ async def test_numbers_list_names_forwarded_lines_call_lines_and_the_backup_phon
     assert f"[line_id {line.id}]" in result
     assert "Calls at once:" in result
     assert "No backup phone is set" in result
+    assert "new phone number" not in result
+
+
+async def test_numbers_list_says_what_to_do_about_the_new_number() -> None:
+    from apps.api.campaigns import new_numbers
+
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        await new_numbers.start(session, tenant_id=tenant_id)
+    result = await _read("numbers_list", tenant_id)
+    assert "Moving to a new phone number. Next for the client: verify the business" in result
 
 
 # --- team -------------------------------------------------------------------------------------

@@ -84,6 +84,7 @@ const REFUSALS: Record<string, string> = {
   // Pressing Buy again replays the same request key, so it can never buy a second number.
   engine_number_purchase_unconfirmed: "Not confirmed. Press Buy again. You won't pay twice.",
   engine_number_agent_not_moved: "That agent isn't published. Pick no agent, or publish.",
+  number_is_the_last_that_answers: "It is your last number that answers. Get a new one first.",
   number_insufficient_credit: "Not enough credit for the first month. Top up first.",
 };
 

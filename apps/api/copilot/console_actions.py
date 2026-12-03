@@ -3177,6 +3177,7 @@ async def _plan_number_release(
     from calevate_shared.carrier import engine_holding
 
     from apps.api.campaigns.engine_numbers import releasable_by
+    from apps.api.campaigns.last_number import refuse_last_number
     from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
     from apps.workers.redaction import redact
 
@@ -3211,6 +3212,9 @@ async def _plan_number_release(
             "release it; tell the person to contact support, and do not propose it again",
             plain="This number is managed for you. Contact support to release it.",
         )
+    await refuse_last_number(
+        session, tenant_id=actor.tenant_id, number_id=parsed.number_id, knowingly=False
+    )
     masked = redact(str(row[0])).text
     return Plan(
         object_id=str(parsed.number_id),

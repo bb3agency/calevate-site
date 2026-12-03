@@ -29,10 +29,12 @@ import {
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatPhone,
 } from "@/components/ui";
 import { useProvisionNumber } from "@/lib/api/admin";
+import { codeOf } from "@/lib/authn/problems";
 import {
   useBuyNumber,
   useHeldNumbers,
@@ -335,6 +337,7 @@ function NewNumber({
   });
   const [chosen, setChosen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const notAccepted = codeOf(buy.error) === "number_application_not_accepted";
   const picked = offers.data?.find((offer) => offer.e164 === chosen && offer.monthly_price_usd !== null);
 
   return (
@@ -391,7 +394,7 @@ function NewNumber({
           confirmLabel="Buy it"
           pendingLabel="Buying…"
           status={feedback.status}
-          error={buy.error}
+          error={notAccepted ? null : buy.error}
           onCancel={() => {
             if (!buy.isPending) setConfirming(false);
           }}
@@ -409,6 +412,21 @@ function NewNumber({
             )
           }
         >
+          {notAccepted && (
+            <div role="alert">
+              <NoticeBox
+                tone="warn"
+                title="Its documents are not accepted yet"
+                action={
+                  <Link href="/admin/new-numbers" className={SECONDARY_BUTTON_SM}>
+                    Open New numbers
+                  </Link>
+                }
+              >
+                <p className="mt-1">A number is rented in the client&apos;s own name. Nothing was bought.</p>
+              </NoticeBox>
+            </div>
+          )}
           <p>
             We pay ${picked.monthly_price_usd} now and every month until the number is given up.
             If it fails, check this client&apos;s numbers before you try again.

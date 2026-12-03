@@ -175,10 +175,18 @@ async def _settle_hold(tenant_id: UUID, hold: OpenHold, now: datetime, tally: Co
                     raise _NoLongerStoppedError
                 if _own_workspace_number(hold):
                     await release_engine_number(
-                        session, tenant_id=tenant_id, number_id=hold.number_id, by_admin=False
+                        session,
+                        tenant_id=tenant_id,
+                        number_id=hold.number_id,
+                        by_admin=False,
+                        # A stopped client's, after three notices: nobody has answered it since the
+                        # hold began, and the claim above has just ended the hold that says so.
+                        knowingly=True,
                     )
                 else:
-                    await release_number(session, get_engine(), number_id=hold.number_id)
+                    await release_number(
+                        session, get_engine(), number_id=hold.number_id, knowingly=True
+                    )
                 tally["released"] += 1
     except _NoLongerStoppedError:
         tally["kept"] += 1

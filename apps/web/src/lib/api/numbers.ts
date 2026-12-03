@@ -13,6 +13,7 @@ import {
   buyNumberConfirmation,
   confirmedAdminRequest,
   engineRefConfirmation,
+  lastNumberConfirmation,
   recordEngineNumberConfirmation,
   releaseNumberConfirmation,
 } from "./admin";
@@ -147,10 +148,13 @@ export function useBuyNumber(tenantId: string) {
 export function useReleaseNumber(tenantId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ numberId, keep }: { numberId: string; keep: boolean }) =>
+    mutationFn: ({ numberId, keep, knowingly = false }: { numberId: string; keep: boolean; knowingly?: boolean }) =>
       confirmedAdminRequest<void>(
         `/v1/admin/numbers/tenants/${tenantId}/${numberId}/release${keep ? "?keep=true" : ""}`,
-        { method: "POST", confirmAction: releaseNumberConfirmation(tenantId, numberId) },
+        {
+          method: "POST",
+          confirmAction: (knowingly ? lastNumberConfirmation : releaseNumberConfirmation)(tenantId, numberId),
+        },
         "Releasing this number.",
       ),
     onSuccess: () => {

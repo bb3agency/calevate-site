@@ -20,6 +20,7 @@ called and its outcome under a savepoint (BACKEND-PATTERNS §4).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Final, Literal
@@ -51,6 +52,7 @@ from apps.api.campaigns.engine_number_purchase import (
     purchase_readiness,
     release_engine_number,
 )
+from apps.api.campaigns.last_number import last_number_confirmation
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
@@ -109,6 +111,21 @@ def release_number_confirmation(tenant_id: UUID, number_id: UUID) -> str:
 def forget_number_confirmation(tenant_id: UUID, number_id: UUID) -> str:
     """Forgetting stops the client's monthly charge as releasing does, so it is gated alike."""
     return f"forget_number:{tenant_id}:{number_id}"
+
+
+def step_up_for_release(
+    step_up: StepUpGate,
+    given: str | None,
+    tenant_id: UUID,
+    number_id: UUID,
+    usual: Callable[[UUID, UUID], str],
+) -> bool:
+    """The confirmation of giving a number up: the usual one, or the one that says the operator
+    knows it is the client's last (True; `campaigns/last_number`)."""
+    last = last_number_confirmation(tenant_id, number_id)
+    knowingly = given == last
+    step_up.require(given, last if knowingly else usual(tenant_id, number_id))
+    return knowingly
 
 
 def move_number_confirmation(tenant_id: UUID, number_id: UUID) -> str:
@@ -863,13 +880,15 @@ async def admin_release(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> AdminReleasedOut:
-    step_up.require(x_confirm_action, release_number_confirmation(tenant_id, number_id))
+    knowingly = step_up_for_release(
+        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    )
     if not engine_has_workspaces():
         raise _off()
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
         released = await release_engine_number(
-            scoped, tenant_id=tenant_id, number_id=number_id, by_admin=True
+            scoped, tenant_id=tenant_id, number_id=number_id, by_admin=True, knowingly=knowingly
         )
         await write_audit(
             scoped,
@@ -879,7 +898,7 @@ async def admin_release(
             object_type="phone_number",
             object_id=str(number_id),
             ip=client_request_ip(request),
-            summary={"released": str(released), "refunded": "False"},
+            summary={"released": str(released), "refunded": "False", "last": str(knowingly)},
         )
     return AdminReleasedOut(number_id=number_id, released=released)
 
@@ -907,10 +926,14 @@ async def admin_forget(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> AdminReleasedOut:
-    step_up.require(x_confirm_action, forget_number_confirmation(tenant_id, number_id))
+    knowingly = step_up_for_release(
+        step_up, x_confirm_action, tenant_id, number_id, forget_number_confirmation
+    )
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
-        released = await forget_engine_number(scoped, tenant_id=tenant_id, number_id=number_id)
+        released = await forget_engine_number(
+            scoped, tenant_id=tenant_id, number_id=number_id, knowingly=knowingly
+        )
         await write_audit(
             scoped,
             action="number.record_released",

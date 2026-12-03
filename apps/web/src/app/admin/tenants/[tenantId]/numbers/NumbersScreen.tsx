@@ -43,7 +43,7 @@ import { Plus } from "lucide-react";
 import { useAdminAccess } from "@/app/admin/access";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { useActionFeedback } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageHeader } from "@/components/console/pageHeader";
 import {
@@ -187,7 +187,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
       )}
 
       {releasing && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={
             releasing.keep
               ? `Take ${formatPhone(releasing.number.e164)} back`
@@ -198,9 +198,9 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           status={releaseFeedback.status}
           error={release.error}
           onCancel={() => setReleasing(null)}
-          onConfirm={() =>
+          onConfirm={(knowingly) =>
             release.mutate(
-              { numberId: releasing.number.id, keep: releasing.keep },
+              { numberId: releasing.number.id, keep: releasing.keep, knowingly },
               { onSuccess: () => setReleasing(null) },
             )
           }
@@ -210,7 +210,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
               ? "This client stops using and paying for it. Calls to it reach nobody. It stays ours, free to give again."
               : "Calls to it reach nobody and the monthly charge stops. Anybody may take it next, so you may not get it back."}
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
     </div>
   );

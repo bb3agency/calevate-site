@@ -17,6 +17,7 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.live_apply import converge_agent
 from apps.api.campaigns import notes_live, number_accounts, number_supply
 from apps.api.campaigns.engine_number_purchase import release_engine_number
+from apps.api.campaigns.last_number import LAST_NUMBER_CODE
 from apps.api.campaigns.service import dispatch_blockers
 from apps.api.compliance import service as compliance_service
 from apps.api.core.context import Principal
@@ -27,7 +28,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import acting_engine_name, acting_on, get_engine, number_holder_in_reach
 from apps.api.inbound.publish import put_line_live
 from apps.api.kb import service as kb_service
-from apps.api.ops import engine_gone, engine_switch
+from apps.api.ops import engine_gone
 from apps.api.reliability import engine_webhooks
 from apps.workers import campaign_dispatch, healer, number_holds, number_rental
 from apps.workers.engine_delivery import can_still_say
@@ -130,24 +131,6 @@ async def test_a_campaign_whose_number_stayed_behind_uses_another_or_says_why_it
     _select(monkeypatch, "bolna")
     await account.move("bolna")
     assert await _presented(account) != await _e164(account, there)
-
-
-async def test_the_preview_lists_the_number_a_campaign_calls_from(
-    account: Account,  # noqa: F811
-    engines: dict[str, NamedEngine],  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
-    ref = await _number_on(account, "bolna", line=False)
-    async with tenant_session(account.tenant_id) as session:
-        await session.execute(
-            text("UPDATE phone_numbers SET agent_id = NULL WHERE engine_number_ref = :r"),
-            {"r": ref},
-        )
-    await _campaign_calls_from(account, ref)
-    found = await engine_switch.preview("pipecat")
-    [number] = [n for n in found.numbers if n.tenant_id == account.tenant_id]
-    assert (number.answered_by, number.calls_for) == (None, "Renewals")
 
 
 async def test_a_call_in_a_shared_account_always_names_one_of_the_clients_numbers(
@@ -345,10 +328,14 @@ async def test_an_engine_that_is_gone_is_closed_in_our_records_only(
 
     for call in ("unbind_inbound_number", "release_number", "delete_agent", "detach_kb"):
         monkeypatch.setattr(engines["bolna"], call, refuse)
-    assert (await engine_gone.what_is_left("bolna")).numbers_in_use == 1, (
-        "the line's, not the spare"
+    # The line's number is the only one that answers: closing it would leave its callers nobody.
+    assert await engine_gone.clients_left("bolna") == 1
+    with pytest.raises(ProblemError) as alone:
+        await close()
+    assert alone.value.code == LAST_NUMBER_CODE
+    closed = await engine_gone.close_records(
+        "bolna", label="Bolna", actor=operator, ip=None, knowingly=True
     )
-    closed = await close()
     # The agent's, the line's and the campaign's; the client's spare number as well.
     assert (closed.routes, closed.numbers) == (3, 2)
     assert await engine_gone.what_is_left("bolna") == engine_gone.Left()

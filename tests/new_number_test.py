@@ -10,12 +10,14 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.billing.number_rental import covered_by_old_number
 from apps.api.campaigns import new_number_papers, new_numbers, number_accounts
+from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
 from apps.api.compliance.autodialer import (
     DECLARATION_TEXT_SHA256,
@@ -47,7 +49,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import verify_kyc_and_pledge_for_tests
 from tests.decision_notices_test import Mailbox
-from tests.engine_switch_test import Account, NamedEngine, _select
+from tests.engine_switch_test import Account, NamedEngine, _number_on, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _hold
@@ -315,7 +317,7 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         release = f"{BOARD}/{account.tenant_id}/numbers/{old}/release"
         sure = {"X-Confirm-Action": f"release_number:{account.tenant_id}:{old}"}
         refused = await ops.post(release, headers=sure)
-        assert refused.json()["type"].endswith("new_number_not_taken_over")
+        assert refused.json()["type"].endswith(LAST_NUMBER_CODE)
         early_word = await owner.post("/v1/new-number/callers-told")
         assert early_word.json()["type"].endswith("new_number_not_there_yet")
 
@@ -619,6 +621,34 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
         assert (await owner.post("/v1/new-number/callers-told")).json()["step"] == "done"
 
 
+async def test_no_way_of_giving_a_number_up_leaves_callers_with_nobody(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One rule behind every button; an operator goes past it with its own confirmation, a client
+    does not."""
+    old = await _old_only(account)
+    async with _http(await _headers()) as ops:
+        path = f"/v1/admin/numbers/tenants/{account.tenant_id}/{old}/release"
+        for keep in ("false", "true"):
+            refused = await ops.post(
+                f"{path}?keep={keep}",
+                headers={"X-Confirm-Action": f"release_number:{account.tenant_id}:{old}"},
+            )
+            assert refused.json()["type"].endswith(LAST_NUMBER_CODE)
+        # A second number that answers here: either may go, not both.
+        await _number_on(account, "bolna", line=True)
+        async with tenant_session(account.tenant_id) as session:
+            both = set((await session.scalars(text("SELECT id FROM phone_numbers"))).all())
+            assert len(both) == 2
+            for one in both:
+                assert not await left_without(session, tenant_id=account.tenant_id, giving_up={one})
+            assert await left_without(session, tenant_id=account.tenant_id, giving_up=both)
+            # A closed account keeps nobody waiting.
+            await session.execute(text("DELETE FROM phone_numbers WHERE id <> :old"), {"old": old})
+        knowing = {"X-Confirm-Action": f"give_up_last_number:{account.tenant_id}:{old}"}
+        assert (await ops.post(path, headers=knowing)).status_code == 204
+
+
 async def test_one_press_writes_only_to_the_clients_named_and_whose_turn_it_is(
     account: Account, engines: dict[str, NamedEngine]
 ) -> None:
@@ -665,6 +695,36 @@ async def test_another_clients_session_sees_none_of_it(
                 )
             ).one()
         assert tuple(seen) == rows
+
+
+async def test_the_whatsapp_message_waits_for_the_approved_template(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _old_only(account)
+    mailbox = Mailbox()
+    monkeypatch.setattr(jobs, "get_transport", lambda _purpose=None: mailbox)
+    sent: list[Any] = []
+
+    class Phone:
+        async def send(self, message: Any) -> Any:
+            sent.append(message)
+            return SimpleNamespace(delivered=True)
+
+    async def agreed(_session: Any, _tenant_id: UUID) -> Any:
+        return SimpleNamespace(to_e164="+919800000001", opt_in_at=datetime.now(UTC))
+
+    monkeypatch.setattr(jobs, "get_whatsapp_transport", Phone)
+    monkeypatch.setattr(jobs, "resolve_destination", agreed)
+    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET billing_email = 'a@example.com'"))
+        await new_numbers.tell_client(session, tenant_id=account.tenant_id, engine="pipecat")
+    payload = {"tenant_id": str(account.tenant_id), "step": "business"}
+    assert await jobs.notify_new_number({}, payload) == "sent" and sent == []
+    monkeypatch.setattr(get_settings(), "whatsapp_template_new_number", "approved_v1")
+    assert await jobs.notify_new_number({}, payload) == "sent"
+    assert sent[0].template == "approved_v1" and sent[0].variables[1] == "Verify your business"
+    assert "+91" not in "".join(sent[0].variables)
 
 
 # --- Bolna's own numbers ---------------------------------------------------------------------

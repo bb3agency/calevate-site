@@ -42,6 +42,11 @@ export function engineGoneConfirmation(engine: EngineName): string {
   return `engine_is_gone:${engine}`;
 }
 
+/** The same, after being told that clients are left without a number. */
+export function engineGoneKnowinglyConfirmation(engine: EngineName): string {
+  return `engine_is_gone_leaving_clients:${engine}`;
+}
+
 const voicesKey = (engine: EngineName) => ["admin", "ops", "engine-switch", "setup", engine, "voices"] as const;
 const agentsKey = (engine: EngineName) => ["admin", "ops", "engine-switch", "setup", engine, "agents"] as const;
 
@@ -151,10 +156,13 @@ export function useLeftOnEngine(engine: EngineName): UseQueryResult<EngineLeft> 
 export function useEngineGone(engine: EngineName) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    mutationFn: (knowingly: boolean) =>
       confirmedAdminRequest<EngineLeft>(
         setupPath(engine, "gone"),
-        { method: "POST", confirmAction: engineGoneConfirmation(engine) },
+        {
+          method: "POST",
+          confirmAction: (knowingly ? engineGoneKnowinglyConfirmation : engineGoneConfirmation)(engine),
+        },
         "Closing an engine's records.",
       ),
     onSettled: () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY }),

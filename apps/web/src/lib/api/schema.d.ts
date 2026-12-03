@@ -1739,7 +1739,7 @@ export interface paths {
         put?: never;
         /**
          * Give the old number up, once the new one has taken over
-         * @description Refused with `new_number_not_taken_over` until the new number answers and the client said its callers have it. Its rent stops. Needs the same confirmation as every release.
+         * @description Refused with `number_is_the_last_that_answers` until the new number answers and the client said its callers have it, as every release is. Its rent stops.
          */
         post: operations["release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post"];
         delete?: never;
@@ -1972,7 +1972,7 @@ export interface paths {
         put?: never;
         /**
          * Give a bought number back to the vendor and stop the monthly rental
-         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it.
+         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it. Refused with `number_is_the_last_that_answers` unless the confirmation is `give_up_last_number:<tenant_id>:<number_id>`.
          */
         post: operations["release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post"];
         delete?: never;
@@ -15432,7 +15432,7 @@ export interface paths {
         put?: never;
         /**
          * This engine is gone: close everything of it in our records (step-up, audited)
-         * @description Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.
+         * @description Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there, and with `number_is_the_last_that_answers` while a client has no other number that answers, unless the confirmation is `engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.
          */
         post: operations["engine_is_gone_v1_ops_engine_setup__engine__gone_post"];
         delete?: never;
@@ -15541,8 +15541,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Numbers in use that the engine in use cannot answer or call from */
-        get: operations["read_numbers_left_v1_ops_engine_switch_numbers_get"];
+        /** How many clients still have a number the engine in use cannot use */
+        get: operations["read_clients_to_move_v1_ops_engine_switch_numbers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24145,6 +24145,16 @@ export interface components {
             /** Volume */
             volume: string | null;
         };
+        /**
+         * ClientsToMoveOut
+         * @description Clients with a number this engine cannot use. The New numbers list says who and where.
+         */
+        ClientsToMoveOut: {
+            /** Clients */
+            clients: number;
+            /** Without */
+            without: number;
+        };
         /** ClientsToldOut */
         ClientsToldOut: {
             /** Passed Over */
@@ -27867,8 +27877,6 @@ export interface components {
             documents: number;
             /** Numbers */
             numbers: number;
-            /** Numbers In Use */
-            numbers_in_use: number;
             /** Routes */
             routes: number;
             /** Working */
@@ -42317,36 +42325,6 @@ export interface components {
             /** On */
             on: boolean;
         };
-        /** SwitchNumberOut */
-        SwitchNumberOut: {
-            /** Answered By */
-            answered_by: string | null;
-            /** Calls For */
-            calls_for: string | null;
-            /** Client */
-            client: string;
-            /** E164 */
-            e164: string;
-            /** Held By */
-            held_by: string;
-            /**
-             * Number Id
-             * Format: uuid
-             */
-            number_id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-        };
-        /** SwitchNumbersOut */
-        SwitchNumbersOut: {
-            /** Numbers */
-            numbers: components["schemas"]["SwitchNumberOut"][];
-            /** Total */
-            total: number;
-        };
         /** SwitchPreviewOut */
         SwitchPreviewOut: {
             /** Agents */
@@ -42355,10 +42333,6 @@ export interface components {
             agents_total: number;
             /** Calls Running */
             calls_running: number;
-            /** Numbers */
-            numbers: components["schemas"]["SwitchNumberOut"][];
-            /** Numbers Total */
-            numbers_total: number;
             /**
              * To
              * @enum {string}
@@ -42366,6 +42340,7 @@ export interface components {
             to: "fake" | "thinnest" | "bolna" | "pipecat";
             /** To Label */
             to_label: string;
+            to_move: components["schemas"]["ClientsToMoveOut"];
             /** Trial Number Left */
             trial_number_left: string | null;
         };
@@ -76131,7 +76106,7 @@ export interface operations {
             };
         };
     };
-    read_numbers_left_v1_ops_engine_switch_numbers_get: {
+    read_clients_to_move_v1_ops_engine_switch_numbers_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -76146,7 +76121,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SwitchNumbersOut"];
+                    "application/json": components["schemas"]["ClientsToMoveOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

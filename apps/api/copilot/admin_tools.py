@@ -360,6 +360,56 @@ async def _admin_kyc_queue(
     )
 
 
+#: Where a client stands on the way to its new number, as the New numbers list says it.
+_NUMBER_STEP: Final[dict[str, str]] = {
+    "business": "has to verify its business",
+    "review": "its verification waits for our review",
+    "certificate": "has to send one more certificate",
+    "send": "verified; its documents can be sent",
+    "approval": "its documents are being checked by the phone company",
+    "fix": "its documents were turned down",
+    "number": "approved; it can have its number",
+    "confirm": "has to confirm its new number",
+    "switch": "has its number, which answers after the engine switch",
+    "line": "nobody answers its new number yet",
+    "callers": "has to send its callers to the new number",
+    "release": "its old number can be given up",
+    "done": "is on its new number",
+}
+
+
+async def _admin_new_numbers(
+    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
+) -> str:
+    """The New numbers list's own reader (`campaigns/new_numbers.journeys`), clients still on the
+    way, the ones we can move first."""
+    from apps.api.campaigns.new_numbers import journeys
+
+    del context, args
+    found = await journeys(session, prefer=None)
+    going = [j for j in found if j.step != "done"]
+    lines = [
+        _clean(
+            f"{j.client} ({j.slug}): {_NUMBER_STEP[j.step]}; "
+            f"{'our turn' if j.turn == 'us' else 'waiting for ' + j.turn.replace('_', ' ')}"
+            + (f", last written to {_when(j.task.told_at)}" if j.task and j.task.told_at else "")
+            + ("" if j.new_numbers else "; no new number yet")
+        )
+        for j in going
+    ]
+    return _listing(
+        lines[:MAX_ROWS],
+        total=len(going),
+        shown_of="clients still moving to a new number",
+        nothing="Every client with a number is on its new one.",
+    ) + (
+        f"\n{sum(not j.new_numbers for j in going)} of them have no new number yet. Each client's "
+        "next button is on the New numbers page; nothing is sent from here."
+        if going
+        else ""
+    )
+
+
 async def _admin_call_line_requests(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -986,6 +1036,18 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         permission="admin:tenants",
         scope="platform",
         run=_admin_kyc_queue,
+    ),
+    ReadTool(
+        name="admin_new_numbers",
+        description=(
+            "Every client still moving to its new phone number: its step, whose turn it is and "
+            "when it was last written to. Use it for 'who still needs a new number', 'whose "
+            "documents can be sent', 'which old numbers can go'."
+        ),
+        parameters=_NO_ARGS,
+        permission="admin:tenants",
+        scope="platform",
+        run=_admin_new_numbers,
     ),
     ReadTool(
         name="admin_held_accounts",

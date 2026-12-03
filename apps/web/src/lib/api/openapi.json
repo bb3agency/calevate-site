@@ -18980,6 +18980,26 @@
         "title": "ClientVoiceTuningOut",
         "type": "object"
       },
+      "ClientsToMoveOut": {
+        "additionalProperties": false,
+        "description": "Clients with a number this engine cannot use. The New numbers list says who and where.",
+        "properties": {
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "without": {
+            "title": "Without",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clients",
+          "without"
+        ],
+        "title": "ClientsToMoveOut",
+        "type": "object"
+      },
       "ClientsToldOut": {
         "additionalProperties": false,
         "properties": {
@@ -28733,10 +28753,6 @@
             "title": "Numbers",
             "type": "integer"
           },
-          "numbers_in_use": {
-            "title": "Numbers In Use",
-            "type": "integer"
-          },
           "routes": {
             "title": "Routes",
             "type": "integer"
@@ -28750,8 +28766,7 @@
           "working",
           "routes",
           "documents",
-          "numbers",
-          "numbers_in_use"
+          "numbers"
         ],
         "title": "EngineLeftOut",
         "type": "object"
@@ -68720,88 +68735,6 @@
         "title": "SwitchIn",
         "type": "object"
       },
-      "SwitchNumberOut": {
-        "additionalProperties": false,
-        "properties": {
-          "answered_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answered By"
-          },
-          "calls_for": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Calls For"
-          },
-          "client": {
-            "title": "Client",
-            "type": "string"
-          },
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "held_by": {
-            "title": "Held By",
-            "type": "string"
-          },
-          "number_id": {
-            "format": "uuid",
-            "title": "Number Id",
-            "type": "string"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number_id",
-          "tenant_id",
-          "client",
-          "e164",
-          "held_by",
-          "answered_by",
-          "calls_for"
-        ],
-        "title": "SwitchNumberOut",
-        "type": "object"
-      },
-      "SwitchNumbersOut": {
-        "additionalProperties": false,
-        "properties": {
-          "numbers": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchNumberOut"
-            },
-            "title": "Numbers",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "numbers",
-          "total"
-        ],
-        "title": "SwitchNumbersOut",
-        "type": "object"
-      },
       "SwitchPreviewOut": {
         "additionalProperties": false,
         "properties": {
@@ -68820,17 +68753,6 @@
             "title": "Calls Running",
             "type": "integer"
           },
-          "numbers": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchNumberOut"
-            },
-            "title": "Numbers",
-            "type": "array"
-          },
-          "numbers_total": {
-            "title": "Numbers Total",
-            "type": "integer"
-          },
           "to": {
             "enum": [
               "fake",
@@ -68844,6 +68766,9 @@
           "to_label": {
             "title": "To Label",
             "type": "string"
+          },
+          "to_move": {
+            "$ref": "#/components/schemas/ClientsToMoveOut"
           },
           "trial_number_left": {
             "anyOf": [
@@ -68862,8 +68787,7 @@
           "to_label",
           "agents",
           "agents_total",
-          "numbers",
-          "numbers_total",
+          "to_move",
           "calls_running",
           "trial_number_left"
         ],
@@ -86269,7 +86193,7 @@
     },
     "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
       "post": {
-        "description": "Refused with `new_number_not_taken_over` until the new number answers and the client said its callers have it. Its rent stops. Needs the same confirmation as every release.",
+        "description": "Refused with `number_is_the_last_that_answers` until the new number answers and the client said its callers have it, as every release is. Its rent stops.",
         "operationId": "release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post",
         "parameters": [
           {
@@ -86972,7 +86896,7 @@
     },
     "/v1/admin/numbers/tenants/{tenant_id}/{number_id}/release": {
       "post": {
-        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it.",
+        "description": "Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name \u2014 they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it. Refused with `number_is_the_last_that_answers` unless the confirmation is `give_up_last_number:<tenant_id>:<number_id>`.",
         "operationId": "release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post",
         "parameters": [
           {
@@ -123646,7 +123570,7 @@
     },
     "/v1/ops/engine-setup/{engine}/gone": {
       "post": {
-        "description": "Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.",
+        "description": "Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there, and with `number_is_the_last_that_answers` while a client has no other number that answers, unless the confirmation is `engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.",
         "operationId": "engine_is_gone_v1_ops_engine_setup__engine__gone_post",
         "parameters": [
           {
@@ -124047,13 +123971,13 @@
     },
     "/v1/ops/engine-switch/numbers": {
       "get": {
-        "operationId": "read_numbers_left_v1_ops_engine_switch_numbers_get",
+        "operationId": "read_clients_to_move_v1_ops_engine_switch_numbers_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SwitchNumbersOut"
+                  "$ref": "#/components/schemas/ClientsToMoveOut"
                 }
               }
             },
@@ -124066,7 +123990,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Numbers in use that the engine in use cannot answer or call from",
+        "summary": "How many clients still have a number the engine in use cannot use",
         "tags": [
           "ops"
         ],

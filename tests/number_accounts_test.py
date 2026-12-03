@@ -148,7 +148,9 @@ async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_th
             f"/v1/admin/numbers/tenants/{account.tenant_id}/{given.json()['id']}/release?keep=true",
             headers={
                 **headers,
-                "X-Confirm-Action": f"release_number:{account.tenant_id}:{given.json()['id']}",
+                "X-Confirm-Action": (
+                    f"give_up_last_number:{account.tenant_id}:{given.json()['id']}"
+                ),
             },
         )
         assert back.status_code == 204, back.text
@@ -251,5 +253,4 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
     assert "background_sound" not in settings_not_followed("bolna")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
     assert "background_sound" in settings_not_followed("bolna")
-    ours = settings_not_followed("pipecat")
-    assert "reask" in ours and "loudness" not in ours and "waits_for_hello" not in ours
+    assert settings_not_followed("pipecat") == frozenset()

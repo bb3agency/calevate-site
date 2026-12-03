@@ -23,6 +23,7 @@ from calevate_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without
 from apps.api.campaigns.number_holds import close_holds_of_released_numbers
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
@@ -47,12 +48,7 @@ _LEFT_SQL: Final = text(
     "AND status IN ('running', 'paused')), "
     "(SELECT count(*) FROM engine_agent_routes WHERE engine = :engine AND active), "
     "(SELECT count(*) FROM engine_kb_routes WHERE engine = :engine), "
-    "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL), "
-    "(SELECT count(*) FROM phone_numbers n WHERE n.provider = :provider "
-    "AND n.released_at IS NULL AND (n.agent_id IS NOT NULL OR EXISTS (SELECT 1 FROM "
-    "inbound_lines l WHERE l.id = n.inbound_line_id AND l.archived_at IS NULL) OR EXISTS "
-    "(SELECT 1 FROM campaigns c WHERE c.number_id = n.id AND c.archived_at IS NULL "
-    "AND c.status IN ('scheduled', 'running', 'paused'))))"
+    "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL)"
 )
 
 _CLOSE_ROUTES: Final = text(
@@ -63,6 +59,9 @@ _CLOSE_DOCUMENTS: Final = text("DELETE FROM engine_kb_routes WHERE engine = :eng
 _CLOSE_NUMBERS: Final = text(
     "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, updated_at = now() "
     "WHERE provider = :provider AND released_at IS NULL"
+)
+_NUMBERS_HERE: Final = text(
+    "SELECT id FROM phone_numbers WHERE provider = :provider AND released_at IS NULL"
 )
 #: Handles no caller reaches: drafts' test holders, test copies, ended campaigns. A publish
 #: that found one would try to update an agent on an engine that is not there.
@@ -88,8 +87,6 @@ class Left:
     routes: int = 0
     documents: int = 0
     numbers: int = 0
-    #: Of those numbers, the ones a client's callers ring or its campaigns call from.
-    numbers_in_use: int = 0
 
     def __add__(self, other: Left) -> Left:
         return Left(*(getattr(self, f.name) + getattr(other, f.name) for f in fields(self)))
@@ -132,8 +129,22 @@ def _refuse_if_working(label: str, left: Left) -> None:
         )
 
 
+async def clients_left(engine: EngineName) -> int:
+    """Open clients whose callers would reach nobody once these numbers are closed, by the rule of
+    every release (`campaigns/last_number`)."""
+    provider = ENGINE_NUMBER_PROVIDER.get(engine)
+    count = 0
+    for tenant_id in await _accounts():
+        async with tenant_session(tenant_id) as session:
+            going = (await session.scalars(_NUMBERS_HERE, {"provider": provider})).all()
+            count += bool(going) and await left_without(
+                session, tenant_id=tenant_id, giving_up=set(going)
+            )
+    return count
+
+
 async def close_records(
-    engine: EngineName, *, label: str, actor: Principal, ip: str | None
+    engine: EngineName, *, label: str, actor: Principal, ip: str | None, knowingly: bool = False
 ) -> Left:
     """Close everything of `engine` in our records, one account at a time, and say what was
     closed. Pressing again finishes one that was interrupted and changes nothing else."""
@@ -144,6 +155,13 @@ async def close_records(
             remediation="Switch to another engine first.",
         )
     _refuse_if_working(label, await what_is_left(engine))
+    if not knowingly and (alone := await clients_left(engine)):
+        raise ProblemError.conflict(
+            LAST_NUMBER_CODE,
+            f"{alone} client{'s have' if alone > 1 else ' has'} no other number that answers, so "
+            "their callers would reach nobody.",
+            remediation="Give each its new number first, and have its callers told.",
+        )
     params = _params(engine)
     closed = Left()
     for tenant_id in await _accounts():
@@ -175,4 +193,4 @@ async def close_records(
     return closed
 
 
-__all__ = ["Left", "close_records", "what_is_left"]
+__all__ = ["Left", "clients_left", "close_records", "what_is_left"]

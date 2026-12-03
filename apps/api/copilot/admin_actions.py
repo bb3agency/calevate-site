@@ -666,6 +666,7 @@ async def _plan_admin_number_release(
 ) -> Plan:
     from sqlalchemy import text
 
+    from apps.api.campaigns.last_number import refuse_last_number
     from apps.api.tenancy.engine_workspace import engine_has_workspaces
     from apps.workers.redaction import redact
 
@@ -681,6 +682,9 @@ async def _plan_admin_number_release(
     ).first()
     if row is None:
         raise ProblemError.not_found("Phone number")
+    await refuse_last_number(
+        session, tenant_id=_viewing(actor), number_id=parsed.number_id, knowingly=False
+    )
     masked = redact(str(row[0])).text
     return Plan(
         object_id=str(parsed.number_id),
