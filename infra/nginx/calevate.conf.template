@@ -807,4 +807,16 @@ server {
         # from the first byte the app sees.
         proxy_request_buffering off;
     }
+
+    # The same, for the senders that sign nothing and carry our secret in the address instead.
+    # The error log quotes a request whole whenever the upstream does not answer, which every
+    # restart causes, and the redacted format above does not reach it. One such line is the secret
+    # of every carrier callback, and of Bolna's caller lookup. The access log still has its status.
+    location ~ ^/hooks/v1/(?:carrier/|engine/bolna$) {
+        error_log /var/log/nginx/error.log crit;
+        limit_req zone=webhooks burst=200 nodelay;
+        proxy_pass http://calevate_hooks;
+        include /etc/nginx/snippets/calevate-proxy.conf;
+        proxy_request_buffering off;
+    }
 }

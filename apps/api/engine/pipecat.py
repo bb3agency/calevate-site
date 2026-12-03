@@ -94,6 +94,7 @@ from apps.api.engine.forwarding_probe import (
     TEST_CALL_PURPOSE,
     ForwardingLegReport,
 )
+from apps.api.engine.loop_health import loop_standing
 from apps.api.engine.own_stack import (
     STUDIO_PROVIDER,
     call_variables,
@@ -106,7 +107,11 @@ from apps.api.engine.own_stack import (
     spoken_voice,
 )
 from apps.api.engine.recording_source import EngineRecordingSource
-from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
+from apps.api.engine.vendor_http import (
+    EngineRejectedError,
+    lines_busy_error,
+    request_never_sent,
+)
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.engine.voice_sessions import call_prompt, first_words
 
@@ -191,6 +196,22 @@ def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemErro
         detail=detail,
         remediation=remediation,
     )
+
+
+async def _refuse_without_a_loop() -> None:
+    """Nobody is rung while there is nothing to speak to them. The phone company accepts a dial
+    whatever state our loop is in, so without this a campaign rings its whole list while the loop
+    is down, and everybody who picks up hears silence."""
+    # Imported here: `outage` reads the engine in use from this package.
+    from apps.api.engine.outage import note_dial_failure, outage_hold_error
+
+    standing = await loop_standing(get_settings())
+    if standing == "full":
+        raise lines_busy_error()
+    if standing == "down":
+        # Counted like a dial the engine failed, so the second one holds every other.
+        await note_dial_failure()
+        raise outage_hold_error()
 
 
 # --- one call as our own document, and that document as a snapshot ------------------------
@@ -616,6 +637,7 @@ class PipecatEngine:
             movable=movable or not line.moves_on_close,
         )
         handle = records.call_ref(tenant_id, call_id)
+        await _refuse_without_a_loop()
         # Its own transaction, committed before the dial: the caller's may roll back, and a
         # phone that is ringing must leave a record behind whatever happens here.
         async with tenant_session(tenant_id) as session:
@@ -728,11 +750,16 @@ class PipecatEngine:
     async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         """None is proof nobody was rung: the row is written before the phone company is asked.
         It is asked whether it answers at all, because the hold on a failing phone company is
-        lifted by this call (`engine/outage.py`)."""
+        lifted by this call (`engine/outage.py`). So is our own loop, when the question is the
+        hold's own probe: a real id asks only whether that person was rung."""
         found = await records.find_call(reference)
         if found is not None:
             return records.call_ref(*found)
         await carrier().ping()
+        from apps.api.engine.outage import PROBE_REFERENCE, outage_hold_error
+
+        if reference == PROBE_REFERENCE and await loop_standing(get_settings()) == "down":
+            raise outage_hold_error()
         return None
 
     async def list_executions(self, *, since: datetime) -> ExecutionListing:

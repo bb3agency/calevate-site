@@ -74,6 +74,8 @@ curl -fsS https://voice.calevate.tech/healthz
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
 From then on every deploy includes it when its code changed, and three alarms watch it while calls use
 it: `voice_loop_down`, `voice_loop_secret_refused` and `voice_loop_full` (`runbooks/alarm-index.md`).
+Outgoing calls stop by themselves meanwhile (`engine_dial_hold`) and go on when it answers: nobody is rung
+to hear silence. People who ring in are not protected by this.
 
 To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
 
