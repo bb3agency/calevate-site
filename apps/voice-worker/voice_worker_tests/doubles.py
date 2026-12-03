@@ -119,6 +119,11 @@ def build(world: World) -> FastAPI:
 
     # -- our API -------------------------------------------------------------------------------
 
+    @app.get("/v1/worker/voice")
+    async def standing(request: Request) -> Response:
+        ours = request.headers.get("authorization") == f"Bearer {'t' * 32}"
+        return Response(status_code=200 if ours else 401)
+
     @app.post("/v1/worker/voice/open")
     async def open_session(request: Request) -> Response:
         if request.headers.get("authorization") != f"Bearer {'t' * 32}":

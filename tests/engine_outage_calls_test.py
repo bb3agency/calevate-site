@@ -1,9 +1,9 @@
 """Calls placed or in progress while the voice platform stops answering, and after it.
 
-The platform is the only engine, so an outage is waited out. Every test here takes the
-engine down (a request that times out or is refused, `engine_unreachable`), checks that
-nothing of ours is closed, failed, set aside or lost while it is down and that the sweeps
-stay inside their tick, then brings it back and checks the calls settle.
+Calls are never moved to another engine by themselves, so an outage is waited out. Every test here
+takes the engine down (a request that times out or is refused, `engine_unreachable`), checks that
+nothing of ours is closed, failed, set aside or lost while it is down and that the sweeps stay
+inside their tick, then brings it back and checks the calls settle.
 """
 
 from __future__ import annotations

@@ -24,6 +24,14 @@ the two is a change of address in the console, and it takes effect on the next c
 A server runs the loop when `.env.voice` is in the checkout. Without it, `scripts/vps-deploy.sh`
 leaves the loop and its public name alone.
 
+What is still missing, one line each, and the next thing to do. It changes nothing and can be run
+between any two of the steps below, and whenever the loop is in doubt:
+
+```
+cd /var/www/calevate
+sudo -u calevate env ROOT_DOMAIN=calevate.tech scripts/voice-loop-check.sh
+```
+
 **1. The name.** Add `voice` in Cloudflare as a proxied record with the same target as `api`. With
 "Full (strict)" the certificate on the server must hold it. Where certbot issued it, name every host
 again, with the new one at the end:
@@ -38,15 +46,18 @@ A Cloudflare origin certificate for `*.calevate.tech` holds it already. Either w
 sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullchain.pem"
 ```
 
-**2. The settings.** It asks for the token, so the value is not left in the shell's history:
+**2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
+`voice_worker_api_token`, under Keys and secrets. This asks for it, so the value is not left in the
+shell's history:
 
 ```
 cd /var/www/calevate
 read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u calevate sh -c 'umask 077; cat > .env.voice'; unset T
 ```
 
-**3. The loop, then its vhost.** The second command prints the `sudo install` lines for the new file
-where this account may not install it. Run them and then the command again.
+**3. The loop, then its vhost.** From GitHub, where the deploy may install nginx files by itself:
+Actions, Deploy, Run workflow, components `voice-worker nginx`. Or on the server, where the second
+command prints the `sudo install` lines for the new file: run them and then the command again.
 
 ```
 sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
@@ -54,9 +65,15 @@ sudo -u calevate scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.calevate.tech/healthz
 ```
 
-`healthz` answers `{"status": "ok", "calls": 0, "max_calls": 20, "full": false, ...}`.
+`healthz` answers `{"status": "ok", "calls": 0, "max_calls": 10, "full": false, ..., "api": "ok"}`.
+`api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
-**4. The console.** Set "Address of our call loop" to `wss://voice.calevate.tech` and press Check now.
+**4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call loop" to
+`wss://voice.calevate.tech` and press Check now.
+
+Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
+From then on every deploy includes it when its code changed, and three alarms watch it while calls use
+it: `voice_loop_down`, `voice_loop_secret_refused` and `voice_loop_full` (`runbooks/alarm-index.md`).
 
 To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
 
@@ -124,10 +141,11 @@ Agents and numbers are unaffected, and an older loop works with a newer API.
 
 ## More calls at once
 
-One process uses one CPU and no more. Raise `VOICE_MAX_CALLS` only up to the measured figure
-(`docs/VOICE-WORKER.md`, "How many calls"). Past it, start the other service as well, with the tag the
-running one has; nginx shares calls between them and a deploy then replaces one after the other, each
-waiting for its calls to end. `PIPECAT_MAX_CONCURRENT_CALLS` in the console is the total, and the
+One process uses one CPU and no more. It takes 10 calls unless `.env` says otherwise, which is for a
+server whose one CPU runs everything; with a CPU to itself set `VOICE_MAX_CALLS=20` there and deploy
+`voice-worker` (`docs/VOICE-WORKER.md`, "How many calls"). Past that, start the other service as well,
+with the tag the running one has; nginx shares calls between them and a deploy then replaces one after
+the other, each waiting for its calls to end. `PIPECAT_MAX_CONCURRENT_CALLS` in the console is the total, and the
 carrier account has a limit of its own.
 
 ## Walk whole calls before a release
@@ -173,6 +191,8 @@ Logs are one JSON line each and hold ids, never words or numbers:
 | `call_refused`, reason `claim_not_ours`, `claim_expired` or `call_over` | The stream address had no claim of ours, or one for a call that is over | One: somebody found the address, nothing to do. All: the API and the loop disagree; check `VOICE_WORKER_STREAM_URL` |
 | `call_refused` with any other reason | Our API's own answer (`number_unknown`, `no_agent`, `agent_off`, `not_published`, `not_set_up`) | Nothing is wrong with the loop. Where something of ours is, the API raised an alarm that says what to do |
 | `call_refused_full` | `MAX_CALLS` reached | "More calls at once" |
+| `loop_stuck`, then a start | The process stopped turning for half a minute and ended itself so Docker would start it again. The calls on it were lost | Keep the lines above it and open an issue |
+| `api_standing`, `said=refused` or `unreachable` | What our API said to the loop's secret has changed | `scripts/voice-loop-check.sh` |
 | `not_a_call` | Something opened the socket and did not speak as a carrier | A few are scanners. Every call: the carrier changed its first message |
 | `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam or Cartesia refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
 | `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page |

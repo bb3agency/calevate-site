@@ -1,0 +1,79 @@
+"""What the process says about itself between calls, and what it does when it hangs."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+
+import httpx
+import pytest
+from serve import Watchdog
+from voice_worker.api_client import ApiClient
+
+from voice_worker_tests.conftest import Stand, start_stand, worker_settings
+
+
+async def _api_on_healthz(stand: Stand) -> str:
+    async with httpx.AsyncClient() as http:
+        for _ in range(50):
+            facts = (await http.get(stand.address.replace("ws", "http") + "/healthz")).json()
+            if facts["api"] != "unknown":
+                break
+            await asyncio.sleep(0.05)
+    return str(facts["api"])
+
+
+@pytest.mark.parametrize("token,says", [("t" * 32, "ok"), ("another-secret-" * 3, "refused")])
+async def test_healthz_says_whether_our_api_takes_this_loop(token: str, says: str) -> None:
+    stand, running = await start_stand(worker_api_token=token)
+    try:
+        assert await _api_on_healthz(stand) == says
+    finally:
+        for server, task in reversed(running):
+            server.should_exit = True
+            await task
+
+
+@pytest.mark.parametrize(
+    "answer,standing",
+    [
+        (httpx.Response(200), "ok"),
+        (httpx.Response(401), "refused"),
+        (httpx.Response(502), "unreachable"),
+        # An API released before the question existed. Its calls work, so this is no fault.
+        (httpx.Response(404), "unknown"),
+        (httpx.ConnectError("no"), "unreachable"),
+    ],
+)
+async def test_what_the_api_answered_is_read_for_what_it_means(
+    answer: httpx.Response | Exception, standing: str
+) -> None:
+    def say(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == f"Bearer {'t' * 32}"
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(say))
+    api = ApiClient(worker_settings("http://api.test"), client=client)
+    assert await api.standing() == standing
+    await api.aclose()
+
+
+async def test_a_process_whose_loop_hangs_is_ended_so_docker_starts_it_again() -> None:
+    ended: list[int] = []
+    gone = threading.Event()
+
+    def give_up(code: int) -> None:
+        ended.append(code)
+        gone.set()
+
+    watchdog = Watchdog(stuck_s=1.5, look_every_s=0.2, give_up=give_up)
+    beating = asyncio.create_task(watchdog.beat())
+    watchdog.start()
+    await asyncio.sleep(3)
+    assert not ended, "a loop that turns is left alone"
+    time.sleep(2.5)  # noqa: ASYNC251  (the hang itself)
+    assert gone.wait(1) and ended == [1]
+    beating.cancel()

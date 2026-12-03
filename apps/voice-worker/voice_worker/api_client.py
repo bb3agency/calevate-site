@@ -57,6 +57,11 @@ class HandOverAnswer:
     say: str = ""
 
 
+#: What our API makes of this loop: `refused` is a secret that is not the console's, which would
+#: turn every call away. `unknown` until it has been asked, and from an API older than the question.
+ApiStanding = Literal["unknown", "ok", "refused", "unreachable"]
+
+
 class ApiUnavailableError(Exception):
     """Our API did not answer, so the call has no configuration to run on."""
 
@@ -86,6 +91,21 @@ class ApiClient:
 
     async def aclose(self) -> None:
         await self._http.aclose()
+
+    async def standing(self) -> ApiStanding:
+        """Would our API take a call from this loop now? Asked between calls, so a wrong secret
+        shows before a caller meets it."""
+        try:
+            answered = await self._http.get(
+                f"{self._base}{SESSIONS_PATH}", headers=self._auth, timeout=OPEN_TIMEOUT_S
+            )
+        except httpx.HTTPError:
+            return "unreachable"
+        if answered.is_success:
+            return "ok"
+        if answered.status_code in (401, 403):
+            return "refused"
+        return "unreachable" if answered.status_code >= 500 else "unknown"
 
     async def open(self, request: OpenSession) -> VoiceSession | RefusedSession:
         answered: httpx.Response | None = None

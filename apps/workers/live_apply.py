@@ -64,7 +64,9 @@ log = get_logger(__name__)
 RETRY_AFTER_S: Final = (30, 120, 600)
 #: A maintenance window refuses every publish until it closes; look again after this.
 MAINTENANCE_DEFER_S: Final = 600
-#: A run whose lease lapsed this long ago with nothing moving is resumed.
+#: A run whose lease lapsed this long ago with nothing moving is resumed. One that never started
+#: is judged by its age: every save it absorbs writes `updated_at`, so on a busy day a run whose
+#: first message was lost would look fresh for ever and hold every client's change with it.
 STALE_AFTER_S: Final = 120
 #: How often `resume_live_apply` runs (`workers/settings.py` registers it on this cadence).
 RESUME_INTERVAL_S: Final = 300
@@ -367,7 +369,8 @@ async def resume_live_apply(ctx: dict[str, Any]) -> str:
                     text(
                         "SELECT id FROM live_apply_runs WHERE status IN ('pending', 'running') "
                         "AND walked_at IS NULL AND (lease_until IS NULL OR lease_until < now()) "
-                        "AND updated_at < now() - make_interval(secs => :stale) "
+                        "AND CASE status WHEN 'pending' THEN created_at ELSE updated_at END "
+                        "< now() - make_interval(secs => :stale) "
                         "ORDER BY created_at LIMIT 50"
                     ),
                     {"stale": STALE_AFTER_S},

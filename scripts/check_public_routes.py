@@ -589,6 +589,14 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_agent_secret",
     ),
+    "GET /v1/worker/voice": PublicRoute(
+        why=(
+            "Our own call loop asking whether its secret is the console's (D-1098), so a wrong one "
+            "is seen before a call meets it. Reads nothing and answers one word. The same standing "
+            "secret as the routes below, with the same 401."
+        ),
+        credential="verify_loop",
+    ),
     "POST /v1/worker/voice/open": PublicRoute(
         why=(
             "Our own call loop (`apps/voice-worker`, D-1097) asking for the session of a call "

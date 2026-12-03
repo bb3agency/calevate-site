@@ -1,8 +1,7 @@
 """The VoiceEngine portability contract (TRD §5).
 
 Nothing outside `engine/` may import a vendor SDK or see a vendor payload shape.
-Both the `thinnest` and `fake` adapters must satisfy this Protocol and pass the
-conformance suite — the second adapter exists to keep the first one honest.
+Every adapter must satisfy this Protocol and pass the conformance suite.
 
 Everything an adapter ACCEPTS and everything it RETURNS is defined here, in our
 vocabulary. That is the whole trick: a second engine changes one package, not the

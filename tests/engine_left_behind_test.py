@@ -1,0 +1,398 @@
+"""What stays on the engine an agent moved off, and what its calls and numbers do meanwhile
+(D-1098, over `engine_switch_test`'s two engines).
+
+1. A number is pointed at whoever answers it now, or at nobody, on the engine that holds it.
+2. Once an agent has moved, what its test calls rang through on the old engine is given back.
+3. A change that the old engine accepts but does not run is never reported as reaching the
+   callers of a number left there.
+4. A campaign whose number stayed behind calls from another of the client's numbers, and waits
+   on the holds of the engine its next dial would go out on.
+5. The dial tick goes on for an engine being left, unless that one is held too.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from typing import Any
+from uuid import UUID
+
+import pytest
+import pytest_asyncio
+from apps.api.agents import service as agents_service
+from apps.api.agents.service import InboundRouting
+from apps.api.agents.verification import PublishVerification
+from apps.api.campaigns import engine_agent
+from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
+from apps.api.engine import dial_lines, get_engine, on_engine, outage
+from apps.api.engine.dial_lines import DialOrigin
+from apps.api.engine.vendor_http import ThrottleScope
+from apps.workers import campaign_dispatch
+from apps.workers import engine_switch as walk
+from arq import Retry
+from sqlalchemy import text
+from tests.engine_switch_test import (  # noqa: F401 - pytest fixtures
+    Account,
+    NamedEngine,
+    _number_on,
+    _select,
+    account,
+    engines,
+)
+from tests.test_holder_give_back_test import _draft_line, _owed
+
+pytestmark = pytest.mark.rls
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _no_hold_left_behind() -> AsyncIterator[None]:
+    yield
+    keys = [*outage.state_keys(), *[k async for k in get_redis().scan_iter("*dial_backoff*")]]
+    await get_redis().delete(*keys)
+
+
+async def _number_id(mine: Account, ref: str) -> UUID:
+    async with tenant_session(mine.tenant_id) as session:
+        found = await session.execute(
+            text("SELECT id FROM phone_numbers WHERE engine_number_ref = :r"), {"r": ref}
+        )
+        return UUID(str(found.scalar_one()))
+
+
+async def _route(mine: Account, number_id: UUID) -> InboundRouting:
+    async with tenant_session(mine.tenant_id) as session:
+        return await agents_service.route_number(session, number_id=number_id)
+
+
+async def _exec(mine: Account, sql: str, **params: Any) -> None:
+    async with tenant_session(mine.tenant_id) as session:
+        await session.execute(text(sql), params)
+
+
+# --- 1. who answers a number ---------------------------------------------------------------
+
+
+async def test_a_number_is_pointed_at_whoever_answers_it_now(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+) -> None:
+    ref = await _number_on(account, "bolna", line=False)
+    number_id = await _number_id(account, ref)
+    refs = await account.refs()
+    bolna = engines["bolna"]
+
+    assert (await _route(account, number_id)).bound == 1
+    assert bolna.inbound_agent_for(ref) == refs["agent"]
+
+    # Given to a line that is live, it is the line that answers; off the line's, nobody does.
+    await _exec(
+        account,
+        "UPDATE phone_numbers SET inbound_line_id = :l WHERE id = :i",
+        l=account.line_id,
+        i=number_id,
+    )
+    assert (await _route(account, number_id)).bound == 1
+    assert bolna.inbound_agent_for(ref) == refs["line"]
+    draft = await _draft_line(account.tenant_id, account.agent_id)
+    await _exec(
+        account, "UPDATE phone_numbers SET inbound_line_id = :l WHERE id = :i", l=draft, i=number_id
+    )
+    assert (await _route(account, number_id)).released == 1
+    assert bolna.inbound_agent_for(ref) is None
+
+    # Its agent answers it again, until the agent takes no incoming calls.
+    await _exec(
+        account, "UPDATE phone_numbers SET inbound_line_id = NULL WHERE id = :i", i=number_id
+    )
+    assert (await _route(account, number_id)).bound == 1
+    await _exec(
+        account, "UPDATE agents SET direction = 'outbound' WHERE id = :a", a=account.agent_id
+    )
+    assert (await _route(account, number_id)).released == 1
+
+    # Nobody's number, and one its client gave up.
+    await _exec(account, "UPDATE phone_numbers SET agent_id = NULL WHERE id = :i", i=number_id)
+    assert (await _route(account, number_id)).released == 1
+    await _exec(account, "UPDATE phone_numbers SET released_at = now() WHERE id = :i", i=number_id)
+    assert await _route(account, number_id) == InboundRouting(0, 0, 0, 0)
+
+
+async def test_a_number_whose_agent_was_never_put_live_answers_nobody(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+) -> None:
+    ref = await _number_on(account, "bolna", line=False)
+    number_id = await _number_id(account, ref)
+    assert (await _route(account, number_id)).bound == 1
+    await _exec(
+        account, "UPDATE agents SET engine_agent_ref = NULL WHERE id = :a", a=account.agent_id
+    )
+    assert (await _route(account, number_id)).released == 1
+    assert engines["bolna"].inbound_agent_for(ref) is None
+
+
+async def test_a_number_on_an_engine_that_attaches_its_own_is_left_to_that_engine(
+    account: Account,  # noqa: F811
+) -> None:
+    """ThinnestAI's numbers are attached by the attachment sync, never by this one."""
+    ref = await _number_on(account, "thinnest", line=False)
+    async with tenant_session(account.tenant_id) as session:
+        routed = await agents_service.route_inbound_numbers(
+            session,
+            get_engine(),
+            agent_id=account.agent_id,
+            ref=(await account.refs())["agent"],
+            answers=True,
+        )
+    # Counted, so a live agent whose only number is held there is not alarmed as answering none.
+    assert routed == InboundRouting(bound=0, released=0, failed=0, unsupported=1)
+    assert await _route(account, await _number_id(account, ref)) == InboundRouting(0, 0, 0, 0)
+
+
+# --- 2. what test calls rang through -------------------------------------------------------
+
+
+async def test_test_holders_on_the_old_engine_are_given_back_once_the_agent_has_moved(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    draft = await _draft_line(account.tenant_id, account.agent_id)
+    async with tenant_session(account.tenant_id) as session:
+        line_ref = await agents_service.publish_line(
+            session, tenant_id=account.tenant_id, line_id=draft, test=True
+        )
+    campaign_id, campaign_ref = uuid7(), f"bolna:draft{uuid.uuid4().hex[:8]}"
+    copy_ref = f"bolna:copy{uuid.uuid4().hex[:8]}"
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+                "engine_agent_ref) VALUES (:i, :t, :a, 'Not started', 'service', 'draft', :r)"
+            ),
+            {"i": campaign_id, "t": account.tenant_id, "a": account.agent_id, "r": campaign_ref},
+        )
+        await agents_service._record_test_copy(
+            session, None, tenant_id=account.tenant_id, agent_id=account.agent_id, ref=copy_ref
+        )
+    # One already made where the agent is going.
+    kept_line = await _draft_line(account.tenant_id, account.agent_id)
+    kept_ref = f"pipecat:kept{uuid.uuid4().hex[:8]}"
+    await _exec(
+        account,
+        "UPDATE inbound_lines SET engine_agent_ref = :r WHERE id = :l",
+        r=kept_ref,
+        l=kept_line,
+    )
+
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+
+    for ref in (line_ref, campaign_ref, copy_ref):
+        assert await _owed(account.tenant_id, ref) == 1, f"{ref} was left on the old engine"
+    assert await _owed(account.tenant_id, kept_ref) == 0
+    async with tenant_session(account.tenant_id) as session:
+        held = await session.execute(
+            text(
+                "SELECT (SELECT engine_agent_ref FROM inbound_lines WHERE id = :l), "
+                "(SELECT engine_agent_ref FROM campaigns WHERE id = :c), "
+                "(SELECT engine_agent_ref FROM inbound_lines WHERE id = :k)"
+            ),
+            {"l": draft, "c": campaign_id, "k": kept_line},
+        )
+        assert tuple(held.one()) == (None, None, kept_ref)
+        assert await agents_service.test_copy_ref(session, account.agent_id) is None
+        # Asked again, there is nothing left there to give back.
+        again = await agents_service.give_back_test_holders_elsewhere(
+            session, tenant_id=account.tenant_id, agent_id=account.agent_id, engine="pipecat"
+        )
+    assert again == 0
+
+
+# --- 3. a change for callers of a number left behind ---------------------------------------
+
+
+async def test_a_change_the_old_engine_does_not_run_is_tried_again_and_then_said(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _number_on(account, "bolna", line=False)
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+
+    async def stale(*_a: Any, **_kw: Any) -> PublishVerification:
+        return PublishVerification(state="not_applied", detail="It still says the old opening.")
+
+    raised: list[str] = []
+    monkeypatch.setattr(walk, "alert", lambda _stage, code, **_kw: raised.append(code))
+    payload = {
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+        "line_id": None,
+        "engine": "bolna",
+        "engine_agent_ref": before["agent"],
+    }
+    with monkeypatch.context() as patched:
+        patched.setattr(agents_service, "verify_publish", stale)
+        with pytest.raises(Retry):
+            await walk.refresh_left_engine_agent({"job_try": 1}, payload)
+        assert raised == []
+        assert await walk.refresh_left_engine_agent({"job_try": 99}, payload) == "not_refreshed"
+        assert raised == ["left_engine_agent_not_refreshed"]
+    assert await walk.refresh_left_engine_agent({"job_try": 1}, payload) == "refreshed"
+
+
+async def test_a_line_held_to_forward_is_told_on_the_old_engine_in_the_way_it_can(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The engine in use hands callers to the owner's phone; the one a number was left on can
+    only change what its agent says, so its callers are not left with the broken voice."""
+    await _number_on(account, "bolna", line=False)
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    now = await account.refs()
+    forwarded: list[str] = []
+
+    async def forward_line(ref: str, **said: str) -> None:
+        assert said["phone_e164"] == "+919000000071"
+        forwarded.append(ref)
+
+    here, left = engines["pipecat"], engines["bolna"]
+    monkeypatch.setattr(here, "forward_line", forward_line, raising=False)
+
+    async def hold() -> str:
+        async with tenant_session(account.tenant_id) as session:
+            return await agents_service.apply_healer_silence(
+                session,
+                here,
+                tenant_id=account.tenant_id,
+                agent_id=account.agent_id,
+                forward_to="+919000000071",
+            )
+
+    ordinary = left._agents[before["agent"]]
+    monkeypatch.setattr(
+        left, "capabilities", left.capabilities.model_copy(update={"script_override": False})
+    )
+    assert await hold() == "forwarded"
+    assert left._agents[before["agent"]] == ordinary, "told what it cannot be told"
+    monkeypatch.setattr(
+        left, "capabilities", left.capabilities.model_copy(update={"script_override": True})
+    )
+    assert await hold() == "forwarded"
+    assert left._agents[before["agent"]].system_prompt != ordinary.system_prompt
+    assert set(forwarded) == {now["agent"], now["line"]}
+
+
+async def test_a_line_deleted_since_is_worked_on_the_selected_engine(
+    account: Account,  # noqa: F811
+) -> None:
+    async with tenant_session(account.tenant_id) as session:
+        assert await agents_service.engine_of_holder(session, line_id=uuid7()) == "bolna"
+
+
+# --- 4. the campaign's number, and its holds -----------------------------------------------
+
+
+async def _e164(mine: Account, ref: str) -> str:
+    async with tenant_session(mine.tenant_id) as session:
+        found = await session.execute(
+            text("SELECT e164 FROM phone_numbers WHERE engine_number_ref = :r"), {"r": ref}
+        )
+        return str(found.scalar_one())
+
+
+async def test_another_of_the_clients_numbers_stands_in_for_one_that_stayed_behind(
+    account: Account,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chosen = await _number_on(account, "bolna", line=False)
+    there = await _number_on(account, "pipecat", line=False)
+    number_id = await _number_id(account, chosen)
+
+    async def rings_from(engine: str) -> str | None:
+        with on_engine(engine):  # type: ignore[arg-type]
+            async with tenant_session(account.tenant_id) as session:
+                return await agents_service.resolve_caller_id(
+                    session, agent_id=account.agent_id, number_id=number_id
+                )
+
+    assert await rings_from("bolna") == await _e164(account, chosen)
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    assert await rings_from("pipecat") == await _e164(account, there)
+
+    # One the client gave up has no stand-in: the campaign says which number it calls from.
+    await _exec(account, "UPDATE phone_numbers SET provider = NULL WHERE id = :i", i=number_id)
+    with pytest.raises(ProblemError) as refused:
+        await rings_from("pipecat")
+    assert refused.value.code == agents_service.CAMPAIGN_NUMBER_UNAVAILABLE_CODE
+
+
+async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(
+    account: Account,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ref = await _number_on(account, "bolna", line=False)
+    number_id = await _number_id(account, ref)
+    via = await engine_agent.dial_for(tenant_id=account.tenant_id, campaign_id=account.campaign_id)
+    monkeypatch.setattr(outage, "alert", lambda *_a, **_kw: None)
+
+    async def wait(chosen: UUID | None = number_id, *, through: Any = via) -> float:
+        async with tenant_session(account.tenant_id) as session:
+            return await agents_service.campaign_dial_backoff_s(
+                session, agent_id=account.agent_id, number_id=chosen, via=through
+            )
+
+    # Selected but not moved: this campaign still dials on `bolna`.
+    _select(monkeypatch, "pipecat")
+    assert await wait() == 0.0
+    with on_engine("bolna"):
+        await dial_lines.start_dial_backoff(
+            None,
+            scope=ThrottleScope.NUMBER,
+            origin=DialOrigin(workspace=None, number_key=str(number_id)),
+        )
+    numbers_wait = await wait()
+    assert outage.PROBE_INTERVAL_S < numbers_wait <= dial_lines.ENGINE_BACKOFF_MAX_S
+    assert 0.0 < await wait(through=None) <= numbers_wait
+    # A number the dial would refuse anyway is refused there, with what to fix.
+    assert await wait(uuid7()) == 0.0
+
+    for _ in range(outage.TRIP_AFTER_FAILURES):
+        await outage.note_dial_failure()
+    assert await wait() > outage.PROBE_INTERVAL_S, "another engine's outage held this campaign"
+    with on_engine("bolna"):
+        for _ in range(outage.TRIP_AFTER_FAILURES):
+            await outage.note_dial_failure()
+    assert await wait() == outage.PROBE_INTERVAL_S
+
+
+# --- 5. the tick ---------------------------------------------------------------------------
+
+
+async def test_the_tick_goes_on_for_an_engine_being_left_until_that_one_is_held_too(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(outage, "alert", lambda *_a, **_kw: None)
+    _select(monkeypatch, "pipecat")
+    unused = NamedEngine(f"none-{uuid.uuid4().hex[:6]}")
+    in_reach = [engines["pipecat"], unused]
+    monkeypatch.setattr(campaign_dispatch, "engines_holding_credentials", lambda: in_reach)
+    assert not await campaign_dispatch._another_engine_dials(), "nothing of ours is there"
+    in_reach.append(engines["bolna"])
+    assert await campaign_dispatch._another_engine_dials()
+    with on_engine("bolna"):
+        for _ in range(outage.TRIP_AFTER_FAILURES):
+            await outage.note_dial_failure()
+    assert not await campaign_dispatch._another_engine_dials()

@@ -70,6 +70,14 @@ _Opened = Annotated[OpenSession, Depends(_from_the_loop(OpenSession))]
 _Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
 
 
+@router.get("", include_in_schema=False)
+async def standing(authorization: _Bearer = None) -> JSONResponse:
+    """Whether the loop's secret is ours. The loop asks between calls, so a wrong one is seen on
+    its `/healthz` and raises an alarm before anybody rings (`workers/voice_loop_watch`)."""
+    _require_loop(authorization)
+    return JSONResponse({"status": "ok"}, headers=_NO_STORE)
+
+
 @router.post("/open", include_in_schema=False)
 async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONResponse:
     _require_loop(authorization)
