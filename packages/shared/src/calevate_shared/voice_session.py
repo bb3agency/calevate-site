@@ -65,6 +65,11 @@ class HearingConfig(BaseModel):
     min_speech_ms: int | None = Field(default=None, ge=50, le=1000)
 
 
+#: More than Ops > Call words lets anybody save for one of these, over every list they are made of
+#: (`apps/api/ops/call_words_routes.MAX_LIST_ITEMS`): one word too many would end every call.
+_WORDS_MAX: Final = 2500
+
+
 class TurnTaking(BaseModel):
     """How the loop knows the caller has finished, and a listener's word from an interruption.
     The words come with the session so that one the founder edits reaches the next call."""
@@ -84,13 +89,13 @@ class TurnTaking(BaseModel):
     #: A sound that goes on this long without a new word is a noise, and the caller is done.
     noise_wait_ms: int = Field(default=2000, ge=500, le=10_000)
     #: Said while the agent speaks, these only show that the person is listening.
-    listening: list[str] = Field(default_factory=list, max_length=600)
+    listening: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: These stop the agent at once, however few words it takes to interrupt it.
-    stop: list[str] = Field(default_factory=list, max_length=200)
+    stop: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: A sentence that ends on one of these has more to come.
-    more_to_come: list[str] = Field(default_factory=list, max_length=300)
+    more_to_come: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: Digits as they are said.
-    digits: list[str] = Field(default_factory=list, max_length=300)
+    digits: list[str] = Field(default_factory=list, max_length=_WORDS_MAX)
     #: A pattern found in a line of the agent's that asks for a phone number.
     number_question: str = Field(default="", max_length=4000)
 
