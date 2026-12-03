@@ -41,14 +41,13 @@ from apps.api.agents.service import refresh_left_agent
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.platform_config import refresh
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, known_engine
 from apps.api.ops.engine_switch import move_one, queue_walk
-from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
+from apps.workers.live_apply import read_what_was_saved
 
 log = get_logger(__name__)
 
@@ -100,13 +99,6 @@ _ADD_FAILURE: Final = text(
 )
 
 
-async def _reload() -> None:
-    """The setting saved a second ago and the spoken style, as `live_apply` re-reads them: the
-    walk must publish what is in force, not this process's last poll of it."""
-    await refresh()
-    await refresh_spoken_style()
-
-
 async def _record_failure(
     run_id: UUID, *, tenant_id: UUID, agent_id: UUID, exc: BaseException
 ) -> None:
@@ -140,15 +132,15 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
     """Walk one batch of a switch. Idempotent: an agent already moved changes nothing."""
     del ctx
     run_id = UUID(str(payload["run_id"]))
-    await _reload()
+    await read_what_was_saved()
     async with untenanted_session() as session:
         run = (await session.execute(_CLAIM, {"id": run_id, "lease": LEASE_S})).first()
     if run is None:
         return "not_claimed"
     to = str(run[0])
     if to != get_settings().engine or known_engine(to) is None:
-        # This process has not read the new selection yet, or somebody changed it outside the
-        # switch. Nothing is moved to an engine that is not selected; the resume cron asks again.
+        # Somebody changed it outside the switch. Nothing is moved to an engine that is not
+        # selected; the resume cron asks again.
         log.info("engine_switch_waits_for_selection", extra={"run_id": str(run_id)})
         return "not_selected"
     async with untenanted_session() as session:
@@ -249,7 +241,7 @@ async def move_agent_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     run_id = UUID(str(payload["run_id"]))
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
-    await _reload()
+    await read_what_was_saved()
     async with untenanted_session() as session:
         to = (
             await session.execute(
@@ -278,8 +270,8 @@ async def move_agent_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> 
 
 
 async def resume_engine_switch(ctx: dict[str, Any]) -> str:
-    """Re-queue the open run when it stopped moving: a restarted worker, a lost continuation, a
-    maintenance window, or a process that had not read the new selection yet."""
+    """Re-queue the open run when it stopped moving: a restarted worker, a lost continuation, or
+    a maintenance window."""
     del ctx
     async with untenanted_session() as session:
         stalled = (

@@ -24,7 +24,7 @@ import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.campaigns import engine_agent
-from apps.api.campaigns.service import dispatch_blockers
+from apps.api.campaigns.service import campaign_progress, dispatch_blockers
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -142,7 +142,7 @@ def engines(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, NamedEngine]]
     monkeypatch.setattr(jobs, "call_connected_on", none_connected)
     monkeypatch.setattr(jobs, "retire_in_call_actions", no_actions)
     monkeypatch.setattr(jobs, "retire_agent_webhook", nothing)
-    monkeypatch.setattr(walk, "_reload", nothing)
+    monkeypatch.setattr(walk, "read_what_was_saved", nothing)
     _select(monkeypatch, "bolna")
     yield held
     engine_module._instances.clear()
@@ -877,8 +877,13 @@ async def test_a_number_left_behind_is_listed_until_the_client_has_another(
     assert numbered == [agents_service.NUMBER_NOT_ON_CARRIER_RULE], "one reason for one number"
     assert await to_replace() == 1
 
-    await _number_on(account, "pipecat", line=False)
+    given = await _number_on(account, "pipecat", line=False)
     assert await told() == []
+    async with tenant_session(account.tenant_id) as session:
+        shown = await campaign_progress(session, account.campaign_id)
+        assert shown["number_e164"] == await session.scalar(
+            text("SELECT e164 FROM phone_numbers WHERE engine_number_ref = :r"), {"r": given}
+        ), "the campaign page names the number that calls, not the one it lost"
 
 
 async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_selected(

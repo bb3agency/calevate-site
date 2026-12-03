@@ -547,15 +547,15 @@ def number_dial_refusal(provider: str | None, direction: str | None) -> LaunchBl
     return None
 
 
-def _where_it_calls_from[**P](
-    ask: Callable[P, Awaitable[list[LaunchBlocker]]],
-) -> Callable[P, Coroutine[Any, Any, list[LaunchBlocker]]]:
+def _where_it_calls_from[**P, R](
+    ask: Callable[P, Awaitable[R]],
+) -> Callable[P, Coroutine[Any, Any, R]]:
     """Ask on the engine the campaign is on, or will start on: which numbers can make its calls
     is that engine's to say, and while agents are being moved it is not always the selected
     one (D-1097)."""
 
     @wraps(ask)
-    async def asked(*args: P.args, **kwargs: P.kwargs) -> list[LaunchBlocker]:
+    async def asked(*args: P.args, **kwargs: P.kwargs) -> R:
         named = cast(dict[str, Any], kwargs)
         with on_engine(
             await engine_of_holder(cast(AsyncSession, args[0]), campaign_id=named["campaign_id"])
@@ -716,6 +716,19 @@ async def campaigns_without_a_number(session: AsyncSession) -> list[StoppedCampa
             for blocker in await _number_blockers(session, campaign_id=row[0])
         )
     ]
+
+
+@_where_it_calls_from
+async def _calls_from(
+    session: AsyncSession, *, campaign_id: UUID, chosen: str | None
+) -> str | None:
+    """The number that shows on the handset: the campaign's, or the one that makes its calls
+    while its own is on an engine it has left."""
+    facts = await _campaign_facts(session, campaign_id)
+    if not facts.another_number_calls:
+        return chosen
+    lines = await caller_lines(session, agent_id=facts.agent_id, workspace=facts.client_workspace)
+    return lines[0].e164
 
 
 @_where_it_calls_from
@@ -2434,7 +2447,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         # which the screen must SAY rather than leave blank, because "the platform picks
         # one at dial time" and "we could not read it" are different facts to a client
         # deciding whether to authorise the calls.
-        "number_e164": campaign[8],
+        "number_e164": await _calls_from(session, campaign_id=campaign_id, chosen=campaign[8]),
         # The campaign's own days, None when it follows the business's; the business's
         # hours and days beside them, so the screen can say what "the business's" is.
         "calling_days": list(campaign[10]) if campaign[10] is not None else None,

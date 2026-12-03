@@ -100,6 +100,7 @@ function CalevateNumbers() {
               <NumberCard
                 key={number.id}
                 number={number}
+                anotherCalls={rows.some((other) => other.places_calls)}
                 agent={agents.data?.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
@@ -141,10 +142,13 @@ const SECTIONS: SegmentedOption[] = [
 /** One number: the number, one word for its state, what happens on it, and its agent. */
 function NumberCard({
   number,
+  anotherCalls,
   agent,
   releasable,
 }: {
   number: CampaignNumber;
+  /** One of this business's numbers can call out, so nothing is needed when this one cannot. */
+  anotherCalls: boolean;
   /** The number's agent, when it has one that is not deleted. */
   agent: Agent | undefined;
   releasable: boolean;
@@ -200,7 +204,7 @@ function NumberCard({
           )}
         </p>
       )}
-      {receivesOnly && (
+      {receivesOnly && !anotherCalls && (
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />

@@ -313,6 +313,19 @@ async def test_a_write_that_publishes_through_is_seen_by_the_next_poll() -> None
     assert get_settings().self_serve_inr_per_min == Decimal("11.00")
 
 
+async def test_a_job_a_save_queued_reads_it_behind_an_old_shared_version() -> None:
+    """The version in Redis outlives a save by seconds. An engine switch read it, took the old
+    engine for the selected one and moved nobody until the five-minute resume."""
+    from apps.workers.live_apply import read_what_was_saved
+
+    await pc.refresh(force=True)
+    old = pc.snapshot().version
+    await _write_row(DEMO_KEY, '"11.00"')
+    await pc.publish_version(old)
+    await read_what_was_saved()
+    assert get_settings().self_serve_inr_per_min == Decimal("11.00")
+
+
 async def test_a_row_changed_out_of_band_is_picked_up_when_the_cached_sentinel_expires() -> None:
     """THE WORST CASE, which is the one the <10s target has to survive: nobody published
     anything — an operator edited the row in psql, or the writing process died between

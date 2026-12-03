@@ -189,15 +189,19 @@ async def _queue_retry(run_id: UUID, *, tenant_id: UUID, agent_id: UUID) -> None
         await queue_agent_retry(session, run_id, tenant_id=tenant_id, agent_id=agent_id)
 
 
+async def read_what_was_saved() -> None:
+    """The settings and the founder's spoken style (D-744) as stored now, for a job a save queued:
+    it must publish the saved value. Forced, because the shared version number a plain `refresh`
+    compares can itself be some seconds old."""
+    await refresh(force=True)
+    await refresh_spoken_style()
+
+
 async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Walk one batch of a run. Idempotent: converging an agent twice changes nothing."""
     del ctx
     run_id = UUID(str(payload["run_id"]))
-    # The worker may not yet have re-read a setting saved a second ago; the walk must
-    # publish the saved value, not this process's last poll of it. The same for the
-    # founder's published spoken style (D-744), which is not a setting.
-    await refresh()
-    await refresh_spoken_style()
+    await read_what_was_saved()
     engines = [engine.name for engine in engines_holding_credentials()]
     async with untenanted_session() as session:
         run = (await session.execute(_CLAIM, {"id": run_id, "lease": LEASE_S})).first()
@@ -306,10 +310,7 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
     attempt = job_try(ctx)
-    # The walk's reason (`apply_live_settings`): the first try is dispatched at once, often
-    # to a worker whose poll has not yet read the setting or spoken style just saved.
-    await refresh()
-    await refresh_spoken_style()
+    await read_what_was_saved()
     try:
         outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
     except Exception as exc:
