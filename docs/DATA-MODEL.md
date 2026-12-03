@@ -301,12 +301,10 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- f2b7c4e9d815 (D-865: the Telugu and Hindi AI sentence introduces the agent by name)
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
-  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest]
-    -- `EngineName` is `thinnest` and `fake` since D-763 (`calevate_shared.config.
-    -- SELECTABLE_ENGINES`, derived and never retyped; `agents/models.ENGINES`). The database
-    -- CHECK `ck_agents_engine_enum` still admits 'cartesia' and 'pipecat' until next
-    -- release's migration narrows it (hard rule 8); nothing writes them. 'bolna' left with
-    -- D-639; 'thinnest' returned with D-678 (migration f3a8c61d2e57).
+  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest,bolna,pipecat]
+    -- `calevate_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
+    -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
+    -- 'cartesia', which nothing writes.
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
     -- stays, its calls and leads stay readable, and the agent can be restored to `paused`.
     -- `ck_agents_archived_at_matches_status` is an EQUIVALENCE, not an implication —
@@ -473,7 +471,9 @@ voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_re
   UNIQUE(carrier_call_id, carrier) WHERE carrier_call_id IS NOT NULL)
   -- One call of our own loop (D-1097), written before the phone rings. The two numbers, what
   -- the dial carried and the loop's report (transcript included) are sealed envelopes bound to
-  -- the call. `workers/voice_calls` clears them 3 days after the call settles and deletes the
+  -- the call. A caller who comes back from a transfer nobody answered is the same row: the parts
+  -- already over are in `dial_sealed` (`engine/voice_parts`), the hand-over columns are the
+  -- latest try's, and `report_sealed` is in the end one report of them all (D-1098). `workers/voice_calls` clears them 3 days after the call settles and deletes the
   -- row after 30; both erasures clear them at once. FORCEd RLS, plus a SELECT of the one call
   -- `app.voice_call_key` names (`db/session.voice_call_session`).
 phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, series ENUM[140,160,standard],

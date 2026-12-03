@@ -145,6 +145,30 @@ class CallManners(BaseModel):
     leave_on_voicemail: bool = False
 
 
+class ReportedTurn(BaseModel):
+    model_config = _STRICT
+
+    speaker: Speaker
+    text: str = Field(max_length=8000)
+    start_ms: int = Field(ge=0)
+    end_ms: int | None = None
+
+
+class CameBack(BaseModel):
+    """The caller was put through and nobody picked up: the call goes on where it was."""
+
+    model_config = _STRICT
+
+    #: What was said before, on the call's clock.
+    turns: list[ReportedTurn] = Field(default_factory=list, max_length=2000)
+    #: What the model is told happened, and what to do about it.
+    note: str
+    #: How far into the call this part begins.
+    began_ms: int = Field(ge=0)
+    #: Where the audio so far is read, so the call's one recording is put back whole.
+    recording_so_far: SecretStr | None = None
+
+
 class VoiceSession(BaseModel):
     """Everything one call runs on."""
 
@@ -166,6 +190,9 @@ class VoiceSession(BaseModel):
     manners: CallManners
     #: Where the call's audio is put when it ends; None when the call is not recorded.
     recording_url: SecretStr | None = None
+    #: Which time on the line this is, from 0, given back on the report.
+    part: int = Field(default=0, ge=0)
+    came_back: CameBack | None = None
 
 
 class RefusedSession(BaseModel):
@@ -175,15 +202,6 @@ class RefusedSession(BaseModel):
 
     refused: Literal[True] = True
     reason: str
-
-
-class ReportedTurn(BaseModel):
-    model_config = _STRICT
-
-    speaker: Speaker
-    text: str = Field(max_length=8000)
-    start_ms: int = Field(ge=0)
-    end_ms: int | None = None
 
 
 class TurnTiming(BaseModel):
@@ -240,6 +258,8 @@ class CallReport(BaseModel):
     #: A provider that failed during the call, by what it does; never its message.
     failed_provider: Literal["hearing", "thinking", "speaking", ""] = ""
     recorded: bool = False
+    #: `VoiceSession.part`. Times are on this part's own clock.
+    part: int = Field(default=0, ge=0)
 
 
 __all__ = [
@@ -251,6 +271,7 @@ __all__ = [
     "CallManners",
     "CallReport",
     "CallSpend",
+    "CameBack",
     "CarrierName",
     "EndReason",
     "HandOver",

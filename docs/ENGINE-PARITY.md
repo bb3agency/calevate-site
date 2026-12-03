@@ -23,7 +23,7 @@ shapes and our own stub servers.
 | AI and recording notices | yes | yes | yes | in the opening line on every engine; `packages/shared/src/calevate_shared/opening_notices.py` |
 | In-call actions, look-ups, the caller's details on an incoming call | yes | yes | yes | `apps/api/reliability/engine_actions.py`, `apps/api/reliability/engine_lookups.py` |
 | Opt-out, call-back and hand-over said on a call | yes | yes | yes | `apps/api/worker/engine_actions.py` |
-| Hand-over to a person | yes | yes | carrier | Plivo moves a live call; Exotel does not, so the agent offers a call-back (`apps/api/engine/carriers.py`) |
+| Hand-over to a person | yes | yes | yes | on our own loop a caller nobody picks up for comes back to the agent on the same call. Plivo moves a live call by request; on Exotel the call moves when our loop leaves it, which needs two more steps in the flow made by hand (`runbooks/carriers.md`). Until an operator turns on **The Exotel flow can put a caller through**, agents there offer a call-back instead (`apps/api/engine/carriers.py`) |
 | Remembering callers | yes | yes | yes | ThinnestAI keeps its own memory; on the others the agent is told the last calls' summaries from our records (`apps/api/crm/caller_lookup.py`, setting `caller_memory_calls_recalled`), so an erasure clears it |
 | Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
@@ -37,7 +37,7 @@ shapes and our own stub servers.
 | The healer: ringing callers through to the owner's phone | yes | absent | carrier | `can_forward_line`, `apps/api/agents/service.py`; where it cannot, callers are asked to ring later and the screen says so |
 | Drift: the live script against ours | yes | yes | yes | `apps/workers/engine_reconciliation.py` |
 | Drift: each call setting, and places besides the phone | yes | absent | absent | nothing else answers on those engines, and a publish writes and reads back the whole agent |
-| Alarms when money or a key runs out | yes | yes | yes | raised by the refusal that meets it; no engine is asked for its balance beforehand |
+| Alarms when money or a key runs out | yes | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
 | What each call cost us | yes | yes | yes | attested prices; only ThinnestAI's own charge can be checked against ours (`apps/api/engine/charges.py`) |
 | Erasing a person | yes | by hand | yes | Bolna has no per-person deletion we may call, so an operator is told (`apps/api/compliance/processor_erasure.py`) |
 | Retention and data export | yes | yes | yes | our own records |
@@ -63,7 +63,7 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 
 | Ability | ThinnestAI | Bolna | Own loop | Without it |
 |---|---|---|---|---|
-| `FindsPlacedCalls` | yes | no | yes | a dial whose answer was lost is settled when the call's own record names it, and is never guessed closed |
+| `FindsPlacedCalls` | yes | yes | yes | Bolna has no search by our id: the agent's calls created around the dial are read, and each gives our id back |
 | `ForwardsLine` | no | no | yes | ThinnestAI forwards the number itself; Bolna's callers are asked to ring later |
 | `HangsUpCalls` | yes | no | yes | no End call button |
 | `HoldsCatalogue` | yes | no | no | models come from our own list |
@@ -76,7 +76,7 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 | `ReadsOptOuts` | yes | no | no | opt-outs come from the in-call action and the transcript |
 | `ReadsProblems` | yes | no | no | the finished call names the problem (`ExecutionSnapshot.problem`) |
 | `ReadsWorkspaceEvents` | yes | no | no | there are no client workspaces |
-| `ReconcilesAgentSettings` | yes | no | no | a publish writes the whole agent |
+| `ReconcilesAgentSettings` | yes | yes | no | our own loop reads the agent from our records on every call |
 | `ReportsAnswerSurfaces` | yes | no | no | agents answer the phone only |
 | `ReportsCharges` | yes | no | no | our attested prices stand alone |
 | `ReportsOwnKeys` | yes | no | no | every key is ours |

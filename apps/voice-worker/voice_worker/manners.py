@@ -351,12 +351,13 @@ class Conductor:
             return
         self._opened = True
         self._silent_from = self._now()
+        back = self._session.came_back
         first = self._session.first_words.strip()
-        if first:
+        if first and back is None:
             await self.say(first)
             return
         self._opening_heard = True
-        self.note("The call has connected. Greet the person and begin.")
+        self.note(back.note if back else "The call has connected. Greet the person and begin.")
         await self.ask_model()
 
     # -- ending --------------------------------------------------
@@ -509,7 +510,8 @@ class Conductor:
     async def _tick_opening(self, now: float) -> None:
         if self._ready is None:
             return
-        wait = self._manners.wait_to_open_ms
+        # Whoever came back from a transfer is waiting to hear what became of it.
+        wait = None if self._session.came_back else self._manners.wait_to_open_ms
         if wait is None or (now - self._ready >= wait / 1000 and not self._caller_speaking):
             await self._open()
 

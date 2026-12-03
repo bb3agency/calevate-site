@@ -1,0 +1,9 @@
+{
+ "read": "2026-12-03",
+ "source": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+ "sha256": {
+  "exotel/connect-applet-for-agent-handover.md": "9b07e20e865e7fc101003843cc7b49e807e283b34c7db9973c3297b1542bcd05",
+  "exotel/connect-voice-ai-with-flow-api.md": "a731cf1fa06a18fb0dcb3af89232bd5fc68cf3716982a4899604fee381aeab22",
+  "exotel/voicebot-applet.md": "2e9d9760c31b088a52a8359a52425b5f4982cd30cae21a0cf104de20e3fc49f1"
+ }
+}

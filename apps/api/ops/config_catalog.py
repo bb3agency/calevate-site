@@ -307,6 +307,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="10 on a paid account to start with, rising with use (Bolna's concurrency page, "
         "2 Dec 2026). Bolna queues what is above its own limit.",
     ),
+    "bolna_low_wallet_usd": _m(
+        "voice-engine",
+        "bolna",
+        "Tell us when the Bolna wallet is low",
+        "Dollars left in the Bolna wallet that raise an alarm, checked every hour. 0 turns it off.",
+        _BOLNA,
+        details="With nothing left, Bolna places no call and answers none. Set it to a few days of "
+        "calls, so there is time to add money.",
+    ),
     "bolna_webhook_source_ips": _m(
         "voice-engine",
         "bolna",
@@ -358,6 +367,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="It stops a line left open by mistake. The agent's own time limit ends only the "
         "agent's part of the call.",
     ),
+    "hand_over_tries": _m(
+        "voice-engine",
+        "own-loop",
+        "Times a caller may be put through in one call",
+        "When nobody picks up, the caller comes back to the agent, which may try again up to this "
+        "many times.",
+        _OWN_LOOP,
+        details="Each try rings for up to half a minute while the caller waits. On Exotel it is "
+        "always one.",
+    ),
     "plivo_auth_id": _m(
         "voice-engine",
         "own-loop",
@@ -387,6 +406,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="The flow has one Voicebot step whose address is our webhook base followed by "
         "/hooks/v1/carrier/exotel/answer (runbook: carriers).",
+    ),
+    "exotel_flow_transfers": _m(
+        "voice-engine",
+        "own-loop",
+        "The Exotel flow can put a caller through",
+        "Turn it on once the flow has the Connect step and the second Voicebot step.",
+        _OWN_LOOP,
+        details="On without those steps, a caller who asks for a person is cut off (runbook: "
+        "carriers). Publish the agents that hand over again after changing it.",
     ),
     "own_stack_stt_model": _m(
         "voice-engine",
@@ -2359,8 +2387,10 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "whatsapp_message_inr": ControlHint(unit="rupees"),
     "thinnest_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
+    "bolna_low_wallet_usd": ControlHint(unit="dollars", help="0 to 100,000."),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
     "hand_over_max_minutes": ControlHint(unit="minutes", help="5 to 240."),
+    "hand_over_tries": ControlHint(unit="times", help="1 to 3."),
     "thinnest_reply_length": ControlHint(unit="tokens"),
     "thinnest_interrupt_words": ControlHint(unit="words"),
     "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),

@@ -8,6 +8,7 @@ it moves nothing that already exists (D-1097, TRD §5.0):
 - a phone number stays with the engine or carrier that rents it.
 
 **Dates.** ThinnestAI switches off on 31 Dec 2026. After that an agent still on it answers nobody.
+The whole way there, accounts and first calls included, is one page: `new-engine-go-live.md`.
 
 ## 1. Get the new engine ready
 

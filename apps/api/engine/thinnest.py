@@ -4689,7 +4689,7 @@ class ThinnestEngine:
         call = data if "event" in document and isinstance(data, dict) else document
         return wire_str(call.get("reference"))
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         """The call we placed under `reference` (our `calls.id`), in the ambient workspace,
         or None when the platform holds none.
 

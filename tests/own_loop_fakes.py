@@ -47,7 +47,9 @@ class FakeCarrier(carriers.PlivoCarrier):
     def ready(self) -> bool:
         return True
 
-    async def dial(self, *, to: str, caller_id: str, ref: str, time_limit_s: int) -> str:
+    async def dial(
+        self, *, to: str, caller_id: str, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
         if self.refuse is not None:
             raise self.refuse
         self.dials.append(
@@ -59,7 +61,9 @@ class FakeCarrier(carriers.PlivoCarrier):
         self.hung_up.append(carrier_call_id)
         return True
 
-    async def hand_over(self, carrier_call_id: str, *, ref: str, to: str, caller_id: str) -> None:
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: str, caller_id: str, number: int
+    ) -> None:
         if self.refuse is not None:
             raise self.refuse
         self.handed_over.append({"id": carrier_call_id, "ref": ref, "to": to, "from": caller_id})

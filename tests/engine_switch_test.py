@@ -31,6 +31,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_for, on_every_engine
+from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest import ThinnestEngine
@@ -930,6 +931,10 @@ async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_se
         monkeypatch.setattr(module, "engines_holding_credentials", lambda: in_reach)
     assert studio_voice_key.hosting_engine() is thinnest
     assert own_model_key._runs_own_model() is thinnest
+    # The moment after Bolna's key is first saved, before this process has read it.
+    in_reach[:] = [BolnaEngine(api_key=None)]
+    assert studio_voice_key.hosting_engine() is None, "a first set-up paged an operator"
+    assert own_model_key._runs_own_model() is None
 
 
 async def test_each_recording_is_fetched_as_its_engine_says(

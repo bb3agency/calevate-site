@@ -557,7 +557,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our own provider keys run every call on Bolna and on our own loop (D-1097).
     "engine_own_key_failed": "page",
     "carrier_not_configured": "page",
+    "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
+    # D-1098. Asked of the loop itself, before a caller finds out.
+    "voice_loop_down": "page",
+    "voice_loop_secret_refused": "page",
+    "voice_loop_full": "page",
     # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",
     # Two changes to one agent at once; the second is refused and its caller tries again.
@@ -566,6 +571,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # its rates, until the old one is revoked.
     "bolna_keys_not_installed": "page",
     "bolna_keys_missing": "attention",
+    # The call still ran, on Bolna's account and its bill.
+    "engine_own_key_not_used": "attention",
+    # Calls still run; with nothing left every one is refused, which pages on its own.
+    "bolna_wallet_low": "attention",
+    "bolna_call_limit_lower": "attention",
     "bolna_keys_repaired": "attention",
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.

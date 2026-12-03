@@ -35,6 +35,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import OWN_KEY_ENGINES
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, own_voice_key_ready
 from apps.api.core.alerting import alert
@@ -74,8 +75,12 @@ async def _current_key() -> str | None:
 
 def hosting_engine() -> HostsVoices | None:
     """The engine whose workspaces hold our key, selected or not: agents and calls left on it
-    after an engine switch still speak on that key (D-1097)."""
+    after an engine switch still speak on that key (D-1097). An engine on our own keys has no
+    workspace and is named here because one whose own key is not read yet has no capabilities to
+    say so; `bolna_keys` installs ours there."""
     for engine in engines_holding_credentials():
+        if engine.name in OWN_KEY_ENGINES:
+            continue
         if isinstance(engine, HostsVoices) and not engine.capabilities.is_ours("tts"):
             return engine
     return None

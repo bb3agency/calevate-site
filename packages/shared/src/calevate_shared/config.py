@@ -486,6 +486,9 @@ class Settings(BaseSettings):
     #: `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`). The default
     #: is the published paid-account starting figure.
     bolna_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
+    #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
+    bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
     #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
     carrier: Literal["plivo", "exotel"] = "plivo"
     plivo_auth_id: str | None = Field(default=None, max_length=64)
@@ -501,11 +504,17 @@ class Settings(BaseSettings):
     #: `<webhook base>/hooks/v1/carrier/exotel/answer`. Made once by hand in Exotel's console,
     #: because its API makes none.
     exotel_flow_id: str | None = Field(default=None, max_length=32, pattern=r"^\d+$")
+    #: That flow has the steps that put a caller through to a person and bring them back
+    #: (`runbooks/carriers.md`). Off, a caller on an Exotel line is offered a call-back instead.
+    exotel_flow_transfers: bool = False
     #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
     pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
     #: How long a caller and the person they were put through to may talk. The carrier ends
     #: the call there; the agent's own limit has ended the agent's part long before.
     hand_over_max_minutes: int = Field(default=120, ge=5, le=240)
+    #: How many times one caller may be put through. After one that nobody picks up the caller
+    #: comes back to the agent, and each try is half a minute of ringing to them.
+    hand_over_tries: int = Field(default=1, ge=1, le=3)
     #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
     #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
     #: own server its own name. Read when a call is answered, so a change moves the next call.

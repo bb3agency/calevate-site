@@ -1,8 +1,7 @@
 """The VoiceEngine portability contract (TRD §5).
 
 Nothing outside `engine/` may import a vendor SDK or see a vendor payload shape.
-Both the `thinnest` and `fake` adapters must satisfy this Protocol and pass the
-conformance suite — the second adapter exists to keep the first one honest.
+Every adapter must satisfy this Protocol and pass the conformance suite.
 
 Everything an adapter ACCEPTS and everything it RETURNS is defined here, in our
 vocabulary. That is the whole trick: a second engine changes one package, not the
@@ -6365,6 +6364,9 @@ class HandoffLeg(BaseModel):
     #: caller's whole leg, and both legs after this are the line's price alone. None where the
     #: engine bills the call to its end itself.
     engine_left_after_s: int | None = None
+    #: Nobody picked up, and the caller came back and talked with the agent (D-1098). What they
+    #: agreed stands, so no call-back is booked on our own account.
+    talked_after: bool = False
     #: A SECOND recording of the same caller exists on the vendor's side.
     #:
     #: **IT IS NOW COPIED, RETAINED AND ERASED LIKE ANY OTHER RECORDING**, and this field

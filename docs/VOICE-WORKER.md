@@ -94,9 +94,36 @@ before a release", says what it covers.
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
+| The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process hangs | A thread ends it after half a minute, and the row above applies |
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.
+
+## A caller who comes back
+
+A person a caller is put through to may not pick up. The caller then comes back to the agent, on a new
+stream and perhaps on another process: no process keeps anything of a call that has left it.
+
+1. The loop's part ends with `handed_over` and is reported like any other, its recording first.
+2. The carrier asks us what the call does next (Plivo: the `action` address of `<Dial>`; Exotel: the
+   second Voicebot step of the flow) and is given a stream address again. Busy, failed, timed out and
+   not answered come back. A conversation that is over, or a caller who hung up on the ringing, ends.
+3. `open` finds the same call and gives out its next part: `part` is 1, `first_words` is empty, and
+   `came_back` holds what was said so far and what the model is told. The agent says in its own words
+   that nobody is free and offers a call-back or to take a message. The opening and its notices are
+   not said twice.
+4. A report that is still on its way holds `open` back for up to 3 seconds. Later than that, the agent
+   goes on without the earlier words and they are added to the call when they arrive.
+5. The last part's recording is put back as one file: the audio so far, silence while the person's
+   phone rang, then the rest. When the audio so far cannot be read, what is in the store is left alone.
+
+The API makes one report of the parts (`apps/api/engine/voice_parts.py`), so a call has one row, one
+transcript on one clock and one length. The client is charged for the caller's whole time. Our cost is
+the agent's minutes for the parts together, and the line alone for the rest. The agent's time limit
+counts from the first answer, with at least 45 seconds left to agree a call-back. `HAND_OVER_TRIES`
+(Platform configuration, 1 unless changed) is how often one caller may be put through. No call-back is
+booked on our own account when the caller came back and spoke: what they agreed stands.
 
 ## The report
 
@@ -143,9 +170,9 @@ before it.
 
 **One process carries 30 calls on one CPU with no change the caller could hear; at 40 it starts to
 be late, and at 50 it is.** A second CPU barely helps, because Python runs one thread: more calls
-means more processes, one to a CPU. `MAX_CALLS` is 20 by default, a third below the measured figure,
-for what this leaves out: TLS on every socket, a slower server core than the one measured on, and
-calls all starting at once. The measuring machine (a 16-thread laptop running Docker) was also
+means more processes, one to a CPU. 20 is the most to set for one with a CPU to itself, a third below
+the measured figure, for what this leaves out: TLS on every socket, a slower server core than the one
+measured on, and calls all starting at once. The measuring machine (a 16-thread laptop running Docker) was also
 building images and running other work during some rows, so read them as about right and measure
 again on the real host before raising the cap:
 
@@ -153,13 +180,29 @@ again on the real host before raising the cap:
 python scripts/load_voice_worker.py --cpus 1 --calls 20,30,40
 ```
 
+**On a CPU it shares.** The starter server has one, with everything on it. The same measurement on
+3 Dec 2026 with the loop and two programs that never rest held to one core, where "share" is Docker's
+`cpu_shares`:
+
+| Share | Calls at once | Answer, median | Answer, 95th | Gaps in a minute of sound |
+|---|---|---|---|---|
+| 1024, the ordinary one | 10 | 608 ms | 703 ms | 0.0 |
+| 1024 | 20 | 1414 ms | 1829 ms | 131 |
+| 4096 | 10 | 590 ms | 608 ms | 0.0 |
+| 4096 | 20 | 626 ms | 849 ms | 0.4 |
+
+So `compose.voice.yml` gives the loop 4096 and 10 calls. The laptop was doing other work: one run at 20
+calls with a still larger share broke up as the ordinary one does, so 20 on a shared CPU is not proven.
+To repeat it: `--core 2 --neighbours 2 --shares 4096`.
+
 Two stalls found this way are gone (`voice_worker/warm_up.py`, `providers._gemini`): a full garbage
 collection held every call for about 110 ms, and building a Gemini client for each call for about 80.
 At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
 ## What other code must match
 
-- `POST .../hand-over` has no body. 200 means the carrier is moving the call; 409 means nobody can
+- `POST .../hand-over` has no body. 200 means the carrier is moving the call, or with `close` that it
+  will once the loop has closed its stream (Exotel); 409 means nobody can
   take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
@@ -168,6 +211,9 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 - `end_call`, `voicemail_reached` and `transfer_call_to_team` are the loop's own tools
   (`calevate_shared.voice_session.LINE_TOOLS`). A business's action of the same name reaches the
   model as `our_<name>`, because two functions of one name are refused.
+- `GET /v1/worker/voice` answers 200 to the loop's secret and 401 to another. The loop asks every
+  minute and says the answer on `/healthz` as `api`, so a wrong secret raises an alarm before a caller
+  meets it.
 - `POST .../open` is tried up to five times in 8 seconds, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
 - The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,
@@ -187,6 +233,10 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
 1. That Plivo and Exotel reach the address, stream as their pages say and end the call when the
    stream closes. Exotel's page gives 60 minutes as the longest stream.
+   After a transfer nobody answers: that Plivo does what its `action` address says, and that Exotel
+   goes on to the second Voicebot step and sends `DialCallStatus` to `dial_passthru_event_url`. Its
+   page names that address and not what it sends, so a call whose word never comes is settled by the
+   sweep within about ten minutes instead.
 2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
    first sound, on a Mumbai host, over a phone.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms` and `interrupt_words` should be.

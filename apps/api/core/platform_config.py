@@ -317,9 +317,11 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     ),
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
+    "bolna_low_wallet_usd": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),
+    "hand_over_tries": AppliesRule(LIVE),
     # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
@@ -331,6 +333,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "exotel_api_token": AppliesRule(LIVE),
     "exotel_api_host": AppliesRule(LIVE),
     "exotel_flow_id": AppliesRule(LIVE),
+    # `engine/carriers.ExotelCarrier.hands_over`, per publish, per dial and per answered call.
+    "exotel_flow_transfers": AppliesRule(LIVE),
     # `engine/carriers.stream_address`, per answered call.
     "voice_worker_stream_url": AppliesRule(LIVE),
     "voice_worker_service_host": AppliesRule(LIVE),

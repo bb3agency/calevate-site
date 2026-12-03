@@ -42,7 +42,7 @@ class _Finder(FakeEngine):
         self.asked: list[tuple[str, str | None]] = []
         self.before_answer: Any = None
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         self.asked.append((reference, current_workspace()))
         if self.before_answer is not None:
             await self.before_answer()

@@ -24,10 +24,8 @@ which would move it again behind the operator's back.
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Final
-from urllib.parse import urlsplit, urlunsplit
+from typing import Annotated
 from uuid import UUID
 
 import httpx
@@ -58,6 +56,8 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.loop_health import read_loop_health
+from apps.api.engine.own_stack import read_bolna_account
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.engine_gone import close_records, what_is_left
 
@@ -69,9 +69,6 @@ router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[EngineName, Path()]
-
-#: Long enough for our own server under load, short enough that the button answers.
-_LOOP_HEALTH_TIMEOUT_S: Final = 5.0
 
 
 def answer_address_confirmation(engine: str) -> str:
@@ -124,7 +121,10 @@ class SetupVoiceIn(_In):
 
 
 class AnswerAddressOut(_Out):
+    #: For each Voicebot step of the flow.
     address: str
+    #: For its Connect step, which puts a caller through to a person.
+    hand_over_address: str
 
 
 class SetupProbeOut(_Out):
@@ -375,7 +375,10 @@ async def show_answer_address(
         object_id=engine,
         summary={"engine": engine, "carrier": cfg.carrier},
     )
-    return AnswerAddressOut(address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"))
+    return AnswerAddressOut(
+        address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"),
+        hand_over_address=callback_address(cfg.webhook_base_url, cfg.carrier, "hand-over"),
+    )
 
 
 async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupProbeOut:
@@ -391,33 +394,55 @@ async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupPro
 
 
 async def _loop_health(cfg: Settings) -> SetupProbeOut:
-    """Our own server says whether it is taking calls. Pipecat Cloud starts a copy for each call
-    and has nothing to ask between them."""
-    label = "Our call loop"
-    if not cfg.voice_worker_stream_url:
-        return SetupProbeOut(label=label, ok=False, said="Its address is not set.")
-    if cfg.voice_worker_service_host:
-        return SetupProbeOut(
-            label=label,
-            ok=True,
-            said="Pipecat Cloud starts it for each call, so only a call tests it.",
-        )
-    parts = urlsplit(cfg.voice_worker_stream_url)
-    scheme = "https" if parts.scheme == "wss" else "http"
-    address = urlunsplit((scheme, parts.netloc, "/healthz", "", ""))
+    health = await read_loop_health(cfg)
+    ok = health.state == "hosted"
+    if health.state == "unset":
+        said = "Its address is not set."
+    elif health.state == "hosted":
+        said = "Pipecat Cloud starts it for each call, so only a call tests it."
+    elif health.state == "unreachable":
+        said = "It did not answer at its address."
+    elif health.state == "stopping":
+        said = "It answered, but is not taking calls."
+    elif health.api == "refused":
+        said = "It is running with another secret than the one saved here, so it can take no call."
+    elif health.api == "unreachable":
+        said = "It is running, but cannot reach our service."
+    else:
+        ok = True
+        said = f"It is running: {health.calls} of {health.max_calls} calls in use."
+    return SetupProbeOut(label="Our call loop", ok=ok, said=said)
+
+
+async def _bolna_account(cfg: Settings) -> list[SetupProbeOut]:
+    """Whether the account can carry calls: its money and how many it runs at once. Bolna takes a
+    dial with neither and refuses it afterwards, so nothing else says so before a call does."""
     try:
-        async with httpx.AsyncClient(timeout=_LOOP_HEALTH_TIMEOUT_S) as client:
-            answer = await client.get(address)
-    except httpx.HTTPError as exc:
-        log.warning("engine_setup_loop_unreachable", extra={"reason": type(exc).__name__})
-        return SetupProbeOut(label=label, ok=False, said="It did not answer at its address.")
-    if answer.status_code != 200:
-        return SetupProbeOut(label=label, ok=False, said="It answered, but is not taking calls.")
-    said = "It is running and taking calls."
-    with contextlib.suppress(ValueError, KeyError, TypeError):
-        facts = answer.json()
-        said = f"It is running: {int(facts['calls'])} of {int(facts['max_calls'])} calls in use."
-    return SetupProbeOut(label=label, ok=True, said=said)
+        read = await read_bolna_account({})
+    except (ProblemError, httpx.HTTPError, OSError):
+        return [SetupProbeOut(label="Bolna wallet", ok=False, said="It could not be read.")]
+    wallet, most = read or (None, None)
+    results = []
+    if wallet is not None:
+        results.append(
+            SetupProbeOut(
+                label="Bolna wallet",
+                ok=wallet > 0 and wallet >= cfg.bolna_low_wallet_usd,
+                said=f"${wallet:.2f} left."
+                + ("" if wallet >= cfg.bolna_low_wallet_usd else " Add money in Bolna."),
+            )
+        )
+    if most is not None:
+        ours = cfg.bolna_max_concurrent_calls
+        results.append(
+            SetupProbeOut(
+                label="Calls at once",
+                ok=ours <= most,
+                said=f"Bolna runs {most}, and our setting is {ours}."
+                + ("" if ours <= most else " Lower our setting."),
+            )
+        )
+    return results
 
 
 @router.post(
@@ -455,7 +480,9 @@ async def check_engine_setup(
         return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing)])
     with on_engine(engine):
         answered = await _answers(label, engine_named(engine).list_engine_numbers)
-    return SetupCheckOut(results=[answered])
+    if engine != "bolna" or not answered.ok:
+        return SetupCheckOut(results=[answered])
+    return SetupCheckOut(results=[answered, *await _bolna_account(cfg)])
 
 
 # --- trying one agent -------------------------------------------------------------------

@@ -6798,10 +6798,15 @@
           "address": {
             "title": "Address",
             "type": "string"
+          },
+          "hand_over_address": {
+            "title": "Hand Over Address",
+            "type": "string"
           }
         },
         "required": [
-          "address"
+          "address",
+          "hand_over_address"
         ],
         "title": "AnswerAddressOut",
         "type": "object"

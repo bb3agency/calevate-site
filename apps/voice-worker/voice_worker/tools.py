@@ -174,6 +174,8 @@ class CallTools:
             answer = await self._api.hand_over(self._session.engine_call_id)
             if answer.connecting:
                 self._conductor.put_through()
+                if answer.close:
+                    await self._conductor.finish("handed_over")
                 return
         self._conductor.handing_over(False)
         self._conductor.note(answer.say or _NOBODY)

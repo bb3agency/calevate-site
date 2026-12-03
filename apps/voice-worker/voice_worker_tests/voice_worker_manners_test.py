@@ -8,7 +8,7 @@ import time
 import pytest
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
-from voice_worker_tests.doubles import VOICE_CHARS_PER_S, Reply
+from voice_worker_tests.doubles import RATE, VOICE_CHARS_PER_S, Reply
 
 LONG = (
     "We open at nine in the morning and close at six in the evening on every day of the week "
@@ -26,15 +26,18 @@ async def test_talking_over_the_agent_stops_it_and_both_remember_where(
     phone = await stand.phone(key)
     await phone.until_agent_stops()
     phone.say(0.6)
+    reply_from = len(phone.received)
     await phone.until_agent_speaks()
     await asyncio.sleep(2.0)
-    before_cut = time.monotonic()
+    # Every turn tells the carrier to drop what it holds, so only the next one is the cut.
+    before_cut, turns, call.two_words_at = time.monotonic(), len(phone.clears), 0.0
     phone.say(1.0)
-    while not phone.clears or phone.last_sound_at > before_cut + 3:
+    while len(phone.clears) == turns:
         await asyncio.sleep(0.01)
-        assert time.monotonic() < before_cut + 2, "the agent was never stopped"
-    # Two words take the double half a second to hear; the rest is ours.
-    assert time.monotonic() - before_cut < 0.9
+        assert time.monotonic() < before_cut + 4, "the agent was never stopped"
+    # Counted from the second word: how long they take to hear is the double's and the machine's.
+    assert 0 < time.monotonic() - call.two_words_at < 0.4
+    await phone.until_agent_speaks()
     await phone.until_agent_stops()
     await phone.hang_up()
     report = await report_of(call)
@@ -44,7 +47,8 @@ async def test_talking_over_the_agent_stops_it_and_both_remember_where(
     assert LONG.startswith(cut) and cut != LONG.strip(), "only what was heard, in whole words"
     assert LONG[len(cut)] == " "
     heard_s = len(cut) / VOICE_CHARS_PER_S
-    assert 1.5 < heard_s < 3.8, "about the two and a half seconds that were played"
+    played_s = (phone.clears[turns] - reply_from) / (RATE * 2)
+    assert abs(heard_s - played_s) < 1, "about as much as was played"
     # The model is told the same.
     assert [c["parts"][0]["text"] for c in call.asked[1]["contents"]][2:] == [
         cut,

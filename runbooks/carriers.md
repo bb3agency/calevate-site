@@ -2,12 +2,13 @@
 
 Our own call loop (`ENGINE=pipecat`) places and answers calls on a phone carrier account of ours, and Bolna
 can use the same account (D-1097). Vendor facts are from `own-loop-findings/2026-12-02/{plivo,exotel}/`,
-read on 2 Dec 2026. The code is `apps/api/engine/carriers.py`, and the addresses the carrier calls are on
+read on 2 Dec 2026 (putting a caller through on Exotel: `own-loop-findings/2026-12-03/exotel/`). The code is `apps/api/engine/carriers.py`, and the addresses the carrier calls are on
 voice-runtime under `/hooks/v1/carrier/`.
 
 **Which one.** Plivo: we make everything it needs through its API, it can put a caller through to a
 person, and it publishes its price (₹0.38 a minute, ₹200 a number a month). Exotel: one thing is made by
-hand, a call we place cannot be put through to a person, and its price is on request.
+hand, with two more steps in it if callers are to be put through to a person, and its price is on
+request.
 
 ## Plivo
 
@@ -32,11 +33,21 @@ hand, a call we place cannot be put through to a person, and its price is on req
 2. In our console set **Exotel account SID** and **Exotel API address**, and save `exotel_api_key` and
    `exotel_api_token`. Each is tested together with the other, so save both and then press Test.
 3. **Make the flow by hand.** Its API cannot. On Switch engine, open **Our own call loop**, then Phone
-   carrier, and press **Show our address**. It holds a secret, so paste it into Exotel and nowhere else.
+   carrier, and press **Show our addresses**. They hold a secret, so paste them into Exotel and nowhere
+   else.
 
    In Exotel's App Bazaar make a flow with one **Voicebot** step and give that step the address. Put the
    flow's number, from its address in the browser, into **Exotel flow that answers calls**.
 4. Rent the number in Exotel (an ExoPhone). We attach it to the flow.
+5. **To put callers through to a person**, add two steps to the same flow:
+   1. After the Voicebot step, a **Connect** step. Set it up by URL and give it the second address.
+   2. Under the Connect step's **If nobody answers**, another **Voicebot** step with the first address
+      again. Leave **After the call conversation ends** and **We didn't dial anyone** empty: both end
+      the call, and every ordinary call ends through the second one.
+
+   Then turn on **The Exotel flow can put a caller through** (Platform configuration, Voice engine) and
+   publish again the agents that hand over. Turned on without those steps, a caller who asks for a
+   person is cut off. Test it with your own phone: let it ring out once and answer it once.
 
 ## Point our loop at the carrier
 

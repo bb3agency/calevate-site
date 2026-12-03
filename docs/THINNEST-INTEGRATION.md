@@ -86,11 +86,11 @@
 
 The founder decided three things:
 
-1. ThinnestAI becomes a voice engine, `ENGINE=thinnest`, behind the **deployment-wide** switch. Since D-763 (13 Oct 2026) it is the only engine besides the test fake.
+1. ThinnestAI becomes a voice engine, `ENGINE=thinnest`, behind the **deployment-wide** switch.
 2. ThinnestAI's own numbers are used. They were rented in their console; since D-693 a client's number is bought through our own purchase flow, in the client's workspace (§3a). Confirmed 7 Oct 2026: bringing a carrier account to ThinnestAI is not used, by decision.
 3. Voices and models come from their catalogue, with a clearly marked slot for BYOK once ThinnestAI documents how it works. For voices this is superseded by D-687 (§4a): the voice-only BYOK documented on 7 Oct carries the Studio rung, and the language model stays theirs.
 
-**There is no second engine to fall back to (D-763).** `ENGINE` accepts `thinnest` and `fake` (tests). A rollback is redeploying the previous image; the removed engine is recoverable from the git tag named in D-763.
+A rollback is redeploying the previous image, or switching to another engine that has been got ready (`runbooks/engine-switch.md`, D-1097).
 
 Evidence for every vendor fact below:
 - `thinnest-findings/mirror/` (VERIFIED-VENDOR-DOCS; the paths in this document are under its `pages/`);

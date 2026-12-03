@@ -4,25 +4,32 @@
 
 `/ws/plivo` and `/ws/exotel` take carriers' audio streams, on the same paths Pipecat Cloud's
 gateway serves, so the address our API hands a carrier differs only in its host. `/healthz`
-says how many calls are on and answers 503 once the process is stopping.
+says how many calls are on and whether our API takes this loop's secret, and answers 503 once the
+process is stopping.
 
 STOPPING. The first SIGTERM refuses new calls and lets the ones on finish, for up to
 `DRAIN_SECONDS`; calls still on then are told goodbye. The process leaves when the last report
 has been delivered. Whatever stops it must wait longer than that (`compose.voice.yml`).
+
+STUCK. Docker restarts a process that ends and never one that hangs, so a thread ends this one when
+its event loop has not turned for `_STUCK_S`.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import os
+import threading
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 from types import FrameType
 from typing import Any, Final
 
 import uvicorn
 from fastapi import FastAPI, Response, WebSocket
 from loguru import logger
-from voice_worker.api_client import ApiClient
+from voice_worker.api_client import ApiClient, ApiStanding
 from voice_worker.call import Call, settle, talk
 from voice_worker.logs import set_up_logging
 from voice_worker.recorder import clear_left_over_audio
@@ -34,6 +41,11 @@ _LAST_CALLS_S: Final = 20.0
 _LAST_REPORTS_S: Final = 60.0
 #: The carrier's own close code for "try again later".
 _BUSY: Final = 1013
+#: Between two askings of whether our API takes this loop's secret.
+_STANDING_EVERY_S: Final = 60.0
+#: A carrier gives up on a silent stream within the minute, so calls held by a process this stuck
+#: are lost already and only the next ones can be saved.
+_STUCK_S: Final = 30.0
 
 
 class Board:
@@ -45,6 +57,7 @@ class Board:
         self.settling = 0
         self.refused = 0
         self.draining = False
+        self.api: ApiStanding = "unknown"
         self.live: set[Call] = set()
 
     @property
@@ -59,7 +72,54 @@ class Board:
             "full": self.full,
             "refused": self.refused,
             "reports_pending": self.settling,
+            "api": self.api,
         }
+
+
+class Watchdog(threading.Thread):
+    """Ends the process when the event loop stops turning."""
+
+    def __init__(
+        self,
+        *,
+        stuck_s: float = _STUCK_S,
+        look_every_s: float = 5.0,
+        give_up: Callable[[int], None] = os._exit,
+    ) -> None:
+        super().__init__(name="watchdog", daemon=True)
+        self._stuck_s = stuck_s
+        self._look_every_s = look_every_s
+        self._give_up = give_up
+        self._beat = time.monotonic()
+        self._over = threading.Event()
+
+    async def beat(self) -> None:
+        while True:
+            self._beat = time.monotonic()
+            await asyncio.sleep(1)
+
+    def stop(self) -> None:
+        self._over.set()
+
+    def run(self) -> None:
+        late = 0
+        while not self._over.wait(self._look_every_s):
+            # Twice, because a machine that was paused wakes this thread before the loop can beat.
+            late = late + 1 if time.monotonic() - self._beat > self._stuck_s else 0
+            if late >= 2:
+                logger.bind(seconds=round(time.monotonic() - self._beat)).error("loop_stuck")
+                self._give_up(1)
+                return
+
+
+async def _watch_standing(board: Board, client: ApiClient) -> None:
+    while True:
+        standing = await client.standing()
+        if standing != board.api:
+            log = logger.bind(api=standing)
+            (log.info if standing == "ok" else log.warning)("api_standing")
+        board.api = standing
+        await asyncio.sleep(_STANDING_EVERY_S)
 
 
 def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None) -> FastAPI:
@@ -67,7 +127,18 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        watchdog = Watchdog()
+        watchdog.start()
+        tasks = [
+            asyncio.create_task(watchdog.beat()),
+            asyncio.create_task(_watch_standing(board, client)),
+        ]
         yield
+        watchdog.stop()
+        for task in tasks:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
         await client.aclose()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -185,4 +256,4 @@ if __name__ == "__main__":
 
     run()
 
-__all__ = ["Board", "DrainingServer", "build_app", "main", "make_server"]
+__all__ = ["Board", "DrainingServer", "Watchdog", "build_app", "main", "make_server"]

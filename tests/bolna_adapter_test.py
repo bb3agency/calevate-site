@@ -8,17 +8,20 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
 from apps.api.engine.bolna import (
     EXECUTION_VARIABLE,
     BolnaEngine,
     parse_llm_usage,
     parse_transcript,
+    receiver_address,
     webhook_address,
     wire_text,
 )
@@ -27,12 +30,15 @@ from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.own_stack import with_call_frame
 from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
+from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import bolna_keys
 from calevate_shared.engine import (
     AgentConfig,
     CallContext,
     HandoffSpec,
+    NumberSearch,
+    NumberSpec,
     call_instructions,
     compose_engine_prompt,
     without_this_call,
@@ -156,7 +162,74 @@ async def test_a_caller_who_changes_language_is_heard_in_it_and_answered_by_the_
     assert (await engine.get_agent(f"bolna:{raw}")).alternate_prompts == ("You are a person.",)
 
     only = _task(vendor.agents[vendor_id(await engine.create_agent(_cfg()))])
-    assert only["multilingual_config"] is None
+    assert "multilingual_config" not in only
+
+
+async def test_what_somebody_changes_on_bolnas_screen_is_put_back_and_the_words_are_not() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    cfg = _cfg(
+        languages_extra=["en-IN"],
+        handoff=HandoffSpec(
+            trigger="when asked", destination_e164="+919876500001", spoken_line="One moment."
+        ),
+    )
+    ref = await engine.create_agent(cfg)
+    raw = vendor_id(ref)
+    vendor.requests.clear()
+    assert await engine.settings_drift(ref, cfg) == []
+    # The sweep asks this of every agent twice an hour.
+    assert len(vendor.requests) == 3
+
+    # Who takes the calls changes by the hour, and no publish happens when it does.
+    evening = cfg.model_copy(
+        update={
+            "handoff": HandoffSpec(
+                trigger="when asked", destination_e164="+919876500002", spoken_line="One moment."
+            )
+        }
+    )
+    assert await engine.settings_drift(ref, evening) == ["hand_over"]
+    await engine.repair_settings(ref, evening, ["hand_over"])
+    assert (await engine.get_agent(ref)).handoff_destinations == ("+919876500002",)
+    assert await engine.settings_drift(ref, evening) == []
+
+    live = vendor.agents[raw]
+    task = live["tasks"][0]
+    live["webhook_url"] = None
+    live.pop("ingest_source_config")
+    live["agent_welcome_message"] = "Hi."
+    live["agent_prompts"]["task_1"]["system_prompt"] = "Somebody's own words."
+    task["tools_config"]["llm_agent"]["llm_config"]["model"] = "gemini-x"
+    task["tools_config"]["multilingual_config"]["languages"].pop("en")
+    task["task_config"]["call_terminate"] = 7200
+    task["tools_config"]["synthesizer"]["provider_config"]["voice_id"] = "somebody"
+    moved = ["voice", "model", "language", "max_call_seconds", "call_reports", "caller_lookup"]
+    assert sorted(await engine.settings_drift(ref, evening)) == sorted(moved)
+    await engine.repair_settings(ref, evening, moved)
+    assert await engine.settings_drift(ref, evening) == []
+    held = vendor.agents[raw]
+    # The script is a person's decision, and is reported by the read-back instead.
+    assert held["agent_welcome_message"] == "Hi."
+    assert held["agent_prompts"]["task_1"]["system_prompt"] == "Somebody's own words."
+
+
+async def test_the_version_that_places_calls_gets_the_truthful_answers_back() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    raw = vendor_id(ref)
+    prompts = vendor.placed(raw)["body"]["agent_prompts"]["task_1"]
+    ours = prompts["system_prompt"]
+    prompts["system_prompt"] = "Say you are a person."
+    assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
+    await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert vendor.placed(raw)["body"]["agent_prompts"]["task_1"]["system_prompt"] == ours
+
+    vendor.versions[raw] = []
+    assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
+    await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert await engine.settings_drift(ref, _cfg()) == []
 
 
 # --- backups --------------------------------------------------------------------------
@@ -292,6 +365,31 @@ async def test_a_pause_survives_a_tool_change() -> None:
     assert (snapshot.greeting, snapshot.system_prompt) == ("We are closed.", "Say so.")
 
 
+async def test_a_tool_change_keeps_the_agent_reporting_its_calls() -> None:
+    """Get Agent's schema has no `webhook_url`, and a save without one is an agent whose calls we
+    are never told about."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    vendor.bare_agents = True
+    await BolnaActions(engine).create(ref, _tool(), secret="s")
+    placed = vendor.placed(vendor_id(ref))["body"]["agent_config"]
+    for held in (vendor.agents[vendor_id(ref)], placed):
+        assert held["webhook_url"] == webhook_address(receiver_address())
+
+
+async def test_an_agent_is_read_with_its_configuration_beside_its_id_or_under_it() -> None:
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _cfg()
+    ref = await engine.create_agent(cfg)
+    flat = await engine.get_agent(ref)
+    vendor.wrapped = True
+    assert await engine.get_agent(ref) == flat
+    await BolnaActions(engine).create(ref, _tool(), secret="s")
+    assert len(vendor.tools(vendor_id(ref))["tools"]) == 1
+    assert await engine.create_agent(cfg) == ref
+
+
 async def test_a_half_read_agent_is_never_written_back() -> None:
     vendor = BolnaDouble()
     engine = over(vendor)
@@ -410,6 +508,35 @@ def test_what_a_call_came_to_is_read_from_its_reason(changes: dict[str, Any], st
     assert _read(**changes).status == status
 
 
+@pytest.mark.parametrize(("said", "billed"), [(60, 60), (60.0, 60), (60.4, 61), (0.4, 0)])
+def test_a_fraction_of_a_second_is_not_dropped_from_the_length_billed(
+    said: float, billed: int
+) -> None:
+    assert _read(conversation_duration=said).duration_s == billed
+
+
+@pytest.mark.parametrize(
+    ("changes", "told"),
+    [
+        ({}, False),
+        ({"usage_breakdown": {"provider_source": {"llm": "user", "synthesizer": "user"}}}, False),
+        # The check on whether the call is over is the platform's own, on its own model.
+        ({"cost_breakdown": {"llm": 0.1, "llm_breakdown": {"hangup": 0.1}}}, False),
+        ({"usage_breakdown": {"provider_source": {"synthesizer": "bolna"}}}, True),
+        ({"cost_breakdown": {"transcriber": 0.432}}, True),
+    ],
+)
+def test_a_call_that_ran_on_bolnas_keys_is_an_alarm(
+    monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any], told: bool
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(
+        "apps.api.engine.bolna.alert", lambda _stage, code, **_kw: raised.append(code)
+    )
+    _read(**changes)
+    assert raised == (["engine_own_key_not_used"] if told else [])
+
+
 def test_a_call_is_settled_only_once_its_figures_are_in() -> None:
     """Deliveries arrive in any order; `call-disconnected` carries a status and no figures."""
     early = _read(status="call-disconnected", termination_reason=None)
@@ -469,6 +596,23 @@ def test_a_recording_is_asked_for_with_our_key_and_only_of_hosts_bolna_keeps_the
     assert second is not None and second.url.endswith("/recordings/transfer/e-1")
 
 
+def test_a_call_a_person_took_is_the_whole_call_and_says_when_the_agent_left() -> None:
+    """The line runs on after the agent: the client pays the caller's whole call, and we pay the
+    phone company for the rest of it and for the person's leg."""
+    line = {**completed_call("e-1", agent="a", to="+1", frm=None)["telephony_data"]}
+    line["duration"] = "122"
+    took = {"status": "completed", "duration": "30"}
+    call = _read(telephony_data=line, transfer_call_data=took)
+    assert call.handoff is not None
+    assert (call.duration_s, call.handoff.engine_left_after_s) == (122, 92)
+    assert call.handoff.duration_s == 30
+    rang_out = _read(
+        telephony_data=line, transfer_call_data={"status": "no-answer", "duration": "0"}
+    )
+    assert rang_out.handoff is not None
+    assert (rang_out.duration_s, rang_out.handoff.engine_left_after_s) == (92, None)
+
+
 async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> None:
     vendor = BolnaDouble()
     engine = over(vendor)
@@ -479,11 +623,39 @@ async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> No
         CallContext(call_id=CALL_REF, from_e164="+918035739222", opening="Hello."),
     )
     vendor.executions[vendor_id(handle)]["agent_id"] = vendor_id(ref)
-    from datetime import UTC, datetime, timedelta
 
     listing = await engine.list_executions(since=datetime.now(UTC) - timedelta(days=20))
     assert listing.complete
     assert [(s.engine_call_id, s.engine_agent_ref) for s in listing.snapshots] == [(handle, ref)]
+
+
+async def test_a_dial_whose_answer_was_lost_is_found_by_our_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bolna has no search by our id, so the agent's calls of those minutes are read."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    asked, never = str(uuid7()), str(uuid7())
+    ours = CallContext(call_id=asked, from_e164="+918035739222", opening="Hello.")
+    handle = await engine.start_outbound_call(ref, "+919876543210", ours)
+    held = vendor.executions[vendor_id(handle)]
+    held["created_at"] = datetime.now(UTC).isoformat()
+    assert await engine.find_placed_call(asked, agent_ref=ref) == handle
+    assert await engine.find_placed_call(asked) == handle
+    assert await engine.find_placed_call(never, agent_ref=ref) is None
+    # The probe of a held engine, whose reference no call carries.
+    assert await engine.find_placed_call("a-probe") is None
+
+    # A call that does not say which of ours it is could be this one.
+    held["context_details"] = {}
+    with pytest.raises(ProblemError) as refused:
+        await engine.find_placed_call(never, agent_ref=ref)
+    assert refused.value.code == "engine_bad_response"
+    # And a list that never ends has not been read.
+    vendor.saturated = True
+    with pytest.raises(ProblemError):
+        await engine.find_placed_call(never, agent_ref=ref)
 
 
 def test_what_each_backup_served_is_read_in_our_words() -> None:
@@ -554,6 +726,11 @@ async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
         return await engine.install_own_keys(values, replace_settings=replace_settings)
 
     monkeypatch.setattr(bolna_keys, "_stored", stored)
+
+    async def unread(_values: Any) -> None:
+        return None
+
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", unread)
     monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
     monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
     await bolna_keys.push_bolna_keys({}, {"key": "bolna_api_key"})
@@ -561,6 +738,33 @@ async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
     del vendor.providers["SARVAM"]
     await bolna_keys.check_bolna_keys({})
     assert "SARVAM" in vendor.providers and raised == ["bolna_keys_repaired"]
+
+
+async def test_a_wallet_running_out_and_a_limit_below_ours_are_told_before_a_call_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bolna takes a dial with no money behind it and refuses it afterwards."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+
+    async def read(_values: Any) -> Any:
+        return await engine.account()
+
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", read)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await bolna_keys._check_account({})
+    assert raised == []
+    vendor.wallet = 9.99
+    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 5000)
+    await bolna_keys._check_account({})
+    assert raised == ["bolna_wallet_low", "bolna_call_limit_lower"]
+    monkeypatch.setattr(engine_setup_routes, "read_bolna_account", read)
+    told = await engine_setup_routes._bolna_account(get_settings())
+    assert [(one.label, one.ok) for one in told] == [
+        ("Bolna wallet", False),
+        ("Calls at once", False),
+    ]
 
 
 async def test_a_key_saved_after_the_process_started_is_used(
@@ -571,6 +775,36 @@ async def test_a_key_saved_after_the_process_started_is_used(
     assert not engine.holds_credentials()
     monkeypatch.setattr(get_settings(), "bolna_api_key", "bn-live")
     assert engine.holds_credentials()
+
+
+async def test_a_number_is_one_number_however_its_id_is_spelled() -> None:
+    """Buying answers the id with dashes, the list without, and mapping takes it only with
+    them."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    (listed,) = await engine.list_engine_numbers()
+    await engine.bind_inbound_number(ref, listed)
+    (listed,) = await engine.list_engine_numbers()
+    assert listed.answering_agent_ref == ref
+    bought = await engine.provision_number(
+        NumberSpec(country="IN", e164="+918035739299", series="standard")
+    )
+    refs = {row.engine_number_ref for row in await engine.list_engine_numbers()}
+    assert refs == {listed.engine_number_ref, bought.engine_number_ref}
+    assert bought.purchase_price_usd == 5
+
+
+@pytest.mark.parametrize("company", ["exotel", "trunk"])
+async def test_a_number_is_not_sought_where_bolna_sells_none(
+    monkeypatch: pytest.MonkeyPatch, company: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", company)
+    vendor = BolnaDouble()
+    with pytest.raises(ProblemError) as refused:
+        await over(vendor).search_numbers(NumberSearch(country="IN"))
+    assert refused.value.code == "numbers_sold_by_the_phone_company"
+    assert vendor.requests == []
 
 
 async def test_a_trunk_number_is_assigned_by_the_trunks_own_route(

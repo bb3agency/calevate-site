@@ -420,6 +420,8 @@ from apps.workers.voice_calls import (
 )
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
 from apps.workers.voice_comparison_key import push_voice_comparison_key
+from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
+from apps.workers.voice_loop_watch import watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
@@ -1044,6 +1046,12 @@ CRON_JOBS = [
         traced_job(sweep_voice_calls),
         walk=bounded("one scan function over open calls, capped, plus a read per due call"),
         minute=VOICE_CALL_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(watch_voice_loop),
+        walk=bounded("one existence check and one HTTP reading, taken twice when it is bad"),
+        minute=VOICE_LOOP_WATCH_MINUTES,
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

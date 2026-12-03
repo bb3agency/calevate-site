@@ -106,6 +106,32 @@ describe("the engine set-up page", () => {
     });
   });
 
+  it("shows both addresses an answering flow needs, only when asked", async () => {
+    const step = { gives_address: true, ok: false, missing: "Make the flow." };
+    const exotel: EngineSwitch = {
+      ...NOT_READY,
+      engines: NOT_READY.engines.map((engine) =>
+        engine.engine === "pipecat"
+          ? { ...engine, checks: engine.checks.map((c, i) => (i === 0 ? { ...c, ...step } : c)) }
+          : engine,
+      ),
+    };
+    await open({
+      "/v1/ops/engine-switch": exotel,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`POST ${BASE}/answer-address`]: {
+        address: "https://hooks.test/answer",
+        hand_over_address: "https://hooks.test/hand-over",
+      },
+    });
+    const ask = await screen.findByRole("button", { name: "Show our addresses" });
+    expect(screen.queryByText("https://hooks.test/answer")).toBeNull();
+    fireEvent.click(ask);
+    expect(await screen.findByText("https://hooks.test/answer")).toBeTruthy();
+    expect(screen.getByText("https://hooks.test/hand-over")).toBeTruthy();
+  });
+
   it("does not offer to move an agent before the engine is ready", async () => {
     await open({
       "/v1/ops/engine-switch": NOT_READY,

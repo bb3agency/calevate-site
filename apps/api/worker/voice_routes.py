@@ -70,10 +70,22 @@ _Opened = Annotated[OpenSession, Depends(_from_the_loop(OpenSession))]
 _Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
 
 
+@router.get("", include_in_schema=False)
+async def standing(authorization: _Bearer = None) -> JSONResponse:
+    """Whether the loop's secret is ours. The loop asks between calls, so a wrong one is seen on
+    its `/healthz` and raises an alarm before anybody rings (`workers/voice_loop_watch`)."""
+    _require_loop(authorization)
+    return JSONResponse({"status": "ok"}, headers=_NO_STORE)
+
+
 @router.post("/open", include_in_schema=False)
 async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONResponse:
     _require_loop(authorization)
-    return JSONResponse(session_json(await service.open_session(body)), headers=_NO_STORE)
+    try:
+        answer = await service.open_session(body)
+    except service.NotYetError:
+        return JSONResponse({"status": "not_yet"}, status_code=503, headers=_NO_STORE)
+    return JSONResponse(session_json(answer), headers=_NO_STORE)
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)
@@ -92,7 +104,7 @@ async def hand_over(engine_call_id: _Ref, authorization: _Bearer = None) -> JSON
     _require_loop(authorization)
     answer = await service.hand_over(engine_call_id)
     return JSONResponse(
-        {"status": answer.status, "say": answer.say},
+        {"status": answer.status, "say": answer.say, "close": answer.close},
         status_code=200 if answer.status == "connecting" else 409,
     )
 

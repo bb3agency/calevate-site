@@ -18,6 +18,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Final
 from uuid import UUID
 
@@ -84,6 +85,17 @@ async def install_bolna_keys(
     return await BolnaEngine(api_key=key).install_own_keys(
         values, replace_settings=replace_settings
     )
+
+
+async def read_bolna_account(
+    values: Mapping[str, str],
+) -> tuple[Decimal | None, int | None] | None:
+    """`BolnaEngine.account` for the same worker: the wallet in dollars and the calls it runs at
+    once. None on a deployment with no Bolna key."""
+    from apps.api.engine.bolna import BolnaEngine
+
+    key = values.get("bolna_api_key") or get_settings().bolna_api_key
+    return await BolnaEngine(api_key=key).account() if (key or "").strip() else None
 
 
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.

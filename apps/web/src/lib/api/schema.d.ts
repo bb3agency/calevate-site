@@ -19784,6 +19784,8 @@ export interface components {
         AnswerAddressOut: {
             /** Address */
             address: string;
+            /** Hand Over Address */
+            hand_over_address: string;
         };
         /**
          * AnswerIn

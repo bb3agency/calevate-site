@@ -1,0 +1,95 @@
+"""Our own call loop, asked every two minutes whether it would take a call (D-1098).
+
+Without this the first sign of a stopped loop is somebody who rang and heard nothing
+(`voice_loop_did_not_answer`). Read only while something of ours answers on the loop: while it is
+the engine in use, or while an agent or line is kept on it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Final, Literal
+
+from sqlalchemy import text
+
+from apps.api.core.alerting import alert
+from apps.api.core.settings import get_settings
+from apps.api.db.session import untenanted_session
+from apps.api.engine.loop_health import LoopHealth, read_loop_health
+
+#: Every odd minute, between the sweeps of its calls.
+WATCH_MINUTES: Final = set(range(1, 60, 2))
+#: Before a bad reading is believed. A deploy or a crash is over inside it
+#: (`docs/VOICE-WORKER.md`, "When something fails").
+SECOND_LOOK_S: Final = 20.0
+
+
+async def _in_use() -> bool:
+    if get_settings().engine == "pipecat":
+        return True
+    async with untenanted_session() as session:
+        row = await session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM engine_agent_routes "
+                "WHERE active AND left_at IS NULL AND engine = 'pipecat')"
+            )
+        )
+        return bool(row.scalar_one())
+
+
+Trouble = Literal["down", "secret", "full"]
+
+
+def trouble(health: LoopHealth) -> Trouble | None:
+    """What this reading calls for an alarm about. A loop with no address has an alarm of its own
+    (`voice_worker_not_configured`), and Pipecat Cloud has nothing to ask."""
+    if health.state in ("unreachable", "stopping"):
+        return "down"
+    if health.state != "running":
+        return None
+    if health.api == "refused":
+        return "secret"
+    return "full" if health.full else None
+
+
+def _raise(found: Trouble, health: LoopHealth) -> None:
+    if found == "down":
+        alert(
+            "WORKER_STALL",
+            "voice_loop_down",
+            detail="our call loop does not answer at its address, or answers and takes no calls. "
+            "Callers hear nothing. On its server run scripts/voice-loop-check.sh, which says what "
+            "is wrong.",
+        )
+    elif found == "secret":
+        alert(
+            "WORKER_STALL",
+            "voice_loop_secret_refused",
+            detail="our call loop holds another secret than the one saved in the console, so every "
+            "call is refused. Put the console's value in .env.voice and restart the loop.",
+        )
+    else:
+        alert(
+            "WORKER_STALL",
+            "voice_loop_full",
+            detail=f"our call loop has {health.calls} calls on and takes {health.max_calls}. The "
+            "next caller hears nothing until one ends.",
+        )
+
+
+async def watch_voice_loop(ctx: dict[str, Any]) -> str:
+    del ctx
+    if not await _in_use():
+        return "not_in_use"
+    found = trouble(await read_loop_health(get_settings()))
+    if found is None:
+        return "ok"
+    await asyncio.sleep(SECOND_LOOK_S)
+    health = await read_loop_health(get_settings())
+    if trouble(health) != found:
+        return "passing"
+    _raise(found, health)
+    return found
+
+
+__all__ = ["SECOND_LOOK_S", "WATCH_MINUTES", "trouble", "watch_voice_loop"]

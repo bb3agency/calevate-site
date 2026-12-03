@@ -102,6 +102,9 @@ STUCK_DIALING_AFTER: Final[timedelta] = timedelta(seconds=CALL_CAP_MAX_S) + time
 
 #: What the client reads on a call-back whose dial never reached the phone system.
 DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was rung; trying again."
+#: And on one the phone system took and then would not place.
+DIAL_REFUSED_RULE: Final = "engine_rejected"
+DIAL_REFUSED_REASON: Final = "This call could not be started, so nobody was rung; trying again."
 
 #: How much of the caller's stated reason we keep. It is model-written text about what a
 #: person said, arriving on an unsigned endpoint, and it is spoken back into the callback
@@ -528,16 +531,30 @@ async def settle_dialled(
     # A dial whose answer was lost and that the engine then said it never placed
     # (`not_placed_reason = 'dial_lost'`, `pipeline._settle_lost_dial`): nobody was rung, so
     # the promise goes back to `scheduled` with its attempt refunded, inside its own grace.
+    # So does one a platform that takes every dial first refused afterwards for our account
+    # (`refused`: no balance there, a number it does not hold), as `defer` does for a refusal
+    # at the dial itself.
     retried = await session.execute(
         text(
             "UPDATE scheduled_callbacks s SET status = 'scheduled', "
-            "  attempts = greatest(s.attempts - 1, 0), next_attempt_at = now(), "
-            "  last_refusal_rule = :rule, last_refusal_reason = :reason, updated_at = now() "
+            "  attempts = greatest(s.attempts - 1, 0), "
+            "  next_attempt_at = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN CAST(:next_try AS timestamptz) ELSE now() END, "
+            "  last_refusal_rule = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN :refused_rule ELSE :rule END, "
+            "  last_refusal_reason = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN :refused_reason ELSE :reason END, updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
-            "  AND c.status = 'failed' AND c.not_placed_reason = 'dial_lost'"
+            "  AND c.status = 'failed' AND c.not_placed_reason IN ('dial_lost', 'refused')"
         ),
-        {"rule": ENGINE_UNREACHABLE_CODE, "reason": DIAL_LOST_REASON},
+        {
+            "rule": ENGINE_UNREACHABLE_CODE,
+            "reason": DIAL_LOST_REASON,
+            "refused_rule": DIAL_REFUSED_RULE,
+            "refused_reason": DIAL_REFUSED_REASON,
+            "next_try": moment + RETRY_AFTER,
+        },
     )
     settled = await session.execute(
         text(

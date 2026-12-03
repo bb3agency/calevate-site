@@ -196,6 +196,18 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop has no address",
         "Every client whose calls run on our own call loop. A call connects to nothing.",
     ),
+    "voice_loop_down": _s(
+        "Our call loop is not answering",
+        "Every client whose calls run on it. Callers hear nothing and no call can be placed.",
+    ),
+    "voice_loop_secret_refused": _s(
+        "Our call loop holds the wrong secret",
+        "Every client whose calls run on it. Each call is refused as it connects.",
+    ),
+    "voice_loop_full": _s(
+        "Our call loop has no room for another call",
+        "Whoever rings next. The calls already on are not affected.",
+    ),
     "bolna_keys_not_installed": _s(
         "Our keys did not reach the Bolna account",
         "Calls on Bolna use the previous keys, or Bolna's own at its rates.",

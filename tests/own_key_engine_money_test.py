@@ -9,6 +9,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
+from apps.api.agents import service as agents_service
 from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
 from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
@@ -29,7 +30,7 @@ from apps.api.engine.bolna import BolnaEngine
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from calevate_shared.config import Settings
-from calevate_shared.engine import ExecutionSnapshot, HandoffLeg
+from calevate_shared.engine import AgentConfig, ExecutionSnapshot, HandoffLeg
 from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -115,6 +116,37 @@ def _snapshot(engine: str, ref: str, call_id: UUID, seconds: int) -> ExecutionSn
 
 
 # --- what is sold, and at which key ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+async def test_an_agent_on_our_own_keys_bills_the_own_voice_and_model_minute_once_priced(
+    engine: str, clean_prices: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our keys travel with the call, so there is no account of theirs to switch on first; the
+    minute still has to be priced."""
+    # Which models our key may run is `own_model_test`'s subject.
+    monkeypatch.setattr(agents_service, "refuse_unofferable_own_model", lambda _model: None)
+    adapter = BolnaEngine(api_key="x")
+    adapter.name = engine  # type: ignore[assignment]
+    config = AgentConfig.model_construct(engine_own_model=MODEL, engine_workspace=None)
+
+    async def placed() -> tuple[str | None, str]:
+        async with untenanted_session() as session:
+            kept, rate_key = await agents_service._own_model_in_workspace(
+                session, adapter, tenant_id=uuid7(), rate_key="byok_voice", config=config
+            )
+        return kept.engine_own_model, rate_key
+
+    with pytest.raises(ProblemError) as unpriced:
+        await placed()
+    assert unpriced.value.code == agents_service.own_model_unpriced().code
+    await _attest(engine, "byok_llm_voice", "3.10")
+    assert await placed() == (MODEL, "byok_llm_voice")
+
+
+def test_an_engine_that_is_not_on_our_keys_has_no_phone_company_of_ours() -> None:
+    with pytest.raises(ValueError, match="own keys"):
+        own_stack_costs.carrier_parts("thinnest")
 
 
 @pytest.mark.parametrize("engine", OWN_KEY)

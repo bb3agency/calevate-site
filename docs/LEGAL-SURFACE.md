@@ -469,7 +469,9 @@ to any client who bought on that sentence.
    processing outside India, so "Indian service" may not be written where a reader will take
    it for residency (see the correction in §4 above).
 
-**Speech is not ours at all (D-678, D-763).** ThinnestAI hears and speaks every call, and a
+**Speech is not ours at all while calls run on ThinnestAI (D-678).** On Bolna and on our own loop
+Sarvam hears every caller on our account, and what changes here on the day of that switch is
+`docs/legal/DRAFT-engine-switch.md` (D-1097). ThinnestAI hears and speaks every call, and a
 Studio voice is Cartesia on our key through ThinnestAI's voice-only BYOK. Sarvam runs only
 the first post-call extraction pass and the disclosed dashboard fallback, so read every
 "speech (Sarvam)" in this section as that extraction pass. The live marketing string,
@@ -989,8 +991,7 @@ is recorded and kept"* was the accurate surface of the three, so it is unchanged
 caller has instead is erasure through the client, which fixes a destruction date and
 produces a certificate, and the notice now says that.
 
-**What closes the mechanism:** not ours, and no gate holds it since gate 3 was retired
-(D-763) — it needs the engine to report a
+**What closes the mechanism:** no gate holds it — it needs the engine to report a
 per-call recording decision, or a second in-call tool once gate 8 verifies the vendor's
 custom-function behaviour.
 

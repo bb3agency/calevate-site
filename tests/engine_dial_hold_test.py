@@ -95,7 +95,7 @@ class _Engine(FakeEngine):
             raise unreachable_error(self.failure)
         return await super().start_outbound_call(ref, to, ctx)
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         self.probes += 1
         if self.down:
             raise unreachable_error(httpx.ConnectError("refused"))
@@ -391,6 +391,27 @@ async def test_lost_answers_hold_the_platform_and_are_settled_by_reference_once_
     assert after[1][1] == "queued"
 
 
+async def test_one_silent_answer_about_a_lost_dial_is_enough_for_a_visit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not held, but the engine does not answer when asked whether it placed them: nobody is
+    moved on a guess, and the visit asks once rather than timing out per call."""
+    tenant_id, campaign_id = await _campaign(("9876650041", "9876650042"))
+    engine = _Engine(failure=httpx.ReadTimeout("no answer"))
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    await campaign_dispatch._dispatch_for_campaign(
+        tenant_id, campaign_id, 2, campaigns.DEFAULT_RETRY_POLICY
+    )
+    await get_redis().delete(*outage.state_keys())
+    await _age_calls(tenant_id, 11)
+    engine.probes = 0
+
+    assert await campaign_dispatch._resolve_unconfirmed_dials(tenant_id, campaign_id) == 0
+    assert engine.probes == 1
+    assert await _contacts(tenant_id, campaign_id) == [("dialing", 1), ("dialing", 1)]
+
+
 async def test_a_held_tick_fires_no_schedule_and_spends_no_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -518,14 +539,38 @@ async def test_a_call_back_whose_answer_was_lost_waits_on_its_call_rather_than_f
     assert row["last_call_id"] is not None
 
 
-async def test_a_call_back_whose_dial_never_reached_the_engine_is_dialled_again() -> None:
+async def test_a_call_back_lost_on_an_engine_that_can_never_say_fails_and_is_not_rung_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.callback_dispatch_test import _book, _dialable_tenant, _row
+
+    tenant_id, agent_id = await _dialable_tenant()
+    _MINE.append(tenant_id)
+    callback_id = await _book(tenant_id, agent_id)
+    engine = _Engine(failure=httpx.ReadTimeout("no answer"))
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    # In reach is only an engine that keeps no record by our reference.
+    monkeypatch.setitem(engine_module._instances, "fake", FakeEngine())
+
+    outcome = await callback_worker.dispatch_due_callbacks(tenant_id, slots=5)
+
+    assert engine.dials == 1 and outcome["dialled"] == 0
+    row = await _row(tenant_id, callback_id)
+    assert (row["status"], row["last_call_id"] is not None) == ("failed", True)
+
+
+@pytest.mark.parametrize(
+    ("reason", "rule"), [("dial_lost", "engine_unreachable"), ("refused", "engine_rejected")]
+)
+async def test_a_call_back_whose_dial_rang_nobody_is_dialled_again(reason: str, rule: str) -> None:
     tenant_id, agent_id = await _tenant()
     _MINE.append(tenant_id)
     callback_id = await _callback_on(
         tenant_id,
         agent_id,
         call_status="failed",
-        reason="dial_lost",
+        reason=reason,
         ecid=UNCONFIRMED_ENGINE_CALL_PREFIX + "{call_id}",
     )
     async with tenant_session(tenant_id) as session:
@@ -534,7 +579,7 @@ async def test_a_call_back_whose_dial_never_reached_the_engine_is_dialled_again(
     assert row is not None
     assert row["status"] == "scheduled"
     assert row["attempts"] == 0
-    assert row["last_refusal_rule"] == "engine_unreachable"
+    assert row["last_refusal_rule"] == rule
 
 
 async def test_a_call_back_waiting_on_a_lost_answer_outlives_the_stuck_reaper() -> None:

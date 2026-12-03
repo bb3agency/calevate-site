@@ -80,12 +80,10 @@ _MARK_SQL: Final = (
 )
 
 
-def deletes_call_content(engine: str | None = None) -> bool:
-    """Does `engine` delete one call's content on request? By default: does any engine in
-    reach, because calls placed before an engine switch are still held where they ran."""
-    if engine is None:
-        return reachable_among(VOICE_PLATFORM_DELETING_ENGINES) is not None
-    return engine in VOICE_PLATFORM_DELETING_ENGINES
+def deletes_call_content() -> bool:
+    """Does any engine in reach delete one call's content on request? Any, not the selected
+    one: calls placed before an engine switch are still held where they ran."""
+    return reachable_among(VOICE_PLATFORM_DELETING_ENGINES) is not None
 
 
 async def queue_engine_content_deletion(

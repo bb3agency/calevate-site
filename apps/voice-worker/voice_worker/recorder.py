@@ -101,4 +101,28 @@ class Recorder:
                 both.writeframes(stereo.tobytes())
 
 
-__all__ = ["Recorder", "clear_left_over_audio"]
+def joined(before: Path | None, after: Path, began_ms: int) -> Path:
+    """One file of a call that had two parts: `before` up to `began_ms`, silence where it is
+    shorter, then `after`. Joining a file that was joined already gives the same one, so an upload
+    that is repeated loses nothing."""
+    out = after.with_name("whole.wav")
+    wanted = began_ms * SAMPLE_RATE // 1000
+    with wave.open(str(out), "wb") as whole, wave.open(str(after), "rb") as end:
+        whole.setnchannels(2)
+        whole.setsampwidth(2)
+        whole.setframerate(SAMPLE_RATE)
+        if before is not None:
+            with wave.open(str(before), "rb") as start:
+                while wanted and (frames := start.readframes(min(wanted, _COPY_FRAMES))):
+                    whole.writeframes(frames)
+                    wanted -= len(frames) // 4
+        while wanted:
+            quiet = min(wanted, _COPY_FRAMES)
+            whole.writeframes(bytes(quiet * 4))
+            wanted -= quiet
+        while frames := end.readframes(_COPY_FRAMES):
+            whole.writeframes(frames)
+    return out
+
+
+__all__ = ["Recorder", "clear_left_over_audio", "joined"]

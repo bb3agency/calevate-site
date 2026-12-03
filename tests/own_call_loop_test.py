@@ -16,7 +16,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.agents.engine_moves import leave_engine_agent
-from apps.api.agents.handoff import HANDOFF_DEGRADED_SAY
+from apps.api.agents.handoff import HANDOFF_CAME_BACK_SAY, HANDOFF_DEGRADED_SAY
 from apps.api.agents.service import (
     CREDIT_STOP_MESSAGE,
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
@@ -51,7 +51,7 @@ from apps.api.engine.thinnest_actions import (
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
 from apps.api.reliability import call_claims
-from apps.api.reliability.call_claims import inbound_claim, placed_claim
+from apps.api.reliability.call_claims import came_back_claim, inbound_claim, placed_claim
 from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
 from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
 from apps.api.worker import voice_service as service
@@ -64,7 +64,13 @@ from calevate_shared.engine import (
     HandoffSpec,
     RecallOutcome,
 )
-from calevate_shared.voice_session import END_CALL, LINE_TOOLS, SESSIONS_PATH, VoiceSession
+from calevate_shared.voice_session import (
+    END_CALL,
+    LINE_TOOLS,
+    SESSIONS_PATH,
+    ReportedTurn,
+    VoiceSession,
+)
 from sqlalchemy import text
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
@@ -243,7 +249,7 @@ async def set_call(handle: str, assignment: str, **values: Any) -> None:
 
 async def callback(handle: str | None, fields: dict[str, Any], *, kind: str = "over") -> str:
     """One callback, as `voice-runtime` queues it."""
-    key = f"plivo:{fields.get('CallUUID') or fields.get('DialALegUUID')}"
+    key = f"plivo:{fields.get('CallUUID') or fields.get('DialALegUUID') or fields['CallSid']}"
     return await voice_calls.settle_carrier_event(
         {},
         {
@@ -1126,7 +1132,200 @@ async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
     assert (await records.read_agent(place.ref)).forward is None
 
 
-async def test_exotel_never_offers_a_hand_over(
+async def _nobody_picks_up(
+    loop: httpx.AsyncClient, opened: dict[str, Any], *, first_report: bool = True
+) -> dict[str, Any]:
+    """The caller is put through, the person's phone is busy, and the caller's audio is back."""
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    moved = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
+    assert moved.json()["status"] == "connecting"
+    if first_report:
+        await report(loop, handle, end_reason="handed_over")
+    claim = came_back_claim(handle, carrier_call_id=call)
+    answer = await loop.post(f"{SESSIONS_PATH}/open", json=_signed(claim, call))
+    if answer.status_code == 200:
+        busy = {"DialALegUUID": call, "DialStatus": "busy"}
+        assert await callback(handle, busy, kind="person") == "person:earlier"
+    return {**answer.json(), "_carrier_call_id": call, "_status": answer.status_code}
+
+
+async def test_a_caller_nobody_picked_up_for_is_back_with_the_agent_on_the_same_call(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    back = await _nobody_picks_up(loop, opened)
+    so_far = back["came_back"]
+    assert (back["engine_call_id"], back["part"], back["first_words"]) == (handle, 1, "")
+    assert [turn["text"] for turn in so_far["turns"]] == ["Namaskaram.", "Appointment kavali."]
+    assert so_far["note"] == HANDOFF_CAME_BACK_SAY and so_far["recording_so_far"]
+    # Once is all the console allows, so nobody is offered again and nobody is rung.
+    assert back["hand_over"] is None
+    again = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
+    assert again.status_code == 409 and len(carrier.handed_over) == 1
+    # An answer lost on the way is asked for again, and is the same one.
+    claim = came_back_claim(handle, carrier_call_id=back["_carrier_call_id"])
+    same = await loop.post(f"{SESSIONS_PATH}/open", json=_signed(claim, back["_carrier_call_id"]))
+    assert (same.json()["part"], same.json()["came_back"]["turns"]) == (1, so_far["turns"])
+
+    row = await records.read_call(handle)
+    began = row.facts().began_ms
+    ended = row.answered_at + timedelta(milliseconds=began, seconds=20)
+    await report(
+        loop,
+        handle,
+        part=1,
+        answered_at=ended - timedelta(seconds=20),
+        ended_at=ended,
+        turns=[ReportedTurn(speaker="caller", text="Call me at five.", start_ms=3000)],
+    )
+    over = {"CallUUID": back["_carrier_call_id"], "CallStatus": "completed", "Duration": "140"}
+    assert await callback(handle, over) == "already_settled"
+    assert await ingests(handle) == 1
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert [turn.text for turn in snapshot.transcript] == [
+        "Namaskaram.",
+        "Appointment kavali.",
+        "Call me at five.",
+    ]
+    assert snapshot.transcript[-1].start_ms == began + 3000
+    assert snapshot.duration_s == round((ended - row.answered_at).total_seconds())
+    assert snapshot.llm_usage is not None and snapshot.llm_usage.input_tokens == 1800
+    leg = snapshot.handoff
+    assert leg is not None and (leg.outcome, leg.duration_s) == ("unreached", 0)
+    assert leg.talked_after and leg.engine_left_after_s == 42 + 20
+
+
+async def test_the_agent_is_told_what_was_said_though_the_first_report_is_late(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", 600.0)
+    with alert_scope() as raised:
+        early = await _nobody_picks_up(loop, opened, first_report=False)
+    assert (early["_status"], early["status"], raised) == (503, "not_yet", [])
+    # Past the wait the caller is answered without it, and it is added when it comes.
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    back = await _nobody_picks_up(loop, opened, first_report=False)
+    assert back["part"] == 1 and back["came_back"]["turns"] == []
+    last = [ReportedTurn(speaker="caller", text="Thank you.", start_ms=1000)]
+    await report(loop, handle, part=1, turns=last)
+    await report(loop, handle, part=0, end_reason="handed_over")
+    await report(loop, handle, part=0, end_reason="handed_over")
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert {turn.text for turn in snapshot.transcript} == {
+        "Namaskaram.",
+        "Appointment kavali.",
+        "Thank you.",
+    }
+    # Settled once, read again once for the words that came late.
+    assert await ingests(handle) == 2
+
+
+async def test_the_words_before_a_transfer_are_kept_when_the_rest_is_lost(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    await _nobody_picks_up(loop, opened)
+    over = {
+        "CallUUID": opened["_carrier_call_id"],
+        "CallStatus": "completed",
+        "Duration": "140",
+        "AnswerTime": "x",
+    }
+    assert await callback(handle, over) == "awaiting_report"
+    await set_call(
+        handle,
+        "carrier_over_at = now() - make_interval(mins => 11), "
+        "created_at = now() - make_interval(mins => 20)",
+    )
+    await voice_calls.sweep_voice_calls({})
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert snapshot.duration_s == 140 and len(snapshot.transcript) == 2
+
+
+async def test_the_agents_limit_is_counted_once_across_a_transfer(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _somebody_on_duty(place)
+    for gone in (100, 100_000):
+        opened = await rings(loop, place.e164)
+        handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+        await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
+        await report(loop, handle, end_reason="handed_over")
+        await set_call(handle, "answered_at = now() - make_interval(secs => :s)", s=gone)
+        claim = came_back_claim(handle, carrier_call_id=call)
+        back = (await loop.post(f"{SESSIONS_PATH}/open", json=_signed(claim, call))).json()
+        left = back["manners"]["max_call_seconds"]
+        wanted = max(opened["manners"]["max_call_seconds"] - gone, service.CAME_BACK_AT_LEAST_S)
+        assert wanted - 2 <= left <= wanted
+
+
+async def test_a_second_try_is_the_clients_to_allow_and_is_its_own_transfer(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "hand_over_tries", 2)
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    back = await _nobody_picks_up(loop, opened)
+    assert back["hand_over"] is not None
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    late = {"DialALegUUID": call, "DialStatus": "busy", "transfer": "1"}
+    assert await callback(handle, late, kind="person") == "person:earlier"
+    await report(loop, handle, part=1, end_reason="handed_over")
+    second = {"DialALegUUID": call, "transfer": "2"}
+    await callback(handle, {**second, "DialAction": "answer"}, kind="person")
+    talked = {**second, "DialAction": "hangup", "DialBLegDuration": "90"}
+    await callback(handle, talked, kind="person")
+    over = {"CallUUID": call, "CallStatus": "completed", "Duration": "240", "AnswerTime": "x"}
+    assert await callback(handle, over) == "closed_after_hand_over"
+    leg = (await PipecatEngine().get_execution(handle)).handoff
+    assert leg is not None and (leg.outcome, leg.duration_s) == ("connected", 90)
+    assert (await records.read_call(handle)).facts().parts[0].seconds == 42
+
+
+async def test_a_caller_exotel_put_through_is_moved_when_our_loop_leaves(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its flow asks us who to ring once the stream has closed, and one address answers both of
+    its Voicebot steps, so the caller who comes back is known by when."""
+    for name, value in (
+        ("carrier", "exotel"),
+        ("exotel_flow_id", "4242"),
+        ("exotel_flow_transfers", True),
+        ("hand_over_tries", 3),
+    ):
+        monkeypatch.setattr(get_settings(), name, value)
+    await _somebody_on_duty(place)
+    call = uuid.uuid4().hex
+
+    async def open_it() -> httpx.Response:
+        claim = inbound_claim(call, from_number=CALLER, to_number=place.e164)
+        return await loop.post(
+            f"{SESSIONS_PATH}/open", json={**_signed(claim, call), "carrier": "exotel"}
+        )
+
+    opened = (await open_it()).json()
+    handle = opened["engine_call_id"]
+    moved = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
+    assert (moved.status_code, moved.json()["close"]) == (200, True)
+    await report(loop, handle, end_reason="handed_over")
+    rang = {"CallSid": call, "DialCallStatus": "busy", "DialCallDuration": "9"}
+    assert await callback(handle, rang, kind="person") == "person:busy"
+    assert (await records.read_call(handle)).hand_over_s is None, "ringing is not talking"
+    back = (await open_it()).json()
+    assert (back["engine_call_id"], back["part"]) == (handle, 1)
+    # The flow has one Connect step, whatever the console allows elsewhere.
+    assert back["hand_over"] is None
+
+
+async def test_exotel_offers_a_hand_over_only_once_its_flow_is_drawn_for_it(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "carrier", "exotel")
@@ -1136,6 +1335,9 @@ async def test_exotel_never_offers_a_hand_over(
     assert not can_forward_line(engine)
     with pytest.raises(ProblemError):
         await engine.create_agent(_filled(place.tenant, place.agent))
+    monkeypatch.setattr(get_settings(), "exotel_flow_id", "4242")
+    monkeypatch.setattr(get_settings(), "exotel_flow_transfers", True)
+    assert engine.capabilities.in_call_handoff
 
 
 # --- what the agent can do in a call --------------------------------------------------------

@@ -8,84 +8,54 @@ mirrors this manual for other coding agents.
 
 ## What this system is (30 seconds)
 
-Clients get AI phone agents (inbound receptionist + outbound campaigns). **The engine is
-ThinnestAI (`ENGINE=thinnest`, production since 7 Oct 2026)**: it hosts the whole call — its
-own numbers, telephony, STT, LLM, TTS and recording (D-678..D-682).
+Clients get AI phone agents (inbound receptionist + outbound campaigns). What carries their calls is
+the **engine**, and `ENGINE` is an operator's console setting: `thinnest`, `bolna`, `pipecat` or `fake`
+(tests only). **Production runs on ThinnestAI, which switches off on 31 Dec 2026.** Bolna and our own
+call loop are built beside it, and the operator's switch must break nothing (D-1097, founder, 2 Dec
+2026, reversing D-639 and D-763). Neither new engine has carried a real call yet: OPERATIONS §2's
+E-series lists what only a real account can prove.
 
-**ThinnestAI switches off on 31 Dec 2026, so two more engines are built beside it (D-1097, founder,
-2 Dec 2026, reversing D-639 and D-763).** `ENGINE` is an operator's console setting: `thinnest`,
-`bolna`, `pipecat` or `fake` (tests only), and switching it must break nothing.
+| | `thinnest` | `bolna` | `pipecat` |
+|---|---|---|---|
+| Runs the call | ThinnestAI, on its own numbers | Bolna, on its numbers or our carrier account | `apps/voice-worker`, on our Plivo or Exotel account, on our server or Pipecat Cloud |
+| **Clear** | Its hearing and voice band, our Gemini | Sarvam hears and speaks, our Gemini | The same |
+| **Studio** | Its hearing, our Gemini, our Cartesia | Sarvam hears, our Gemini, our Cartesia | The same |
+| Knowledge in a call | Its knowledge base | Our own store, by a lookup tool | The same |
+| Set up by | `docs/THINNEST-INTEGRATION.md` | `runbooks/bolna.md` | `runbooks/voice-worker.md`, `runbooks/carriers.md` |
 
-- **`bolna`**: Bolna hosts the call. **`pipecat`**: our own call program, `apps/voice-worker`, on a
-  phone carrier (Plivo or Exotel), on Pipecat Cloud or our own server.
-- **Both run on our own keys** (`calevate_shared.config.OWN_KEY_ENGINES`, `engine/own_stack.py`):
-  Sarvam hears, our Gemini answers, Clear speaks on Sarvam Bulbul, Studio on Cartesia.
+On every engine:
+
 - **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
   `pipecat:<tenant>:<id>`; ThinnestAI's and `fake`'s carry no name (`engine_scope.py`). Use
   `get_engine()` for NEW work only, and `engine_for(handle)` for anything we already hold.
-- **Money**: the operator attests what a minute of each rung costs us, `studio` (Clear) and
-  `byok_llm_voice` (Studio), beside the vendors' published parts (`billing/own_stack_costs.py`).
-  Gemini tokens and Cartesia characters are metered apart.
-- **Knowledge** stays in our own store, asked by an in-call lookup tool (`knowledge_base=False`).
-- Nothing here has carried a real call yet: OPERATIONS §2's E-series lists what only a real account
-  can prove. Runbooks: `engine-switch.md`, `bolna.md`, `carriers.md`, `voice-worker.md`.
-
-On ThinnestAI, D-687 and D-688 (8 Oct 2026):
-
-- **Clear** = ThinnestAI's speech-to-text and telephony, speaking the ThinnestAI voice band the
-  console setting `thinnest_clear_voice_band` names: **Studio** (default, D-792; catalogue voices
-  with `tier: studio` plus voices our **admin** clones; ₹2.50/min, switched on for our
-  pay-as-you-go account with up to 25 clones, VENDOR-STATED 23 Oct 2026, replies §28) or
-  **Premium** (pay-as-you-go, ₹2.00/min). Rates VENDOR-PUBLISHED in ThinnestAI's console
-  (Voice section, founder-relayed 24 Oct 2026, D-878), operator-attested, never a constant.
-  The model is our Gemini on our Google key (D-834), agent `byok: "llm"`, billed at the band's
-  minute; while the `thinnest_own_model` switch is off it is ThinnestAI's own model, agent
-  `byok: "off"` (`engine/thinnest._byok_value`, `agents/own_model.py`).
-- **Studio** = Cartesia on OUR key with ThinnestAI's STT and telephony, and our Gemini (D-834):
-  agent `byok: "llm_voice"`, ₹1.00/min flat (`snapshots/2026-10-19/pages/api-reference/
-  bring-your-own-keys.md:28`), attested as `byok_llm_voice`. While `thinnest_own_model` is off
-  it runs ThinnestAI's model on BYOK `scope: "voice"`, agent `byok: "voice"` (named outright
-  since 20 Oct 2026, never `workspace`), ₹1.50/min plus Cartesia's charge. **Our key is switched on (voice only) in our
-  developer workspace, where free-trial agents live, and in the customer workspace of each
-  paying client that uses Studio** (D-727, founder 11 Oct 2026, over D-717): Voices, "Studio
-  ready" switches the developer workspace on (`agents/studio_voices.ensure_developer_studio`)
-  after setting every published non-Studio agent that would follow it `off` and reading it back
-  (customer workspaces with no key of their own inherit ours, `bring-your-own-keys.md:128-133`);
-  a paying client's first Studio publish installs the key in its own workspace, switches
-  `scope: voice` on there and reads it back (`ensure_studio_workspace`), after keeping that
-  client's Clear agents `off`. Every agent states `byok`; the adapter refuses one that does not
-  (`engine_agent_byok_unstated`), because the vendor default is `workspace` (:304-306).
-  Rotation fans out to every Studio workspace; an hourly check repairs drift in the developer
-  workspace and each client one. Trial accounts may choose Studio: a trial publish only
-  verifies the developer switch, and Studio test calls stop at `trial_studio_minutes`
-  (console, default 15; `trial_studio_minutes_used`). Studio agents also get the
-  in-call default model, which must be `voiceOnlyByok`. Admin screens call ThinnestAI's own
-  bands "ThinnestAI Premium band" / "ThinnestAI Studio band"; clients see only Clear and Studio.
-- **Knowledge belongs to the client** and every agent of that client carries it (D-689,
-  founder 9 Oct 2026).
-- **The adapter follows ThinnestAI's 8 Oct docs** (D-690, D-691): built-in tools pinned at
-  publish, `voice.language`, `answersCalls` pause, caller memory `recap`/`fresh`, signed
-  (v2) webhooks deduped on the event id, numbers recorded and attached in our console, DNC
-  and contact erasure pushed only into a client's OWN workspace, never the developer one.
-- **Outbound needs no DLT** (D-692): a verified KYC record (manual review or DigiLocker,
-  Aadhaar or PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
-- **One ThinnestAI customer workspace per client (D-693, built 9 Oct 2026).** Each client's
-  agents, calls, numbers, contacts and do-not-call list live in its own customer workspace
-  (`Thinnest-Workspace: org_…`), resolved only by `tenancy/engine_workspace.resolve_workspace`
-  and sent only by `engine/thinnest_workspace.workspace_headers`; handles carry the workspace as
-  `<id>@<org_…>`. Clients buy numbers in their own business name once KYC is verified and
-  their business details are approved. The developer workspace keeps our account, plan, the
-  Cartesia key held with its switch off (D-717), the voice catalogue, and objects made before D-693 until
-  their next publish recreates them. Never fall back to the developer workspace for a client
-  resource. Plan cap: 100 customer workspaces on our pay-as-you-go account, raised from 3; agents
-  are counted per workspace: 100 in the developer workspace, 2 in each customer workspace on
-  pay as you go, raised per workspace on request (VENDOR-STATED 23 Oct 2026, OPERATIONS T-8,
-  replies §28).
+- **An operator attests what a minute costs us**, never a constant. On our own keys
+  (`calevate_shared.config.OWN_KEY_ENGINES`) the rungs are `studio` (Clear) and `byok_llm_voice`
+  (Studio), beside the vendors' published parts (`billing/own_stack_costs.py`); Gemini tokens and
+  Cartesia characters are metered apart.
+- **Knowledge belongs to the client** and every agent of that client carries it (D-689).
+- **Outbound needs no DLT** (D-692): a verified KYC record (manual review or DigiLocker, Aadhaar or
+  PAN) and an accepted no-cold-calls pledge. Inbound is never gated.
 - **Clients never clone**; they pick and preview voices the admin added and enabled.
-- **Client-facing text names no provider** (D-679).
+- **Client-facing text names no provider** (D-679). Clients see only Clear and Studio.
+- A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
+  (`runbooks/engine-switch.md`).
 
-`docs/THINNEST-INTEGRATION.md` is ThinnestAI's plan and build state. A bad release is rolled back
-by redeploying the previous image, and a bad engine by switching back (`runbooks/engine-switch.md`).
+On ThinnestAI only, with the detail in `docs/THINNEST-INTEGRATION.md`:
+
+- **One customer workspace per client (D-693, §3b).** Its agents, calls, numbers, contacts and
+  do-not-call list live there (`Thinnest-Workspace: org_…`), resolved only by
+  `tenancy/engine_workspace.resolve_workspace` and sent only by
+  `engine/thinnest_workspace.workspace_headers`; handles read `<id>@<org_…>`. The developer workspace
+  holds our account, the voice catalogue and free-trial agents. Never fall back to it for a client's
+  resource.
+- **Every agent states `byok`** (§4a, §4b); the adapter refuses one that does not
+  (`engine_agent_byok_unstated`), because the vendor's default is `workspace`. Clear is `llm` and Studio
+  `llm_voice`; while `thinnest_own_model` is off they are `off` and `voice`.
+- **Our Cartesia key** is switched on in the developer workspace and in the workspace of each paying
+  client that uses Studio, after every agent that would follow it is set apart (D-727,
+  `agents/studio_voices`). An hourly check repairs drift.
+- **The Clear voice band** is the console setting `thinnest_clear_voice_band`; admin screens call the
+  bands "ThinnestAI Premium band" and "ThinnestAI Studio band".
 
 ### Language models outside the call
 
@@ -132,9 +102,10 @@ changed it. **Evidence class: VENDOR-PUBLISHED** (founder-relayed, 27 Aug 2026);
 `sarvam.ai` and `docs.sarvam.ai` are egress-blocked from this container.
 
 Our code = admin console, client dashboards, schema-driven lead extraction/CRM, knowledge
-bases, metering/billing, compliance (TRAI/DLT/DPDP), and the engine adapter. ThinnestAI's
-signed webhooks land on `apps/voice-runtime`; its in-call actions and caller lookups land on
-`/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**` on the api.
+bases, metering/billing, compliance (TRAI/DLT/DPDP), the call loop and the engine adapters. Engines'
+and carriers' webhooks land on `apps/voice-runtime`; in-call actions and caller lookups land on
+`/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**` on the api, and our loop calls
+`/v1/worker/voice/**`.
 
 ## Repo layout
 

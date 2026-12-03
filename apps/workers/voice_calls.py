@@ -35,6 +35,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import RING_SECONDS, CarrierEvent, carrier, read_event
+from apps.api.engine.voice_parts import earlier_report
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
@@ -110,6 +111,9 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     return await apply_event(*found, event)
 
 
+#: What Exotel says of a person's leg when the caller is gone with it: they talked, and nothing
+#: follows in our flow, or the caller hung up on the ringing. After the rest they come back.
+_EXOTEL_OVER: Final = frozenset({"completed", "canceled"})
 #: `DialAction` words that mean the person answered.
 _PERSON_PICKED_UP: Final = frozenset({"answer", "connected"})
 
@@ -157,29 +161,45 @@ async def close_if_whole(session: AsyncSession, call_id: UUID) -> bool:
     return True
 
 
+async def _note_person(
+    session: AsyncSession, call_id: UUID, status: str | None, seconds: int | None
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET hand_over_status = COALESCE(:status, hand_over_status), "
+            "hand_over_s = COALESCE(:seconds, hand_over_s), updated_at = now() "
+            "WHERE id = :id AND handed_over_at IS NOT NULL"
+        ),
+        {"id": call_id, "status": status, "seconds": seconds},
+    )
+
+
 async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
     """What became of the person a caller was put through to (`Dial` results,
     `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`)."""
     if not ref:
         return "unknown"
     tenant_id, call_id = records.parse_call_ref(ref)
-    status = str(fields.get("DialStatus") or "").lower() or None
+    status = str(fields.get("DialStatus") or fields.get("DialCallStatus") or "").lower() or None
     if status is None and str(fields.get("DialAction") or "").lower() in _PERSON_PICKED_UP:
         status = "completed"
-    seconds = str(fields.get("DialBLegDuration") or "")
+    # Exotel's count has the ringing in it: our cost of a person's leg is at most that much over.
+    stated = str(fields.get("DialBLegDuration") or fields.get("DialCallDuration") or "")
+    talked = int(stated) if stated.isdigit() and status not in records.PERSON_UNREACHED else None
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE voice_calls SET hand_over_status = COALESCE(:status, hand_over_status), "
-                "hand_over_s = COALESCE(:seconds, hand_over_s), updated_at = now() "
-                "WHERE id = :id AND handed_over_at IS NOT NULL"
-            ),
-            {
-                "id": call_id,
-                "status": status,
-                "seconds": int(seconds) if seconds.isdigit() else None,
-            },
-        )
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or str(fields.get("transfer") or "1") != str(len(row.facts().parts) + 1):
+            # Word of a transfer the caller has since come back from.
+            return "person:earlier"
+        await _note_person(session, call_id, status, talked)
+        if row.carrier == "exotel" and status in _EXOTEL_OVER:
+            await session.execute(
+                text(
+                    "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()) "
+                    "WHERE id = :id AND handed_over_at IS NOT NULL"
+                ),
+                {"id": call_id},
+            )
         await close_if_whole(session, call_id)
     return f"person:{status or 'heard'}"
 
@@ -206,6 +226,8 @@ async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> st
         )
         if row.settled_at is not None:
             return "already_settled"
+        if row.handed_over_at is not None and (event.person_status or event.person_s):
+            await _note_person(session, call_id, event.person_status or None, event.person_s)
         if row.opened_at is None:
             await _close_unopened(session, row, event)
             return "closed"
@@ -265,6 +287,12 @@ async def _close(
     ended_at: datetime | None = None,
     recorded: bool = False,
 ) -> None:
+    if row.report_sealed is None and (before := earlier_report(row.facts().parts)) is not None:
+        # The caller came back and that part was never reported: the words before it are kept.
+        await session.execute(
+            text("UPDATE voice_calls SET report_sealed = CAST(:report AS jsonb) WHERE id = :id"),
+            {"id": row.id, "report": records.seal_report(before, row.id)},
+        )
     done = await session.execute(
         text(
             "UPDATE voice_calls SET status = :status, cause = :cause, "

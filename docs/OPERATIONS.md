@@ -17,15 +17,12 @@ Version 1.0
 
 ## 2. Engine Verification Session — now executed as the BOLNA PILOT (D-31) [do FIRST]
 
-> ⚠ **D-639 (26 Sep 2026): THE BOLNA ADAPTER IS DELETED AND THE BOLNA PILOT WILL NOT RUN.**
-> The founder removed Bolna from the product; `ENGINE=bolna` no longer parses, and the
-> pilot harness (`scripts/pilot/`) and the provider probe went with the adapter. Every gate
-> below that is phrased against Bolna — its webhooks, its API, its console, its account,
-> its KB, its pricing — is **WITHDRAWN, not failed**: do not open a Bolna account to close
-> one. The table is kept as the record of what was asked and why. The gates about our own
-> carrier and voice vendors (3, 55, 56, 57 and the V-series) are retired by D-763, which
-> removed the engine that used them; what remains to be verified about the engine
-> production runs is the T-series below.
+> ⚠ **THE PILOT BELOW WILL NOT RUN, AND BOLNA IS BACK (D-1097, 2 Dec 2026).** These gates were
+> written for the adapter D-639 deleted, and are **WITHDRAWN, not failed**. They are kept as the
+> record of what was asked and why. What has to be proved about Bolna as it is built now, about our
+> carriers and about our own call loop is the **E-series**; about ThinnestAI, which production runs
+> on until 31 Dec 2026, the **T-series**. The V-series and gates 3, 55, 56 and 57 belong to the
+> first loop and its carrier, which D-763 removed.
 
 > D-31 (Aug 2026): ThinnestAI failed due diligence before this session ran; the
 > checklist below is executed against Bolna as the pilot scorecard. Adaptations:
@@ -190,7 +187,7 @@ most of this is real PSTN call spend). 5–7 working days alongside other work.
 | 63 S | **What Gemini's Flex tier costs us, how fast it answers, and whether an abandoned Flex request is billed** [NEW, 29 Oct 2026, D-930] | **VENDOR-PUBLISHED, NOT ATTESTED.** Google's pricing page lists Flex at half of standard (gemini-3.1-flash-lite $0.125 in / $0.75 out per 1M, ai.google.dev/gemini-api/docs/pricing, updated 2026-10-28), but `platform_model_prices` holds one price per model, so every Flex answer is recorded at the attested standard rate with `meta.service_tier = flex` and `meta.priced_at = standard` (an overstatement, never an understatement). **Three things to read:** (a) the Google Cloud billing export for a day with Flex traffic: the Flex SKU's rate per 1M input and output tokens; (b) the share served on Flex: `SELECT meta->>'feature', count(*) FILTER (WHERE meta->>'service_tier' = 'flex') AS flex, count(*) AS all_rows FROM usage_events WHERE unit_type = 'ai_assist_ktok_in' AND created_at > now() - interval '7 days' AND meta->>'feature' IN ('kb_gloss','copilot_memory_distillation','business_copy','business_copy_absorbed') GROUP BY 1;` and the count of `chat_flex_fell_back` log lines; (c) whether a Flex request we stopped waiting for (60 s cap) is still billed: the docs say nothing (UNKNOWN); (d) whether the OpenAI-compatible response carries `service_tier` (UNKNOWN; `chat._served_tier` believes it when present, and otherwise records the tier asked for, so on its absence `meta.service_tier = flex` means "asked for Flex and answered", not "served on Flex" — the 21 Oct 2026 priority test on our key came back `standard` in native `usageMetadata.serviceTier`). **Pass** = (a) recorded; a migration adds Flex input/output columns to `platform_model_prices` and `rates.llm_inr_per_ktok` prices a `flex` row from them (until then the overstatement stands); (b) shows Flex serving most of these rows. **What a red costs:** if (b) is mostly fallbacks and (c) says abandoned requests are billed, Flex costs more than it saves; set those entries in `workers/model_tiers.MODEL_CALLS` back to `standard`. |
 | 64 H | **Do the D-943 compliance artefacts say what the law says?** [NEW, 30 Oct 2026, D-943] | **Built, not reviewed.** An advocate reads: (a) the promo lint's word lists and its rule that only `strong` wording blocks a campaign (`compliance/call_purpose.py`); (b) the definition of an "application" as a lead source the client declares an application form (TCCCPR 2026 cl.2(bb)(iii)); (c) the 90-day re-ask lockout applied to `declined` as well as `withdrawn`, and to call consent spoken on a call (including a call-back the agent offers) as well as messaging (2025 Sch. I 2(2)(g)); (d) the short caller notice in English (`compliance/privacy_notice.py`) and the breach playbook's timelines, which are SECONDARY. A native Telugu and a native Hindi speaker read the machine-drafted notice text. Passes when each is signed off or corrected in the code, with the reviewer and date in the D-943 row. |
 
-**The V-series: our own carrier (D-662), RETIRED BY D-763 (13 Oct 2026).** Our own carrier telephony was removed with the engine that used it; ThinnestAI carries every call on its own numbers (the T-series below). Every row is closed.
+**The V-series: our first carrier (D-662), RETIRED BY D-763 (13 Oct 2026).** It was removed with the engine that used it. Every row is closed; the carriers of today are in the E-series.
 
 | # | Gate | Pass criteria |
 |---|---|---|

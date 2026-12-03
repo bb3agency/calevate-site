@@ -90,6 +90,12 @@ class Line:
     phone: FakePhone | None = None
     #: The stream was taken away to put the caller through.
     redirected: bool = False
+    #: The person on this phone ended the call.
+    hung_up: bool = False
+    #: How many times its audio reached a loop.
+    streams: int = 0
+    #: For how long, all of them together.
+    with_agent_s: float = 0.0
     time_limit_s: float = 14_400
     callbacks: list[dict[str, Any]] = field(default_factory=list)
 
@@ -111,6 +117,8 @@ class Line:
             "cause": self.cause,
             "seconds": self.seconds,
             "time_limit_s": self.time_limit_s,
+            "streams": self.streams,
+            "with_agent_s": round(self.with_agent_s, 1),
             "heard_s": self.phone.heard_seconds if self.phone else 0.0,
             "callbacks": self.callbacks,
         }
@@ -142,8 +150,10 @@ class PhoneCompany:
         self.applications: dict[str, dict[str, Any]] = {}
         #: By digits: the application (Plivo) or flow (Exotel) a number is pointed at.
         self.numbers: dict[str, dict[str, Any]] = {}
-        #: The address typed by hand into Exotel's Voicebot step.
+        #: The addresses typed by hand into Exotel's Voicebot steps and its Connect step. With no
+        #: Connect step the flow ends when the stream does.
         self.voicebot_address = ""
+        self.connect_address = ""
         self._http = httpx.AsyncClient(timeout=10)
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -188,7 +198,7 @@ class PhoneCompany:
         await self.connect(line, answer)
 
     async def connect(self, line: Line, answer: Callable[[Line], Awaitable[Stream | None]]) -> None:
-        line.status, line.answered = "in-progress", time.time()
+        line.status, line.answered = "in-progress", line.answered or time.time()
         stream = await answer(line)
         if stream is None:
             await self.over(line, "completed", "End Of XML Instructions")
@@ -209,12 +219,18 @@ class PhoneCompany:
         except Exception as exc:  # the loop refused the socket, or is not there
             await self.over(line, "completed", f"stream:{type(exc).__name__}")
             return
-        line.phone = phone
+        line.phone, line.streams, began = phone, line.streams + 1, time.time()
         with suppress(TimeoutError):
             async with asyncio.timeout(line.time_limit_s):
                 await phone.closed.wait()
-        if not line.redirected:
-            await self.over(line, "completed", line.cause or "Normal Hangup")
+        line.with_agent_s += time.time() - began
+        if line.redirected:
+            return
+        left = line.carrier == "exotel" and line.streams == 1 and not line.hung_up
+        if left and await self.exotel_connect(line):
+            await self.connect(line, self.exotel_flow)
+            return
+        await self.over(line, "completed", line.cause or "Normal Hangup")
 
     async def over(self, line: Line, status: str, cause: str) -> None:
         if line.ended is not None:
@@ -261,16 +277,19 @@ class PhoneCompany:
 
     def plivo_answer(self, answer_url: str) -> Callable[[Line], Awaitable[Stream | None]]:
         async def ask(line: Line) -> Stream | None:
-            said = await self._tell(line, answer_url, self.plivo_fields(line))
-            if said is None or not said.is_success:
-                return None
-            stream = ET.fromstring(said.text).find("Stream")
-            if stream is None or not stream.text:
-                return None
-            assert stream.get("keepCallAlive") == "true" and stream.get("bidirectional") == "true"
-            return stream.text.strip(), {}
+            return self._plivo_stream(await self._tell(line, answer_url, self.plivo_fields(line)))
 
         return ask
+
+    @staticmethod
+    def _plivo_stream(said: httpx.Response | None) -> Stream | None:
+        if said is None or not said.is_success:
+            return None
+        stream = ET.fromstring(said.text).find("Stream")
+        if stream is None or not stream.text:
+            return None
+        assert stream.get("keepCallAlive") == "true" and stream.get("bidirectional") == "true"
+        return stream.text.strip(), {}
 
     async def put_through(self, line: Line, address: str) -> None:
         """Take the caller off the stream and ring whoever the document names."""
@@ -299,8 +318,14 @@ class PhoneCompany:
                 line, heard, {**legs, "DialAction": "hangup", "DialBLegDuration": talked}
             )
         status = "completed" if person.answers == "yes" else person.answers
-        await self._tell(line, result, {**legs, "DialStatus": status, "DialRingStatus": "true"})
-        await self.over(line, "completed", "Normal Hangup")
+        fields = {**legs, "DialStatus": status, "DialRingStatus": "true"}
+
+        async def after(line: Line) -> Stream | None:
+            return self._plivo_stream(await self._tell(line, result, fields))
+
+        # "Redirect to action URL when complete": what it answers is what the call does next.
+        line.redirected = False
+        await self.connect(line, after)
 
     # -- Exotel --------------------------------------------------------------------------------
 
@@ -322,6 +347,35 @@ class PhoneCompany:
         where = urlsplit(self.voicebot_address).path
         line.callbacks.append({"to": where, "status": asked.status_code})
         return self.exotel_stream(asked.json()["url"]) if asked.is_success else None
+
+    async def exotel_connect(self, line: Line) -> bool:
+        """The Connect step after the first Voicebot step: ask who to ring, and ring them. True
+        when nobody answered, after which the flow has its second Voicebot step."""
+        if not self.connect_address:
+            return False
+        asked = await self._http.get(
+            httpx.URL(self.connect_address).copy_merge_params(
+                {"CallSid": line.id, "CallFrom": line.person, "CallTo": line.ours}
+            )
+        )
+        where = urlsplit(self.connect_address).path
+        line.callbacks.append({"to": where, "status": asked.status_code})
+        said = asked.json() if asked.is_success else {}
+        numbers = (said.get("destination") or {}).get("numbers") or []
+        if not numbers:
+            return False
+        person = self.person(numbers[0])
+        await asyncio.sleep(person.rings_s)
+        if person.answers == "yes":
+            await asyncio.sleep(person.talks_s)
+        status = "completed" if person.answers == "yes" else person.answers
+        talked = round(person.talks_s) if status == "completed" else 0
+        await self._http.get(
+            httpx.URL(said["dial_passthru_event_url"]).copy_merge_params(
+                {"CallSid": line.id, "DialCallStatus": status, "DialCallDuration": str(talked)}
+            )
+        )
+        return status != "completed"
 
 
 def _filled(schema: Any, wanted: dict[str, Any], name: str, defs: dict[str, Any]) -> Any:
@@ -511,11 +565,13 @@ def _serve_exotel(app: FastAPI, company: PhoneCompany) -> None:
             time_limit_s=float(form["TimeLimit"]),
         )
         company.lines[line.id] = line
+        assert ("Url" in form) != ("StreamUrl" in form), "a flow or a stream, never both"
+        assert "Url" not in form or "StatusCallbackEvents[]" not in form, "Exotel answers 400"
 
         async def stream(_line: Line) -> Stream:
             return company.exotel_stream(form["StreamUrl"])
 
-        company.start(company.place(line, stream))
+        company.start(company.place(line, company.exotel_flow if "Url" in form else stream))
         return {"Call": {"Sid": line.id, "Status": "queued", "Direction": "outbound-api"}}
 
     @app.get("/v1/Accounts/{account}/Calls/{call}.json")
@@ -572,6 +628,7 @@ def _serve_controls(app: FastAPI, company: PhoneCompany, world: OneAtATime) -> N
         company.lines[line.id] = line
         if line.carrier == "exotel":
             company.voicebot_address = body["address"]
+            company.connect_address = body.get("connect", "")
             if not held["flow"]:
                 return JSONResponse({"error": "the number is on no flow"}, status_code=409)
             company.start(company.connect(line, company.exotel_flow))
@@ -603,6 +660,7 @@ def _serve_controls(app: FastAPI, company: PhoneCompany, world: OneAtATime) -> N
                 async with asyncio.timeout(body.get("limit_s", 30)):
                     await phone.closed.wait()
             case "hang-up":
+                line.hung_up = True
                 await phone.hang_up()
             case _:
                 raise AssertionError(f"no such act: {act}")
