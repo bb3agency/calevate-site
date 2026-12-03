@@ -3,6 +3,34 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.10.1 — 03-Dec-2026
+
+Whole calls were run on both new engines with stand-ins for the outside companies, and what did
+not work was fixed (D-1098). Calls stay on ThinnestAI until the switch is pressed.
+
+- **Our own call loop.** An agent whose business has knowledge can be switched on. Recordings
+  always reach the call's page. Taught names and words are recognised better, a caller who goes
+  quiet is asked if they are there, and a call that arrives during an update waits a few seconds
+  instead of being dropped.
+- **Put through to a person.** When nobody picks up, the caller comes back to the agent, which
+  offers a call-back or takes a message. Works on Plivo, and on Exotel once its flow has the two
+  steps the set-up page shows. On Bolna a call rings whoever is on duty at that time.
+- **The same on every engine.** Agents that remember callers do so, a voice that fails on a call
+  is replaced by a backup, an agent hears a caller who changes to another of its languages, and
+  a forwarded number can be tested. End call shows only when a call can be ended.
+- **Switch engine (admin).** A switch starts at once. Saved prices, keys and settings show
+  straight away. The language model's price is a step, each finished step leads to the next, and
+  after a switch the page lists every number still to replace.
+- **Campaigns.** A campaign whose number cannot call says so and goes on by itself once it has
+  one. If a calling account runs out of money, nobody on the list loses their turn. A call whose
+  start could not be confirmed is found, or closed as never placed.
+- **Charges.** A call is charged by the engine it ran on, so a model choice that changes nothing
+  costs nothing, and is no longer offered.
+- **Watching (admin).** Alarms say when the call loop is down, full or has the wrong secret, and
+  when Bolna's wallet is low. Check now shows the wallet and how many calls fit at once.
+- **Going live.** `runbooks/new-engine-go-live.md` is one page, in order, with who each step
+  waits for.
+
 ## 0.10.0 — 03-Dec-2026
 
 Two new voice engines beside ThinnestAI, and a switch between them (D-1097). Calls stay on
