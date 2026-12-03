@@ -412,6 +412,39 @@ async def test_one_silent_answer_about_a_lost_dial_is_enough_for_a_visit(
     assert await _contacts(tenant_id, campaign_id) == [("dialing", 1), ("dialing", 1)]
 
 
+async def test_a_contact_erased_before_its_retry_is_set_stays_gone() -> None:
+    tenant_id, campaign_id = await _campaign(("9876650071",))
+    async with tenant_session(tenant_id) as session:
+        await campaign_dispatch._spread_retry(session, uuid.uuid4(), 30)
+    assert await _contacts(tenant_id, campaign_id) == [("pending", 0)]
+
+
+async def test_a_lost_dial_adopted_while_the_engine_was_asked_is_not_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The engine's own record arrives between our question and its answer "no such call"."""
+    tenant_id, campaign_id = await _campaign(("9876650061",))
+    engine = _Engine(failure=httpx.ReadTimeout("no answer"))
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    await campaign_dispatch._dispatch_for_campaign(
+        tenant_id, campaign_id, 1, campaigns.DEFAULT_RETRY_POLICY
+    )
+    await get_redis().delete(*outage.state_keys())
+    await _age_calls(tenant_id, 11)
+
+    async def adopted_meanwhile(_reference: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET engine_call_id = :e, status = 'in_progress'"),
+                {"e": f"found_{uuid.uuid4().hex[:8]}"},
+            )
+
+    monkeypatch.setattr(engine, "find_placed_call", adopted_meanwhile)
+    assert await campaign_dispatch._resolve_unconfirmed_dials(tenant_id, campaign_id) == 0
+    assert await _contacts(tenant_id, campaign_id) == [("dialing", 1)]
+
+
 async def test_a_contact_lost_on_an_engine_that_can_never_say_is_finished_and_not_rung_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -28,6 +28,7 @@ from apps.workers.settings import WorkerSettings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from tests.credit_grant_test import _tenant
 
 
@@ -149,6 +150,44 @@ async def test_a_partner_code_is_minted_once_and_never_changes() -> None:
 
 
 # --- attribution at signup ----------------------------------------------------------------
+
+
+async def test_a_code_another_account_holds_is_drawn_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    theirs, mine = await _tenant(), await _tenant()
+    taken = await _code(theirs)
+    fresh = referrals._mint()
+    drawn = iter([taken, fresh])
+    monkeypatch.setattr(referrals, "_mint", lambda: next(drawn))
+    async with tenant_session(mine) as session:
+        assert await referrals.ensure_partner_code(session, tenant_id=mine) == (fresh, True)
+
+    # Never another's code, and never one the link could not carry, however the draws go.
+    late = await _tenant()
+    monkeypatch.setattr(referrals, "_mint", lambda: taken)
+    async with tenant_session(late) as session:
+        with pytest.raises(RuntimeError, match="no other account"):
+            await referrals.ensure_partner_code(session, tenant_id=late)
+        assert await referrals.read_partner_code(session, tenant_id=late) is None
+    monkeypatch.setattr(referrals, "_mint", lambda: "Not A Code")
+    async with tenant_session(late) as session:
+        with pytest.raises(IntegrityError):
+            await referrals.ensure_partner_code(session, tenant_id=late)
+
+
+async def test_an_account_that_is_gone_gets_no_code() -> None:
+    gone = uuid.uuid4()
+    async with tenant_session(gone) as session:
+        with pytest.raises(RuntimeError):
+            await referrals.ensure_partner_code(session, tenant_id=gone)
+
+
+async def test_a_code_of_the_wrong_shape_is_refused_without_a_lookup() -> None:
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as refused:
+            await referrals.resolve_partner_code(session, raw="not-a-code!", user_id=uuid.uuid4())
+    assert refused.value.code == "partner_code_unknown"
 
 
 async def test_a_signup_with_a_partner_code_is_attributed_to_that_partner() -> None:

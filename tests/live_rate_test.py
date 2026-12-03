@@ -80,6 +80,27 @@ async def test_nothing_is_quoted_without_credit_or_with_nothing_live() -> None:
     assert await _rate(tenant_id) == wallet.LiveRate(calls=1, inr_per_min=None)
 
 
+async def test_a_call_whose_voice_has_no_rate_is_counted_and_no_total_is_guessed() -> None:
+    tenant_id = await make_tenant("live")
+    await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
+    await _live_call(tenant_id, rate_key="byok_voice")
+    await _live_call(tenant_id, rate_key="platform")
+    assert await _rate(tenant_id) == wallet.LiveRate(calls=2, inr_per_min=None)
+
+
+async def test_the_screen_reads_the_rate_over_http() -> None:
+    from tests.account_settings_routes_test import _client, _headers, _make_tenant
+
+    tenant_id, slug, token = await _make_tenant()
+    async with _client() as http:
+        quiet = await http.get("/v1/billing/wallet/live-rate", headers=_headers(slug, token))
+        await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
+        await _live_call(tenant_id, rate_key="byok_voice")
+        live = await http.get("/v1/billing/wallet/live-rate", headers=_headers(slug, token))
+    assert quiet.json() == {"calls": 0, "inr_per_min": None}
+    assert live.json() == {"calls": 1, "inr_per_min": "6.00"}
+
+
 async def test_a_trial_on_us_quotes_no_rate() -> None:
     tenant_id = await make_tenant("live")
     await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)

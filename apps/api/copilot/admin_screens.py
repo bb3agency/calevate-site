@@ -134,6 +134,13 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "ops:manage",
     ),
     AdminScreen(
+        "/admin/ops/engine",
+        "Switch engine",
+        "Platform",
+        "Which calling system agents run on, and moving them to another one or back.",
+        "platform:config",
+    ),
+    AdminScreen(
         "/admin/ops/dnc",
         "Do-not-call list",
         "Platform",

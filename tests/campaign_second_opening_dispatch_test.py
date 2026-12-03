@@ -127,6 +127,32 @@ async def test_a_campaign_that_cannot_be_settled_out_of_hours_fails_only_its_ten
     ]
 
 
+async def test_a_stopped_campaign_that_cannot_be_read_fails_only_its_tenant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken, fine = uuid.uuid4(), uuid.uuid4()
+    settled: list[uuid.UUID] = []
+
+    async def _with_work() -> list[TenantWork]:
+        return [TenantWork(t, 0, False, False, False, True) for t in (broken, fine)]
+
+    async def _stopped(tenant_id: uuid.UUID) -> list[_Settling]:
+        if tenant_id == broken:
+            raise RuntimeError("no read")
+        return [_Settling(tenant_id, uuid.uuid4(), {})]
+
+    async def _settle(tenant_id: uuid.UUID, *_: Any) -> None:
+        settled.append(tenant_id)
+
+    monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", _with_work)
+    monkeypatch.setattr(campaign_dispatch, "_stopped_campaigns_dialing", _stopped)
+    monkeypatch.setattr(campaign_dispatch, "_settle_out_of_hours", _settle)
+    failures: list[Any] = []
+    await campaign_dispatch._dispatch_fleet(0, failures)
+    assert [(f.tenant_id, f.step) for f in failures] == [(broken, "settle")]
+    assert settled == [fine]
+
+
 async def test_a_recheck_that_raises_after_the_dial_is_alarmed_not_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

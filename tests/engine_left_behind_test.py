@@ -423,6 +423,14 @@ async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(
     numbers_wait = await wait()
     assert outage.PROBE_INTERVAL_S < numbers_wait <= dial_lines.ENGINE_BACKOFF_MAX_S
     assert 0.0 < await wait(through=None) <= numbers_wait
+    # An agent holding no engine agent has nothing to wait for; the gate says why it cannot call.
+    async with tenant_session(account.tenant_id) as session:
+        assert (
+            await agents_service.campaign_dial_backoff_s(
+                session, agent_id=uuid7(), number_id=None, via=None
+            )
+            == 0.0
+        )
     # A number the dial would refuse anyway is refused there, with what to fix.
     assert await wait(uuid7()) == 0.0
 

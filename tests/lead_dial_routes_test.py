@@ -1110,6 +1110,37 @@ async def test_a_callback_whose_gate_raised_can_be_pressed_again(
     await _settle_calls(tenant_id)
 
 
+@pytest.mark.parametrize("button", ["lead", "callback"])
+async def test_a_press_whose_campaign_could_not_be_held_can_be_pressed_again(
+    monkeypatch: pytest.MonkeyPatch, button: str
+) -> None:
+    """The setup the call would ring through could not be made: nobody was rung, so the same
+    press is a fresh attempt and not "already in flight" for the whole lease."""
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    if button == "lead":
+        path, body = f"/v1/leads/{lead_id}/call", {"agent_id": str(agent_id)}
+        headers = {**headers, "Idempotency-Key": f"press-{lead_id}"}
+    else:
+        parent = await _finished_call(tenant_id, agent_id, lead_id, phone)
+        path, body = f"/v1/calls/{parent}/callback", {}
+    before = await _outbound_calls(tenant_id)
+
+    async def no_setup(*args: object, **kwargs: object) -> None:
+        raise ProblemError.business_rule("engine_agent_allowance_full", "No free calling setup.")
+
+    hold = lead_dial.hold_for_dial
+    monkeypatch.setattr(lead_dial, "hold_for_dial", no_setup)
+    async with _client() as http:
+        refused = await http.post(path, json=body, headers=headers)
+        assert refused.json()["type"].endswith("/engine_agent_allowance_full"), refused.text
+        assert await _outbound_calls(tenant_id) == before
+        monkeypatch.setattr(lead_dial, "hold_for_dial", hold)
+        again = await http.post(path, json=body, headers=headers)
+    assert again.json()["status"] == "queued", again.text
+    await _settle_calls(tenant_id)
+
+
 async def test_a_callback_refused_before_any_line_was_seized_can_be_pressed_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

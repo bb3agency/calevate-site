@@ -30,7 +30,7 @@ from apps.api.agents.company_training import (
 from apps.api.agents.prompt_routes import router
 from apps.api.agents.prompt_size import measure_config
 from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
-from apps.api.core.errors import install_error_handlers
+from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
 from apps.api.engine.publish_view import publish_view
@@ -261,6 +261,33 @@ async def test_a_publish_records_what_it_sent_and_a_change_reads_as_changed_sinc
 
 
 # --- 4. isolation, permission and audit ----------------------------------------------------
+
+
+async def test_a_publish_that_cannot_be_summarised_still_stands_and_claims_no_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The platform already holds it: the screen then says "not recorded", never the last one."""
+    tenant_id, agent_id = await _live_agent()
+    campaign_id = await _campaign(tenant_id, agent_id)
+    ref = await _publish(tenant_id, campaign_id)
+
+    async def recorded() -> Any:
+        async with tenant_session(tenant_id) as session:
+            return await session.scalar(
+                text(
+                    "SELECT published_digest FROM engine_agent_routes WHERE engine_agent_ref = :r"
+                ),
+                {"r": ref},
+            )
+
+    assert await recorded() is not None
+
+    def unreadable(*_a: Any) -> Any:
+        raise ProblemError.business_rule("engine_model_unavailable", "Not renderable.")
+
+    monkeypatch.setattr(agents_service, "publish_digest", unreadable)
+    assert await _publish(tenant_id, campaign_id) == ref
+    assert await recorded() is None
 
 
 async def test_another_tenants_routes_never_appear() -> None:

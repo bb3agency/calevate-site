@@ -36,7 +36,7 @@ from apps.api.crm.lead_definition import (
     goal_reached_words,
     stage_name,
 )
-from apps.api.crm.stage_labels import stage_labels
+from apps.api.crm.stage_labels import MAX_SUGGESTIONS, stage_labels
 from apps.api.crm.stage_routes import StageKey
 from apps.api.crm.stage_routes import router as stages_router
 from apps.api.db.session import tenant_session
@@ -251,6 +251,32 @@ async def test_suggestions_come_from_the_businesss_own_outcomes_and_goals() -> N
         "interested": ["Wants a demo"],
         "hot": ["App installed", "Install the app"],
     }
+
+
+async def test_the_platforms_starting_outcomes_are_not_offered_and_a_stage_offers_only_a_few() -> (
+    None
+):
+    tenant_id, token = await _tenant("custom", "Rytu Khata")
+    agent_id = await _agent_id(tenant_id)
+
+    async def offered(outcomes: list[dict[str, str]]) -> dict[str, list[str]]:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
+                {"o": json.dumps(outcomes), "aid": agent_id},
+            )
+        code, body = await _call("GET", "/v1/lead-stages/suggestions", token)
+        assert code == 200, body
+        return {s["key"]: s["names"] for s in body["suggestions"]}
+
+    # Nothing of its own written yet: the platform's starting ones stand in.
+    assert await offered([]) == {}
+    many = [
+        {"key": f"plot_{n}", "label": f"Plot {word}", "lead_status": "interested"}
+        for n, word in enumerate(("seen", "held", "priced", "shown", "asked", "kept", "named"))
+    ]
+    names = (await offered(many))["interested"]
+    assert names == [o["label"] for o in many[:MAX_SUGGESTIONS]]
 
 
 async def test_a_name_already_read_or_already_offered_is_not_offered() -> None:
