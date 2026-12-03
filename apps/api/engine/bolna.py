@@ -127,6 +127,7 @@ from apps.api.engine.forwarding_probe import (
     TEST_CALL_PURPOSE,
     ForwardingLegReport,
 )
+from apps.api.engine.number_papers import application_not_accepted
 from apps.api.engine.own_stack import (
     CALL_CLOCK,
     CLEAR_EVERY_LANGUAGE_MODEL,
@@ -1926,8 +1927,8 @@ class BolnaEngine:
 
     async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber:
         """`POST /phone-numbers/buy`. An Indian number is bought under an accepted compliance
-        application (`compliance/create.md`); Bolna picks the account's own when none is
-        named, so the first accepted one is sent rather than left to it."""
+        application (`compliance/create.md`), always named: the account holds one per client,
+        and left to itself Bolna may take another's."""
         require_capability("numbers", engine=self)
         if not self.capabilities.provisions(spec.series):
             raise engine_lacks("numbers", engine=self.name)
@@ -1943,15 +1944,9 @@ class BolnaEngine:
             "provider": self._number_seller(spec.provider),
         }
         if spec.country == "IN":
-            application = await self._accepted_application()
-            if application is None:
-                raise ProblemError.business_rule(
-                    "number_application_not_accepted",
-                    "The voice platform has not accepted our business documents yet, so an "
-                    "Indian number cannot be bought.",
-                    remediation="Submit the business documents and wait for them to be accepted.",
-                )
-            body["compliance_application_id"] = application
+            if spec.application_ref is None:
+                raise application_not_accepted()
+            body["compliance_application_id"] = spec.application_ref
         payload = await self.request(
             "POST", "/phone-numbers/buy", route="/phone-numbers/buy", json=body
         )
@@ -1993,13 +1988,6 @@ class BolnaEngine:
             remediation="Buy the number there and connect that account to the voice platform, "
             "then record the number from the voice platform's list.",
         )
-
-    async def _accepted_application(self) -> str | None:
-        payload = await self.request("GET", "/compliance/list", route="/compliance/list")
-        for row in _rows(payload, "applications", "compliance_applications"):
-            if row.get("status") == "accepted":
-                return _text(row.get("id"))
-        return None
 
     async def release_number(self, number: ProvisionedNumber) -> None:
         if self._number_id(number).startswith(_TRUNK_NUMBER):

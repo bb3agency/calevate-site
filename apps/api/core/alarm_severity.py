@@ -1107,6 +1107,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # until we do. A page mails once per episode; the 30-minute check keeps it open.
     "kyc_review_overdue": "page",
     "kyc_decision_notice_no_address": "attention",
+    # D-1099: a client's way to its new number.
+    "new_number_notice_no_address": "attention",
+    "number_application_turned_down": "attention",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).
     # The client sees the refusal and can retry or upload documents instead; nothing is
     # lost, so attention rather than a page.

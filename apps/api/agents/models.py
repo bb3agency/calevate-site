@@ -1501,6 +1501,11 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     #: purchase; set only on numbers recorded before D-665 shipped, to their first renewal
     #: date after it, so the period already under way then was never charged.
     rental_charged_from: Mapped[date | None] = mapped_column(Date)
+    #: The number on a platform we are leaving that this one was given for (D-1099). The client
+    #: pays one rent while it has both (`billing/number_rental.covered_by_old_number`).
+    replaces_number_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("phone_numbers.id", ondelete="SET NULL")
+    )
 
 
 #: Why a client's rented number is held (D-860): the account was closed, or its wallet has

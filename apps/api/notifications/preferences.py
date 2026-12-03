@@ -83,7 +83,8 @@ class AlertKind:
 #: feed (`notifications/service`), desktop pop-ups (`web lib/desktopAlerts.ts`), phone alerts
 #: (`workers/push_alerts`, D-1054), the low-credit
 #: email (`workers/wallet_alerts`), number and KYC emails (`workers/number_holds`,
-#: `workers/kyc_notices`), and the campaign-finished email (`workers/notifications`).
+#: `workers/new_numbers`, `workers/kyc_notices`), and the campaign-finished email
+#: (`workers/notifications`).
 KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind(
         "hot_lead", "A call flagged for you", ("bell", "computer", "phone", "email", "whatsapp")
@@ -118,7 +119,7 @@ KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind(
         "numbers",
         "Your phone numbers",
-        ("email",),
+        ("bell", "email"),
         always=True,
         why="A number that lapses stops your calls and can be lost for good.",
     ),

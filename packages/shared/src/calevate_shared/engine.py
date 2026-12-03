@@ -6138,6 +6138,10 @@ class NumberSpec(BaseModel):
     provider: str | None = None
     region: str | None = None
     purpose: str | None = None
+    #: The accepted application of the business the number is rented for, where the account
+    #: takes one (`apps/api/engine/number_papers.py`). With none named, a phone company uses
+    #: whichever application it finds, which may be another client's.
+    application_ref: str | None = None
 
 
 class ProvisionedNumber(BaseModel):

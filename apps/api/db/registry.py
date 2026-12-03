@@ -302,6 +302,10 @@ TENANT_TABLES = [
     # One number-purchase request in a client's own workspace, keyed by its idempotency key
     # (D-693).
     "engine_number_purchases",
+    # A client's way to its new number, and its documents at each account one is rented from
+    # (D-1099, migration e7b2c9d4f1a6).
+    "new_number_tasks",
+    "number_applications",
     # One of our cloned voices, cloned again into a client's own workspace (D-693).
     "engine_voice_clone_copies",
     # This tenant's own compliance application with the telephony carrier (the RESELLER

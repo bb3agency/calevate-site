@@ -32,10 +32,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from functools import partial
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, cast
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, NumberProvider, engine_holding
+from calevate_shared.config import EngineName
 from calevate_shared.engine import ProvisionedNumber, VoiceEngine
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -50,7 +51,13 @@ from apps.api.admin.engine_workspace_routes import (
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import number_on_hold_sql, series_for_e164
 from apps.api.billing.number_rental import RentalOutcome
-from apps.api.campaigns import engine_numbers, number_accounts, number_supply
+from apps.api.campaigns import (
+    engine_numbers,
+    new_number_papers,
+    new_numbers,
+    number_accounts,
+    number_supply,
+)
 from apps.api.campaigns.engine_number_purchase import forget_engine_number, release_engine_number
 from apps.api.campaigns.engine_numbers import SyncOutcome
 from apps.api.campaigns.number_catalog import NumberDirection
@@ -391,7 +398,9 @@ async def available_numbers(
         "second monthly rental. Refused with `number_taken` if the platform already holds "
         "the number, and with `number_series_not_purchasable` for a 140 or 160 series "
         "connection, which is taken on an Indian operator's own account and recorded here "
-        "afterwards. The monthly rental is metered from the price accepted here."
+        "afterwards. An Indian number is rented in the client's own name: refused with "
+        "`number_application_not_accepted` until its documents are accepted there "
+        "(`/v1/admin/new-numbers`). The monthly rental is metered from the price accepted here."
     ),
 )
 async def buy_number(
@@ -441,6 +450,13 @@ async def buy_number(
         )
     with _in_account(payload.engine) as adapter:
         async with tenant_session(tenant_id) as scoped:
+            application = (
+                await new_number_papers.application_for(
+                    scoped, tenant_id=tenant_id, engine=cast("EngineName", adapter.name)
+                )
+                if payload.country == "IN" and adapter.name in ENGINE_NUMBER_PROVIDER
+                else None
+            )
             bought = await number_supply.buy_number(
                 scoped,
                 adapter,
@@ -452,6 +468,7 @@ async def buy_number(
                 agent_id=payload.agent_id,
                 purpose=payload.purpose,
                 direction=payload.direction,
+                application_ref=application,
             )
             try:
                 async with scoped.begin_nested():
@@ -479,7 +496,12 @@ async def buy_number(
                 )
     # The number is ours from here whatever fails below, so its record is already committed.
     async with tenant_session(tenant_id) as scoped:
-        price = await _price_bought(scoped, tenant_id=tenant_id, number_id=bought.number_id)
+        price = await _price_bought(
+            scoped,
+            tenant_id=tenant_id,
+            number_id=bought.number_id,
+            engine=payload.engine or get_settings().engine,
+        )
     line = None
     if payload.agent_id is None:
         try:
@@ -510,12 +532,15 @@ async def buy_number(
 
 
 async def _price_bought(
-    session: AsyncSession, *, tenant_id: UUID, number_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engine: str
 ) -> Decimal | None:
     """Charge the client for a number just bought. A failure leaves it unpriced, which the daily
     number check prices from its next renewal, rather than failing a purchase that happened."""
     try:
         async with session.begin_nested():
+            await new_numbers.given(
+                session, tenant_id=tenant_id, number_id=number_id, engine=engine
+            )
             priced = await number_accounts.price_from_today(
                 session, tenant_id=tenant_id, number_id=number_id
             )
@@ -610,7 +635,7 @@ async def release_number(
     # rolled back safely: both vendor steps treat an absent number as success, so the
     # retry an operator makes after a failed audit completes rather than compounds.
     async with tenant_session(tenant_id) as scoped:
-        released = await _release_where_held(scoped, tenant_id, number_id, keep=keep)
+        released = await release_where_held(scoped, tenant_id, number_id, keep=keep)
         await write_audit(
             scoped,
             action="number.released",
@@ -623,7 +648,7 @@ async def release_number(
         )
 
 
-async def _release_where_held(
+async def release_where_held(
     session: AsyncSession, tenant_id: UUID, number_id: UUID, *, keep: bool
 ) -> bool:
     """Release a number on the platform that holds it, whichever is in use.

@@ -303,6 +303,8 @@ from apps.workers.maintenance import (
     maintenance_tick,
     notify_maintenance,
 )
+from apps.workers.new_numbers import CHECK_MINUTES as NUMBER_APPLICATION_MINUTES
+from apps.workers.new_numbers import check_number_applications, notify_new_number
 from apps.workers.notifications import (
     notify_campaign_finished,
     notify_hot_lead,
@@ -632,6 +634,9 @@ FUNCTIONS: list[Any] = [
         # (D-860), from the outbox (`campaigns/number_holds.queue_hold_settlement`).
         settle_number_holds,
         notify_number_hold,
+        # What a client is asked to do next on the way to its new number (D-1099), from the outbox
+        # (`campaigns/new_numbers.tell_client`).
+        notify_new_number,
         # A client's calls at once sent to its workspace (F7, `tenancy/call_lines`).
         sync_engine_call_lines,
         # A call's English, again: an owner's "Try again" from the outbox
@@ -1959,6 +1964,15 @@ CRON_JOBS = [
         ),
         hour=set(PURGE_HOUR),
         minute=set(PURGE_MINUTE),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1099. What the phone companies decided about clients' documents. A landline application is
+    # typically answered within minutes, so every quarter of an hour.
+    _cron(
+        traced_job(check_number_applications),
+        walk=fleet_wide("one directory read, then one tenant_session per organization"),
+        minute=set(NUMBER_APPLICATION_MINUTES),
+        second={45},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-932. A KYC review waiting more than a day raises `kyc_review_overdue`. Every 30

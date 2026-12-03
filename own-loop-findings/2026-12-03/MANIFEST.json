@@ -1,9 +1,25 @@
 {
  "read": "2026-12-03",
- "source": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+ "source": {
+  "exotel (first three)": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+  "exotel/kyc-verification.md": "https://developer.exotel.com/docs/getting-started/kyc-verification.md",
+  "exotel/exophone-setup.md": "https://developer.exotel.com/docs/getting-started/exophone-setup.md",
+  "exotel/faqs_number-types.md": "https://developer.exotel.com/docs/faqs/number-types.md",
+  "exotel/ownership-of-landline-exophones.md, rentals.md": "https://docs.exotel.com/business-phone-system/<name>",
+  "plivo": "https://www.plivo.com/docs/<path with _ as />.md"
+ },
  "sha256": {
   "exotel/connect-applet-for-agent-handover.md": "9b07e20e865e7fc101003843cc7b49e807e283b34c7db9973c3297b1542bcd05",
   "exotel/connect-voice-ai-with-flow-api.md": "a731cf1fa06a18fb0dcb3af89232bd5fc68cf3716982a4899604fee381aeab22",
-  "exotel/voicebot-applet.md": "2e9d9760c31b088a52a8359a52425b5f4982cd30cae21a0cf104de20e3fc49f1"
+  "exotel/exophone-setup.md": "1cfede64cc089af25840354fd3b9a5610f7a77b145fdc93b97795dc698d38cab",
+  "exotel/faqs_number-types.md": "1a0685b4ca32208ebdbe5b5eb6b21cd06c23f86491cf71d9012a531267cc39a6",
+  "exotel/kyc-verification.md": "aab0a7a1ced9e44b432b8708ef242314e6f057dd77120b28e46f77e92043eb14",
+  "exotel/ownership-of-landline-exophones.md": "8c639e0ecc67f955a9738126a50e330e89e75853bb6652d1170e5a7ef4fd44cc",
+  "exotel/rentals.md": "29192b391d8071fe8435f31c8f16add65ffd1447445bf958eddabc2ede7d90c4",
+  "exotel/voicebot-applet.md": "2e9d9760c31b088a52a8359a52425b5f4982cd30cae21a0cf104de20e3fc49f1",
+  "plivo/numbers_compliance.md": "af758c165b7b4e748defc17e307df4e18381d8bfeba28ef7d29878488acb4b9f",
+  "plivo/numbers_phone-numbers.md": "055dc103b938b528282e9ef0afc11604d97dc8b49b44f58b632d6321fa4ed2b2",
+  "plivo/numbers_rent-india-numbers.md": "a3714e309a437f0528bad9a8ed86c69a4a7b4fda09368a84054dfc20e867e564",
+  "plivo/voice_concepts_india-calling.md": "da78723258c9c615a9545f2d6b521f5c09f0b5549fed0342eb78dbbed9da0866"
  }
 }

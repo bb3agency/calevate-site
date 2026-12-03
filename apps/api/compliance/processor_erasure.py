@@ -104,6 +104,7 @@ __all__ = [
     "mark_task_requested",
     "open_tasks_for_request",
     "overdue_tasks",
+    "quotable_ref",
     "record_answer",
     "record_contact_erased",
     "record_engine_contact_progress",
@@ -266,6 +267,11 @@ class VendorRefRejectedError(ValueError):
     silently names fewer executions than the erasure found, and an operator would send
     the vendor an incomplete list believing it complete.
     """
+
+
+def quotable_ref(ref: str | None) -> bool:
+    """Can this id be quoted on a task? One a person typed may be no id at all."""
+    return ref is not None and bool(_ID_SHAPED.match(ref)) and not _BARE_NUMBER.match(ref)
 
 
 def assert_vendor_refs_are_id_shaped(refs: list[str]) -> None:

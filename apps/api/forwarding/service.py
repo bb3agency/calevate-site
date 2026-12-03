@@ -21,6 +21,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from calevate_shared.extraction import ascii_digits
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -143,17 +144,22 @@ class CalevateNumber:
 
 
 async def calevate_numbers(session: AsyncSession) -> list[CalevateNumber]:
-    """The numbers we rented for this client, which a published number can forward to."""
+    """The numbers we rented for this client, which a published number can forward to: the ones
+    the platform in use answers first, since the first is what a line added without a choice gets
+    (D-1099)."""
     rows = (
         await session.execute(
             text(
                 "SELECT n.id, n.e164, (a.id IS NOT NULL AND a.status = 'live' "
                 "AND a.direction IN ('inbound', 'both') AND a.deleted_at IS NULL) "
                 "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
-                "WHERE n.released_at IS NULL AND n.engine_owned ORDER BY n.created_at "
-                "LIMIT :limit"
+                "WHERE n.released_at IS NULL AND n.engine_owned "
+                "ORDER BY (n.provider IS DISTINCT FROM :here), n.created_at LIMIT :limit"
             ),
-            {"limit": MAX_CALEVATE_NUMBERS},
+            {
+                "limit": MAX_CALEVATE_NUMBERS,
+                "here": ENGINE_NUMBER_PROVIDER.get(get_settings().engine),
+            },
         )
     ).all()
     return [CalevateNumber(id=row[0], e164=str(row[1]), answering=bool(row[2])) for row in rows]

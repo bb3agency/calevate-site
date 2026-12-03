@@ -871,7 +871,8 @@ class KycDocument(PKMixin, TimestampMixin, Base):
     __tablename__ = "kyc_documents"
     __table_args__ = (
         CheckConstraint(
-            "(slot = 'business' AND kind IN ('gst', 'incorporation', 'udyam')) OR "
+            "(slot IN ('business', 'business_second') "
+            "AND kind IN ('gst', 'incorporation', 'udyam')) OR "
             "(slot = 'owner_id' AND kind IN ('aadhaar', 'pan_card'))",
             name="slot_and_kind",
         ),

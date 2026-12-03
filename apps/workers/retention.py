@@ -133,6 +133,7 @@ from apps.api.compliance.processor_erasure import (
     held_contact_erasures,
     manual_erasure_refs,
     open_tasks_for_request,
+    quotable_ref,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
 from apps.api.core.alerting import alert
@@ -4561,15 +4562,39 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             .scalars()
             .all()
         ]
-        if carrier_call_ids:
+        # THE PHONE COMPANY THAT CHECKED THE BUSINESS (D-1099) holds its certificates and the
+        # application made with them. An application backs the number until that is given back,
+        # so a person asks for it once the numbers are gone.
+        applications = (
+            (
+                await session.execute(
+                    text(
+                        "WITH gone AS (DELETE FROM number_applications WHERE tenant_id = :tid "
+                        "RETURNING vendor_ref), task AS (DELETE FROM new_number_tasks "
+                        "WHERE tenant_id = :tid) SELECT vendor_ref FROM gone"
+                    ),
+                    {"tid": tenant_id},
+                )
+            )
+            .scalars()
+            .all()
+        )
+        application_refs = [str(ref) for ref in applications if quotable_ref(ref)]
+        if carrier_call_ids or applications:
             await open_tasks_for_request(
                 session,
                 tenant_id=tenant_id,
                 request_ref=request_id,
                 request_kind="tenant",
                 subject_ref=None,
-                vendor_refs=carrier_call_ids,
+                vendor_refs=carrier_call_ids + application_refs,
                 processors=("telephony",),
+            )
+        if applications:
+            proof["actions"]["phone_company_documents"] = (
+                "the business documents filed to rent a phone number in this account's name: not "
+                "confirmed deleted yet; a person asks the phone company for it and records the "
+                "answer on the erasure task"
             )
         # SPEECH AND LANGUAGE: whenever this client had a call at all, whichever engine
         # ran it — our own runtime sends the same audio and turns to the same two vendors.
