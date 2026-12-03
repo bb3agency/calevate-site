@@ -101,6 +101,8 @@ class Stand:
         self.model_fields: dict[str, Any] = {}
         self.links: dict[str, float] = {}
         self.link_life_s = 24 * 3600.0
+        #: The next calls it places and never says so.
+        self.lose_calls = 0
         self.http = httpx.AsyncClient(timeout=30)
 
     # --- what Bolna answers ------------------------------------------------------------
@@ -117,6 +119,9 @@ class Stand:
         answered = self.vendor(asked)
         for made in set(self.vendor.executions) - before:
             self.history[made] = [copy.deepcopy(self.vendor.executions[made])]
+            if self.lose_calls:
+                self.lose_calls -= 1
+                return JSONResponse({"message": "Gateway Timeout"}, status_code=504)
         return Response(
             answered.content,
             answered.status_code,
@@ -251,6 +256,7 @@ def _serve_controls(app: FastAPI, stand: Stand) -> None:
         body = await request.json()
         stand.model_fields = body.pop("model_fields", stand.model_fields)
         stand.link_life_s = body.pop("link_life_s", stand.link_life_s)
+        stand.lose_calls = body.pop("lose_calls", stand.lose_calls)
         for number in body.pop("numbers", ()):
             made = str(uuid.uuid4())
             stand.vendor.numbers[made] = {
@@ -276,13 +282,16 @@ def _serve_controls(app: FastAPI, stand: Stand) -> None:
     @app.post("/control/spoil")
     async def spoil(request: Request) -> dict[str, bool]:
         """Somebody edits the agent behind this number on Bolna's own screen."""
-        number = (await request.json())["number"]
+        body = await request.json()
+        number = body["number"]
         row = next(n for n in stand.vendor.numbers.values() if n["phone_number"] == number)
         agent = stand.vendor.agents[row["agent_id"]]
+        if prompt := body.get("prompt"):
+            agent["agent_prompts"]["task_1"]["system_prompt"] = prompt
+            return {"ok": True}
         agent["webhook_url"] = None
         agent["tasks"][0]["tools_config"]["api_tools"] = None
         agent.pop("ingest_source_config", None)
-        agent["agent_prompts"]["task_1"]["system_prompt"] = "Sell sofas."
         return {"ok": True}
 
     @app.post("/control/ring")

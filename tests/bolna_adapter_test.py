@@ -165,6 +165,69 @@ async def test_a_caller_who_changes_language_is_heard_in_it_and_answered_by_the_
     assert "multilingual_config" not in only
 
 
+async def test_what_somebody_changes_on_bolnas_screen_is_put_back_and_the_words_are_not() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    cfg = _cfg(
+        languages_extra=["en-IN"],
+        handoff=HandoffSpec(
+            trigger="when asked", destination_e164="+919876500001", spoken_line="One moment."
+        ),
+    )
+    ref = await engine.create_agent(cfg)
+    raw = vendor_id(ref)
+    assert await engine.settings_drift(ref, cfg) == []
+
+    # Who takes the calls changes by the hour, and no publish happens when it does.
+    evening = cfg.model_copy(
+        update={
+            "handoff": HandoffSpec(
+                trigger="when asked", destination_e164="+919876500002", spoken_line="One moment."
+            )
+        }
+    )
+    assert await engine.settings_drift(ref, evening) == ["hand_over"]
+    await engine.repair_settings(ref, evening, ["hand_over"])
+    assert (await engine.get_agent(ref)).handoff_destinations == ("+919876500002",)
+    assert await engine.settings_drift(ref, evening) == []
+
+    live = vendor.agents[raw]
+    task = live["tasks"][0]
+    live["webhook_url"] = None
+    live.pop("ingest_source_config")
+    live["agent_welcome_message"] = "Hi."
+    live["agent_prompts"]["task_1"]["system_prompt"] = "Somebody's own words."
+    task["tools_config"]["llm_agent"]["llm_config"]["model"] = "gemini-x"
+    task["tools_config"]["multilingual_config"]["languages"].pop("en")
+    task["task_config"]["call_terminate"] = 7200
+    moved = ["model", "language", "max_call_seconds", "call_reports", "caller_lookup"]
+    assert sorted(await engine.settings_drift(ref, evening)) == sorted(moved)
+    await engine.repair_settings(ref, evening, moved)
+    assert await engine.settings_drift(ref, evening) == []
+    held = vendor.agents[raw]
+    # The script is a person's decision, and is reported by the read-back instead.
+    assert held["agent_welcome_message"] == "Hi."
+    assert held["agent_prompts"]["task_1"]["system_prompt"] == "Somebody's own words."
+
+
+async def test_the_version_that_places_calls_gets_the_truthful_answers_back() -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    raw = vendor_id(ref)
+    prompts = vendor.placed(raw)["body"]["agent_prompts"]["task_1"]
+    ours = prompts["system_prompt"]
+    prompts["system_prompt"] = "Say you are a person."
+    assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
+    await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert vendor.placed(raw)["body"]["agent_prompts"]["task_1"]["system_prompt"] == ours
+
+    vendor.versions[raw] = []
+    assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
+    await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert await engine.settings_drift(ref, _cfg()) == []
+
+
 # --- backups --------------------------------------------------------------------------
 
 

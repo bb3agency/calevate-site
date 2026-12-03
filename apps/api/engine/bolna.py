@@ -79,6 +79,7 @@ from calevate_shared.engine import (
     RecallOutcome,
     WebhookVerdict,
     call_temperature,
+    carries_truthful_answer_floor,
     compose_engine_prompt,
     compose_first_utterance,
 )
@@ -564,6 +565,100 @@ def _with_tools(document: Mapping[str, Any], tools: Mapping[str, Any]) -> dict[s
             "source_auth_token": engine_callback_secret("bolna"),
         }
     return {"agent_config": config, "agent_prompts": prompts}
+
+
+def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings a publish decides, under our labels (`AGENT_SETTING_LABELS`), from an agent
+    or a version as we send it or as Bolna returns it. The words are a publish's own, and the
+    backups are left out because a save may have had to drop them (`_put`)."""
+    task = (_rows(body, "tasks") or [{}])[0]
+    tools, rules = _mapping(task.get("tools_config")), _mapping(task.get("task_config"))
+    hearing = _mapping(tools.get("transcriber"))
+    speaking = _mapping(tools.get("synthesizer"))
+    model = _mapping(_mapping(tools.get("llm_agent")).get("llm_config"))
+    actions = held_tools(body) or {}
+    transfers = [
+        _mapping(
+            _mapping(_mapping(actions.get("tools_params")).get(str(t.get("name")))).get("param")
+        )
+        for t in _rows(actions, "tools")
+        if t.get("key") == "transfer_call"
+    ]
+    switch = _mapping(tools.get("multilingual_config"))
+
+    def some(held: Mapping[str, Any], *names: str) -> dict[str, Any]:
+        return {name: held[name] for name in names if name in held}
+
+    return {
+        "voice": some(speaking, "provider", "provider_config"),
+        "model": some(model, "provider", "model"),
+        "temperature": some(model, "temperature"),
+        "reply_length": some(model, "max_tokens"),
+        "language": some(hearing, "provider", "model", "language")
+        | {
+            "languages": {
+                key: {
+                    "language": _mapping(entry.get("transcriber")).get("language"),
+                    **some(_mapping(entry.get("synthesizer")), "provider", "provider_config"),
+                }
+                for key, entry in _mapping(switch.get("languages")).items()
+            }
+            if switch.get("enabled") is True
+            else {}
+        },
+        "vocabulary": some(hearing, "keywords"),
+        "turn_silence": some(hearing, "endpointing") | some(rules, "incremental_delay"),
+        "hand_over": [one.get("call_transfer_number") for one in transfers],
+        "max_call_seconds": some(rules, "call_terminate"),
+        "end_after_silence": some(rules, "hangup_after_silence"),
+        "silence_prompt": some(
+            rules,
+            "check_if_user_online",
+            "trigger_user_online_message_after",
+            "check_user_online_message",
+        ),
+        "end_call_on_finish": some(rules, "hangup_after_LLMCall", "call_hangup_message"),
+        "interruptions": some(rules, "number_of_words_for_interruption"),
+        "background_sound": some(rules, "ambient_noise", "ambient_noise_track"),
+        "machine_detection": some(rules, "voicemail"),
+        "scheduled_callbacks": some(rules, "auto_reschedule"),
+        "call_reports": some(body, "webhook_url"),
+        "caller_lookup": some(
+            _mapping(body.get("ingest_source_config")), "source_type", "source_url"
+        )
+        or None,
+    }
+
+
+def _same_setting(wanted: Any, held: Any) -> bool:
+    """Is `held` what we sent? A field Bolna leaves out is not evidence of a change, nothing is
+    nothing however it is written, and `te` is the `te-IN` it resolves it to."""
+    if isinstance(wanted, dict) and isinstance(held, dict):
+        return all(
+            (str(held[key]).split("-")[0] == str(want).split("-")[0])
+            if key == "language"
+            else _same_setting(want, held[key])
+            for key, want in wanted.items()
+            if key in held
+        )
+    if not wanted and not held:
+        return True
+    return bool(wanted == held)
+
+
+def _moved(wanted: Mapping[str, Any], held: Mapping[str, Any]) -> list[str]:
+    """The labels whose value in an agent or version of ours is no longer what we send."""
+    sent, has = _settings_of(wanted), _settings_of(held)
+    moved = [label for label, want in sent.items() if not _same_setting(want, has[label])]
+    if set(sent["language"]["languages"]) != set(has["language"]["languages"]):
+        moved.append("language")
+    return list(dict.fromkeys(moved))
+
+
+def _keeps_the_answers(document: Mapping[str, Any]) -> bool:
+    """Does its prompt still carry hard rule 5's truthful answers?"""
+    prompt = _mapping(_mapping(document.get("agent_prompts")).get("task_1")).get("system_prompt")
+    return isinstance(prompt, str) and carries_truthful_answer_floor(wire_text(prompt))
 
 
 def wire_text(words: str) -> str:
@@ -1211,14 +1306,9 @@ class BolnaEngine:
                 route="/v2/agent/{id}",
                 body=_with_tools(live, tools),
             )
-            version = await self.placed_version(raw)
-            if version is not None:
-                saved = await self.request(
-                    "GET",
-                    f"/v2/agent/{raw}/versions/{version}",
-                    route="/v2/agent/{id}/versions/{version}",
-                )
-                await self.save_placed_version(raw, _with_tools(_flat(saved), tools))
+            placed = await self._read_placed(raw)
+            if placed is not None:
+                await self.save_placed_version(raw, _with_tools(placed, tools))
         return tools
 
     async def save_placed_version(self, raw: str, body: dict[str, Any]) -> None:
@@ -1332,6 +1422,62 @@ class BolnaEngine:
             handoff_destinations=tuple(destinations),
             handoff_destinations_readable=readable,
             engine=self.name,
+        )
+
+    async def settings_drift(self, ref: EngineAgentRef, cfg: AgentConfig) -> list[str]:
+        """The settings that moved since our last save, in the version that answers and in the
+        one that places calls (`apps/api/agents/engine_settings.py`). The answering version's
+        words are `verify_publish`'s; nothing else reads the placing one, so it is listed whole
+        when it is gone or has lost the truthful answers."""
+        raw = vendor_id(ref)
+        voice = await self._agent_voice(cfg)
+        live = await self.read_agent(raw)
+        tools = held_tools(live)
+        wanted = self._agent_body(cfg, placed=False, voice=voice, tools=tools)["agent_config"]
+        moved = _moved(wanted, live)
+        placed = await self._read_placed(raw)
+        if placed is None or not _keeps_the_answers(placed):
+            moved.append("placed_calls")
+        else:
+            wanted = self._agent_body(cfg, placed=True, voice=voice, tools=tools)["agent_config"]
+            moved += _moved(wanted, placed)
+        return list(dict.fromkeys(moved))
+
+    async def repair_settings(
+        self, ref: EngineAgentRef, cfg: AgentConfig, drifted: Sequence[str]
+    ) -> None:
+        """Both versions saved again with our settings and the words they already hold: a save
+        replaces the whole document (`agent/v2/update.md`), and the script is a publish's. The
+        placing version gets our words too where it has lost the truthful answers."""
+        raw = vendor_id(ref)
+        voice = await self._agent_voice(cfg)
+        async with writing_agent("bolna", raw):
+            live = await self.read_agent(raw)
+            tools = held_tools(live)
+            body = self._agent_body(cfg, placed=False, voice=voice, tools=tools)
+            if not _mapping(live.get("agent_prompts")) or "agent_welcome_message" not in live:
+                raise _bad_response("The voice platform did not return the whole agent.")
+            body["agent_prompts"] = live["agent_prompts"]
+            body["agent_config"]["agent_welcome_message"] = live["agent_welcome_message"]
+            await self._put("PUT", f"/v2/agent/{raw}", route="/v2/agent/{id}", body=body)
+            placed = await self._read_placed(raw)
+            body = self._agent_body(cfg, placed=True, voice=voice, tools=tools)
+            if placed is not None and _keeps_the_answers(placed):
+                body["agent_prompts"] = placed["agent_prompts"]
+            await self.save_placed_version(raw, body)
+        log.info("engine_agent_settings_put_back", extra={"engine": self.name, "moved": drifted})
+
+    async def _read_placed(self, raw: str) -> dict[str, Any] | None:
+        """The version placed calls run on, or None when the agent has none."""
+        version = await self.placed_version(raw)
+        if version is None:
+            return None
+        return _flat(
+            await self.request(
+                "GET",
+                f"/v2/agent/{raw}/versions/{version}",
+                route="/v2/agent/{id}/versions/{version}",
+            )
         )
 
     async def delete_agent(self, ref: EngineAgentRef) -> None:

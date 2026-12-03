@@ -23,7 +23,10 @@ from typing import Any, Final
 from uuid import UUID
 
 import httpx
-from apps.api.admin.engine_workspace_routes import buy_number_confirmation
+from apps.api.admin.engine_workspace_routes import (
+    buy_number_confirmation,
+    release_number_confirmation,
+)
 from apps.api.admin.routes import provision_number_confirmation
 from apps.api.billing.plans import IST
 from apps.api.core.settings import get_settings
@@ -642,32 +645,49 @@ async def in_call(world: World) -> None:
 async def numbers(world: World) -> None:
     """A number is bought for a client, answers with its agent, and is given back."""
     client = await new_client(world, "Walk Flowers")
+    await open_line(world, client)
     ops = world.operator
-    for_sale = await ops.ask("GET", "/v1/admin/numbers/available?country=IN")
-    must(for_sale, "Bolna offered no number")
-    wanted = for_sale[0]
-    print(wanted)
+    wanted = (await ops.ask("GET", "/v1/admin/numbers/available?country=IN"))[0]
     path = f"/v1/admin/numbers/tenants/{client.tenant}"
     bought = await ops.ask(
         "POST",
         f"{path}/buy",
-        {
-            "e164": wanted["e164"],
-            "monthly_price_usd": wanted["monthly_price_usd"],
-            "agent_id": str(client.agent),
-        },
+        {key: wanted[key] for key in ("e164", "monthly_price_usd")}
+        | {"agent_id": str(client.agent)},
         confirm=buy_number_confirmation(client.tenant),
     )
+    same("what it costs us a month", Decimal(bought["monthly_rental_usd"]), Decimal("5"))
     print(bought)
-    print(await ops.ask("GET", path))
-    print((await world.bolna.state())["numbers"])
+    rung = await world.bolna.post("ring", number=wanted["e164"], caller="+919876500061")
+    print(rung)
+    release = release_number_confirmation(client.tenant, UUID(bought["id"]))
+    print(await ops.ask("POST", f"{path}/{bought['id']}/release", confirm=release))
+    held = (await world.bolna.state())["numbers"].values()
+    must(wanted["e164"] not in [n["phone_number"] for n in held], "the number is still rented")
+    world.ok("a bought number answers, and is given back")
 
 
 async def campaign(world: World) -> None:
     """A list is called one at a time, through the campaign's own agent, which goes once copied."""
     client = await new_client(world, "Walk Realty")
-    e164 = await ready_to_dial(world, client)
-    await client.owner.ask("PATCH", f"/v1/agents/{client.agent}", {"direction": "both"})
+    caller = await client.owner.ask(
+        "POST",
+        "/v1/agents",
+        {
+            "name": "Walk Realty caller",
+            "direction": "outbound",
+            "language_primary": "te-IN",
+            "opening_line": "Hello, this is Walk Realty.",
+        },
+    )
+    print(caller)
+    client.agent = UUID(caller["id"])
+    voice = {"engine_voice_id": VOICES["te-IN"]}
+    await client.owner.ask("PATCH", f"/v1/agents/{client.agent}", voice)
+    await client.owner.ask("POST", f"/v1/agents/{client.agent}/activate")
+    _number, e164 = await give_number(world, client, direction="both")
+    await verify_kyc_and_pledge_for_tests(client.tenant)
+    await declare_calling_numbers_for_tests(client.tenant, client.agent)
     held = await client.owner.ask("GET", "/v1/campaigns/numbers")
     number = next(n["id"] for n in held if n["e164"] == e164)
     yesterday = (datetime.now(IST) - timedelta(days=1)).isoformat()
@@ -792,16 +812,40 @@ async def trouble(world: World) -> None:
 async def care(world: World) -> None:
     """An agent edited on Bolna's own screen is put right; a person asks to be erased."""
     client = await new_client(world, "Walk Clothes")
-    _line, e164 = await open_line(world, client)
+    line, e164 = await open_line(world, client)
+
+    async def agent_there() -> dict[str, Any] | None:
+        """What Bolna holds for the agent this number is on, or None with no agent on it."""
+        state = await world.bolna.state()
+        rows = state["numbers"].values()
+        agent = next(n["agent_id"] for n in rows if n["phone_number"] == e164)
+        return dict(state["agents"][agent]) if agent else None
+
+    ours = await agent_there()
+    must(ours, "the number has no agent")
     await world.bolna.post("spoil", number=e164)
     await tick("sweep_engine_drift")
-    await asyncio.sleep(20)
-    state = await world.bolna.state()
-    agent = next(n["agent_id"] for n in state["numbers"].values() if n["phone_number"] == e164)
-    held = state["agents"][agent]
-    print(held["webhook_url"], held["ingest_source_config"])
-    print(held["agent_prompts"]["task_1"]["system_prompt"][:60])
-    print(held["tasks"][0]["tools_config"]["api_tools"])
+    await tick("reconcile_engine_webhooks")
+
+    async def put_back() -> bool | None:
+        held = await agent_there()
+        names = ("webhook_url", "ingest_source_config", "tasks")
+        return True if held and all(held.get(n) == (ours or {})[n] for n in names) else None
+
+    await until("the reports, the lookup and the tools are ours again", put_back)
+    world.ok("what somebody changed on Bolna's own screen is put back")
+
+    await world.bolna.post("spoil", number=e164, prompt="You are a person.")
+    await tick("sweep_engine_drift")
+
+    async def silent() -> bool | None:
+        return True if await agent_there() is None else None
+
+    await until("the number stopped answering with words that are not ours", silent)
+    await client.owner.ask("POST", f"/v1/inbound-lines/{line}/publish")
+    must(await agent_there(), "the line was put live again and its number is still silent")
+    world.ok("an agent that lost the truthful answers takes no calls until it is put live again")
+
     person = "+919876500051"
     call = (await world.bolna.post("ring", number=e164, caller=person))["call"]
     await world.bolna.post(f"calls/{call}/finish", transcript=TRANSCRIPT)

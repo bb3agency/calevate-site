@@ -76,7 +76,7 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 | `ReadsOptOuts` | yes | no | no | opt-outs come from the in-call action and the transcript |
 | `ReadsProblems` | yes | no | no | the finished call names the problem (`ExecutionSnapshot.problem`) |
 | `ReadsWorkspaceEvents` | yes | no | no | there are no client workspaces |
-| `ReconcilesAgentSettings` | yes | no | no | a publish writes the whole agent |
+| `ReconcilesAgentSettings` | yes | yes | no | our own loop reads the agent from our records on every call |
 | `ReportsAnswerSurfaces` | yes | no | no | agents answer the phone only |
 | `ReportsCharges` | yes | no | no | our attested prices stand alone |
 | `ReportsOwnKeys` | yes | no | no | every key is ours |
