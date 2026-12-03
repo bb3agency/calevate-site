@@ -1106,6 +1106,10 @@ usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_m
 --   ran the call is a column no reader can sum. THOUSANDS for `ai_assist_ktok_*`'s
 --   arithmetic: `unit_cost_paid` is NUMERIC(12,4) and `gpt-4o-mini` input at ~₹0.0000144 a
 --   token stores as 0.0000.
+-- INDEX ux_usage_events_tenant_call_backup UNIQUE (tenant_id, call_id, meta->>'backup',
+--   meta->>'unit') WHERE call_id IS NOT NULL AND unit_type = 'other' AND meta->>'kind' =
+--   'backup_provider' (d4a7e1c9b2f6): what a backup provider served on a call, once. Corrections
+--   are `other` rows with no such kind and stay unkeyed.
 -- INDEX ux_usage_events_tenant_call_ktok UNIQUE (tenant_id, call_id, unit_type)
 --   WHERE call_id IS NOT NULL AND unit_type IN ('llm_ktok_in','llm_ktok_out')
 --   (a3f1c6e82d47), on `ux_usage_events_tenant_call_kchars`' pattern.

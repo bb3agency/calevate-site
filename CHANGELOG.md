@@ -16,6 +16,8 @@ ThinnestAI until the switch is pressed.
   voice it needs, a check that asks each account whether it answers, and Try it with one
   agent. A switch moves agents one at a time, can be paused, and goes back the same way.
   Calls in progress finish where they are.
+- **This engine is gone (admin).** Once every agent has left an engine that closed, one press
+  closes what our records still hold there and stops charging for its numbers.
 - **Numbers (admin).** Add a number gives a client a spare number or buys one on the engine you
   choose, before or after a switch. The free-trial number works on every engine.
 - **Agent page.** Settings the engine in use does not follow are no longer shown.

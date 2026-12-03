@@ -4754,7 +4754,8 @@ def _own_model_rows(
 #: `usage_events.meta.kind` of what a backup provider served on a call. An `other` row, not
 #: the leg's own unit: the ledger's unique keys admit one row per call and unit, and readers
 #: of `llm_ktok_in` and `tts_kchars` sample the agent's own model and voice. Written with the
-#: call's rows, under the same already-metered guard.
+#: call's rows, under the same already-metered guard, and keyed once per backup and unit by
+#: `ux_usage_events_tenant_call_backup`.
 BACKUP_USAGE_META_KIND: Final = "backup_provider"
 
 #: The unit of a backup row's `qty` (its `meta.unit`), how much of it, and its price.
@@ -5273,10 +5274,12 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             (qty for unit_type, qty, _ in rows if unit_type == "tts_kchars"), Decimal("0")
         )
         ledger = [(unit_type, qty, unit_cost, meta) for unit_type, qty, unit_cost in rows]
-        for used in snapshot.backup_usage:
+        for position, used in enumerate(snapshot.backup_usage):
             served = {
                 **json.loads(meta),
                 "kind": BACKUP_USAGE_META_KIND,
+                # With the call and the unit, the row's key (`ux_usage_events_tenant_call_backup`).
+                "backup": position,
                 "backup_component": used.component,
                 "backup_provider": used.provider,
                 "backup_model": used.model,

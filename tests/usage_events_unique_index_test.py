@@ -37,6 +37,7 @@ import pytest
 from apps.api.billing.models import UNIT_TYPES
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.workers.pipeline import BACKUP_USAGE_META_KIND
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 from tests.conftest import create_org_with_receptionist
@@ -280,7 +281,9 @@ async def test_the_index_covers_exactly_the_unit_types_the_metering_path_writes(
     new migration (this index cannot be widened in place), and NOT covering it means
     saying in `_meter` why that leg may legitimately be metered twice.
     """
-    written = _unit_types_the_metering_path_writes()
+    # A backup provider's rows are `other` and have a key of their own, asserted by
+    # `test_a_backup_is_metered_once_and_corrections_stay_unkeyed`.
+    written = _unit_types_the_metering_path_writes() - {"other"}
     assert written, "the AST scan found no unit types at all — the scan is broken, not the code"
 
     definition = await _index_definition()
@@ -482,3 +485,36 @@ async def test_the_stt_leg_per_minute_is_admitted_and_keyed_once_per_call() -> N
     with pytest.raises(IntegrityError) as caught:
         await _meter_row(tenant_id, call_id, "stt_min")
     assert STT_MIN_INDEX in str(caught.value), f"refused by something else: {caught.value}"
+
+
+async def test_a_backup_is_metered_once_and_corrections_stay_unkeyed() -> None:
+    tenant_id, agent_id = await _tenant()
+    call_id = await _call(tenant_id, agent_id)
+
+    async def served(backup: int, unit: str) -> None:
+        async with tenant_session(tenant_id) as own:
+            await own.execute(
+                text(
+                    "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, meta, "
+                    "occurred_at, created_at) VALUES (:i, :t, :c, 'other', 1, jsonb_build_object("
+                    "'kind', CAST(:kind AS text), 'backup', CAST(:backup AS int), "
+                    "'unit', CAST(:unit AS text)), now(), now())"
+                ),
+                {
+                    "i": uuid7(),
+                    "t": tenant_id,
+                    "c": call_id,
+                    "kind": BACKUP_USAGE_META_KIND,
+                    "backup": backup,
+                    "unit": unit,
+                },
+            )
+
+    await served(0, "ktok_in")
+    await served(0, "ktok_out")
+    await served(1, "ktok_in")
+    with pytest.raises(IntegrityError) as caught:
+        await served(0, "ktok_in")
+    assert "ux_usage_events_tenant_call_backup" in str(caught.value)
+    await _meter_row(tenant_id, call_id, "other")
+    await _meter_row(tenant_id, call_id, "other")
