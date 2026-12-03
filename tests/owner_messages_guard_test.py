@@ -378,6 +378,7 @@ def test_whatsapp_template_drafts() -> None:
     filled = {
         "hot_lead": whatsapp.TEMPLATE_VARIABLE_COUNT,
         "owner_digest": len(whatsapp_variables(_summary("evening"))),
+        "new_number": 2,
     }
     assert set(drafts) == set(filled)
     for purpose, draft in drafts.items():

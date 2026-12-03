@@ -30,6 +30,16 @@
       "examples": ["Sunrise Homes", "14", "3", "5", "2", "₹212.50", "1"],
       "body": "Calevate summary for {{1}}: {{2}} calls answered, {{3}} missed. {{4}} people showed interest and {{5}} reached your goal. Spent {{6}}. {{7}} call-backs waiting for you. Open your dashboard for the details.",
       "button": {"type": "url", "text": "Open dashboard", "url": "https://app.calevate.tech"}
+    },
+    "new_number": {
+      "setting": "whatsapp_template_new_number",
+      "proposed_name": "calevate_new_number_step_v1",
+      "status": "draft for the founder to submit; not sent while the setting is empty",
+      "filled_by": "apps/workers/new_numbers.py whatsapp_variables",
+      "variables": ["Business name", "What to do next"],
+      "examples": ["Sunrise Homes", "Verify your business"],
+      "body": "Calevate: there is one step to do for the new phone number of {{1}}. Next: {{2}}. Open your dashboard to do it.",
+      "button": {"type": "url", "text": "Open dashboard", "url": "https://app.calevate.tech"}
     }
   }
 }

@@ -1,7 +1,8 @@
 """The work between the presses on a client's way to its new number (D-1099).
 
 - `notify_new_number` (outbox, promised by `campaigns/new_numbers.tell_client`): one email to the
-  account's owners and billing address and one item on its bell, about the step the operator
+  account's owners and billing address, one item on its bell and, once its template is approved
+  and named in the console, one WhatsApp message, about the step the operator
   pressed for. The step is read again when it is sent, so a client that has done it meanwhile is
   not written to.
 - `check_number_applications` (every quarter of an hour): reads each application still being
@@ -26,6 +27,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.number_papers import PapersStatus
@@ -34,6 +36,7 @@ from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import from_text
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
 log = get_logger(__name__)
 
@@ -63,6 +66,42 @@ def spoken(e164: str) -> str:
     if not e164.startswith("+91") or len(digits) != 10:
         return e164
     return f"+91 {digits[:2]} {digits[2:6]} {digits[6:]}"
+
+
+#: The next step in the WhatsApp template's one slot for it: short, and nothing to fill in.
+WHATSAPP_STEP: Final[dict[str, str]] = {
+    "business": "Verify your business",
+    "certificate": "Send one more certificate",
+    "confirm": "Confirm your new number",
+    "line": "Choose who answers it",
+    "callers": "Send your callers to it",
+}
+
+
+def whatsapp_variables(journey: Journey) -> tuple[str, str]:
+    """`owner_whatsapp_templates.json`, `new_number`: the business and its next step. No number."""
+    return journey.client, WHATSAPP_STEP[journey.step]
+
+
+async def _whatsapp(tenant_id: UUID, journey: Journey) -> bool:
+    """To an owner who agreed to WhatsApp, once the approved template is named in the console."""
+    settings = get_settings()
+    template = settings.whatsapp_template_new_number
+    if not settings.whatsapp_enabled or not template:
+        return False
+    async with tenant_session(tenant_id) as session:
+        destination = await resolve_destination(session, tenant_id)
+    if destination is None or destination.opt_in_at is None:
+        return False
+    sent = await get_whatsapp_transport().send(
+        WhatsAppMessage(
+            to_e164=destination.to_e164,
+            template=template,
+            locale=settings.whatsapp_template_locale,
+            variables=whatsapp_variables(journey),
+        )
+    )
+    return sent.delivered
 
 
 def compose(journey: Journey) -> tuple[str, str, str] | None:
@@ -153,6 +192,8 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     # Retried only when nobody got it: a retry after a partial send mails twice.
     if not delivered:
         raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    # After the mail, which carries the same step: a message that fails is not worth a retry.
+    delivered += await _whatsapp(tenant_id, journey)
     log.info(
         "new_number_notice_sent",
         extra={"tenant_id": str(tenant_id), "step": journey.step, "delivered": delivered},
