@@ -35,8 +35,16 @@ const SECTIONS = [
   { href: "#webhooks", label: "Webhooks" },
 ] as const;
 
-const CODE =
-  "overflow-x-auto rounded-xl bg-surface-muted p-4 text-sm leading-relaxed text-ink sm:p-5";
+/** A code sample that scrolls sideways in its own box, by keyboard too. */
+function Sample({ label, children }: { label: string; children: string }) {
+  return (
+    <ScrollRegion label={label} className="rounded-xl bg-surface-muted">
+      <pre className="p-4 text-sm leading-relaxed text-ink sm:p-5">
+        <code>{children}</code>
+      </pre>
+    </ScrollRegion>
+  );
+}
 
 const CURL = `curl ${API_BASE_URL}/me \\
   -H "Authorization: Bearer cvk_live_…"`;
@@ -106,7 +114,7 @@ export default function DevelopersPage() {
 
       <Chapter tone="app">
         <Band id="start" eyebrow="Start" title="A key, then one request">
-          <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
+          <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
             <div className={`space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
               <p>
                 The owner of a business account makes a key in the dashboard, under
@@ -117,9 +125,7 @@ export default function DevelopersPage() {
                 its headers carry your limits and the API version.
               </p>
             </div>
-            <pre className={CODE}>
-              <code>{CURL}</code>
-            </pre>
+            <Sample label="First request">{CURL}</Sample>
           </div>
         </Band>
       </Chapter>
@@ -198,7 +204,7 @@ export default function DevelopersPage() {
           title="Hear about it as it happens"
           lede="Choose the events a destination receives. Each delivery is signed, retried for about 27 hours if your server is down, and can be pulled from the events feed instead if you would rather not run an endpoint."
         >
-          <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-[1fr_1.1fr] lg:items-start`}>
+          <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start`}>
             <dl className="grid gap-3">
               {WEBHOOK_EVENTS.map((event) => (
                 <div key={event.name} className="rounded-2xl bg-surface p-4 sm:p-5">
@@ -209,16 +215,14 @@ export default function DevelopersPage() {
                 </div>
               ))}
             </dl>
-            <div className={`space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
+            <div className={`min-w-0 space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
               <p>
                 The X-Calevate-Signature header is an HMAC-SHA256 of the timestamp, a dot and
                 the raw body, keyed with the destination’s secret. Verify it on the bytes you
                 received, reject a timestamp more than five minutes off, and compare in constant
                 time.
               </p>
-              <pre className={CODE}>
-                <code>{VERIFY}</code>
-              </pre>
+              <Sample label="Checking a signature in Python">{VERIFY}</Sample>
               <p>
                 Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
                 envelope’s id, which stays the same across retries.
