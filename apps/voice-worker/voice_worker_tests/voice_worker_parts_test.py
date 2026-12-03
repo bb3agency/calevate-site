@@ -131,6 +131,19 @@ def test_the_rules_are_not_recited_and_the_business_and_the_truth_may_be() -> No
     assert not leak.names_our_parts("Write to us at my_shop@mail.in about it.")
 
 
+def test_an_action_named_with_an_everyday_word_silences_nobody() -> None:
+    leak = LeakCheck("", "", ["menu", "check_price"])
+    assert not leak.names_our_parts("Our menu has idli and dosa.")
+    assert leak.names_our_parts("ఇప్పుడు check_priceని వాడతాను.")
+
+
+def test_an_agent_may_say_its_opening_again_though_its_instructions_quote_it() -> None:
+    line = "Sorry, we are not able to take your call right now, please try again later."
+    leak = LeakCheck(f'Say this and nothing else: "{line}"\n{RULES}', f"Namaste. {line}", [])
+    assert not leak.recites(line)
+    assert leak.recites(RULES)
+
+
 # -- what was heard ----------------------------------------------------------------------------
 
 

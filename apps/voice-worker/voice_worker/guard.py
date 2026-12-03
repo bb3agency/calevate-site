@@ -101,14 +101,13 @@ class LeakCheck:
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
         # English only: the rules are written in it, and a run in another language is one of
-        # the example lines the agent is shown so that it will speak like them.
+        # the example lines the agent is shown so that it will speak like them. What it opens
+        # with may be said again: a stopped agent's one sentence is all it has.
         self._rules = {
-            run
-            for part in parts
-            for run in _runs(part.replace(first_words, "\n") if first_words else part)
-            if all(word.isascii() for word in run)
-        }
-        self._names = tuple(tool_names)
+            run for part in parts for run in _runs(part) if all(word.isascii() for word in run)
+        } - set(_runs(first_words))
+        # A business may call an action "menu" or "booking", which is a word its callers hear.
+        self._names = tuple(name for name in tool_names if "_" in name)
 
     def recites(self, sentence: str) -> bool:
         return any(run in self._rules for run in _runs(sentence))
