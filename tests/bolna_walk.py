@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 import traceback
 import uuid
 from collections.abc import Awaitable, Callable
@@ -38,7 +39,6 @@ from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from arq import create_pool
-from arq.jobs import JobStatus
 from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.conftest import (
@@ -357,15 +357,25 @@ async def tick(job: str) -> None:
             pool = await create_pool(settings.redis_settings)
             queued = await pool.enqueue_job(found[0].name, _queue_name=settings.queue_name)
             must(queued, f"{job} was not queued")
-            ended = (JobStatus.complete, JobStatus.not_found)
 
             async def ran(held: Any = queued) -> bool | None:
-                return True if await held.status() in ended else None
+                # Its arguments go when it has run. Its "in progress" mark outlives it by a minute.
+                return True if await held.info() is None else None
 
             await until(f"{job} ran", ran, 240)
             await pool.aclose()
             return
     raise Fault(f"no scheduled job is called {job}")
+
+
+async def hurry(job: str) -> None:
+    """Run a job that is waiting to be tried again now, instead of when its wait is over."""
+    for settings in (WorkerSettings, BulkWorkerSettings):
+        pool = await create_pool(settings.redis_settings)
+        for member in await pool.zrange(settings.queue_name, 0, -1):
+            if member.startswith(f"{job}:".encode()):
+                await pool.zadd(settings.queue_name, {member: int(time.time() * 1000)}, xx=True)
+        await pool.aclose()
 
 
 async def ledger(client: Client, call: str) -> dict[str, tuple[Decimal, Decimal | None]]:
@@ -805,8 +815,8 @@ async def campaign(world: World) -> None:
     async def gone() -> bool | None:
         return True if agent not in (await world.bolna.state())["agents"] else None
 
-    await tick("sweep_campaign_engine_agents")
-    await until("the campaign's agent was deleted", gone, 90)
+    await hurry("retire_moved_engine_agent")
+    await until("the campaign's agent was deleted", gone, 180)
     world.ok("the campaign's agent goes once its calls are ours, and not before")
 
 

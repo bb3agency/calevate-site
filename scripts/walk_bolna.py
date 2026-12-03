@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import re
 import subprocess
 import sys
 import time
@@ -40,12 +41,24 @@ WORLD_RANGE, BOLNA_ADDRESS = "13.203.39.0/24", "13.203.39.153"
 TLS = f"{NAME}-tls"
 DOMAIN = "calevate-walk.test"
 
+
+def _google_host() -> str:
+    """Where our model is asked, from the one line allowed to name it
+    (`scripts/check_model_residency.py`). Read as text: this script runs without our packages."""
+    source = ROOT / "packages/shared/src/calevate_shared/engine.py"
+    held = re.search(
+        r'^_GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "([^/"]+)/', source.read_text("utf-8"), re.M
+    )
+    assert held, "the shared package no longer names Google's host where this reads it"
+    return held.group(1)
+
+
 PROVIDERS = (
     "api.bolna.ai",
     "bolna-recordings-india.s3.ap-south-1.amazonaws.com",
     "api.sarvam.ai",
     "api.cartesia.ai",
-    "generativelanguage.googleapis.com",
+    _google_host(),
 )
 OURS = (f"api.{DOMAIN}", f"hooks.{DOMAIN}")
 
