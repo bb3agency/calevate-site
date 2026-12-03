@@ -84,6 +84,7 @@ class SwitchFailureOut(_Out):
     tenant_id: UUID
     agent_id: UUID
     agent: str | None
+    client: str | None
     code: str
     detail: str | None
     at: Instant

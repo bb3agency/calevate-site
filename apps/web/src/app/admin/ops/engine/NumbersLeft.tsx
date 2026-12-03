@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { formatPhone } from "@/components/ui";
 import type { EngineName, SwitchNumber } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 /** Numbers one engine holds and another has to replace, each with the press that replaces it. */
 export function NumbersLeft({
@@ -29,7 +30,7 @@ export function NumbersLeft({
                 {number.client}
                 {number.answered_by ? `, answered by ${number.answered_by}` : ""}
                 {number.calls_for ? `, calls for ${number.calls_for}` : ""}. Held by{" "}
-                {number.held_by}.
+                {engineInSentence(number.held_by)}.
               </p>
             </div>
             <Link

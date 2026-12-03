@@ -718,6 +718,7 @@ async def test_the_walk_moves_records_a_failure_and_tries_it_again(
     run = await _run(run_id)
     assert [f.agent_id for f in run.failures] == [account.agent_id]
     assert run.failures[0].code == "engine_unreachable" and run.moved == 0
+    assert run.failures[0].agent and run.failures[0].client, "a hundred clients have a Front desk"
     assert _all_on(await account.refs(), "bolna")
 
     engines["pipecat"].down = False
@@ -730,6 +731,10 @@ async def test_the_walk_moves_records_a_failure_and_tries_it_again(
     run = await _run(run_id)
     assert run.failures == () and run.moved == 1
     assert _all_on(await account.refs(), "pipecat")
+
+    # An earlier Try again that was waiting to ask later finds it done: one agent, counted once.
+    await walk.move_agent_to_engine({"job_try": 2}, payload)
+    assert (await _run(run_id)).moved == 1
 
 
 async def test_a_try_again_is_shown_until_it_is_answered(

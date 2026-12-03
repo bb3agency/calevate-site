@@ -41935,6 +41935,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Client */
+            client: string | null;
             /** Code */
             code: string;
             /** Detail */

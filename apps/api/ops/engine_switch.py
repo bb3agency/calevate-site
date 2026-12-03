@@ -575,6 +575,7 @@ class Failure:
     tenant_id: UUID
     agent_id: UUID
     agent: str | None
+    client: str | None
     code: str
     detail: str | None
     at: datetime
@@ -632,6 +633,7 @@ def _run(row: Any) -> Run:
                 tenant_id=UUID(str(f["tenant_id"])),
                 agent_id=UUID(str(f["agent_id"])),
                 agent=f.get("agent_name"),
+                client=f.get("client_name"),
                 code=str(f["code"]),
                 detail=f.get("detail"),
                 at=datetime.fromisoformat(str(f["at"])),

@@ -91,6 +91,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
         tenant_id: TENANT,
         agent_id: AGENT,
         agent: "Front desk",
+        client: "Asha Stores",
         code: "engine_has_no_voice_for_agent",
         detail: "None of the voices on offer can speak this agent's language right now.",
         at: "2026-12-02T10:05:00Z",

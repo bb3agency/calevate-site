@@ -86,11 +86,13 @@ _ADVANCE: Final = text(
     "lease_until = now() + make_interval(secs => :lease), updated_at = now() "
     "WHERE id = :id AND status = 'running' RETURNING id"
 )
-#: One entry per agent, the newest; a move that worked takes the agent's entry away.
+#: One entry per agent, the newest; a move that worked takes the agent's entry away. `moved`
+#: counts only with an entry to take: two Try agains for one agent may both finish.
 _FORGET_FAILURE: Final = text(
     "UPDATE engine_switch_runs SET failures = COALESCE((SELECT jsonb_agg(f) FROM "
     "jsonb_array_elements(failures) f WHERE f->>'agent_id' <> :agent), '[]'::jsonb), "
-    "updated_at = now() WHERE id = :id AND failures <> '[]'::jsonb"
+    "moved = moved + :moved, updated_at = now() WHERE id = :id "
+    "AND failures @> jsonb_build_array(jsonb_build_object('agent_id', CAST(:agent AS text)))"
 )
 _ADD_FAILURE: Final = text(
     "UPDATE engine_switch_runs SET failures = CASE WHEN jsonb_array_length(failures) < :keep "
@@ -103,21 +105,28 @@ async def _record_failure(
     run_id: UUID, *, tenant_id: UUID, agent_id: UUID, exc: BaseException
 ) -> None:
     async with tenant_session(tenant_id) as session:
-        name = (
-            await session.execute(text("SELECT name FROM agents WHERE id = :a"), {"a": agent_id})
-        ).scalar()
+        named = (
+            await session.execute(
+                text(
+                    "SELECT a.name, o.name FROM agents a JOIN organizations o "
+                    "ON o.id = a.tenant_id WHERE a.id = :a"
+                ),
+                {"a": agent_id},
+            )
+        ).first()
     code = failure_code(exc)
     words = exc.detail if isinstance(exc, ProblemError) else failure_detail(exc).get("detail")
     failure = {
         "tenant_id": str(tenant_id),
         "agent_id": str(agent_id),
-        "agent_name": str(name)[:120] if name else None,
+        "agent_name": str(named[0])[:120] if named else None,
+        "client_name": str(named[1])[:200] if named else None,
         "code": code,
         "detail": str(words)[:300] if words else None,
         "at": datetime.now(UTC).isoformat(),
     }
     async with untenanted_session() as session:
-        await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id)})
+        await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id), "moved": 0})
         await session.execute(
             _ADD_FAILURE,
             {"id": run_id, "keep": MAX_FAILURES_KEPT, "failure": json.dumps([failure])},
@@ -186,7 +195,9 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
             step |= {"moved": int(done), "gone": int(not done)}
         async with untenanted_session() as session:
             if step["moved"] or step["gone"]:
-                await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id)})
+                await session.execute(
+                    _FORGET_FAILURE, {"id": run_id, "agent": str(agent_id), "moved": 0}
+                )
             going = (await session.execute(_ADVANCE, step)).first()
         if going is None:
             return f"stopped moved={moved}"
@@ -261,10 +272,8 @@ async def move_agent_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc
         return "not_moved"
     async with untenanted_session() as session:
-        await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id)})
         await session.execute(
-            text("UPDATE engine_switch_runs SET moved = moved + :n WHERE id = :id"),
-            {"id": run_id, "n": int(done)},
+            _FORGET_FAILURE, {"id": run_id, "agent": str(agent_id), "moved": int(done)}
         )
     return "moved" if done else "nothing_to_move"
 
