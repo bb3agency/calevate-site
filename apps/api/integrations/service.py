@@ -485,6 +485,25 @@ ONCE_PER_CALL_EVENTS: Final[frozenset[str]] = frozenset(
 )
 
 
+def call_completed_event_id(call_id: UUID | str) -> UUID:
+    """The feed's one `call.completed` for a call, whichever run of the pipeline wrote it."""
+    from apps.api.integrations import feed
+
+    return feed.once_event_id(f"{CALL_COMPLETED_EVENT}:{call_id}")
+
+
+async def call_completed_told(session: AsyncSession, call_id: UUID) -> bool:
+    """Has this call's `call.completed` been written, for an endpoint or for the feed alone?"""
+    return bool(
+        (
+            await session.execute(
+                text("SELECT EXISTS (SELECT 1 FROM integration_events WHERE id = :id)"),
+                {"id": call_completed_event_id(call_id)},
+            )
+        ).scalar()
+    )
+
+
 async def enqueue_events(
     session: AsyncSession,
     *,
@@ -531,13 +550,20 @@ async def enqueue_events(
 
     once_keys: list[str | None] = [
         f"{event}:{data.get('call_id')}"
-        if event in ONCE_PER_CALL_EVENTS and data.get("call_id")
+        if event in ONCE_PER_CALL_EVENTS | {CALL_COMPLETED_EVENT} and data.get("call_id")
         else None
         for data in rows
     ]
     event_ids = await feed.record_events(
         session, tenant_id=tenant_id, event=event, rows=rows, once_keys=once_keys
     )
+    if event == CALL_COMPLETED_EVENT:
+        # Once in the feed, and still fanned out on a re-run: which endpoints have had it is
+        # the caller's to know (`calls.crm_notified_at`), and one added since has not.
+        event_ids = [
+            eid or call_completed_event_id(str(data["call_id"]))
+            for data, eid in zip(rows, event_ids, strict=True)
+        ]
     fresh = [(data, eid) for data, eid in zip(rows, event_ids, strict=True) if eid is not None]
     if not fresh:
         return 0

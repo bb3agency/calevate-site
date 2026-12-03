@@ -184,7 +184,7 @@ class CallSummaryOut(Strict):
     headline: str | None = None
     #: The call back booked on this call, if one was.
     callback: CallCallbackOut | None = None
-    #: This call was a free-trial test call (D-697).
+    #: This call was a test call: a free trial's (D-697) or a paying account's (D-859).
     test_call: bool
     lead_id: UUID | None = None
     #: The name on this call's lead, when it has one. The client's own contact data, shown

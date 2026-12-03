@@ -109,6 +109,8 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     #: The turns completed before a cancellation stopped the run short of its `spend` event.
     paid = service.PaidTurns()
     answer: list[str] = []
+    #: What happened, in each receipt's own words, for a run that wrote no answer.
+    happened: list[str] = []
     status, code = "done", None
     try:
         async for event in service.run_copilot(
@@ -139,12 +141,14 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                     jobs.progress_entry("step", f"{event.step.tool}: {event.step.detail or ''}")
                 )
             if event.action is not None:
+                happened.append(event.action.detail)
                 entries.append(
                     jobs.progress_entry(
                         "action", event.action.detail, action_id=event.action.action_id
                     )
                 )
             if event.approval is not None:
+                happened.append(f"Waiting for your approval: {event.approval.summary}")
                 entries.append(
                     jobs.progress_entry(
                         "approval",
@@ -198,7 +202,8 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         or (
             "The job stopped before it finished. Anything it already did is in the activity log."
             if status == "failed"
-            else "Done."
+            else service.silent_answer_line(fields=(), actions=happened)
+            or "The task finished. It changed nothing."
         ),
         code=code,
     )

@@ -324,6 +324,10 @@ def _party_e164(raw: str | None) -> str | None:
 
 
 POSTCALL_JOB = "run_post_call_pipeline"
+#: `ingest_engine_event`'s answer when a run of the call's pipeline is already queued or going.
+PIPELINE_DEDUPED: Final = "pipeline_deduped"
+#: `payload["source"]` of the ingest jobs `worker/voice_service.queue_ingest` writes.
+VOICE_CALL_SOURCE: Final = "voice_call"
 INGEST_JOB = "ingest_engine_event"
 # A name this module ENQUEUES rather than defines, as a constant so
 # `tests/job_registration_test.py` can check it against `settings.FUNCTIONS`. Declared beside
@@ -610,7 +614,17 @@ async def ingest_engine_event(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     execution_hint = str(payload.get("execution_id") or "unknown")
     try:
         engine_name, execution_id, inbox_row_id = _ingest_target(payload)
-        return await _ingest_stages(engine_name, execution_id, inbox_row_id, payload)
+        outcome = await _ingest_stages(engine_name, execution_id, inbox_row_id, payload)
+        # Our own loop says this once for each change to a call's record, so the run that
+        # answered for it may have read the record before the change (a late part of a call
+        # put through to a person), and nothing else asks again.
+        if (
+            outcome == PIPELINE_DEDUPED
+            and payload.get("source") == VOICE_CALL_SOURCE
+            and attempt < WORKER_MAX_TRIES
+        ):
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+        return outcome
     except Retry:
         # A stage that already chose its own ladder. Re-deciding it here would overwrite
         # the delay it picked and hide which stage asked.
@@ -729,7 +743,7 @@ async def _ingest_stages(
             # whole record and waits for the transcript of an answered call.
             job_id=job_id_for(POSTCALL_JOB, str(call_id)),
         )
-        outcome = "pipeline_enqueued" if queued else "pipeline_deduped"
+        outcome = "pipeline_enqueued" if queued else PIPELINE_DEDUPED
     else:
         outcome = f"awaiting_completion:{snapshot.raw_status}"
 
@@ -1824,6 +1838,7 @@ async def _run_post_call_stages(
         set_span_attributes(stage, recording_notice_filed=filed)
 
     business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
+    result_before = await outcomes_now(tenant_id, call_id)
     # STEP 3a — where the call got to against its script's steps, before the extraction
     # that must agree with it.
     facts = await _step_facts(tenant_id, call_id, snapshot, spec, business_outcomes)
@@ -1925,8 +1940,19 @@ async def _run_post_call_stages(
             set_span_attributes(stage, outcome=outcome)
 
     # The recording copy started at STEP 1 settles here: a copy that failed raises its
-    # `Retry` now, after the lead and the meter are in, and the re-run finds both done.
-    await recording
+    # `Retry` now, after the lead and the meter are in, and the re-run finds both done. On
+    # the last try the call goes on without it: the campaign contact, the CRM event and the
+    # after-call actions below would otherwise never happen for a call whose audio is late,
+    # and `workers/recording_watch` goes on fetching a missing copy for as long as it exists.
+    try:
+        await recording
+    except StorageUnavailableError as exc:
+        if attempt is None or attempt < WORKER_MAX_TRIES:
+            raise
+        log.warning(
+            "post_call_without_recording",
+            extra={"call_id": str(call_id), "error": type(exc).__name__},
+        )
 
     # STEP 7 — if this call was a campaign dial, the outcome closes the contact or puts
     # it back on the retry ladder (FLOWS §5). Local import: the dispatcher is a worker
@@ -1980,21 +2006,36 @@ async def _run_post_call_stages(
         # and it is stamped in this transaction so the flag and the outbox rows share one
         # fate. Not `enqueue_outbox_once`: the fan-out writes one row PER SUBSCRIBED
         # ENDPOINT and those are not duplicates of each other.
+        completed = call_event_data(
+            call_id,
+            lead_id=lead_id,
+            direction=direction,
+            duration_s=snapshot.duration_s,
+            outcome=call_outcome,
+            extraction=extraction,
+            summary=reading.summary,
+            business_outcome=business_outcome,
+        )
+        result = (call_outcome, business_outcome.key if business_outcome else None)
+        if (
+            snapshot.status == "completed"
+            and result != result_before
+            and await integrations.call_completed_told(session, call_id)
+        ):
+            # The whole record came after the one this call was first settled from (a late
+            # part of a call put through to a person), and reads differently.
+            await integrations.enqueue_event(
+                session,
+                tenant_id=tenant_id,
+                event=integrations.CALL_UPDATED_EVENT,
+                data=completed,
+            )
         if snapshot.status == "completed" and not await _crm_already_notified(session, call_id):
             written = await integrations.enqueue_event(
                 session,
                 tenant_id=tenant_id,
                 event=integrations.CALL_COMPLETED_EVENT,
-                data=call_event_data(
-                    call_id,
-                    lead_id=lead_id,
-                    direction=direction,
-                    duration_s=snapshot.duration_s,
-                    outcome=call_outcome,
-                    extraction=extraction,
-                    summary=reading.summary,
-                    business_outcome=business_outcome,
-                ),
+                data=completed,
             )
             # Only when a row was actually written. A tenant with no subscribed endpoint
             # gets zero rows from a perfectly healthy pipeline, and stamping anyway would
@@ -2618,12 +2659,30 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
     either reading. An EMPTY new transcript still returns early and deletes nothing: one
     read coming back with no turns is not evidence that the turns we hold are wrong, and
     `_expected_artifacts` already treats an absent transcript as "nothing implied".
+
+    What was WRITTEN FROM the old words goes with them: a line's English belongs to its
+    words, not to its place, and the call-language summary told a shorter call. Both are
+    owed again, so the language pass writes them from what is held now.
     """
     if not snapshot.transcript:
         return ""
     async with tenant_session(tenant_id) as session:
+        held = {
+            int(row[0]): row[1]
+            for row in (
+                await session.execute(
+                    text(
+                        "SELECT idx, text_redacted FROM transcript_turns "
+                        "WHERE call_id = :cid AND tenant_id = :tid"
+                    ),
+                    {"cid": call_id, "tid": tenant_id},
+                )
+            ).all()
+        }
+        now_held: dict[int, str] = {}
         for turn in snapshot.transcript:
             redacted = redact(turn.text)
+            now_held[turn.idx] = redacted.text
             await session.execute(
                 text(
                     "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
@@ -2637,6 +2696,9 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                     "text_redacted = EXCLUDED.text_redacted, lang = EXCLUDED.lang, "
                     "start_ms = EXCLUDED.start_ms, end_ms = EXCLUDED.end_ms, "
                     "start_approximate = EXCLUDED.start_approximate, "
+                    "text_en = CASE WHEN transcript_turns.text_redacted "
+                    "  IS NOT DISTINCT FROM EXCLUDED.text_redacted "
+                    "  THEN transcript_turns.text_en END, "
                     "updated_at = now()"
                 ),
                 {
@@ -2674,6 +2736,15 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                 "kept": [turn.idx for turn in snapshot.transcript],
             },
         )
+        if held and held != now_held:
+            await session.execute(
+                text(
+                    "UPDATE calls SET translation_state = 'pending', summary_local = NULL, "
+                    "summary_language = NULL, updated_at = now() "
+                    "WHERE id = :cid AND tenant_id = :tid"
+                ),
+                {"cid": call_id, "tid": tenant_id},
+            )
     return extractor_transcript(snapshot.transcript)
 
 
@@ -3463,7 +3534,9 @@ async def _record_reading(
     if pending_turns or summaries_due:
         # What the pass owes, as a key: a re-drive owing the same work queues nothing new,
         # and one owing more (turns that arrived later) queues its own job.
-        owed = ",".join(str(idx) for idx, _ in pending_turns)
+        # The words as well as the places: a transcript replaced line for line owes a pass
+        # that the one already queued for the old words did not do.
+        owed = ",".join(f"{idx}:{body}" for idx, body in pending_turns)
         pass_key = sha256(
             f"{owed}|{bool(english)}|{bool(local)}|{local[:64]}".encode()
         ).hexdigest()[:16]
@@ -3644,6 +3717,21 @@ async def _record_outcome(
             {"outcome": outcome, "cid": call_id, "tid": tenant_id},
         )
     return outcome
+
+
+async def outcomes_now(tenant_id: UUID, call_id: UUID) -> tuple[str | None, str | None]:
+    """The results on the call row: what a later reading of the same call is compared with."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT outcome_tag, business_outcome FROM calls "
+                    "WHERE id = :cid AND tenant_id = :tid"
+                ),
+                {"cid": call_id, "tid": tenant_id},
+            )
+        ).first()
+    return (row[0], row[1]) if row is not None else (None, None)
 
 
 async def _campaign_goal(tenant_id: UUID, call_id: UUID) -> str | None:

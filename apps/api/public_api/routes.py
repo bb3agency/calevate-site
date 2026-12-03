@@ -280,7 +280,11 @@ async def list_numbers(
 
 _CALL_COLUMNS: Final = (
     "id, direction, status, agent_id, lead_id, campaign_id, inbound_line_id, "
-    "CASE WHEN direction = 'inbound' THEN from_e164 ELSE to_e164 END, started_at, ended_at, "
+    # A forwarded call that showed the business's own number has the call-back number the
+    # caller gave, or none (D-746).
+    "CASE WHEN direction = 'outbound' THEN to_e164 WHEN caller_id_hidden THEN "
+    "(SELECT l.phone_e164 FROM leads l WHERE l.id = lead_id) ELSE from_e164 END, "
+    "started_at, ended_at, "
     "duration_s, outcome_tag, business_outcome, business_outcome_label, summary, next_step, "
     "callback_requested, not_placed_reason, created_at, summary_state"
 )

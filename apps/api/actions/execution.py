@@ -1375,17 +1375,31 @@ async def _run_caller_lookup(
 
 async def caller_of_call(session: AsyncSession, *, engine_call_id: str) -> CallFacts | None:
     """Our record of a call by the engine's id: the background job's way back to the caller's
-    number, so the number never travels in a queue payload."""
+    number, so the number never travels in a queue payload. No number on a forwarded call that
+    showed the business's own (D-746): writing under it would file every such caller as the
+    business itself. The pipeline marks the row only after the call, so a live one is
+    classified here, as `worker/engine_actions._tool_call` does."""
+    from apps.api.forwarding.service import published_numbers
+    from apps.api.forwarding.testing import classify_caller
+
     row = (
         await session.execute(
-            text("SELECT direction, from_e164, to_e164 FROM calls WHERE engine_call_id = :ecid"),
+            text(
+                "SELECT c.direction, c.from_e164, c.to_e164, c.caller_id_hidden, l.phone_e164 "
+                "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id "
+                "WHERE c.engine_call_id = :ecid"
+            ),
             {"ecid": engine_call_id},
         )
     ).first()
     if row is None:
         return None
-    caller = row[2] if row[0] == "outbound" else row[1]
-    return CallFacts(call_ref=engine_call_id, caller_e164=caller, direction=str(row[0]))
+    direction, shown, dialled, hidden, filed_under = row
+    if direction == "inbound" and shown and not hidden:
+        published = await published_numbers(session)
+        hidden = classify_caller(str(shown), published=published) == "business_number_shown"
+    caller = dialled if direction == "outbound" else filed_under if hidden else shown
+    return CallFacts(call_ref=engine_call_id, caller_e164=caller, direction=str(direction))
 
 
 __all__ = [
