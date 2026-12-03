@@ -239,6 +239,54 @@ async def test_one_engines_listing_does_not_withdraw_anothers_voices(
     assert f"engine:{listed}" in held
 
 
+async def test_a_shared_voice_is_withdrawn_only_for_the_engine_whose_list_dropped_it(
+    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bolna, in use, listed four of our loop's Sarvam voices and took the rest off the loop."""
+    from apps.api.agents import hosted_voices
+
+    both, loop_only = _sarvam("both"), _sarvam("loop")
+    for name in (both, loop_only):
+        voices.track(f"engine:{name}")
+    lists = {"pipecat": [both, loop_only], "bolna": [both]}
+
+    class _Lists(FakeEngine):
+        async def list_hosted_voices(self) -> HostedVoiceListing:
+            return HostedVoiceListing(
+                voices=[
+                    HostedVoice(voice_id=name, label=name, source="engine", band="studio")
+                    for name in lists[self.name]
+                ]
+            )
+
+    async def none_ready(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    monkeypatch.setattr(hosted_voices, "_studio_listing", none_ready)
+
+    async def read(engine: Any) -> None:
+        async with admin_session() as session:
+            await sync_hosted_voices(session, _Lists(name=engine), engine_name=engine)  # type: ignore[arg-type]
+
+    async def gone_from(engine: Any) -> set[str]:
+        with on_engine(engine):
+            async with untenanted_session() as session:
+                rows = await list_hosted_voices(session, scope="all")
+        mine = {f"engine:{both}", f"engine:{loop_only}"}
+        return {r.voice_id for r in rows if r.voice_id in mine and r.withdrawn_at is not None}
+
+    for selected in ("bolna", "pipecat"):
+        monkeypatch.setattr(get_settings(), "engine", selected)
+        await read("pipecat")
+        await read("bolna")
+        assert await gone_from("pipecat") == set()
+        assert await gone_from("bolna") == {f"engine:{loop_only}"}
+    # Named by its list again, it is back there.
+    lists["bolna"].append(loop_only)
+    await read("bolna")
+    assert await gone_from("bolna") == set()
+
+
 # --- 3. typing to an agent on our own keys ----------------------------------------------------
 
 

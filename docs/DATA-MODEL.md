@@ -571,6 +571,9 @@ platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6
   -- the sealed recording an admin clone was made from (`voice-clone-samples/
   -- <sha256(voice_id)>`). LEGACY since D-797: no longer written; read only to delete the
   -- object with its clone. Dropped with the table above.
+platform_voice_catalog gains withdrawn_from JSONB NOT NULL DEFAULT '{}' (D-1098, migration
+  -- a6d1f8b3e5c7): which engines' own lists dropped the voice, and when. `withdrawn_at` now
+  -- means gone on every engine (a deleted clone).
 ```
 
 `extraction_schemas.fields` shape (validated by Pydantic on write). `reason` is the

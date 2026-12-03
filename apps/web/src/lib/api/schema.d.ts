@@ -18893,7 +18893,7 @@ export interface components {
             /** Disclosure Line */
             disclosure_line: string;
             /** Engine */
-            engine: string;
+            engine: string | null;
             /** Engine Model Id */
             engine_model_id?: string | null;
             /** Engine Voice Id */
@@ -27897,7 +27897,7 @@ export interface components {
             /** Disclosure Applied */
             disclosure_applied: boolean | null;
             /** Engine */
-            engine: string;
+            engine: string | null;
             /** Engine Agent Ref */
             engine_agent_ref: string | null;
             /** Handoff Applied */

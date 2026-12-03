@@ -199,7 +199,8 @@ async def test_our_voice_key_on_adds_its_voices_and_prunes_what_left(
     assert developer_off.listed_in == [STUDIO_WS]
     assert engine.own_keys_listed == 1 and engine.listed_in == [None]
     assert result.note is None and first.pruned + result.pruned >= 1
-    assert (await _entry(gone)).withdrawn_at is not None
+    dropped = await _entry(gone)
+    assert (list(dropped.withdrawn_from), dropped.withdrawn_at) == (["thinnest"], None)
     fresh = await _entry(f"byok:{kept}")
     assert (fresh.provider, fresh.languages, fresh.withdrawn_at) == ("cartesia", ["te-IN"], None)
 

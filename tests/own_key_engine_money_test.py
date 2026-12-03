@@ -11,6 +11,7 @@ from uuid import UUID
 import pytest
 from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
+from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
 from apps.api.billing import own_stack_costs, rates
 from apps.api.billing.credit_packs import card_margins
 from apps.api.billing.engine_minutes import (
@@ -33,6 +34,7 @@ from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.cost_floor_test import _inputs
+from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, _summary
 from tests.model_pricing_test import _purge_table
 from tests.smoke_pipeline_test import _seed_tenant
 from tests.thinnest_post_call_test import _operator, _usage
@@ -391,3 +393,40 @@ def test_a_voice_model_we_have_no_price_for_is_costed_at_the_dearest() -> None:
 def test_the_rate_card_is_scored_on_the_new_engines() -> None:
     verdicts = card_margins(engine="pipecat", inputs=_inputs())
     assert {voice for _pack, voice, _verdict in verdicts} == {"clear", "studio"}
+
+
+# --- an earlier choice of model -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("engine", ["thinnest", *OWN_KEY])
+async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_the_price(
+    clean_prices: None, engine: str
+) -> None:
+    """The choice reaches no call on these engines and the screens say the model is included,
+    so the plan's per-minute surcharge is not owed. The engine asked is the call's own: the
+    one selected here is another."""
+    assert get_settings().engine != engine
+    await _attest(engine, "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, "studio")
+    await _plan(tenant_id, included=0, surcharge=Decimal("1.5"))
+    async with tenant_session(tenant_id) as session:
+        for sql in (
+            "UPDATE organizations SET default_llm_model = :m WHERE id = :t",
+            "UPDATE agents SET llm_model = :m, engine = :e WHERE tenant_id = :t",
+        ):
+            binds = {"m": UPGRADED_MODEL, "t": tenant_id, "e": engine}
+            await session.execute(
+                text(sql), binds if ":e" in sql else {k: binds[k] for k in ("m", "t")}
+            )
+    assert await pipeline._meter(tenant_id, call_id, _snapshot(engine, ref, call_id, 65)) > 0
+
+    meta = (await _usage(tenant_id, call_id))["telephony_s"][2]
+    assert (meta["llm_model"], meta["llm_model_source"]) == (MODEL, "platform")
+    month = await _summary(tenant_id)
+    assert (month["llm_surcharge_minutes"], month["llm_surcharge_inr"]) == (Decimal(0), Decimal(0))
+    async with tenant_session(tenant_id) as session:
+        row = (await session.execute(text(f"{AGENT_ROSTER_SQL} LIMIT 1"))).one()
+        billed = await session.scalar(text("SELECT billed_inr FROM spend_state"))
+    assert agent_out(row).llm_surcharged is False
+    # 65 seconds are three 30-second steps at the plan's rate, and nothing else.
+    assert Decimal(str(billed)) == Decimal("1.5") * OVERAGE_RATE

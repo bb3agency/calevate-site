@@ -143,7 +143,8 @@ class AgentOut(BaseModel):
     #: defaulted: its recording half depends on the engine (`truthful_answer_promise`), so
     #: a default would be a wording composed without the fact that decides it.
     truthful_answer_rule: str
-    engine: str
+    #: The engine it is on, for an operator. Null to a client: it names a provider (D-679).
+    engine: str | None
     published: bool
     #: HOW MANY LINES THIS AGENT ANSWERS IN PARALLEL — the honest per-agent deployment
     #: fact, and deliberately the only one (D-440). Inbound concurrency is a per-number
