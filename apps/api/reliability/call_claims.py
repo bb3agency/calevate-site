@@ -224,13 +224,15 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
 
 
 def plus(number: object) -> str:
-    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
-    digits = "".join(ch for ch in str(number or "") if ch.isdigit())
+    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0. One that
+    has its `+` is whole: `+6581234567` is ten digits too, and no Indian mobile."""
+    stated = str(number or "").strip()
+    digits = "".join(ch for ch in stated if ch.isdigit())
     if not digits:
         return ""
     if digits.startswith("0") and len(digits) == 11:
         digits = f"91{digits[1:]}"
-    elif len(digits) == 10:
+    elif len(digits) == 10 and not stated.startswith("+"):
         digits = f"91{digits}"
     return f"+{digits}"
 

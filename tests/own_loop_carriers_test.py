@@ -24,6 +24,7 @@ from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     hand_over_address,
+    plus,
     read_claim,
     waiting_transfer_key,
 )
@@ -328,6 +329,18 @@ async def test_the_answer_to_plivo_says_which_call_this_is(hooks: httpx.AsyncCli
     assert came_in.engine_call_id is None and came_in.carrier_call_id == call
     assert (came_in.from_number, came_in.to_number) == (CALLER[1:], OURS[1:])
     assert CALLER[3:] not in answer.text and 'bidirectional="true"' in answer.text
+
+
+async def test_a_caller_from_abroad_keeps_their_own_number(hooks: httpx.AsyncClient) -> None:
+    """A Singapore number is ten digits with its country, as an Indian one is without."""
+    abroad = "+6581234567"
+    form = {"CallUUID": f"c-{uuid.uuid4()}", "From": abroad, "To": OURS[1:]}
+    came_in = _stream((await hooks.post(_at("plivo/answer"), data=form)).text)
+    assert plus(came_in.from_number) == abroad
+    event = read_event("plivo", {**form, "CallStatus": "completed", "Duration": "9"})
+    assert event is not None and event.from_number == abroad
+    for indian in ("9876543210", "09876543210", "919876543210", "+91 98765 43210"):
+        assert plus(indian) == "+919876543210"
 
 
 async def test_a_call_with_nowhere_to_go_hears_busy_and_we_hear_about_it(
