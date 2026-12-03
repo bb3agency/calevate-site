@@ -301,12 +301,10 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- f2b7c4e9d815 (D-865: the Telugu and Hindi AI sentence introduces the agent by name)
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
-  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest]
-    -- `EngineName` is `thinnest` and `fake` since D-763 (`calevate_shared.config.
-    -- SELECTABLE_ENGINES`, derived and never retyped; `agents/models.ENGINES`). The database
-    -- CHECK `ck_agents_engine_enum` still admits 'cartesia' and 'pipecat' until next
-    -- release's migration narrows it (hard rule 8); nothing writes them. 'bolna' left with
-    -- D-639; 'thinnest' returned with D-678 (migration f3a8c61d2e57).
+  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest,bolna,pipecat]
+    -- `calevate_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
+    -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
+    -- 'cartesia', which nothing writes.
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
     -- stays, its calls and leads stay readable, and the agent can be restored to `paused`.
     -- `ck_agents_archived_at_matches_status` is an EQUIVALENCE, not an implication —

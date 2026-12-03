@@ -316,7 +316,7 @@ client every one of these must be TRUE, not merely recorded:
   `engine_call_own_key_failed`).
   If several clients report problems at once, the healer reads ThinnestAI's own status
   (`engine_platform_status_degraded`, `engine_platform_outage`).
-- **Roll back.** There is no second engine to switch to (D-763). A bad release is rolled
+- **Roll back.** A bad engine: `engine-switch.md`. A bad release is rolled
   back by redeploying the previous good commit (DEPLOYMENT §3b, `runbooks/deploy-failed.md`).
   To stop one agent, switch it off in the console; to stop all outbound, throw the big red
   switch.

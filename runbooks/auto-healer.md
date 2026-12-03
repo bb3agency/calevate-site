@@ -166,8 +166,8 @@ blocks already in force as they are.
 ## 3. Every line at once (`engine_platform_outage`)
 
 Several clients' lines broke together, or the voice platform failed twice its spike
-threshold of requests in ten minutes. There is no second voice platform to move calls to
-(ThinnestAI is the only engine, D-763). The playbook
+threshold of requests in ten minutes. Calls are never moved to another engine by themselves
+(`engine-switch.md` §8). The playbook
 `engine_outage` posts "Calls are not connecting for some customers" on the status page,
 holds every client's answering line, pauses every running campaign and pages. Every five
 minutes it retries the holds the platform refused and checks for fifteen quiet minutes;

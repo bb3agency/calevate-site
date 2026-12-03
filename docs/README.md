@@ -122,14 +122,13 @@ Engineering companions:
 
 ## What still blocks a client going live
 
-Production runs `ENGINE=thinnest` (since 7 Oct 2026, D-678) on the VPS, deployed by hand
+Production runs on ThinnestAI on the VPS, and a push to `production` deploys it
 (`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `calevate_shared.config`, is what
 local development and the test suite run against. What stands between that and a paying
 client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E):
 
-1. **ThinnestAI's signed DPA and sub-processor list** (OPERATIONS §2 gate T-5; the training
-   exclusion is in writing since 23 Oct 2026, the DPA is not), then the first-live-call
-   checklist, `runbooks/thinnest-first-live-call.md`, and the Telugu ear test (T-6).
+1. **A new engine before 31 Dec 2026**, when ThinnestAI switches off: the accounts, KYC, keys,
+   prices and first real calls of `runbooks/new-engine-go-live.md` (OPERATIONS §2, E-1 to E-11).
 2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the hand
    `pg_dump` before a migration is the only copy.
 3. **Online payment.** Razorpay's live keys and the attended first payment (gate 44); until
@@ -138,21 +137,13 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
    no-cold-calls pledge, not DLT (D-692; counsel's view is OPERATIONS §2 K-3). Inbound is
    never gated.
 
-ThinnestAI's plan limits no longer block: our pay-as-you-go account holds 100 customer
-workspaces, 20 concurrent calls and the Studio band (VENDOR-STATED 23 Oct 2026,
-`docs/vendor/thinnest-replies-2026-10-12.md` §28; gates T-8, T-36). Each customer workspace
-holds 2 agents until ThinnestAI raises it on request. Automatic deploys stay off until
-`docs/DEPLOYMENT.md` §4d's last items.
-
 ## One-line summary of the stack
 
-ThinnestAI hosts the whole call: numbers, telephony, speech-to-text, language model,
-text-to-speech and recording (D-678; `ENGINE` accepts `thinnest` and `fake`, D-763) · two
-voice rungs, Clear (ThinnestAI's own stack) and Studio (Cartesia on our key through
-ThinnestAI's voice-only BYOK), with one ThinnestAI customer workspace per client
-(D-687/D-688/D-693/D-727) · we copy each recording to R2 · Sarvam for the first post-call
-extraction pass, which reads the raw transcript · our Gemini key for the in-call model when
-the own-model switch is on (D-764/D-834) and first for the dashboard assistant, Azure OpenAI
+Three call engines behind one operator's switch (D-1097, TRD §5.0): ThinnestAI until 31 Dec 2026,
+Bolna, and our own loop on a Plivo or Exotel line · two voice rungs, Clear and Studio, the second
+always Cartesia on our key · on the two new engines Sarvam hears and our Gemini answers · we copy
+each recording to R2 · Sarvam for the first post-call extraction pass, which reads the raw
+transcript · our Gemini first for the dashboard assistant, Azure OpenAI
 in East US 2 only where configured, then the Sarvam standby (D-899) · FastAPI + Next.js/TS · Postgres 16 + RLS + pgvector
 (`kb_chunks`, D-502 — an extension, not a deployable) · Redis/ARQ · first-party auth in two
 realms (D-165/D-170/D-177) · a Hostinger India VPS (D-25/D-180) · Sentry/OTel

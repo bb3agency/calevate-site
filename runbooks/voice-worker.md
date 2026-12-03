@@ -12,7 +12,7 @@ that need a real account say so.
 |---|---|---|
 | Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
 | Calls in one process | `MAX_CALLS` | one |
-| Console, "Call service address" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
+| Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
 | `VOICE_WORKER_SERVICE_HOST` | empty | `calevate-voice-worker.<organization>` |
 
 Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.calevate.tech`) and
@@ -46,7 +46,9 @@ A Cloudflare origin certificate for `*.calevate.tech` holds it already. Either w
 sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullchain.pem"
 ```
 
-**2. The settings.** It asks for the token, so the value is not left in the shell's history:
+**2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
+`voice_worker_api_token`, under Keys and secrets. This asks for it, so the value is not left in the
+shell's history:
 
 ```
 cd /var/www/calevate
@@ -66,7 +68,8 @@ curl -fsS https://voice.calevate.tech/healthz
 `healthz` answers `{"status": "ok", "calls": 0, "max_calls": 10, "full": false, ..., "api": "ok"}`.
 `api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
-**4. The console.** Set "Call service address" to `wss://voice.calevate.tech` and press Check now.
+**4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call loop" to
+`wss://voice.calevate.tech` and press Check now.
 
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
 From then on every deploy includes it when its code changed, and three alarms watch it while calls use
