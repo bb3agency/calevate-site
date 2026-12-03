@@ -77,9 +77,11 @@ async def test_a_fault_put_right_is_seen_before_the_next_minute(
     monkeypatch.setattr(serve, "_STANDING_AGAIN_S", 0.05)
     watching = asyncio.create_task(serve._watch_standing(board, api))
     try:
-        async with asyncio.timeout(5):
-            while board.api != "ok":
-                await asyncio.sleep(0.01)
+        for _ in range(500):
+            if board.api == "ok":
+                break
+            await asyncio.sleep(0.01)
+        assert board.api == "ok"
     finally:
         watching.cancel()
         await api.aclose()
