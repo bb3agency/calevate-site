@@ -33590,6 +33590,11 @@ export interface components {
             agents: components["schemas"]["AgentLlmModelOut"][];
             /** Available */
             available: components["schemas"]["LlmModelOptionOut"][];
+            /**
+             * Chosen On
+             * @enum {string}
+             */
+            chosen_on: "engine" | "agent" | "account";
             /** Default Llm Model */
             default_llm_model: string | null;
             /** Effective Default */

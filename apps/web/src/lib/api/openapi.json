@@ -44887,6 +44887,15 @@
             "title": "Available",
             "type": "array"
           },
+          "chosen_on": {
+            "enum": [
+              "engine",
+              "agent",
+              "account"
+            ],
+            "title": "Chosen On",
+            "type": "string"
+          },
           "default_llm_model": {
             "anyOf": [
               {
@@ -44905,6 +44914,7 @@
         },
         "required": [
           "default_llm_model",
+          "chosen_on",
           "effective_default",
           "available",
           "agents"

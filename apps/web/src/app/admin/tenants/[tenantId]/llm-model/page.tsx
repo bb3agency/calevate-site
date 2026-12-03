@@ -3,6 +3,7 @@
 import { SavedNote } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
+import Link from "next/link";
 import { use, useState } from "react";
 
 import {
@@ -10,6 +11,7 @@ import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   Skeleton,
   formatRupeeRateExact,
 } from "@/components/ui";
@@ -165,6 +167,14 @@ export default function LlmModelPage({
             </InfoTip>
           </p>
         </NoticeBox>
+      ) : defaults.data.chosen_on !== "account" ? (
+        <ChosenElsewhere
+          tenantId={tenantId}
+          defaults={defaults.data}
+          set={set}
+          status={setFeedback.status}
+          write={write}
+        />
       ) : (
         <>
           <Resolution defaults={defaults.data} />
@@ -192,6 +202,61 @@ export default function LlmModelPage({
           {set.error != null && <WriteFailure error={set.error} actionLabel="Save this model" />}
           {set.isSuccess && <Recorded sent={set.variables} defaults={defaults.data} />}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * On an engine where no call reads the account's choice: where the model is chosen instead, and,
+ * for a client that still has an old choice, the one thing left to do with it.
+ */
+function ChosenElsewhere({
+  tenantId,
+  defaults,
+  set,
+  status,
+  write,
+}: {
+  tenantId: string;
+  defaults: OrganizationLlmDefaults;
+  set: ReturnType<typeof useSetAdminLlmDefault>;
+  status: FeedbackStatus;
+  write: ReturnType<typeof useAdminAccess>;
+}) {
+  const everyAgent = defaults.chosen_on === "engine";
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <p className="max-w-prose text-body text-ink">
+          {everyAgent
+            ? "Every agent answers with one model, set for the engine in use. It adds nothing to this client's bill."
+            : "The model is chosen on each agent's page. It adds nothing to this client's bill."}
+        </p>
+        <Link
+          className={SECONDARY_BUTTON}
+          href={everyAgent ? "/admin/ops/engine" : `/admin/tenants/${tenantId}/agents`}
+        >
+          {everyAgent ? "Open Switch engine" : "Open its agents"}
+        </Link>
+      </div>
+      {defaults.default_llm_model !== null && (
+        <div className="space-y-3">
+          <p className="max-w-prose text-body text-ink-muted">
+            An old choice, {defaults.default_llm_model}, is still saved. No call uses it.
+          </p>
+          <ActionButton
+            variant="secondary"
+            status={status}
+            pendingLabel="Clearing…"
+            disabled={!write.allowed}
+            title={write.reason ?? undefined}
+            onClick={() => set.mutate({ default_llm_model: null })}
+          >
+            Clear it
+          </ActionButton>
+          {set.error != null && <WriteFailure error={set.error} actionLabel="Clear it" />}
+        </div>
       )}
     </div>
   );
