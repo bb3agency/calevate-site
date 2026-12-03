@@ -1196,6 +1196,21 @@ async def _engine_dial_hold_is_cleared() -> AsyncIterator[None]:
         return
 
 
+# A save queues a live apply, and one left pending for the whole platform absorbs every later
+# client's save (`live_apply.queue_live_apply`). Nothing walks a run here unless a test does, so
+# one module's leftover would decide what another module's save appears to have done.
+@pytest.fixture(scope="module", autouse=True)
+async def _platform_live_applies_are_closed() -> AsyncIterator[None]:
+    yield
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE live_apply_runs SET status = 'superseded' "
+                "WHERE scope = 'platform' AND status = 'pending'"
+            )
+        )
+
+
 # --- engine-hosted voices (D-687) ---------------------------------------------------------
 
 

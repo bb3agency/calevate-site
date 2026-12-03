@@ -351,6 +351,24 @@ async def test_a_line_held_to_forward_is_told_on_the_old_engine_in_the_way_it_ca
     assert set(forwarded) == {now["agent"], now["line"]}
 
 
+async def test_a_lines_config_is_composed_as_its_publish_sent_it(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+) -> None:
+    ref = (await account.refs())["line"]
+    async with tenant_session(account.tenant_id) as session:
+        agent = await agents_service._load_agent(session, account.tenant_id, account.agent_id)
+        now = await agents_service.holder_config(
+            session,
+            tenant_id=account.tenant_id,
+            agent=agent,
+            kind="line",
+            holder_id=account.line_id,
+        )
+    assert now is not None
+    assert now.system_prompt == engines["bolna"]._agents[ref].system_prompt
+
+
 async def test_a_line_deleted_since_is_worked_on_the_selected_engine(
     account: Account,  # noqa: F811
 ) -> None:
