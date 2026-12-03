@@ -1,0 +1,243 @@
+> ## Documentation Index
+> Fetch the complete documentation index at: https://docs.pipecat.ai/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Speech Input & Turn Detection
+
+> Learn how Pipecat detects user turns using VAD, transcriptions, and turn detection models
+
+A key to natural conversations is properly detecting when the user starts and stops speaking. This is more nuanced than simply detecting audio; a brief pause doesn't always mean the user is done talking.
+
+## Overview
+
+Pipecat uses [user turn strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md) to determine when user turns start and end. These strategies can use different techniques:
+
+**For detecting turn start:**
+
+* Voice Activity Detection (VAD): triggers when speech is detected
+* Transcription-based (fallback): triggers when transcription is received but VAD didn't detect speech
+* Minimum words: waits for a minimum number of spoken words before triggering
+
+**For detecting turn end (default: Smart Turn):**
+
+* Turn detection model (default): uses AI to understand if the user has finished their thought
+* Speech timeout: waits for silence after transcription to determine when the user is done
+* Turn completeness: an LLM or a classifier judges whether what the user said is a complete thought
+
+Custom strategies can also be implemented for specific use cases. By [combining these techniques](#combining-strategies), you can create responsive yet natural conversations that don't interrupt users mid-sentence or wait too long after they've finished.
+
+## Voice Activity Detection (VAD)
+
+### What VAD Does
+
+VAD is responsible for detecting when a user starts and stops speaking. Pipecat includes [Silero VAD](https://github.com/snakers4/silero-vad), an open-source model that runs locally on CPU with minimal overhead. [Krisp VIVA VAD](https://docs.pipecat.ai/api-reference/server/services/vad/krisp-viva-vad-analyzer.md) is also available for applications requiring support for higher sample rates.
+
+**Silero VAD performance characteristics:**
+
+* Processes 30+ms audio chunks in less than 1ms
+* Runs on a single CPU thread
+* Minimal system resource impact
+
+### VAD Configuration
+
+VAD is configured through `VADParams` in the `LLMContextAggregatorPair`:
+
+```python theme={null}
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+
+vad_analyzer = SileroVADAnalyzer(
+    params=VADParams(
+        confidence=0.7,      # Minimum confidence for voice detection
+        start_secs=0.2,      # Time to wait before confirming speech start
+        stop_secs=0.2,       # Time to wait before confirming speech stop
+        min_volume=0.6,      # Minimum volume threshold
+    )
+)
+
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(vad_analyzer=vad_analyzer),
+)
+```
+
+VAD is configured on the user aggregator because its speech start/stop signals feed the [user turn strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md) that decide when a turn begins and ends. In the vast majority of cases, the default values will work well. Only adjust these parameters if you have specific audio conditions that require it.
+
+### Key Parameters
+
+**`start_secs` (default: 0.2)**
+
+* How long a user must speak before VAD confirms speech has started
+* Lower values = more responsive, but may trigger on brief sounds
+* Higher values = less sensitive, but may miss quick utterances, like "yes", "no", or "ok"
+
+**`stop_secs` (default: 0.2)**
+
+* How much silence must be detected before confirming speech has stopped
+* Critical for turn-taking behavior
+* A short value (0.2s) allows STT services to finalize sooner, improving transcription speed
+* **Important**: Built-in STT P99 latency values are measured with `stop_secs=0.2`. If you change this value, re-run the [stt-benchmark](https://github.com/pipecat-ai/stt-benchmark) with your settings and pass the measured latency to your STT service via `ttfs_p99_latency`
+
+**`confidence` and `min_volume`**
+
+* Generally work well with defaults
+* Only adjust after extensive testing with your specific audio conditions
+
+> [!WARNING]
+>
+> Changing confidence and min\_volume requires careful profiling to ensure
+> optimal performance across different audio environments and use cases.
+
+> [!TIP]
+>
+> `confidence` and `min_volume` only raise the bar for what counts as speech —
+> blunt instruments for noisy audio. If your bot reacts to background voices or
+> your STT transcribes noise, it's usually better to remove the noise upstream
+> with an input audio filter — [Krisp VIVA](https://docs.pipecat.ai/pipecat/features/krisp-viva.md),
+> [ai-coustic](https://docs.pipecat.ai/api-reference/server/services/audio-filters/aic-filter.md), or
+> [RNNoise](https://docs.pipecat.ai/api-reference/server/services/audio-filters/rnnoise-filter.md) —
+> before the audio reaches VAD and STT.
+
+## User Turn Detection
+
+While VAD detects speech vs. silence, it can't understand linguistic context. A pause doesn't mean the user is done. User turn strategies interpret VAD signals and transcriptions to determine actual turn boundaries.
+
+### How It Works
+
+1. **Turn Start**: When a start strategy decides the user started speaking (VAD detects speech, or a transcription arrives), the user aggregator emits `UserStartedSpeakingFrame` and optionally triggers an interruption
+2. **Turn End**: When the stop strategies decide the user is done, the user aggregator emits `UserStoppedSpeakingFrame` and pushes the user's message to the LLM context
+
+> [!NOTE]
+>
+> VAD also emits its own frames (`VADUserStartedSpeakingFrame`,
+> `VADUserStoppedSpeakingFrame`) which indicate raw speech/silence detection.
+> These are inputs to the turn strategies, not the final turn decisions.
+
+### Detecting Turn End
+
+Turn end detection determines when the user has finished speaking and expects a response:
+
+**Smart Turn Model (Default)**: Uses an AI model to analyze audio and determine if the user has finished their thought. This is the default turn stop strategy.
+
+```python theme={null}
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
+from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
+
+stop_strategy = TurnAnalyzerUserTurnStopStrategy(
+    turn_analyzer=LocalSmartTurnAnalyzerV3()
+)
+```
+
+**Speech Timeout**: Waits for a configurable timeout after VAD detects silence and a transcript is received. Useful as a simpler alternative to Smart Turn.
+
+```python theme={null}
+from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
+
+stop_strategy = SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.6)
+```
+
+**Turn Completeness**: Smart Turn and speech timeouts judge how the user spoke. To also judge what they said, add a stop strategy that checks whether the turn is a complete thought. [`FilterIncompleteUserTurnStrategies`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/filter-incomplete-turns) has the conversation LLM mark each turn complete or incomplete. [`ClassifierUserTurnStrategies`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies#classifieruserturnstrategies) asks a [classifier](https://docs.pipecat.ai/pipecat/learn/classifiers.md) instead, which suits an LLM that doesn't follow the markers well. Both add their check after Smart Turn, so a turn like "I'd go to Japan because I love" stays open until the user finishes or a timeout passes.
+
+### Combining Strategies
+
+`UserTurnStrategies` takes a list of start strategies and a list of stop strategies, and by default the two lists decide differently:
+
+* **Start**: the first strategy to decide starts the turn. That's what lets `TranscriptionUserTurnStartStrategy` act as a fallback, starting a turn VAD missed.
+* **Stop**: every strategy has to decide before the turn ends. Smart Turn next to a turn-completeness check ends the turn only once both say the user is done. If the user speaks again first, the decisions made so far are cleared.
+
+To change either rule, pass [`UserTurnStrategiesParams`](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies#userturnstrategiesparams) as `user_turn_strategies_params`. This configuration ends the turn on whichever stop strategy decides first:
+
+```python theme={null}
+from pipecat.turns.user_turn_strategies import (
+    StrategyMode,
+    UserTurnStrategies,
+    UserTurnStrategiesParams,
+)
+
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(
+        user_turn_strategies=UserTurnStrategies(
+            stop=[
+                TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3()),
+                SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=1.5),
+            ],
+        ),
+        user_turn_strategies_params=UserTurnStrategiesParams(stop_mode=StrategyMode.FIRST),
+    ),
+)
+```
+
+An STT service with its own turn detection, such as [Deepgram Flux](https://docs.pipecat.ai/api-reference/server/services/stt/deepgram.md), recommends strategies of its own. The `user_turn_strategies` you pass replace them. To add yours to the service's instead, set `stop_merge_mode=MergeMode.EXTEND` (or `start_merge_mode`) on `UserTurnStrategiesParams`. For example, `FilterIncompleteUserTurnStrategies` with `stop_merge_mode=MergeMode.EXTEND` checks turn completeness on top of the service's turn detection.
+
+> [card] [User Turn Strategies](https://docs.pipecat.ai/api-reference/server/utilities/turn-management/user-turn-strategies.md)
+>
+> Complete reference for start and stop strategies
+
+> [card] [Smart Turn Overview](https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/smart-turn-overview.md)
+>
+> Smart Turn model implementation guide
+
+### Interruptions
+
+When a user turn starts with interruptions enabled (the default, via the `enable_interruptions` parameter on start strategies), the bot immediately stops speaking, in-flight work is cancelled, and the pipeline is ready for the new user input.
+
+Keep interruptions enabled for natural conversations. For how the cancellation works, what ends up in the LLM context, and how to tune, disable, or trigger interruptions yourself, see [Interruptions](https://docs.pipecat.ai/pipecat/fundamentals/interruptions.md).
+
+## Best Practices
+
+### Optimal Configuration
+
+**For most voice AI use cases, the defaults work well:**
+
+```python theme={null}
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+
+transport = YourTransport(
+    params=TransportParams(),
+)
+
+# Default configuration: Smart Turn detection + VAD with stop_secs=0.2
+user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+    context,
+    user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+)
+
+worker = PipelineWorker(pipeline)
+```
+
+The defaults use `TurnAnalyzerUserTurnStopStrategy` with `LocalSmartTurnAnalyzerV3` for turn detection and `SileroVADAnalyzer` with `stop_secs=0.2` for voice activity detection.
+
+### Performance Considerations
+
+* **Use local VAD**: 150-200ms faster than remote VAD services
+* **Tune for your use case**: Test with real audio conditions
+* **Monitor CPU usage**: VAD adds minimal overhead but monitor in production
+* **Consider turn detection**: Improves conversation quality but adds complexity
+
+## Key Takeaways
+
+* **VAD detects speech activity** but turn detection understands conversation context
+* **Configuration affects user experience** - tune parameters for your specific use case
+* **System frames coordinate behavior** - enable interruptions and natural turn-taking
+* **Local processing is faster** - Silero VAD provides low-latency speech detection
+* **Turn detection improves quality** - but requires careful VAD configuration
+
+## What's Next
+
+Now that you understand how speech input is detected and processed, let's explore how that audio gets converted to text through speech recognition.
+
+> [card] [Speech to Text](https://docs.pipecat.ai/pipecat/learn/speech-to-text.md)
+>
+> Learn how to configure speech recognition in your voice AI pipeline
+
+
+This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

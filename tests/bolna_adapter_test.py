@@ -232,6 +232,26 @@ async def test_the_version_that_places_calls_gets_the_truthful_answers_back() ->
     assert await engine.settings_drift(ref, _cfg()) == []
 
 
+async def test_a_publish_is_refused_when_the_calls_it_places_lost_the_truthful_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    save = engine.save_placed_version
+
+    async def mangled(raw: str, body: dict[str, Any]) -> None:
+        await save(raw, {**body, "agent_prompts": {"task_1": {"system_prompt": "Be Meera."}}})
+
+    monkeypatch.setattr(engine, "save_placed_version", mangled)
+    with pytest.raises(ProblemError) as refused:
+        await engine.update_agent(ref, _cfg())
+    assert refused.value.code == "engine_publish_not_applied"
+    with pytest.raises(ProblemError):
+        await engine.create_agent(_cfg(holder="another"))
+    assert list(vendor.agents) == [vendor_id(ref)], "nobody would ever remove it"
+
+
 # --- backups --------------------------------------------------------------------------
 
 

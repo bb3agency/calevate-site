@@ -106,7 +106,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "/admin/ops/config",
         "Platform configuration",
         "Platform",
-        "Settings, the first agent's name and voice, and vendor credentials.",
+        "Settings, the first agent and vendor credentials.",
         "platform:config",
     ),
     AdminScreen(
@@ -141,10 +141,17 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "ops:manage",
     ),
     AdminScreen(
+        "/admin/ops/engine",
+        "Switch engine",
+        "Platform",
+        "Change the calling system.",
+        "platform:config",
+    ),
+    AdminScreen(
         "/admin/ops/dnc",
         "Do-not-call list",
         "Platform",
-        "The platform-wide do-not-call list.",
+        "The platform-wide list.",
         "ops:manage",
     ),
     AdminScreen("/admin/ops/alerts", "Alerts", "Platform", "Raised alarms.", "ops:manage"),

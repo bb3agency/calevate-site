@@ -44,6 +44,8 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.api.follow_ups import runner
+from apps.workers import callbacks as callback_worker
 from apps.workers.callbacks import CALL_BACK_NOW_STEP, dispatch_due_callbacks
 from apps.workers.campaign_engine_agents import _retire_unneeded
 from calevate_shared.calling_window import IST
@@ -305,6 +307,76 @@ async def test_no_free_setup_ends_the_call_back_at_its_time_naming_what_to_free(
     assert reason.startswith(f"{DIRECT_CALL_LEAD} Your account can have 2, and both are in use")
     assert "stop a campaign" in reason.lower() and reason.endswith(CALL_BACK_NOW_STEP)
     assert await _held_ref(tenant_id, campaign_id) is None
+
+
+@pytest.mark.parametrize("refusal", ["full", "nothing_to_ring_through"])
+async def test_a_follow_ups_call_back_that_can_never_go_ends_its_follow_up(
+    monkeypatch: pytest.MonkeyPatch, refusal: str
+) -> None:
+    """The run hears the reason now, rather than waiting on a call nobody will place."""
+    tenant_id, agent_id = await _employee()
+    campaign_id = await _campaign(tenant_id, agent_id, status="completed")
+    callback_id = await _due(tenant_id, agent_id, campaign_id)
+    run_id = uuid7()
+    await _exec(
+        tenant_id,
+        "UPDATE scheduled_callbacks SET source_execution_id = :k WHERE id = :c",
+        k=runner.callback_key(run_id, "s1", 0),
+        c=callback_id,
+    )
+    if refusal == "full":
+
+        async def _full(*_a: Any, **_k: Any) -> None:
+            raise ProblemError.business_rule(
+                ENGINE_AGENT_ALLOWANCE_FULL_RULE,
+                "Starting needs a free calling setup.",
+                extensions=EngineAgentAllowanceFull(context="start", limit=2, holders=[]),
+            )
+
+        monkeypatch.setattr(agents_service, "_refuse_if_allowance_full", _full)
+        rule = ENGINE_AGENT_ALLOWANCE_FULL_RULE
+    else:
+        await _exec(
+            tenant_id, "UPDATE campaigns SET archived_at = now() WHERE id = :c", c=campaign_id
+        )
+        rule = NO_ASSIGNMENT_RULE
+    ended: list[tuple[UUID, str]] = []
+
+    async def _refused(_session: Any, ref: runner.CallbackRef, *, rule: str) -> None:
+        ended.append((ref.run_id, rule))
+
+    async def _waiting(*_a: Any) -> str:
+        return "wanted"
+
+    # The run itself is `follow_ups_runs_test`'s; here only what it is told matters.
+    monkeypatch.setattr(runner, "callback_still_wanted", _waiting)
+    monkeypatch.setattr(runner, "call_refused", _refused)
+    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+    assert (await _row(tenant_id, callback_id))["status"] == "refused"
+    assert ended == [(run_id, rule)]
+
+
+async def test_a_call_back_whose_setup_could_not_be_made_this_time_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id = await _employee()
+    campaign_id = await _campaign(tenant_id, agent_id, status="completed")
+    callback_id = await _due(tenant_id, agent_id, campaign_id)
+
+    async def _down(*_a: Any, **_k: Any) -> None:
+        raise ProblemError(kind="dependency", code="engine_unreachable", title="x", detail="x")
+
+    async def _give_back_fails(*_a: Any, **_k: Any) -> int:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(callback_worker, "hold_for_dial", _down)
+    # Nor does failing to tidy up after the calls undo what the visit settled.
+    monkeypatch.setattr(callback_worker, "give_back_unneeded", _give_back_fails)
+    outcome = await dispatch_due_callbacks(tenant_id, slots=5)
+    assert (outcome["dialled"], outcome["blocked"]) == (0, 1)
+    row = await _row(tenant_id, callback_id)
+    assert row["status"] == "scheduled"
+    assert row["last_refusal_rule"] == "engine_unreachable"
 
 
 # --- 5. a follow-up's call ---------------------------------------------------------------

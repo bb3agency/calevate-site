@@ -13,10 +13,12 @@ import shutil
 import tempfile
 import time
 import wave
+from contextlib import suppress
 from pathlib import Path
 from typing import IO, Final, Literal
 
 import numpy as np
+from loguru import logger
 
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 
@@ -33,8 +35,18 @@ def clear_left_over_audio() -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def start_recording() -> Recorder | None:
+    """None when this machine cannot hold one: the call is worth more than its recording."""
+    try:
+        return Recorder()
+    except OSError as exc:
+        logger.bind(error=type(exc).__name__).error("recording_not_started")
+        return None
+
+
 class Recorder:
-    """Writes nothing until `start`, and nothing at all once `discard` or `finish` has run."""
+    """Writes nothing at all once `discard` or `finish` has run, or once the disk has failed: the
+    call goes on, and is reported without a recording."""
 
     def __init__(self) -> None:
         self._folder = tempfile.TemporaryDirectory(prefix=_PREFIX, ignore_cleanup_errors=True)
@@ -53,11 +65,16 @@ class Recorder:
         # Where this audio starts on the call's clock: it has just finished arriving.
         due = int((time.monotonic() - self._began) * BYTES_PER_SECOND) - len(audio)
         gap = due - self._written[side]
-        if gap > _JITTER_BYTES:
-            gap -= gap % 2
-            self._files[side].write(bytes(gap))
-            self._written[side] += gap
-        self._files[side].write(audio)
+        try:
+            if gap > _JITTER_BYTES:
+                gap -= gap % 2
+                self._files[side].write(bytes(gap))
+                self._written[side] += gap
+            self._files[side].write(audio)
+        except OSError as exc:
+            logger.bind(error=type(exc).__name__).error("recording_stopped")
+            self._close()
+            return
         self._written[side] += len(audio)
 
     async def finish(self) -> Path | None:
@@ -77,7 +94,9 @@ class Recorder:
         if self._open:
             self._open = False
             for spool in self._files.values():
-                spool.close()
+                # Closing writes what is left, which a full disk refuses again.
+                with suppress(OSError):
+                    spool.close()
 
     def _interleave(self) -> Path:
         root = Path(self._folder.name)

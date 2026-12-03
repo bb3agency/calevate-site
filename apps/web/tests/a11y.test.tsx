@@ -6132,6 +6132,8 @@ const ADMIN_SCREENS: Screen[] = [
         turn_detection: "timer",
         turn_detection_effective: "timer",
         console_turn_detection: "ear",
+        modes: ["timer", "ear", "smart", "timer_v2"],
+        uses_pause: true,
         turn_silence_ms_effective: 700,
         turn_silence_source: "agent",
       },

@@ -15,11 +15,13 @@ import pytest
 from apps.api.agents import script_builder
 from apps.api.compliance import a2p_filing, rights_desk
 from apps.api.compliance.export import subject_ref
+from apps.api.compliance.privacy_notice import notice_language_name
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest import service as ingest_service
 from apps.api.main import app
+from apps.workers import dispatcher
 from calevate_shared.call_script import CallScript
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -241,6 +243,39 @@ async def test_a_campaigns_purpose_and_live_script_over_http() -> None:
     assert missing.status_code == 404
 
 
+async def test_we_are_told_of_clients_with_a_customer_request_near_or_past_its_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _agent = await _tenant("d943-desk-due")
+    headers = await _org_headers(tenant_id)
+    async with _client() as http:
+        for days in (80, 100):
+            logged = await http.post(
+                DESK,
+                headers=headers,
+                json={
+                    "kind": "access",
+                    "channel": "email",
+                    "phone": _fresh_phone(),
+                    "received_at": (datetime.now(UTC) - timedelta(days=days)).isoformat(),
+                },
+            )
+            assert logged.status_code == 201, logged.text
+
+    async def _only() -> list[uuid.UUID]:
+        return [tenant_id]
+
+    raised: list[tuple[str, str]] = []
+    monkeypatch.setattr(dispatcher, "_all_tenants", _only)
+    monkeypatch.setattr(
+        dispatcher, "alert", lambda _stage, code, detail, **_kw: raised.append((code, detail))
+    )
+    await dispatcher.report_overdue_erasures({})
+    [(code, detail)] = raised
+    assert code == "rights_requests_due"
+    assert detail.startswith("1 customer data request(s) past") and "and 1 due within" in detail
+
+
 # --- the short notice --------------------------------------------------------------------
 
 
@@ -261,6 +296,21 @@ async def test_the_short_notice_over_http_says_callers_are_remembered_when_they_
     assert after.json()["language"] == "te"
     assert "మీరు మళ్ళీ కాల్ చేసినప్పుడు" in after.json()["notice_markdown"]
     assert after.json()["disclaimer"]
+
+
+async def test_a_language_the_short_notice_is_not_written_in_is_refused_naming_those_it_is() -> (
+    None
+):
+    tenant_id, _agent = await _tenant("d943-short-language")
+    headers = await _org_headers(tenant_id)
+    async with _client() as http:
+        refused = await http.get(
+            "/v1/compliance/caller-notice/short", params={"language": "xx"}, headers=headers
+        )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["type"].endswith("/notice_language_unavailable")
+    assert "English" in refused.json()["remediation"]
+    assert notice_language_name("xx") == "xx"
 
 
 # --- a lead source's consent basis -------------------------------------------------------

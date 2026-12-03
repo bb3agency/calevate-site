@@ -257,6 +257,10 @@ _OWN_LOOP = EngineScope(
     "Used only when the voice engine is our own call loop.",
     lambda name, _caps: name == "pipecat",
 )
+_NOT_BOLNA = EngineScope(
+    "Not used when the voice engine is Bolna, which has no such setting.",
+    lambda name, _caps: name != "bolna",
+)
 _OWN_KEYS = EngineScope(
     "Used only on Bolna and on our own call loop, whose calls run on our own keys.",
     lambda name, _caps: name in OWN_KEY_ENGINES,
@@ -376,6 +380,52 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="Each try rings for up to half a minute while the caller waits. On Exotel it is "
         "always one.",
+    ),
+    "own_loop_turn_detection": _m(
+        "voice-engine",
+        "own-loop",
+        "How agents know the caller has finished",
+        "Silence: the pause alone ends the turn. Ear: an unfinished sentence is waited for too.",
+        _OWN_LOOP,
+        details="Ear waits for the rest of a phone number as well. One agent can be put on another "
+        "way on its own page.",
+    ),
+    "own_loop_unfinished_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for an unfinished sentence",
+        "How much longer an agent listens when the caller stopped in the middle of a sentence.",
+        _OWN_LOOP,
+        details="The words a sentence cannot end on are under Ops, Call words.",
+    ),
+    "own_loop_number_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for the rest of a phone number",
+        "How much longer an agent listens when the caller has said part of a mobile number.",
+        _OWN_LOOP,
+    ),
+    "own_loop_noise_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Noise that does not stop",
+        "With no new word for this long, the caller has finished, whatever still sounds behind "
+        "them.",
+        _OWN_LOOP,
+    ),
+    "own_loop_speech_threshold_percent": _m(
+        "voice-engine",
+        "own-loop",
+        "How sure it must be that a sound is speech",
+        "Higher keeps fans and traffic out. Too high misses a quiet caller.",
+        _OWN_LOOP,
+    ),
+    "own_loop_min_speech_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Shortest sound taken as speech",
+        "Higher keeps coughs and clicks out. Too high misses a short yes.",
+        _OWN_LOOP,
     ),
     "plivo_auth_id": _m(
         "voice-engine",
@@ -600,11 +650,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_reask_after_ms": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Wait before asking an unanswered question again",
         "How long an agent waits for an answer before asking again, unless the agent or account "
         "sets its own.",
-        _THINNEST,
+        _NOT_BOLNA,
         details="An agent or account may choose never; the platform level always asks again.",
     ),
     "thinnest_acknowledgements": _m(
@@ -619,13 +669,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_early_answers": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Agents start replying before the caller has finished",
         "On: replies start before the caller has finished. Off: they wait till the caller is done.",
-        _THINNEST,
+        _NOT_BOLNA,
         details=(
-            "A reply dropped because the caller kept talking is still billed to our Google key, "
-            "outside usage."
+            "A reply dropped because the caller kept talking is still billed to our Google key. "
+            "ThinnestAI leaves it out of the call's usage; our own loop counts it."
         ),
     ),
     "thinnest_interrupt_words": _m(
@@ -633,7 +683,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "call-settings",
         "Words a caller must say to stop the agent",
         'Fewer stops it on a short answer like "Saturday".',
-        details='On ThinnestAI under Ear, "haan ji" and "okay" never stop it.',
+        details='On ThinnestAI under Ear, and on our own loop, "haan ji" and "okay" never stop it.',
     ),
     "thinnest_agent_temperature_tenths": _m(
         "voice-engine",
@@ -651,10 +701,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_thinking_repeat_ms": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Gap between filler lines",
         "How long after one filler another may be said.",
-        _THINNEST,
+        _NOT_BOLNA,
         details="ThinnestAI's thinkingRepeatMs, 1,000 to 10,000; their default is 2,500.",
     ),
     "qa_sample_percent": _m(
@@ -2391,6 +2441,31 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
+    "own_loop_turn_detection": ControlHint(
+        options=(
+            OptionLabel("timer", "Silence", "The pause set in Call handling ends the turn."),
+            OptionLabel("ear", "Ear", "It waits when the words are not a whole turn."),
+            OptionLabel(
+                "timer_v2",
+                "Silence + check",
+                "As Ear, and the agent's own model is asked when the words cannot say. Each check "
+                "is a small charge.",
+            ),
+        )
+    ),
+    "own_loop_unfinished_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="0 to 5,000. 0 does not wait."
+    ),
+    "own_loop_number_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="0 to 8,000. 0 does not wait."
+    ),
+    "own_loop_noise_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_speech_threshold_percent": ControlHint(unit="percent", help="5 to 95."),
+    "own_loop_min_speech_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="50 to 1,000."
+    ),
     "thinnest_reply_length": ControlHint(unit="tokens"),
     "thinnest_interrupt_words": ControlHint(unit="words"),
     "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),

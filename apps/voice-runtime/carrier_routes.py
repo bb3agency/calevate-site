@@ -49,6 +49,7 @@ from apps.api.reliability.call_claims import (
     placed_claim,
     read_claim,
     stream_address,
+    unnamed_claim,
     waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import (
@@ -235,9 +236,13 @@ def _word(fields: dict[str, Any], *names: str) -> str:
 
 def _claim(fields: dict[str, Any], ref: str, call_id: str) -> str:
     """The call as the stream address will say it: ours if we placed it, else the phone
-    company's with the two numbers sealed."""
+    company's with the two numbers sealed. Exotel says which way a call in our flow goes and not
+    which of ours it is (`Direction`, `own-loop-findings/2026-12-03/exotel/voicebot-applet.md`): one
+    we placed must never be answered as a caller's, with the wrong opening and a second row."""
     if ref:
         return placed_claim(ref, carrier_call_id=call_id)
+    if _word(fields, "Direction").lower().startswith("outbound"):
+        return unnamed_claim(call_id)
     return inbound_claim(
         call_id,
         from_number=_word(fields, "From", "CallFrom"),

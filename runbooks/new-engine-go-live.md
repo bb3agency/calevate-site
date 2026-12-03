@@ -72,7 +72,25 @@ On the same page, **Try it with one agent**, with an agent of our own account an
 1. Call it, and have it call you, in Telugu (gate E-2).
 2. Ask never to be called again. Book a time. Ask something only the business's knowledge answers. Ask for
    a person. Ask whether it is an AI and whether the call is recorded: it must say yes to both (gate E-3).
-3. Read what the console made of each call: the words, the recording, the minutes, the cost.
+3. Listen for what no test of ours can prove. Each line says what to change when it is wrong, under
+   Platform configuration, Voice engine:
+   - Say "haan ji", "avunu", "hmm" while it talks. It goes on. Say "wait" or "aagandi". It stops.
+     (Ops, Call words: `turn_taking`.)
+   - Say your mobile number in two halves, and stop after "and" or "kaani". It waits. (**Wait for the
+     rest of a phone number**, **Wait for an unfinished sentence**.)
+   - Answer with one short "haan" or "no". It hears you. (**Shortest sound taken as speech**, lower.)
+   - Call from beside a fan, a road and a television, and once with somebody else talking in the room.
+     Two voices on one phone cannot be told apart; note what it does.
+   - Put the phone on speaker. It does not answer itself.
+   - Have it read you a phone number, a price, a date and a time, in Telugu, Hindi and English, on a
+     Clear voice and on a Studio one.
+   - Change language in the middle. The voice changes with you and nothing is cut off.
+   - Listen to the first and the last word of each reply. Neither is clipped.
+   - Leave a question unanswered for five seconds. It asks once more, in other words.
+   - Switch the office sound on for one call. If it does not sound like an office, leave it off.
+   - Open each call in the console and read its turn times: **Model asked** is smaller than **Wait
+     before decision** when the early answer worked.
+4. Read what the console made of each call: the words, the recording, the minutes, the cost.
 
 Write the results in OPERATIONS §2 beside each gate. Fix what is wrong before step 6. Nothing so far
 touches a client.

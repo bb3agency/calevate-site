@@ -206,9 +206,22 @@ def test_the_dial_gate_refuses_first_words_that_drop_the_ai_notice(
     assert disclose(_dial_row(WOVEN, ai=True, words=WOVEN_AI_WORDS))  # type: ignore[arg-type]
     assert disclose(_dial_row(PLAIN, ai=True))  # type: ignore[arg-type]
     assert disclose(_dial_row(PLAIN, ai=False))  # type: ignore[arg-type]
+    # An agent that answers and calls opens its own calls in other words; they are checked too.
+    both = list(_dial_row(WOVEN, ai=True, words=WOVEN_AI_WORDS))
+    both[2] = "both"
+    both[8] = compile_call_script(
+        CallScript(
+            opening_line=WOVEN,
+            opening_notices=OpeningNotices(line=WOVEN, ai=WOVEN_AI_WORDS),
+            outbound_opening_line=PLAIN,
+        ),
+        collect=[],
+    )
+    assert disclose(both)
     # A composer that lost the stored sentence is refused, not dialled.
     monkeypatch.setattr(compliance_service, "join_first_words", lambda _n, o, **_k: o)
     assert not disclose(_dial_row(PLAIN, ai=True))  # type: ignore[arg-type]
+    assert not disclose(both), "only the line it answers with was checked"
 
 
 def test_the_dial_gate_checks_the_greeting_the_engine_speaks(

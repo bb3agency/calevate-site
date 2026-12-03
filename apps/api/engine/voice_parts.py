@@ -40,7 +40,17 @@ def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
         )
         for turn in report.turns
     ]
-    return report.model_copy(update={"turns": turns})
+    timings = [
+        timing.model_copy(
+            update={
+                "caller_stopped_ms": None
+                if timing.caller_stopped_ms is None
+                else timing.caller_stopped_ms + began_ms
+            }
+        )
+        for timing in report.timings
+    ]
+    return report.model_copy(update={"turns": turns, "timings": timings})
 
 
 def one_report(reports: Sequence[CallReport]) -> CallReport:

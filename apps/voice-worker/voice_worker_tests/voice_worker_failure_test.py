@@ -8,6 +8,7 @@ import time
 
 import httpx
 import pytest
+import websockets
 from voice_worker.lines import line_for
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, start_stand
@@ -199,6 +200,26 @@ async def test_a_full_process_refuses_the_next_call_and_says_so() -> None:
         await (await stand.phone(third)).until_agent_speaks()
     finally:
         for phone in stand.phones[:1] + stand.phones[2:]:
+            await phone.hang_up()
+        for server, task in reversed(running):
+            server.should_exit = True
+            await task
+
+
+async def test_strangers_on_the_address_take_no_callers_place() -> None:
+    stand, running = await start_stand(max_calls=1)
+    strangers = []
+    try:
+        for _ in range(3):
+            strangers.append(await websockets.connect(f"{stand.address}/ws/plivo"))
+        assert not stand.board.full
+        key, _ = stand.call()
+        await (await stand.phone(key)).until_agent_speaks()
+        assert stand.board.full
+    finally:
+        for stranger in strangers:
+            await stranger.close()
+        for phone in stand.phones:
             await phone.hang_up()
         for server, task in reversed(running):
             server.should_exit = True

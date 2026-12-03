@@ -20,6 +20,7 @@ from uuid import UUID
 import pytest
 import pytest_asyncio
 from apps.api.agents import engine_voices, own_stack_chat, voice_pick
+from apps.api.agents import service as agents_service
 from apps.api.agents.hosted_voices import (
     list_hosted_voices,
     offered_hosted_voices,
@@ -113,6 +114,13 @@ async def test_the_nearest_voice_stands_in_and_the_agents_own_comes_back(
 
     assert await settle("bolna", own) == warm, "not the same gender and tone"
     assert await here("bolna", own) == warm
+    # What a publish there composes is the agent in that voice, and nothing else of it changed.
+    with on_engine("bolna"):
+        async with tenant_session(tenant_id) as session:
+            agent = await agents_service._load_agent(session, tenant_id, agent_id)
+            speaks = {**agent, "engine_voice_id": own, "language_primary": "te-IN"}
+            moved = await agents_service._voiced_here(session, tenant_id=tenant_id, agent=speaks)  # type: ignore[arg-type]
+    assert moved == {**speaks, "engine_voice_id": warm}
     # Our own loop speaks the same voices, so nothing changes between the two new engines.
     assert await settle("pipecat", warm) == warm
     # Back: its own voice again, and forward again: the same stand-in.

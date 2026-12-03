@@ -67,7 +67,8 @@ class CallClaim:
     """What a stream address said about its call, its signature already checked."""
 
     written_at: int
-    #: Our id of a call we placed; None for one that came in.
+    #: Our id of a call we placed; None for one that came in, and empty for one we placed whose
+    #: carrier could only say so (`unnamed_claim`).
     engine_call_id: str | None
     #: The phone company's id, empty when it had not named the call yet.
     carrier_call_id: str = ""
@@ -167,6 +168,12 @@ def _claim(kind: int, *ids: str, numbers: tuple[str, str] | None = None) -> str:
 
 def placed_claim(engine_call_id: str, *, carrier_call_id: str = "") -> str:
     return _claim(_PLACED, engine_call_id, carrier_call_id)
+
+
+def unnamed_claim(carrier_call_id: str) -> str:
+    """A call we placed, at an address that cannot carry our id: the one a flow asks for, which is
+    the same for every call in it. It is found by the carrier's own id."""
+    return _claim(_PLACED, "", carrier_call_id)
 
 
 def came_back_claim(engine_call_id: str, *, carrier_call_id: str) -> str:
@@ -295,5 +302,6 @@ __all__ = [
     "placed_claim",
     "read_claim",
     "stream_address",
+    "unnamed_claim",
     "waiting_transfer_key",
 ]

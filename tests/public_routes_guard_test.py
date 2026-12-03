@@ -239,8 +239,12 @@ class TestWiring:
         call our own signed claim or id names.
 
         RAISED 62 -> 63 for `GET /v1/worker/engine-lookups/bolna` (D-1097), Bolna's caller lookup.
-        It checks the secret we gave Bolna before reading anything."""
-        assert len(exempt) <= 63, sorted(exempt)
+        It checks the secret we gave Bolna before reading anything.
+
+        RAISED 63 -> 64 for `GET /v1/worker/voice` (D-1098), our own call loop asking whether the
+        secret it holds is the console's. The same `verify_loop` as its three routes above, with
+        the same 401; it reads nothing and answers one word."""
+        assert len(exempt) <= 64, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------
