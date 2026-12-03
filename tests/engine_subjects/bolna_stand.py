@@ -363,6 +363,11 @@ def _serve_models(app: FastAPI, stand: Stand) -> None:
 
     app.add_api_route("/v1beta/openai/chat/completions", complete, methods=["POST"])
 
+    @app.get("/voices")
+    async def voices() -> dict[str, Any]:
+        return {"data": [], "has_more": False}
+
+    @app.get("/v1beta/openai/models")
     @app.get("/v1/models")
     async def models() -> dict[str, Any]:
         return {"object": "list", "data": [{"id": "sarvam-30b", "object": "model"}]}

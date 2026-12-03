@@ -464,12 +464,18 @@ def _serve_models(app: FastAPI, asked: list[dict[str, Any]], fields: dict[str, A
     app.add_api_route("/v1/chat/completions", complete, methods=["POST"])
     app.add_api_route("/v1beta/openai/chat/completions", complete, methods=["POST"])
 
+    async def listed() -> dict[str, Any]:
+        return {"object": "list", "data": []}
+
+    app.add_api_route("/v1/models", listed, methods=["GET"])
+    app.add_api_route("/v1beta/openai/models", listed, methods=["GET"])
+
 
 def _serve_voices(app: FastAPI) -> None:
     @app.get("/voices")
     async def voices(request: Request) -> dict[str, Any]:
         """Cartesia's library: one voice for each language asked for."""
-        language = request.query_params["language"]
+        language = request.query_params.get("language", "en")
         row = {
             "id": f"walk-studio-{language}",
             "name": f"Walk {language}",

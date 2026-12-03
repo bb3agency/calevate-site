@@ -23,6 +23,7 @@ from apps.api.engine import on_engine, sarvam_voices
 from apps.api.main import app
 from apps.api.ops import engine_setup_routes as setup
 from apps.api.ops import engine_switch
+from apps.api.ops.secret_probes import ProbeOutcome, ProbeResult
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
@@ -118,6 +119,41 @@ async def test_every_step_names_what_fixes_it(monkeypatch: pytest.MonkeyPatch) -
                 for name in (*check.credentials, *check.settings):
                     assert name in type(cfg).model_fields, name
             assert any(check.gives_address for check in ready.checks) == (chosen == "exotel")
+
+
+async def test_check_now_asks_every_account_a_call_runs_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "sarvam_voice_api_key", "a-sarvam-key")
+    monkeypatch.setattr(cfg, "gemini_api_key", "a-google-key")
+    for unset in ("cartesia_api_key", "plivo_auth_token", "bolna_api_key"):
+        monkeypatch.setattr(cfg, unset, None)
+    outcomes: dict[str, ProbeOutcome] = {
+        "sarvam_voice_api_key": "accepted",
+        "gemini_api_key": "rejected",
+    }
+
+    async def probe(key: str, candidate: str) -> ProbeResult:
+        return ProbeResult(outcomes[key], 200, "", True, None)
+
+    async def loop(_cfg: object) -> setup.SetupProbeOut:
+        return setup.SetupProbeOut(label="Our call loop", ok=True, said="It is running.")
+
+    monkeypatch.setattr(setup, "probe_credential", probe)
+    monkeypatch.setattr(setup, "_loop_health", loop)
+    headers = await _operator()
+    async with _client() as http:
+        for engine in ("pipecat", "bolna"):
+            answer = await http.post(f"{BASE}/{engine}/check", headers=headers)
+            assert answer.status_code == 200, answer.text
+            said = {row["label"]: (row["ok"], row["said"]) for row in answer.json()["results"]}
+            assert said["Sarvam, hearing and Clear voices"] == (True, "It answered.")
+            assert said["Google, the answers"] == (
+                False,
+                "It refused our key. Save a new one above.",
+            )
+            assert said["Cartesia, Studio voices"] == (False, "Its key is not saved.")
 
 
 async def test_the_answer_address_is_shown_only_when_confirmed(

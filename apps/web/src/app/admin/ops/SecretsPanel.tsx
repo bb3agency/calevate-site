@@ -88,11 +88,9 @@ import {
  *    different credential, and Install stored B. Worse, closing the form and reopening it
  *    left the same tick over an EMPTY box. The mutations now live in the form, which
  *    unmounts, and any edit to the candidate clears the verdict outright.
- * 2. **An unverified probe is not a tick.** Every probe in this build reports
- *    `verified=false` (apps/api/ops/secret_probes.PROBES), so the green `ShieldCheck` an
- *    operator saw was rendering an UNCONFIRMED result as a confirmed one, with the
- *    caveat in 11px at the bottom of the box. Only a verified acceptance gets the green
- *    tick now; the rest say what they are in the title.
+ * 2. **An unverified probe is not a tick.** Most probes report `verified=false`
+ *    (apps/api/ops/secret_probes.PROBES). Only a verified acceptance gets the green tick;
+ *    the rest say what they are in the title.
  * 3. **The install says what the SERVER stored**, from the returned `SecretOut` — the
  *    last four characters and the version it landed at. Before, a successful install
  *    closed the form and produced nothing at all, so an operator's only evidence was a
@@ -332,7 +330,7 @@ export function SecretRow({
 export function removalConsequence(key: string): string {
   switch (key) {
     case "gemini_api_key":
-      return "Pip and anything using Google models will stop using Google until a new key is added.";
+      return "Pip, calls our own model answers and anything else on Google stop using it until a new key is added.";
     case "openai_api_key":
       return "Anything using OpenAI models will stop using OpenAI until a new key is added.";
     default:
@@ -518,10 +516,9 @@ function SecretForm({
       {test.error && <ProblemNotice error={test.error} />}
 
       {/* THE TEST RESULT, before the key is stored. `TestOutcome` renders the four honest
-          outcomes and keeps the "unconfirmed acceptance is not a green tick" guarantee:
-          every probe in this build reports `verified: false`, so an accepted result shows
-          as "looks right" (neutral) rather than a confirmed pass. Only a rejection means
-          "find a different key". */}
+          outcomes and keeps the "unconfirmed acceptance is not a green tick" guarantee: an
+          acceptance by a probe that reports `verified: false` shows as "looks right"
+          (neutral). Only a rejection means "find a different key". */}
       {test.data && (
         <TestOutcome
           outcome={test.data.outcome}

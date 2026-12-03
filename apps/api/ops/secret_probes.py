@@ -52,6 +52,7 @@ from typing import Literal
 from urllib.parse import quote
 
 import httpx
+from calevate_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -259,16 +260,19 @@ PROBES: Mapping[str, Probe] = {
             "and is not evidence the key is wrong."
         ),
     ),
-    # ⚠ THE TWO DECLARED LLM LEGS (D-456 — `openai`, `google`) DELIBERATELY HAVE NO PROBE,
-    # and it is not an omission. `scripts/check_model_residency.py` BANS the string
-    # `api.openai.com` outside the OpenAI leg's own builder, and bans
-    # `generativelanguage.googleapis.com` from EVERY literal in the tree (its comment: "ZERO
-    # LITERALS IN THIS TREE MAY NAME IT") — because a hostname naming a model-inference host
-    # is a residency claim the posture governs. A probe URL is exactly such a literal, so a
-    # `/test` for either key cannot exist without violating the posture. The Azure key has no
-    # probe either (its endpoint needs the per-deployment resource name). All three LLM
-    # credentials therefore answer `no_probe` — "storing it is still safe, it simply will
-    # not be verified until first use" — which is the honest state, not a gap.
+    # The key every call on our own keys is answered through. The address comes from the one
+    # builder `scripts/check_model_residency.py` lets name the host. The list of models costs
+    # nothing (aistudio.google.com/docs/openai, "List models", read 3 Dec 2026), and a wrong key
+    # is answered 400, not 401.
+    "gemini_api_key": Probe(
+        method="GET",
+        url=f"{google_openai_compat_base_url()}/models",
+        headers=_bearer,
+        source="Gemini API, OpenAI compatibility (GET /models, Bearer auth), read 3 Dec 2026",
+        verified=True,
+        refusal_statuses=(400, 401, 403),
+    ),
+    # The OpenAI and Azure keys have no probe: no listing of theirs is called by this tree.
 }
 
 
