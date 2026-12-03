@@ -43,6 +43,8 @@ _LAST_REPORTS_S: Final = 60.0
 _BUSY: Final = 1013
 #: Between two askings of whether our API takes this loop's secret.
 _STANDING_EVERY_S: Final = 60.0
+#: While the answer is not yes, so a secret just corrected is not still called wrong for a minute.
+_STANDING_AGAIN_S: Final = 5.0
 #: A carrier gives up on a silent stream within the minute, so calls held by a process this stuck
 #: are lost already and only the next ones can be saved.
 _STUCK_S: Final = 30.0
@@ -119,7 +121,7 @@ async def _watch_standing(board: Board, client: ApiClient) -> None:
             log = logger.bind(api=standing)
             (log.info if standing == "ok" else log.warning)("api_standing")
         board.api = standing
-        await asyncio.sleep(_STANDING_EVERY_S)
+        await asyncio.sleep(_STANDING_EVERY_S if standing == "ok" else _STANDING_AGAIN_S)
 
 
 def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None) -> FastAPI:

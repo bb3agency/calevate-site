@@ -8,7 +8,8 @@ import time
 
 import httpx
 import pytest
-from serve import Watchdog
+import serve
+from serve import Board, Watchdog
 from voice_worker.api_client import ApiClient
 
 from voice_worker_tests.conftest import Stand, start_stand, worker_settings
@@ -59,6 +60,29 @@ async def test_what_the_api_answered_is_read_for_what_it_means(
     api = ApiClient(worker_settings("http://api.test"), client=client)
     assert await api.standing() == standing
     await api.aclose()
+
+
+async def test_a_fault_put_right_is_seen_before_the_next_minute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = [401, 200]
+
+    def say(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(answers.pop(0) if len(answers) > 1 else answers[0])
+
+    cfg = worker_settings("http://api.test")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(say))
+    api = ApiClient(cfg, client=client)
+    board = Board(cfg.max_calls)
+    monkeypatch.setattr(serve, "_STANDING_AGAIN_S", 0.05)
+    watching = asyncio.create_task(serve._watch_standing(board, api))
+    try:
+        async with asyncio.timeout(5):
+            while board.api != "ok":
+                await asyncio.sleep(0.01)
+    finally:
+        watching.cancel()
+        await api.aclose()
 
 
 async def test_a_process_whose_loop_hangs_is_ended_so_docker_starts_it_again() -> None:

@@ -212,7 +212,7 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   (`calevate_shared.voice_session.LINE_TOOLS`). A business's action of the same name reaches the
   model as `our_<name>`, because two functions of one name are refused.
 - `GET /v1/worker/voice` answers 200 to the loop's secret and 401 to another. The loop asks every
-  minute and says the answer on `/healthz` as `api`, so a wrong secret raises an alarm before a caller
+  minute, or every 5 seconds until it is a yes, and says the answer on `/healthz` as `api`, so a wrong secret raises an alarm before a caller
   meets it.
 - `POST .../open` is tried up to five times in 8 seconds, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
