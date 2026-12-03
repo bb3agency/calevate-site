@@ -233,7 +233,12 @@ async def set_up_platform(world: World) -> None:
             f"/v1/ops/engine-setup/{ENGINE}/voices",
             {"voice_id": voice["voice_id"], "offered": True},
         )
-    checked = await ops.ask("POST", f"/v1/ops/engine-setup/{ENGINE}/check")
+    # The loops started before the API, and ask it again within seconds.
+    for _ in range(10):
+        checked = await ops.ask("POST", f"/v1/ops/engine-setup/{ENGINE}/check")
+        if all(result["ok"] for result in checked["results"]):
+            break
+        await asyncio.sleep(3)
     for result in checked["results"]:
         must(result["ok"], f"Check now: {result}")
         world.ok(f"{result['label']}: {result['said']}")
