@@ -120,6 +120,48 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "apps/workers/script_writer.py": (2, "field names and paths of our own script, not words"),
 }
 
+#: Modules whose English lists predate D-1086 and still sit in code, with the count each may not
+#: pass (D-1101). Their Indian-language words are data already. A list that moves lowers its
+#: count; some of what is counted is field names, as in `ALLOWED`.
+OLDER: Final[dict[str, int]] = {
+    "apps/api/agents/call_rules.py": 2,
+    "apps/api/agents/fix_guard.py": 11,
+    "apps/api/agents/owner_plan.py": 9,
+    "apps/api/agents/owner_plan_text.py": 17,
+    "apps/api/agents/script_builder.py": 2,
+    "apps/api/agents/script_checks.py": 4,
+    "apps/api/agents/script_plan.py": 1,
+    "apps/api/agents/script_structure.py": 1,
+    "apps/api/agents/test_conversations.py": 3,
+    "apps/api/agents/turn_checks.py": 36,
+    "apps/api/copilot/identity.py": 7,
+    "apps/api/crm/review_words.py": 1,
+    "apps/api/first_run/questions.py": 6,
+    "apps/api/insights/detection.py": 3,
+    "apps/api/kb/structured_text.py": 5,
+    "apps/api/retrieval/compiled_facts.py": 2,
+    "apps/api/retrieval/routing.py": 7,
+    "apps/api/tenancy/business_copy.py": 2,
+    "apps/workers/call_sim/scorecard.py": 3,
+    "apps/workers/campaign_script_ask.py": 1,
+    "apps/workers/extraction.py": 5,
+    "apps/workers/field_suggestions.py": 4,
+    "apps/workers/lead_fields_draft.py": 3,
+    "apps/workers/moments.py": 2,
+    "apps/workers/step_truth.py": 7,
+    "packages/shared/src/calevate_shared/call_script.py": 4,
+    "packages/shared/src/calevate_shared/extraction.py": 17,
+    "packages/shared/src/calevate_shared/lead_fields.py": 4,
+}
+#: The do-not-call, promotional-wording and notice detectors keep their English in code on
+#: purpose: emptying an entry on the console must never stop a caller's "do not call me" from
+#: being heard or a notice from being checked (hard rule 5).
+DETECTORS: Final[dict[str, int]] = {
+    "apps/api/compliance/call_purpose.py": 16,
+    "apps/api/compliance/optout.py": 5,
+    "packages/shared/src/calevate_shared/opening_notices.py": 1,
+}
+
 #: Every entry moved out of code, by the module that reads it.
 MOVED: dict[str, str] = {
     "draft_checks.GENERIC_WORDS": "apps/api/agents/draft_checks.py",
@@ -274,6 +316,16 @@ def test_no_word_list_is_written_in_code(relative: str) -> None:
         "A word list or word regex in code. Put it in calevate_shared/call_words.json under "
         "'<module>.<name>' with a note, and read it through call_words.Live / LivePattern "
         "(device names: device_paths.json):\n" + "\n".join(held)
+    )
+
+
+@pytest.mark.parametrize(("relative", "count"), sorted((OLDER | DETECTORS).items()))
+def test_an_older_module_gains_no_word_list(relative: str, count: int) -> None:
+    held = vocabulary_literals((ROOT / relative).read_text(encoding="utf-8"))
+    assert len(held) == count, (
+        f"{relative} holds {len(held)} word lists in code, not {count}. A new one goes in "
+        "calevate_shared/call_words.json; when one moved there, lower the count:\n"
+        + "\n".join(held)
     )
 
 
