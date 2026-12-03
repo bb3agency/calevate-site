@@ -7,7 +7,8 @@ claims anybody, so a held tick claims no contact, fires no schedule and spends n
 
 WHY A HOLD AT ALL. Calls are never moved to another engine by themselves
 (`runbooks/engine-switch.md` §8), and a dial into an engine that is not answering costs the
-full `vendor_http.REQUEST_TIMEOUT_S` (10 s) and, on a read timeout, leaves a dial whose outcome is unknown (`agents.service.DialUnconfirmedError`).
+full `vendor_http.REQUEST_TIMEOUT_S` (10 s) and, on a read timeout, leaves a dial whose
+outcome is unknown (`agents.service.DialUnconfirmedError`).
 Without a hold a tick spends its whole `job_timeout` (300 s) timing out one contact after
 another, and every one of them becomes a call that must be reconciled before its person
 can be tried again.

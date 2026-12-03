@@ -10,7 +10,6 @@ import httpx
 import pytest
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import loop_health
 from apps.api.engine.loop_health import LoopHealth, read_loop_health
 from apps.api.main import app
 from apps.api.ops import engine_setup_routes
@@ -44,8 +43,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Any]]:
 
     real = httpx.AsyncClient
     monkeypatch.setattr(
-        loop_health.httpx,
-        "AsyncClient",
+        "apps.api.engine.loop_health.httpx.AsyncClient",
         lambda **kwargs: real(transport=httpx.MockTransport(say), **kwargs),
     )
     monkeypatch.setattr(voice_loop_watch, "SECOND_LOOK_S", 0)

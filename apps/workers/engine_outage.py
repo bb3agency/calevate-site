@@ -2,8 +2,8 @@
 
 Work is never moved to another engine by itself (`runbooks/engine-switch.md` §8), so an outage is
 waited out: work that needs the engine is retried later, and nothing is marked failed, abandoned or
-lost because the engine could not be asked. Two things follow, and this module holds both so every sweep and job
-reads one rule rather than its own copy:
+lost because the engine could not be asked. Two things follow, and this
+module holds both so every sweep and job reads one rule rather than its own copy:
 
 * `engine_unavailable` is the one predicate. A transport failure (`engine_unreachable`: a
   timeout, a refused connection, DNS, TLS), a throttle the adapter's own ladder could not
