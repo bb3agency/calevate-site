@@ -1185,13 +1185,13 @@ def _to_config(
         # an agent on a leg that records nothing stops telling callers otherwise
         # (`calevate_shared.engine.truthful_answer_directive`).
         call_is_recorded=engine.capabilities.records_audio,
-        # DOES THIS AGENT REMEMBER ITS CALLERS (D-507/D-513)? It reaches the engine as a
-        # PROMPT SECTION and nothing else — the facts are per-call and ride the dial or the
-        # worker's inbound caller-memory read, because a fact about ONE person may not be written
-        # onto an agent object every caller shares. The same column also governs
-        # auto-reschedule callbacks (D-514): one switch, one reader.
+        # DOES THIS AGENT REMEMBER ITS CALLERS (D-507/D-513)? Only the rule for using what it is
+        # told goes on the agent; what was said rides each call, because a fact about ONE
+        # person may not be written onto an agent object every caller shares. The same column
+        # also governs auto-reschedule callbacks (D-514): one switch, one reader.
         caller_memory_enabled=bool(agent["caller_memory_enabled"]),
         caller_memory_in_engine=hosted_agent_limits(engine).remembers_callers,
+        caller_memory_from_our_calls=hosted_agent_limits(engine).recalls_our_calls,
         models=ModelConfig(
             **_model_legs(agent, engine=engine),
         ),
@@ -7621,6 +7621,7 @@ async def dispatch_call(
         await _lend_client_number(tenant_id, call_id=call_id, number=borrowed, agent_ref=dial_ref)
     from apps.api.actions.pre_dial import CallerPrefill, for_person, pre_dial_lookup
     from apps.api.campaigns.contact_details import known_name, lead_details
+    from apps.api.crm.caller_lookup import earlier_calls
 
     # A dial for a known lead that brings no list row of its own (a new lead's first call,
     # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
@@ -7653,6 +7654,11 @@ async def dispatch_call(
         person,
     )
     person = person or prefill.name
+    recalled = (
+        await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
+        if hosted_agent_limits(engine).recalls_our_calls
+        else ""
+    )
     try:
         handle = await engine.start_outbound_call(
             dial_ref,
@@ -7664,6 +7670,7 @@ async def dispatch_call(
                 fields=prefill.variables,
                 contact_details=details,
                 context_note=context_note,
+                earlier_calls=recalled,
                 # The per-call prompt with `{{ }}` merge fields resolved from THIS lead's
                 # data (structured builder, D-script). Only the values known at dial time
                 # are supplied; an unfilled field collapses to nothing rather than being

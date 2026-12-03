@@ -314,6 +314,13 @@ function HolderDetail({ holder }: { holder: PromptHolder }) {
             </p>
           )}
 
+          {holder.caller_memory === "from_our_calls" && (
+            <p className="max-w-prose text-meta text-ink-muted">
+              Each call adds short summaries of this caller&apos;s earlier calls, so they are not
+              part of this text.
+            </p>
+          )}
+
           <Accordion
             exclusive={false}
             headingLevel={4}

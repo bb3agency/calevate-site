@@ -4016,6 +4016,14 @@ DETAILS_LINE: Final = f"Details: {{{{{DETAILS_VARIABLE}}}}}"
 REASON_VARIABLE: Final = "call_reason"
 REASON_LINE: Final = f"Why this call: {{{{{REASON_VARIABLE}}}}}"
 
+#: What was said on this person's earlier calls with this agent, where the engine keeps no
+#: memory of its own and we supply it (`AgentConfig.caller_memory_from_our_calls`, D-1098):
+#: `12 Nov 2026: asked ...; 2 Nov 2026: ...`, newest first (`crm/caller_lookup.earlier_calls`).
+#: Longer than the other values, which are cut to ThinnestAI's 150 characters, because it is
+#: only ever sent to an engine with no such limit.
+EARLIER_CALLS_VARIABLE: Final = "earlier_calls"
+EARLIER_CALLS_LINE: Final = f"Earlier calls, newest first: {{{{{EARLIER_CALLS_VARIABLE}}}}}"
+
 #: What a placed call actually opened with (D-1026). One engine agent serves every dial of a
 #: campaign or line, and its START OF THE CALL quotes one greeting, while a dial may open with
 #: the campaign's second opening or a name check instead; quoting the wrong words told the
@@ -4043,6 +4051,7 @@ PLATFORM_CALL_VARIABLES: Final = frozenset(
         CALLER_HIDDEN_VARIABLE,
         SAID_FIRST_VARIABLE,
         SAID_FIRST_MORE_VARIABLE,
+        EARLIER_CALLS_VARIABLE,
     }
 )
 
@@ -4116,10 +4125,10 @@ def call_details_value(custom: dict[str, object] | None) -> str:
     return "; ".join(items)
 
 
-def call_variable_value(value: str) -> str:
-    """Any per-call value as one line within `CALL_VARIABLE_VALUE_MAX`, cut on a word: the
-    lead's name and the caller lookup's fields reach Place Call through this."""
-    return _clip(_one_line(value), CALL_VARIABLE_VALUE_MAX)
+def call_variable_value(value: str, limit: int = CALL_VARIABLE_VALUE_MAX) -> str:
+    """Any per-call value as one line within `limit`, cut on a word: the lead's name and the
+    caller lookup's fields reach Place Call through this."""
+    return _clip(_one_line(value), limit)
 
 
 def said_first_values(opening: str) -> dict[str, str]:
@@ -4144,6 +4153,10 @@ def phone_value(e164: str) -> str:
     return digits[2:] if e164.startswith("+91") and len(digits) == 12 else digits
 
 
+def _recalls_our_calls(cfg: AgentConfig) -> bool:
+    return cfg.caller_memory_enabled and cfg.caller_memory_from_our_calls
+
+
 def _this_call_section(cfg: AgentConfig) -> str:
     """The per-call values this agent's rules read."""
     lines = [
@@ -4151,6 +4164,7 @@ def _this_call_section(cfg: AgentConfig) -> str:
         NAME_LINE,
         *([PHONE_LINE, DETAILS_LINE, REASON_LINE, SAID_FIRST_LINE] if places_calls(cfg) else []),
         *([CALLER_HIDDEN_LINE] if cfg.forwarded_line else []),
+        *([EARLIER_CALLS_LINE] if _recalls_our_calls(cfg) else []),
     ]
     return "\n".join([THIS_CALL_HEADER, *lines])
 
@@ -4215,8 +4229,8 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
 
 
 #: The caller-memory layer, on an engine that keeps caller memory itself
-#: (`AgentConfig.caller_memory_in_engine`). Caller memory is the engine's alone (D-973): our
-#: own store of notes is gone, so an engine that keeps none gets no memory layer at all.
+#: (`AgentConfig.caller_memory_in_engine`) or on our own keys, where we give the model what
+#: our own calls say (`EARLIER_CALLS_LINE`). There is no separate store of notes (D-973).
 #: ThinnestAI's `pastConversations: "recap"` recaps earlier conversations and asks whether to
 #: carry on; on a call the agent places it answers the person's first words, then recaps
 #: (`thinnest-findings/mirror/snapshots/2026-10-29/pages/channels/voice.md:379-382`,
@@ -4732,20 +4746,21 @@ class AgentConfig(BaseModel):
     #: no-op. Populated by `agents/service.publish_agent` from `apps/api/actions` only when
     #: the agent's master "Enable API actions" switch is on.
     action_tools: tuple[ActionToolSpec, ...] = ()
-    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory itself is
-    #: the engine's (D-973); this switch is what the adapter tells it, plus
-    #: `ENGINE_MEMORY_RULE` in the prompt.
+    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory is the
+    #: engine's (D-973), which the adapter tells, or our own calls' summaries on an engine that
+    #: keeps none (D-1098); `ENGINE_MEMORY_RULE` goes in the prompt either way.
     #:
     #: The same flag governs auto-reschedule callbacks — the founder's copy calls memory
     #: and callbacks "two linked abilities, always on or off together", so there is ONE
     #: column (`agents.caller_memory_enabled`). A second switch is the thing this comment
     #: exists to stop somebody adding.
     caller_memory_enabled: bool = False
-    #: Does the ENGINE keep what earlier calls with this person said? Only then does an agent
-    #: remember anybody, and only then is `ENGINE_MEMORY_RULE` composed (D-814, D-973).
-    #: ThinnestAI (`voice.pastConversations`). Excluded from every dump for
-    #: `detect_machines`' reason.
+    #: Does the ENGINE keep what earlier calls with this person said (D-814, D-973)? ThinnestAI
+    #: (`voice.pastConversations`). Excluded from every dump for `detect_machines`' reason.
     caller_memory_in_engine: bool = Field(default=False, exclude=True)
+    #: Does each call bring what our own calls with this person said (`EARLIER_CALLS_LINE`)?
+    #: On an engine that keeps no memory of its own. Excluded for `detect_machines`' reason.
+    caller_memory_from_our_calls: bool = Field(default=False, exclude=True)
     #: THE HUMAN HANDOFF (D-533), or None for an agent that never hands a call over —
     #: which is every agent until a client configures a hunt list, and after hours for
     #: every agent that has one.
@@ -5464,13 +5479,11 @@ def _start_of_call_section(cfg: AgentConfig) -> str:
 
 
 def _caller_memory_section(cfg: AgentConfig) -> str:
-    """The memory layer: the engine's own memory rule, or nothing.
-
-    Only an engine that keeps caller memory itself gives an agent any memory (D-973), so an
-    agent with the switch on, on an engine that keeps none, gets no layer rather than a
-    section describing a capability it does not have.
-    """
-    if cfg.caller_memory_enabled and cfg.caller_memory_in_engine:
+    """The rule for using what earlier calls said, or nothing for an agent told nothing of
+    them: a section describing a capability it does not have makes it claim one."""
+    if cfg.caller_memory_enabled and (
+        cfg.caller_memory_in_engine or cfg.caller_memory_from_our_calls
+    ):
         return ENGINE_MEMORY_RULE
     return ""
 
@@ -5943,16 +5956,11 @@ class CallContext(BaseModel):
     #: belongs only in a client's own workspace, never under the number a test rang.
     lead_name_files_contact: bool = True
     context_note: str | None = None
-    # NO `prior_call_summary`. It was declared here, was read by the Bolna adapter into a
-    # `user_data` dynamic variable, and was written by NOTHING in `apps/api` — the defect
-    # class CLAUDE.md's "leave no half-wired feature" rule exists for. Deleted rather than
-    # wired, because wiring it would have been the SECOND way to do one thing: the only
-    # producer of a prior-call summary is `crm.service.plan_callback`, which already folds
-    # it into `context_note` ("What happened last time: ...") after passing it through
-    # `redacted_summary`. A second channel for transcript-derived text into the prompt is
-    # a second channel that can forget the redaction — and this one had no producer to
-    # inherit it from, so the first caller to fill it would have shipped raw summary text
-    # to the engine and out of the agent's mouth (SEC-COMP §4).
+    #: What this person's earlier calls with this agent said, for an agent that remembers its
+    #: callers on an engine that keeps no memory (D-1098). One producer, so one place redacts
+    #: it: `crm/caller_lookup.earlier_calls`. `context_note` is the other text about an earlier
+    #: call, and says why THIS call is placed whether or not the agent remembers anybody.
+    earlier_calls: str = ""
     fields: dict[str, str] = Field(default_factory=dict)
     #: The person's row of the client's list, headers as written (`campaign_contacts.custom`,
     #: D-905); a call-back carries the row of the campaign contact it follows. An adapter
@@ -7470,6 +7478,8 @@ __all__ = [
     "DETAILS_LINE",
     "DETAILS_VARIABLE",
     "E164",
+    "EARLIER_CALLS_LINE",
+    "EARLIER_CALLS_VARIABLE",
     "EMBEDDING_MODELS",
     "ENGINE_MEMORY_RULE",
     "FACTS_INLINE_GUIDANCE",

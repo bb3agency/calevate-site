@@ -237,11 +237,9 @@ async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account
 async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings_not_followed("thinnest") == frozenset()
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
-    assert {"loudness", "emotion", "waits_for_hello", "caller_memory"} <= settings_not_followed(
-        "bolna"
-    )
+    assert {"loudness", "emotion", "waits_for_hello"} <= settings_not_followed("bolna")
     assert "background_sound" not in settings_not_followed("bolna")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
     assert "background_sound" in settings_not_followed("bolna")
     ours = settings_not_followed("pipecat")
-    assert "caller_memory" in ours and "loudness" not in ours and "waits_for_hello" not in ours
+    assert "reask" in ours and "loudness" not in ours and "waits_for_hello" not in ours

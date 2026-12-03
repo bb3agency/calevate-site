@@ -4,11 +4,10 @@
  * WHAT YOUR AGENTS REMEMBER (W7.3): the callers agents with memory on may remember, and
  * Forget for each.
  *
- * The list is read from this account's own calls, because the voice platform that keeps
- * the memory offers no per-person list yet. Forget files the same erasure as "Erase a
- * person's data" above, by the call's id so the number never leaves the server; the
- * erasure clears what we hold, and the dialog says plainly that the agent's own memory
- * may not be cleared by it.
+ * The list is read from this account's own calls. Forget files the same erasure as "Erase a
+ * person's data" above, by the call's id so the number never leaves the server. Where the
+ * agent's memory is kept somewhere we cannot clear, the server says so
+ * (`engine_memory_clearable`) and the dialog does too.
  */
 
 import { useState } from "react";
@@ -56,6 +55,7 @@ export function RememberedCallers({ session }: { session: Session }) {
   });
   const access = useActAccess(session, "org:manage", "compliance.erasure_request", "forget a caller");
   const [asking, setAsking] = useState<RememberedCaller | null>(null);
+  const staysElsewhere = list.data?.engine_memory_clearable === false;
 
   return (
     <Section
@@ -65,7 +65,7 @@ export function RememberedCallers({ session }: { session: Session }) {
           {REMEMBER_COPY.description}
           <WhyTip about="what your agents remember" label="How?">
             <p>{REMEMBER_COPY.why}</p>
-            <p>{REMEMBER_COPY.engineNote}</p>
+            {staysElsewhere ? <p>{REMEMBER_COPY.engineNote}</p> : null}
           </WhyTip>
         </span>
       }
@@ -125,7 +125,7 @@ export function RememberedCallers({ session }: { session: Session }) {
           }
         >
           <span className="block">{REMEMBER_COPY.confirmBody}</span>
-          <span className="mt-2 block">{REMEMBER_COPY.engineNote}</span>
+          {staysElsewhere ? <span className="mt-2 block">{REMEMBER_COPY.engineNote}</span> : null}
         </ConfirmDialog>
       ) : null}
     </Section>

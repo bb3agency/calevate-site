@@ -15,10 +15,15 @@ script's merge field (`calevate_shared.call_script.STANDARD_VARIABLES`). Founder
 ever named them, so they filled nothing and are no longer read. One comes back as a key here
 together with the `{{key}}` that uses it.
 
+`earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
+memory on and accepted its statement (D-1098): what our own calls with this person said.
+ThinnestAI tells its model the same thing from its own record.
+
 NEVER SENT: the number, email, address, amounts, notes, transcript text or any other field
 of the lead. The lookup is answered on the number the call CLAIMS to come from (the vendor's
 own warning: "treat what it is sent like caller ID"), so nothing here is anything a caller
-spoofing a number should be able to learn beyond a name.
+spoofing a number should be able to learn beyond a name. Memory is the owner's own exception
+to that, and off until they choose it.
 
 Limits are the vendor's: at most 20 values, each at most 150 characters, scalars only
 (update-agent `callStartUrl`, read 10 Oct 2026).
@@ -31,8 +36,15 @@ import unicodedata
 from typing import Any, Final
 from uuid import UUID
 
+from calevate_shared.calling_window import IST
+from calevate_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.compliance.caller_memory import MEMORY_ON_SQL
+from apps.api.compliance.retention_defaults import CALLER_MEMORY_DAYS
+from apps.api.core.settings import get_settings
+from apps.api.crm.service import redacted_summary
 
 MAX_VALUES: Final = 20
 MAX_VALUE_CHARS: Final = 150
@@ -61,11 +73,67 @@ def bounded(values: dict[str, str]) -> dict[str, str]:
     return out
 
 
+#: The most of one earlier call's summary the agent is given: about its first two sentences,
+#: which is what a summary is asked to hold. The list is read on every turn of the call.
+EARLIER_CALL_CHARS: Final = 300
+
+#: Read off our calls at the moment of the call, so the switch, the owner's statement and an
+#: erasure all count at once. Only this agent's calls, as the engine that keeps its own memory
+#: does, and only as far back as the statement promises notes are kept.
+_EARLIER_CALLS_SQL: Final = (
+    "SELECT COALESCE(c.started_at, c.created_at) AS at, c.summary FROM calls c "
+    "JOIN agents a ON a.id = c.agent_id JOIN organizations o ON o.id = a.tenant_id "
+    f"WHERE c.agent_id = :aid AND {MEMORY_ON_SQL} AND btrim(c.summary) <> '' "
+    "AND (c.from_e164 = :p OR c.to_e164 = :p) "
+    "AND :p = CASE WHEN c.direction = 'inbound' THEN c.from_e164 ELSE c.to_e164 END "
+    "AND c.created_at > now() - make_interval(days => COALESCE((SELECT r.ttl_days FROM "
+    "retention_policies r WHERE r.data_category = 'caller_memory' "
+    "AND r.tenant_id = a.tenant_id), :days)) "
+    "ORDER BY at DESC LIMIT :n"
+)
+
+
+async def earlier_calls(session: AsyncSession, *, agent_id: UUID, phone_e164: str) -> str:
+    """What this agent's earlier calls with this person said, newest first, as one line of the
+    prompt; empty while its memory is off or they never spoke.
+
+    Summaries and not transcripts: short enough to read on every turn. Redacted, because the
+    agent can say anything it is given and the number is only what the caller claims."""
+    rows = (
+        await session.execute(
+            text(_EARLIER_CALLS_SQL),
+            {
+                "aid": agent_id,
+                "p": phone_e164,
+                "days": CALLER_MEMORY_DAYS,
+                "n": get_settings().caller_memory_calls_recalled,
+            },
+        )
+    ).all()
+    told = []
+    for at, summary in rows:
+        said = call_variable_value(redacted_summary(summary) or "", EARLIER_CALL_CHARS)
+        told.append(f"{at.astimezone(IST):%-d %b %Y}: {said}")
+    return "; ".join(told)
+
+
 async def caller_variables(
-    session: AsyncSession, *, agent_id: UUID, phone_e164: str
+    session: AsyncSession, *, agent_id: UUID, phone_e164: str, recall: bool = False
 ) -> dict[str, str]:
     """The lookup answer for `phone_e164` calling `agent_id`, from the records of the
-    session's tenant (RLS scopes the read)."""
+    session's tenant (RLS scopes the read). `recall`: the engine keeps no caller memory, so an
+    agent that remembers its callers is told here (`earlier_calls`)."""
+    known = await _known_caller(session, agent_id=agent_id, phone_e164=phone_e164)
+    if recall:
+        told = await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
+        if told:
+            known[EARLIER_CALLS_VARIABLE] = told
+    return known
+
+
+async def _known_caller(
+    session: AsyncSession, *, agent_id: UUID, phone_e164: str
+) -> dict[str, str]:
     lead = (
         await session.execute(
             text(
@@ -88,4 +156,5 @@ __all__ = [
     "bounded",
     "caller_variables",
     "clean_name",
+    "earlier_calls",
 ]

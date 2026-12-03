@@ -23,6 +23,7 @@ from typing import Final
 from calevate_shared import spoken_lines
 from calevate_shared.engine import (
     DETAILS_VARIABLE,
+    EARLIER_CALLS_VARIABLE,
     LAYER_SEPARATOR,
     NAME_VARIABLE,
     PHONE_VARIABLE,
@@ -238,6 +239,7 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
         REASON_VARIABLE: call_reason_value(ctx.context_note),
         NAME_VARIABLE: call_variable_value(ctx.lead_name) if ctx.lead_name else "",
         TODAY_VARIABLE: today_value(datetime.now(UTC)),
+        EARLIER_CALLS_VARIABLE: ctx.earlier_calls,
         **said_first_values(opening),
     }
     blank = dict.fromkeys(PLATFORM_CALL_VARIABLES, "")

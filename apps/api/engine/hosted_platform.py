@@ -73,9 +73,12 @@ class HostedAgentLimits:
     #: 60-1200). None where our own ceiling is the only one.
     call_seconds_max: int | None = None
     #: Does the engine give the model what earlier calls with this person said, in a section
-    #: of its own? Only then does an agent remember anybody, and the prompt carries only the
-    #: rule not to invent an earlier call (`AgentConfig.caller_memory_in_engine`, D-814, D-973).
+    #: of its own? The prompt then carries only the rule not to invent an earlier call
+    #: (`AgentConfig.caller_memory_in_engine`, D-814, D-973).
     remembers_callers: bool = False
+    #: Do we give the model what our own calls with this person said, on an engine that keeps
+    #: no memory (`crm/caller_lookup.earlier_calls`, D-1098)?
+    recalls_our_calls: bool = False
     #: About how many characters the engine adds around our prompt on every turn (its own
     #: rules, outside `prompt_chars`). None where it adds nothing we know of.
     added_prompt_chars: int | None = None
@@ -147,6 +150,7 @@ OWN_KEYS_LIMITS: Final = HostedAgentLimits(
     kb_text_chars=None,
     greeting_is_first_words=True,
     knowledge_tool=OWN_KNOWLEDGE_TOOL,
+    recalls_our_calls=True,
     knowledge_is_ours=True,
 )
 
@@ -179,7 +183,6 @@ def hosted_agent_limits(engine: VoiceEngine | str) -> HostedAgentLimits:
 #: a screen can say what happens instead.
 CallSetting = Literal[
     "background_sound",
-    "caller_memory",
     "emotion",
     "filler_lines",
     "keeps_asking",
@@ -216,12 +219,16 @@ def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
     name = engine if isinstance(engine, str) else engine.name
     if name not in OWN_KEY_ENGINES:
         return frozenset()
-    lacks: frozenset[CallSetting] = frozenset()
-    if not hosted_agent_limits(name).remembers_callers:
-        lacks |= {"caller_memory"}
     if name == BolnaEngine.name:
-        return lacks | _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
-    return lacks | _OWN_LOOP_LACKS
+        return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
+    return _OWN_LOOP_LACKS
+
+
+def remembers_callers(engine: VoiceEngine | str) -> bool:
+    """Can an agent on `engine` be told what its earlier calls with this person said? True
+    where no real call runs, so the switch can be worked on locally."""
+    limits = hosted_agent_limits(engine)
+    return limits.remembers_callers or limits.recalls_our_calls or limits is NO_HOSTED_LIMITS
 
 
 def runs_our_call_rules(engine: VoiceEngine | str) -> bool:

@@ -22,7 +22,12 @@ from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import CALLER_HIDDEN_VARIABLE, CallContext, HandoffSpec
+from calevate_shared.engine import (
+    CALLER_HIDDEN_VARIABLE,
+    EARLIER_CALLS_VARIABLE,
+    CallContext,
+    HandoffSpec,
+)
 from calevate_shared.engine_scope import engine_of_handle
 from calevate_shared.events import CallStatus
 from calevate_shared.voice_session import (
@@ -244,13 +249,14 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
     call_id = uuid7()
     values = await _caller_values(answerer, person, records.call_ref(tenant_id, call_id))
     hidden = CALLER_HIDDEN_VARIABLE in values
+    earlier = values.pop(EARLIER_CALLS_VARIABLE, "")
     facts = CallFacts(
         person=person,
         ours=ours,
         values=call_variables(
             # A hidden caller's number is the business's own, so the agent is not shown it.
             "" if hidden else person,
-            CallContext(fields=values),
+            CallContext(fields=values, earlier_calls=earlier),
             opening="",
         )
         | ({CALLER_HIDDEN_VARIABLE: "yes"} if hidden else {}),
@@ -378,7 +384,7 @@ async def _caller_values(answerer: _Answerer, person: str, call_ref: str) -> dic
             )
             if verdict.test_id is None and not verdict.caller_hidden:
                 return await caller_variables(
-                    session, agent_id=answerer.agent_id, phone_e164=person
+                    session, agent_id=answerer.agent_id, phone_e164=person, recall=True
                 )
         if verdict.test_id is not None:
             await queue_early_hang_up(answerer.tenant_id, verdict.test_id)
@@ -537,7 +543,7 @@ async def _taker(session: AsyncSession, agent_id: UUID, agent: HeldAgent) -> Han
     if row is None:
         return None
     duty = await on_duty(session, agent_id=agent_id, enabled=bool(row[0]), agent_hours=row[2])
-    return handoff_spec(duty, trigger=row[1], language=language)
+    return handoff_spec(duty, trigger=row[1], language=agent.config.language_primary)
 
 
 async def _recording_link(row: CallRow) -> str | None:
