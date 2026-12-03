@@ -1204,8 +1204,9 @@ async def test_the_agent_is_told_what_was_said_though_the_first_report_is_late(
     opened = await rings(loop, place.e164)
     handle = opened["engine_call_id"]
     monkeypatch.setattr(service, "PART_REPORT_WAIT_S", 600.0)
-    early = await _nobody_picks_up(loop, opened, first_report=False)
-    assert early["_status"] == 503 and early["type"].endswith("voice_part_not_reported")
+    with alert_scope() as raised:
+        early = await _nobody_picks_up(loop, opened, first_report=False)
+    assert (early["_status"], early["status"], raised) == (503, "not_yet", [])
     # Past the wait the caller is answered without it, and it is added when it comes.
     monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
     back = await _nobody_picks_up(loop, opened, first_report=False)

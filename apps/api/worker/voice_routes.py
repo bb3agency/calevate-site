@@ -73,7 +73,11 @@ _Reported = Annotated[CallReport, Depends(_from_the_loop(CallReport))]
 @router.post("/open", include_in_schema=False)
 async def open_call(body: _Opened, authorization: _Bearer = None) -> JSONResponse:
     _require_loop(authorization)
-    return JSONResponse(session_json(await service.open_session(body)), headers=_NO_STORE)
+    try:
+        answer = await service.open_session(body)
+    except service.NotYetError:
+        return JSONResponse({"status": "not_yet"}, status_code=503, headers=_NO_STORE)
+    return JSONResponse(session_json(answer), headers=_NO_STORE)
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)

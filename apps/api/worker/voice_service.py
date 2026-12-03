@@ -137,6 +137,11 @@ def verify_loop(header: str | None) -> bool:
     return bool(expected) and matched
 
 
+class NotYetError(Exception):
+    """The call so far is still on its way from the loop the caller was on: ask again. Expected,
+    and nobody's fault, so not an error of ours that wakes anybody."""
+
+
 class _RefusedError(Exception):
     def __init__(self, reason: Refusal, **ids: str) -> None:
         super().__init__(reason)
@@ -485,12 +490,7 @@ async def _take(
             raise _RefusedError("claim_expired", **ids)
         if _came_back(row, claim):
             if row.reported_at is None and not _waited_for_report(claim):
-                raise ProblemError(
-                    kind="transient",
-                    code="voice_part_not_reported",
-                    title="The call so far is not in yet",
-                    detail="What was said before the transfer is still on its way. Ask again.",
-                )
+                raise NotYetError
             row = await records.take_back(session, row)
         try:
             agent = await records.read_agent(row.engine_agent_ref, session)
@@ -941,6 +941,7 @@ __all__ = [
     "INGEST_JOB",
     "Answering",
     "HandOverAnswer",
+    "NotYetError",
     "Refusal",
     "answering",
     "hand_over",
