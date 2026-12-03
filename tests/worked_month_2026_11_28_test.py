@@ -14,6 +14,7 @@ from apps.api.billing.payment_routes import (
     REGISTERED_BUYER_GST_NOTE,
     WORKED_MONTH_MINUTES,
     WORKED_MONTH_NUMBERS,
+    _month_pack,
     worked_month_out,
 )
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier
@@ -49,6 +50,12 @@ def test_a_month_is_talk_plus_one_number_plus_the_fee_to_the_paisa() -> None:
         assert row.total_inr == total
         assert row.all_in_inr_per_min == to_paise(total / WORKED_MONTH_MINUTES)
         assert row.total_inr.as_tuple().exponent == -2
+
+
+def test_a_month_no_pack_covers_is_priced_on_the_largest() -> None:
+    largest = max(PACK_CATALOGUE, key=lambda pack: pack.total_credits)
+    beyond = int(pack_talk_time_minutes(largest, voice=VOICE_TIERS[0])) + 1
+    assert _month_pack(PACK_CATALOGUE, VOICE_TIERS[0], beyond) is largest
 
 
 def test_without_an_attested_number_price_there_is_no_all_in_total() -> None:

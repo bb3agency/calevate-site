@@ -18,8 +18,10 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import service as agents_service
+from apps.api.compliance.call_notices import AccountNotices, read_account_notices
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import SCRIPT, _campaign, _live_agent, _publish
@@ -312,6 +314,43 @@ async def test_a_test_copy_used_between_the_idle_read_and_its_deletion_is_kept(
         assert await agents_service.test_copy_ref(session, agent_id) == ref
     assert retired == 0
     assert await _retire_jobs(tenant_id, ref) == 0
+
+
+async def test_a_test_copy_in_our_own_workspace_takes_no_client_setup_and_is_left() -> None:
+    tenant_id, agent_id = await _live_agent()
+    ref = f"agent_ours_{uuid.uuid4().hex[:6]}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO agent_test_copies (id, tenant_id, agent_id, engine_agent_ref, "
+                "business_only, last_used_at) VALUES (:i, :t, :a, :r, false, "
+                "now() - interval '2 hours')"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "a": agent_id, "r": ref},
+        )
+        assert not await agents_service.retire_idle_client_test_copies(
+            session, tenant_id=tenant_id, idle_seconds=3600
+        )
+        assert await agents_service.test_copy_ref(session, agent_id) == ref
+
+
+async def test_stored_steps_that_cannot_be_read_leave_the_script_whole(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The agent still follows its steps, from its instructions."""
+    agent = {"id": uuid.uuid4(), "structured_script": {"stages": "not a list"}}
+    limits = SimpleNamespace(native_steps=True)
+    monkeypatch.setattr(agents_service, "hosted_agent_limits", lambda _engine: limits)
+    steps, body = agents_service._steps_for(get_engine(), agent, "The whole script.", handoff=None)  # type: ignore[arg-type]
+    assert (steps, body) == ((), "The whole script.")
+
+
+async def test_an_account_that_is_gone_reads_as_saying_both_notices() -> None:
+    gone = uuid.uuid4()
+    async with tenant_session(gone) as session:
+        assert await read_account_notices(session, tenant_id=gone) == AccountNotices(
+            ai=True, recording=True
+        )
 
 
 # --- the number a campaign's call rings from ---------------------------------------------

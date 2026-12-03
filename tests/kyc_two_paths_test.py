@@ -1908,6 +1908,10 @@ async def test_a_kek_rotation_rewraps_kyc_files_and_they_still_open() -> None:
             uploaded_by_user_id=owner,
         )
 
+    # A key that opens none of it changes nothing and names the file.
+    lost = await rewrap_tenant_credentials(ring=ring(b"\x73"), tenant_ids=[tenant_id])
+    assert lost.unreadable == (f"{tenant_id}:{document_id}",) and lost.rewrapped == 0
+
     rotating = ring(b"\x72", retired=b"\x71")
     before = await count_tenant_credential_keks(ring=rotating, tenant_ids=[tenant_id])
     assert (before.total, before.pending) == (1, 1), "the progress count includes KYC files"

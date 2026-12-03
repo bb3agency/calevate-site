@@ -5296,6 +5296,12 @@ async def _republish_holder(
     return True
 
 
+#: How long after its last publish a test holder in a client's workspace is left to the call
+#: it was made for, before a Start or a line put live may take its place. The publish commits
+#: before the dial writes its call row, so for these seconds no live call can be seen on it.
+_GRACE_SECONDS: Final = "120"
+TEST_HOLDER_GRACE: Final = timedelta(seconds=int(_GRACE_SECONDS))
+
 #: A campaign whose engine agent it no longer needs: archived; ended (completed or stopped)
 #: and not published for `TEST_HOLDER_GRACE`, the gap between a direct call's hold
 #: (`campaigns/engine_agent.hold_for_direct_call`) and the call row its dial writes, in which
@@ -5307,7 +5313,8 @@ CAMPAIGN_AGENT_UNNEEDED_WHERE: Final = (
     "engine_agent_ref IS NOT NULL AND (archived_at IS NOT NULL "
     "OR (NOT (status = ANY(:holding)) AND (engine_agent_at IS NULL "
     "OR engine_agent_at < now() - make_interval(secs => CASE WHEN status IN "
-    "('completed', 'cancelled') THEN LEAST(CAST(:idle AS double precision), 120) "
+    "('completed', 'cancelled') THEN LEAST(CAST(:idle AS double precision), "
+    f"{_GRACE_SECONDS}) "
     "ELSE CAST(:idle AS double precision) END))))"
 )
 
@@ -5319,13 +5326,6 @@ LINE_HOLDER_IDLE_WHERE: Final = (
     "published_at IS NULL AND engine_agent_ref IS NOT NULL "
     "AND (engine_agent_at IS NULL OR engine_agent_at < now() - make_interval(secs => :idle))"
 )
-
-#: How long after its last publish a test holder in a client's workspace is left to the call
-#: it was made for, before a Start or a line put live may take its place. The publish commits
-#: before the dial writes its call row, so for these seconds no live call can be seen on it.
-TEST_HOLDER_GRACE: Final = timedelta(minutes=2)
-if TEST_HOLDER_GRACE.total_seconds() != 120:
-    raise RuntimeError("CAMPAIGN_AGENT_UNNEEDED_WHERE spells TEST_HOLDER_GRACE as 120 seconds")
 
 #: A call on this engine agent that may still be connected: our own row, which a test dial
 #: writes before it rings, so a call still ringing counts (the vendor's connected list would
@@ -7119,6 +7119,30 @@ _ARM_SCRIPT_SQL: Final = (
 )
 
 
+async def _arm_config(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent: AgentRow,
+    arm: UUID,
+    handoff: HandoffSpec | None = None,
+) -> AgentConfig | None:
+    """What an experiment arm's publish composes, or None once the arm's script is gone."""
+    row = (await session.execute(text(_ARM_SCRIPT_SQL), {"vid": arm})).first()
+    if row is None:
+        return None
+    return _variant_config(
+        tenant_id,
+        agent,
+        arm,
+        str(row.label),
+        str(row.body),
+        str(row.disclosure_line),
+        engine=get_engine(),
+        handoff=handoff,
+    )
+
+
 async def held_greeting(
     session: AsyncSession,
     *,
@@ -7146,18 +7170,12 @@ async def held_greeting(
         elif line_id is not None:
             cfg = await line_config(session, tenant_id=tenant_id, line_id=line_id, agent=agent)
         elif arm is not None:
-            row = (await session.execute(text(_ARM_SCRIPT_SQL), {"vid": arm.variant_id})).first()
-            if row is None:
-                return None
-            cfg = _variant_config(
-                tenant_id,
-                agent,
-                arm.variant_id,
-                str(row.label),
-                str(row.body),
-                str(row.disclosure_line),
-                engine=engine,
+            written = await _arm_config(
+                session, tenant_id=tenant_id, agent=agent, arm=arm.variant_id
             )
+            if written is None:
+                return None
+            cfg = written
         else:
             cfg = _to_config(tenant_id, agent, engine=engine)
     except ProblemError as refused:
@@ -7190,18 +7208,8 @@ async def holder_config(
         )
     if kind == "arm" and holder_id is not None:
         handoff, _duty = await handoff_module.spec_for(session, dict(agent))
-        row = (await session.execute(text(_ARM_SCRIPT_SQL), {"vid": holder_id})).first()
-        if row is None:
-            return None
-        return _variant_config(
-            tenant_id,
-            agent,
-            holder_id,
-            str(row.label),
-            str(row.body),
-            str(row.disclosure_line),
-            engine=get_engine(),
-            handoff=handoff,
+        return await _arm_config(
+            session, tenant_id=tenant_id, agent=agent, arm=holder_id, handoff=handoff
         )
     return await _own_config(
         session,
