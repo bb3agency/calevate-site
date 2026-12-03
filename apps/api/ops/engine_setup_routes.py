@@ -24,10 +24,8 @@ which would move it again behind the operator's back.
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Final
-from urllib.parse import urlsplit, urlunsplit
+from typing import Annotated
 from uuid import UUID
 
 import httpx
@@ -58,6 +56,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.loop_health import read_loop_health
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.engine_gone import close_records, what_is_left
 
@@ -68,9 +67,6 @@ router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[EngineName, Path()]
-
-#: Long enough for our own server under load, short enough that the button answers.
-_LOOP_HEALTH_TIMEOUT_S: Final = 5.0
 
 
 def answer_address_confirmation(engine: str) -> str:
@@ -388,33 +384,24 @@ async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupPro
 
 
 async def _loop_health(cfg: Settings) -> SetupProbeOut:
-    """Our own server says whether it is taking calls. Pipecat Cloud starts a copy for each call
-    and has nothing to ask between them."""
-    label = "Our call loop"
-    if not cfg.voice_worker_stream_url:
-        return SetupProbeOut(label=label, ok=False, said="Its address is not set.")
-    if cfg.voice_worker_service_host:
-        return SetupProbeOut(
-            label=label,
-            ok=True,
-            said="Pipecat Cloud starts it for each call, so only a call tests it.",
-        )
-    parts = urlsplit(cfg.voice_worker_stream_url)
-    scheme = "https" if parts.scheme == "wss" else "http"
-    address = urlunsplit((scheme, parts.netloc, "/healthz", "", ""))
-    try:
-        async with httpx.AsyncClient(timeout=_LOOP_HEALTH_TIMEOUT_S) as client:
-            answer = await client.get(address)
-    except httpx.HTTPError as exc:
-        log.warning("engine_setup_loop_unreachable", extra={"reason": type(exc).__name__})
-        return SetupProbeOut(label=label, ok=False, said="It did not answer at its address.")
-    if answer.status_code != 200:
-        return SetupProbeOut(label=label, ok=False, said="It answered, but is not taking calls.")
-    said = "It is running and taking calls."
-    with contextlib.suppress(ValueError, KeyError, TypeError):
-        facts = answer.json()
-        said = f"It is running: {int(facts['calls'])} of {int(facts['max_calls'])} calls in use."
-    return SetupProbeOut(label=label, ok=True, said=said)
+    health = await read_loop_health(cfg)
+    ok = health.state == "hosted"
+    if health.state == "unset":
+        said = "Its address is not set."
+    elif health.state == "hosted":
+        said = "Pipecat Cloud starts it for each call, so only a call tests it."
+    elif health.state == "unreachable":
+        said = "It did not answer at its address."
+    elif health.state == "stopping":
+        said = "It answered, but is not taking calls."
+    elif health.api == "refused":
+        said = "It is running with another secret than the one saved here, so it can take no call."
+    elif health.api == "unreachable":
+        said = "It is running, but cannot reach our service."
+    else:
+        ok = True
+        said = f"It is running: {health.calls} of {health.max_calls} calls in use."
+    return SetupProbeOut(label="Our call loop", ok=ok, said=said)
 
 
 @router.post(

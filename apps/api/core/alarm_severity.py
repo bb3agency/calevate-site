@@ -558,6 +558,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_own_key_failed": "page",
     "carrier_not_configured": "page",
     "voice_worker_not_configured": "page",
+    # D-1098. Asked of the loop itself, before a caller finds out.
+    "voice_loop_down": "page",
+    "voice_loop_secret_refused": "page",
+    "voice_loop_full": "page",
     # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",
     # Two changes to one agent at once; the second is refused and its caller tries again.
