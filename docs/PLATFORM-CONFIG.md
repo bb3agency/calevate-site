@@ -248,9 +248,9 @@ it is, and drops it from other agents' extra languages at their next publish.
 accounts, which are offered each staged language whose sentences are reviewed, for the test call
 OPERATIONS §2 L-1 to L-4 require. Never a paying client's account.
 D-746 adds three console-managed settings, all applying live. Under Calling limits, Free-trial
-test calls: `forwarding_test_second_number` (optional, +91 form) is the second developer-
-workspace number a forwarding test rings a client's published number from, so two calls reach
-it at once; it must be held in our developer workspace, recorded against no client and differ
+test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
+a forwarding test rings a client's published number from, so two calls reach it at once; it must
+be held in our own account on the engine in use (D-1098), recorded against no client and differ
 from `trial_caller_number` (OPERATIONS §2 gate F-5; unset, a test places one call and reports
 concurrency untested); `forwarding_test_daily_cap` (default 3, 1..20) is how many forwarding
 tests one client may run per IST day. Under Notifications, WhatsApp: `whatsapp_message_inr`

@@ -871,7 +871,7 @@ class Settings(BaseSettings):
     #: client's account: an agent made there speaks a language not yet signed off.
     staged_language_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     #: The second platform number the forwarding test rings from (D-746), so two calls can
-    #: reach a client's published number at once. Held in the developer workspace like the
+    #: reach a client's published number at once. Held in our own account like the
     #: shared trial number; unset, a test places one call and reports concurrency untested.
     forwarding_test_second_number: str | None = Field(
         default=None, max_length=13, pattern=r"^\+91\d{10}$"

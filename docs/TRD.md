@@ -620,7 +620,8 @@ establish is what IS achievable, measured, and that number does not exist yet.
 | Proof an event is theirs | A signature | Source address and a secret in our address | A secret in our address, and a signed ticket for each call's audio |
 | Result of a call | Signed delivery | Read back by id | The loop's one report (`voice_session.CallReport`), else the carrier's facts |
 | Cost | Attested minute per voice band, plus wallet fee | Attested minute per rung, in whole minutes | Attested minute per rung, in 30-second steps |
-| Client workspaces, trial line, forwarding tests | Yes | No | No |
+| Client workspaces, a trial line that has to be lent | Yes | No | No |
+| Forwarding tests | Yes | Yes | Yes |
 
 **Our own loop, end to end.** Carrier → `voice-runtime /hooks/v1/carrier/{plivo|exotel}/…` answers
 with the loop's address and a signed ticket → the loop opens `POST /v1/worker/voice/open` and is

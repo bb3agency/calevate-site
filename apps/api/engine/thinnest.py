@@ -48,6 +48,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Literal, cast, get_args
 from urllib.parse import quote, urlsplit
+from uuid import UUID
 
 import httpx
 from calevate_shared.call_script import (
@@ -2919,7 +2920,7 @@ class ThinnestEngine:
 
     # --- the forwarding verification call (D-746) --------------------------------------
 
-    async def converge_forwarding_test_agent(self, leg: int) -> str:
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
         """The developer-workspace agent that places test leg `leg` (1 or 2), made once and
         found by its fixed name. Voice is switched on so it may call out; it is never a
         number's answering agent, so it answers nothing. `byok: off` for the trial line's

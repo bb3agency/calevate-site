@@ -1038,9 +1038,6 @@ async def lend_trial_line(agent_ref: str) -> bool:
     number = trial_number_ref()
     if number is None:
         return False
-    if acting_engine_name() in OWN_KEY_ENGINES:
-        # Our one account there: any of its agents presents any number it holds.
-        return True
     return await lend_platform_line(number, agent_ref)
 
 
@@ -1054,6 +1051,9 @@ async def lend_platform_line(number: str, agent_ref: str) -> bool:
     from an agent that "answers the phone", and an agent without a number of its own is
     published with none (F1), so without this every test call is refused with
     `calling_not_set_up` (incident 15 Oct 2026)."""
+    if acting_engine_name() in OWN_KEY_ENGINES:
+        # Our one account there: any of its agents presents any number it holds.
+        return True
     engine = _trial_line_engine()
     stage: _LendStage = "lend"
     try:

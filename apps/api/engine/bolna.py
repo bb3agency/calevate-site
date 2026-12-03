@@ -47,6 +47,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 from typing import Any, Final, Literal
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx
 from calevate_shared.call_script import fill_spoken_line
@@ -122,6 +123,10 @@ from apps.api.engine.catalogue import (
     VoiceCloneSample,
 )
 from apps.api.engine.document import engine_document
+from apps.api.engine.forwarding_probe import (
+    TEST_CALL_PURPOSE,
+    ForwardingLegReport,
+)
 from apps.api.engine.own_stack import (
     CALL_CLOCK,
     CLEAR_EVERY_LANGUAGE_MODEL,
@@ -132,6 +137,8 @@ from apps.api.engine.own_stack import (
     call_variables,
     clear_voice_id,
     clear_voice_of,
+    forwarding_leg_report,
+    forwarding_test_config,
     hearing_terms,
     in_call_model,
     nudge_line,
@@ -1515,6 +1522,11 @@ class BolnaEngine:
         queue a refused dial for tomorrow behind our back."""
         # The truthful-answer rule is agent state here, proved at publish.
         require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(ref, to, ctx)
+
+    async def _dial(self, ref: EngineAgentRef, to: E164, ctx: CallContext) -> CallHandle:
+        """Under the two verbs that ring a phone, each with its own gate above it:
+        `start_outbound_call` and `place_forwarding_test_call`."""
         if not ctx.from_e164:
             # Left out, Bolna rings from the account's default number (`calls/make.md`), and
             # one account holds every client's numbers.
@@ -1576,6 +1588,39 @@ class BolnaEngine:
         data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
         return RecallOutcome.PREVENTED if stopped else RecallOutcome.UNKNOWN
+
+    # --- the forwarding verification call (`engine/forwarding_probe.py`) ---------------
+
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
+        """One agent per leg for the whole account, which holds every client: one for each
+        business tested would be left behind when that business is erased."""
+        del tenant_id
+        return await self.create_agent(self._forwarding_test_config(leg))
+
+    @staticmethod
+    def _forwarding_test_config(leg: int) -> AgentConfig:
+        return forwarding_test_config(leg, tenant_id=UUID(int=0), recorded=True)
+
+    async def place_forwarding_test_call(
+        self, *, agent_ref: str, from_e164: str, to_e164: str, reference: str
+    ) -> str:
+        # The test's agent is composed like every other, so the rule is in its record too.
+        require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(
+            agent_ref,
+            to_e164,
+            CallContext(call_id=reference, from_e164=from_e164, opening=TEST_CALL_PURPOSE),
+        )
+
+    async def read_forwarding_leg(self, handle: str) -> ForwardingLegReport:
+        return forwarding_leg_report(
+            await self.get_execution(handle), self._forwarding_test_config(1)
+        )
+
+    async def hang_up_forwarding_leg(self, handle: str) -> None:
+        """Bolna stops only a call still queued (`calls/stop_call.md`). One already connected
+        ends at the agent's own limit (`call_terminate`, `TEST_CALL_MAX_SECONDS`)."""
+        await self.end_call(handle)
 
     async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
         raise engine_lacks("transfer", engine=self.name)

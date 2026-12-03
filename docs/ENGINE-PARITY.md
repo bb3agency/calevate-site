@@ -29,7 +29,7 @@ shapes and our own stub servers.
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
 | Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py` |
 | Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
-| Checking a forwarded number by ringing it | yes | absent | absent | `apps/api/forwarding/testing.py`; the screen then says to ring it from another phone |
+| Checking a forwarded number by ringing it | yes | yes | yes | `apps/api/forwarding/testing.py`, once a shared trial number is chosen; on Bolna a connected leg cannot be hung up, so it ends at its one-minute limit |
 | Live calls | yes | yes | yes | `apps/api/live/topics.py` |
 | Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py` |
 | The healer: speech habits and script | yes | yes | yes | `runs_our_call_rules`, `apps/api/engine/hosted_platform.py` |
@@ -70,7 +70,7 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 | `HoldsTrialLine` | yes | no | no | a trial number needs no lending step |
 | `HostsVoices` | yes | yes | yes | |
 | `NamesPlacedCalls` | yes | yes | yes | |
-| `PlacesForwardingTests` | yes | no | no | the forwarding test call is not offered |
+| `PlacesForwardingTests` | yes | yes | yes | |
 | `ReadsDeliveries` | yes | no | yes | the call is read by its id instead |
 | `ReadsNotices` | yes | no | no | nothing of ours uses them |
 | `ReadsOptOuts` | yes | no | no | opt-outs come from the in-call action and the transcript |

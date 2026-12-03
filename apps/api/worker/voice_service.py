@@ -594,6 +594,7 @@ async def record_report(ref: str, report: CallReport) -> None:
         if row.reported_at is not None:
             return
         recorded = report.recorded or await was_uploaded(row)
+        expected = recorded or await _to_be_recorded(session, row)
         ids = {"tenant_id": str(tenant_id), "call_id": str(call_id)}
         # A caller put through to a person is still on the line with them: the call settles when
         # the phone company has said that is over and how it went, because the client is billed
@@ -633,7 +634,7 @@ async def record_report(ref: str, report: CallReport) -> None:
             await close_if_whole(session, call_id)
         else:
             await queue_ingest(session, row)
-    _alarm_on(report, row, ids, recorded=recorded)
+    _alarm_on(report, row, ids, lost=expected and not recorded)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},
@@ -671,7 +672,14 @@ async def was_uploaded(row: CallRow) -> bool:
         return False
 
 
-def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, recorded: bool) -> None:
+async def _to_be_recorded(session: AsyncSession, row: CallRow) -> bool:
+    try:
+        return (await records.read_agent(row.engine_agent_ref, session)).config.call_is_recorded
+    except ProblemError:  # the agent is gone; its calls were recorded unless it said otherwise
+        return True
+
+
+def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bool) -> None:
     if row.prompt_sha256 is not None and report.prompt_sha256 != row.prompt_sha256:
         alert(
             "CORE_LOGIC",
@@ -682,7 +690,7 @@ def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, recorded
             **ids,
         )
     talked = (report.ended_at - report.answered_at).total_seconds()
-    if not recorded and talked >= RECORDING_EXPECTED_S:
+    if lost and talked >= RECORDING_EXPECTED_S:
         alert(
             "CORE_LOGIC",
             "voice_recording_lost",
