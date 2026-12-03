@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
+import wave
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -198,3 +201,83 @@ async def test_a_stream_that_closes_before_the_answer_waits_for_it(
     report = await report_of(call)
     assert report["end_reason"] == reason
     assert report["recorded"] is True and call.recording, "the audio was there before the report"
+
+
+async def test_a_carrier_that_moves_the_caller_when_we_leave_is_left(stand: Stand) -> None:
+    key, call = stand.call(Reply(calls=[("transfer_call_to_team", {})]), words=("get me a person",))
+    call.session["hand_over"] = {"trigger": "When they ask.", "say_before": "Connecting you."}
+    call.hand_over_closes = True
+    phone = await stand.phone(key, carrier="exotel")
+    await phone.until_agent_stops()
+    phone.say(0.8)
+    await asyncio.wait_for(phone.closed.wait(), 10)
+    report = await report_of(call)
+    assert report["end_reason"] == "handed_over"
+    assert said_by(report, "agent")[-1] == "Connecting you."
+
+
+async def test_a_caller_who_comes_back_is_spoken_to_where_the_call_was(stand: Stand) -> None:
+    """No second opening and no second notice: the model is told what was said and that nobody
+    picked up. The recording is the whole call, with the time away as silence."""
+    note = "Nobody picked up. Say so and offer a call-back."
+    key, call = stand.call("Nobody is free just now. Shall we call you?", "Okay, at five.")
+    call.words.append("call me at five")
+    before = io.BytesIO()
+    with wave.open(before, "wb") as audio:
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(b"" * 2 * 8000)
+    call.recording = before.getvalue()
+    call.session |= {
+        "first_words": "",
+        "part": 1,
+        "came_back": {
+            "turns": [
+                {"speaker": "agent", "text": "Namaste.", "start_ms": 0},
+                {"speaker": "caller", "text": "Get me a person.", "start_ms": 900},
+            ],
+            "note": note,
+            "began_ms": 3000,
+            "recording_so_far": call.session["recording_url"],
+        },
+    }
+    call.session["manners"]["wait_to_open_ms"] = 9000
+    phone = await stand.phone(key)
+    await phone.until_agent_stops(limit_s=5)
+    phone.say(0.8)
+    await phone.until_agent_speaks()
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call)
+    assert report["part"] == 1
+    assert said_by(report, "agent") == [
+        "Nobody is free just now. Shall we call you?",
+        "Okay, at five.",
+    ]
+    told = [part["text"] for c in call.asked[0]["contents"] for part in c["parts"]]
+    assert told[:2] == ["Namaste.", "Get me a person."] and note in told[-1]
+    with wave.open(io.BytesIO(call.recording)) as whole:
+        frames = whole.readframes(whole.getnframes())
+        seconds = whole.getnframes() / 8000
+    assert frames[: 4 * 8000] == b"" * 2 * 8000
+    assert frames[4 * 8000 : 4 * 24000] == bytes(4 * 16000)
+    ended, answered = (datetime.fromisoformat(report[k]) for k in ("ended_at", "answered_at"))
+    assert abs(seconds - 3 - (ended - answered).total_seconds()) < 1
+
+
+async def test_the_audio_so_far_is_never_replaced_by_the_end_alone(stand: Stand) -> None:
+    key, call = stand.call("Nobody is free just now.")
+    call.session |= {
+        "part": 1,
+        "came_back": {
+            "note": "Nobody picked up.",
+            "began_ms": 3000,
+            "recording_so_far": "http://127.0.0.1:1/nobody-listens",
+        },
+    }
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await phone.hang_up()
+    report = await report_of(call, limit_s=25)
+    assert report["recorded"] is False and call.recording == b""

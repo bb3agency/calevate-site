@@ -92,7 +92,7 @@ async def hand_over(engine_call_id: _Ref, authorization: _Bearer = None) -> JSON
     _require_loop(authorization)
     answer = await service.hand_over(engine_call_id)
     return JSONResponse(
-        {"status": answer.status, "say": answer.say},
+        {"status": answer.status, "say": answer.say, "close": answer.close},
         status_code=200 if answer.status == "connecting" else 409,
     )
 

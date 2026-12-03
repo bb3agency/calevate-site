@@ -59,6 +59,7 @@ _NUMBER_MAX: Final = 16
 _PLACED: Final = 1
 _INBOUND: Final = 2
 _HAND_OVER: Final = 3
+_CAME_BACK: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,8 @@ class CallClaim:
     carrier_call_id: str = ""
     from_number: str = ""
     to_number: str = ""
+    #: The caller is returning from a transfer nobody picked up.
+    came_back: bool = False
 
     def fresh(self, now: float | None = None) -> bool:
         age = (time.time() if now is None else now) - self.written_at
@@ -166,6 +169,10 @@ def placed_claim(engine_call_id: str, *, carrier_call_id: str = "") -> str:
     return _claim(_PLACED, engine_call_id, carrier_call_id)
 
 
+def came_back_claim(engine_call_id: str, *, carrier_call_id: str) -> str:
+    return _claim(_CAME_BACK, engine_call_id, carrier_call_id)
+
+
 def inbound_claim(carrier_call_id: str, *, from_number: str, to_number: str) -> str:
     return _claim(_INBOUND, carrier_call_id, numbers=(from_number, to_number))
 
@@ -184,9 +191,14 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
         raw = base64.urlsafe_b64decode(claim + "=" * (-len(claim) % 4))
         kind, written_at = struct.unpack(">BI", raw[:5])
         named, rest = _unpack_id(raw[5:])
-        if kind == _PLACED:
+        if kind in (_PLACED, _CAME_BACK):
             carrier_call_id, _ = _unpack_id(rest)
-            return CallClaim(written_at, engine_call_id=named, carrier_call_id=carrier_call_id)
+            return CallClaim(
+                written_at,
+                engine_call_id=named,
+                carrier_call_id=carrier_call_id,
+                came_back=kind == _CAME_BACK,
+            )
         if kind not in (_INBOUND, _HAND_OVER):
             return None
         head = raw[: len(raw) - len(rest)]
@@ -236,12 +248,27 @@ def stream_address(
     return f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/{carrier}?{urlencode(query)}"
 
 
-def hand_over_address(base: str, carrier: CarrierName, *, ref: str, to: str, caller_id: str) -> str:
-    """Where the carrier fetches the document that dials the person."""
+def hand_over_address(
+    base: str, carrier: CarrierName, *, ref: str, to: str, caller_id: str, number: int
+) -> str:
+    """Where the carrier fetches the document that dials the person. `number` is which transfer of
+    the call this is, given back with everything said about it."""
     claim = hand_over_claim(ref, to=to, caller_id=caller_id)
     return callback_address(
-        base, carrier, "hand-over", ref=ref, claim=claim, signature=sign_call_claim(claim)
+        base,
+        carrier,
+        "hand-over",
+        ref=ref,
+        claim=claim,
+        signature=sign_call_claim(claim),
+        transfer=str(number),
     )
+
+
+def waiting_transfer_key(carrier_call_id: str) -> str:
+    """Where a transfer waits for a carrier that asks who to ring only once our loop has left the
+    call (`engine/carriers.ExotelCarrier.hand_over`)."""
+    return f"voice:transfer:{carrier_call_id}"
 
 
 def callback_address(
@@ -261,9 +288,12 @@ __all__ = [
     "EXOTEL_QUERY_MAX",
     "CallClaim",
     "callback_address",
+    "came_back_claim",
     "hand_over_address",
+    "hand_over_claim",
     "inbound_claim",
     "placed_claim",
     "read_claim",
     "stream_address",
+    "waiting_transfer_key",
 ]

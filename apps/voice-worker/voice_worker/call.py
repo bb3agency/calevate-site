@@ -12,9 +12,10 @@ import asyncio
 import hashlib
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Final
 
-from calevate_shared.voice_session import CallReport, RefusedSession, VoiceSession
+from calevate_shared.voice_session import CallReport, CameBack, RefusedSession, VoiceSession
 from fastapi import WebSocket
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
@@ -43,7 +44,7 @@ from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.providers import build_hearing, build_thinking, build_voice, last_words
-from voice_worker.recorder import Recorder
+from voice_worker.recorder import Recorder, joined
 from voice_worker.settings import SAMPLE_RATE, WorkerSettings
 from voice_worker.stages import Ear, Mouth, Turns
 from voice_worker.tools import CallTools
@@ -74,6 +75,9 @@ class Call:
         self._cfg = cfg
         self._api = api
         self._context = LLMContext()
+        for turn in session.came_back.turns if session.came_back else ():
+            role = "user" if turn.speaker == "caller" else "assistant"
+            self._context.add_message({"role": role, "content": turn.text})
         self.ledger = CallLedger(self._context)
         self._recorder = Recorder() if session.recording_url is not None else None
         self.conductor = Conductor(
@@ -242,6 +246,8 @@ class Call:
         if self._recorder is not None and self._session.recording_url is not None:
             try:
                 audio = await self._recorder.finish()
+                if audio is not None and self._session.came_back is not None:
+                    audio = await self._with_the_audio_so_far(self._session.came_back, audio)
                 if audio is not None:
                     address = self._session.recording_url.get_secret_value()
                     recorded = await self._api.put_recording(address, audio)
@@ -264,7 +270,21 @@ class Call:
             interruptions=self.ledger.interruptions,
             failed_provider=self.conductor.failed,
             recorded=recorded,
+            part=self._session.part,
         )
+
+    async def _with_the_audio_so_far(self, back: CameBack, audio: Path) -> Path | None:
+        """The whole call as one file. None when the audio so far cannot be read: what is in the
+        store is then left as it is, rather than replaced by the end of the call alone."""
+        assert self._recorder is not None
+        before = audio.with_name("so-far.wav")
+        found: bool | None = False
+        if back.recording_so_far is not None:
+            address = back.recording_so_far.get_secret_value()
+            found = await self._api.recording_so_far(address, before)
+        if found is None:
+            return None
+        return await asyncio.to_thread(joined, before if found else None, audio, back.began_ms)
 
 
 async def talk(

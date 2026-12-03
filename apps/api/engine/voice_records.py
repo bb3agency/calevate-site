@@ -18,7 +18,7 @@ import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
@@ -46,6 +46,7 @@ from apps.api.db.session import (
     voice_call_session,
 )
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.engine.voice_parts import CallPart
 
 ENGINE: Final = "pipecat"
 #: Namespace of the ids derived from a holder, so one holder is always one record.
@@ -259,6 +260,13 @@ class CallFacts(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
+    #: The phone company can put this call through. False for one placed straight into a stream
+    #: where only a call in a flow can be moved.
+    movable: bool = True
+    #: The caller's earlier times on the line with our loop, each ended by a transfer nobody
+    #: picked up, and when the present one began on the call's clock.
+    parts: list[CallPart] = Field(default_factory=list)
+    began_ms: int = 0
 
 
 def call_ref(tenant_id: UUID, call_id: UUID) -> str:
@@ -278,7 +286,9 @@ def parse_call_ref(ref: str) -> tuple[UUID, UUID]:
 
 #: The phone company's word for a person's leg that nobody picked up (`DialStatus`,
 #: `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`).
-PERSON_UNREACHED: Final = frozenset({"busy", "failed", "cancel", "timeout", "no-answer"})
+PERSON_UNREACHED: Final = frozenset(
+    {"busy", "failed", "cancel", "canceled", "timeout", "no-answer"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,6 +412,46 @@ async def load_call(session: AsyncSession, call_id: UUID, *, lock: bool = False)
     return CallRow(*row) if row is not None else None
 
 
+async def save_facts(session: AsyncSession, facts: CallFacts, call_id: UUID) -> None:
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET dial_sealed = CAST(:facts AS jsonb), updated_at = now() "
+            "WHERE id = :id"
+        ),
+        {"id": call_id, "facts": seal_facts(facts, call_id)},
+    )
+
+
+async def take_back(session: AsyncSession, row: CallRow) -> CallRow:
+    """The caller is back from a transfer nobody picked up. What our loop's part of the call was
+    is put with the call's facts, and the row is once more a call the loop has."""
+    assert row.handed_over_at is not None and row.answered_at is not None
+    facts, told = row.facts(), row.report()
+    left = told.ended_at if told is not None else row.handed_over_at
+    began = row.answered_at + timedelta(milliseconds=facts.began_ms)
+    part = CallPart(
+        began_ms=facts.began_ms, seconds=max(0.0, (left - began).total_seconds()), report=told
+    )
+    now = datetime.now(UTC)
+    facts = facts.model_copy(
+        update={
+            "parts": [*facts.parts, part],
+            "began_ms": max(0, round((now - row.answered_at).total_seconds() * 1000)),
+        }
+    )
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET dial_sealed = CAST(:facts AS jsonb), handed_over_at = NULL, "
+            "hand_over_status = NULL, hand_over_s = NULL, reported_at = NULL, "
+            "report_sealed = NULL, updated_at = now() WHERE id = :id"
+        ),
+        {"id": row.id, "facts": seal_facts(facts, row.id)},
+    )
+    held = await load_call(session, row.id)
+    assert held is not None
+    return held
+
+
 async def read_call(ref: str) -> CallRow:
     tenant_id, call_id = parse_call_ref(ref)
     async with joined_tenant_session(tenant_id) as session:
@@ -510,9 +560,11 @@ __all__ = [
     "read_call",
     "read_route",
     "save_agent",
+    "save_facts",
     "scan_calls",
     "seal_facts",
     "seal_report",
     "set_override",
     "set_tools",
+    "take_back",
 ]

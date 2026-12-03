@@ -18,7 +18,7 @@ loop.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
@@ -164,9 +164,9 @@ class _CredentialKeys:
 
 
 class _Capabilities:
-    """Exotel cannot put a caller it connected to a stream through to a person, so on it the
-    hand-over is refused at publish instead of promised on a call. Read per use, because the
-    carrier is a setting."""
+    """On Exotel a caller can be put through only once its flow has the step for it, so until an
+    operator says so the hand-over is refused at publish instead of promised on a call. Read per
+    use, because the carrier and its flow are settings."""
 
     def __get__(self, instance: object | None, owner: type | None = None) -> EngineCapabilities:
         if instance is None or carrier().hands_over:
@@ -193,12 +193,39 @@ def _iso(value: datetime | None) -> str | None:
     return value.astimezone(UTC).isoformat() if value is not None else None
 
 
-def _agent_seconds(row: CallRow, report: CallReport | None) -> int | None:
-    """How long our loop was on a call it put through to a person; None on any other."""
-    if row.handed_over_at is None or row.answered_at is None:
+def _agent_seconds(row: CallRow, facts: CallFacts, report: CallReport | None) -> int | None:
+    """How long our loop was on a call it put through to a person, every time the caller was with
+    it counted; None on any other."""
+    if row.answered_at is None or (row.handed_over_at is None and not facts.parts):
         return None
-    left = report.ended_at if report is not None else row.handed_over_at
-    return max(0, round((left - row.answered_at).total_seconds()))
+    left = report.ended_at if report is not None else row.handed_over_at or row.ended_at
+    now = 0.0
+    if left is not None:
+        began = row.answered_at + timedelta(milliseconds=facts.began_ms)
+        now = max(0.0, (left - began).total_seconds())
+    return round(sum(part.seconds for part in facts.parts) + now)
+
+
+def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
+    """The transfer as it ended. One the caller came back from reached nobody, and what was
+    agreed with the agent afterwards stands in place of the call-back we would book."""
+    if row.handed_over_at is not None or not facts.parts:
+        return {
+            "handedOverAt": _iso(row.handed_over_at),
+            "handOverStatus": row.hand_over_status,
+            "handOverSeconds": row.hand_over_s,
+        }
+    back_at = facts.parts[0].began_ms + round(facts.parts[0].seconds * 1000)
+    report = row.report()
+    spoke = report is not None and any(
+        turn.speaker == "caller" and turn.start_ms >= facts.began_ms for turn in report.turns
+    )
+    return {
+        "handedOverAt": _iso((row.answered_at or row.created_at) + timedelta(milliseconds=back_at)),
+        "handOverStatus": "no-answer",
+        "handOverSeconds": 0,
+        "talkedAfter": spoke,
+    }
 
 
 def call_document(row: CallRow) -> dict[str, Any]:
@@ -223,10 +250,8 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "endedAt": _iso(row.ended_at),
             "seconds": row.duration_s,
             "recorded": row.recorded,
-            "handedOverAt": _iso(row.handed_over_at),
-            "handOverStatus": row.hand_over_status,
-            "handOverSeconds": row.hand_over_s,
-            "agentSeconds": _agent_seconds(row, report),
+            **_hand_over_facts(row, facts),
+            "agentSeconds": _agent_seconds(row, facts, report),
             "settledAt": _iso(row.settled_at),
         },
         "report": report.model_dump(mode="json") if report is not None else None,
@@ -316,6 +341,7 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
         raw_status=status,
         duration_s=call.get("handOverSeconds"),
         engine_left_after_s=call.get("agentSeconds"),
+        talked_after=bool(call.get("talkedAfter")),
     )
 
 
@@ -563,13 +589,20 @@ class PipecatEngine:
         limit = ctx.max_call_seconds or agent.config.max_call_duration_s
         line = carrier()
         line_limit = limit + TIME_LIMIT_MARGIN_S
-        if line.hands_over and await records.may_hand_over(ref):
+        movable = line.hands_over and await records.may_hand_over(ref)
+        if movable:
             # The limit covers the person's conversation too. The loop still ends its own part
             # at `limit`, and `workers/voice_calls` hangs up a call whose loop has not.
             line_limit = min(
                 line_limit + get_settings().hand_over_max_minutes * 60, CARRIER_LIMIT_MAX_S
             )
-        facts = CallFacts(person=to, ours=ctx.from_e164, opening=opening, values=values)
+        facts = CallFacts(
+            person=to,
+            ours=ctx.from_e164,
+            opening=opening,
+            values=values,
+            movable=movable or not line.moves_on_close,
+        )
         handle = records.call_ref(tenant_id, call_id)
         # Its own transaction, committed before the dial: the caller's may roll back, and a
         # phone that is ringing must leave a record behind whatever happens here.
@@ -595,6 +628,7 @@ class PipecatEngine:
                 caller_id=ctx.from_e164,
                 ref=handle,
                 time_limit_s=line_limit,
+                movable=movable,
             )
         except ProblemError as exc:
             if _nobody_rung(exc):

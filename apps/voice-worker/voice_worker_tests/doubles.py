@@ -68,6 +68,8 @@ class CallWorld:
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
     hand_over_wait_s: float = 0.0
+    #: The carrier moves the caller only once our loop has left.
+    hand_over_closes: bool = False
     #: Failures, each consumed as it happens.
     drop_hearing: int = 0
     refuse_hearing: bool = False
@@ -140,7 +142,11 @@ def build(world: World) -> FastAPI:
         call.handed_over += 1
         await asyncio.sleep(call.hand_over_wait_s)
         connecting = call.hand_over_status == 200
-        answer = {"status": "connecting" if connecting else "unavailable", "say": NOBODY_FREE}
+        answer = {
+            "status": "connecting" if connecting else "unavailable",
+            "say": NOBODY_FREE,
+            "close": call.hand_over_closes,
+        }
         return JSONResponse(answer, status_code=call.hand_over_status)
 
     @app.post("/tools/{key}/{name}")
@@ -158,6 +164,11 @@ def build(world: World) -> FastAPI:
         world.calls[key].recording = await request.body()
         world.calls[key].recording_type = request.headers.get("content-type", "")
         return Response(status_code=200)
+
+    @app.get("/recordings/{key}")
+    async def recording_so_far(key: str) -> Response:
+        held = world.calls[key].recording
+        return Response(held, status_code=200 if held else 404, media_type="audio/wav")
 
     # -- Gemini --------------------------------------------------------------------------------
 

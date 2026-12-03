@@ -123,7 +123,10 @@ class SetupVoiceIn(_In):
 
 
 class AnswerAddressOut(_Out):
+    #: For each Voicebot step of the flow.
     address: str
+    #: For its Connect step, which puts a caller through to a person.
+    hand_over_address: str
 
 
 class SetupProbeOut(_Out):
@@ -372,7 +375,10 @@ async def show_answer_address(
         object_id=engine,
         summary={"engine": engine, "carrier": cfg.carrier},
     )
-    return AnswerAddressOut(address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"))
+    return AnswerAddressOut(
+        address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"),
+        hand_over_address=callback_address(cfg.webhook_base_url, cfg.carrier, "hand-over"),
+    )
 
 
 async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupProbeOut:

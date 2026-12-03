@@ -97,7 +97,21 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   );
 }
 
-/** The one address that is pasted by hand. It carries a secret, so it is asked for, not shown. */
+function PastedAddress({ step, value, label }: { step: string; value: string; label: string }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-meta text-ink-muted">{step}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <code className="min-w-0 max-w-full rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [overflow-wrap:anywhere]">
+          {value}
+        </code>
+        <CopyButton variant="text" value={value} label={label} />
+      </div>
+    </div>
+  );
+}
+
+/** What is pasted by hand. The addresses carry a secret, so they are asked for, not shown. */
 function AnswerAddress({ engine }: { engine: EngineName }) {
   const ask = useAnswerAddress(engine);
   const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
@@ -106,20 +120,25 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
       <div>
         <h3 className="text-body font-semibold text-ink">Answering calls</h3>
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
-          In the carrier&apos;s console, make a flow with one Voicebot step and paste our address
-          into it. Then save the flow&apos;s number above.
+          In the carrier&apos;s console, make a flow that starts with a Voicebot step and paste our
+          address into it. Then save the flow&apos;s number above. To put callers through to a
+          person, add the Connect step too.
         </p>
       </div>
       {ask.data ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <code className="min-w-0 max-w-full rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [overflow-wrap:anywhere]">
-              {ask.data.address}
-            </code>
-            <CopyButton variant="text" value={ask.data.address} label="our answer address" />
-          </div>
+        <div className="space-y-3">
+          <PastedAddress
+            step="Voicebot step, and the second one after “If nobody answers”"
+            value={ask.data.address}
+            label="our answer address"
+          />
+          <PastedAddress
+            step="Connect step, as its URL"
+            value={ask.data.hand_over_address}
+            label="our hand-over address"
+          />
           <p className="text-meta text-ink-muted">
-            It holds a secret. Paste it into the flow and nowhere else.
+            They hold a secret. Paste them into the flow and nowhere else.
           </p>
         </div>
       ) : (
@@ -129,7 +148,7 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
           pendingLabel="Reading…"
           onClick={() => feedback.run()}
         >
-          Show our address
+          Show our addresses
         </ActionButton>
       )}
       {ask.error !== null && <ProblemNotice error={ask.error} />}

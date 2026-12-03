@@ -98,6 +98,31 @@ before a release", says what it covers.
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.
 
+## A caller who comes back
+
+A person a caller is put through to may not pick up. The caller then comes back to the agent, on a new
+stream and perhaps on another process: no process keeps anything of a call that has left it.
+
+1. The loop's part ends with `handed_over` and is reported like any other, its recording first.
+2. The carrier asks us what the call does next (Plivo: the `action` address of `<Dial>`; Exotel: the
+   second Voicebot step of the flow) and is given a stream address again. Busy, failed, timed out and
+   not answered come back. A conversation that is over, or a caller who hung up on the ringing, ends.
+3. `open` finds the same call and gives out its next part: `part` is 1, `first_words` is empty, and
+   `came_back` holds what was said so far and what the model is told. The agent says in its own words
+   that nobody is free and offers a call-back or to take a message. The opening and its notices are
+   not said twice.
+4. A report that is still on its way holds `open` back for up to 3 seconds. Later than that, the agent
+   goes on without the earlier words and they are added to the call when they arrive.
+5. The last part's recording is put back as one file: the audio so far, silence while the person's
+   phone rang, then the rest. When the audio so far cannot be read, what is in the store is left alone.
+
+The API makes one report of the parts (`apps/api/engine/voice_parts.py`), so a call has one row, one
+transcript on one clock and one length. The client is charged for the caller's whole time. Our cost is
+the agent's minutes for the parts together, and the line alone for the rest. The agent's time limit
+counts from the first answer, with at least 45 seconds left to agree a call-back. `HAND_OVER_TRIES`
+(Platform configuration, 1 unless changed) is how often one caller may be put through. No call-back is
+booked on our own account when the caller came back and spoke: what they agreed stands.
+
 ## The report
 
 - Times are milliseconds from the moment the carrier's stream started, and the recording keeps the
@@ -159,7 +184,8 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
 ## What other code must match
 
-- `POST .../hand-over` has no body. 200 means the carrier is moving the call; 409 means nobody can
+- `POST .../hand-over` has no body. 200 means the carrier is moving the call, or with `close` that it
+  will once the loop has closed its stream (Exotel); 409 means nobody can
   take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
@@ -187,6 +213,10 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
 1. That Plivo and Exotel reach the address, stream as their pages say and end the call when the
    stream closes. Exotel's page gives 60 minutes as the longest stream.
+   After a transfer nobody answers: that Plivo does what its `action` address says, and that Exotel
+   goes on to the second Voicebot step and sends `DialCallStatus` to `dial_passthru_event_url`. Its
+   page names that address and not what it sends, so a call whose word never comes is settled by the
+   sweep within about ten minutes instead.
 2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
    first sound, on a Mumbai host, over a phone.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms` and `interrupt_words` should be.
