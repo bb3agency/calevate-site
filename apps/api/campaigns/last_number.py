@@ -65,6 +65,13 @@ async def refuse_last_number(
     knowingly."""
     if knowingly or not await left_without(session, tenant_id=tenant_id, giving_up={number_id}):
         return
+    others = [n for n in await new_numbers.held_numbers(session) if n.id != number_id]
+    if any(n.answers for n in others):
+        raise ProblemError.conflict(
+            LAST_NUMBER_CODE,
+            "Callers do not have the new number yet. They still ring this one.",
+            remediation="Wait until the business says its callers have the new number.",
+        )
     raise ProblemError.conflict(
         LAST_NUMBER_CODE,
         "This is the last number that answers. Without it, callers reach nobody.",

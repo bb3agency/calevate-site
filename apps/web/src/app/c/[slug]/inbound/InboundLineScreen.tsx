@@ -787,7 +787,11 @@ function NumbersSection({
       for (const n of other.numbers) lineOf.set(n.id, other.name);
     }
   }
-  const offered = (numbers.data ?? []).filter((n) => !onThisLine.has(n.id));
+  // One calls still run on comes before one left on a platform they do not (`places_calls`), so the
+  // picked one is never the number a business is leaving.
+  const offered = (numbers.data ?? [])
+    .filter((n) => !onThisLine.has(n.id))
+    .sort((a, b) => Number(b.places_calls) - Number(a.places_calls));
   const chosen = numberId || offered[0]?.id || "";
   const movesFrom = chosen ? lineOf.get(chosen) : undefined;
 

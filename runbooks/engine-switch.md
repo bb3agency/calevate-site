@@ -60,9 +60,9 @@ was, working, with the reason beside it and a retry.
 on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
 client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
-client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
-listing every number still **to replace**, each with **Add a number**, until none is left. **New numbers**
-has each client's place on the way: its documents, the approval, the number, its callers (`carriers.md`).
+client's Needs attention, and goes on by itself once the client has one. The switch screen says
+how many clients are not on a new number yet and opens **New numbers**, the one list of who they are and
+what is next for each: its documents, the approval, the number, its callers (`carriers.md`).
 
 **The client then confirms the new number** (Verify your business, Calling numbers). Until it does, every
 call it would place is refused by law (D-941); its campaign and Needs attention say so, with the button.
@@ -89,7 +89,9 @@ engine, so keep its keys, rates and one test agent ready.
 
 After its last day, or once our account there is closed, what moved agents left behind can never be
 cleared up by asking it. Move every agent first, then open that engine's **Set up** page and press
-**This engine is gone**. It first says how many of its numbers clients still use: replace those before you go on. It closes what is left in our records (agents, knowledge copies, numbers) and
+**This engine is gone**. It refuses while a client would be left with no number that answers: finish those
+under **New numbers** first. If the engine is dead already and nothing can be saved, **Give it up anyway**
+goes on, with a confirmation of its own. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
 own console first. Removing its key alone also stops the number charges, but leaves the records.
 

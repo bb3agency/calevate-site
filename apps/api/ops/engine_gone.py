@@ -183,7 +183,7 @@ async def close_records(
                     object_type="engine",
                     object_id=engine,
                     ip=ip,
-                    summary={"numbers": numbers, "reason": "engine_gone"},
+                    summary={"numbers": numbers, "reason": "engine_gone", "last": str(knowingly)},
                 )
         closed += Left(routes=routes, documents=documents, numbers=numbers)
     log.warning(

@@ -264,6 +264,9 @@ function Numbers({ client }: { client: ClientJourney }) {
       {old && fresh && ". "}
       {fresh && `New ${fresh}`}
       {fresh && client.sends && !client.in_own_name && ", not in its own name yet"}
+      {fresh &&
+        client.new_numbers.length < client.old_numbers.length &&
+        `. ${formatCountOf(client.old_numbers.length, "old number")}, ${client.new_numbers.length} new`}
     </p>
   );
 }
