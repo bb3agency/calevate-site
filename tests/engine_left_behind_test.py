@@ -29,7 +29,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import dial_lines, get_engine, on_engine, outage
 from apps.api.engine.dial_lines import DialOrigin
-from apps.api.engine.vendor_http import ThrottleScope
+from apps.api.engine.vendor_http import EngineRejectedError, ThrottleScope
 from apps.workers import campaign_dispatch
 from apps.workers import engine_switch as walk
 from arq import Retry
@@ -179,6 +179,16 @@ async def test_test_holders_on_the_old_engine_are_given_back_once_the_agent_has_
             session, None, tenant_id=account.tenant_id, agent_id=account.agent_id, ref=copy_ref
         )
     # One already made where the agent is going.
+    kept_campaign, kept_campaign_ref = uuid7(), f"pipecat:kept{uuid.uuid4().hex[:8]}"
+    await _exec(
+        account,
+        "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+        "engine_agent_ref) VALUES (:i, :t, :a, 'Not started either', 'service', 'draft', :r)",
+        i=kept_campaign,
+        t=account.tenant_id,
+        a=account.agent_id,
+        r=kept_campaign_ref,
+    )
     kept_line = await _draft_line(account.tenant_id, account.agent_id)
     kept_ref = f"pipecat:kept{uuid.uuid4().hex[:8]}"
     await _exec(
@@ -194,6 +204,7 @@ async def test_test_holders_on_the_old_engine_are_given_back_once_the_agent_has_
     for ref in (line_ref, campaign_ref, copy_ref):
         assert await _owed(account.tenant_id, ref) == 1, f"{ref} was left on the old engine"
     assert await _owed(account.tenant_id, kept_ref) == 0
+    assert await _owed(account.tenant_id, kept_campaign_ref) == 0
     async with tenant_session(account.tenant_id) as session:
         held = await session.execute(
             text(
@@ -212,6 +223,41 @@ async def test_test_holders_on_the_old_engine_are_given_back_once_the_agent_has_
     assert again == 0
 
 
+async def test_an_agent_coming_back_to_one_the_engine_has_deleted_is_made_again(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = await account.refs()
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    update = engines["bolna"].update_agent
+
+    async def gone(ref: Any, cfg: Any) -> None:
+        if ref == before["agent"]:
+            raise EngineRejectedError(status=404)
+        await update(ref, cfg)
+
+    monkeypatch.setattr(engines["bolna"], "update_agent", gone)
+    # The fake names an agent by its tag; the one deleted by hand is not handed out again.
+    monkeypatch.setattr(
+        engines["bolna"], "create_agent", _new_agent(engines["bolna"].create_agent, before["agent"])
+    )
+    _select(monkeypatch, "bolna")
+    await account.move("bolna")
+    back = (await account.refs())["agent"]
+    assert back.startswith("bolna:") and back != before["agent"]
+    assert (await account.dial(through_campaign=False)).startswith("bolna:")
+
+
+def _new_agent(create: Any, taken: str) -> Any:
+    async def made(cfg: Any) -> Any:
+        ref = await create(cfg)
+        return f"{ref}x" if ref == taken else ref
+
+    return made
+
+
 # --- 3. a change for callers of a number left behind ---------------------------------------
 
 
@@ -226,10 +272,20 @@ async def test_a_change_the_old_engine_does_not_run_is_tried_again_and_then_said
     await account.move("pipecat")
 
     async def stale(*_a: Any, **_kw: Any) -> PublishVerification:
-        return PublishVerification(state="not_applied", detail="It still says the old opening.")
+        return PublishVerification(
+            state="not_applied",
+            prompt_applied=False,
+            disclosure_applied=True,
+            prompt_disclosure_applied=True,
+            truthful_answer_applied=True,
+            confidentiality_applied=True,
+            voice_applied=True,
+            handoff_applied=True,
+            detail="It still says the old opening.",
+        )
 
-    raised: list[str] = []
-    monkeypatch.setattr(walk, "alert", lambda _stage, code, **_kw: raised.append(code))
+    raised: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(walk, "alert", lambda _stage, code, **kw: raised.append((code, kw)))
     payload = {
         "tenant_id": str(account.tenant_id),
         "agent_id": str(account.agent_id),
@@ -243,7 +299,9 @@ async def test_a_change_the_old_engine_does_not_run_is_tried_again_and_then_said
             await walk.refresh_left_engine_agent({"job_try": 1}, payload)
         assert raised == []
         assert await walk.refresh_left_engine_agent({"job_try": 99}, payload) == "not_refreshed"
-        assert raised == ["left_engine_agent_not_refreshed"]
+        [(code, said)] = raised
+        assert code == "left_engine_agent_not_refreshed"
+        assert "engine_publish_not_applied" in said["detail"]
     assert await walk.refresh_left_engine_agent({"job_try": 1}, payload) == "refreshed"
 
 
@@ -268,14 +326,14 @@ async def test_a_line_held_to_forward_is_told_on_the_old_engine_in_the_way_it_ca
     here, left = engines["pipecat"], engines["bolna"]
     monkeypatch.setattr(here, "forward_line", forward_line, raising=False)
 
-    async def hold() -> str:
+    async def hold(forward_to: str | None = "+919000000071") -> str:
         async with tenant_session(account.tenant_id) as session:
             return await agents_service.apply_healer_silence(
                 session,
                 here,
                 tenant_id=account.tenant_id,
                 agent_id=account.agent_id,
-                forward_to="+919000000071",
+                forward_to=forward_to,
             )
 
     ordinary = left._agents[before["agent"]]
@@ -283,6 +341,7 @@ async def test_a_line_held_to_forward_is_told_on_the_old_engine_in_the_way_it_ca
         left, "capabilities", left.capabilities.model_copy(update={"script_override": False})
     )
     assert await hold() == "forwarded"
+    assert await hold(None) == "paused"
     assert left._agents[before["agent"]] == ordinary, "told what it cannot be told"
     monkeypatch.setattr(
         left, "capabilities", left.capabilities.model_copy(update={"script_override": True})

@@ -412,6 +412,23 @@ async def test_one_silent_answer_about_a_lost_dial_is_enough_for_a_visit(
     assert await _contacts(tenant_id, campaign_id) == [("dialing", 1), ("dialing", 1)]
 
 
+async def test_a_contact_lost_on_an_engine_that_can_never_say_is_finished_and_not_rung_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, campaign_id = await _campaign(("9876650051",))
+    engine = _Engine(failure=httpx.ReadTimeout("no answer"))
+    _use(monkeypatch, engine)
+    _quiet_alarms(monkeypatch)
+    # In reach is only an engine that keeps no record by our reference.
+    monkeypatch.setitem(engine_module._instances, "fake", FakeEngine())
+    result = await campaign_dispatch._dispatch_for_campaign(
+        tenant_id, campaign_id, 1, campaigns.DEFAULT_RETRY_POLICY
+    )
+    assert engine.dials == 1
+    assert result == {"dialled": 0, "blocked": 0, "exhausted": 1}, result
+    assert await _contacts(tenant_id, campaign_id) == [("failed", 1)]
+
+
 async def test_a_held_tick_fires_no_schedule_and_spends_no_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
