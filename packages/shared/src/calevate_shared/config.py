@@ -1743,16 +1743,9 @@ class Settings(BaseSettings):
     speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
     # The agent's newest calls read for the words of its habits.
     speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
-    # The same checks before any call hears the mistake (D-989).
-    # Repair rounds Pip may spend on a script it wrote, after its first draft, on the lines
-    # the call-mistake checks still find. 0 checks and reports without repairing.
-    script_mistake_repair_passes: int = Field(default=2, ge=0, le=5)
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
-    # Targeted repairs Pip may ask for when its edit of a script breaks a rule or comes back
-    # in the wrong shape, before the parts still broken are put back as the owner had them.
-    script_edit_repair_rounds: int = Field(default=2, ge=1, le=5)
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)

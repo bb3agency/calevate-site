@@ -17,7 +17,6 @@ from apps.api.agents.call_rules import SCRIPT_FLOW_RULE, writer_rules
 from apps.api.agents.script_checks import mistake_findings, script_mistakes
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.turn_checks import SOUND_KINDS, asks_done_too_soon, turn_problems
-from apps.api.core.settings import get_settings
 from apps.workers import script_heal as heal_job
 from calevate_shared.call_script import (
     PROCEDURE_LEAD,
@@ -218,7 +217,6 @@ def test_the_healer_repairs_it_and_the_repaired_line_is_clean() -> None:
 async def test_the_repair_pass_rewrites_the_line_into_the_action_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(get_settings(), "script_mistake_repair_passes", 0)
     invited = "Now tap the three-dot menu at the top right."
     faulted = _script(_stage("menu", EN_TURNS[12]), _stage("close", "Thank you, goodbye."))
     fixed = _script(_stage("menu", invited), _stage("close", "Thank you, goodbye."))

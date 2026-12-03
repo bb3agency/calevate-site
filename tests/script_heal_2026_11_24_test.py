@@ -22,7 +22,6 @@ from apps.api.agents import call_mistakes, script_heal
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext, bracket_problems, flow_problems
 from apps.api.campaigns import workspace
-from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
@@ -209,11 +208,6 @@ def _writer(monkeypatch: pytest.MonkeyPatch, written: CallScript | None) -> dict
     monkeypatch.setattr(heal_job, "write_script", write)
     monkeypatch.setattr(heal_job, "meter", meter)
     return seen
-
-
-@pytest.fixture(autouse=True)
-def _no_extra_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "script_mistake_repair_passes", 0)
 
 
 def _payload(tenant_id: UUID, kind: str, holder_id: UUID) -> dict[str, str]:
