@@ -626,6 +626,19 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "PUT /v1/admin/organizations/{org_id}/call-handling",
         )
     },
+    # --- Turn detection (D-1100): the ways the engine in use tells apart ---------------------
+    **{
+        key: BoundedByConstruction(
+            by=(
+                "the modes are `engine/hosted_platform.turn_detection_modes`, at most the four "
+                "values of `TurnDetection`, declared in code."
+            )
+        )
+        for key in (
+            "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/turn-detection",
+            "PUT /v1/admin/tenants/{tenant_id}/agents/{agent_id}/turn-detection",
+        )
+    },
     # --- Studio voice tuning (D-767): the choices offered ------------------------------------
     **{
         key: BoundedByConstruction(

@@ -26,11 +26,12 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
 )
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
-from pipecat.turns.user_start import ExternalUserTurnStartStrategy, MinWordsUserTurnStartStrategy
-from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
+from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy
+from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
+from voice_worker.ambience import Ambience
 from voice_worker.api_client import ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
     CarrierStream,
@@ -48,6 +49,7 @@ from voice_worker.recorder import joined, start_recording
 from voice_worker.settings import SAMPLE_RATE, WorkerSettings
 from voice_worker.stages import Ear, Mouth, Turns
 from voice_worker.tools import CallTools
+from voice_worker.turn_taking import CallerWords, FinishedTurn
 
 #: The wait for a second piece of one utterance; Sarvam has already waited out the silence.
 _PIECES_S: Final = 0.2
@@ -124,6 +126,8 @@ class Call:
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
         manners, language = session.manners, session.speaking.language
+        turn_taking = session.turn_taking
+        words = CallerWords(turn_taking)
 
         transport = FastAPIWebsocketTransport(
             websocket=self._websocket,
@@ -134,6 +138,9 @@ class Call:
                 audio_out_sample_rate=SAMPLE_RATE,
                 audio_out_10ms_chunks=self._stream.out_steps,
                 audio_out_end_silence_secs=0,
+                audio_out_mixer=Ambience(manners.background_sound, manners.background_volume_pct)
+                if manners.background_sound is not None
+                else None,
                 serializer=framing(self._stream, conductor.caller_gone),
                 # A carrier sends no Origin, and what may connect is decided by the claim.
                 allowed_origins=[],
@@ -154,6 +161,9 @@ class Call:
             recorder=self._recorder,
             silence_ms=session.hearing.silence_ms,
             interrupt_words=manners.interrupt_words,
+            words=words,
+            early_answers=turn_taking.early_answers,
+            noise_wait_ms=turn_taking.noise_wait_ms,
         )
         turns = LLMContextAggregatorPair(
             self._context,
@@ -161,12 +171,21 @@ class Call:
                 # Sarvam's own detector decides who is speaking. A local one is not tuned for
                 # Indian lines and holds turns open on noise (production guide, section 4).
                 user_turn_strategies=UserTurnStrategies(
-                    start=[
-                        ExternalUserTurnStartStrategy()
-                        if manners.interrupt_words == 1
-                        else MinWordsUserTurnStartStrategy(min_words=manners.interrupt_words)
+                    # Words and never a sound: a cough or a horn that stopped the agent would
+                    # leave it silent, with nothing said to answer. `Ear` lets by only the words
+                    # that may take the turn.
+                    start=[TranscriptionUserTurnStartStrategy()],
+                    # Both have to agree. Pipecat's own also asks the model early, when `Ear`
+                    # says the words so far.
+                    stop=[
+                        EagerUserTurnStopStrategy(timeout=_PIECES_S),
+                        FinishedTurn(
+                            words,
+                            unfinished_wait_ms=turn_taking.unfinished_wait_ms,
+                            agent_said=ledger.last_line,
+                            check=model.caller_finished if turn_taking.mode == "check" else None,
+                        ),
                     ],
-                    stop=[ExternalUserTurnStopStrategy(timeout=_PIECES_S)],
                 ),
                 user_turn_stop_timeout=_WORDLESS_TURN_S,
             ),

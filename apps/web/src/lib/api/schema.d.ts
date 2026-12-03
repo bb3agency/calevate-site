@@ -19255,6 +19255,8 @@ export interface components {
              * @enum {string}
              */
             console_turn_detection: "timer" | "ear" | "smart" | "timer_v2";
+            /** Modes */
+            modes: ("timer" | "ear" | "smart" | "timer_v2")[];
             /** Turn Detection */
             turn_detection: ("timer" | "ear" | "smart" | "timer_v2") | null;
             /**
@@ -19269,6 +19271,8 @@ export interface components {
              * @enum {string}
              */
             turn_silence_source: "agent" | "organization" | "platform";
+            /** Uses Pause */
+            uses_pause: boolean;
         };
         /** AgentTurnSplit */
         AgentTurnSplit: {

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 
 from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
-from calevate_shared.engine import VoiceEngine
+from calevate_shared.engine import TurnDetection, VoiceEngine
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine, plays_background_sound
@@ -193,8 +193,8 @@ CallSetting = Literal[
 ]
 #: What Bolna's agent document has no field for (`BolnaEngine._task_config`, `_synthesizer`):
 #: its opening plays at once, it asks "are you still there?" once per silence, and it takes no
-#: filler line, no re-ask, no loudness and no emotion. Neither engine of ours takes a turn
-#: detection mode: their recogniser ends the turn after the agent's own pause.
+#: filler line, no re-ask, no loudness and no emotion. Nor a turn detection mode: its recogniser
+#: ends the turn after the agent's own pause.
 _BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
     {
         "emotion",
@@ -206,11 +206,10 @@ _BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
         "waits_for_hello",
     }
 )
-#: What our loop does not do (`voice_session.CallManners`): no sound is mixed in, and an
-#: unanswered question is followed by the quiet-caller question instead of being repeated.
-_OWN_LOOP_LACKS: Final[frozenset[CallSetting]] = frozenset(
-    {"background_sound", "reask", "turn_detection"}
-)
+#: Every mode, and the ones our loop tells apart: ThinnestAI's `smart` is a model that judges the
+#: end of a turn, which on our loop is `timer_v2`, and an agent left on it is treated so.
+_TURN_DETECTION_MODES: Final[tuple[TurnDetection, ...]] = ("timer", "ear", "smart", "timer_v2")
+_OWN_LOOP_MODES: Final[tuple[TurnDetection, ...]] = ("timer", "ear", "timer_v2")
 
 
 def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
@@ -221,7 +220,23 @@ def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
         return frozenset()
     if name == BolnaEngine.name:
         return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
-    return _OWN_LOOP_LACKS
+    # Our own loop follows every one of them (`calevate_shared.voice_session`).
+    return frozenset()
+
+
+def turn_detection_modes(engine: VoiceEngine | str) -> tuple[TurnDetection, ...]:
+    """The turn detections an operator may choose between on `engine`; none where it has none."""
+    if "turn_detection" in settings_not_followed(engine):
+        return ()
+    name = engine if isinstance(engine, str) else engine.name
+    return _OWN_LOOP_MODES if name in OWN_KEY_ENGINES else _TURN_DETECTION_MODES
+
+
+def turn_pause_counts(engine: VoiceEngine | str, mode: TurnDetection) -> bool:
+    """Does the agent's own pause have a part in ending a turn? Always on our keys, where it is
+    the recogniser's; not under ThinnestAI's check, which is sent no pause."""
+    name = engine if isinstance(engine, str) else engine.name
+    return name in OWN_KEY_ENGINES or mode != "timer_v2"
 
 
 def remembers_callers(engine: VoiceEngine | str) -> bool:
@@ -374,4 +389,6 @@ __all__ = [
     "number_buying_place",
     "settings_not_followed",
     "split_for_text_cap",
+    "turn_detection_modes",
+    "turn_pause_counts",
 ]

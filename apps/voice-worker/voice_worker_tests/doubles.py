@@ -32,6 +32,8 @@ NOBODY_FREE = "Nobody is free to take the call now. Offer a call back."
 VOICE_CHARS_PER_S = 20.0
 #: A voice makes 200 ms of sound in this long: faster than it is heard, as the real ones are.
 _PIECE_S = 0.12
+#: Our loop asks a silent model again after this, less a moment (`providers.FIRST_WORDS_S`).
+_GIVEN_UP_S = 2.8
 
 
 def tone(seconds: float, *, hertz: float = 300.0, loud: int = 8000) -> bytes:
@@ -65,6 +67,15 @@ class CallWorld:
     session: dict[str, Any]
     words: deque[str] = field(default_factory=deque)
     replies: deque[Reply] = field(default_factory=deque)
+    #: From the end of speech to the final words, and the partial ones when they differ from them.
+    final_wait_s: float = 0.03
+    partial_words: str = ""
+    #: A noise behind the caller: the hearing takes it for speech until it stops.
+    noisy: bool = False
+    #: What the model says of a caller who may not have finished, and how long it takes.
+    finished: deque[str] = field(default_factory=deque)
+    finished_wait_s: float = 0.05
+    checked: list[str] = field(default_factory=list)
     tool_answers: dict[str, Any] = field(default_factory=dict)
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
@@ -83,6 +94,8 @@ class CallWorld:
     reports: list[dict[str, Any]] = field(default_factory=list)
     report_failures: int = 0
     asked: list[dict[str, Any]] = field(default_factory=list)
+    #: The last answer, when it called a tool.
+    acted: Reply | None = None
     tools: list[tuple[str, dict[str, Any], dict[str, str]]] = field(default_factory=list)
     handed_over: int = 0
     spoken: list[str] = field(default_factory=list)
@@ -184,8 +197,18 @@ def build(world: World) -> FastAPI:
     async def generate(model: str, request: Request) -> Response:
         call = world.by_key(request.headers["x-goog-api-key"])
         body = await request.json()
+        before = call.asked[-1]["contents"] if call.asked else None
         call.asked.append({"model": model, **body})
-        reply = call.replies.popleft() if call.replies else world.default_reply or Reply(["Okay."])
+        if call.acted is not None and before == body["contents"]:
+            # Asked early, it wanted a tool, which waits for the turn to be over: the same question
+            # is asked again and has the same answer.
+            reply = call.acted
+        elif call.replies:
+            reply = call.replies.popleft()
+        else:
+            reply = world.default_reply or Reply(["Okay."])
+        call.acted = reply if reply.calls else None
+        asked_at = time.monotonic()
         if reply.status != 200:
             return JSONResponse(
                 {"error": {"code": reply.status, "message": "no", "status": "UNAVAILABLE"}},
@@ -206,7 +229,14 @@ def build(world: World) -> FastAPI:
             return f"data: {json.dumps({'candidates': [candidate], 'usageMetadata': usage})}\n\n"
 
         async def stream() -> AsyncIterator[str]:
-            await asyncio.sleep(reply.wait_s)
+            try:
+                await asyncio.sleep(reply.wait_s)
+            except asyncio.CancelledError:
+                # Asked early and thrown away before a word: it is the answer to the next question.
+                # Given up for being late, it is not.
+                if time.monotonic() - asked_at < _GIVEN_UP_S:
+                    call.replies.appendleft(reply)
+                raise
             for piece in reply.pieces:
                 yield event([{"text": piece}])
                 await asyncio.sleep(reply.gap_s)
@@ -214,6 +244,18 @@ def build(world: World) -> FastAPI:
             yield event(calls or [{"text": ""}], last=True)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    @app.post("/v1beta/models/{model}:generateContent")
+    async def one_answer(model: str, request: Request) -> Response:
+        """The check of whether the caller has finished, the only thing asked outside a reply."""
+        call = world.by_key(request.headers["x-goog-api-key"])
+        body = await request.json()
+        call.checked.append(body["contents"][0]["parts"][0]["text"])
+        await asyncio.sleep(call.finished_wait_s)
+        said = call.finished.popleft() if call.finished else "FINISHED"
+        part = {"content": {"role": "model", "parts": [{"text": said}]}, "index": 0}
+        usage = {"promptTokenCount": 120, "candidatesTokenCount": 2, "totalTokenCount": 122}
+        return JSONResponse({"candidates": [part], "usageMetadata": usage})
 
     # -- Sarvam hearing ------------------------------------------------------------------------
 
@@ -230,6 +272,12 @@ def build(world: World) -> FastAPI:
         quiet_ms = float(ws.query_params["silence_duration_ms"])
         speaking, quiet, partial_at = False, 0.0, 0.0
         heard_ms, words = 0.0, ""
+
+        async def partial(said: list[str]) -> None:
+            if len(said) >= 2 and not call.two_words_at:
+                call.two_words_at = time.monotonic()
+            await ws.send_json({"event": "transcript.partial", "text": " ".join(said)})
+
         try:
             while True:
                 message = await ws.receive_json()
@@ -256,16 +304,15 @@ def build(world: World) -> FastAPI:
                     if words and heard_ms >= partial_at:
                         partial_at += 300.0
                         said = words.split()
-                        part = said[: max(1, min(len(said), int(heard_ms / 250)))]
-                        if len(part) >= 2 and not call.two_words_at:
-                            call.two_words_at = time.monotonic()
-                        await ws.send_json({"event": "transcript.partial", "text": " ".join(part)})
+                        await partial(said[: max(1, min(len(said), int(heard_ms / 250)))])
                 elif speaking:
+                    if not quiet and words:
+                        await partial((call.partial_words or words).split())
                     quiet += span
-                    if quiet >= quiet_ms:
+                    if quiet >= quiet_ms and not call.noisy:
                         speaking = False
                         await ws.send_json({"event": "vad.speech_end"})
-                        await asyncio.sleep(0.03)
+                        await asyncio.sleep(call.final_wait_s)
                         await ws.send_json({"event": "transcript.final", "text": words})
         except (WebSocketDisconnect, RuntimeError, KeyError):
             return

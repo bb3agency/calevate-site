@@ -30,6 +30,7 @@ from pipecat.frames.frames import (
 )
 
 from voice_worker.ledger import CallLedger, Kind
+from voice_worker.letters import in_the_letters_of
 from voice_worker.lines import LineKey, line_for
 from voice_worker.providers import Line
 from voice_worker.settings import SAMPLE_RATE
@@ -52,6 +53,9 @@ NUDGE_ANSWER_S: Final = 4.0
 STREAM_LOST_S: Final = 20.0
 #: The carrier still holds a moment of sound when our last piece has been sent.
 LAST_SOUND_S: Final = 0.5
+#: A sound the hearing calls speech and has made no word of for this long is not somebody
+#: talking, and does not hold back a line of the agent's.
+WORDLESS_SOUND_S: Final = 3.0
 #: A last line that has not been said by now will not be.
 LAST_LINE_S: Final = 15.0
 #: How long before the limit the model is told to finish, and the last line begins.
@@ -64,6 +68,11 @@ PUT_THROUGH_ANSWER_S: Final = 25.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
+
+_REASK_NOTE: Final = (
+    "The person has not answered your last question and the line is quiet. Ask it once more in "
+    "one short sentence, in other and simpler words. Say nothing else."
+)
 
 _WRAP_UP_NOTE: Final = (
     "The call must end within half a minute. Finish what you are doing, tell the person the "
@@ -113,6 +122,8 @@ class Conductor:
 
         self._streamed_at = began
         self._caller_speaking = False
+        #: When they last began to speak or were heard to say a word.
+        self._caller_heard_at = began
         self._agent_speaking = False
         self._agent_stopped_at = began
         self._last_sound = began
@@ -121,17 +132,21 @@ class Conductor:
         self._nudges = 0
         self._nudging = False
         self._nudged_at: float | None = None
+        #: The agent asked its unanswered question again, until the caller next speaks.
+        self._reasked = False
 
         #: Goes up with every turn and every cut, so a reply to a turn that is over is known.
         self._turn = 0
         self._awaiting: float | None = None
         self._asked_again = False
-        self._filler_said = False
+        self._filler_at: float | None = None
+        self._owed = True
         self._fillers = 0
         self._replies_lost = 0
         self._speech_lost = 0
         self._speech_sent_at = began
         self._tools = 0
+        self._tools_from = began
         self._tasks: set[asyncio.Task[None]] = set()
         self._written = asyncio.Event()
         self._written.set()
@@ -173,6 +188,12 @@ class Conductor:
     def agent_speaking(self) -> bool:
         return self._agent_speaking
 
+    @property
+    def reply_coming(self) -> bool:
+        """The caller is owed an answer that has not begun to sound. A question being put again is
+        not one: what they say meanwhile answers it."""
+        return self._awaiting is not None and self._owed
+
     def person_spoke_first(self) -> None:
         """Whoever picked up has said something, which the opening was waiting for."""
         if not self._opened and self._ready is not None:
@@ -184,7 +205,14 @@ class Conductor:
 
     def caller_started(self) -> None:
         self._caller_speaking = True
-        self._last_sound = self._now()
+        self._last_sound = self._caller_heard_at = self._now()
+
+    def caller_heard(self) -> None:
+        """A word more of what the caller is saying."""
+        self._caller_heard_at = self._now()
+
+    def _caller_talks(self, now: float) -> bool:
+        return self._caller_speaking and now - self._caller_heard_at < WORDLESS_SOUND_S
 
     def caller_stopped(self) -> None:
         self._caller_speaking = False
@@ -193,6 +221,7 @@ class Conductor:
     def caller_said(self) -> None:
         self._silent_from = self._last_sound = self._now()
         self._nudges = 0
+        self._reasked = self._nudging = False
 
     def agent_started(self) -> None:
         self._agent_speaking = True
@@ -215,7 +244,8 @@ class Conductor:
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = self._filler_said = self._goodbye = False
+        self._asked_again = self._goodbye = False
+        self._filler_at, self._owed = None, True
         self._ledger.turn_began(caller_stopped_ms)
 
     def cut(self) -> None:
@@ -276,6 +306,8 @@ class Conductor:
     # -- what the tools ask for --------------------------------------------------
 
     def tool_started(self) -> None:
+        if not self._tools:
+            self._tools_from = self._now()
         self._tools += 1
 
     def tool_ended(self) -> None:
@@ -295,9 +327,11 @@ class Conductor:
         answer."""
         self._ledger.context.add_message({"role": "developer", "content": text})
 
-    async def ask_model(self) -> None:
-        """Have the model speak next, on the conversation as it stands."""
+    async def ask_model(self, *, owed: bool = True) -> None:
+        """Have the model speak next, on the conversation as it stands. Not `owed` when the caller
+        is waiting for nothing."""
         assert self._model is not None
+        self._owed = owed
         self._turn += 1
         self._awaiting = self._now()
         self._asked_again = False
@@ -335,9 +369,15 @@ class Conductor:
     ) -> None:
         assert self._voice is not None
         self._speech_sent_at = self._now()
+        if kind == "filler":
+            self._filler_at = self._speech_sent_at
         line = Line(text=text, append_to_context=False, kind=kind, anchor=anchor)
         line.interruptible = interruptible
         await self._voice.queue_frame(line)
+
+    def _line(self, key: LineKey) -> str:
+        """In the language the agent is speaking, which a caller may have changed."""
+        return line_for(key, self._ledger.language or self._session.speaking.language)
 
     async def quiet(self, limit_s: float) -> None:
         """Until the agent has finished everything it was saying, or `limit_s` at the most."""
@@ -373,7 +413,7 @@ class Conductor:
         if line is None:
             await self._close()
             return
-        self._last_line = line_for(line, self._session.speaking.language)
+        self._last_line = self._line(line)
         if self.failed == "speaking":
             await self._last_words()
         else:
@@ -431,7 +471,7 @@ class Conductor:
         if self._replies_lost >= _REPLIES_LOST:
             await self.finish("provider_failed", "trouble")
         else:
-            await self.say(line_for("say_again", self._session.speaking.language))
+            await self.say(self._line("say_again"))
 
     async def _voice_failed(self, usable: bool) -> None:
         if self._closing_at is not None:
@@ -493,7 +533,12 @@ class Conductor:
             if now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S:
                 self._speech_sent_at = now
                 await self._voice_failed(usable=True)
-        elif not self._agent_speaking and not self._caller_speaking and not self._tools:
+        elif self._agent_speaking or self._caller_talks(now):
+            return
+        elif self._tools:
+            # It said it would look, and is still looking.
+            await self._fill(now, self._tools_from)
+        else:
             await self._tick_quiet(now)
 
     async def _tick_closing(self, now: float) -> None:
@@ -512,28 +557,32 @@ class Conductor:
             return
         # Whoever came back from a transfer is waiting to hear what became of it.
         wait = None if self._session.came_back else self._manners.wait_to_open_ms
-        if wait is None or (now - self._ready >= wait / 1000 and not self._caller_speaking):
+        if wait is None or (now - self._ready >= wait / 1000 and not self._caller_talks(now)):
             await self._open()
 
     async def _tick_awaiting(self, now: float) -> None:
         assert self._awaiting is not None
-        waited = now - self._awaiting
-        if self._tools:
-            return
-        lines = self._manners.filler_lines
-        if (
-            lines
-            and not self._filler_said
-            and not self._agent_speaking
-            and waited >= self._manners.filler_after_ms / 1000
-        ):
-            self._filler_said = True
-            line = lines[self._fillers % len(lines)]
-            self._fillers += 1
-            await self.say(line, kind="filler")
-        if waited >= REPLY_LOST_S:
+        if not self._agent_speaking:
+            await self._fill(now, self._awaiting)
+        if not self._tools and now - self._awaiting >= REPLY_LOST_S:
             self._turn += 1
             await self._reply_lost()
+
+    async def _fill(self, now: float, waiting_from: float) -> None:
+        """A short line over a wait: the first after the client's delay, another after a longer
+        one has been said and gone."""
+        lines, manners = self._manners.filler_lines, self._manners
+        if not lines or not self._owed or self._ledger.speech_open():
+            return
+        wait_ms = manners.filler_after_ms
+        if self._filler_at is not None and self._filler_at >= waiting_from:
+            wait_ms = manners.filler_repeat_ms
+        if now - max(waiting_from, self._agent_stopped_at) < wait_ms / 1000:
+            return
+        # A client's list holds every language the agent speaks.
+        lines = in_the_letters_of(self._ledger.last_line(), lines)
+        self._fillers += 1
+        await self.say(lines[(self._fillers - 1) % len(lines)], kind="filler")
 
     async def _tick_quiet(self, now: float) -> None:
         if self._goodbye:
@@ -549,6 +598,17 @@ class Conductor:
             and (not self._nudges or since_nudge >= NUDGE_ANSWER_S)
         ):
             await self.finish("silence")
+            return
+        if (
+            manners.reask_after_ms is not None
+            and not self._reasked
+            and not self._nudges
+            and now - self._last_sound >= manners.reask_after_ms / 1000
+            and self._ledger.last_line().rstrip().endswith("?")
+        ):
+            self._reasked = self._nudging = True
+            self.note(_REASK_NOTE)
+            await self.ask_model(owed=False)
             return
         if (
             manners.nudge_after_s is not None

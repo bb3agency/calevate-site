@@ -313,6 +313,8 @@ export function agentTurnDetection(agentId = "agent-1") {
     turn_detection: null,
     turn_detection_effective: "ear" as const,
     console_turn_detection: "ear" as const,
+    modes: ["timer" as const, "ear" as const, "timer_v2" as const],
+    uses_pause: true,
     turn_silence_ms_effective: 250,
     turn_silence_source: "platform" as const,
   };
