@@ -167,6 +167,7 @@ from apps.api.agents.call_handling import (
     SETTING_FIELDS,
     CallSettings,
     opening_wait_available,
+    platform_turn_detection,
     resolve_settings,
     settings_from_row,
     turn_detection_of,
@@ -1160,7 +1161,7 @@ def _to_config(
         ),
         max_reply_tokens=resolve_max_reply_tokens(agent.get("max_reply_tokens")),
         # An operator's per-agent trial (D-901) over the console's mode for every agent.
-        turn_detection=agent.get("turn_detection") or settings.thinnest_turn_detection,
+        turn_detection=agent.get("turn_detection") or platform_turn_detection(engine.name),
         acknowledgements=settings.thinnest_acknowledgements,
         early_answers=settings.thinnest_early_answers,
         interrupt_words=settings.thinnest_interrupt_words,

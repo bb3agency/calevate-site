@@ -116,6 +116,9 @@ AMBIENCE_VOLUME_DEFAULT_PCT: Final = 15
 
 SettingSource = Literal["agent", "organization", "platform"]
 
+#: `Settings.engine` while calls run on our own call loop.
+OWN_LOOP: Final = "pipecat"
+
 #: The agent's own settings with no account default and no inheritance: always a value,
 #: written beside `SETTING_FIELDS` by the same writer. `opening_waits_for_caller` holds the
 #: opening until the person who picked up speaks (D-871).
@@ -218,11 +221,22 @@ def platform_turn_silence_ms(own_turn_detection: TurnDetection | None = None) ->
     ThinnestAI's advice for a first Telugu trial is 0.35-0.4 s (email of 27 Oct 2026,
     VENDOR-STATED; no Telugu measurement exists). Every other agent keeps the console's
     `thinnest_turn_silence_ms`: the console's mode is the founder's choice for every agent,
-    and a timer default tied to it would move every agent's pause with one switch."""
+    and a timer default tied to it would move every agent's pause with one switch. On our own
+    loop the pause is counted from the caller's last sound in every mode, so there is one."""
     settings = get_settings()
-    if own_turn_detection == "timer":
+    if own_turn_detection == "timer" and settings.engine != OWN_LOOP:
         return settings.thinnest_timer_turn_silence_ms
     return settings.thinnest_turn_silence_ms
+
+
+def platform_turn_detection(engine: str | None = None) -> TurnDetection:
+    """How an agent with no turn detection of its own knows the caller has finished, on `engine`
+    (the one in use when not named). Each engine has a setting: the same word is a different
+    thing on each, and what suits one says nothing about the other."""
+    settings = get_settings()
+    if (engine or settings.engine) == OWN_LOOP:
+        return settings.own_loop_turn_detection
+    return settings.thinnest_turn_detection
 
 
 def platform_settings(own_turn_detection: TurnDetection | None = None) -> CallSettings:
@@ -496,7 +510,7 @@ class AgentCallHandling:
 
     @property
     def turn_detection_effective(self) -> TurnDetection:
-        return self.turn_detection or get_settings().thinnest_turn_detection
+        return self.turn_detection or platform_turn_detection()
 
     @property
     def turn_silence_ms(self) -> int | None:
@@ -995,6 +1009,7 @@ __all__ = [
     "opening_wait_available",
     "opening_waits_default",
     "platform_settings",
+    "platform_turn_detection",
     "platform_turn_silence_ms",
     "read_agent_call_handling",
     "read_organization_call_handling",

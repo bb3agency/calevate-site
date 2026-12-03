@@ -64,6 +64,7 @@ from calevate_shared.events import (
     TurnTiming,
 )
 from calevate_shared.voice_session import CallReport, CarrierName
+from calevate_shared.voice_session import TurnTiming as ReportedTiming
 from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError
@@ -286,15 +287,45 @@ _PROBLEMS: Final[dict[str, EngineProblemKind]] = {
 }
 
 
+#: A silence this long is counted as a long one, ThinnestAI's own measure when an agent has no
+#: "are you still there?" of its own (`thinnest-findings/mirror/snapshots/2026-11-26/pages/
+#: api-reference/calls/get-call.md`, `longSilenceSeconds`), so the healer reads one thing on both.
+_LONG_SILENCE_MS: Final = 10_000
+
+
+def _answer_ms(timing: ReportedTiming) -> int | None:
+    """The first sound of the answer itself. A report from before the loop told it apart from a
+    filler has only the first sound, which is it when nothing came before."""
+    if timing.answer_audio_ms is not None or timing.filler_first:
+        return timing.answer_audio_ms
+    return timing.first_audio_ms
+
+
+def _gap(later: int | None, earlier: int | None) -> int | None:
+    return None if later is None or earlier is None else max(0, later - earlier)
+
+
+def _silences_ms(report: CallReport) -> list[int]:
+    """Every stretch between two pieces of speech in which nobody spoke, whoever it was between."""
+    silences: list[int] = []
+    spoken_until: int | None = None
+    for turn in sorted(report.turns, key=lambda turn: turn.start_ms):
+        if spoken_until is not None:
+            silences.append(max(0, turn.start_ms - spoken_until))
+        spoken_until = max(spoken_until or 0, turn.end_ms or turn.start_ms)
+    return silences
+
+
 def report_quality(report: CallReport) -> CallQuality | None:
-    heard = [t for t in report.timings if t.first_audio_ms is not None]
     if not report.timings and not report.interruptions:
         return None
-    reply = _spread([t.first_audio_ms for t in heard if t.first_audio_ms is not None])
-    answer = _spread(
-        [t.first_audio_ms for t in heard if t.first_audio_ms is not None and not t.filler_first]
+    reply = _spread([t.first_audio_ms for t in report.timings if t.first_audio_ms is not None])
+    answer = _spread([ms for t in report.timings if (ms := _answer_ms(t)) is not None])
+    # From the model being asked: what ThinnestAI's figure of this name counts.
+    token = _spread(
+        [ms for t in report.timings if (ms := _gap(t.first_token_ms, t.asked_ms or 0)) is not None]
     )
-    token = _spread([t.first_token_ms for t in report.timings if t.first_token_ms is not None])
+    silences = _silences_ms(report)
     return CallQuality(
         turns=len(report.timings) or None,
         answer_ms_median=answer[0],
@@ -306,6 +337,8 @@ def report_quality(report: CallReport) -> CallQuality | None:
         first_token_ms_median=token[0],
         first_token_ms_p90=token[1],
         first_token_ms_max=token[2],
+        long_silences=sum(ms >= _LONG_SILENCE_MS for ms in silences) if silences else None,
+        longest_silence_s=max(silences) / 1000 if silences else None,
         interruptions=report.interruptions,
         model_errors=1 if report.failed_provider == "thinking" else 0,
     )
@@ -318,13 +351,22 @@ def report_timeline(report: CallReport) -> CallTimeline | None:
         turns=[
             TurnTiming(
                 turn=number,
+                caller_stopped_at_ms=timing.caller_stopped_ms,
+                wait_before_decision_ms=timing.decided_ms,
+                recogniser_ms=timing.heard_ms,
+                ear_check_ms=_gap(timing.decided_ms, timing.heard_ms),
+                model_asked_ms=timing.asked_ms,
+                model_first_sentence_ms=_gap(timing.first_token_ms, timing.asked_ms),
+                voice_ms=_gap(timing.answer_audio_ms, timing.first_sentence_ms),
+                final_words_ms=timing.heard_ms,
+                turn_decided_ms=timing.decided_ms,
                 first_sound_ms=timing.first_audio_ms,
                 first_sound_kind=None
                 if timing.first_audio_ms is None
                 else "filler"
                 if timing.filler_first
                 else "answer",
-                answer_ms=None if timing.filler_first else timing.first_audio_ms,
+                answer_ms=_answer_ms(timing),
                 answer_text_ms=timing.first_token_ms,
             )
             for number, timing in enumerate(report.timings, start=1)

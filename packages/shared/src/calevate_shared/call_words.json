@@ -12,7 +12,8 @@
     "turn_checks._STUCK": "A caller saying they are stuck on a step, in Telugu letters and in Hindi letters: 'I am stuck', 'I cannot find it', 'it is not showing', 'the option is not there', 'it is not working', 'nothing happens', 'what do I press now'. Only English is heard today, so on a Telugu or Hindi call a stuck caller counts as needing a lookup only when they ask a question about the business or the agent says it does not know.",
     "turn_checks._THIRD_PERSON": "The agent talking about the person it is talking to as 'the caller' or 'the customer's', in Telugu letters and in Hindi letters. Only English is heard today, so on a Telugu or Hindi call the mistake 'Talked about the caller as the caller' is counted only when the agent says it in English.",
     "detection.topic.*": "Each topic's trigger words in Telugu letters and Hindi letters (only English and a few romanised words are listed), so a question asked in Telugu letters falls to the caller's-own-words label instead of the topic.",
-    "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits."
+    "extraction.spoken_examples": "Hindi digits read aloud, in Latin letters (the Hindi for 'nine eight seven'), and a row for each other language the agents speak: a relative time ('tomorrow morning') and digits read aloud. Until then a Hindi call's prompt shows only the English digits.",
+    "turn_taking.*": "The same three lists in Tamil, Kannada, Malayalam and Marathi, as callers say them: the words that only show they are listening, the words that tell the agent to stop, and the words a sentence cannot end on. Until then calls in those languages hear the English ones alone. The Telugu and Hindi lists were drafted by a machine from words already in this file and need your corrections."
   },
   "entries": {
     "turn_checks.word_languages": [
@@ -1173,7 +1174,176 @@
       "parking": ["parking"]
     },
     "turn_checks._LETTER_NAMES": ["ఏ", "బీ", "సీ", "డీ", "ఈ", "ఎఫ్", "జీ", "హెచ్", "ఐ", "జే", "కే", "ఎల్", "ఎం", "ఎమ్", "ఎన్", "ఓ", "పీ", "క్యూ", "ఆర్", "ఎస్", "టీ", "యు", "యూ", "వీ", "డబ్ల్యూ", "డబ్ల్యు", "ఎక్స్", "వై", "జెడ్", "జడ్", "ए", "बी", "सी", "डी", "ई", "एफ", "जी", "एच", "आई", "जे", "के", "एल", "एम", "एन", "ओ", "पी", "क्यू", "आर", "एस", "टी", "यू", "वी", "डब्ल्यू", "एक्स", "वाई", "ज़ेड", "जेड"],
-    "turn_checks._SPELL_ASKED": "\\bspell|స్పెల్|స్పెల్లింగ్|అక్షరాలు|स्पेल|स्पेलिंग|अक्षर"
+    "turn_checks._SPELL_ASKED": "\\bspell|స్పెల్|స్పెల్లింగ్|అక్షరాలు|स्पेल|स्पेलिंग|अक्षर",
+    "turn_taking.listening": {
+      "en": [
+        "yes",
+        "yeah",
+        "yep",
+        "ya",
+        "ok",
+        "okay",
+        "hmm",
+        "mm",
+        "mhm",
+        "uh huh",
+        "aha",
+        "right",
+        "sure",
+        "i see",
+        "go on",
+        "alright",
+        "all right",
+        "fine",
+        "got it",
+        "correct"
+      ],
+      "te": [
+        "హా",
+        "హాఁ",
+        "హాఁ అండి",
+        "హా అండి",
+        "ఆఁ",
+        "ఊ",
+        "ఊఁ",
+        "ఓహో",
+        "ఆహా",
+        "అవును",
+        "అవునా",
+        "చెప్పండి",
+        "చెప్పు",
+        "ఓకే",
+        "ఓకే ఓకే",
+        "haa",
+        "avunu",
+        "cheppandi"
+      ],
+      "hi": [
+        "हाँ",
+        "हां",
+        "हा",
+        "हाँ जी",
+        "हां जी",
+        "जी",
+        "जी हाँ",
+        "जी हां",
+        "जी जी",
+        "अच्छा",
+        "अच्छा जी",
+        "ठीक",
+        "ठीक है",
+        "ठीक है जी",
+        "ओके",
+        "हम्म",
+        "हूँ",
+        "हूं",
+        "सही",
+        "सही है",
+        "बिल्कुल",
+        "बिलकुल",
+        "बताइए",
+        "बोलिए",
+        "haan",
+        "haan ji",
+        "ji",
+        "achha",
+        "accha",
+        "theek hai",
+        "thik hai"
+      ]
+    },
+    "turn_taking.stop": {
+      "en": [
+        "wait",
+        "stop",
+        "hold on",
+        "one minute",
+        "one second",
+        "one moment",
+        "listen",
+        "no no"
+      ],
+      "te": [
+        "ఆగండి",
+        "ఆగు",
+        "ఆపండి",
+        "ఒక్క నిమిషం",
+        "ఒక నిమిషం",
+        "ఒక్క సెకను",
+        "వినండి",
+        "కాదు కాదు",
+        "aagandi",
+        "agandi"
+      ],
+      "hi": [
+        "रुकिए",
+        "रुको",
+        "रुकिये",
+        "ठहरिए",
+        "एक मिनट",
+        "एक सेकंड",
+        "सुनिए",
+        "सुनो",
+        "नहीं नहीं",
+        "rukiye",
+        "ruko",
+        "ek minute",
+        "suniye"
+      ]
+    },
+    "turn_taking.more_to_come": {
+      "en": [
+        "and",
+        "but",
+        "or",
+        "so",
+        "because",
+        "with",
+        "for",
+        "to",
+        "the",
+        "a",
+        "an",
+        "my",
+        "is",
+        "of",
+        "at",
+        "um",
+        "uh",
+        "i mean",
+        "that is"
+      ],
+      "te": [
+        "కానీ",
+        "కాని",
+        "లేదా",
+        "ఎందుకంటే",
+        "అంటే",
+        "మరియు",
+        "ఇంకా",
+        "నా",
+        "మా",
+        "ఒక",
+        "నాకు",
+        "మాకు"
+      ],
+      "hi": [
+        "और",
+        "लेकिन",
+        "मगर",
+        "या",
+        "क्योंकि",
+        "मतलब",
+        "यानी",
+        "कि",
+        "तो",
+        "मेरा",
+        "मेरी",
+        "मुझे",
+        "हमें",
+        "एक"
+      ]
+    }
   },
   "notes": {
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
@@ -1263,6 +1433,9 @@
     "turn_checks._OFFERS_TO_GO_ON": "The ending of a question that offers to go ahead ('shall we set it up?', 'do you want me to show you?'). When the opening asked one, a step's line or a reply that asks it again about the same thing is the opening asked twice. Added after the English kept in code.",
     "optout.not_now": "'Now' a few words before an opt-out makes it 'not now' (another time), per language: latin is matched as whole words, native as written.",
     "call_purpose.rules": "Promotional wording in a call script, matched as written inside words (both scripts join endings to a noun). Key: language (te or hi), category (discount, urgency, free_offer, cross_sell, buy_now, claim) and severity (strong blocks a campaign launch; soft only asks the client to check). Keep a word strong only when it is promotional in any sentence: 'do not delay' (te urgency soft) is also 'do not be late', which every appointment reminder says. A word with an everyday sense is told apart by the words after or before it in call_purpose._INDIC_EVERYDAY_AFTER and _BEFORE (Hindi chhoot as 'was missed' or a tax exemption, offer as the verb 'to offer' or a job offer letter). An unknown key fails the build; an emptied list switches that rule off.",
-    "extraction.spoken_examples": "How a caller says a relative time and a number read aloud, in Latin letters, by language: the after-call reader's prompt quotes the rows of the agent's own languages (and of the languages its primary is commonly mixed with) as examples of values to keep in the caller's words and of digits to write down. English is in code. A language with no row gets the English examples alone."
+    "extraction.spoken_examples": "How a caller says a relative time and a number read aloud, in Latin letters, by language: the after-call reader's prompt quotes the rows of the agent's own languages (and of the languages its primary is commonly mixed with) as examples of values to keep in the caller's words and of digits to write down. English is in code. A language with no row gets the English examples alone.",
+    "turn_taking.listening": "What a caller says over the agent only to show they are listening ('hmm', 'haan ji', 'avunu'), by language. Nothing but these never stops the agent on our own call loop, however many there are; said as the agent finishes, they are taken as an answer. The acknowledgements in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
+    "turn_taking.stop": "What a caller says to make the agent stop ('wait', 'one minute', 'aagandi', 'rukiye'), by language. One of these in up to three words stops it at once on our own call loop, even under the number of words it otherwise takes. The waits in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
+    "turn_taking.more_to_come": "The words a sentence cannot end on ('and', 'but', 'my', 'kaani', 'lekin'), by language. A caller who pauses after one on our own call loop is waited for a little longer instead of being answered on half a sentence. Leave out any word that can also end a sentence. NEEDS NATIVE REVIEW."
   }
 }

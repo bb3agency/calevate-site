@@ -48,14 +48,27 @@ Hidden from the screens by `settings_not_followed` (`apps/api/engine/hosted_plat
 
 | Setting | Bolna | Own loop |
 |---|---|---|
-| `background_sound` | only on Plivo | ignored |
+| `background_sound` | only on Plivo | followed |
 | `emotion` | ignored | followed |
 | `filler_lines` | ignored | followed |
 | `keeps_asking` | ignored | followed |
 | `loudness` | ignored | followed |
-| `reask` | ignored | ignored |
-| `turn_detection` | ignored | ignored |
+| `reask` | ignored | followed |
+| `turn_detection` | ignored | followed |
 | `waits_for_hello` | ignored | followed |
+
+How our own loop follows the three it took up last (D-1100):
+
+- **Background sound** is made from noise when the loop starts, not read from a recording, so it
+  holds nobody's voice and needs no licence. It sits under the agent for the whole call and is in
+  the recording. A real office recorded by us would sound better; it is one function
+  (`apps/voice-worker/voice_worker/ambience.py`).
+- **Asking again**: the model puts its unanswered question in other words, once, so no language
+  needs a line written for it.
+- **Turn detection** has three ways there: Silence (the pause alone), Ear (it also waits when the
+  words are not a whole turn) and Silence + check (and the model is asked when the words cannot
+  say). Smart is ThinnestAI's name for the last, and an agent saved on it is treated as that.
+  Every agent without one of its own follows `own_loop_turn_detection`, which is Ear.
 
 ## What each adapter can do beyond the common contract (checked)
 

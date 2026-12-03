@@ -17,7 +17,7 @@ from calevate_shared.call_script import KNOWN_FACTS_HEADER
 from calevate_shared.engine import AgentConfig, VoiceEngine
 
 from apps.api.agents.hosted_voices import hosted_voice_id
-from apps.api.engine.hosted_platform import PLATFORM_AGENT_VALUES
+from apps.api.engine.hosted_platform import settings_not_followed
 
 #: The keys of the record, which `ops/reply_times.SETTING_KEYS` splits by.
 TURN_DETECTION: Final = "turn_detection"
@@ -53,11 +53,12 @@ def _voice_of(config: AgentConfig) -> str | None:
 
 def stamp_of(config: AgentConfig, engine: VoiceEngine) -> dict[str, Any]:
     """The record for one published config."""
-    # Only an engine that speaks our filler timing (`thinnest._agent_body`) has one to record.
-    filler = config.thinking_delay_ms if engine.name in PLATFORM_AGENT_VALUES else None
+    # What the engine ignores, the call did not run on.
+    ignored = settings_not_followed(engine)
+    filler = None if "filler_lines" in ignored else config.thinking_delay_ms
     chars = _known_facts_chars(config.system_prompt or "")
     return {
-        TURN_DETECTION: config.turn_detection,
+        TURN_DETECTION: None if "turn_detection" in ignored else config.turn_detection,
         TURN_SILENCE_MS: config.turn_silence_ms,
         EARLY_ANSWERS: config.early_answers,
         FILLER_DELAY_MS: filler,
