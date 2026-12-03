@@ -265,6 +265,14 @@ class CallLedger:
                 said.over = True
                 self._trim(said)
 
+    def give_up_unfinished(self) -> None:
+        """Speech whose sound came and whose end never did: left open, the agent would be taken
+        to be about to speak for the rest of the call."""
+        for said in self._speech.values():
+            if not said.over and said.received:
+                said.over = True
+                self._trim(said)
+
     def take_unsaid(self) -> list[tuple[str, Kind, int]]:
         """Speech the voice made no sound for (its text, kind and place), taken out of the
         conversation so it can be said again."""

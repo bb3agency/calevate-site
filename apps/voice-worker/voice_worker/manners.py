@@ -530,6 +530,7 @@ class Conductor:
             await self._tick_opening(now)
         elif self._speech_lost_by(now):
             self._speech_sent_at = now
+            self._ledger.give_up_unfinished()
             await self._voice_failed(usable=True)
         elif self._awaiting is not None:
             await self._tick_awaiting(now)

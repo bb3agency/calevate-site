@@ -303,23 +303,39 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
 # -- putting a caller through -------------------------------------------------------------------
 
 
-async def test_a_slow_answer_about_a_transfer_is_waited_for() -> None:
-    """The request is tried twice, and may still say that nobody can take them."""
-    clock = [0.0]
-
+def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Conductor:
     async def hang_up() -> None:
         """The line closes."""
 
     async def speak(_text: str) -> bytes | None:
         return None
 
-    conductor = Conductor(
-        a_session("te-IN", "sarvam"),
-        a_ledger(),
+    return Conductor(
+        a_session("te-IN", "sarvam", **session),
+        ledger,
         say_over_http=speak,
         hang_up=hang_up,
         now=lambda: clock[0],
     )
+
+
+async def test_speech_whose_end_never_came_does_not_hold_the_line_open() -> None:
+    clock, ledger = [0.0], a_ledger()
+    conductor = a_conductor(clock, ledger, manners={"end_after_silence_s": 10})
+    conductor._opened = True
+    ledger.sent("k", "We are open.", kind="reply", anchor=0, interruptible=True)
+    ledger.received("k", 4000)
+    for _ in range(12):
+        clock[0] += 1
+        conductor.streamed()
+        await conductor.tick()
+    assert conductor.end_reason == "silence"
+
+
+async def test_a_slow_answer_about_a_transfer_is_waited_for() -> None:
+    """The request is tried twice, and may still say that nobody can take them."""
+    clock = [0.0]
+    conductor = a_conductor(clock, a_ledger())
     conductor.handing_over(True)
     with conductor.asking_to_put_through():
         for _ in range(4):
