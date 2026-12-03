@@ -48,6 +48,7 @@ from typing import Any
 
 import pytest
 import webhook_routes
+from apps.api.core.alert_admission import reset_admission
 from apps.api.core.errors import ProblemError
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
@@ -693,6 +694,9 @@ def test_the_alert_delivery_thread_acquires_only_the_recorded_exception() -> Non
     transport, so the probe exercises the IMPORT — which is the subject — without opening a
     socket.
     """
+    # The service's hourly mail budget is in Redis, and other tests spend it: an alert over the
+    # budget is never delivered, and then this measures nothing.
+    reset_admission(service="voice-runtime")
     out = Path(tempfile.gettempdir()) / f"calevate-alert-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
