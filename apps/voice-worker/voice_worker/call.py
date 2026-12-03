@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from calevate_shared.voice_session import CallReport, CameBack, RefusedSession, VoiceSession
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -121,6 +121,9 @@ class Call:
             self.ledger.close()
             # Uploading the audio is not part of the call.
             self._ended_at = datetime.now(UTC)
+            # The pipeline closes it, unless it broke before it ran. Left open, the caller hears
+            # nothing for as long as the audio and the report take to deliver.
+            await _close(self._websocket)
 
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
@@ -361,7 +364,7 @@ async def settle(call: Call, api: ApiClient) -> None:
 async def _close(websocket: WebSocket) -> None:
     try:
         await websocket.close()
-    except RuntimeError:
+    except (RuntimeError, WebSocketDisconnect):
         logger.debug("socket_already_closed")
 
 
