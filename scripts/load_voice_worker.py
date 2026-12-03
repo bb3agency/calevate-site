@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import json
 import os
+import socket
 import statistics
 import subprocess
 import sys
@@ -34,8 +35,11 @@ from pathlib import Path
 from typing import Any
 
 IMAGE = "ghcr.io/astral-sh/uv:python3.12-bookworm-slim"
-#: Named for the run, so two runs on one machine do not remove each other's containers.
-RUN = os.environ.get("LOAD_RUN") or f"voice-load-{os.getpid()}"
+_NAME = "voice-load-"
+#: Named for the run, so two runs on one machine do not remove each other's containers. The phones'
+#: container is given the name as its host name.
+_HOST = socket.gethostname()
+RUN = _HOST if _HOST.startswith(_NAME) else f"{_NAME}{os.getpid()}"
 NETWORK, WORKER, DOUBLES, NEIGHBOUR = RUN, f"{RUN}-worker", f"{RUN}-doubles", f"{RUN}-neighbour"
 ROOT = Path(__file__).resolve().parents[1]
 #: Phones to one process: more and the phones, not the server, would be what is late.
@@ -207,7 +211,7 @@ def measure(
             *("docker", "run", "--rm", "--network", NETWORK),
             *("-v", f"{venv}:/opt/venv:ro", "-v", f"{ROOT.as_posix()}:/app:ro"),
             *("-w", "/app/apps/voice-worker", "-e", "PYTHONDONTWRITEBYTECODE=1"),
-            *("-e", "PYTHONPATH=/app/apps/voice-worker", "-e", f"LOAD_RUN={RUN}"),
+            *("-e", "PYTHONPATH=/app/apps/voice-worker", "--hostname", RUN),
             *(IMAGE, "/opt/venv/bin/python", "/app/scripts/load_voice_worker.py", "--inside"),
             *("--calls", str(calls), "--seconds", str(seconds), "--run", run),
         ],
