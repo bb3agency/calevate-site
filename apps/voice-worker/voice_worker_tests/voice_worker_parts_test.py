@@ -23,11 +23,13 @@ from calevate_shared.languages import offered_language_tags, staged_language_tag
 from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
-from voice_worker import api_client, logs
+from voice_worker import api_client, logs, providers
+from voice_worker import recorder as recorder_module
 from voice_worker.carrier import read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
+from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
 
@@ -298,6 +300,40 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
     assert (rows[2]["tool"], rows[2]["exception"]) == ("book", "ValueError")
 
 
+# -- putting a caller through -------------------------------------------------------------------
+
+
+async def test_a_slow_answer_about_a_transfer_is_waited_for() -> None:
+    """The request is tried twice, and may still say that nobody can take them."""
+    clock = [0.0]
+
+    async def hang_up() -> None:
+        """The line closes."""
+
+    async def speak(_text: str) -> bytes | None:
+        return None
+
+    conductor = Conductor(
+        a_session("te-IN", "sarvam"),
+        a_ledger(),
+        say_over_http=speak,
+        hang_up=hang_up,
+        now=lambda: clock[0],
+    )
+    conductor.handing_over(True)
+    with conductor.asking_to_put_through():
+        for _ in range(4):
+            clock[0] += 9
+            conductor.streamed()
+            await conductor.tick()
+        assert conductor.end_reason is None
+    conductor.put_through()
+    clock[0] += HAND_OVER_S
+    conductor.streamed()
+    await conductor.tick()
+    assert conductor.end_reason == "handed_over"
+
+
 # -- our own lines -----------------------------------------------------------------------------
 
 
@@ -315,6 +351,30 @@ def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
     # The caller changed the language, and nothing was sent for it.
     assert line_for("trouble", sent, "hi-IN") == voice_lines.said("trouble", "hi-IN").text
     assert all(stand_in_voice())
+
+
+@pytest.mark.parametrize("provider", ["sarvam", "cartesia"])
+async def test_the_last_line_is_spoken_in_its_own_language(
+    provider: Literal["sarvam", "cartesia"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller changed the language, and then the voice failed."""
+    asked: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        return httpx.Response(503)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(answer)),
+    )
+    session = a_session("te-IN", provider)
+    session.speaking.other_languages = ["hi-IN"]
+    said = voice_lines.said("trouble", "hi-IN").text
+    assert await providers.last_words(worker_settings("http://voices"), session, said) is None
+    assert [a.get("language") or a.get("language_code") for a in asked] == ["hi-IN", "hi-IN"]
 
 
 # -- what a provider is asked for ---------------------------------------------------------------

@@ -555,7 +555,12 @@ def _sarvam_language(tag: str) -> str:
 
 
 async def _cartesia_bytes(
-    http: httpx.AsyncClient, cfg: WorkerSettings, key: str, speaking: SpeakingConfig, text: str
+    http: httpx.AsyncClient,
+    cfg: WorkerSettings,
+    key: str,
+    speaking: SpeakingConfig,
+    language: str,
+    text: str,
 ) -> bytes:
     answered = await http.post(
         cfg.cartesia_speech_http_url,
@@ -564,7 +569,7 @@ async def _cartesia_bytes(
             "model_id": speaking.model,
             "transcript": text,
             "voice": {"mode": "id", "id": speaking.voice},
-            "language": speaking.language,
+            "language": language,
             **({"normalization": speaking.read_numbers_as} if speaking.read_numbers_as else {}),
             "output_format": {
                 "container": "raw",
@@ -608,12 +613,14 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
     agent's own voice if its provider still answers, else in a stand-in from Sarvam. None when
     neither does, and the line then closes without a word."""
     speaking, keys = session.speaking, session.keys
+    # The caller may have changed the language since the call began.
+    language = language_of(text, speaking.language, speaking.other_languages)
     sarvam_key = keys.sarvam.get_secret_value()
     async with httpx.AsyncClient(timeout=LAST_WORDS_TIMEOUT_S / 2, verify=_tls()) as http:
         try:
             if speaking.provider == "cartesia" and keys.cartesia is not None:
                 return await _cartesia_bytes(
-                    http, cfg, keys.cartesia.get_secret_value(), speaking, text
+                    http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
                 )
             return await _sarvam_bytes(
                 http,
@@ -621,7 +628,7 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
                 sarvam_key,
                 model=speaking.model,
                 speaker=speaking.voice,
-                language=speaking.language,
+                language=language,
                 text=text,
             )
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
@@ -634,7 +641,7 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> b
                 sarvam_key,
                 model=model,
                 speaker=speaker,
-                language=speaking.language,
+                language=language,
                 text=text,
             )
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
