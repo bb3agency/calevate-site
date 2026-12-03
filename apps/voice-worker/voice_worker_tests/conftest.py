@@ -10,11 +10,13 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+import pytest
 import pytest_asyncio
 import uvicorn
 from calevate_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
 from serve import Board, DrainingServer, build_app
 from voice_worker.settings import WorkerSettings
+from voice_worker.warm_up import warm_up
 
 from voice_worker_tests.doubles import CallWorld, Reply, World, build
 from voice_worker_tests.fake_carrier import FakePhone
@@ -169,6 +171,12 @@ async def start_stand(**over: Any) -> tuple[Stand, list[tuple[uvicorn.Server, as
     )
     running = [(behind, await _serving(behind)), (server, await _serving(server))]
     return Stand(world, doubles, f"ws://127.0.0.1:{port}", board, server), running
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _warmed_up() -> None:
+    """As `serve` starts: without it the first call of the run is slow as none is in service."""
+    warm_up()
 
 
 @pytest_asyncio.fixture
