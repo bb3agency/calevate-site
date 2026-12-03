@@ -297,9 +297,8 @@ _FIRST_ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="search_runbooks",
         description=(
-            "Search Calevate's own operator runbooks — the written incident procedures in "
-            "runbooks/, including the alarm index that maps an alarm code to what to do "
-            "about it. Use it for any 'what do I do when X' or 'how do I recover Y' "
+            "Search Calevate's operator runbooks: the incident procedures and what to do about "
+            "each alarm code. Use it for any 'what do I do when X' or 'how do I recover Y' "
             "question, and quote the steps it returns rather than writing your own."
         ),
         parameters={
@@ -1026,8 +1025,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="admin_kyc_queue",
         description=(
-            "Clients whose business verification is waiting for a reviewer, oldest first: "
-            "status, which path (document or DigiLocker), and when they submitted."
+            "Clients whose business verification waits for a reviewer, oldest first: status, "
+            "path and when they submitted."
         ),
         parameters={
             "type": "object",
@@ -1111,10 +1110,9 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="healer_incidents",
         description=(
-            "The auto-healer's problems — your own repair work: each one's plain title, "
-            "where it stands, how long it has been open, the automatic tries used, what to "
-            "do, its newest steps, and for money problems the evidence you stored when you "
-            "handed it over. Each line ends with its [ref]. Call this before saying anything "
+            "The auto-healer's problems, your own repair work: title, where each stands, how "
+            "long it is open, tries used, what to do, newest steps and a money problem's "
+            "evidence. Each line ends with its [ref]. Call this before saying anything "
             "about what the healer found or fixed."
         ),
         parameters={
@@ -1194,8 +1192,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="admin_rate_card",
         description=(
-            "The credit-pack rate card in force: each pack and voice, its per-minute rate, "
-            "cost and margin verdict, and any scheduled card."
+            "The credit-pack rate card in force: each pack and voice with its rate, cost and "
+            "margin, and any scheduled card."
         ),
         parameters=_NO_ARGS,
         # The panel's own permission (`ops/config_routes.ConfigOperator`).
@@ -1209,8 +1207,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="admin_call_line_requests",
         description=(
-            "Clients waiting for more calls at once, oldest first: how many they had when "
-            "they asked, how many they want, and when they asked."
+            "Clients waiting for more calls at once, oldest first: how many they had, how many "
+            "they want, and since when."
         ),
         parameters=_NO_ARGS,
         # The route's own permission is `org:read` in the admin realm; the platform tools
@@ -1222,9 +1220,8 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="admin_dead_letters",
         description=(
-            "The outbox's failed messages per job, with the last error and why it never did "
-            "its work, and pending messages that are stuck or held for a release or the bulk "
-            "worker. The ops console's outbox panel."
+            "The outbox's failed messages per job, with the last error, and the pending ones "
+            "that are stuck or held."
         ),
         parameters=_NO_ARGS,
         permission="ops:manage",
