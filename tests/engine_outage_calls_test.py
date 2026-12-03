@@ -150,7 +150,7 @@ class _Platform(FakeEngine):
             duration_s=240,
         )
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         self.searched.append(reference)
         if self.down:
             raise _unreachable()

@@ -58,6 +58,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.own_stack import read_bolna_account
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.engine_gone import close_records, what_is_left
 
@@ -426,6 +427,37 @@ async def _loop_health(cfg: Settings) -> SetupProbeOut:
     return SetupProbeOut(label=label, ok=True, said=said)
 
 
+async def _bolna_account(cfg: Settings) -> list[SetupProbeOut]:
+    """Whether the account can carry calls: its money and how many it runs at once. Bolna takes a
+    dial with neither and refuses it afterwards, so nothing else says so before a call does."""
+    try:
+        read = await read_bolna_account({})
+    except (ProblemError, httpx.HTTPError, OSError):
+        return [SetupProbeOut(label="Bolna wallet", ok=False, said="It could not be read.")]
+    wallet, most = read or (None, None)
+    results = []
+    if wallet is not None:
+        results.append(
+            SetupProbeOut(
+                label="Bolna wallet",
+                ok=wallet > 0 and wallet >= cfg.bolna_low_wallet_usd,
+                said=f"${wallet:.2f} left."
+                + ("" if wallet >= cfg.bolna_low_wallet_usd else " Add money in Bolna."),
+            )
+        )
+    if most is not None:
+        ours = cfg.bolna_max_concurrent_calls
+        results.append(
+            SetupProbeOut(
+                label="Calls at once",
+                ok=ours <= most,
+                said=f"Bolna runs {most}, and our setting is {ours}."
+                + ("" if ours <= most else " Lower our setting."),
+            )
+        )
+    return results
+
+
 @router.post(
     "/{engine}/check",
     response_model=SetupCheckOut,
@@ -461,7 +493,9 @@ async def check_engine_setup(
         return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing)])
     with on_engine(engine):
         answered = await _answers(label, engine_named(engine).list_engine_numbers)
-    return SetupCheckOut(results=[answered])
+    if engine != "bolna" or not answered.ok:
+        return SetupCheckOut(results=[answered])
+    return SetupCheckOut(results=[answered, *await _bolna_account(cfg)])
 
 
 # --- trying one agent -------------------------------------------------------------------

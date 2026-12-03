@@ -725,7 +725,7 @@ class PipecatEngine:
         """A call's id here IS its `calls.id`."""
         return str(records.parse_call_ref(snapshot.engine_call_id)[1])
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         """None is proof nobody was rung: the row is written before the phone company is asked.
         It is asked whether it answers at all, because the hold on a failing phone company is
         lifted by this call (`engine/outage.py`)."""

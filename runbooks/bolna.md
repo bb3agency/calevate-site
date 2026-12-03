@@ -26,14 +26,21 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
    (`carriers.md`), or let Bolna rent numbers. Set **Phone carrier Bolna uses** in our console to match.
    An Indian number needs the business's documents approved first.
 5. Set **Simultaneous calls on the Bolna account** to the total concurrency on Bolna's Account page.
-6. Record the rates (`engine-switch.md`, Price per minute). Bolna's own fee is $0.02 a minute while all three legs
-   run on our keys (`frequently-asked-questions.md`).
+6. Set **Tell us when the Bolna wallet is low**, in dollars. It is read every hour; 0 switches it off.
+   Press **Check now** on the set-up page: it shows the wallet and how many calls Bolna runs at once.
+7. Record the rates (`engine-switch.md`, Price per minute). Bolna's own fee is $0.02 a minute while all three legs
+   run on our keys (`frequently-asked-questions.md`). Wait a minute before the first
+   call: the workers read new rates twice a minute, and a call settled before that has no cost.
 
 ## When something is wrong
 
 | What you see | Look at | Do |
 |---|---|---|
 | Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. `caller_id_rejected`: the number is not on this account. `account_suspended`: write to support@bolna.ai |
+| `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
+| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more |
+| `engine_own_key_not_used` | Settings, Integrations in Bolna | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
+| `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then check Bolna's Integrations page |
 | Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Where Bolna's call events come from** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
 | An agent cannot book, look up or opt someone out | The agent's tools in Bolna | Publish the agent again. Our tools are put back on every publish |
@@ -51,3 +58,27 @@ request uses the new one. Nothing is restarted.
 Our own copies are erased by the ordinary job. For Bolna's copy, write to support@bolna.ai with the call
 ids (the part after `bolna:`), and record their answer in the request. It is not done until they say so in
 writing (`processor-erasure.md`).
+
+## Prove the whole path without Bolna
+
+`uv run python scripts/walk_bolna.py`, between 09:00 and 21:00 IST, with Docker running. It builds our API,
+both workers, voice-runtime, Postgres, Redis and the recording store in containers of its own, with a
+stand-in for Bolna that refuses any request and any answer Bolna's reference does not describe. Nothing
+reaches a real company and no real key is read. It takes about ten minutes, prints one line for each thing
+proved and removes everything it made. `--list` names the parts, `--only campaign,care` runs some,
+`--keep` then `--again` repeat on the same containers, `--down` removes them.
+
+It proves: the keys and Check now; a call in and a call out, to the rupee; events that come early, late,
+twice or never; in-call actions, opt-out and a hand-over; numbers; a campaign; a busy Bolna, an empty
+wallet and a lost answer; an agent changed on Bolna's screen; erasure.
+
+Only a real account can prove:
+
+- which storage address a recording redirects to, and how long its link lasts;
+- whether the hosted version fills `{"$var": name}` in a tool's request, as its source does;
+- whether Bolna names our own keys in a call's cost the way its example does;
+- whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
+  that leg out;
+- whether a second number on one Exotel account maps to its own agent.
+
+Check each on the first test calls (`engine-switch.md`, Try one agent).

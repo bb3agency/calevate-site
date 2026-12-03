@@ -317,6 +317,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     ),
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
+    "bolna_low_wallet_usd": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),

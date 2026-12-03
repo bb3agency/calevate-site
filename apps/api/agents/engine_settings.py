@@ -116,6 +116,12 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
         # The script's [BUSINESS] line, carried outside the instructions, so the script's
         # read-back does not cover it.
         "business_line",
+        # Where an engine without webhooks of its own sends what happens on a call, and whom it
+        # asks who is calling before the agent speaks.
+        "call_reports",
+        "caller_lookup",
+        # The version of the agent that placed calls run on, where that is its own document.
+        "placed_calls",
     }
 )
 
@@ -135,7 +141,7 @@ class ReportsAnswerSurfaces(Protocol):
 @runtime_checkable
 class ReconcilesAgentSettings(Protocol):
     """An adapter that can compare a live agent's call settings with a config and repair
-    them (`engine/thinnest.ThinnestEngine`)."""
+    them (`ThinnestEngine`, `BolnaEngine`)."""
 
     async def settings_drift(self, ref: EngineAgentRef, cfg: AgentConfig) -> list[str]:
         """The labels (`AGENT_SETTING_LABELS`) whose live value differs from `cfg`'s."""

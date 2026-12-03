@@ -2442,7 +2442,11 @@ CONFORMANCE_CALLER_ID = "+911160000001"
 #: engine_number_ref` stores whatever the vendor issued and hands it straight back, and
 #: OPERATIONS §2 gate 25 is open on what that string even looks like.
 LINKED_NUMBER = ProvisionedNumber(
-    e164="+911160000001", provider="thinnest", engine_number_ref="num_known_to_engine", series="160"
+    e164="+911160000001",
+    provider="thinnest",
+    # An id in the form every platform we know uses, so a stand-in that checks the form takes it.
+    engine_number_ref="0d1f6c7e-0000-4000-8000-0000000000aa",
+    series="160",
 )
 UNLINKED_NUMBER = ProvisionedNumber(
     e164="+911160000002", provider="thinnest", engine_number_ref=None, series="160"

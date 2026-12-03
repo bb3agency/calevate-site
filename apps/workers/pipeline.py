@@ -1941,7 +1941,11 @@ async def _run_post_call_stages(
         # transaction is one serialized unit rather than two.
         await lock_call_writes(session, call_id)
         await resolve_campaign_contact(
-            session, tenant_id=tenant_id, call_id=call_id, call_status=snapshot.status
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status=snapshot.status,
+            not_placed=snapshot.not_placed_reason,
         )
         # STEP 7b — Follow-ups (D-940): a run waiting on this call moves on, and a
         # "call ended" Follow-up may start. A job, once per call, after the outcome above is
@@ -6608,9 +6612,13 @@ async def _placed_call_handle(
     out from either: the client's agents from its own, a trial-line test call and an agent
     published before D-693 from ours. The search is by our own unique call id, so the
     developer workspace cannot answer with another client's call."""
+    async with tenant_session(tenant_id) as session:
+        agent_ref = await session.scalar(
+            text("SELECT engine_agent_ref FROM calls WHERE id = :id"), {"id": call_id}
+        )
     for scope in dict.fromkeys([await workspace_for_tenant(tenant_id), None]):
         with in_workspace(scope):
-            handle = await engine.find_placed_call(str(call_id))
+            handle = await engine.find_placed_call(str(call_id), agent_ref=agent_ref)
         if handle is not None:
             return handle
     return None

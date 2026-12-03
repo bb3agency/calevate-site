@@ -510,12 +510,12 @@ async def test_a_lost_dial_is_settled_by_what_its_own_engine_can_say(
     engines: dict[str, NamedEngine],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`bolna` can never say whether it placed a dial, our own loop can, and one campaign has a
+    """One engine here can never say whether it placed a dial, the other can, and a campaign has a
     lost dial on each."""
     assert get_settings().engine == "bolna"
     asked: list[str] = []
 
-    async def none_placed(reference: str) -> None:
+    async def none_placed(reference: str, *, agent_ref: str | None = None) -> None:
         asked.append(reference)
 
     engines["pipecat"].find_placed_call = none_placed  # type: ignore[attr-defined]
