@@ -78,7 +78,7 @@ class PipecatActions:
     async def create(
         self, agent_ref: str, definition: ActionDefinition, *, secret: str
     ) -> VendorAction:
-        assert_action_acceptable(definition)
+        assert_action_acceptable(definition, has_built_ins=False)
         tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
         row = _held(definition, enabled=False)
         await records.set_tools(
@@ -97,7 +97,7 @@ class PipecatActions:
     ) -> VendorAction:
         """A new secret needs nothing here: the session reads it from the route."""
         if definition is not None:
-            assert_action_acceptable(definition)
+            assert_action_acceptable(definition, has_built_ins=False)
         tools = [dict(row) for row in (await records.read_agent(agent_ref)).tools]
         for index, row in enumerate(tools):
             if row["name"] != action_id:

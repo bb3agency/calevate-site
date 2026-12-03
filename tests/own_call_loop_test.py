@@ -34,6 +34,7 @@ from apps.api.engine import voice_records as records
 from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.carriers import CarrierEvent
+from apps.api.engine.own_stack import hearing_terms, nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.thinnest_actions import (
@@ -46,11 +47,11 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
 from apps.api.reliability import call_claims
 from apps.api.reliability.call_claims import inbound_claim, placed_claim
-from apps.api.reliability.engine_actions import _store_secret
+from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
 from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
 from apps.api.worker import voice_service as service
 from apps.workers import pipeline, recording_watch, retention, voice_calls
-from apps.workers.storage import recording_key
+from apps.workers.storage import StorageUnavailableError, recording_key
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -58,7 +59,7 @@ from calevate_shared.engine import (
     HandoffSpec,
     RecallOutcome,
 )
-from calevate_shared.voice_session import SESSIONS_PATH, VoiceSession
+from calevate_shared.voice_session import END_CALL, LINE_TOOLS, SESSIONS_PATH, VoiceSession
 from sqlalchemy import text
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
@@ -1128,6 +1129,39 @@ async def test_a_tool_reaches_the_call_only_once_it_is_on_and_carries_the_agents
     assert await client.list_actions(place.ref) == []
 
 
+async def test_an_agent_that_looks_things_up_can_be_put_on_the_loop(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """`search_knowledge` is taken on the engine that has a knowledge tool of its own. Here it is
+    ours, and every agent of a business with knowledge carries it."""
+    client = PipecatActions()
+    asked = replace(_SAVE, name=KNOWLEDGE_ACTION_NAME)
+    made = await client.create(place.ref, asked, secret=SECRET)
+    await client.update(place.ref, made.action_id, definition=asked, enabled=True)
+    (tool,) = (await rings(loop, place.e164))["tools"]
+    assert tool["name"] == KNOWLEDGE_ACTION_NAME
+
+
+async def test_a_business_action_named_like_the_loops_own_is_not_sent_twice(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    client = PipecatActions()
+    made = await client.create(place.ref, replace(_SAVE, name=END_CALL), secret=SECRET)
+    await client.update(place.ref, made.action_id, enabled=True)
+    (tool,) = (await rings(loop, place.e164))["tools"]
+    assert tool["name"] not in LINE_TOOLS and tool["url"] == _SAVE.url
+
+
+async def test_the_hearing_knows_how_names_are_said_and_a_quiet_caller_is_asked_something(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    cfg = config(place.tenant, place.agent, business="Own Loop Stores", nudge_after_seconds=9)
+    await PipecatEngine().update_agent(place.ref, cfg)
+    opened = await rings(loop, place.e164)
+    assert opened["hearing"]["keyterms"] == hearing_terms(cfg) != []
+    assert opened["manners"]["nudge_phrase"] == nudge_line(cfg) != ""
+
+
 async def test_trying_a_tool_sends_one_real_request_with_the_agents_secret(place: Place) -> None:
     sent: list[httpx.Request] = []
 
@@ -1219,13 +1253,17 @@ async def _lost_report_with_audio(
     )
     await voice_calls.sweep_voice_calls({})
 
-    async def copied(**_: Any) -> str:
-        return key
-
-    monkeypatch.setattr(pipeline, "copy_recording", copied)
     monkeypatch.setattr(pipeline, "get_engine", PipecatEngine)
     snapshot = await PipecatEngine().get_execution(handle)
-    assert await pipeline._copy_recordings(tenant, call, snapshot)
+    # Our own store is never asked for over the network, whose guard refuses a private address.
+    s3.objects.pop(key)
+    with pytest.raises(StorageUnavailableError):
+        await pipeline._copy_recordings(tenant, call, snapshot)
+    s3.objects[key] = b"RIFF"
+    assert (
+        await pipeline._copy_recordings(tenant, call, snapshot)
+        == "call:copied+transfer:none_offered"
+    )
     return call, key
 
 
