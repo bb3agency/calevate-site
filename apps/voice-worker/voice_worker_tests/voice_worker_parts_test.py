@@ -201,6 +201,36 @@ async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     assert not path.exists()
 
 
+async def test_sound_that_came_late_all_at_once_is_where_it_was_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The network held two seconds back and then sent them together. Counted as quiet and as
+    sound, they put that side two seconds behind the other for the rest of the call."""
+    clock = [100.0]
+    monkeypatch.setattr(recorder_module.time, "monotonic", lambda: clock[0])
+    recorder = Recorder()
+
+    def hear(value: int) -> None:
+        recorder.add("caller", np.full(160, value, dtype=np.int16).tobytes())
+
+    for number in range(250):
+        if number < 100 or number >= 200:
+            clock[0] += 0.02
+            hear(number + 1)
+        if number == 199:
+            clock[0] += 2
+            for late in range(100, 200):
+                hear(late + 1)
+    path = await recorder.finish()
+    assert path is not None
+    with wave.open(str(path)) as audio:
+        heard = np.frombuffer(audio.readframes(1 << 20), dtype=np.int16).reshape(-1, 2)[:, 0]
+    recorder.discard()
+    assert abs(len(heard) - 250 * 160) <= 160
+    assert heard[60 * 160 + 80] == 61 and heard[150 * 160 + 80] == pytest.approx(151, abs=1)
+    assert heard[240 * 160 + 80] == pytest.approx(241, abs=1)
+
+
 async def test_a_full_disk_costs_the_recording_and_never_the_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -212,8 +242,8 @@ async def test_a_full_disk_costs_the_recording_and_never_the_call(
             raise OSError(28, "No space left on device")
 
     recorder = Recorder()
-    recorder._files["agent"].close()
-    recorder._files["agent"] = cast("IO[bytes]", Full())
+    recorder._sides["agent"].close()
+    recorder._sides["agent"] = recorder_module._Side(cast("IO[bytes]", Full()))
     for side in ("caller", "agent", "caller"):
         recorder.add(cast("Literal['caller', 'agent']", side), bytes(320))
     assert await recorder.finish() is None
