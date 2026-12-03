@@ -14,6 +14,8 @@ file.
    cost model with phase-2/3 triggers.
    - **VOICE-WORKER.md** (read with it) — our own call loop, one of the two engines built beside
      ThinnestAI (D-1097; TRD §5.0 is how the three differ).
+   - **ENGINE-PARITY.md** (read with it) — which product features work on each of the three
+     engines, and what is deliberately absent on which (D-1098).
    - **THINNEST-INTEGRATION.md** (read with it) — the plan and build state of the engine in
      production, which its vendor switches off on 31 Dec 2026: ThinnestAI hosts the whole call (D-678), and this maps our `VoiceEngine` protocol,
      workspaces, voices, in-call actions, webhooks and billing onto it.
