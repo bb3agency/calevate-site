@@ -196,7 +196,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         ),
         tools=session_tools(agent, secret=call.secret, call_ref=call.ref),
         hand_over=HandOver(trigger=call.hand_over.trigger, say_before=call.hand_over.spoken_line)
-        if call.hand_over is not None and agent.override is None
+        if call.hand_over is not None and (agent.override is None or agent.forward is not None)
         else None,
         manners=_manners(agent, direction=call.direction, time_limit_s=call.time_limit_s),
         recording_url=SecretStr(call.recording_url) if call.recording_url else None,

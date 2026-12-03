@@ -41,6 +41,7 @@ from calevate_shared.engine import (
     ExecutionSnapshot,
     HandoffLeg,
     HandoffLegOutcome,
+    HandoffSpec,
     KBSourceRef,
     LlmCredentialPlacement,
     LlmProvider,
@@ -449,6 +450,30 @@ class PipecatEngine:
     ) -> None:
         await records.set_override(
             ref, opening_line=opening_line.strip(), system_prompt=system_prompt
+        )
+
+    async def forward_line(
+        self,
+        ref: EngineAgentRef,
+        *,
+        phone_e164: str,
+        line: str,
+        opening_line: str,
+        system_prompt: str,
+    ) -> None:
+        """Put every caller of this agent through to another phone. The phone company is asked
+        as the call opens (`worker/voice_service`), before any part of ours that may be what is
+        broken; the words are for a call it would not move."""
+        require_capability("in_call_handoff", engine=self)
+        await records.set_override(
+            ref,
+            opening_line=opening_line.strip(),
+            system_prompt=system_prompt,
+            forward=HandoffSpec(
+                destination_e164=phone_e164,
+                trigger="Straight after your greeting, whatever the caller says.",
+                spoken_line=line,
+            ),
         )
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:

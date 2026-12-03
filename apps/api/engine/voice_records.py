@@ -22,7 +22,12 @@ from datetime import datetime
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
-from calevate_shared.engine import AgentConfig, EngineAgentRef, tenant_of_pipecat_ref
+from calevate_shared.engine import (
+    AgentConfig,
+    EngineAgentRef,
+    HandoffSpec,
+    tenant_of_pipecat_ref,
+)
 from calevate_shared.engine_scope import named_handle
 from calevate_shared.events import TERMINAL_STATUSES, CallDirection, CallStatus
 from calevate_shared.voice_session import CallReport, CarrierName
@@ -80,6 +85,9 @@ class HeldAgent:
     config: AgentConfig
     #: The opening and instructions a stopped agent says instead of its own.
     override: tuple[str, str] | None
+    #: The phone every caller is put through to while the agent is stopped
+    #: (`agents/service.ForwardsLine`).
+    forward: HandoffSpec | None
     tools: tuple[dict[str, Any], ...]
     updated_at: datetime
 
@@ -135,6 +143,9 @@ async def read_agent(ref: EngineAgentRef, session: AsyncSession | None = None) -
         override=(str(override["opening_line"]), str(override["system_prompt"]))
         if override
         else None,
+        forward=HandoffSpec.model_validate(override["forward"])
+        if override and override.get("forward")
+        else None,
         tools=tuple(row[2]),
         updated_at=row[3],
     )
@@ -150,8 +161,16 @@ _SET_TOOLS_SQL: Final = (
 )
 
 
-async def set_override(ref: EngineAgentRef, *, opening_line: str, system_prompt: str) -> None:
-    value = {"opening_line": opening_line, "system_prompt": system_prompt}
+async def set_override(
+    ref: EngineAgentRef,
+    *,
+    opening_line: str,
+    system_prompt: str,
+    forward: HandoffSpec | None = None,
+) -> None:
+    value: dict[str, Any] = {"opening_line": opening_line, "system_prompt": system_prompt}
+    if forward is not None:
+        value["forward"] = forward.model_dump(mode="json")
     await _update_agent(ref, _SET_OVERRIDE_SQL, value)
 
 
