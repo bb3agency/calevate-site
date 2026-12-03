@@ -1,0 +1,229 @@
+"""What the API tells our own call loop about hearing and answering (D-1100), and what it makes of
+the times the loop reports."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from apps.api.agents.call_handling import platform_turn_detection, platform_turn_silence_ms
+from apps.api.agents.voice_stamp import stamp_of
+from apps.api.core.settings import get_settings
+from apps.api.engine.hosted_platform import turn_detection_modes, turn_pause_counts
+from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeline
+from apps.api.engine.voice_parts import on_the_calls_clock
+from apps.api.engine.voice_records import HeldAgent
+from apps.api.engine.voice_sessions import SessionCall, build_session
+from calevate_shared import call_words
+from calevate_shared.engine import AgentConfig
+from calevate_shared.voice_session import CallReport, ReportedTurn, TurnTiming, VoiceSession
+
+
+def agent(**over: Any) -> HeldAgent:
+    values: dict[str, Any] = {
+        "tenant_id": "0192f0c1-0000-7000-8000-000000000001",
+        "agent_id": "0192f0c1-0000-7000-8000-000000000002",
+        "name": "Varsha",
+        "direction": "inbound",
+        "language_primary": "te-IN",
+        "system_prompt": "Answer the phone.",
+        "opening_line": "Hello, this is the shop.",
+        "engine_voice_id": "sarvam-v3-priya",
+        "turn_detection": "ear",
+    }
+    return HeldAgent(
+        ref="pipecat:t:a",
+        config=AgentConfig(**{**values, **over}),
+        tools=(),
+        override=None,
+        forward=None,
+        updated_at=datetime.now(UTC),
+    )
+
+
+def session(**over: Any) -> VoiceSession:
+    call = SessionCall(ref="pipecat:t:c", direction="inbound", time_limit_s=600, values={})
+    return build_session(agent(**over), call)
+
+
+def test_the_call_settings_our_loop_used_to_ignore_reach_it() -> None:
+    manners = session(
+        ambience="office-quiet",
+        ambience_volume_pct=30,
+        reask_after_ms=4000,
+        thinking_repeat_ms=1800,
+    ).manners
+    assert (manners.background_sound, manners.background_volume_pct) == ("office-quiet", 30)
+    assert (manners.reask_after_ms, manners.filler_repeat_ms) == (4000, 1800)
+    off = session(ambience=None, reask_after_ms=0).manners
+    assert off.background_sound is None and off.reask_after_ms is None
+
+
+@pytest.mark.parametrize(
+    ("saved", "sent"),
+    [("timer", "timer"), ("ear", "ear"), ("smart", "check"), ("timer_v2", "check")],
+)
+def test_how_a_turn_ends_in_the_loops_words(saved: str, sent: str) -> None:
+    assert session(turn_detection=saved, early_answers=False).turn_taking.mode == sent
+    assert session(early_answers=False).turn_taking.early_answers is False
+
+
+def test_the_waits_and_the_ear_are_the_consoles(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in {
+        "own_loop_unfinished_wait_ms": 900,
+        "own_loop_number_wait_ms": 3000,
+        "own_loop_noise_wait_ms": 1500,
+        "own_loop_speech_threshold_percent": 45,
+        "own_loop_min_speech_ms": 180,
+    }.items():
+        monkeypatch.setattr(get_settings(), name, value)
+    sent = session()
+    waits = sent.turn_taking
+    assert (waits.unfinished_wait_ms, waits.number_wait_ms, waits.noise_wait_ms) == (
+        900,
+        3000,
+        1500,
+    )
+    assert (sent.hearing.threshold, sent.hearing.min_speech_ms) == (0.45, 180)
+
+
+def test_a_call_listens_for_its_own_languages_and_english() -> None:
+    table = call_words.table("turn_taking.listening")
+    telugu, hindi = session().turn_taking, session(languages_extra=("hi-IN",)).turn_taking
+    assert set(table["te"]) | set(table["en"]) <= set(telugu.listening)
+    assert not set(table["hi"]) & set(telugu.listening)
+    assert set(table["hi"]) <= set(hindi.listening)
+    stalls = call_words.table("turn_checks.stall_words")["te"]
+    assert set(stalls["acknowledgements"]) <= set(telugu.listening)
+    assert set(stalls["waits"]) <= set(telugu.stop)
+    assert "nine" in telugu.digits and telugu.number_question
+
+
+def test_an_edited_word_list_reaches_the_next_call() -> None:
+    edited = {**call_words.shipped()["turn_taking.listening"], "te": ["zzword"]}
+    call_words.install({"turn_taking.listening": edited})
+    try:
+        assert "zzword" in session().turn_taking.listening
+    finally:
+        call_words.install(None)
+
+
+def test_a_studio_voice_reads_figures_the_way_the_founder_has_them_said() -> None:
+    studio = {"engine_voice_id": None, "engine_byok_voice_id": "v1"}
+    assert session(**studio).speaking.read_numbers_as == "en-IN", (
+        "Telugu prices are said in English"
+    )
+    assert session(**studio, language_primary="hi-IN").speaking.read_numbers_as is None
+    assert session().speaking.read_numbers_as is None, "Bulbul has no such setting"
+    assert session(languages_extra=("hi-IN",)).speaking.other_languages == ["hi-IN"]
+
+
+def test_each_engine_has_its_own_way_for_agents_with_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "thinnest_turn_detection", "timer")
+    monkeypatch.setattr(cfg, "own_loop_turn_detection", "timer_v2")
+    monkeypatch.setattr(cfg, "thinnest_timer_turn_silence_ms", 400)
+    monkeypatch.setattr(cfg, "thinnest_turn_silence_ms", 250)
+    monkeypatch.setattr(cfg, "engine", "thinnest")
+    assert platform_turn_detection() == "timer"
+    assert platform_turn_detection("pipecat") == "timer_v2"
+    assert platform_turn_silence_ms("timer") == 400
+    monkeypatch.setattr(cfg, "engine", "pipecat")
+    assert platform_turn_detection() == "timer_v2"
+    assert platform_turn_silence_ms("timer") == 250, "ours counts from the last sound in any mode"
+
+
+def test_what_a_screen_may_offer_on_each_engine() -> None:
+    assert turn_detection_modes("pipecat") == ("timer", "ear", "timer_v2")
+    assert turn_detection_modes("bolna") == ()
+    assert "smart" in turn_detection_modes("thinnest")
+    assert turn_pause_counts("pipecat", "timer_v2")
+    assert not turn_pause_counts("thinnest", "timer_v2")
+
+
+def test_a_call_is_stamped_with_what_it_really_ran_on() -> None:
+    config = agent(thinking_delay_ms=1700).config
+    stamp = stamp_of(config, PipecatEngine())
+    assert (stamp["turn_detection"], stamp["filler_delay_ms"]) == ("ear", 1700)
+
+
+# -- what the loop reports ---------------------------------------------------------------------
+
+
+def report(*timings: TurnTiming, turns: list[ReportedTurn] | None = None) -> CallReport:
+    ended = datetime.now(UTC)
+    return CallReport(
+        engine_call_id="pipecat:t:c",
+        carrier_call_id="c",
+        end_reason="caller_hung_up",
+        answered_at=ended - timedelta(seconds=60),
+        ended_at=ended,
+        prompt_sha256="x",
+        turns=turns or [],
+        timings=list(timings),
+    )
+
+
+STEPS = TurnTiming(
+    turn=0,
+    caller_stopped_ms=5000,
+    heard_ms=900,
+    decided_ms=950,
+    asked_ms=260,
+    first_token_ms=1000,
+    first_sentence_ms=1200,
+    first_audio_ms=1100,
+    answer_audio_ms=1500,
+    filler_first=True,
+)
+
+
+def test_every_step_of_a_turn_reaches_the_call_record() -> None:
+    timeline = report_timeline(report(STEPS))
+    assert timeline is not None
+    turn = timeline.turns[0]
+    assert turn.turn == 1 and turn.caller_stopped_at_ms == 5000
+    assert (turn.recogniser_ms, turn.wait_before_decision_ms, turn.ear_check_ms) == (900, 950, 50)
+    assert (turn.model_asked_ms, turn.model_first_sentence_ms, turn.voice_ms) == (260, 740, 300)
+    assert (turn.first_sound_ms, turn.first_sound_kind, turn.answer_ms) == (1100, "filler", 1500)
+
+
+def test_a_slow_answer_behind_a_filler_is_still_a_slow_answer() -> None:
+    quality = report_quality(report(STEPS))
+    assert quality is not None
+    assert quality.answer_ms_median == 1500, "not left out because a filler came first"
+    assert quality.reply_ms_median == 1100
+    assert quality.first_token_ms_median == 740, "from the model being asked"
+
+
+def test_a_report_from_an_older_loop_still_reads() -> None:
+    old = report(
+        TurnTiming(turn=0, first_token_ms=420, first_audio_ms=900),
+        TurnTiming(turn=1, first_token_ms=500, first_audio_ms=600, filler_first=True),
+    )
+    quality, timeline = report_quality(old), report_timeline(old)
+    assert quality is not None and timeline is not None
+    assert (quality.answer_ms_median, quality.first_token_ms_median) == (900, 500)
+    assert [turn.answer_ms for turn in timeline.turns] == [900, None]
+
+
+def test_dead_air_is_there_for_the_healer_to_see() -> None:
+    quality = report_quality(
+        report(
+            STEPS,
+            turns=[
+                ReportedTurn(speaker="agent", text="a", start_ms=0, end_ms=2000),
+                ReportedTurn(speaker="caller", text="b", start_ms=3000, end_ms=4000),
+                ReportedTurn(speaker="agent", text="c", start_ms=16_500, end_ms=18_000),
+            ],
+        )
+    )
+    assert quality is not None
+    assert (quality.long_silences, quality.longest_silence_s) == (1, 12.5)
+
+
+def test_a_turn_of_a_later_part_is_on_the_calls_clock() -> None:
+    moved = on_the_calls_clock(report(STEPS), 60_000)
+    assert moved.timings[0].caller_stopped_ms == 65_000
+    assert moved.timings[0].heard_ms == 900

@@ -74,6 +74,8 @@ curl -fsS https://voice.calevate.tech/healthz
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
 From then on every deploy includes it when its code changed, and three alarms watch it while calls use
 it: `voice_loop_down`, `voice_loop_secret_refused` and `voice_loop_full` (`runbooks/alarm-index.md`).
+Outgoing calls stop by themselves meanwhile (`engine_dial_hold`) and go on when it answers: nobody is rung
+to hear silence. People who ring in are not protected by this.
 
 To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
 
@@ -198,6 +200,10 @@ Logs are one JSON line each and hold ids, never words or numbers:
 | `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page |
 | `recording_failed`, then `gave_up` for `recording` | The store did not take the audio | The signed address has expired or the store is down. The call is billed and its transcript kept |
 | `report_failed`, then `report_lost` | Our API was down for over five minutes | The API settles the call from the carrier's facts; its transcript is gone |
+| `own_voice_heard`, more than now and then | The agent's voice is coming back down the line | The carrier's echo cancelling. Nothing was lost: the words were the agent's and were dropped |
+| `caller_taken_as_finished`, often | A noise goes on behind callers, and they are answered late | **How sure it must be that a sound is speech** in Platform configuration, a little higher |
+| `turn_not_checked` | The check of whether a caller had finished took over a second or failed. They were answered without it | Gemini's status. **Ear** instead of **Silence + check** does without it |
+| `number_question_unreadable` | The phone-number list on Ops > Call words is not a pattern | Put that entry back |
 | `stream_lost` | The carrier sent no audio for 20 seconds and did not close | The carrier's own status. The call was closed |
 | `call_clock_failed`, `call_failed` | A defect of ours | Find the `engine_call_id` and the `exception` in the line and open an issue. Other calls are unaffected |
 

@@ -39,6 +39,7 @@ from calevate_shared.voice_session import (
     VoiceSession,
 )
 from pydantic import SecretStr
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +60,7 @@ from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
@@ -95,6 +97,9 @@ PART_REPORT_WAIT_S: Final = 3.0
 #: What a caller who comes back is given at the least, however little of the call's own limit is
 #: left: enough to be told nobody is free and to agree a call-back.
 CAME_BACK_AT_LEAST_S: Final = 45
+#: Streams whose address carried no claim of ours that the phone company is asked about in a
+#: minute. Every address we write carries one, so this is for a carrier that drops it.
+UNSIGNED_A_MINUTE: Final = 30
 #: An answered call at least this long has something on its recording.
 RECORDING_EXPECTED_S: Final = 10
 
@@ -138,8 +143,9 @@ def verify_loop(header: str | None) -> bool:
 
 
 class NotYetError(Exception):
-    """The call so far is still on its way from the loop the caller was on: ask again. Expected,
-    and nobody's fault, so not an error of ours that wakes anybody."""
+    """What this call needs is still on its way to us: what was said so far, from the loop the
+    caller was on, or the phone company's id of a call we have only just placed. Ask again.
+    Expected, and nobody's fault, so not an error of ours that wakes anybody."""
 
 
 class _RefusedError(Exception):
@@ -194,13 +200,16 @@ async def _note_refusal(refused: _RefusedError) -> None:
 
 async def _open(request: OpenSession) -> VoiceSession:
     claim = await _claim(request)
-    if claim.engine_call_id is not None:
+    if claim.engine_call_id:
         try:
             tenant_id, call_id = records.parse_call_ref(claim.engine_call_id)
         except ProblemError:
             raise _RefusedError("call_unknown") from None
         return await _take(tenant_id, call_id, request, claim)
     held = await records.find_call(request.carrier_call_id)
+    if held is None and claim.engine_call_id is not None:
+        # One we placed, picked up before its dial had told us the phone company's id for it.
+        raise NotYetError
     if held is None:
         held = await _answer(request, claim)
     return await _take(*held, request, claim)
@@ -214,6 +223,8 @@ async def _claim(request: OpenSession) -> CallClaim:
         if claim is None or claim.carrier_call_id not in ("", request.carrier_call_id):
             raise _RefusedError("claim_not_ours")
         return claim
+    if not await _may_ask_the_phone_company():
+        raise _RefusedError("claim_not_ours")
     stated = await carrier(request.carrier).call(request.carrier_call_id)
     if stated is None or stated.terminal:
         raise _RefusedError("call_unknown")
@@ -224,6 +235,20 @@ async def _claim(request: OpenSession) -> CallClaim:
         from_number=stated.from_number,
         to_number=stated.to_number,
     )
+
+
+async def _may_ask_the_phone_company() -> bool:
+    """Anybody can open the loop's address and name a call. Each one asked about is one or two
+    requests out of the limit our dials share, so strangers get a fixed share of it."""
+    key = f"calevate:voice:unsigned:{int(datetime.now(UTC).timestamp()) // 60}"
+    try:
+        asked = int(await get_redis().incr(key))
+        if asked == 1:
+            await get_redis().expire(key, 120)
+    except RedisError as exc:
+        log.warning("voice_unsigned_uncounted", extra={"error": type(exc).__name__})
+        return True
+    return asked <= UNSIGNED_A_MINUTE
 
 
 # --- a call that came in --------------------------------------------------------------------

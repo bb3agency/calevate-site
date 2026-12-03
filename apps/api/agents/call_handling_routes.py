@@ -74,7 +74,12 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
-from apps.api.engine.hosted_platform import CallSetting, settings_not_followed
+from apps.api.engine.hosted_platform import (
+    CallSetting,
+    settings_not_followed,
+    turn_detection_modes,
+    turn_pause_counts,
+)
 
 Session = Annotated[AsyncSession, Depends(db)]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
@@ -1018,8 +1023,12 @@ class AgentTurnDetectionOut(BaseModel):
     agent_id: UUID
     turn_detection: TurnDetection | None
     turn_detection_effective: TurnDetection
-    #: The console's `thinnest_turn_detection`, which `null` follows.
+    #: The console's mode for the engine in use, which `null` follows.
     console_turn_detection: TurnDetection
+    #: The modes a call on that engine tells apart, in the order a screen offers them.
+    modes: list[TurnDetection]
+    #: Whether the pause below counts in the mode this agent's calls use.
+    uses_pause: bool
     #: The pause this agent's calls are sent, and the level that chose it. On an agent put
     #: on `timer` here with no pause of its own or its account's it is the console's
     #: `thinnest_timer_turn_silence_ms` (D-903).
@@ -1039,7 +1048,9 @@ def _turn_out(handling: AgentCallHandling) -> AgentTurnDetectionOut:
         agent_id=handling.agent_id,
         turn_detection=handling.turn_detection,
         turn_detection_effective=handling.turn_detection_effective,
-        console_turn_detection=get_settings().thinnest_turn_detection,
+        console_turn_detection=call_handling.platform_turn_detection(),
+        modes=list(turn_detection_modes(get_engine())),
+        uses_pause=turn_pause_counts(get_engine(), handling.turn_detection_effective),
         turn_silence_ms_effective=pause.ms,
         turn_silence_source=pause.source,
     )

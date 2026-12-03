@@ -41,6 +41,10 @@ _LAST_CALLS_S: Final = 20.0
 _LAST_REPORTS_S: Final = 60.0
 #: The carrier's own close code for "try again later".
 _BUSY: Final = 1013
+#: Sockets open at once that are not calls yet. Anybody can open one, and a call takes its place
+#: among `max_calls` only once our API has said it is one, so this is the memory they may hold and
+#: never the room for callers.
+_MOST_STRANGERS: Final = 500
 #: Between two askings of whether our API takes this loop's secret.
 _STANDING_EVERY_S: Final = 60.0
 #: While the answer is not yes, so a secret just corrected is not still called wrong for a minute.
@@ -63,13 +67,23 @@ class Board:
         self.live: set[Call] = set()
 
     @property
+    def calls(self) -> int:
+        """Calls our API has opened. A socket that never says a carrier's first words, or names a
+        call that is not ours, is not one: ten silent strangers would otherwise be a full loop."""
+        return len(self.live)
+
+    @property
     def full(self) -> bool:
-        return self.draining or self.sockets >= self.max_calls
+        return (
+            self.draining
+            or self.calls >= self.max_calls
+            or self.sockets - self.calls >= _MOST_STRANGERS
+        )
 
     def facts(self) -> dict[str, Any]:
         return {
             "status": "draining" if self.draining else "ok",
-            "calls": self.sockets,
+            "calls": self.calls,
             "max_calls": self.max_calls,
             "full": self.full,
             "refused": self.refused,
@@ -156,11 +170,17 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
             # Refused before the socket is accepted, so the carrier sees a failed connection
             # and not a call that goes quiet.
             board.refused += 1
-            logger.bind(calls=board.sockets).warning("call_refused_full")
+            logger.bind(calls=board.calls, sockets=board.sockets).warning("call_refused_full")
             await websocket.close(code=_BUSY)
             return
         board.sockets += 1
         call: Call | None = None
+        taken: list[Call] = []
+
+        def connected(opened: Call) -> None:
+            taken.append(opened)
+            board.live.add(opened)
+
         try:
             await websocket.accept()
             call = await talk(
@@ -168,12 +188,12 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
                 websocket.query_params.get("body"),
                 cfg,
                 client,
-                on_connected=board.live.add,
+                on_connected=connected,
             )
         finally:
             board.sockets -= 1
-            if call is not None:
-                board.live.discard(call)
+            # However it ended: a call left here would hold a caller's place for ever.
+            board.live.difference_update(taken)
         if call is None:
             return
         board.settling += 1

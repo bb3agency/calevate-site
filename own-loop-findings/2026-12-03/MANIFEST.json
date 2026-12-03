@@ -1,9 +1,25 @@
 {
  "read": "2026-12-03",
- "source": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+ "source": {
+  "cartesia": "https://docs.cartesia.ai/build-with-cartesia/capability-guides/<name>.md, and /use-the-api/tts-websocket/buffering.md",
+  "exotel": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+  "google": "https://ai.google.dev/gemini-api/docs/thinking.md.txt",
+  "pipecat": "https://docs.pipecat.ai (api-reference/server/utilities/turn-detection, pipecat/fundamentals, pipecat/learn), and https://raw.githubusercontent.com/pipecat-ai/smart-turn/main/README.md",
+  "sarvam": "https://docs.sarvam.ai/api/api-guides-tutorials (speech-to-text/how-to/keyterms, text-to-speech/bulbul-v3-best-practices)"
+ },
  "sha256": {
+  "cartesia/advanced-capabilities.md": "51b34fb39d7bc0a5e5f1b946edca6bac1eeafb4d32cfb973f56720f09f47db53",
+  "cartesia/buffering.md": "b78e29d2b031d44a795d75536acdeaea39ee654ebda0d78443892abd851929a8",
+  "cartesia/text-normalization.md": "a307df6ebcdd952c9783700b6c4a24b19628f4253b5c1225331b49b84b141e6f",
   "exotel/connect-applet-for-agent-handover.md": "9b07e20e865e7fc101003843cc7b49e807e283b34c7db9973c3297b1542bcd05",
   "exotel/connect-voice-ai-with-flow-api.md": "a731cf1fa06a18fb0dcb3af89232bd5fc68cf3716982a4899604fee381aeab22",
-  "exotel/voicebot-applet.md": "2e9d9760c31b088a52a8359a52425b5f4982cd30cae21a0cf104de20e3fc49f1"
+  "exotel/voicebot-applet.md": "2e9d9760c31b088a52a8359a52425b5f4982cd30cae21a0cf104de20e3fc49f1",
+  "google/thinking.md": "77f9e6c3b256e08eca2ea09429889db756e272af538792604f0ff6c31be4f127",
+  "pipecat/interruptions.md": "fb96c93152e25bcff4d7075d9c72aa97f035453cf70763d96db0e47e53b4c26a",
+  "pipecat/smart-turn-overview.md": "d0129c8f81e4f09b8585c0b1da5070e2ae4401b52cbcd41abaff23fe5655bb6f",
+  "pipecat/smart-turn-README.md": "ddac4b3e1346e43c1a04ed751af35a0bca86f677ca7dddc371da489a6d2b4d46",
+  "pipecat/speech-input.md": "6151f904b08049edb124c4c69da75ce088f909cb2e5bce143ed254bcbd358b00",
+  "sarvam/speech-to-text_keyterms.md": "c02dbd9f2e8a10307be165adeb3efa49df490650f2508fb7f54a4b5f3cd3b5b1",
+  "sarvam/text-to-speech_bulbul-v3-best-practices.md": "d47df84acc740266320cc7c20f0d7a6e66453a1045a8a84c84406ba756a9f44f"
  }
 }

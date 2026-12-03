@@ -25,7 +25,8 @@ import {
   type TurnDetection,
 } from "@/lib/api/callHandling";
 
-/** The console's own words for each mode (`config_catalog` `thinnest_turn_detection`). */
+/** The console's own words for each mode (`config_catalog` `thinnest_turn_detection` and
+ *  `own_loop_turn_detection`). */
 export const TURN_DETECTION_LABELS: Record<TurnDetection, string> = {
   timer: "Silence",
   ear: "Ear",
@@ -35,20 +36,20 @@ export const TURN_DETECTION_LABELS: Record<TurnDetection, string> = {
 
 /** The pause this agent's calls use beside the mode, and whose it is. */
 function pauseInForce(data: AgentTurnDetection): string {
-  if (data.turn_detection_effective === "timer_v2") return "pause not used";
+  if (!data.uses_pause) return "pause not used";
   return `pause ${formatPause(data.turn_silence_ms_effective)}, ${sourceLabel(data.turn_silence_source).toLowerCase()}`;
 }
 
 const FOLLOW = "console";
 type Choice = TurnDetection | typeof FOLLOW;
 
-const INFO =
-  "Silence ends the caller's turn after the pause above, counted from their last words. Ear " +
-  "listens live and waits through a pause mid-sentence; it does not use the pause. Smart lets " +
-  "a model judge, and replies start later. Silence + check asks a quick AI check at each " +
-  "pause whether the caller has finished; it does not use the pause. Set one here to try it on this agent alone; every " +
-  "other agent keeps the console's mode. Put on Silence here with no pause of its own, the " +
-  "agent starts from the console's pause for that trial.";
+const MODE_INFO: Record<TurnDetection, string> = {
+  timer: "Silence ends the caller's turn after the pause above.",
+  ear: "Ear listens live and waits when the caller stopped in the middle of a sentence.",
+  smart: "Smart lets a model judge, and replies start later.",
+  timer_v2: "Silence + check asks a quick AI check whether the caller has finished.",
+};
+const INFO = "Set one here to try it on this agent alone. Every other agent keeps the console's mode.";
 
 export function TurnDetectionRow({
   tenantId,
@@ -92,7 +93,7 @@ export function TurnDetectionRow({
             ? "Follows the console"
             : `This agent only; the console is on ${consoleMode}`
         }
-        info={<p>{INFO}</p>}
+        info={<p>{[...data.modes.map((mode) => MODE_INFO[mode]), INFO].join(" ")}</p>}
         value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]} · ${pauseInForce(data)}`}
         action={
           editing || !write.allowed ? undefined : (
@@ -124,7 +125,7 @@ export function TurnDetectionRow({
               label="Turn detection"
               options={[
                 { value: FOLLOW, label: "Console" },
-                ...(Object.keys(TURN_DETECTION_LABELS) as TurnDetection[]).map((mode) => ({
+                ...data.modes.map((mode) => ({
                   value: mode,
                   label: TURN_DETECTION_LABELS[mode],
                 })),

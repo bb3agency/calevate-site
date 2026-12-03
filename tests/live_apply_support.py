@@ -17,6 +17,17 @@ from sqlalchemy import text
 async def drain_live_apply(tenant_id: UUID | None = None, *, max_jobs: int = 50) -> list[str]:
     """Walk the open runs for `tenant_id` (or the platform's when None). Returns outcomes."""
     outcomes: list[str] = []
+    if tenant_id is not None:
+        # A platform run another test left pending absorbs this client's save. Walked as this
+        # client's own, not as every account in the test database.
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE live_apply_runs SET scope = 'tenant', tenant_id = :tid "
+                    "WHERE scope = 'platform' AND status = 'pending'"
+                ),
+                {"tid": tenant_id},
+            )
     for _ in range(max_jobs):
         async with untenanted_session() as session:
             run_id = (

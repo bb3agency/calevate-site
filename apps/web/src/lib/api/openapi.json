@@ -5201,6 +5201,19 @@
             "title": "Console Turn Detection",
             "type": "string"
           },
+          "modes": {
+            "items": {
+              "enum": [
+                "timer",
+                "ear",
+                "smart",
+                "timer_v2"
+              ],
+              "type": "string"
+            },
+            "title": "Modes",
+            "type": "array"
+          },
           "turn_detection": {
             "anyOf": [
               {
@@ -5240,6 +5253,10 @@
             ],
             "title": "Turn Silence Source",
             "type": "string"
+          },
+          "uses_pause": {
+            "title": "Uses Pause",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5247,6 +5264,8 @@
           "turn_detection",
           "turn_detection_effective",
           "console_turn_detection",
+          "modes",
+          "uses_pause",
           "turn_silence_ms_effective",
           "turn_silence_source"
         ],

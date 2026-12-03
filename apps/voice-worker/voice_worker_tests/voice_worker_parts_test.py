@@ -8,7 +8,7 @@ import logging
 import re
 import wave
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, Literal, cast
 
 import httpx
 import numpy as np
@@ -29,7 +29,7 @@ from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
-from voice_worker.recorder import Recorder
+from voice_worker.recorder import Recorder, start_recording
 
 from voice_worker_tests.conftest import session_for, worker_settings
 from voice_worker_tests.fake_carrier import claim_query
@@ -201,6 +201,31 @@ async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     assert not path.exists()
 
 
+async def test_a_full_disk_costs_the_recording_and_never_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Full:
+        def write(self, _audio: bytes) -> int:
+            raise OSError(28, "No space left on device")
+
+        def close(self) -> None:
+            raise OSError(28, "No space left on device")
+
+    recorder = Recorder()
+    recorder._files["agent"].close()
+    recorder._files["agent"] = cast("IO[bytes]", Full())
+    for side in ("caller", "agent", "caller"):
+        recorder.add(cast("Literal['caller', 'agent']", side), bytes(320))
+    assert await recorder.finish() is None
+    recorder.discard()
+
+    def nowhere(**_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("voice_worker.recorder.tempfile.TemporaryDirectory", nowhere)
+    assert start_recording() is None
+
+
 # -- logs --------------------------------------------------------------------------------------
 
 
@@ -235,7 +260,7 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
 def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
     """The founder's words come with the call. An API older than this loop sends none, and then
     the file says it, in the call's language."""
-    sent = a_session("te-IN", "sarvam", own_lines={"trouble": "The founder wrote this."})
+    sent = a_session("te-IN", "sarvam", own_lines={"te-IN": {"trouble": "The founder wrote this."}})
     assert line_for("trouble", sent) == "The founder wrote this."
     language = sent.speaking.language
     assert line_for("time_up", sent) == voice_lines.said("time_up", language).text
@@ -243,6 +268,8 @@ def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
         line_for("trouble", a_session("te-IN", "sarvam"))
         == voice_lines.said("trouble", language).text
     )
+    # The caller changed the language, and nothing was sent for it.
+    assert line_for("trouble", sent, "hi-IN") == voice_lines.said("trouble", "hi-IN").text
     assert all(stand_in_voice())
 
 

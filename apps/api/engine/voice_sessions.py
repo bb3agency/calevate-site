@@ -10,17 +10,20 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Final, Literal, cast
 
-from calevate_shared import voice_lines
+from calevate_shared import call_words, voice_lines
 from calevate_shared.call_script import fill_spoken_line, substitute_variables
 from calevate_shared.engine import (
     AgentConfig,
     HandoffSpec,
+    TurnDetection,
     call_temperature,
     compose_engine_prompt,
     compose_first_utterance,
 )
 from calevate_shared.events import CallDirection
+from calevate_shared.spoken_style import style_for
 from calevate_shared.voice_session import (
     LINE_TOOLS,
     CallManners,
@@ -32,6 +35,7 @@ from calevate_shared.voice_session import (
     SpeakingConfig,
     SpeechProvider,
     ThinkingConfig,
+    TurnTaking,
     VoiceSession,
 )
 from pydantic import SecretStr
@@ -48,6 +52,20 @@ from apps.api.engine.own_stack import (
 )
 from apps.api.engine.thinnest_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.voice_records import HeldAgent
+
+#: Our turn detection in the loop's words. `smart` is ThinnestAI's name for a model that judges the
+#: end of a turn.
+_TURN_MODES: Final[dict[TurnDetection, Literal["timer", "ear", "check"]]] = {
+    "timer": "timer",
+    "ear": "ear",
+    "smart": "check",
+    "timer_v2": "check",
+}
+_OfficeSound = Literal["office", "office-quiet"]
+#: Cartesia reads digits, dates and amounts by the locale it is told, apart from the language it
+#: speaks (`own-loop-findings/2026-12-03/cartesia/advanced-capabilities.md`, "Hindi voice, English
+#: digit reading"). This is the one for a language whose figures are said the English way.
+_ENGLISH_FIGURES: Final = "en-IN"
 
 
 def call_prompt(agent: HeldAgent) -> str:
@@ -81,6 +99,55 @@ def _speaking(cfg: AgentConfig) -> SpeakingConfig:
         volume=float(tuning.volume) if tuning is not None and tuning.volume is not None else None,
         emotion=tuning.emotion if tuning is not None else None,
         dictionary_id=tuning.dictionary_id if tuning is not None else None,
+        other_languages=list(cfg.languages_extra),
+        read_numbers_as=_ENGLISH_FIGURES
+        if provider == STUDIO_PROVIDER and _figures_in_english(cfg.language_primary)
+        else None,
+    )
+
+
+def _figures_in_english(language: str) -> bool:
+    """Whether the founder's number rules for `language` have prices said the English way
+    (`spoken_style.json`, `number_rules`). The model is told to write them in words; this is for
+    the digits it lets through."""
+    style = style_for(language)
+    return style is not None and not style.native_price_words
+
+
+def _turn_taking(cfg: AgentConfig) -> TurnTaking:
+    """The word lists as they stand now, for the languages this agent speaks and English, which
+    every call has some of."""
+    settings = get_settings()
+    spoken = dict.fromkeys(
+        tag.split("-")[0].lower() for tag in (cfg.language_primary, *cfg.languages_extra, "en-IN")
+    )
+    stalls = call_words.table("turn_checks.stall_words")
+
+    def listed(name: str, stall: str = "") -> list[str]:
+        by_language = call_words.table(f"turn_taking.{name}")
+        found: dict[str, None] = {}
+        for language in spoken:
+            found.update(dict.fromkeys(by_language.get(language, ())))
+            found.update(dict.fromkeys(stalls.get(language, {}).get(stall, ())))
+        return list(found)
+
+    return TurnTaking(
+        mode=_TURN_MODES[cfg.turn_detection],
+        early_answers=cfg.early_answers,
+        unfinished_wait_ms=settings.own_loop_unfinished_wait_ms,
+        number_wait_ms=settings.own_loop_number_wait_ms,
+        noise_wait_ms=settings.own_loop_noise_wait_ms,
+        listening=listed("listening", "acknowledgements"),
+        stop=listed("stop", "waits"),
+        more_to_come=listed("more_to_come"),
+        digits=[
+            *call_words.words("turn_checks._DIGIT_WORDS.1"),
+            *call_words.words("turn_checks._DIGIT_WORDS.2"),
+            call_words.say("turn_checks._DIGIT_WORDS.3"),
+            *call_words.words("turn_checks._DIGIT_WORDS.4"),
+            *call_words.words("turn_taking.english_digits"),
+        ],
+        number_question=call_words.say("turn_checks._PHONE_NUMBER"),
     )
 
 
@@ -112,6 +179,10 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         end_after_silence_s=cfg.end_after_silence_seconds,
         filler_lines=list(cfg.filler_lines)[:20],
         filler_after_ms=cfg.thinking_delay_ms,
+        filler_repeat_ms=cfg.thinking_repeat_ms,
+        reask_after_ms=cfg.reask_after_ms or None,
+        background_sound=cast(_OfficeSound | None, cfg.ambience),
+        background_volume_pct=cfg.ambience_volume_pct,
         leave_on_voicemail=placed and cfg.detect_machines,
         goodbye_wait_ms=settings.own_loop_goodbye_wait_ms,
         nudge_answer_ms=settings.own_loop_nudge_answer_ms,
@@ -184,6 +255,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             language=None if cfg.languages_extra else cfg.language_primary,
             keyterms=hearing_terms(cfg),
             silence_ms=min(max(cfg.turn_silence_ms, 100), 3000),
+            threshold=settings.own_loop_speech_threshold_percent / 100,
+            min_speech_ms=settings.own_loop_min_speech_ms,
         ),
         thinking=ThinkingConfig(
             model=in_call_model(cfg),
@@ -198,12 +271,15 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             if speaking.provider != CLEAR_PROVIDER
             else None,
         ),
+        turn_taking=_turn_taking(cfg),
         tools=session_tools(agent, secret=call.secret, call_ref=call.ref),
         hand_over=HandOver(trigger=call.hand_over.trigger, say_before=call.hand_over.spoken_line)
         if call.hand_over is not None and (agent.override is None or agent.forward is not None)
         else None,
         manners=_manners(agent, direction=call.direction, time_limit_s=call.time_limit_s),
-        own_lines=voice_lines.lines_for(cfg.language_primary),
+        own_lines={
+            tag: voice_lines.lines_for(tag) for tag in (cfg.language_primary, *cfg.languages_extra)
+        },
         recording_url=SecretStr(call.recording_url) if call.recording_url else None,
         part=call.part,
         came_back=call.came_back,

@@ -4,7 +4,7 @@ deployment with every key it needs, and what the loop says about one ordinary ca
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -13,8 +13,9 @@ from uuid import UUID
 from apps.api.core import settings as settings_module
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine import carriers
+from apps.api.engine import carriers, pipecat
 from apps.api.engine import voice_records as records
+from apps.api.engine.loop_health import LoopStanding
 from calevate_shared.engine import AvailableNumber, NumberSearch, NumberSpec, ProvisionedNumber
 from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
 from sqlalchemy import text
@@ -30,6 +31,15 @@ LOOP_SETTINGS: dict[str, Any] = {
     "voice_worker_stream_url": "wss://loop.example.test",
     "webhook_base_url": "https://hooks.example.test",
 }
+
+
+def loop_says(standing: LoopStanding) -> Callable[[Any], Awaitable[LoopStanding]]:
+    """What `pipecat.loop_standing` is replaced by: no test has a loop to ask."""
+
+    async def said(_cfg: Any) -> LoopStanding:
+        return standing
+
+    return said
 
 
 class FakeCarrier(carriers.PlivoCarrier):
@@ -104,9 +114,11 @@ def configured(carrier: carriers.Carrier, **more: Any) -> Iterator[None]:
     token = settings_module._pinned.set(cfg)
     before = dict(carriers._CARRIERS)
     carriers.install_carrier(carrier)
+    asked, pipecat.loop_standing = pipecat.loop_standing, loop_says("takes_calls")
     try:
         yield
     finally:
+        pipecat.loop_standing = asked
         carriers._CARRIERS.clear()
         carriers._CARRIERS.update(before)
         settings_module._pinned.reset(token)

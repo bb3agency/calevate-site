@@ -341,6 +341,16 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per search (`worker/in_call_knowledge`).
     "in_call_knowledge_passages": AppliesRule(LIVE),
     "in_call_knowledge_chars": AppliesRule(LIVE),
+    # Stamped on every agent at publish, like `thinnest_turn_detection`.
+    "own_loop_turn_detection": AppliesRule(
+        LIVE_AGENTS, f"saving it moves every live agent on our own call loop onto it{_NOW}"
+    ),
+    # Read when a call's audio arrives (`engine/voice_sessions.build_session`).
+    "own_loop_unfinished_wait_ms": AppliesRule(LIVE),
+    "own_loop_number_wait_ms": AppliesRule(LIVE),
+    "own_loop_noise_wait_ms": AppliesRule(LIVE),
+    "own_loop_speech_threshold_percent": AppliesRule(LIVE),
+    "own_loop_min_speech_ms": AppliesRule(LIVE),
     # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.

@@ -565,6 +565,24 @@ class Settings(BaseSettings):
     #: reads them between two turns, so more is slower.
     in_call_knowledge_passages: int = Field(default=4, ge=1, le=10)
     in_call_knowledge_chars: int = Field(default=2400, ge=500, le=8000)
+    #: How an agent on our own loop knows the caller has finished, when an operator set none of
+    #: its own (`thinnest_turn_detection` is ThinnestAI's). `timer`: the pause alone. `ear`: it
+    #: also waits through a pause in the middle of a sentence or of a phone number, read from the
+    #: words. `timer_v2`: as `ear`, and the model is asked when the words cannot say.
+    own_loop_turn_detection: Literal["timer", "ear", "timer_v2"] = "ear"
+    #: The longest an agent on our own loop waits for a caller who stopped in the middle of a
+    #: sentence, and in the middle of a phone number, before it answers what it has.
+    own_loop_unfinished_wait_ms: int = Field(default=1200, ge=0, le=5000)
+    own_loop_number_wait_ms: int = Field(default=2500, ge=0, le=8000)
+    #: A fan or a road can keep the recogniser hearing speech after the caller has finished. With
+    #: no new word for this long, they have.
+    own_loop_noise_wait_ms: int = Field(default=2000, ge=500, le=10_000)
+    #: How sure the recogniser must be that a sound is speech, and how long the sound must last.
+    #: Both are Sarvam's own defaults
+    #: (`own-loop-findings/2026-12-02/sarvam/speech-to-text_realtime-streaming.md`, 0.3 and 250):
+    #: higher keeps noise out and may miss a short "haan".
+    own_loop_speech_threshold_percent: int = Field(default=30, ge=5, le=95)
+    own_loop_min_speech_ms: int = Field(default=250, ge=50, le=1000)
     #: Earlier calls with a caller an agent that remembers them is told about, where the engine
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.

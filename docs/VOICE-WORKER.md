@@ -38,9 +38,12 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `voice_worker/api_client.py` | Our API: open, report, hand-over, tools, the recording |
 | `voice_worker/providers.py` | Sarvam, Gemini and Cartesia, and where Pipecat's own services are overridden |
 | `voice_worker/stages.py` | The three points where a call is watched |
+| `voice_worker/turn_taking.py` | Has the caller finished, are they only listening, is it the agent's own voice |
 | `voice_worker/manners.py` | When it opens, waits, asks, recovers and hangs up: one clock |
 | `voice_worker/ledger.py` | What was really said, heard and spent |
 | `voice_worker/guard.py` | What the model wrote, made fit to be said |
+| `voice_worker/letters.py` | Which of the agent's languages a line is in |
+| `voice_worker/ambience.py` | The office sound, made from noise when the process starts |
 | `voice_worker/tools.py` | The business's tools, hang up, recorded message, hand-over |
 | `voice_worker/recorder.py` | Both sides of the call on disk, then one stereo file |
 | `voice_worker/lines.py` | The few sentences the loop says itself: the ones our API sends with the call, else the ones in the image (below, "What it says itself") |
@@ -60,22 +63,53 @@ before a release", says what it covers.
 
 ## How it behaves
 
-- **Turns** are Sarvam's to decide (`saaras:v4`, its own detector, `stream_type=fast`). No local
-  detector runs: one not made for Indian lines holds turns open on a fan or a passing bus.
-- **Talking over the agent.** With `interrupt_words` above 1, that many words stop it. Fewer do not,
-  and stay in the transcript. A short answer spoken over the agent's last two seconds is answered
-  once it stops: "yes" over the end of a question is the answer.
+- **When a turn ends.** Sarvam hears the pause (`saaras:v4`, its own detector, `stream_type=fast`).
+  What its words mean for the turn depends on the agent's turn detection
+  (`turn_taking.FinishedTurn`): on Silence the pause ends it; on Ear, the default, a sentence that
+  ends on "and" or "my", and a mobile number with digits missing, are waited for; on Silence + check
+  the agent's own model is also asked, with one second to answer. No local detector runs. Pipecat
+  carries one (Smart Turn v3.2, 8.7 MB, BSD-2, in the package already), and it knows Hindi, Marathi
+  and Bengali and neither Telugu, Tamil, Kannada nor Malayalam
+  (`own-loop-findings/2026-12-03/pipecat/smart-turn-README.md`), so the words decide.
+- **The answer is begun early.** As the pause is heard, the model is asked about the words so far.
+  Sarvam's last words for it come most of a second later, and the answer is held until they do: the
+  same words, and it is spoken at once; other words, or a caller who goes on, and it is thrown away
+  unsaid. A tool is never run early. What is thrown away is charged and is in the call's cost
+  (`thinnest_early_answers` turns it off).
+- **Talking over the agent.** `interrupt_words` of them stop it; a sound with no words never does.
+  Nor do a listener's words, however many ("haan ji, haan ji, okay"), or the agent's own voice
+  coming back down the line. "Wait" and "ఆగండి" stop it at once. What did not stop it stays in the
+  transcript, except an echo, which nobody said. A short answer spoken over the agent's last two
+  seconds is answered once it stops: "yes" over the end of a question is the answer.
+- **Noise.** A fan or a road can keep Sarvam hearing speech after the caller has finished. With no
+  new word for two seconds they are taken to have (`own_loop_noise_wait_ms`).
+- **The words it listens for** are lists by language in `call_words.json` (`turn_taking.*`), edited
+  on Ops > Call words and sent with each call, so an edit reaches the next one.
+- **Languages.** A reply in the letters of another of the agent's languages is spoken as that
+  language, from its first sentence, and so are the loop's own lines and its fillers.
+- **Figures.** The model is told to write them in words. A phone number or long code it writes in
+  digits is said digit by digit, a mobile in fives, before the voice sees it. Other digits are read
+  by the voice: Bulbul by its own rules for the language, Cartesia the English way where the
+  founder's number rules say so (Telugu), by its `normalization` field.
+- **The voice's lead-in.** The silence a voice begins with is cut to 30 ms.
 - **The opening** is said word for word. Until it has begun to sound, nothing the caller says takes
   its place, because the notices are in it. After that it can be interrupted like any other line.
 - **What was heard is what is remembered.** A reply cut off is trimmed to the sound that had played,
   in whole words, in the conversation the model sees and in the report. Where in the sentence the
   sound had got to is an ESTIMATE from its length.
-- **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye (`own_loop_goodbye_wait_ms`), unless the caller speaks.
+- **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye
+  (`own_loop_goodbye_wait_ms`), unless the caller speaks.
+- **A question nobody answered** is asked once more after `reask_after_ms`, in other words, by the
+  model. The quiet is counted from the first time of asking.
+- **A wait** is covered by one of the client's filler lines after `filler_after_ms`, and by another
+  `filler_repeat_ms` after the first, while a tool runs too.
+- **Background sound** runs under the whole call when the client chose one. Only the agent's own
+  sound counts as speech, and the recording holds both.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
   closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
   nudge (`own_loop_nudge_answer_ms`).
-- **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told to finish. Six seconds before
-  it, the agent says it must stop, so the call ends inside the carrier's own limit.
+- **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told
+  to finish. Six seconds before it, the agent says it must stop, so the call ends inside the carrier's own limit.
 - **Recorded message.** On a call we place, the model may end it when it hears one
   (`leave_on_voicemail`). It is told by what the voice says, not by a word list.
 
@@ -86,8 +120,32 @@ declines to read its instructions out. The shipped ones are in
 `packages/shared/src/calevate_shared/voice_lines.json`. The founder writes over any of them, one
 language at a time, on **Ops > Call lines**, which says which lines still need his words and what
 callers hear until then: a machine's draft (Telugu, Hindi), or the English line in a language with
-none. A saved line is sent in `VoiceSession.own_lines` when a call opens, so the next call says it
+none. The lines of every language the agent speaks are sent in `VoiceSession.own_lines` when a
+call opens, and a line is said in the language the agent is speaking then, so the next call says it
 without a deploy. The file in the image is said only for a line the API did not send.
+
+## Where a reply's time goes
+
+Whole calls against the doubles on 3 Dec 2026, six turns each, medians in milliseconds from the
+caller's last sound. The doubles take what the providers are said to: 0.8 s from Sarvam's pause to
+its final words (1.31 s from the end of speech with 0.5 s of pause,
+`own-loop-findings/2026-12-02/sarvam/pipecat-production-guide.md`, section 12), and 1 s to Gemini's
+first word (our own calls on another engine, REPORTED, `docs/evidence/latency-research-2026-10-27.md`).
+The voice answers at once, because neither voice's page gives a figure.
+
+| Step | One after the other | Begun early |
+|---|---|---|
+| The pause that ends the turn (`silence_ms`) | 250 | 250 |
+| The model is asked | 1052 | 251 |
+| Sarvam's final words, and the turn is over | 1052 | 1052 |
+| The model's first word | 2063 | 1259 |
+| The first sentence goes to the voice | 2365 | 1562 |
+| **The caller hears the answer** | **2374** | **1567** |
+
+What is left is the model and the voice. What is ours in it is under 20 ms. The first sentence takes
+as long as the model takes to write it, so a short first sentence is the cheapest way to a quicker
+answer, and both voices' pages advise against cutting one in half. Sarvam speaks nothing until it
+has 30 characters: a first sentence shorter than that waits for the next one.
 
 ## When something fails
 
@@ -99,12 +157,14 @@ without a deploy. The file in the image is said only for a line the API did not 
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
-| A tool fails or takes over 6 seconds | The agent says it did not work; it is told never to say it was done |
+| A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
+| The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
 | The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
@@ -138,8 +198,12 @@ booked on our own account when the caller came back and spoke: what they agreed 
 ## The report
 
 - Times are milliseconds from the moment the carrier's stream started, and the recording keeps the
-  same clock. `first_token_ms` and `first_audio_ms` count from the caller's last sound: the silence
-  that ended the turn is inside them, as it is for the caller.
+  same clock. A turn's steps count from the caller's last sound, so the silence that ended the turn
+  is inside them, as it is for the caller: `asked_ms` (the model), `heard_ms` (the final words),
+  `decided_ms` (the turn), `first_token_ms`, `first_sentence_ms` (to the voice), `first_audio_ms`
+  (any sound) and `answer_audio_ms` (the answer's). They are on the call's page, on Voice response
+  time and in Reply speed by language; the healer reads the slow replies and the long silences made
+  of them (`apps/api/engine/pipecat.py`, `report_quality` and `report_timeline`).
 - `spoken_characters` is every character sent to a voice, the spaces between sentences, fillers and
   words nobody heard included, because that is what is billed. `heard_seconds` is the audio sent to
   Sarvam. `input_tokens` includes `cached_input_tokens`. A model request abandoned before its first
@@ -233,6 +297,14 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   the loop and the API can be deployed in either order.
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
   must be a JSON object.
+- Before every dial our API reads `/healthz` at the public address (one reading serves all dials for
+  5 seconds, `apps/api/engine/loop_health.py`). A loop that does not answer, is stopping, holds another
+  secret or cannot reach our API: nobody is rung, and the second such dial holds every other until the
+  loop answers. A full loop: the contact waits a minute. Pipecat Cloud has nothing to ask.
+- `calls` on `/healthz`, and the room it leaves, count only calls our API has opened. Anybody can open
+  the address, so a socket that has not named a call of ours takes no caller's place.
+- A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
+  of them a minute.
 - Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
   door.
 - The speaking rules (`spoken_style.json`, `call_words.json`) are the ones in the image. A word the
@@ -249,7 +321,10 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
    sweep within about ten minutes instead.
 2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
    first sound, on a Mumbai host, over a phone.
-3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms` and `interrupt_words` should be.
+3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms`, `interrupt_words` and the
+   waits should be. How often its partial words at the pause are its final ones, which is what makes
+   the early answer worth having: the call's page shows **Model asked** before **Wait before
+   decision** when it was. What to listen for: `runbooks/new-engine-go-live.md`, step 5.
 4. That the model calls `end_call` and `voicemail_reached` when it should, and only then.
 5. How near the estimate of where a cut-off reply stopped is. Compare it with the recording.
 6. That Cartesia's API version `2026-03-01`, which Pipecat's socket names, takes a locale such as

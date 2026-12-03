@@ -106,7 +106,7 @@ def said(
 
 
 def lines_for(language: str) -> dict[str, str]:
-    """Every line of one call, by name."""
+    """Every line in one language, by name."""
     return {key: said(key, language).text for key in LINE_KEYS}
 
 

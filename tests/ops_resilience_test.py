@@ -190,17 +190,33 @@ def _capture_alerts(monkeypatch: pytest.MonkeyPatch, module: Any) -> list[tuple[
     return fired
 
 
+async def _said_something(session: Any, tenant_id: uuid.UUID, call_id: uuid.UUID) -> None:
+    """A transcript makes a call owed an extraction (`EXTRACTION_OWED_SQL`); since D-1028 the
+    agent's own field list no longer does."""
+    await session.execute(
+        text(
+            "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+            "text_redacted, created_at, updated_at) VALUES (:id, :tid, :cid, 0, "
+            "'caller', 'Hello', 'Hello', now(), now())"
+        ),
+        {"id": uuid.uuid4(), "tid": tenant_id, "cid": call_id},
+    )
+
+
 async def test_a_stalled_call_is_counted_and_alerted(monkeypatch: pytest.MonkeyPatch) -> None:
     """The post-call SLO's alarm. Reading `calls` and `call_extractions` on a session
     with no tenant context returns zero rows forever (FORCE RLS fails closed), so the
     job reported a healthy pipeline while leads were being dropped.
 
-    The count is asserted as `>= 1` because every other suite's data is in the same
+    The count is asserted as `>= 2` because every other suite's data is in the same
     database; the exact-count assertion lives in the per-tenant test below.
     """
-    tenant_id, agent_id = await _tenant_with_agent("stall")
-    await _publish_route(tenant_id, agent_id)
-    await _completed_call(tenant_id, agent_id, ended_minutes_ago=30)
+    for slug in ("stall", "stall-too"):
+        tenant_id, agent_id = await _tenant_with_agent(slug)
+        await _publish_route(tenant_id, agent_id)
+        call_id = await _completed_call(tenant_id, agent_id, ended_minutes_ago=30)
+        async with tenant_session(tenant_id) as session:
+            await _said_something(session, tenant_id, call_id)
 
     fired = _capture_alerts(monkeypatch, dispatcher)
     result = await dispatcher.report_stalled_pipeline({})
@@ -210,7 +226,7 @@ async def test_a_stalled_call_is_counted_and_alerted(monkeypatch: pytest.MonkeyP
     # next field as part of this number.
     fields = dict(pair.split("=", 1) for pair in result.split())
     count = int(fields["stalled"])
-    assert count >= 1, f"a stalled call must be visible to the alarm, got {result}"
+    assert count >= 2, f"a stalled call must be visible to the alarm, got {result}"
     assert fields["unreached"] == "0", f"every tenant should have been probed: {result}"
     assert [code for _stage, code, _detail in fired] == ["postcall_pipeline_stalled"]
     assert fired[0][0] == "WORKER_STALL"
@@ -229,17 +245,8 @@ async def test_the_stall_probe_counts_only_calls_the_pipeline_actually_dropped()
     recent_id = await _completed_call(tenant_id, agent_id, ended_minutes_ago=1)
 
     async with tenant_session(tenant_id) as session:
-        # A transcript makes each call owed an extraction (`EXTRACTION_OWED_SQL`); since
-        # D-1028 the agent's own field list no longer does.
         for call_id in (stalled_id, recent_id):
-            await session.execute(
-                text(
-                    "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
-                    "text_redacted, created_at, updated_at) VALUES (:id, :tid, :cid, 0, "
-                    "'caller', 'Hello', 'Hello', now(), now())"
-                ),
-                {"id": uuid.uuid4(), "tid": tenant_id, "cid": call_id},
-            )
+            await _said_something(session, tenant_id, call_id)
         assert await dispatcher._count_stalled(session) == 1
 
         await session.execute(

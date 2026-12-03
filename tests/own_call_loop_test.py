@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -21,10 +23,12 @@ from apps.api.agents.service import (
     CREDIT_STOP_MESSAGE,
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     can_forward_line,
+    dial_was_not_placed,
 )
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_dial import place_lead_call
 from apps.api.db.base import uuid7
@@ -34,7 +38,7 @@ from apps.api.db.session import (
     untenanted_session,
     voice_call_session,
 )
-from apps.api.engine import carriers, reset_engine_cache
+from apps.api.engine import acting_on, carriers, outage, pipecat, reset_engine_cache
 from apps.api.engine import voice_records as records
 from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
@@ -51,7 +55,12 @@ from apps.api.engine.thinnest_actions import (
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
 from apps.api.reliability import call_claims
-from apps.api.reliability.call_claims import came_back_claim, inbound_claim, placed_claim
+from apps.api.reliability.call_claims import (
+    came_back_claim,
+    inbound_claim,
+    placed_claim,
+    unnamed_claim,
+)
 from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
 from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
 from apps.api.worker import voice_service as service
@@ -81,7 +90,7 @@ from tests.conftest import (
     create_org_with_receptionist,
     fund_wallet,
 )
-from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, a_report
+from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, a_report, loop_says
 
 CALLER = "+919876500011"
 STAFF = "+919876500099"
@@ -104,6 +113,9 @@ def carrier(monkeypatch: pytest.MonkeyPatch, s3: FakeS3) -> Iterator[FakeCarrier
     cfg = get_settings()
     for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(cfg, name, value)
+    monkeypatch.setattr(pipecat, "loop_standing", loop_says("takes_calls"))
+    # How fast a busy test machine answers is not what any of this is about.
+    monkeypatch.setattr(service, "OPEN_BUDGET_S", 60.0)
     before = dict(carriers._CARRIERS)
     fake = FakeCarrier()
     carriers.install_carrier(fake)
@@ -406,6 +418,33 @@ async def test_a_dial_the_phone_company_refuses_is_over_and_an_unsure_one_stays_
     assert refused.over and not open_.over
 
 
+async def test_nobody_is_rung_while_our_loop_would_not_speak_to_them(
+    place: Place, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone company takes a dial whatever our loop is doing, and whoever picks up hears
+    silence: a campaign would ring its whole list that way."""
+    await get_redis().delete(*outage.state_keys())
+    call_id = str(uuid7())
+    try:
+        with acting_on("pipecat"):
+            monkeypatch.setattr(pipecat, "loop_standing", loop_says("full"))
+            with pytest.raises(ProblemError) as busy:
+                await dial(place, call_id=call_id)
+            assert dial_was_not_placed(busy.value) and not await outage.hold_is_on()
+            monkeypatch.setattr(pipecat, "loop_standing", loop_says("down"))
+            for _ in range(outage.TRIP_AFTER_FAILURES):
+                with pytest.raises(ProblemError) as refused:
+                    await dial(place, call_id=call_id)
+                assert dial_was_not_placed(refused.value)
+                assert refused.value.code in outage.ENGINE_DOWN_CODES
+            assert await outage.hold_is_on()
+    finally:
+        await get_redis().delete(*outage.state_keys())
+    assert carrier.dials == []
+    with pytest.raises(EngineRejectedError):
+        await records.read_call(records.call_ref(place.tenant, UUID(call_id)))
+
+
 async def test_a_call_called_off_is_never_recorded_as_not_rung(
     place: Place, carrier: FakeCarrier, loop: httpx.AsyncClient
 ) -> None:
@@ -450,7 +489,7 @@ async def test_a_call_is_sent_the_loops_lines_and_the_consoles_waits(
         session = await open_placed(loop, handle)
     finally:
         voice_lines.install(None)
-    assert session["own_lines"] == {
+    assert session["own_lines"][language] == {
         **voice_lines.lines_for(language),
         "trouble": "The founder wrote this.",
     }
@@ -709,6 +748,44 @@ async def test_a_stream_whose_address_carries_nothing_is_believed_only_from_the_
     )
     opened = (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()
     assert opened["direction"] == "inbound"
+
+
+async def test_strangers_who_name_calls_do_not_use_up_our_requests_to_the_phone_company(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    async def call(carrier_call_id: str) -> CarrierEvent | None:
+        asked.append(carrier_call_id)
+        return None
+
+    monkeypatch.setattr(carrier, "call", call)
+    monkeypatch.setattr(service, "UNSIGNED_A_MINUTE", 3)
+    for key in await get_redis().keys("calevate:voice:unsigned:*"):
+        await get_redis().delete(key)
+    for number in range(12):
+        body = {"carrier": "plivo", "carrier_call_id": f"made-up-{number}"}
+        assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()["refused"]
+    # Twelve in a moment can fall in two minutes.
+    assert 3 <= len(asked) <= 6
+
+    await rings(loop, place.e164)
+
+
+async def test_a_call_we_placed_through_a_flow_is_never_answered_as_a_callers(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """Exotel's flow asks one address for every call in it, so a call we placed says only that it
+    is one. Picked up before its dial had answered us, it has no row under that id yet."""
+    handle = await dial(place)
+    row = await records.read_call(handle)
+    await set_call(handle, "carrier_call_id = NULL, carrier = 'exotel'")
+    sid = uuid.uuid4().hex
+    body = {**_signed(unnamed_claim(sid), sid), "carrier": "exotel"}
+    assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).status_code == 503
+    await set_call(handle, "carrier_call_id = :sid", sid=sid)
+    opened = (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()
+    assert (opened["engine_call_id"], opened["direction"]) == (row.ref, "outbound")
 
 
 # --- the report -----------------------------------------------------------------------------
@@ -1426,6 +1503,27 @@ async def test_the_hearing_knows_how_names_are_said_and_a_quiet_caller_is_asked_
     opened = await rings(loop, place.e164)
     assert opened["hearing"]["keyterms"] == hearing_terms(cfg) != []
     assert opened["manners"]["nudge_phrase"] == nudge_line(cfg) != ""
+
+
+def test_the_loop_waits_longer_than_we_take_to_give_an_honest_answer() -> None:
+    """Given up sooner, it tells the caller a booking failed that was made, or takes a transfer
+    for agreed that then fails and leaves them in silence."""
+    from apps.api.actions.in_call import IN_CALL_BUDGET_S
+    from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S
+    from apps.api.worker.engine_actions import LIVE_CALL_BUDGET_S
+
+    loop = Path(__file__).resolve().parents[1] / "apps" / "voice-worker" / "voice_worker"
+    waits = {
+        name: float(seconds)
+        for part in ("api_client.py", "manners.py", "tools.py")
+        for name, seconds in re.findall(
+            r"^(\w+_S): Final = ([\d.]+)$", (loop / part).read_text(encoding="utf-8"), re.M
+        )
+    }
+    assert IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S < waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
+    assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S
+    # It asks twice, and a stream that closes meanwhile waits for both.
+    assert waits["HAND_OVER_TIMEOUT_S"] * 2 < waits["PUT_THROUGH_ANSWER_S"] < waits["HAND_OVER_S"]
 
 
 async def test_trying_a_tool_sends_one_real_request_with_the_agents_secret(place: Place) -> None:

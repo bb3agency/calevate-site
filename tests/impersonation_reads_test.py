@@ -29,6 +29,24 @@ from apps.api.main import app
 # no `X-Impersonate-Org` header. Impersonation never touches them, so gating them on a
 # mutating permission costs nobody a view.
 ADMIN_CONSOLE_GETS: dict[str, str] = {
+    # The engine switch and the numbers around it (D-1097): the platform's own, spanning clients.
+    # No client screen shows any of it; a client's own numbers are under /v1/numbers, org:read.
+    "/v1/admin/numbers/accounts": "the platform's own accounts that can hold numbers",
+    "/v1/admin/numbers/accounts/{engine}/held": (
+        "numbers one of those accounts holds and no client has"
+    ),
+    "/v1/ops/engine-switch": "which engine is in use and how far a switch has got",
+    "/v1/ops/engine-switch/preview": "what a switch would move, across every client",
+    "/v1/ops/engine-switch/numbers": "numbers still to replace after a switch, across clients",
+    "/v1/ops/engine-setup/{engine}/voices": "one engine's voices in the platform catalogue",
+    "/v1/ops/engine-setup/{engine}/voices/sample": "one of those voices, on our own key",
+    "/v1/ops/engine-setup/{engine}/agents": "the agents on one engine, across clients",
+    "/v1/ops/engine-setup/{engine}/left": "what our records still hold on an engine that closed",
+    "/v1/ops/vendor-deletions": ("deletions an operator asks a vendor for by hand, across clients"),
+    "/v1/ops/call-mistakes/speech-heals": (
+        "every client's speech habits the healer fixed: the same operator board as "
+        "/v1/ops/call-mistakes"
+    ),
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/layers": (
         "the operator's layer-by-layer view of what an agent is told, with the engine's "
         "limit and drift verdict: an admin console read under the tenant's own session, "

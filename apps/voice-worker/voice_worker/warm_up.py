@@ -13,6 +13,7 @@ from calevate_shared import voice_lines
 from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
 
+from voice_worker.ambience import office
 from voice_worker.guard import said_aloud
 from voice_worker.providers import warm_tls
 
@@ -23,6 +24,8 @@ def warm_up() -> None:
     GenerateContentConfig(max_output_tokens=1)
     GenerateContentResponse.model_validate({"candidates": []})
     said_aloud(voice_lines.said("say_again", "te-IN").text, "te-IN")
+    office("office")
+    office("office-quiet")
     gc.collect()
     # What has been imported is never garbage, and is most of what a collection walks.
     gc.freeze()

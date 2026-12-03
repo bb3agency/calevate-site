@@ -39,8 +39,14 @@ OPEN_WAITS_S: Final = (0.2, 1.0, 2.0, 3.0)
 #: No try starts later than this, however slowly the ones before it failed.
 OPEN_PATIENCE_S: Final = 8.0
 #: How long the caller hears nothing but "one moment" before the agent says it did not work.
-TOOL_TIMEOUT_S: Final = 6.0
-HAND_OVER_TIMEOUT_S: Final = 8.0
+#: Longer than our API takes to say honestly what became of a slow one (two seconds to know the
+#: call and six for the business's own system, `apps/api/actions/in_call.py`): given up sooner,
+#: a booking that was made is reported to the caller as one that was not.
+TOOL_TIMEOUT_S: Final = 8.5
+#: Longer than our API waits for the phone company (`vendor_http.REQUEST_TIMEOUT_S`). Asked again
+#: sooner, it answers "connecting" for a transfer that then fails, and the caller is left in
+#: silence until the line closes.
+HAND_OVER_TIMEOUT_S: Final = 12.0
 REPORT_TIMEOUT_S: Final = 15.0
 #: The waits between tries of the report: about five minutes in all, longer than a deploy.
 REPORT_WAITS_S: Final = (0.5, 1, 2, 5, 10, 20, 40, 60, 60, 60)

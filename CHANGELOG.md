@@ -23,12 +23,15 @@ not work was fixed (D-1098). Calls stay on ThinnestAI until the switch is presse
   after a switch the page lists every number still to replace. It shows the voices each agent
   will really have, and going back returns every agent's own voice.
 - **Campaigns.** A campaign whose number cannot call says so and goes on by itself once it has
-  one, and a new number still to be confirmed is shown with a button. If a calling account runs out of money, nobody on the list loses their turn. A call whose
-  start could not be confirmed is found, or closed as never placed.
+  one, and a new number still to be confirmed is shown with a button. If a calling account runs
+  out of money, nobody on the list loses their turn. A call whose start could not be confirmed is
+  found, or closed as never placed.
 - **Charges.** A call is charged by the engine it ran on, so a model choice that changes nothing
   costs nothing, and is no longer offered.
 - **Watching (admin).** Alarms say when the call loop is down, full or has the wrong secret, and
   when Bolna's wallet is low. Check now shows the wallet and how many calls fit at once.
+- **Settings.** A change that got stuck no longer holds up other businesses' saves. Pip can open
+  the Switch engine page.
 - **Going live.** `runbooks/new-engine-go-live.md` is one page, in order, with who each step
   waits for.
 
