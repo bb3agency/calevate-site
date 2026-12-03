@@ -16,15 +16,19 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
+from apps.api.main import app
 from apps.workers import call_translation, client_actions, extraction_reread, pipeline
 from apps.workers.call_language import LanguagePass
 from apps.workers.storage import StorageUnavailableError
 from arq import Retry
 from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import TranscriptTurn
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.extraction_reread_test import _failed_call, _payload
 from tests.journey_audit_2026_11_10_e2_test import _BUSINESS, _GIVEN, _publish
+from tests.lead_ingest_test import SECRET as INGEST_SECRET
+from tests.lead_ingest_test import _tenant_with_ingest
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _stub_storage
 from tests.postcall_crm_events_test import reads_as, subscribe
 
@@ -405,4 +409,28 @@ async def test_a_paying_accounts_test_call_is_marked_as_one() -> None:
         detail = await crm_service.get_call(session, call_id)
         page = await crm_service.list_calls(session)
     assert detail.test_call
-    assert [call.test_call for call in page.items if call.id == call_id] == [True]
+    assert [call.test_call for call in page if call.id == call_id] == [True]
+
+
+async def test_a_form_filled_again_is_a_change_to_the_lead_not_a_new_one() -> None:
+    tenant_id, _agent, webhook_id = await _tenant_with_ingest()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as http:
+        for name in ("Ravi", "Ravi Kumar"):
+            sent = await http.post(
+                f"/hooks/v1/ingest/{webhook_id}",
+                # Too late to ring them on it, so this is about the lead alone.
+                json={
+                    "phone_number": "9876501212",
+                    "full_name": name,
+                    "submitted_at": "2026-01-01T09:00:00Z",
+                },
+                headers={"X-Ingest-Secret": INGEST_SECRET},
+            )
+            assert sent.status_code < 300, sent.text
+            await _set(tenant_id, "UPDATE leads SET status = 'hot'")
+    told = await _rows(
+        tenant_id,
+        "SELECT event_type, data ->> 'status' FROM integration_events "
+        "WHERE event_type LIKE 'lead.%' ORDER BY created_at, id",
+    )
+    assert [tuple(r) for r in told] == [("lead.created", "new"), ("lead.updated", "hot")]

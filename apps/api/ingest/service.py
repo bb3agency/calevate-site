@@ -709,18 +709,25 @@ async def ingest_lead(
     # fan-out, which is the only place that knows whether THIS endpoint opted in
     # (docs/WEBHOOKS.md §1.2). Masking here instead would apply one answer to every
     # subscriber.
-    await integrations.enqueue_event(
-        session,
-        tenant_id=config.tenant_id,
-        event="lead.created",
-        data={
-            "lead_id": str(resolved_lead),
-            "phone": phone,
-            "name": name,
-            "source": "webhook",
-            "status": "new",
-        },
-    )
+    if resolved_lead == lead_id:
+        await integrations.enqueue_event(
+            session,
+            tenant_id=config.tenant_id,
+            event="lead.created",
+            data={
+                "lead_id": str(resolved_lead),
+                "phone": phone,
+                "name": name,
+                "source": "webhook",
+                "status": "new",
+            },
+        )
+    else:
+        # Somebody already on file filled the form again: a second `lead.created`, saying
+        # "new" of a lead that may be far past it, would start them over in the client's CRM.
+        from apps.api.crm.service import emit_lead_updated
+
+        await emit_lead_updated(session, [resolved_lead])
 
     # 2. Consent provenance (FLOWS §4): if the config names a consent field, the
     # payload must affirm it. We keep the lead and refuse the CALL.
