@@ -464,7 +464,7 @@ async def _take(
             raise _RefusedError("not_published", **ids) from None
         route = await records.read_route(row.engine_agent_ref, session)
         taker = (
-            await _taker(session, route.agent_id, agent.config.language_primary)
+            await _taker(session, route.agent_id, agent)
             if route is not None and carrier(row.carrier).hands_over
             else None
         )
@@ -493,6 +493,12 @@ async def _take(
             raise _RefusedError("not_set_up", **ids)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
+    if agent.forward is not None and row.direction == "inbound" and row.opened_at is None:
+        # Now and not when the agent gets to it: what is broken may be its ears or its voice.
+        # Beside the session and not before it, so a slow phone company leaves no silence.
+        moving = asyncio.create_task(_forward(row.ref))
+        _FORWARDING.add(moving)
+        moving.add_done_callback(_FORWARDING.discard)
     return built
 
 
@@ -513,9 +519,12 @@ def _without_credit(agent: HeldAgent) -> HeldAgent:
     )
 
 
-async def _taker(session: AsyncSession, agent_id: UUID, language: str) -> HandoffSpec | None:
-    """The person on duty this minute. Asked per call: a roster that closed at six must not be
-    rung at nine by an agent last published at three."""
+async def _taker(session: AsyncSession, agent_id: UUID, agent: HeldAgent) -> HandoffSpec | None:
+    """The person on duty this minute, or the phone a stopped agent's callers go to. Asked per
+    call: a roster that closed at six must not be rung at nine by an agent last published at
+    three."""
+    if agent.override is not None:
+        return agent.forward
     row = (
         await session.execute(
             text(
@@ -714,11 +723,14 @@ async def hand_over(ref: str) -> HandOverAnswer:
         if row.handed_over_at is not None:
             return HandOverAnswer("connecting", "")
         agent = await records.read_agent(row.engine_agent_ref, session)
-        taker = await _taker(session, route.agent_id, agent.config.language_primary)
+        taker = await _taker(session, route.agent_id, agent)
         if taker is None or row.carrier_call_id is None:
             return _UNAVAILABLE
         facts = row.facts()
-        await _record_attempt(session, row, route.agent_id, taker.destination_e164)
+        if agent.forward is None:
+            # A hand-over the client set up for itself. One made because the agent is broken is
+            # not followed by a call-back from that same agent.
+            await _record_attempt(session, row, route.agent_id, taker.destination_e164)
         await session.execute(
             text(
                 "UPDATE voice_calls SET handed_over_at = now(), updated_at = now() WHERE id = :id"
@@ -735,6 +747,20 @@ async def hand_over(ref: str) -> HandOverAnswer:
             await _undo_attempt(session, row)
         return _UNAVAILABLE
     return HandOverAnswer("connecting", taker.spoken_line)
+
+
+#: Held so a running task is not collected; each is one request to the phone company.
+_FORWARDING: Final[set[asyncio.Task[None]]] = set()
+
+
+async def _forward(ref: str) -> None:
+    try:
+        await hand_over(ref)
+    except Exception as exc:  # the caller still has the agent's own words and its tool
+        log.warning(
+            "voice_forward_failed",
+            extra={"call_id": str(records.parse_call_ref(ref)[1]), "error": type(exc).__name__},
+        )
 
 
 async def _record_attempt(session: AsyncSession, row: CallRow, agent_id: UUID, to: str) -> None:

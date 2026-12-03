@@ -2496,8 +2496,10 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 
 @runtime_checkable
 class ForwardsLine(Protocol):
-    """An adapter that can hand every caller of an agent to another phone by the agent's own
-    hand-over. ThinnestAI forwards the number instead (`apply_healer_silence`, D-743)."""
+    """An adapter that can put every caller of an agent through to another phone, on a carrier
+    that moves a live call (`can_forward_line`). ThinnestAI forwards the number instead
+    (`apply_healer_silence`, D-743), and Bolna moves a call only when the agent's model decides
+    to, which is not a forward while the agent is what is broken."""
 
     async def forward_line(
         self,
@@ -2508,6 +2510,15 @@ class ForwardsLine(Protocol):
         opening_line: str,
         system_prompt: str,
     ) -> None: ...
+
+
+def can_forward_line(engine: VoiceEngine) -> bool:
+    """Can a broken agent's callers be rung through to the client's own phone?"""
+    from apps.api.campaigns.engine_numbers import numbers_can_forward
+
+    return numbers_can_forward() or (
+        isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
+    )
 
 
 def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
@@ -2569,7 +2580,7 @@ async def apply_healer_silence(
             session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
         )
         held: HealerHold = "forwarded" if forwarded else "paused"
-    elif forward_to and isinstance(engine, ForwardsLine):
+    elif forward_to and isinstance(engine, ForwardsLine) and can_forward_line(engine):
 
         async def forward(target: str) -> None:
             speaker = _adapter_of(target, engine)
@@ -8649,6 +8660,7 @@ __all__ = [
     "attach_number_to_agent",
     "call_cap_default_s",
     "campaign_dial_backoff_s",
+    "can_forward_line",
     "carrier_of_provider",
     "credit_stop_greeting",
     "credit_stop_prompt",
