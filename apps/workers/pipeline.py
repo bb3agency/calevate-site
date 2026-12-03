@@ -240,6 +240,7 @@ from apps.workers.engine_outage import (
     OutageStreak,
     engine_unavailable,
 )
+from apps.workers.engine_signals import record_call_problem
 from apps.workers.extraction import (
     MODEL_FAILURE,
     CallSetting,
@@ -693,6 +694,14 @@ async def _ingest_stages(
     call_id = await _upsert_call(
         tenant_id, agent_id, snapshot, agent_ref, placed_as=placed_call_id(engine, snapshot)
     )
+    if snapshot.problem is not None:
+        await record_call_problem(
+            tenant_id,
+            agent_id,
+            engine_call_id=snapshot.engine_call_id,
+            kind=snapshot.problem,
+            at=snapshot.ended_at,
+        )
 
     # WHEN THE RECORD IS READY: the engine settles its execution record after disconnect,
     # so terminal is not ready and `billable_ready` is (D-31).
