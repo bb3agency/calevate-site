@@ -33,7 +33,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
   const [asking, setAsking] = useState(false);
   const held = left.data;
   if (!held || held.working + held.routes + held.documents + held.numbers === 0) return null;
-  const working = held.working > 0;
+  const inUse = held.working > 0;
   return (
     <section className="space-y-3" aria-labelledby="engine-gone">
       <div>
@@ -41,7 +41,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
           Still recorded here
         </h2>
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
-          {working
+          {inUse
             ? `Agents still work on ${engine.label}. If it has stopped for good, move them first.`
             : `${listed(held)}. If ${engine.label} has stopped for good, close them.`}
         </p>
@@ -49,7 +49,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
       <button
         type="button"
         className={SECONDARY_BUTTON}
-        disabled={working || moving}
+        disabled={inUse || moving}
         onClick={() => setAsking(true)}
       >
         This engine is gone
