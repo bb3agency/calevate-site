@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Final
 
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.device_paths import named_platforms, platforms
 
 #: A heading: "STEP 3:", or one to six words in capitals ("WHY NOT YET:", "SET-UP STEPS:"),
@@ -47,14 +48,7 @@ _HEADING_LINE: Final = re.compile(
     rf"\s*(?P<extra>\([^)\n]{{0,80}}\))?\s*:?$"
 )
 #: Words that carry no meaning when a step is matched to a heading.
-_STOP: Final = frozenset(
-    {
-        "the", "a", "an", "to", "of", "and", "or", "it", "its", "their", "them", "they", "for",
-        "on", "in", "at", "with", "step", "steps", "this", "that", "then", "who", "what", "if",
-        "is", "are", "be", "not", "yet", "do", "does", "how", "when", "from", "by", "as", "say",
-        "ask", "asks", "tell", "you", "your", "we", "our", "one", "only",
-    }
-)  # fmt: skip
+_STOP: Final = Live(lambda: frozenset(words("owner_plan_text._STOP")))
 #: How much a step's own part of the request one step's writer is shown, in characters.
 SECTION_BUDGET: Final = 1_500
 
@@ -120,7 +114,7 @@ def _words(text: str) -> set[str]:
     return {
         w
         for w in re.findall(r"[a-z0-9]+", text.casefold())
-        if w not in _STOP and (len(w) > 2 or w.isdigit())
+        if w not in _STOP() and (len(w) > 2 or w.isdigit())
     }
 
 
@@ -162,11 +156,7 @@ def section_for(
 
 #: A case and what it gets: "forgot -> remind them", "if they forgot, remind them".
 _ARROW: Final = re.compile(r"\s*(?:\N{RIGHTWARDS ARROW}|->|=>|\N{RIGHTWARDS DOUBLE ARROW})\s*")
-_IF_SAY: Final = re.compile(
-    r"^\s*if\s+(?:they\s+say\s+|they\s+)?(?P<when>[^,:]{2,120}?)\s*[,:]\s*(?:say|tell\s+them|"
-    r"answer|reply)\s+(?P<said>.+)$",
-    re.IGNORECASE,
-)
+_IF_SAY: Final = LivePattern(lambda: say("owner_plan_text._IF_SAY"), re.IGNORECASE)
 _LINE: Final = re.compile(r"\s*(?:\n|(?:^|\s)[-•*]\s)\s*")
 _CLAUSE: Final = re.compile(r"\s*(?:;|(?<=[.!?])\s+(?=[A-Za-z\"']))\s*")
 
@@ -228,11 +218,7 @@ def owner_cases(body: str) -> tuple[tuple[str, str], ...]:
 
 
 #: "first say that X, then ask Y": what the owner wants said before the question.
-_SAYS_FIRST: Final = re.compile(
-    r"\bfirst\s+(?:say|tell(?:\s+them)?|explain|mention)\s*(?::\s*)?(?:that\s+)?"
-    r"(?P<said>[^;]{4,200}?)[,;.]?\s+(?:and\s+)?then\s+(?:ask|check|find\s+out)\b",
-    re.IGNORECASE,
-)
+_SAYS_FIRST: Final = LivePattern(lambda: say("owner_plan_text._SAYS_FIRST"), re.IGNORECASE)
 
 
 def says_first(text: str) -> str:
@@ -269,15 +255,11 @@ def device_ways(body: str) -> dict[str, str]:
 
 
 #: The part of a request listing what to note: "DETAILS TO NOTE: ...", "Details to note: ...".
-_DETAILS_HEADING: Final = re.compile(
-    r"\b(?:details?|things?|what)\s+to\s+(?:note|record|capture|collect|save)\b|"
-    r"\bnote\s+(?:down\s+)?(?:these|the\s+following)\b",
-    re.IGNORECASE,
+_DETAILS_HEADING: Final = LivePattern(
+    lambda: say("owner_plan_text._DETAILS_HEADING"), re.IGNORECASE
 )
-_DETAILS_INLINE: Final = re.compile(
-    r"\b(?:details?|things?)\s+to\s+(?:note|record|capture|collect|save)\s*:\s*(?P<body>.+?)"
-    r"(?=\n\s*\n|$)",
-    re.IGNORECASE | re.DOTALL,
+_DETAILS_INLINE: Final = LivePattern(
+    lambda: say("owner_plan_text._DETAILS_INLINE"), re.IGNORECASE | re.DOTALL
 )
 _ITEM_SPLIT: Final = re.compile(r"\s*(?:;|\n|\s\d{1,2}[.)]\s|^\d{1,2}[.)]\s|\s[-•*]\s)\s*")
 _OPTIONS: Final = re.compile(r"\((?P<options>[^)]{2,120})\)|:\s*(?P<listed>.+)$")
@@ -338,16 +320,10 @@ def noted_details(text: str) -> tuple[NotedDetail, ...]:
 #: "IF THEY GET STUCK OR STOP: ..."). A stuck rule binds every step the person acts in: on
 #: 29 Nov 2026 the owner's "can't find a button -> never guess where it is" reached no step,
 #: and the agent named two places for one button.
-_EVERY_STEP: Final = re.compile(
-    r"^(?:never|always|rules?|tone|style|do\s+not|don'?t|general|throughout|for\s+every|"
-    r"(?:if|when)\s+(?:they|the\s+\w+)\s+(?:get\s+|are\s+|is\s+)?stuck|stuck)\b",
-    re.IGNORECASE,
-)
+_EVERY_STEP: Final = LivePattern(lambda: say("owner_plan_text._EVERY_STEP"), re.IGNORECASE)
 _STUCK_HEADING: Final = re.compile(r"\bstuck\b", re.IGNORECASE)
 #: Headings whose part holds the answers to callers' questions ("ANSWERS: free -> ...").
-_ANSWERS: Final = re.compile(
-    r"^(?:answers?|questions?|faqs?|if\s+(?:they|asked)|common\s+questions)\b", re.IGNORECASE
-)
+_ANSWERS: Final = LivePattern(lambda: say("owner_plan_text._ANSWERS"), re.IGNORECASE)
 
 
 def every_step_rules(sections: tuple[OwnerSection, ...]) -> str:
@@ -515,37 +491,23 @@ class OwnerSteps:
     notes: tuple[str, ...] = ()
 
 
-_DOES_VERBS: Final = (
-    r"tap|press|click|type|enter|open|choose|pick|select|save|add|install|download|scroll|"
-    r"swipe|search|fill\s+in|go\s+to|log\s+in|sign\s+in|allow|accept|switch|turn\s+on"
-)
 #: What starts one thing to do on the phone, at a clause's start only, so "the Add button"
 #: never reads as one. "Save their reason in ..." is the agent noting a detail, not a tap.
-_DOES: Final = re.compile(
-    rf"^(?:{_DOES_VERBS})\b(?!\s+(?:their|his|her|the\s+person's)\s+(?:reason|answer|details?))",
+_DOES: Final = LivePattern(
+    lambda: rf"^(?:{say('owner_plan_text._DOES_VERBS')})\b(?!\s+{say('owner_plan_text._NOTES')})",
     re.IGNORECASE,
 )
 #: A question that is its own turn inside a list of actions ("ask whether they want the app
 #: in Telugu or English"): the person chooses, and the actions after it follow the choice.
-_ASKS_CHOICE: Final = re.compile(
-    r"^ask\s+(?:them\s+)?(?:whether|which|if)\s+(?!they\s+(?:can\s+)?see\b)", re.IGNORECASE
-)
+_ASKS_CHOICE: Final = LivePattern(lambda: say("owner_plan_text._ASKS_CHOICE"), re.IGNORECASE)
 #: "go on only when they say ...": what the "ask what they see" before it listens for.
-_REFINES: Final = re.compile(
-    r"^go\s+on\s+only\s+(?:when|once|after)\s+they\s+(?:say|describe|tell\s+you)\s+"
-    r"(?:that\s+)?(?P<what>.+)$",
-    re.IGNORECASE,
-)
+_REFINES: Final = LivePattern(lambda: say("owner_plan_text._REFINES"), re.IGNORECASE)
 #: A checkpoint the owner sets after an action, each with what the person must describe.
 _CHECKS: Final = (
     _REFINES,
-    re.compile(r"^ask\s+(?:them\s+)?(?:whether|if)\s+(?P<what>they\s+(?:can\s+)?see\b.+)$", re.I),
-    re.compile(r"^ask\s+(?:them\s+)?(?P<what>what\s+they\s+(?:can\s+)?see\b.*)$", re.IGNORECASE),
-    re.compile(
-        r"^ask\s+(?:them\s+)?to\s+(?:tell|say|read)\s+(?:you\s+)?(?:when\s+|whether\s+|if\s+)?"
-        r"(?P<what>.+)$",
-        re.IGNORECASE,
-    ),
+    LivePattern(lambda: say("owner_plan_text._CHECKS.they_see"), re.I),
+    LivePattern(lambda: say("owner_plan_text._CHECKS.what_they_see"), re.IGNORECASE),
+    LivePattern(lambda: say("owner_plan_text._CHECKS.to_tell"), re.IGNORECASE),
 )
 #: "they see the icon on their home screen" is said as what they describe: "the icon ...".
 _SEES: Final = re.compile(
@@ -560,14 +522,14 @@ _SENTENCE: Final = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"“])")
 #: Where one action ends and the next begins inside a sentence: ";", ", then", " then", a
 #: comma before an action's verb, and "and ask" before a checkpoint. A plain "and" is kept:
 #: "Type rytukhata.com and open it" is one action as the owner numbered it.
-_JOIN: Final = re.compile(
-    rf"\s*;\s*|,?\s+(?:and\s+)?then\b,?\s*|,\s*(?=(?:{_DOES_VERBS})\b)|\s+and\s+(?=ask\b)",
+_JOIN: Final = LivePattern(
+    lambda: (
+        r"\s*;\s*|,?\s+(?:and\s+)?then\b,?\s*|,\s*"
+        rf"(?=(?:{say('owner_plan_text._DOES_VERBS')})\b)|\s+and\s+(?=ask\b)"
+    ),
     re.IGNORECASE,
 )
-_LEAD: Final = re.compile(
-    r"^(?:(?:and|then|now|next|first|finally)\b[,\s]*|as\s+a\s+separate\s+turn\b[,\s]*)+",
-    re.IGNORECASE,
-)
+_LEAD: Final = LivePattern(lambda: say("owner_plan_text._LEAD"), re.IGNORECASE)
 
 
 def _clauses(text: str) -> list[str]:
@@ -615,7 +577,7 @@ def owner_steps(text: str) -> OwnerSteps:
             last = actions[-1]
             # "Ask what they see; go on only when they say the page is open": the second
             # says what the first listens for.
-            if check.re is _REFINES or not last.check:
+            if check.re is _REFINES.compiled or not last.check:
                 what = _SEES.sub("", check.group("what").strip(" ."))
                 actions[-1] = OwnerAction(last.action, what)
             continue
@@ -656,11 +618,7 @@ def action_parts(sections: tuple[OwnerSection, ...]) -> tuple[OwnerSection, ...]
 
 #: "At these five points ask what they see ...: the page opened, the icon is on the home
 #: screen, ...": the owner's checkpoints named once for a part's sub-steps.
-_POINTS: Final = re.compile(
-    r"\bat\s+(?:these|the\s+following|those)\s+(?:\w+\s+)?(?:points?|places?|moments?)\b"
-    r"[^\n]*:\s*(?P<listed>[^:\n]+?)\s*\.?$",
-    re.IGNORECASE | re.MULTILINE,
-)
+_POINTS: Final = LivePattern(lambda: say("owner_plan_text._POINTS"), re.IGNORECASE | re.MULTILINE)
 
 
 def checkpoint_points(text: str) -> tuple[str, ...]:
@@ -691,7 +649,7 @@ def with_points(name: str, steps: OwnerSteps, points: tuple[str, ...]) -> OwnerS
 #: "Then ask whether the icon is already on their home screen." before its cases.
 _ASKS_WHETHER: Final = re.compile(r"\bask\s+(?:them\s+)?whether\s+(?P<what>[^.?;\n]{4,160})", re.I)
 #: A case that is only a yes or a no, which needs its question to read on its own.
-_BARE_ANSWER: Final = re.compile(r"^(?:yes|no|not\s+sure|maybe)\b", re.IGNORECASE)
+_BARE_ANSWER: Final = LivePattern(lambda: say("owner_plan_text._BARE_ANSWER"), re.IGNORECASE)
 _GO_TO_PART: Final = re.compile(
     rf"\b(?:{_ROUTE_VERBS}|go(?:es)?\s+back\s+to)\s+(?:the\s+)?(?P<quote>[\"“])?"
     r"(?P<name>[^\"”.;,]+)",
@@ -699,16 +657,13 @@ _GO_TO_PART: Final = re.compile(
 )
 #: A route written as a sentence rather than a case: "If they are not signed in, start from
 #: set-up step 1", "otherwise start from set-up step 4".
-_IF_ROUTE: Final = re.compile(
-    r"^(?:if|when|once)\s+(?P<when>[^,;:]{2,160}?)\s*[,:]\s*(?:then\s+)?(?P<said>.+)$",
-    re.IGNORECASE,
-)
+_IF_ROUTE: Final = LivePattern(lambda: say("owner_plan_text._IF_ROUTE"), re.IGNORECASE)
 #: A case named before a colon whose words only send the call on: "- Booked: go to "X"".
 _LABEL_ROUTE: Final = re.compile(
     rf"^[-*•]?\s*(?P<when>[^:,;]{{2,80}}?)\s*:\s*(?P<said>(?:{_ROUTE_VERBS})\b.+)$",
     re.IGNORECASE,
 )
-_OTHERWISE: Final = re.compile(r"^(?:otherwise|else|if\s+not)\b\s*,?\s*(?P<said>.+)$", re.I)
+_OTHERWISE: Final = LivePattern(lambda: say("owner_plan_text._OTHERWISE"), re.I)
 _ROUTE_CLAUSE: Final = re.compile(r"\s*(?:;|(?<=[.!?])\s+)\s*")
 #: A part named by its number: "step 4", "set-up step 1", "STEP 2".
 _STEP_REF: Final = re.compile(r"^(?:(?P<part>.*?)\s+)?step\s*(?P<n>\d{1,2})\b", re.IGNORECASE)

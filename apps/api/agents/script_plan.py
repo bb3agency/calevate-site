@@ -46,6 +46,7 @@ from calevate_shared.call_script import (
     StepOutcome,
     stage_steps,
 )
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
@@ -407,11 +408,7 @@ def plan_from_playbook(
 
 
 #: An intent that has the first step greet, say who is calling, or ask whether now suits.
-_REDOES_OPENING: Final = re.compile(
-    r"\b(?:good time|now suits|(?:can|could) (?:they|you) talk|right time|greet|"
-    r"introduce (?:yourself|the agent)|say who (?:is calling|you are))\b",
-    re.IGNORECASE,
-)
+_REDOES_OPENING: Final = LivePattern(lambda: say("script_plan._REDOES_OPENING"), re.IGNORECASE)
 
 
 def outline_problems(plan: ScriptPlan) -> list[str]:

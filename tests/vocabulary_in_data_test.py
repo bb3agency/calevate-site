@@ -110,6 +110,34 @@ GUARDED = (
     "apps/workers/voice_loop_watch.py",
     "packages/shared/src/calevate_shared/voice_lines.py",
     "packages/shared/src/calevate_shared/voice_session.py",
+    # The checks on scripts, calls, owners' requests and lead details written before them.
+    "apps/api/agents/call_rules.py",
+    "apps/api/agents/fix_guard.py",
+    "apps/api/agents/owner_plan.py",
+    "apps/api/agents/owner_plan_text.py",
+    "apps/api/agents/script_builder.py",
+    "apps/api/agents/script_checks.py",
+    "apps/api/agents/script_plan.py",
+    "apps/api/agents/script_structure.py",
+    "apps/api/agents/test_conversations.py",
+    "apps/api/agents/turn_checks.py",
+    "apps/api/crm/review_words.py",
+    "apps/api/first_run/questions.py",
+    "apps/api/insights/detection.py",
+    "apps/api/kb/structured_text.py",
+    "apps/api/retrieval/compiled_facts.py",
+    "apps/api/retrieval/routing.py",
+    "apps/api/tenancy/business_copy.py",
+    "apps/workers/call_sim/scorecard.py",
+    "apps/workers/campaign_script_ask.py",
+    "apps/workers/extraction.py",
+    "apps/workers/field_suggestions.py",
+    "apps/workers/lead_fields_draft.py",
+    "apps/workers/moments.py",
+    "apps/workers/step_truth.py",
+    "packages/shared/src/calevate_shared/call_script.py",
+    "packages/shared/src/calevate_shared/extraction.py",
+    "packages/shared/src/calevate_shared/lead_fields.py",
 )
 
 #: {file: (literals the detector counts, why they are in code)}. None may be added.
@@ -121,47 +149,35 @@ ALLOWED: dict[str, tuple[int, str]] = {
     ),
     "apps/api/engine/bolna.py": (2, "call states and language codes as Bolna's API writes them"),
     "apps/api/engine/voice_records.py": (1, "how the phone companies say a person was not reached"),
+    "apps/api/agents/script_checks.py": (4, "field names and kinds of our own data, not words"),
+    "apps/api/agents/turn_checks.py": (2, "names of our own checks and of lookup tools, not words"),
+    "apps/api/first_run/questions.py": (1, "endings of web addresses"),
+    "apps/api/retrieval/compiled_facts.py": (
+        1,
+        "endings an English plural drops, read by position",
+    ),
+    "apps/api/tenancy/business_copy.py": (
+        1,
+        "the medical words the copy writer's reviewed prompt lists one by one",
+    ),
+    "apps/workers/call_sim/scorecard.py": (1, "names of lookup tools"),
+    "apps/workers/extraction.py": (2, "field names, and the speaker labels our transcripts print"),
+    "apps/workers/field_suggestions.py": (3, "field names and kinds of our own data, not words"),
+    "apps/workers/lead_fields_draft.py": (3, "field names and kinds of our own data, not words"),
+    "packages/shared/src/calevate_shared/extraction.py": (
+        1,
+        "the speaker labels our transcripts print",
+    ),
     "apps/workers/script_writer.py": (2, "field names and paths of our own script, not words"),
 }
 
-#: Modules whose English lists predate D-1086 and still sit in code, with the count each may not
-#: pass (D-1101). Their Indian-language words are data already. A list that moves lowers its
-#: count; some of what is counted is field names, as in `ALLOWED`.
-OLDER: Final[dict[str, int]] = {
-    "apps/api/agents/call_rules.py": 2,
-    "apps/api/agents/fix_guard.py": 11,
-    "apps/api/agents/owner_plan.py": 9,
-    "apps/api/agents/owner_plan_text.py": 17,
-    "apps/api/agents/script_builder.py": 2,
-    "apps/api/agents/script_checks.py": 4,
-    "apps/api/agents/script_plan.py": 1,
-    "apps/api/agents/script_structure.py": 1,
-    "apps/api/agents/test_conversations.py": 3,
-    "apps/api/agents/turn_checks.py": 36,
-    "apps/api/copilot/identity.py": 7,
-    "apps/api/crm/review_words.py": 1,
-    "apps/api/first_run/questions.py": 6,
-    "apps/api/insights/detection.py": 3,
-    "apps/api/kb/structured_text.py": 5,
-    "apps/api/retrieval/compiled_facts.py": 2,
-    "apps/api/retrieval/routing.py": 7,
-    "apps/api/tenancy/business_copy.py": 2,
-    "apps/workers/call_sim/scorecard.py": 3,
-    "apps/workers/campaign_script_ask.py": 1,
-    "apps/workers/extraction.py": 5,
-    "apps/workers/field_suggestions.py": 4,
-    "apps/workers/lead_fields_draft.py": 3,
-    "apps/workers/moments.py": 2,
-    "apps/workers/step_truth.py": 7,
-    "packages/shared/src/calevate_shared/call_script.py": 4,
-    "packages/shared/src/calevate_shared/extraction.py": 17,
-    "packages/shared/src/calevate_shared/lead_fields.py": 4,
-}
-#: The do-not-call, promotional-wording and notice detectors keep their English in code on
-#: purpose: emptying an entry on the console must never stop a caller's "do not call me" from
-#: being heard or a notice from being checked (hard rule 5).
+#: The do-not-call, promotional-wording and notice detectors, and the check that Pip never says
+#: whose model it is, keep their English in code on purpose: emptying an entry on the console
+#: must never stop a caller's "do not call me" from being heard, a notice from being checked or a
+#: false claim from being caught (hard rule 5). With the count each may not pass.
 DETECTORS: Final[dict[str, int]] = {
     "apps/api/compliance/call_purpose.py": 16,
+    "apps/api/copilot/identity.py": 7,
     "apps/api/compliance/optout.py": 5,
     "packages/shared/src/calevate_shared/opening_notices.py": 1,
 }
@@ -250,7 +266,124 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_GREETING_HEAD.honorifics.english",
     ),
     "step_writer": ("apps/workers/step_writer.py", "_DEVICE_WORDS _SCREEN_WORDS"),
-    "business_copy": ("apps/api/tenancy/business_copy.py", "VENDOR_WORDS _PAYMENT_NAMES"),
+    "call_rules": (
+        "apps/api/agents/call_rules.py",
+        "_OFFER_MORE_RULE _SAYS_WHY_CALLED",
+    ),
+    "call_scorecard": (
+        "apps/workers/call_sim/scorecard.py",
+        "_AMOUNT_AFTER _LATIN_ACK",
+    ),
+    "call_script": (
+        "packages/shared/src/calevate_shared/call_script.py",
+        "_ADDS _ENDING_UNIT _ENDS _EVERY",
+    ),
+    "campaign_script_ask": (
+        "apps/workers/campaign_script_ask.py",
+        "_NAME_TAIL",
+    ),
+    "compiled_facts": (
+        "apps/api/retrieval/compiled_facts.py",
+        "_STOPWORDS",
+    ),
+    "detection": (
+        "apps/api/insights/detection.py",
+        "_ASKED_FOR_A_PERSON_RE dont_know.english later_by_a_person.english",
+    ),
+    "extraction": (
+        "packages/shared/src/calevate_shared/extraction.py",
+        "_CALL_AGAIN_LABEL_RE _CALL_LEVEL_DETAIL _CLAUSE_SPLIT_RE _FEELING_RE "
+        "_FELT_RE _FELT_REASON_RE _GENDERED_PRONOUN_RE _HAS_SUBJECT_RE "
+        "_NULL_PLACEHOLDERS _NUMBER _PHONE_NUMBER_RE _PHONE_WORDS "
+        "_THIRD_PERSON_STEP_RE _WHOLE_CALL_DETAIL no_words yes_words",
+    ),
+    "field_suggestions": (
+        "apps/workers/field_suggestions.py",
+        "_DEVICE_DETAIL",
+    ),
+    "first_run_questions": (
+        "apps/api/first_run/questions.py",
+        "_ASKS_SERVICE_AREA _NAMES_TIME _SAYS_BASED _SAYS_OPEN _SAYS_SERVES",
+    ),
+    "fix_guard": (
+        "apps/api/agents/fix_guard.py",
+        "_ACTION_WORDS.calendar _ACTION_WORDS.payment_link _ACTION_WORDS.whatsapp "
+        "_CALL_BACK _EVERY_CASE _FIRST_PERSON _HAND_OVER_WORDS _NARROWS _NOT_CONTENT "
+        "_NUMBERS _ONLY_HOW _REFUSES",
+    ),
+    "lead_fields": (
+        "packages/shared/src/calevate_shared/lead_fields.py",
+        "_CORE_MEANINGS.language _CORE_MEANINGS.name _CORE_MEANINGS.other_number "
+        "_CORE_MEANINGS.preferred_time",
+    ),
+    "moments": (
+        "apps/workers/moments.py",
+        "ANSWER_WORDS _FUNCTION_WORDS",
+    ),
+    "offline_extractor": (
+        "apps/workers/extraction.py",
+        "_LABEL_STATE_WORDS _NEGATIVE callback.english negation.english",
+    ),
+    "owner_plan": (
+        "apps/api/agents/owner_plan.py",
+        "_CANNOT _CLOSING_LABEL _END_POINT_NAME _END_WORDS _GO_TO_NAME _GO_TO_NUMBER "
+        "_OPENING_ACTS _OPENING_STEP_NAME _PLACING_WORDS",
+    ),
+    "owner_plan_text": (
+        "apps/api/agents/owner_plan_text.py",
+        "_ANSWERS _ASKS_CHOICE _BARE_ANSWER _CHECKS.they_see _CHECKS.to_tell "
+        "_CHECKS.what_they_see _DETAILS_HEADING _DETAILS_INLINE _DOES_VERBS "
+        "_EVERY_STEP _IF_ROUTE _IF_SAY _LEAD _NOTES _OTHERWISE _POINTS _REFINES "
+        "_SAYS_FIRST _STOP",
+    ),
+    "review_words": (
+        "apps/api/crm/review_words.py",
+        "_QUESTION",
+    ),
+    "routing": (
+        "apps/api/retrieval/routing.py",
+        "booking explanatory hours location policy services_pricing staff staff.health",
+    ),
+    "script_builder": (
+        "apps/api/agents/script_builder.py",
+        "_PERSON_NAME _PHONE_NUMBER",
+    ),
+    "script_plan": (
+        "apps/api/agents/script_plan.py",
+        "_REDOES_OPENING",
+    ),
+    "script_structure": (
+        "apps/api/agents/script_structure.py",
+        "_PRICE",
+    ),
+    "step_truth": (
+        "apps/workers/step_truth.py",
+        "_ABSENCE _CLAUSE _DONE _GENERAL _NOT_DONE _PENDING _YES",
+    ),
+    "structured_text": (
+        "apps/api/kb/structured_text.py",
+        "_AGENT_VERBS _CONDITIONAL _INSTRUCTION_HEADING _SAY_HEADER _is_index_cell",
+    ),
+    "test_conversations": (
+        "apps/api/agents/test_conversations.py",
+        "_PRETENDS_TO_CONNECT.english _TASK_FAULT _WORDING_ONLY",
+    ),
+    "turn_checks": (
+        "apps/api/agents/turn_checks.py",
+        "_ABBREVIATION _ASKS_REPEAT.english _CALL_ME_BACK _CLAUSES "
+        "_COUNTED.not_things _COUNTED.numbers _DIGIT_WORDS.english "
+        "_EN_ACKNOWLEDGEMENTS _EN_ASKS_DONE _EN_ASKS_TO_BE_TOLD _EN_ASKS_TO_WAIT "
+        "_EN_AUXILIARIES _EN_INTERROGATIVES _EN_NEXT_WORDS _EN_NUMBER _EN_OPENERS "
+        "_EN_QUESTION _EN_REQUEST _EN_SUBJECTS _EN_WH _GENERIC_NAMES "
+        "_HOUR_SAID.english _MONEY_DIGITS _NUMBER_VALUES.english "
+        "_OFFERS_TO_GO_ON.english _PLACES.not_a_side _PLACE_BOTTOM.english "
+        "_PLACE_LEFT.english _PLACE_RIGHT.english _PLACE_TOP.english _STUCK.english "
+        "_WANTS_THIS.english _YOUR_CHOICE.english",
+    ),
+    "business_copy": (
+        "apps/api/tenancy/business_copy.py",
+        "VENDOR_WORDS _PAYMENT_NAMES _EARLIER_CONTACT",
+    ),
     "turn_taking": (
         "apps/api/engine/voice_sessions.py",
         "english_digits listening stop more_to_come",
@@ -327,13 +460,12 @@ def test_no_word_list_is_written_in_code(relative: str) -> None:
     )
 
 
-@pytest.mark.parametrize(("relative", "count"), sorted((OLDER | DETECTORS).items()))
-def test_an_older_module_gains_no_word_list(relative: str, count: int) -> None:
+@pytest.mark.parametrize(("relative", "count"), sorted(DETECTORS.items()))
+def test_a_detector_kept_in_code_gains_no_word_list(relative: str, count: int) -> None:
     held = vocabulary_literals((ROOT / relative).read_text(encoding="utf-8"))
     assert len(held) == count, (
         f"{relative} holds {len(held)} word lists in code, not {count}. A new one goes in "
-        "calevate_shared/call_words.json; when one moved there, lower the count:\n"
-        + "\n".join(held)
+        "calevate_shared/call_words.json:\n" + "\n".join(held)
     )
 
 
@@ -365,7 +497,8 @@ def test_each_moved_entry_loads_passes_the_editor_and_is_read(key: str, relative
     assert call_words.problems(key, shipped[key]) == []
     assert key in call_words.entry_notes()
     # An entry read by a computed key is named by its family (`_TOPICS.<topic>`).
-    name = key.rpartition(".")[0] if key.startswith("script_lint._TOPICS.") else key
+    computed = key.startswith(("script_lint._TOPICS.", "routing."))
+    name = key.rpartition(".")[0] + "." if computed else key
     name = name.split(".", 1)[1]
     assert name in (ROOT / relative).read_text(encoding="utf-8")
 

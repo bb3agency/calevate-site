@@ -47,6 +47,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.device_paths import depends_on_device
 from calevate_shared.languages import built_languages
 from calevate_shared.opening_notices import NONE_SAID, OpeningNotices, SaidNotices, said_in
@@ -680,13 +681,18 @@ class SpeakingStyle(BaseModel):
 #: contradicts HOW TO SPEAK's "no two replies start or end alike", and on the 28 Nov 2026
 #: call "Use {{lead_name}} garu for the name and end sentences with andi." ended nearly every
 #: reply alike. English, since both fields are instructions to the agent.
-_ENDING_UNIT: Final = r"(?:sentences?|replies|reply|lines?|turns?|answers?|responses?)"
-_EVERY: Final = r"(?:(?:every|each|all|your|the)\s+)?"
-_FIXED_ENDING: Final = re.compile(
-    r"(?:\s*[,;]\s*|\s+)?(?:\b(?:and|then)\s+)?(?:\balways\s+)?(?:"
-    rf"\b(?:end|finish|close)s?\s+{_EVERY}{_ENDING_UNIT}\s+with\b[^.;,]*"
-    rf"|\b(?:add|put|say|use)\s+[^.;,]*?\s+at\s+the\s+end\s+of\s+{_EVERY}{_ENDING_UNIT}\b"
-    r")",
+def _every_reply() -> str:
+    """ "every sentence", "each reply", "lines"."""
+    return rf"(?:(?:{say('call_script._EVERY')})\s+)?(?:{say('call_script._ENDING_UNIT')})"
+
+
+_FIXED_ENDING: Final = LivePattern(
+    lambda: (
+        r"(?:\s*[,;]\s*|\s+)?(?:\b(?:and|then)\s+)?(?:\balways\s+)?(?:"
+        rf"\b(?:{say('call_script._ENDS')})s?\s+{_every_reply()}\s+with\b[^.;,]*"
+        rf"|\b(?:{say('call_script._ADDS')})\s+[^.;,]*?\s+at\s+the\s+end\s+of\s+{_every_reply()}\b"
+        r")"
+    ),
     re.IGNORECASE,
 )
 

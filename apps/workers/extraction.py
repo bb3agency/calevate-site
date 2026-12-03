@@ -106,6 +106,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 import httpx
 from calevate_shared.business_outcomes import BusinessOutcome, match_outcome
+from calevate_shared.call_words import Live as _Live
 from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
 from calevate_shared.call_words import say as _say
@@ -1118,35 +1119,7 @@ class _Mention:
 #: talks about. "Callback requested" is a column; what a caller says is "callback".
 #: Stripping them is what lets the probe be the WHOLE subject ("site visit") instead of
 #: its first word ("site") — see `_subject_pattern`.
-_LABEL_STATE_WORDS = frozenset(
-    {
-        "a",
-        "agreed",
-        "an",
-        "booked",
-        "concern",
-        "confirmed",
-        "consent",
-        "flag",
-        "given",
-        "interest",
-        "interested",
-        "is",
-        "needed",
-        "preference",
-        "raised",
-        "request",
-        "requested",
-        "required",
-        "status",
-        "the",
-        "want",
-        "wanted",
-        "wants",
-        "was",
-        "yes",
-    }
-)
+_LABEL_STATE_WORDS = _Live(lambda: frozenset(_words("offline_extractor._LABEL_STATE_WORDS")))
 
 
 def _always(value: str) -> Callable[[re.Match[str]], str]:
@@ -1185,7 +1158,7 @@ def _subject_pattern(label: str) -> re.Pattern[str] | None:
     `capture_miss` (waivable, a weaker reader), a wrong `true` is `restraint`/
     `capture_wrong` (never waivable, and it sends a sales team to meet nobody).
     """
-    words = [w for w in re.findall(r"[\w']+", label.lower()) if w not in _LABEL_STATE_WORDS]
+    words = [w for w in re.findall(r"[\w']+", label.lower()) if w not in _LABEL_STATE_WORDS()]
     if not words:
         # A label that is nothing but state words ("Interested?"). Fall back to its
         # first word rather than probing on the empty string, which would match every
@@ -1243,19 +1216,18 @@ class OfflineExtractor:
         ),
         re.IGNORECASE,
     )
-    _NEGATIVE = ("complaint", "angry", "worst", "refund", "cheating", "bad")
+
     # "Call me back" as callers say it here, in Latin letters and in Telugu and Devanagari
     # script: the STT writes whichever script it heard, so the Telugu-script request and
     # "call back" are the same request (first-call review F-4: the Telugu one was missed
     # and the call read "resolved"). A STOPGAP list, not comprehension; the model reads
     # meaning.
-    # English in code; the Indian-language forms are founder-owned words in
-    # `call_words.json` (`offline_extractor.callback`), read per call.
-    _CALLBACK_EN: Final = ("call me back", "call back", "callback")
-
     @classmethod
     def _callback_words(cls) -> tuple[str, ...]:
-        return (*cls._CALLBACK_EN, *_words("offline_extractor.callback"))
+        return (
+            *_words("offline_extractor.callback.english"),
+            *_words("offline_extractor.callback"),
+        )
 
     # Negation triggers, Telugu · Hindi · English, word-bounded. A candidate value named
     # inside a clause that carries one of these is a caller REFUSING or RETRACTING the
@@ -1273,9 +1245,8 @@ class OfflineExtractor:
     # REFUSE or RETRACT, the two cases that put a wrong value in a client's CRM.
     _NEGATION_RE = _LivePattern(
         lambda: (
-            r"(?<!\w)(?:" + _say("offline_extractor.negation") + r"|no|not|never|"
-            r"don'?t|doesn'?t|didn'?t|won'?t|can'?t|cannot"
-            r")(?!\w)"
+            rf"(?<!\w)(?:{_say('offline_extractor.negation')}|"
+            rf"{_say('offline_extractor.negation.english')})(?!\w)"
             # The Telugu PROHIBITIVE is a suffix, not a word: "cheyakandi" (do not do it),
             # "ravaddu" (do not come), "cheyyoddu". Without this, "appointment cancel
             # cheyakandi" reads as a cancellation — the most expensive false positive in
@@ -1517,7 +1488,9 @@ class OfflineExtractor:
             "summary": "",
             "headline": "",
             "next_step": "",
-            "sentiment": "negative" if any(w in lowered for w in self._NEGATIVE) else "neutral",
+            "sentiment": "negative"
+            if any(w in lowered for w in _words("offline_extractor._NEGATIVE"))
+            else "neutral",
             # What the words show, read as shallowly as this runner reads everything: a
             # call-back request is `needs_you`, a caller who said nothing never got a
             # conversation, and a caller who spoke and asked for nothing reads as

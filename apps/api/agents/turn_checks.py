@@ -358,10 +358,7 @@ _TIME_PHRASES: Final = (
 )
 #: A rupee sign at all, or digits beside a currency word or a unit abbreviation: the voice
 #: reads "₹120" and "1 kg" as symbols, where a shop says "one twenty rupees", "one kg".
-_MONEY_DIGITS: Final = re.compile(
-    r"₹|\b(?:rs|inr)\.?\s*\d|\d+(?:[.,]\d+)?\s*(?:rs|inr|kgs?|gms?|g|ml|ltrs?|l|km|hrs?|mins?)\b",
-    re.IGNORECASE,
-)
+_MONEY_DIGITS: Final = _LivePattern(lambda: _say("turn_checks._MONEY_DIGITS"), re.IGNORECASE)
 _LABEL: Final = _LivePattern(lambda: _say("turn_checks._LABEL"), re.IGNORECASE)
 #: A measured amount: a number and one of the founder's measures, in any letters ("1 kg",
 #: "half a litre", and their Telugu and Hindi forms).
@@ -374,9 +371,9 @@ _QUANTITY: Final = _LivePattern(lambda: _say("turn_checks._QUANTITY"), re.IGNORE
 #: length ("10 digit"), which an agent asks for in its own voice.
 _COUNTED: Final = _LivePattern(
     lambda: (
-        r"(?:^|(?<=\s))(?:\d+(?:\.\d+)?\s*|(?:one|two|three|four|five|six|seven|eight|nine|ten|"
-        rf"{_say('turn_checks._TE_NUMBER')}|{_say('turn_checks._HI_NUMBER')})\s+)"
-        r"(?!(?:minutes?|mins?|seconds?|secs?|moments?|hours?|hrs?|digits?)\b)[A-Za-z]{2,}\b"
+        r"(?:^|(?<=\s))(?:\d+(?:\.\d+)?\s*|(?:"
+        rf"{_say('turn_checks._COUNTED.numbers')}|{_say('turn_checks._TE_NUMBER')}|{_say('turn_checks._HI_NUMBER')})\s+)"
+        rf"(?!(?:{_say('turn_checks._COUNTED.not_things')})\b)[A-Za-z]{{2,}}\b"
     ),
     re.IGNORECASE,
 )
@@ -393,11 +390,7 @@ _ASKS_DETAIL: Final = _LivePattern(lambda: _say("turn_checks._ASKS_DETAIL"), re.
 #: సరేనా) in a sentence of three words or more, so a tag on its own ("అవునా") is left alone.
 #: Not every word ending in "ా": the spoken first person "చూస్తా", "చెప్తా" is a statement,
 #: and so is a question word inside one ("ఎంత కావాలన్నా ఇస్తాం").
-_EN_QUESTION: Final = re.compile(
-    r"^(?:what|which|when|where|who|whom|whose|why|how|do|does|did|can|could|would|will|"
-    r"shall|should|is|are|am|may)\b",
-    re.IGNORECASE,
-)
+_EN_QUESTION: Final = _LivePattern(lambda: _say("turn_checks._EN_QUESTION"), re.IGNORECASE)
 _TE_YES_NO_ENDINGS: Final = _Live(lambda: _word_list("turn_checks._TE_YES_NO_ENDINGS"))
 _HI_QUESTION: Final = _LivePattern(lambda: _say("turn_checks._HI_QUESTION"))
 #: A sentence end, with or without the space after it: a reply the voice platform generated
@@ -411,7 +404,7 @@ _SENTENCE_END: Final = re.compile(
 #: does not match the vowel signs of Indic scripts and would break a Telugu word apart.
 _PUNCTUATION: Final = "\"'“”\u2018\u2019.,!?;:()[]{}।\uff1f…-\u2013—"
 #: Short abbreviations whose full stop does not end a sentence.
-_ABBREVIATION: Final = re.compile(r"\b(?:rs|dr|mr|mrs|ms|no|st|vs|etc|approx)\.$", re.IGNORECASE)
+_ABBREVIATION: Final = _LivePattern(lambda: _say("turn_checks._ABBREVIATION"), re.IGNORECASE)
 #: Words that carry no meaning when comparing two questions.
 _FILLER: Final = _Live(lambda: frozenset(_word_list("turn_checks._FILLER")))
 #: The script each language is written in, for the wrong-language rule. Only languages whose
@@ -550,7 +543,7 @@ def _caller_order(parts: list[str]) -> str | None:
 
 
 #: English number words, for the figures a "said before" claim names.
-_EN_NUMBER: Final = "one|two|three|four|five|six|seven|eight|nine|ten|half|hundred|thousand"
+_EN_NUMBER: Final = _Live(lambda: _say("turn_checks._EN_NUMBER"))
 #: Telugu joins "నాకు" and "ఒక" into "నాకొక", so a word ending in "కొక" ends on "ఒక".
 _TE_JOINED_ONE: Final = _Live(lambda: _say("turn_checks._TE_JOINED_ONE"))
 
@@ -730,7 +723,7 @@ def _restates(question: str) -> bool:
 #: అలాగే మీ బడ్జెట్ ఎంత?" has one "?" and asks two things (D-910). Only explicit "and"
 #: words, never a bare comma or "or": "పొద్దున వీలవుతుందా, సాయంత్రమా?" is one choice.
 _ALSO: Final = _LivePattern(lambda: _say("turn_checks._ALSO"), re.IGNORECASE)
-_EN_WH: Final = frozenset({"what", "which", "where", "when", "how", "who", "whom", "why"})
+_EN_WH: Final = _Live(lambda: frozenset(_word_list("turn_checks._EN_WH")))
 #: Telugu question words. "ఏ" (which) only as a whole word: ఏరియా starts with the same letter.
 _TE_WH_EXACT: Final = _Live(lambda: frozenset(_word_list("turn_checks._TE_WH_EXACT")))
 _TE_WH_STEMS: Final = _Live(lambda: _word_list("turn_checks._TE_WH_STEMS"))
@@ -739,7 +732,7 @@ _HI_WH: Final = _Live(lambda: frozenset(_word_list("turn_checks._HI_WH")))
 
 def _asks_wh(clause: str) -> bool:
     return any(
-        w in _EN_WH or w in _TE_WH_EXACT() or w in _HI_WH() or w.startswith(_TE_WH_STEMS())
+        w in _EN_WH() or w in _TE_WH_EXACT() or w in _HI_WH() or w.startswith(_TE_WH_STEMS())
         for w in _words(clause)
     )
 
@@ -1223,7 +1216,7 @@ _OTHER_NUMBER: Final = _LivePattern(lambda: _say("turn_checks._OTHER_NUMBER"), r
 _DIGIT_WORDS: Final = _Live(
     lambda: frozenset(
         {
-            *("zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"),
+            *_word_list("turn_checks._DIGIT_WORDS.english"),
             *_word_list("turn_checks._DIGIT_WORDS.1"),
             *_word_list("turn_checks._DIGIT_WORDS.2"),
             _say("turn_checks._DIGIT_WORDS.3"),
@@ -1298,16 +1291,9 @@ def _phrases(listed: Sequence[str]) -> str:
 
 
 #: Per language, the words of a reply that only acknowledges and of a caller asking to wait
-#: (`call_words.json`, founder-owned). English is in code.
+#: (`call_words.json`, founder-owned).
 _STALL_WORDS: Final = _Live(lambda: table("turn_checks.stall_words"))
-_EN_ACKNOWLEDGEMENTS: Final = (
-    *("ok", "okay", "sure", "alright", "all right", "fine", "good", "great", "nice"),
-    *("perfect", "wonderful", "excellent", "right", "yes", "yeah", "yep", "oh", "ah"),
-    *("hmm", "mm", "i see", "got it", "understood", "noted", "of course", "certainly"),
-    *("no problem", "not a problem", "no worries", "i understand", "sounds good"),
-    *("that's fine", "that is fine", "that's okay", "that is okay", "that's good"),
-    *("very good", "thank you", "thanks", "thank you so much", "sir", "madam", "ma'am"),
-)
+_EN_ACKNOWLEDGEMENTS: Final = _Live(lambda: _word_list("turn_checks._EN_ACKNOWLEDGEMENTS"))
 #: A reply made only of acknowledgements, read over `_words` with the apostrophe made
 #: straight. Any other word ("share", "pincode") makes it a turn that carries something.
 _ACKNOWLEDGEMENT: Final = _Live(
@@ -1315,7 +1301,7 @@ _ACKNOWLEDGEMENT: Final = _Live(
         (lambda a: rf"(?:{a})(?:\s+(?:{a}))*")(
             _phrases(
                 (
-                    *_EN_ACKNOWLEDGEMENTS,
+                    *_EN_ACKNOWLEDGEMENTS(),
                     *(w for v in _STALL_WORDS().values() for w in v["acknowledgements"]),
                 )
             )
@@ -1323,21 +1309,19 @@ _ACKNOWLEDGEMENT: Final = _Live(
         re.IGNORECASE,
     )
 )
-_EN_ASKS_TO_WAIT: Final = (
-    r"\bwait\b|\bhold on\b|\b(?:one|a|just a|give me a) (?:minute|moment|second|sec)\b"
-)
 
 
 def _wait_source() -> str:
     listed = _phrases([w for v in _STALL_WORDS().values() for w in v["waits"]])
-    return f"{_EN_ASKS_TO_WAIT}|{_whole_words(listed)}" if listed else _EN_ASKS_TO_WAIT
+    english = _say("turn_checks._EN_ASKS_TO_WAIT")
+    return f"{english}|{_whole_words(listed)}" if listed else english
 
 
 #: A caller asking the agent to wait, after which a bare "Sure." is the right turn.
 _ASKS_TO_WAIT: Final = _LivePattern(_wait_source, re.IGNORECASE)
 #: A caller asking for something without a question: "tell me the price", "send the photo".
 #: The Indian-language requests are the ones `_ORDER_ENDING` already reads.
-_EN_REQUEST: Final = re.compile(r"\b(?:tell|share|please|give|send)\b", re.IGNORECASE)
+_EN_REQUEST: Final = _LivePattern(lambda: _say("turn_checks._EN_REQUEST"), re.IGNORECASE)
 
 
 def hears_stalls(language: str) -> bool:
@@ -1408,28 +1392,17 @@ _CALLER_CLOSES: Final = _LivePattern(lambda: _say("turn_checks._CALLER_CLOSES"),
 _QUESTION_WORDS: Final = _Live(
     lambda: frozenset(w.lower() for w in _word_list("turn_checks.question_words"))
 )
-_EN_INTERROGATIVES: Final = frozenset(
-    {"what", "when", "where", "which", "who", "whom", "whose", "why", "how"}
-)
-_EN_AUXILIARIES: Final = frozenset(
-    {
-        *("do", "does", "did", "can", "could", "will", "would", "shall", "should", "may"),
-        *("is", "are", "was", "were", "have", "has", "am"),
-    }
-)
-_EN_SUBJECTS: Final = frozenset(
-    {"you", "i", "we", "they", "it", "there", "he", "she", "this", "that", "the", "your", "my"}
-)
-_EN_ASKS_TO_BE_TOLD: Final = re.compile(
-    r"^(?:please\s+)?(?:tell me|let me know|explain)\b"
-    r"|^i\s+(?:want|wanted|need|would like)\s+to\s+know\b|^can\s+i\s+know\b",
-    re.IGNORECASE,
+_EN_INTERROGATIVES: Final = _Live(lambda: frozenset(_word_list("turn_checks._EN_INTERROGATIVES")))
+_EN_AUXILIARIES: Final = _Live(lambda: frozenset(_word_list("turn_checks._EN_AUXILIARIES")))
+_EN_SUBJECTS: Final = _Live(lambda: frozenset(_word_list("turn_checks._EN_SUBJECTS")))
+_EN_ASKS_TO_BE_TOLD: Final = _LivePattern(
+    lambda: _say("turn_checks._EN_ASKS_TO_BE_TOLD"), re.IGNORECASE
 )
 #: Words a clause may open with before its question: "ok, what…", "so how…".
-_EN_OPENERS: Final = frozenset(
-    {"ok", "okay", "so", "and", "but", "then", "well", "oh", "hello", "hi", "sir", "madam"}
+_EN_OPENERS: Final = _Live(lambda: frozenset(_word_list("turn_checks._EN_OPENERS")))
+_CLAUSES: Final = _LivePattern(
+    lambda: rf"[.,!;:{_DANDA}]+|\s+(?:{_say('turn_checks._CLAUSES')})\s+", re.IGNORECASE
 )
-_CLAUSES: Final = re.compile(rf"[.,!;:{_DANDA}]+|\s+(?:and|but|so)\s+", re.IGNORECASE)
 #: A word: a run of anything but space and punctuation, so a Telugu or Devanagari word stays
 #: whole with its vowel signs (which `\w` does not count as word characters).
 _TOKEN: Final = re.compile(rf"[^{_WORD_EDGE}]+")
@@ -1437,13 +1410,13 @@ _TOKEN: Final = re.compile(rf"[^{_WORD_EDGE}]+")
 
 def _english_question(clause: str) -> bool:
     words = [w.lower() for w in _TOKEN.findall(clause)]
-    while words and words[0] in _EN_OPENERS:
+    while words and words[0] in _EN_OPENERS():
         words.pop(0)
     if not words:
         return False
-    if words[0] in _EN_INTERROGATIVES:
+    if words[0] in _EN_INTERROGATIVES():
         return True
-    if words[0] in _EN_AUXILIARIES and len(words) > 1 and words[1] in _EN_SUBJECTS:
+    if words[0] in _EN_AUXILIARIES() and len(words) > 1 and words[1] in _EN_SUBJECTS():
         return True
     return bool(_EN_ASKS_TO_BE_TOLD.search(" ".join(words)))
 
@@ -1487,11 +1460,8 @@ _SLOWER: Final = _Live(lambda: _say("turn_checks._SLOWER"))
 #: The caller asking to hear it again: in other words, slower, or because it did not reach
 #: them. Saying it again is then the right answer, not `said_again`.
 _ASKS_REPEAT: Final = _LivePattern(
-    lambda: (
-        r"repeat|again|once more|one more time|pardon|come again|"
-        r"(?:didn'?t|did not|couldn'?t|could not|can'?t|cannot) (?:hear|catch|get|follow)|"
-        r"cut off|breaking up|"
-        rf"{_SLOWER()}|" + _say("turn_checks._ASKS_REPEAT")
+    lambda: "|".join(
+        (_say("turn_checks._ASKS_REPEAT.english"), _SLOWER(), _say("turn_checks._ASKS_REPEAT"))
     ),
     re.IGNORECASE,
 )
@@ -1518,24 +1488,13 @@ def caller_asks(said: str) -> bool:
 
 
 #: The caller stuck on a step or unable to find something: what the in-call rule asks the
-#: agent to search for (`calevate_shared.engine.STUCK_SEARCH`). English here; the other
+#: agent to search for (`calevate_shared.engine.STUCK_SEARCH`). The other
 #: languages' words are founder-owned (`turn_checks._STUCK`). "Not there" alone is not one:
 #: "he is not there" is about a person, so it counts only after a thing on a screen.
 _STUCK: Final = _LivePattern(
     lambda: _whole_words(
         _extend(
-            r"stuck|confused|"
-            r"(?:can'?t|cannot|can\s+not|couldn'?t|could\s+not|unable\s+to|not\s+able\s+to)\s+"
-            r"(?:find|see|locate|open|get\s+(?:it|there|past)|do\s+(?:it|this|that))|"
-            r"(?:don'?t|do\s+not|didn'?t|did\s+not)\s+(?:see|find)\s+(?:it|that|this|any|the)|"
-            r"(?:it|option|button|menu|tab|icon|link|page|screen)"
-            r"(?:\s+is\s+not|\s+isn'?t|'s\s+not|\s+not)\s+(?:there|showing|visible|coming|working|"
-            r"opening|loading)|"
-            r"(?:doesn'?t|does\s+not|won'?t|will\s+not)\s+(?:work|open|load|show)|"
-            r"not\s+(?:working|showing|loading|opening)|nothing\s+(?:happens|happened|is\s+happening)|"
-            r"no\s+such\s+(?:option|button|menu|tab)|"
-            r"(?:shows|showing|getting|got|gives|giving)\s+(?:an?\s+)?error|"
-            r"what\s+(?:do|should)\s+i\s+(?:do|press|tap|click|choose|select)\s+(?:now|next)",
+            _say("turn_checks._STUCK.english"),
             "turn_checks._STUCK",
         )
     ),
@@ -1591,8 +1550,7 @@ def greeted_midway(reply: str) -> str | None:
 #: A question offering to go ahead ("shall we set it up?", "do you want me to show you?").
 _OFFERS_TO_GO_ON: Final = _LivePattern(
     lambda: _extend(
-        r"\bshall (?:we|i)\b|\bshould (?:we|i)\b|\bcan (?:i|we) (?:help|show|guide|walk)\b|"
-        r"\b(?:would|do) you (?:like|want) (?:me|us) to\b|\bwant me to\b|\bmay i\b",
+        _say("turn_checks._OFFERS_TO_GO_ON.english"),
         "turn_checks._OFFERS_TO_GO_ON",
     ),
     re.IGNORECASE,
@@ -1656,19 +1614,7 @@ _NUMBER_VALUES: Final[_Live[dict[str, int]]] = _Live(
         {
             word: value
             for words in (
-                (
-                    "zero",
-                    "one",
-                    "two",
-                    "three",
-                    "four",
-                    "five",
-                    "six",
-                    "seven",
-                    "eight",
-                    "nine",
-                    "ten",
-                ),
+                _word_list("turn_checks._NUMBER_VALUES.english"),
                 _word_list("turn_checks._NUMBER_VALUES.1"),
                 _word_list("turn_checks._NUMBER_VALUES.2"),
                 _word_list("turn_checks._NUMBER_VALUES.3"),
@@ -1904,13 +1850,7 @@ def claims_done(text: str, *, caller_said: str = "") -> bool:
 
 #: The English of asking whether an action is done or its result shows: "Did it open?",
 #: "Have you logged in?", "Can you see it?". "Do you have Chrome?" asks about the phone.
-_EN_ASKS_DONE: Final = re.compile(
-    r"^(?:did|has|have|is|are|was|were|does|do|can|could)\b.*\b(?:opens?|opened|done|"
-    r"finished|worked|works|installed|logged|signed|loaded|loads|appear(?:s|ed)?|come|came|"
-    r"showing|shows|see|there|added|saved|selected|chosen|chose|typed|entered|downloaded|"
-    r"tapped|clicked|pressed|ready)\b",
-    re.IGNORECASE,
-)
+_EN_ASKS_DONE: Final = _LivePattern(lambda: _say("turn_checks._EN_ASKS_DONE"), re.IGNORECASE)
 #: Regular-expression syntax: an alternative of `_CALLER_DONE` with none is a plain word.
 _REGEX_SYNTAX: Final = re.compile(r"[\\()\[\]{}?*+.^$|\s]")
 #: The founder's done-words that are plain words, read from the same entry as
@@ -2004,7 +1944,7 @@ def claims_said_before(text: str) -> bool:
 def _fact_words(sentence: str) -> set[str]:
     """The words of a sentence that carry a fact a caller could be wrong-footed by: digits,
     number words and price words."""
-    numbers = re.compile(f"(?:{_EN_NUMBER}|{_TE_NUMBER()}|{_HI_NUMBER()})", re.IGNORECASE)
+    numbers = re.compile(f"(?:{_EN_NUMBER()}|{_TE_NUMBER()}|{_HI_NUMBER()})", re.IGNORECASE)
     return {
         w
         for w in _words(sentence)
@@ -2402,40 +2342,38 @@ def suggested_answer(parts: Sequence[str]) -> str | None:
     return None
 
 
-# Where something is on the screen. English is in code and every listed form is a phrase
+# Where something is on the screen. Every listed English form is a phrase
 # ("at the top", "top right"), never a bare "left" or "right", which also mean "remaining"
 # and "correct" ("on the right track", "to the right person").
-_NOT_A_SIDE: Final = (
-    r"(?!\s+(?:time|one|answer|option|place|person|people|thing|track|way|number|plan|page))"
-)
+def _not_a_side() -> str:
+    return rf"(?!\s+(?:{_say('turn_checks._PLACES.not_a_side')}))"
+
+
 _PLACES: Final[dict[str, _LivePattern]] = {
     "top": _LivePattern(
         lambda: _extend(
-            r"\b(?:at|on|in|near) the top\b|\btop (?:of|right|left|corner|bar)\b|\bupper\b",
+            _say("turn_checks._PLACE_TOP.english"),
             "turn_checks._PLACE_TOP",
         ),
         re.IGNORECASE,
     ),
     "bottom": _LivePattern(
         lambda: _extend(
-            r"\b(?:at|on|in|near) the bottom\b|\bbottom (?:of|right|left|corner|bar)\b|"
-            r"\blower (?:part|half|side|corner)\b",
+            _say("turn_checks._PLACE_BOTTOM.english"),
             "turn_checks._PLACE_BOTTOM",
         ),
         re.IGNORECASE,
     ),
     "left": _LivePattern(
         lambda: _extend(
-            rf"\b(?:on|to) the left\b{_NOT_A_SIDE}|\bleft[- ](?:side|corner|hand)\b|"
-            r"\b(?:top|bottom|upper|lower)[- ]left\b",
+            rf"\b(?:on|to) the left\b{_not_a_side()}|" + _say("turn_checks._PLACE_LEFT.english"),
             "turn_checks._PLACE_LEFT",
         ),
         re.IGNORECASE,
     ),
     "right": _LivePattern(
         lambda: _extend(
-            rf"\b(?:on|to) the right\b{_NOT_A_SIDE}|\bright[- ](?:side|corner|hand)\b|"
-            r"\b(?:top|bottom|upper|lower)[- ]right\b",
+            rf"\b(?:on|to) the right\b{_not_a_side()}|" + _say("turn_checks._PLACE_RIGHT.english"),
             "turn_checks._PLACE_RIGHT",
         ),
         re.IGNORECASE,
@@ -2564,18 +2502,10 @@ def sounds_alike(a: str, b: str) -> bool:
 
 #: English words of a screen or a step that name no one thing on it: "the button at the top"
 #: says nothing about which button.
-_GENERIC_NAMES: Final = frozenset(
-    {
-        "screen", "button", "buttons", "icon", "option", "options", "app", "apps", "tap",
-        "click", "press", "open", "type", "home", "page", "menu", "bar", "symbol", "sign",
-        "phone", "top", "bottom", "left", "right", "side", "corner", "there", "here",
-        "then", "now", "the", "and", "see", "find", "look", "will", "this", "that", "with",
-        "your", "you", "them", "they", "their", "tell", "ask", "say", "when", "what", "where",
-        "which", "once", "show", "shows", "list", "enter", "choose", "select", "next", "back",
-        "done", "check", "website", "browser", "link", "address",
-    }
-)  # fmt: skip
-_GENERIC_KEYS: Final = frozenset(sound_key(w) for w in _GENERIC_NAMES)
+_GENERIC_NAMES: Final = _Live(lambda: frozenset(_word_list("turn_checks._GENERIC_NAMES")))
+_GENERIC_KEYS: Final = _Live(
+    lambda: frozenset(sound_key(w) for w in _word_list("turn_checks._GENERIC_NAMES"))
+)
 _LATIN_NAME: Final = re.compile(r"[A-Za-z]{2,}")
 #: Straight and curly quotes, spelled as code points so no look-alike sits in the source.
 _QUOTE_MARKS: Final = "\"'" + "".join(map(chr, (0x2018, 0x2019, 0x201C, 0x201D)))
@@ -2584,7 +2514,7 @@ _QUOTED_NAME: Final = re.compile(f"[{_QUOTE_MARKS}]([^{_QUOTE_MARKS}]{{1,40}})[{
 
 def _name_key(word: str) -> str | None:
     key = sound_key(word)
-    if len(key) < SOUND_KEY_MIN or any(sounds_alike(key, g) for g in _GENERIC_KEYS):
+    if len(key) < SOUND_KEY_MIN or any(sounds_alike(key, g) for g in _GENERIC_KEYS()):
         return None
     return key
 
@@ -2692,24 +2622,21 @@ def _clashing_place(
 #: A clock hour or a part of the day, in a call-back's words.
 _HOUR_SAID: Final = _LivePattern(
     lambda: _extend(
-        r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\b\.?|p\.?m\b\.?)|\bo'?clock\b|\bnoon\b|"
-        r"\b(?:morning|afternoon|evening|night|tonight)\b|\bat \d{1,2}\b",
+        _say("turn_checks._HOUR_SAID.english"),
         "turn_checks._HOUR_SAID",
     ),
     re.IGNORECASE,
 )
 _YOUR_CHOICE: Final = _LivePattern(
     lambda: _extend(
-        r"\bany ?time\b|\bwhenever\b|\byour (?:choice|wish)\b|\bas you like\b",
+        _say("turn_checks._YOUR_CHOICE.english"),
         "turn_checks._YOUR_CHOICE",
     ),
     re.IGNORECASE,
 )
 #: The caller asking to be called again in English words `script_lint.offers_call_back`
 #: does not list, which it reads in the agent's offer ("call you back").
-_CALL_ME_BACK: Final = re.compile(
-    r"\b(?:call|ring|phone) me (?:back|later|again|tomorrow|after|in)\b", re.IGNORECASE
-)
+_CALL_ME_BACK: Final = _LivePattern(lambda: _say("turn_checks._CALL_ME_BACK"), re.IGNORECASE)
 _CALL_WORD: Final = _LivePattern(
     lambda: _extend(r"\bcall\b|\bring\b|\btalk\b|\bspeak\b", "turn_checks._CALL_WORD"),
     re.IGNORECASE,
@@ -2729,10 +2656,12 @@ def chosen_call_back_time(reply: str) -> str | None:
     )
 
 
-_EN_NEXT_WORDS: Final = ("next", "then", "and then", "what next", "what now", "after that")
 _NEXT_LINE: Final = _Live(
     lambda: re.compile(
-        _phrases((*_EN_NEXT_WORDS, *_word_list("turn_checks._NEXT_WORDS"))), re.IGNORECASE
+        _phrases(
+            (*_word_list("turn_checks._EN_NEXT_WORDS"), *_word_list("turn_checks._NEXT_WORDS"))
+        ),
+        re.IGNORECASE,
     )
 )
 
@@ -2782,8 +2711,7 @@ _NOT_THAT: Final = _LivePattern(
 )
 _WANTS_THIS: Final = _LivePattern(
     lambda: _extend(
-        r"\bi (?:want|need|prefer)\b|\bi'?d (?:like|prefer|rather)\b|\bchange (?:it )?to\b|"
-        r"\bswitch (?:it )?to\b",
+        _say("turn_checks._WANTS_THIS.english"),
         "turn_checks._WANTS_THIS",
     ),
     re.IGNORECASE,
