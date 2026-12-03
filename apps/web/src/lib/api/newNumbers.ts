@@ -8,7 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
-import { adminSession, confirmedAdminRequest, releaseNumberConfirmation } from "./admin";
+import { adminSession, confirmedAdminRequest, lastNumberConfirmation, releaseNumberConfirmation } from "./admin";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
@@ -120,10 +120,13 @@ export function useReleaseOldNumber() {
   const client = useQueryClient();
   const reread = useReread();
   return useMutation({
-    mutationFn: ({ tenantId, numberId }: { tenantId: string; numberId: string }) =>
+    mutationFn: ({ tenantId, numberId, knowingly }: { tenantId: string; numberId: string; knowingly: boolean }) =>
       confirmedAdminRequest<ClientJourney>(
         `${NEW_NUMBERS_PATH}/${tenantId}/numbers/${numberId}/release`,
-        { method: "POST", confirmAction: releaseNumberConfirmation(tenantId, numberId) },
+        {
+          method: "POST",
+          confirmAction: (knowingly ? lastNumberConfirmation : releaseNumberConfirmation)(tenantId, numberId),
+        },
         "Giving the old number up.",
       ),
     onSuccess: () => {

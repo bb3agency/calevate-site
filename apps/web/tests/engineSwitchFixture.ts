@@ -1,5 +1,5 @@
 import type { SetupAgent, SetupVoices } from "@/lib/api/engineSetup";
-import type { EngineSwitch, SwitchNumbers, SwitchPreview } from "@/lib/api/engineSwitch";
+import type { EngineSwitch, ClientsToMove, SwitchPreview } from "@/lib/api/engineSwitch";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const AGENT = "22222222-2222-4222-8222-222222222222";
@@ -123,18 +123,7 @@ export const SWITCH_PREVIEW: SwitchPreview = {
     },
   ],
   agents_total: 1,
-  numbers: [
-    {
-      number_id: "44444444-4444-4444-8444-444444444444",
-      tenant_id: TENANT,
-      client: "Asha Stores",
-      e164: "+918012345678",
-      held_by: "Bolna",
-      answered_by: "Front desk",
-      calls_for: "Diwali reminders",
-    },
-  ],
-  numbers_total: 1,
+  to_move: { clients: 2, without: 1 },
   calls_running: 2,
   trial_number_left: "+918012300000",
 };
@@ -162,5 +151,5 @@ export const SETUP_AGENTS: { agents: SetupAgent[] } = {
   agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };
 
-/** What the switch left behind: the client's number another engine holds. */
-export const SWITCH_NUMBERS: SwitchNumbers = { numbers: SWITCH_PREVIEW.numbers, total: 1 };
+/** What the switch left behind: clients with a number another engine holds. */
+export const SWITCH_NUMBERS: ClientsToMove = { clients: 2, without: 1 };

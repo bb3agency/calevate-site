@@ -26,7 +26,6 @@ import {
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
-import { NumbersLeft } from "./NumbersLeft";
 
 /** "Kavitha", or "Kavitha, a Telugu voice speaking Hindi" when it is not the agent's own. */
 export function newVoice(
@@ -121,20 +120,23 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
           ` ${formatCountOf(preview.calls_running, "outgoing call")} running now will finish where they are.`}
       </p>
 
-      {preview.numbers_total > 0 && (
-        <section aria-labelledby="switch-numbers" className="space-y-3">
-          <h3 id="switch-numbers" className="text-body font-semibold text-ink">
-            {formatCountOf(preview.numbers_total, "number")} {to} cannot use
-          </h3>
-          <NoticeBox tone="warn">
-            <p>
-              They keep ringing on the engine that holds them, for as long as it answers. A
-              campaign uses another of the client&apos;s numbers on {to}, or stops if there is
-              none. Give each client a number there, then put their line on it.
-            </p>
-          </NoticeBox>
-          <NumbersLeft numbers={preview.numbers} total={preview.numbers_total} to={preview.to} />
-        </section>
+      {preview.to_move.clients > 0 && (
+        <NoticeBox
+          tone="warn"
+          title={`${formatCountOf(preview.to_move.clients, "client")} with a number ${to} cannot use`}
+          action={
+            <Link href="/admin/new-numbers" className={SECONDARY_BUTTON} onClick={onLeave}>
+              Open New numbers
+            </Link>
+          }
+        >
+          <p className="mt-1">
+            {preview.to_move.without > 0
+              ? `${preview.to_move.without} have none on ${to} yet. `
+              : "Each has one there already. "}
+            The old ones ring while their engine answers, and a campaign with no number on {to} stops.
+          </p>
+        </NoticeBox>
       )}
 
       {preview.trial_number_left !== null && (

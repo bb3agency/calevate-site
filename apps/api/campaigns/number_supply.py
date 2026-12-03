@@ -69,6 +69,7 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.models import series_for_e164
 from apps.api.billing.number_rental import record_number_rental
 from apps.api.campaigns.engine_numbers import engine_number_provider
+from apps.api.campaigns.last_number import refuse_last_number
 from apps.api.campaigns.provisioning import (
     PURCHASABLE_SERIES,
     assert_number_supply_authorized,
@@ -278,13 +279,18 @@ async def buy_number(
 
 
 _NUMBER_FOR_RELEASE = (
-    "SELECT e164, series, provider, engine_number_ref, engine_owned, released_at "
+    "SELECT e164, series, provider, engine_number_ref, engine_owned, released_at, tenant_id "
     "FROM phone_numbers WHERE id = :id"
 )
 
 
 async def release_number(
-    session: AsyncSession, engine: VoiceEngine, *, number_id: UUID, keep: bool = False
+    session: AsyncSession,
+    engine: VoiceEngine,
+    *,
+    number_id: UUID,
+    keep: bool = False,
+    knowingly: bool = False,
 ) -> None:
     """Take a number off this client. It goes back to the vendor and the rental stops, unless
     `keep`: then it stays in our account, answering nobody, to be given to another client.
@@ -314,7 +320,7 @@ async def release_number(
     row = (await session.execute(text(_NUMBER_FOR_RELEASE), {"id": number_id})).first()
     if row is None:
         raise ProblemError.not_found("Number")
-    e164, series, provider, engine_number_ref, engine_owned, released_at = row
+    e164, series, provider, engine_number_ref, engine_owned, released_at, tenant_id = row
     # A number the voice platform holds is released in the workspace its handle names
     # (`engine_number_purchase.release_engine_number`), which also stops our rental; this
     # path would release it without either check.
@@ -348,6 +354,7 @@ async def release_number(
         # a conflict — an offboarding that raises on a step already taken is an offboarding
         # somebody abandons half done.
         return
+    await refuse_last_number(session, tenant_id=tenant_id, number_id=number_id, knowingly=knowingly)
     spec = ProvisionedNumber(
         e164=str(e164),
         provider=provider,

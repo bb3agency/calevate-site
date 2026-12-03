@@ -20,7 +20,10 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.admin.engine_workspace_routes import release_number_confirmation
+from apps.api.admin.engine_workspace_routes import (
+    release_number_confirmation,
+    step_up_for_release,
+)
 from apps.api.admin.number_routes import release_where_held
 from apps.api.admin.service import tenant_exists
 from apps.api.campaigns import new_number_papers, new_numbers
@@ -107,8 +110,8 @@ class NewNumberOut(Strict):
     step: ClientStep
     #: The new number, once there is one.
     e164: str | None
-    #: The number it is for, while the business still has it.
-    old_e164: str | None
+    #: The numbers it stands in for, while the business still has them.
+    old_numbers: list[str]
     #: Our words to this client, when we asked for something.
     note: str | None
     certificate: CertificateKind | None
@@ -117,14 +120,14 @@ class NewNumberOut(Strict):
     inr_per_month: str | None
 
 
-async def _client_out(session: AsyncSession, journey: Journey) -> NewNumberOut:
+async def client_view(session: AsyncSession, journey: Journey) -> NewNumberOut:
     started = journey.task is not None
     new = journey.new_numbers[0] if journey.new_numbers else None
     price = await attested_price_inr(session)
     return NewNumberOut(
         step=_CLIENT_STEP[journey.step] if started else "not_started",
         e164=new.e164 if new and started else None,
-        old_e164=journey.old_numbers[0].e164 if journey.old_numbers else None,
+        old_numbers=[number.e164 for number in journey.old_numbers],
         note=journey.task.ask_note
         if journey.task and journey.turn == "client" and journey.task.told_step == journey.step
         else None,
@@ -147,7 +150,7 @@ async def _client_out(session: AsyncSession, journey: Journey) -> NewNumberOut:
 )
 async def read_new_number(session: Session, principal: Reader) -> NewNumberOut:
     assert principal.tenant_id is not None
-    return await _client_out(
+    return await client_view(
         session, await new_numbers.read_journey(session, tenant_id=principal.tenant_id)
     )
 
@@ -198,7 +201,7 @@ async def callers_have_it(session: Session, principal: Writer, request: Request)
         ip=client_request_ip(request),
         summary={},
     )
-    return await _client_out(session, journey)
+    return await client_view(session, journey)
 
 
 # --- the operator ----------------------------------------------------------------------------
@@ -243,6 +246,8 @@ class JourneyOut(Strict):
     new_numbers: list[JourneyNumberOut]
     old_numbers: list[JourneyNumberOut]
     certificate_wanted: CertificateKind | None
+    #: The one asked for came, and no documents were sent since.
+    certificate_came: bool
     note: str | None
     #: When the client was last written to about the step it is on now.
     told_at: datetime | None
@@ -319,6 +324,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         new_numbers=_numbers_out(journey.new_numbers),
         old_numbers=_numbers_out(journey.old_numbers),
         certificate_wanted=task.certificate_wanted if task else None,
+        certificate_came=journey.certificate_came,
         note=task.ask_note if task else None,
         told_at=task.told_at if task and task.told_step == journey.step else None,
     )
@@ -601,8 +607,8 @@ async def record_application(
     openapi_extra=permission_meta("admin:tenants"),
     summary="Give the old number up, once the new one has taken over",
     description=(
-        "Refused with `new_number_not_taken_over` until the new number answers and the client "
-        "said its callers have it. Its rent stops. Needs the same confirmation as every release."
+        "Refused with `number_is_the_last_that_answers` until the new number answers and the "
+        "client said its callers have it, as every release is. Its rent stops."
     ),
 )
 async def release_old_number(
@@ -613,12 +619,14 @@ async def release_old_number(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> JourneyOut:
-    step_up.require(x_confirm_action, release_number_confirmation(tenant_id, number_id))
+    knowingly = step_up_for_release(
+        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    )
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
-        await new_numbers.assert_releasable(scoped, tenant_id=tenant_id, number_id=number_id)
-        await release_where_held(scoped, tenant_id, number_id, keep=False)
+        await new_numbers.assert_replaced(scoped, tenant_id=tenant_id, number_id=number_id)
+        await release_where_held(scoped, tenant_id, number_id, keep=False, knowingly=knowingly)
         await write_audit(
             scoped,
             action="number.released",
@@ -627,9 +635,9 @@ async def release_old_number(
             object_type="phone_number",
             object_id=str(number_id),
             ip=client_request_ip(request),
-            summary={"kept": "False", "replaced": "True"},
+            summary={"kept": "False", "replaced": "True", "last": str(knowingly)},
         )
         return _journey_out(await new_numbers.read_journey(scoped, tenant_id=tenant_id))
 
 
-__all__ = ["admin_router", "router", "send_papers_confirmation"]
+__all__ = ["admin_router", "client_view", "router", "send_papers_confirmation"]

@@ -23,7 +23,7 @@ import pytest
 import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
-from apps.api.campaigns import engine_agent
+from apps.api.campaigns import engine_agent, new_numbers
 from apps.api.campaigns.service import campaign_progress, dispatch_blockers, not_calling_reasons
 from apps.api.compliance import autodialer
 from apps.api.core.errors import ProblemError
@@ -829,8 +829,8 @@ async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
     found = await engine_switch.preview("pipecat")
     mine = next(a for a in found.agents if a.agent_id == account.agent_id)
     assert (mine.lines, mine.campaigns) == (1, 1)
-    number = next(n for n in found.numbers if n.tenant_id == account.tenant_id)
-    assert (number.held_by, number.answered_by) == ("Bolna", "Front desk")
+    # Who it is and what is next is the New numbers list's; the switch says how many.
+    assert found.to_move.clients >= 1
     assert _all_on(await account.refs(), "bolna"), "a preview moved something"
 
 
@@ -848,8 +848,9 @@ async def test_a_number_left_behind_is_listed_until_the_client_has_another(
             return [str(item.rule) for item in found.items]
 
     async def to_replace() -> int:
-        numbers, _ = await engine_switch.numbers_left("pipecat")
-        return len([n for n in numbers if n.tenant_id == account.tenant_id])
+        async with tenant_session(account.tenant_id) as session:
+            held = await new_numbers.held_numbers(session)
+        return sum(n.engine not in (None, "pipecat") and n.in_use for n in held)
 
     monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
     ref = await _number_on(account, "bolna", line=True)

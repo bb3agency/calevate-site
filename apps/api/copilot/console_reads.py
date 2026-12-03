@@ -533,7 +533,48 @@ async def _numbers_list(
                 f"\nA new number cannot be bought yet: {readiness.blocker or readiness.step}. "
                 "The Phone numbers screen walks through it."
             )
+    body += await _new_number(session, context.tenant_id)
     return body + await _forwarding_and_lines(session, context.tenant_id)
+
+
+#: The "Your new number" task as the Phone numbers screen words each step.
+_NEW_NUMBER: Final[dict[str, str]] = {
+    "business": "Next for the client: verify the business on the Verify your business screen; the "
+    "number is rented in its name.",
+    "certificate": "Next for the client: send the one further certificate asked for, under Your "
+    "new number on the Phone numbers screen.",
+    "waiting": "Nothing for the client to do now; Calevate is working on it and will write.",
+    "confirm": "Next for the client: confirm the new number under Calling numbers on the Verify "
+    "your business screen, so agents may call from it.",
+    "line": "Next for the client: choose who answers the new number on the Inbound screen.",
+    "callers": "Next for the client: send callers to the new number (forward any existing number "
+    "to it and test, change listings), then press My callers have it on the Phone numbers screen.",
+}
+
+
+async def _new_number(session: AsyncSession, tenant_id: UUID) -> str:
+    """The client's own answer to where its new number stands (`GET /v1/new-number`)."""
+    from apps.api.campaigns.new_number_routes import client_view
+    from apps.api.campaigns.new_numbers import read_journey
+    from apps.api.core.settings import get_settings
+
+    journey = await read_journey(session, tenant_id=tenant_id)
+    seen = await client_view(session, journey)
+    if seen.step == "not_started" and seen.old_numbers and journey.engine is not None:
+        if journey.engine == get_settings().engine:
+            return (
+                "\nIts calls need a new phone number. Next for the client: press Ask for a "
+                "number on the Phone numbers screen."
+            )
+        return "\nNothing to do about a new phone number now; Calevate writes when there is."
+    said = _NEW_NUMBER.get(seen.step)
+    if said is None:
+        return ""
+    keeps = " The present number keeps working until then." if seen.old_numbers else ""
+    # The step first: the numbers themselves are in the list above, masked like the rest.
+    return _clean(f"\nMoving to a new phone number. {said}{keeps}") + (
+        _clean(f" Calevate's note: {seen.note}") if seen.note else ""
+    )
 
 
 async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
@@ -1384,7 +1425,8 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         name="numbers_list",
         description=(
             "This account's phone numbers (masked) with their agent and price, whether one "
-            "can be bought, existing numbers forwarded here, calls at once and the backup phone."
+            "can be bought, what to do next about a new number, existing numbers forwarded here, "
+            "calls at once and the backup phone."
         ),
         parameters=_object({}),
         permission="org:read",

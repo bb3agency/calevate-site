@@ -5019,7 +5019,7 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-switch": ENGINE_SWITCH,
       "/v1/ops/engine-setup/pipecat/voices": SETUP_VOICES,
       "/v1/ops/engine-setup/pipecat/agents": SETUP_AGENTS,
-      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, documents: 1, numbers: 1, numbers_in_use: 1 },
+      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, documents: 1, numbers: 1 },
       "/v1/ops/config": OPS_CONFIG,
       "/v1/ops/secrets": OPS_SECRETS,
     },

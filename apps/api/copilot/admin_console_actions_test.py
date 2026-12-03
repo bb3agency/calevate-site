@@ -261,6 +261,26 @@ async def test_the_kyc_queue_lists_a_waiting_client() -> None:
     assert "open that client's page" in result
 
 
+async def test_who_still_needs_a_new_number_is_read_from_the_new_numbers_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns import new_numbers
+    from apps.api.db.session import tenant_session
+
+    tenant_id, slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        await new_numbers.start(session, tenant_id=tenant_id)
+        journey = await new_numbers.read_journey(session, tenant_id=tenant_id)
+
+    async def only_this(*_a: Any, **_kw: Any) -> list[Any]:
+        return [journey]
+
+    monkeypatch.setattr(new_numbers, "journeys", only_this)
+    result = await _admin_read("admin_new_numbers", role="operator")
+    assert f"({slug}): has to verify its business; waiting for client; no new number yet" in result
+    assert "1 of them have no new number yet" in result
+
+
 async def test_a_clients_kyc_can_be_asked_by_slug_from_any_screen() -> None:
     """FAILS IF "is X verified?" again needs X's page open: the tool resolves the client by
     slug and states the KYC status in words, under that client's own session."""
@@ -346,6 +366,7 @@ def test_the_admin_reads_are_appended_after_the_first_four() -> None:
     ]
     assert names[4:] == [
         "admin_kyc_queue",
+        "admin_new_numbers",
         "admin_held_accounts",
         "admin_alerts",
         "admin_voices",

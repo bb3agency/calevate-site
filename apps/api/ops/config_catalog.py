@@ -1831,6 +1831,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Daily summary template name",
         "The approved template for an owner's daily summary.",
     ),
+    "whatsapp_template_new_number": _m(
+        "notifications",
+        "whatsapp",
+        "New number step template name",
+        "The approved template that tells an owner the next step for its new number. Empty: "
+        "not sent on WhatsApp.",
+    ),
     "whatsapp_template_line_restored": _m(
         "notifications",
         "whatsapp",

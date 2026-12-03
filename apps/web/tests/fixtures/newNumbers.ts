@@ -9,17 +9,17 @@ import type {
 
 const TURN: Record<JourneyStep, ClientJourney["turn"]> = {
   business: "client",
-  review: "us",
+  review: "operator",
   certificate: "client",
-  send: "us",
-  approval: "phone_company",
-  fix: "us",
-  number: "us",
+  send: "operator",
+  approval: "carrier",
+  fix: "operator",
+  number: "operator",
   confirm: "client",
-  switch: "us",
+  switch: "operator",
   line: "client",
   callers: "client",
-  release: "us",
+  release: "operator",
   done: "nobody",
 };
 
@@ -45,6 +45,7 @@ export function journey(
     new_numbers: [],
     old_numbers: [{ id: `${id}-old`, e164: "+918035001234", held_by: "ThinnestAI", answers: true }],
     certificate_wanted: null,
+    certificate_came: false,
     note: null,
     told_at: null,
     ...over,
@@ -93,7 +94,7 @@ export function newNumber(step: NewNumber["step"], over: Partial<NewNumber> = {}
   return {
     step,
     e164: null,
-    old_e164: "+918035001234",
+    old_numbers: ["+918035001234"],
     note: null,
     certificate: null,
     forwarded: [],

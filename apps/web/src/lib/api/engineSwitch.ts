@@ -32,8 +32,7 @@ export type SwitchEngine = Schemas["SwitchEngineOut"];
 export type SwitchCheck = Schemas["SwitchCheckOut"];
 export type SwitchRun = Schemas["SwitchRunOut"];
 export type SwitchPreview = Schemas["SwitchPreviewOut"];
-export type SwitchNumber = Schemas["SwitchNumberOut"];
-export type SwitchNumbers = Schemas["SwitchNumbersOut"];
+export type ClientsToMove = Schemas["ClientsToMoveOut"];
 export type EngineName = EngineSwitch["selected"];
 
 /** A saved key or setting reaches every part of the platform within a few seconds, so the
@@ -97,11 +96,11 @@ export function useStartSwitch() {
   });
 }
 
-/** Numbers in use that the engine in use cannot answer or call from. */
-export function useNumbersLeft(): UseQueryResult<SwitchNumbers> {
+/** How many clients still have a number the engine in use cannot use. */
+export function useClientsToMove(): UseQueryResult<ClientsToMove> {
   return useQuery({
     queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers"],
-    queryFn: () => apiRequest<SwitchNumbers>(adminSession(), `${ENGINE_SWITCH_PATH}/numbers`),
+    queryFn: () => apiRequest<ClientsToMove>(adminSession(), `${ENGINE_SWITCH_PATH}/numbers`),
   });
 }
 

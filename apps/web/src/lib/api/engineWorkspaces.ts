@@ -20,6 +20,7 @@ import {
   confirmedAdminRequest,
   forgetNumberConfirmation,
   moveNumberConfirmation,
+  lastNumberConfirmation,
   releaseNumberConfirmation,
   workspaceOffboardConfirmation,
   workspaceProvisionConfirmation,
@@ -246,13 +247,13 @@ export function useWorkspacePurchase(tenantId: string) {
 export function useWorkspaceRelease(tenantId: string) {
   const invalidate = useInvalidateTenant(tenantId);
   return useMutation({
-    mutationFn: (numberId: string) =>
+    mutationFn: ({ numberId, knowingly }: { numberId: string; knowingly: boolean }) =>
       confirmedAdminRequest<AdminReleased>(
         WORKSPACE_PATHS.release(tenantId, numberId),
         {
           method: "POST",
           body: { confirm: true },
-          confirmAction: releaseNumberConfirmation(tenantId, numberId),
+          confirmAction: (knowingly ? lastNumberConfirmation : releaseNumberConfirmation)(tenantId, numberId),
         },
         "Releasing this number.",
       ),
@@ -263,13 +264,13 @@ export function useWorkspaceRelease(tenantId: string) {
 export function useWorkspaceForget(tenantId: string) {
   const invalidate = useInvalidateTenant(tenantId);
   return useMutation({
-    mutationFn: (numberId: string) =>
+    mutationFn: ({ numberId, knowingly }: { numberId: string; knowingly: boolean }) =>
       confirmedAdminRequest<AdminReleased>(
         WORKSPACE_PATHS.forget(tenantId, numberId),
         {
           method: "POST",
           body: { confirm: true },
-          confirmAction: forgetNumberConfirmation(tenantId, numberId),
+          confirmAction: (knowingly ? lastNumberConfirmation : forgetNumberConfirmation)(tenantId, numberId),
         },
         "Releasing our record of this number.",
       ),

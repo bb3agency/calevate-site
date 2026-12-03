@@ -55,6 +55,7 @@ from apps.api.campaigns.engine_numbers import (
     record_engine_number,
     releasable_by,
 )
+from apps.api.campaigns.last_number import refuse_last_number
 from apps.api.campaigns.number_catalog import NumberDirection, assert_can_afford
 from apps.api.campaigns.number_pricing import attested_price_inr, require_attested_price_inr
 from apps.api.compliance.kyc import read_kyc
@@ -476,7 +477,12 @@ _RELEASE_ROW: Final = (
 
 
 async def release_engine_number(
-    session: AsyncSession, *, tenant_id: UUID, number_id: UUID, by_admin: bool
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    number_id: UUID,
+    by_admin: bool,
+    knowingly: bool = False,
 ) -> bool:
     """Give a number in the client's own workspace back for good, and stop our rental. True
     when it was released now, False when it already was. A number held in the platform
@@ -490,6 +496,7 @@ async def release_engine_number(
     own = (await read_workspace_state(session, tenant_id)).workspace_id
     if not releasable_by(ref, own_workspace=own, by_admin=by_admin):
         raise ProblemError.not_found("Number")
+    await refuse_last_number(session, tenant_id=tenant_id, number_id=number_id, knowingly=knowingly)
     if number_holder_in_reach(provider):
         with acting_on(provider):
             await thinnest_numbers().release(ref)
@@ -508,7 +515,9 @@ async def release_engine_number(
     return True
 
 
-async def forget_engine_number(session: AsyncSession, *, tenant_id: UUID, number_id: UUID) -> bool:
+async def forget_engine_number(
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID, knowingly: bool = False
+) -> bool:
     """Stop OUR record and billing of a number without releasing it at the vendor. True when
     released now, False when it already was. In the caller's tenant session; admin only.
 
@@ -521,9 +530,10 @@ async def forget_engine_number(session: AsyncSession, *, tenant_id: UUID, number
     ref, provider, released_at = await _platform_number(session, number_id)
     if released_at is not None:
         return False
+    await refuse_last_number(session, tenant_id=tenant_id, number_id=number_id, knowingly=knowingly)
     if not number_holder_in_reach(provider):
         return await release_engine_number(
-            session, tenant_id=tenant_id, number_id=number_id, by_admin=True
+            session, tenant_id=tenant_id, number_id=number_id, by_admin=True, knowingly=True
         )
     with acting_on(provider):
         return await _forget_where_held(session, tenant_id=tenant_id, number_id=number_id, ref=ref)

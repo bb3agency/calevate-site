@@ -198,8 +198,8 @@ describe("the client's new number", () => {
   it("asks for one where none is sold on the screen, and the task starts", async () => {
     const { calls } = await renderClientPage(
       <PhoneNumberPage />,
-      phone(newNumber("not_started", { old_e164: null }), {
-        [`POST ${NEW_NUMBER_PATH}/start`]: newNumber("business", { old_e164: null }),
+      phone(newNumber("not_started", { old_numbers: [] }), {
+        [`POST ${NEW_NUMBER_PATH}/start`]: newNumber("business", { old_numbers: [] }),
       }),
     );
     fireEvent.click(await ready("Ask for a number"));
@@ -207,6 +207,23 @@ describe("the client's new number", () => {
     expect(screen.getByText("Step 1 of 4")).toBeTruthy();
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Ask for a number" })).toBeNull();
+  });
+
+  it("offers the new one to a business whose numbers are where calls no longer run", async () => {
+    const old = {
+      id: "num-1",
+      e164: "+918035001234",
+      series: "standard",
+      dlt_status: "pending",
+      supplied_by_us: true,
+      answerable: false,
+    };
+    await renderClientPage(
+      <PhoneNumberPage />,
+      phone(newNumber("not_started"), { "/v1/campaigns/numbers": [old] }),
+    );
+    expect(await ready("Ask for a number")).toBeTruthy();
+    expect(screen.queryByText("Need another number?")).toBeNull();
   });
 
   it.each<[string, NewNumber, RegExp]>([

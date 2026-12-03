@@ -11,7 +11,7 @@ import {
 import type { EngineSwitch } from "@/lib/api/engineSwitch";
 
 import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_PREVIEW } from "./engineSwitchFixture";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage } from "./harness";
 
 /**
  * Getting one engine ready (D-1097). `tests/engine_setup_routes_test.py` owns what each write
@@ -31,7 +31,7 @@ const AROUND = {
   },
   "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
-  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0, numbers_in_use: 0 },
+  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0 },
 };
 
 function ready(): EngineSwitch {
@@ -236,17 +236,26 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: { agents: [] },
-      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
-      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
+      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
+      [`POST ${BASE}/gone`]: problem(409, {
+        type: "https://calevate.tech/problems/number_is_the_last_that_answers",
+        detail: "1 client has no other number.",
+      }),
     });
     fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
     expect(calls.some((r) => r.path.endsWith("/gone"))).toBe(false);
     const asked = await screen.findByRole("dialog", { name: /gone for good/ });
-    expect(within(asked).getByText("1 number still in use by clients")).toBeTruthy();
     expect(within(asked).getByText(/2 agents and 1 number/)).toBeTruthy();
     fireEvent.click(within(asked).getByRole("button", { name: "Close its records" }));
+    // The server's rule of every release: said in the same dialog, and gone past only knowingly.
+    expect(await within(asked).findByText("1 client has no other number.")).toBeTruthy();
+    expect(within(asked).getByRole("link", { name: "Open New numbers" })).toBeTruthy();
+    fireEvent.click(within(asked).getByRole("button", { name: "Close them anyway" }));
     await waitFor(() => {
-      expect(calls.some((r) => r.method === "POST" && r.path.endsWith("/gone"))).toBe(true);
+      const confirmed = calls
+        .filter((r) => r.method === "POST" && r.path.endsWith("/gone"))
+        .map((r) => r.headers["X-Confirm-Action"] ?? r.headers["x-confirm-action"]);
+      expect(confirmed).toEqual(["engine_is_gone:pipecat", "engine_is_gone_leaving_clients:pipecat"]);
     });
   });
 
@@ -255,7 +264,7 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: SETUP_AGENTS,
-      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0, numbers_in_use: 0 },
+      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0 },
     });
     const button = await screen.findByRole<HTMLButtonElement>("button", {
       name: "This engine is gone",

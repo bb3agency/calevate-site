@@ -71,6 +71,11 @@ one thing to press. Nothing is sent to a client or a phone company without a pre
 
 The old number works all along, and the client pays one rent while it has both.
 
+**A client's last number stays.** Every way of giving a number up (New numbers, the client's Numbers page,
+its own Phone numbers page, Pip, **This engine is gone**) refuses a number its callers ring until another
+one answers and the client has said its callers have it. An operator can go on with **Give it up anyway**,
+which asks for its own confirmation and is marked in the audit log. A client cannot.
+
 | | Plivo | Bolna's own numbers | Exotel |
 |---|---|---|---|
 | Documents | One of GST, incorporation or Udyam by its guide; its request page lists a registration certificate **and** GST. We send what we hold of the list and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |

@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -42,9 +43,9 @@ import { engineInSentence } from "@/lib/engineLabel";
 import { PapersDrawer } from "./PapersDrawer";
 
 const TURN: Record<ClientJourney["turn"], { label: string; tone: "warn" | "neutral" | "ok" }> = {
-  us: { label: "Our turn", tone: "warn" },
+  operator: { label: "Our turn", tone: "warn" },
   client: { label: "Client's turn", tone: "neutral" },
-  phone_company: { label: "Being checked", tone: "neutral" },
+  carrier: { label: "Being checked", tone: "neutral" },
   nobody: { label: "Done", tone: "ok" },
 };
 
@@ -162,6 +163,8 @@ function TellAll({
   write: AdminAccess;
 }) {
   const waiting = clients.filter((client) => client.turn === "client" && client.told_at === null);
+  // What one request takes; the rest stay on the list for another press.
+  const batch = waiting.slice(0, 100);
   const tell = useTellClients();
   const feedback = useActionFeedback(tell, {
     errorDisplay: "inline",
@@ -182,11 +185,11 @@ function TellAll({
           setAsking(true);
         }}
       >
-        Write to all {waiting.length}
+        Write to {batch.length < waiting.length ? "the first" : "all"} {batch.length}
       </ActionButton>
       {asking && (
         <ConfirmDialog
-          title={`Write to ${formatCountOf(waiting.length, "client")}?`}
+          title={`Write to ${formatCountOf(batch.length, "client")}?`}
           confirmLabel="Write to them"
           pendingLabel="Writing…"
           status={feedback.status}
@@ -195,8 +198,7 @@ function TellAll({
           onConfirm={() =>
             tell.mutate(
               {
-                // What one request takes; the rest stay on the list for another press.
-                tenant_ids: waiting.slice(0, 100).map((client) => client.tenant_id),
+                tenant_ids: batch.map((client) => client.tenant_id),
                 engine,
               },
               { onSuccess: () => setAsking(false) },
@@ -205,7 +207,7 @@ function TellAll({
         >
           <p>Each gets one email and one bell note about its own next step:</p>
           <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {waiting.map((client) => (
+            {batch.map((client) => (
               <li key={client.tenant_id} className="[overflow-wrap:anywhere]">
                 {client.client}
               </li>
@@ -242,7 +244,7 @@ function Row({
           <StatusPill tone={turn.tone}>{turn.label}</StatusPill>
         </div>
         <p className="text-body text-ink-muted">
-          {PLACE[client.step]}
+          {client.certificate_came ? "It sent the certificate you asked for." : PLACE[client.step]}
           {client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
         </p>
         <Numbers client={client} />
@@ -262,6 +264,9 @@ function Numbers({ client }: { client: ClientJourney }) {
       {old && fresh && ". "}
       {fresh && `New ${fresh}`}
       {fresh && client.sends && !client.in_own_name && ", not in its own name yet"}
+      {fresh &&
+        client.new_numbers.length < client.old_numbers.length &&
+        `. ${formatCountOf(client.old_numbers.length, "old number")}, ${client.new_numbers.length} new`}
     </p>
   );
 }
@@ -420,16 +425,16 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
         Give up the old number
       </ActionButton>
       {asking && (
-        <ConfirmDialog
+        <GiveUpDialog
           title={`Give up ${formatPhone(old.e164)} for good?`}
           confirmLabel="Give it up"
           pendingLabel="Giving it up…"
           status={feedback.status}
           error={release.error}
           onCancel={() => setAsking(false)}
-          onConfirm={() =>
+          onConfirm={(knowingly) =>
             release.mutate(
-              { tenantId: client.tenant_id, numberId: old.id },
+              { tenantId: client.tenant_id, numberId: old.id, knowingly },
               { onSuccess: () => setAsking(false) },
             )
           }
@@ -438,7 +443,7 @@ function Release({ client, write }: { client: ClientJourney; write: AdminAccess 
             It is held by {engineInSentence(old.held_by)}. Calls to it reach nobody and its rent stops. It
             cannot be got back.
           </p>
-        </ConfirmDialog>
+        </GiveUpDialog>
       )}
     </>
   );

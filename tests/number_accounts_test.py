@@ -148,7 +148,9 @@ async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_th
             f"/v1/admin/numbers/tenants/{account.tenant_id}/{given.json()['id']}/release?keep=true",
             headers={
                 **headers,
-                "X-Confirm-Action": f"release_number:{account.tenant_id}:{given.json()['id']}",
+                "X-Confirm-Action": (
+                    f"give_up_last_number:{account.tenant_id}:{given.json()['id']}"
+                ),
             },
         )
         assert back.status_code == 204, back.text

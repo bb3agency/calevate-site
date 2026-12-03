@@ -17,13 +17,12 @@ import {
 } from "@/components/ui";
 import {
   useEngineSwitch,
-  useNumbersLeft,
+  useClientsToMove,
   type EngineSwitch,
   type SwitchEngine,
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
-import { NumbersLeft } from "./NumbersLeft";
 import { SwitchDrawer } from "./SwitchDrawer";
 import { SwitchProgress } from "./SwitchProgress";
 
@@ -141,25 +140,25 @@ function Board({ state }: { state: EngineSwitch }) {
   );
 }
 
-/** What a switch leaves to a person: a number cannot move, so each client needs another. */
+/** What a switch leaves to a person: a number cannot move. Who, and what next, is New numbers'. */
 function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
-  const left = useNumbersLeft();
+  const left = useClientsToMove();
   if (left.error !== null) {
     return <ProblemNotice error={left.error} onRetry={() => void left.refetch()} />;
   }
-  if (!left.data || left.data.total === 0) return null;
+  if (!left.data || left.data.clients === 0) return null;
   return (
     <section aria-labelledby="engine-numbers" className="space-y-3">
       <h2 id="engine-numbers" className="text-heading text-ink">
-        {formatCountOf(left.data.total, "number")} to replace
+        {formatCountOf(left.data.clients, "client")} not on a new number
       </h2>
       <p className="max-w-prose text-body text-ink-muted">
-        {inUse.label} cannot call from them. They ring only while the engine that holds them answers.
+        {inUse.label} cannot use their old numbers
+        {left.data.without > 0 ? `, and ${left.data.without} of them have no other yet` : ""}.
       </p>
-      <Link href="/admin/new-numbers" className={TEXT_ACTION}>
-        See where each client stands
+      <Link href="/admin/new-numbers" className={SECONDARY_BUTTON}>
+        Open New numbers
       </Link>
-      <NumbersLeft numbers={left.data.numbers} total={left.data.total} to={inUse.engine} />
     </section>
   );
 }

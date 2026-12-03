@@ -41,13 +41,12 @@ describe("the engine switch screen", () => {
     expect(within(others).getAllByRole("button", { name: "Switch to this: ThinnestAI" })).toHaveLength(1);
   });
 
-  it("keeps naming the numbers a client still needs replaced, and opens that client", async () => {
+  it("counts the clients still to move, and opens the list that says who", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
-    const left = await screen.findByRole("region", { name: "1 number to replace" });
-    const number = SWITCH_NUMBERS.numbers[0]!;
+    const left = await screen.findByRole("region", { name: "2 clients not on a new number" });
     expect(
-      within(left).getByRole("link", { name: /to add a number/ }).getAttribute("href"),
-    ).toBe(`/admin/tenants/${number.tenant_id}/numbers?add=bolna`);
+      within(left).getByRole("link", { name: "Open New numbers" }).getAttribute("href"),
+    ).toBe("/admin/new-numbers");
   });
 
   it("tries one agent again by its id", async () => {
@@ -106,7 +105,7 @@ describe("the engine switch screen", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Go back to ThinnestAI" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch to ThinnestAI" });
-    expect(await within(dialog).findByText("1 number ThinnestAI cannot use")).toBeTruthy();
+    expect(await within(dialog).findByText("2 clients with a number ThinnestAI cannot use")).toBeTruthy();
     expect(within(dialog).getByText("Kavitha becomes Meera")).toBeTruthy();
     expect(within(dialog).getByText("Free-trial test calls will stop")).toBeTruthy();
     const go = within(dialog).getByRole("button", { name: "Switch to ThinnestAI" });

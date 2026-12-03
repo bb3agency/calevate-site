@@ -72,20 +72,20 @@ Step = Literal[
     "release",
     "done",
 ]
-Turn = Literal["client", "us", "phone_company", "nobody"]
+Turn = Literal["client", "operator", "carrier", "nobody"]
 WHOSE_TURN: Final[dict[Step, Turn]] = {
     "business": "client",
-    "review": "us",
+    "review": "operator",
     "certificate": "client",
-    "send": "us",
-    "approval": "phone_company",
-    "fix": "us",
-    "number": "us",
+    "send": "operator",
+    "approval": "carrier",
+    "fix": "operator",
+    "number": "operator",
     "confirm": "client",
-    "switch": "us",
+    "switch": "operator",
     "line": "client",
     "callers": "client",
-    "release": "us",
+    "release": "operator",
     "done": "nobody",
 }
 
@@ -121,6 +121,11 @@ class HeldNumber:
     engine: str | None
     answers: bool
     direction: str
+    #: A live line or a live answering agent is on it, whichever platform that runs on now.
+    in_use: bool
+    #: The client said its callers have their new number after this one came. An earlier word is
+    #: about an earlier number.
+    callers_have_it: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +167,14 @@ class Journey:
         )
 
     @property
+    def certificate_came(self) -> bool:
+        """The certificate asked for is on file, and the documents were not sent since."""
+        if self.step not in ("send", "fix") or self.task is None:
+            return False
+        asked = self.task.certificate_asked_at
+        return asked is not None and (self.application is None or self.application.sent_at < asked)
+
+    @property
     def in_own_name(self) -> bool:
         """The number is, or will be, rented under this business's own accepted application."""
         return self.application is not None and self.application.status == "accepted"
@@ -184,8 +197,12 @@ _NUMBERS_SQL: Final = (
     "a.engine_agent_ref), a.status, "
     "CASE WHEN l.published_at IS NOT NULL AND l.engine_agent_ref IS NOT NULL THEN 'inbound' "
     "ELSE a.direction END, a.deleted_at IS NOT NULL, "
-    f"{number_on_hold_sql('n')} "
+    f"{number_on_hold_sql('n')}, (l.published_at IS NOT NULL AND "
+    "l.engine_agent_ref IS NOT NULL) OR (a.engine_agent_ref IS NOT NULL AND a.status = 'live' "
+    "AND a.direction <> 'outbound' AND a.deleted_at IS NULL), "
+    "COALESCE(t.callers_told_at >= n.created_at, false) "
     "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
+    "LEFT JOIN new_number_tasks t ON t.tenant_id = n.tenant_id "
     "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
     "WHERE n.released_at IS NULL ORDER BY n.created_at, n.id LIMIT :most"
 )
@@ -223,7 +240,8 @@ def next_engine(*wanted: EngineName | None) -> EngineName | None:
     return next((e for e in wanted if e in reachable), reachable[0] if reachable else None)
 
 
-async def _held(session: AsyncSession) -> list[HeldNumber]:
+async def held_numbers(session: AsyncSession) -> list[HeldNumber]:
+    """The numbers this client has, and which of them answer now."""
     rows = (await session.execute(text(_NUMBERS_SQL), {"most": MAX_NUMBERS})).all()
     selected = ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
     return [
@@ -242,6 +260,8 @@ async def _held(session: AsyncSession) -> list[HeldNumber]:
                 agent_deleted=bool(row[8]),
                 held=bool(row[9]),
             ),
+            in_use=bool(row[10]) and not row[9] and row[4] != "outbound",
+            callers_have_it=bool(row[11]),
         )
         for row in rows
     ]
@@ -285,7 +305,6 @@ async def _with_a_number(
     selected: bool,
     new: Sequence[HeldNumber],
     old: Sequence[HeldNumber],
-    told: bool,
 ) -> Step:
     calling = [n.e164 for n in new if n.direction != "inbound"]
     # Asked before the switch, because from the switch on an unconfirmed number is refused every
@@ -304,7 +323,7 @@ async def _with_a_number(
         return "line"
     if not old:
         return "done"
-    return "release" if told else "callers"
+    return "release" if any(n.callers_have_it for n in new) else "callers"
 
 
 async def read_journey(
@@ -326,7 +345,7 @@ async def read_journey(
         else None
     )
     kyc = await read_kyc(session, tenant_id=tenant_id)
-    held = await _held(session)
+    held = await held_numbers(session)
     new = tuple(n for n in held if engine is not None and n.engine == engine)
     old = tuple(n for n in held if n.engine is not None and n.engine != engine)
     if new:
@@ -336,7 +355,6 @@ async def read_journey(
             selected=get_settings().engine == engine,
             new=new,
             old=old,
-            told=task is not None and task.callers_told_at is not None,
         )
     else:
         owed = await _certificate_owed(session, tenant_id=tenant_id, task=task)
@@ -488,17 +506,12 @@ async def callers_told(session: AsyncSession, *, tenant_id: UUID) -> Journey:
     return await read_journey(session, tenant_id=tenant_id)
 
 
-async def assert_releasable(session: AsyncSession, *, tenant_id: UUID, number_id: UUID) -> None:
-    """The old number is given up only once the new one answers and callers have it."""
+async def assert_replaced(session: AsyncSession, *, tenant_id: UUID, number_id: UUID) -> None:
+    """The New numbers list gives up only a number another one replaces. Whether it may go yet is
+    `last_number.refuse_last_number`'s, as for every release."""
     journey = await read_journey(session, tenant_id=tenant_id)
     if number_id not in {number.id for number in journey.old_numbers}:
         raise ProblemError.not_found("Number")
-    if journey.step != "release":
-        raise ProblemError.business_rule(
-            "new_number_not_taken_over",
-            "The new number has not taken over yet, so this client would be left without one.",
-            remediation="Wait until it answers and the client says its callers have it.",
-        )
 
 
 async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engine: str) -> None:
@@ -535,7 +548,7 @@ _CLIENTS_SQL: Final = (
     "SELECT id FROM organizations WHERE deleted_at IS NULL AND closed_at IS NULL "
     "ORDER BY created_at, id"
 )
-_TURN_ORDER: Final[dict[Turn, int]] = {"us": 0, "client": 1, "phone_company": 2, "nobody": 3}
+_TURN_ORDER: Final[dict[Turn, int]] = {"operator": 0, "client": 1, "carrier": 2, "nobody": 3}
 
 
 async def journeys(directory: AsyncSession, *, prefer: EngineName | None) -> list[Journey]:
@@ -549,6 +562,34 @@ async def journeys(directory: AsyncSession, *, prefer: EngineName | None) -> lis
         if journey.task is not None or journey.new_numbers or journey.old_numbers:
             found.append(journey)
     return sorted(found, key=lambda j: (_TURN_ORDER[j.turn], j.client.casefold()))
+
+
+def left_on_another(held: Sequence[HeldNumber], *, on: EngineName) -> bool:
+    """One of this client's numbers is held by a platform other than `on`, which can neither answer
+    it nor call from it."""
+    return any(n.engine not in (None, on) for n in held)
+
+
+@dataclass(frozen=True, slots=True)
+class ToMove:
+    """Open clients with a number on another platform, and those of them with none on this one."""
+
+    clients: int
+    without: int
+
+
+async def clients_to_move(directory: AsyncSession, *, on: EngineName) -> ToMove:
+    """How many the New numbers list still has to bring to `on`. Who they are and where each stands
+    is that list's alone (`journeys`)."""
+    clients = without = 0
+    tenants = [UUID(str(t)) for t in (await directory.scalars(text(_CLIENTS_SQL))).all()]
+    for tenant_id in tenants:
+        async with tenant_session(tenant_id) as session:
+            held = await held_numbers(session)
+        if left_on_another(held, on=on):
+            clients += 1
+            without += not any(n.engine == on for n in held)
+    return ToMove(clients=clients, without=without)
 
 
 def engine_choice(name: EngineName | None) -> EngineName | None:
@@ -573,14 +614,18 @@ __all__ = [
     "Journey",
     "Step",
     "Task",
+    "ToMove",
     "Turn",
     "assert_certificate_asked",
-    "assert_releasable",
+    "assert_replaced",
     "callers_told",
     "certificates",
+    "clients_to_move",
     "engine_choice",
     "given",
+    "held_numbers",
     "journeys",
+    "left_on_another",
     "next_engine",
     "read_application",
     "read_journey",

@@ -16,6 +16,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns.new_numbers import clients_to_move
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -25,6 +26,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.core.settings import env_declares, get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.db.session import admin_session
 from apps.api.engine import on_engine
 from apps.api.engine.outage import hold_is_on, hold_started_at
 from apps.api.ops import engine_switch as switch
@@ -131,19 +133,12 @@ class SwitchAgentOut(_Out):
     blocked: str | None
 
 
-class SwitchNumberOut(_Out):
-    number_id: UUID
-    tenant_id: UUID
-    client: str
-    e164: str
-    held_by: str
-    answered_by: str | None
-    calls_for: str | None
+class ClientsToMoveOut(_Out):
+    """Clients with a number this engine cannot use. The New numbers list says who and where."""
 
-
-class SwitchNumbersOut(_Out):
-    numbers: list[SwitchNumberOut]
-    total: int
+    clients: int
+    #: Those of them with no number on it yet.
+    without: int
 
 
 class SwitchPreviewOut(_Out):
@@ -151,8 +146,7 @@ class SwitchPreviewOut(_Out):
     to_label: str
     agents: list[SwitchAgentOut]
     agents_total: int
-    numbers: list[SwitchNumberOut]
-    numbers_total: int
+    to_move: ClientsToMoveOut
     calls_running: int
     #: The shared trial number, when the engine switched to does not hold it.
     trial_number_left: str | None
@@ -255,8 +249,7 @@ async def preview_engine_switch(
         to_label=switch.ENGINE_LABELS[to],
         agents=[SwitchAgentOut.model_validate(a) for a in found.agents],
         agents_total=found.agents_total,
-        numbers=[SwitchNumberOut.model_validate(n) for n in found.numbers],
-        numbers_total=found.numbers_total,
+        to_move=ClientsToMoveOut.model_validate(found.to_move),
         calls_running=found.calls_running,
         trial_number_left=found.trial_number_left,
     )
@@ -264,15 +257,14 @@ async def preview_engine_switch(
 
 @router.get(
     "/numbers",
-    response_model=SwitchNumbersOut,
+    response_model=ClientsToMoveOut,
     openapi_extra=permission_meta("platform:config"),
-    summary="Numbers in use that the engine in use cannot answer or call from",
+    summary="How many clients still have a number the engine in use cannot use",
 )
-async def read_numbers_left(_: Operator) -> SwitchNumbersOut:
-    numbers, total = await switch.numbers_left(get_settings().engine)
-    return SwitchNumbersOut(
-        numbers=[SwitchNumberOut.model_validate(n) for n in numbers], total=total
-    )
+async def read_clients_to_move(_: Operator) -> ClientsToMoveOut:
+    async with admin_session() as directory:
+        found = await clients_to_move(directory, on=get_settings().engine)
+    return ClientsToMoveOut.model_validate(found)
 
 
 def _actor(principal: Principal) -> UUID:

@@ -10,12 +10,14 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.billing.number_rental import covered_by_old_number
 from apps.api.campaigns import new_number_papers, new_numbers, number_accounts
+from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
 from apps.api.compliance.autodialer import (
     DECLARATION_TEXT_SHA256,
@@ -47,7 +49,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import verify_kyc_and_pledge_for_tests
 from tests.decision_notices_test import Mailbox
-from tests.engine_switch_test import Account, NamedEngine, _select
+from tests.engine_switch_test import Account, NamedEngine, _number_on, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _hold
@@ -258,7 +260,7 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         await _verify(account)
         assert await jobs.notify_new_number({}, payload) == "superseded"
         row = await _on_board(ops, account)
-        assert (row["step"], row["turn"], row["sends"]) == ("send", "us", True)
+        assert (row["step"], row["turn"], row["sends"]) == ("send", "operator", True)
         detail = (await ops.get(f"{BOARD}/{account.tenant_id}")).json()
         assert detail["legal_name"] == NAME
         assert [(w["certificate"], w["on_file"]) for w in detail["wanted"]] == [
@@ -309,13 +311,13 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         await _confirm_numbers(account)
         assert (await _on_board(ops, account))["step"] == "switch"
         waiting = (await owner.get("/v1/new-number")).json()
-        assert waiting["step"] == "waiting" and waiting["old_e164"]
+        assert waiting["step"] == "waiting" and waiting["old_numbers"]
 
         # The old one cannot go while it is the only one that answers.
         release = f"{BOARD}/{account.tenant_id}/numbers/{old}/release"
         sure = {"X-Confirm-Action": f"release_number:{account.tenant_id}:{old}"}
         refused = await ops.post(release, headers=sure)
-        assert refused.json()["type"].endswith("new_number_not_taken_over")
+        assert refused.json()["type"].endswith(LAST_NUMBER_CODE)
         early_word = await owner.post("/v1/new-number/callers-told")
         assert early_word.json()["type"].endswith("new_number_not_there_yet")
 
@@ -397,7 +399,8 @@ async def test_a_rejection_asks_the_client_for_the_paper_and_corrects_the_same_a
         taken = await _upload(owner, "incorporation")
         assert taken.status_code == 201, taken.text
 
-        assert (await _on_board(ops, account))["step"] == "fix"
+        row = await _on_board(ops, account)
+        assert (row["step"], row["certificate_came"]) == ("fix", True)
         resent = await _send(ops, account)
         assert resent.json()["step"] == "approval", resent.text
     assert len(plivo.applications) == 1
@@ -619,6 +622,54 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
         assert (await owner.post("/v1/new-number/callers-told")).json()["step"] == "done"
 
 
+async def test_no_way_of_giving_a_number_up_leaves_callers_with_nobody(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One rule behind every button; an operator goes past it with its own confirmation, a client
+    does not."""
+    old = await _old_only(account)
+    async with _http(await _headers()) as ops:
+        path = f"/v1/admin/numbers/tenants/{account.tenant_id}/{old}/release"
+        for keep in ("false", "true"):
+            refused = await ops.post(
+                f"{path}?keep={keep}",
+                headers={"X-Confirm-Action": f"release_number:{account.tenant_id}:{old}"},
+            )
+            assert refused.json()["type"].endswith(LAST_NUMBER_CODE)
+        # A second number that answers here: either may go, not both.
+        await _number_on(account, "bolna", line=True)
+        async with tenant_session(account.tenant_id) as session:
+            both = set((await session.scalars(text("SELECT id FROM phone_numbers"))).all())
+            assert len(both) == 2
+            for one in both:
+                assert not await left_without(session, tenant_id=account.tenant_id, giving_up={one})
+            assert await left_without(session, tenant_id=account.tenant_id, giving_up=both)
+            await session.execute(text("DELETE FROM phone_numbers WHERE id <> :old"), {"old": old})
+        knowing = {"X-Confirm-Action": f"give_up_last_number:{account.tenant_id}:{old}"}
+        assert (await ops.post(path, headers=knowing)).status_code == 204
+
+
+async def test_a_clients_word_is_about_the_number_it_had_then(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A business moved once and is moved again: the first "my callers have it" does not give up
+    the number they ring now."""
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET inbound_line_id = :l, agent_id = :a"),
+            {"l": account.line_id, "a": account.agent_id},
+        )
+        old = set(
+            await session.scalars(text("SELECT id FROM phone_numbers WHERE provider = 'bolna'"))
+        )
+        await new_numbers.start(session, tenant_id=account.tenant_id, engine="pipecat")
+        for said, alone in (("now() - interval '1 day'", True), ("now()", False)):
+            await session.execute(text(f"UPDATE new_number_tasks SET callers_told_at = {said}"))
+            assert alone == await left_without(session, tenant_id=account.tenant_id, giving_up=old)
+
+
 async def test_one_press_writes_only_to_the_clients_named_and_whose_turn_it_is(
     account: Account, engines: dict[str, NamedEngine]
 ) -> None:
@@ -665,6 +716,36 @@ async def test_another_clients_session_sees_none_of_it(
                 )
             ).one()
         assert tuple(seen) == rows
+
+
+async def test_the_whatsapp_message_waits_for_the_approved_template(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _old_only(account)
+    mailbox = Mailbox()
+    monkeypatch.setattr(jobs, "get_transport", lambda _purpose=None: mailbox)
+    sent: list[Any] = []
+
+    class Phone:
+        async def send(self, message: Any) -> Any:
+            sent.append(message)
+            return SimpleNamespace(delivered=True)
+
+    async def agreed(_session: Any, _tenant_id: UUID) -> Any:
+        return SimpleNamespace(to_e164="+919800000001", opt_in_at=datetime.now(UTC))
+
+    monkeypatch.setattr(jobs, "get_whatsapp_transport", Phone)
+    monkeypatch.setattr(jobs, "resolve_destination", agreed)
+    monkeypatch.setattr(get_settings(), "whatsapp_enabled", True)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET billing_email = 'a@example.com'"))
+        await new_numbers.tell_client(session, tenant_id=account.tenant_id, engine="pipecat")
+    payload = {"tenant_id": str(account.tenant_id), "step": "business"}
+    assert await jobs.notify_new_number({}, payload) == "sent" and sent == []
+    monkeypatch.setattr(get_settings(), "whatsapp_template_new_number", "approved_v1")
+    assert await jobs.notify_new_number({}, payload) == "sent"
+    assert sent[0].template == "approved_v1" and sent[0].variables[1] == "Verify your business"
+    assert "+91" not in "".join(sent[0].variables)
 
 
 # --- Bolna's own numbers ---------------------------------------------------------------------
