@@ -766,6 +766,44 @@ describe("a number on an Inbound line (D-1008)", () => {
   });
 });
 
+describe("a number the voice platform did not connect", () => {
+  it("is saved to the agent, so the same choice can be saved again", async () => {
+    const number = {
+      id: NUMBER_ID,
+      e164: "+918012345671",
+      series: "standard",
+      dlt_status: "pending",
+      supplied_by_us: true,
+      answerable: false,
+      agent_id: null as string | null,
+      direction: "both",
+      releasable: false,
+    };
+    let failed = 1;
+    const { calls } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        "/v1/campaigns/numbers": () => [number],
+        [`POST /v1/numbers/${NUMBER_ID}/assign`]: () => {
+          number.agent_id = "agent-1";
+          return { number_id: NUMBER_ID, agent_id: "agent-1", bound: 1 - failed, released: 0, failed, unsupported: 0 };
+        },
+      }),
+    );
+    fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: "agent-1" } });
+    fireEvent.click(await enabledButton("Save"));
+    expect(await screen.findByText("Could not connect it to that agent. Try again.")).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "/v1/campaigns/numbers").length).toBeGreaterThan(1),
+    );
+
+    failed = 0;
+    fireEvent.click(await enabledButton("Save"));
+    await waitFor(() => expect(screen.queryByText("Could not connect it to that agent. Try again.")).toBeNull());
+    expect(bodies(calls, `/v1/numbers/${NUMBER_ID}/assign`)).toHaveLength(2);
+  });
+});
+
 describe("white label", () => {
   it("names no vendor anywhere on the journey, the search or the confirmation", async () => {
     const { container } = await renderClientPage(
