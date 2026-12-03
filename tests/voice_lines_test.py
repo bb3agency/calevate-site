@@ -26,10 +26,7 @@ TELUGU = "te-IN"
 IN_TELUGU = voice_lines.shipped("say_again")[TELUGU]
 
 
-@pytest.fixture(autouse=True)
-async def _clean() -> AsyncIterator[None]:
-    call_words_store.reset_for_test()
-    yield
+async def _forget_every_line() -> None:
     owner_url = Settings().alembic_database_url
     assert owner_url, "ALEMBIC_DATABASE_URL required: the table is append-only"
     engine = create_async_engine(owner_url)
@@ -44,6 +41,14 @@ async def _clean() -> AsyncIterator[None]:
     finally:
         await engine.dispose()
     call_words_store.reset_for_test()
+
+
+@pytest.fixture(autouse=True)
+async def _clean() -> AsyncIterator[None]:
+    # Before as well: the first test counts every line, so one saved by hand would show.
+    await _forget_every_line()
+    yield
+    await _forget_every_line()
 
 
 async def _put(http: AsyncClient, token: str, line: str, language: str, text: object) -> Response:
