@@ -22,7 +22,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.call_outcomes import outcomes_in_use
+from apps.api.agents.call_outcomes import stored_outcomes
 from apps.api.agents.draft_checks import carries_personal_data, normalise
 from apps.api.crm.lead_definition import (
     STAGE_KEYS,
@@ -110,10 +110,7 @@ async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
         )
     ).scalars()
     for raw in agents:
-        outcomes, starting = outcomes_in_use(raw)
-        if starting:
-            continue
-        for outcome in outcomes:
+        for outcome in stored_outcomes(raw) or ():
             _add(out, outcome.lead_status, outcome.label, shown)
     goals = (
         await session.execute(

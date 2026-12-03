@@ -32,6 +32,7 @@ from calevate_shared.engine import NumberSearch, NumberSpec
 from calevate_shared.events import CallStatus
 from engine_intake import verify_source
 from main import app as voice_app
+from redis.exceptions import ConnectionError as RedisConnectionError
 from tests.own_loop_fakes import LOOP_SETTINGS
 
 OURS, CALLER, STAFF = "+918040000001", "+919876500011", "+919876500099"
@@ -466,6 +467,33 @@ async def test_exotel_is_told_who_to_ring_only_while_a_caller_is_being_put_throu
     assert began.status_code == 200 and queued == []
     await hooks.get(f"{told}&CallSid={call}&DialCallStatus=completed&DialCallDuration=40")
     assert (queued[0]["kind"], queued[0]["ref"]) == ("person", REF)
+
+
+async def test_exotel_is_told_to_ring_nobody_when_we_cannot_tell_who(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nobody = {"destination": {"numbers": []}}
+    assert (await hooks.get(_at("exotel/hand-over"))).json() == nobody
+
+    def down() -> Any:
+        raise RedisConnectionError("down")
+
+    monkeypatch.setattr(carrier_routes, "get_redis", down)
+    unread = await hooks.get(_at("exotel/hand-over", CallSid="e-1"))
+    assert (unread.status_code, unread.json()) == (200, nobody)
+
+
+async def test_a_caller_who_cannot_come_back_to_the_agent_is_hung_up_and_we_hear_about_it(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(get_settings(), "voice_worker_stream_url", "")
+    back = await hooks.post(
+        _at("plivo/hand-over-after", ref=REF), data={"DialALegUUID": "c", "DialStatus": "busy"}
+    )
+    assert back.status_code == 200 and "<Hangup/>" in back.text and "<Stream" not in back.text
+    assert raised == ["voice_call_not_answerable"] and queued[-1]["kind"] == "person"
 
 
 def test_exotels_own_account_of_a_transferred_call_has_both_legs() -> None:

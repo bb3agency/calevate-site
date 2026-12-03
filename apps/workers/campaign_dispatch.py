@@ -1097,7 +1097,7 @@ async def _dispatch_for_campaign(
                 ),
                 {"cid": campaign_id},
             )
-        ).first() or (None, None, None, None, None, None)
+        ).one()
         reason = campaign_call_reason(purpose, goal)
 
         # The voice platform's hold-off on this campaign's own workspace or calling number
@@ -1106,14 +1106,13 @@ async def _dispatch_for_campaign(
         # engine agent as it stands. One not made yet (`dial_for` makes it after the claim) is
         # read through its agent's, and should the two sit in different workspaces, the
         # per-contact settle below still waits out the hold the first dial meets.
-        if agent_id is not None:
-            agent_uuid = UUID(str(agent_id))
-            holder = await campaign_holder(session, agent_id=agent_uuid, campaign_id=campaign_id)
-            if await campaign_dial_backoff_s(
-                session, agent_id=agent_uuid, number_id=number_id, via=holder
-            ):
-                log.info("campaign_dispatch_held_off", extra={"campaign_id": str(campaign_id)})
-                return {"dialled": 0, "blocked": 0, "exhausted": 0}
+        agent_uuid = UUID(str(agent_id))
+        holder = await campaign_holder(session, agent_id=agent_uuid, campaign_id=campaign_id)
+        if await campaign_dial_backoff_s(
+            session, agent_id=agent_uuid, number_id=number_id, via=holder
+        ):
+            log.info("campaign_dispatch_held_off", extra={"campaign_id": str(campaign_id)})
+            return {"dialled": 0, "blocked": 0, "exhausted": 0}
 
         # CAS claim: pending → dialing, oldest first, due-for-retry respected.
         #
@@ -2073,10 +2072,10 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
             if closed is not None:
                 await session.execute(_RETRY_LOST_DIAL_SQL, {"id": contact_id, "call": call})
                 settled += 1
-        log.warning(
-            "campaign_dial_lost_retried",
-            extra={"campaign_id": str(campaign_id), "call_id": str(call)},
-        )
+                log.warning(
+                    "campaign_dial_lost_retried",
+                    extra={"campaign_id": str(campaign_id), "call_id": str(call)},
+                )
     return settled
 
 

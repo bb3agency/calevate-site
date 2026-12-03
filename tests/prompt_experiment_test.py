@@ -50,6 +50,8 @@ from contextlib import asynccontextmanager
 import pytest
 from apps.api.agents import experiment_routes, experiments, prompts
 from apps.api.agents import publishing as publishing_service
+from apps.api.agents import service as agent_service
+from apps.api.agents.assignment import VariantArm
 from apps.api.agents.service import ArmToPublish, dispatch_call, publish_variants
 from apps.api.compliance.disclosure import RECORDING_NOTICE_TEMPLATES
 from apps.api.core.errors import ProblemError, install_error_handlers
@@ -415,6 +417,40 @@ async def test_every_arm_reaches_the_engine_with_its_own_disclosure_and_script()
         assert config.opening_line.startswith(expected[label])
         assert config.opening_line.endswith(RECORDING_NOTICE_TEMPLATES["te-IN"])
         assert config.system_prompt == bodies[label]
+
+
+async def test_an_arms_config_is_composed_as_it_was_published_and_not_once_it_is_gone() -> None:
+    tenant_id, agent_id, engine, experiment_id = await _running()
+    async with tenant_session(tenant_id) as session:
+        agent = await agent_service._load_agent(session, tenant_id, agent_id)
+        arms = (
+            await session.execute(
+                text(
+                    "SELECT id, engine_agent_ref FROM prompt_experiment_variants "
+                    "WHERE experiment_id = :e"
+                ),
+                {"e": experiment_id},
+            )
+        ).all()
+        for variant_id, ref in arms:
+            now = await agent_service.holder_config(
+                session, tenant_id=tenant_id, agent=agent, kind="arm", holder_id=variant_id
+            )
+            held = engine._agents[str(ref)]
+            assert now is not None
+            assert (now.system_prompt, now.opening_line) == (held.system_prompt, held.opening_line)
+        gone = VariantArm(variant_id=uuid7(), label="C", weight_bp=1, engine_agent_ref="x")
+        assert (
+            await agent_service.holder_config(
+                session, tenant_id=tenant_id, agent=agent, kind="arm", holder_id=gone.variant_id
+            )
+            is None
+        )
+        # A dial through it leaves the engine to say the greeting it holds.
+        assert (
+            await agent_service.held_greeting(session, tenant_id=tenant_id, agent=agent, arm=gone)
+            is None
+        )
 
 
 async def test_the_schema_refuses_an_arm_with_no_disclosure() -> None:

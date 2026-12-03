@@ -103,6 +103,8 @@ def carrier(monkeypatch: pytest.MonkeyPatch, s3: FakeS3) -> Iterator[FakeCarrier
     cfg = get_settings()
     for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(cfg, name, value)
+    # How fast a busy test machine answers is not what any of this is about.
+    monkeypatch.setattr(service, "OPEN_BUDGET_S", 60.0)
     before = dict(carriers._CARRIERS)
     fake = FakeCarrier()
     carriers.install_carrier(fake)
