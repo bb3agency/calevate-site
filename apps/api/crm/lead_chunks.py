@@ -129,9 +129,16 @@ WHERE l.deleted_at IS NULL
       WHERE c.subject_kind = '{LEAD_SUBJECT_KIND}' AND c.subject_id = l.id
         AND c.scrubbed_at IS NULL AND c.occurred_at < l.updated_at)
   )
-ORDER BY l.updated_at
+  AND (CAST(:after_at AS timestamptz) IS NULL
+       OR (l.updated_at, l.id) > (CAST(:after_at AS timestamptz), CAST(:after_id AS uuid)))
+ORDER BY l.updated_at, l.id
 LIMIT :limit
 """
+
+#: Windows one pass reads. A lead whose details are all outside its capture list projects to
+#: nothing, so it has no row to stamp and stays a candidate: past the first window of them the
+#: pass reads on, or no newer lead would ever be searchable.
+_MAX_WINDOWS: Final = 8
 
 #: What is already stored for these leads, so an unchanged chunk is neither re-hashed
 #: downstream nor re-offered to the sweep.
@@ -202,11 +209,29 @@ async def discover_lead_chunks(session: AsyncSession, limit: int) -> Sequence[Pr
     never a predicate here — the one exception being that every statement above names
     `subject_kind`, which is scope and not tenancy.
     """
-    rows = (
-        await session.execute(text(_CANDIDATE_SQL), {"limit": max(1, limit) * _CANDIDATE_FANOUT})
-    ).all()
-    if not rows:
-        return []
+    window = max(1, limit) * _CANDIDATE_FANOUT
+    chunks: list[ProjectedChunk] = []
+    after_at: Any = None
+    after_id: Any = None
+    for _ in range(_MAX_WINDOWS):
+        rows = (
+            await session.execute(
+                text(_CANDIDATE_SQL),
+                {"limit": window, "after_at": after_at, "after_id": after_id},
+            )
+        ).all()
+        if rows:
+            chunks.extend(await _owed_by(session, rows, limit - len(chunks)))
+        if len(chunks) >= limit or len(rows) < window:
+            break
+        after_at, after_id = rows[-1][4], rows[-1][0]
+    return chunks
+
+
+async def _owed_by(
+    session: AsyncSession, rows: Sequence[Any], limit: int
+) -> Sequence[ProjectedChunk]:
+    """At most `limit` changed chunks of these candidates; the unchanged ones are stamped."""
     projected = await _project(session, rows)
     stored = {
         (UUID(str(r[0])), int(r[1])): str(r[2])

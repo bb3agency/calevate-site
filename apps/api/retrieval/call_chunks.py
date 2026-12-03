@@ -88,6 +88,7 @@ from apps.api.retrieval.caller_projections import (
     CallerProjection,
     ChunkKey,
     ProjectedChunk,
+    content_digest,
     register_projection,
 )
 from apps.api.retrieval.caller_search import CallerHit
@@ -146,6 +147,10 @@ _CLOCK: Final = (
 #: `NOT EXISTS (... k.updated_at >= c.updated_at)` and not `NOT EXISTS (... )`: a call whose
 #: transcript was re-driven (the post-call pipeline is re-entrant by design, D-31) has to be
 #: re-projected, and its projection's age is the only signal available that says so.
+#:
+#: A call with no summary owes no summary chunk, and `_settle_unchanged` stamps one whose words
+#: have not moved since `calls.updated_at` did. Without both, such calls match for ever, and as
+#: the oldest they fill the budget and no newer call is ever searchable.
 #: An ERASED call is excluded twice over — its turns are the marker, so `project_call`
 #: yields nothing, and its number is NULL, so this statement does not return it at all.
 _DISCOVER_SQL: Final = f"""
@@ -153,6 +158,8 @@ SELECT c.id, c.agent_id, {_CALLER_NUMBER} AS caller_number, {_CLOCK} AS occurred
        c.summary
 FROM calls c
 WHERE {_CALLER_NUMBER} IS NOT NULL
+  AND (CAST(:kind AS text) <> '{SUBJECT_KIND_SUMMARY}'
+       OR btrim(COALESCE(c.summary, '')) NOT IN ('', :mark))
   AND EXISTS (
     SELECT 1 FROM transcript_turns t
     WHERE t.call_id = c.id AND t.text_redacted IS NOT NULL
@@ -164,6 +171,18 @@ WHERE {_CALLER_NUMBER} IS NOT NULL
 ORDER BY {_CLOCK}
 LIMIT :limit
 """
+
+#: What is stored for these calls: a chunk whose digest is unchanged, or that was scrubbed, is
+#: one the shared upsert would leave alone.
+_STORED_SQL: Final = (
+    "SELECT call_id, subject_id, idx, content_sha256, scrubbed_at IS NOT NULL "
+    "FROM caller_chunks WHERE subject_kind = :kind AND call_id = ANY(:ids)"
+)
+
+#: "Looked at, nothing owed." Writes no key and no text.
+_SETTLE_SQL: Final = (
+    "UPDATE caller_chunks SET updated_at = now() WHERE subject_kind = :kind AND call_id = ANY(:ids)"
+)
 
 _TURNS_SQL: Final = (
     "SELECT call_id, idx, speaker, text_redacted FROM transcript_turns "
@@ -212,6 +231,29 @@ async def _projected(
     return out
 
 
+async def _settle_unchanged(
+    session: AsyncSession,
+    kind: str,
+    chunks: Mapping[UUID, Sequence[ProjectedChunk]],
+) -> frozenset[UUID]:
+    """The calls among these with nothing to write, stamped so they stop being candidates."""
+    stored = {
+        (UUID(str(row[1])), int(row[2])): (str(row[3]), bool(row[4]))
+        for row in (
+            await session.execute(text(_STORED_SQL), {"kind": kind, "ids": list(chunks)})
+        ).all()
+    }
+
+    def settled(chunk: ProjectedChunk) -> bool:
+        held = stored.get((chunk.subject_id, chunk.idx))
+        return held is not None and (held[1] or held[0] == content_digest(chunk.text))
+
+    done = frozenset(call_id for call_id, own in chunks.items() if own and all(map(settled, own)))
+    if done:
+        await session.execute(text(_SETTLE_SQL), {"kind": kind, "ids": list(done)})
+    return done
+
+
 async def _discover(session: AsyncSession, limit: int, kind: str) -> Sequence[ProjectedChunk]:
     """Every chunk of ONE kind this tenant owes the store, oldest call first, in budget.
 
@@ -233,16 +275,23 @@ async def _discover(session: AsyncSession, limit: int, kind: str) -> Sequence[Pr
     ).all()
     projected = await _projected(session, [UUID(str(row[0])) for row in rows])
 
-    out: list[ProjectedChunk] = []
-    for row in rows:
-        entries = [
-            entry for entry in projected.get(UUID(str(row[0])), ()) if entry[0].subject_kind == kind
+    owed = {
+        UUID(str(row[0])): [
+            _as_projected(entry)
+            for entry in projected.get(UUID(str(row[0])), ())
+            if entry[0].subject_kind == kind
         ]
-        if not entries:
+        for row in rows
+    }
+    settled = await _settle_unchanged(session, kind, owed)
+
+    out: list[ProjectedChunk] = []
+    for call_id, chunks in owed.items():
+        if not chunks or call_id in settled:
             continue
-        if out and len(out) + len(entries) > limit:
+        if out and len(out) + len(chunks) > limit:
             break
-        out.extend(_as_projected(entry) for entry in entries)
+        out.extend(chunks)
     return out
 
 
