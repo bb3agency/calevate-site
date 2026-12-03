@@ -450,6 +450,14 @@ class _AgentVoice:
         }
 
 
+def _language_entries(tools_config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The languages Bolna holds for an agent beyond its own, each with what it changes."""
+    switch = _mapping(tools_config.get("multilingual_config"))
+    if switch.get("enabled") is not True:
+        return []
+    return [_mapping(entry) for entry in _mapping(switch.get("languages")).values()]
+
+
 def _without_backups(body: dict[str, Any]) -> bool:
     """Empty every backup list in `body`; False when there was none to blame."""
     found = False
@@ -459,6 +467,11 @@ def _without_backups(body: dict[str, Any]) -> bool:
             _mapping(_mapping(tools.get("llm_agent")).get("llm_config")),
             _mapping(tools.get("transcriber")),
             _mapping(tools.get("synthesizer")),
+            *(
+                _mapping(entry.get(leg))
+                for entry in _language_entries(tools)
+                for leg in ("transcriber", "synthesizer")
+            ),
         )
         for holder in holders:
             if holder.get("fallbacks"):
@@ -848,12 +861,12 @@ class BolnaEngine:
                                 "fallbacks": self._backup_model(),
                             },
                         },
-                        "synthesizer": self._synthesizer(cfg, voice),
-                        "transcriber": self._transcriber(cfg),
+                        "synthesizer": self._synthesizer(cfg, voice, cfg.language_primary),
+                        "transcriber": self._transcriber(cfg, cfg.language_primary),
                         "input": dict(telephony),
                         "output": dict(telephony),
                         "api_tools": _merged_tools(cfg, tools),
-                        "multilingual_config": None,
+                        "multilingual_config": self._languages(cfg, voice),
                     },
                     "task_config": self._task_config(cfg),
                 }
@@ -874,10 +887,8 @@ class BolnaEngine:
         }
 
     @staticmethod
-    def _transcriber(cfg: AgentConfig) -> dict[str, Any]:
-        # One language: the model hears a caller speaking another, and Bolna's per-language
-        # switch needs a voice and a whole prompt for each.
-        language = _base_language(cfg.language_primary, CLEAR_PROVIDER)
+    def _transcriber(cfg: AgentConfig, tag: str) -> dict[str, Any]:
+        language = _base_language(tag, CLEAR_PROVIDER)
         provider, model = _BACKUP_HEARING
         backed = language in _BACKUP_HEARING_LANGUAGES and _held("gemini_api_key")
         return {
@@ -892,14 +903,44 @@ class BolnaEngine:
             else [],
         }
 
+    def _languages(self, cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any] | None:
+        """Every language the agent takes, so a caller who changes to one is heard in it
+        (`customizations/multilingual-config-reference.md`). None for an agent of one language:
+        Bolna refuses a list of fewer than two.
+
+        One voice in all of them, because the caller is talking to one person. A v4 Flash voice
+        keeps its own language in the document: it speaks whatever script the reply is in, and
+        is listed under that language alone (`sarvam-voice.md`). No prompt of its own for any:
+        ours names the languages, and a second one would lack hard rule 5's answers."""
+        tags: dict[str, str] = {}
+        for tag in (cfg.language_primary, *cfg.languages_extra):
+            tags.setdefault(_base_language(tag, CLEAR_PROVIDER), tag)
+        if len(tags) < 2:
+            return None
+        own_script = voice.spoken.model.startswith("bulbul:v4")
+        return {
+            "enabled": True,
+            "active_language": _base_language(cfg.language_primary, CLEAR_PROVIDER),
+            "language_switch_trigger": "requested_or_auto_detected",
+            "languages": {
+                key: {
+                    "transcriber": self._transcriber(cfg, tag),
+                    "synthesizer": self._synthesizer(
+                        cfg, voice, cfg.language_primary if own_script else tag
+                    ),
+                }
+                for key, tag in tags.items()
+            },
+        }
+
     @staticmethod
     def _backup_model() -> list[dict[str, Any]]:
         provider, model = _BACKUP_MODEL
         return [{"provider": provider, "model": model}] if _held("sarvam_voice_api_key") else []
 
     @staticmethod
-    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
-        config = voice.provider_config(cfg.language_primary)
+    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice, tag: str) -> dict[str, Any]:
+        config = voice.provider_config(tag)
         tuning = cfg.engine_byok_voice_tuning
         speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
         if speed is not None:
@@ -920,7 +961,7 @@ class BolnaEngine:
             "fallbacks": [
                 {
                     "provider": voice.backup.spoken.provider,
-                    "provider_config": voice.backup.provider_config(cfg.language_primary),
+                    "provider_config": voice.backup.provider_config(tag),
                 }
             ]
             if voice.backup is not None
@@ -1176,6 +1217,13 @@ class BolnaEngine:
             if isinstance(prompt, str)
             else None,
             system_prompt_readable=isinstance(prompt, str),
+            # A prompt somebody gave one language in Bolna's own console, which a caller of that
+            # language is answered from.
+            alternate_prompts=tuple(
+                wire_text(said)
+                for entry in _language_entries(config)
+                if (said := _text(entry.get("system_prompt"))) is not None
+            ),
             greeting=wire_text(greeting) if isinstance(greeting, str) else "",
             greeting_readable="agent_welcome_message" in data,
             knowledge_base_refs=[],

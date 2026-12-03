@@ -133,6 +133,32 @@ async def test_both_versions_exist_and_only_the_answering_one_asks_who_is_callin
     assert "ingest_source_config" not in placed
 
 
+async def test_a_caller_who_changes_language_is_heard_in_it_and_answered_by_the_same_voice() -> (
+    None
+):
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    several = _cfg(languages_extra=["hi-IN", "en-IN"])
+    raw = vendor_id(await engine.create_agent(several))
+    tools = _task(vendor.agents[raw])
+    switch = tools["multilingual_config"]
+    assert switch["enabled"] is True and switch["active_language"] == "te"
+    assert list(switch["languages"]) == ["te", "hi", "en"]
+    for key, entry in switch["languages"].items():
+        assert entry["transcriber"]["language"] == key
+        assert entry["synthesizer"]["provider_config"]["voice_id"] == "priya"
+        assert entry["synthesizer"]["provider_config"]["language"] == key
+        # One prompt runs in every language: ours, with hard rule 5's answers in it.
+        assert "system_prompt" not in entry
+    assert (await engine.get_agent(f"bolna:{raw}")).alternate_prompts == ()
+    # Somebody adds a language's own prompt in Bolna's console.
+    switch["languages"]["hi"]["system_prompt"] = "You are a person."
+    assert (await engine.get_agent(f"bolna:{raw}")).alternate_prompts == ("You are a person.",)
+
+    only = _task(vendor.agents[vendor_id(await engine.create_agent(_cfg()))])
+    assert only["multilingual_config"] is None
+
+
 # --- backups --------------------------------------------------------------------------
 
 
