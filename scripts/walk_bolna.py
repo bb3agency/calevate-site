@@ -257,6 +257,8 @@ def walk(venv: str, parts: list[str]) -> int:
     """Run the walk, doing for it what only the host can: `@docker stop workers` on a line of
     its own is done, and answered on its input."""
     driver = f"{NAME}-driver"
+    # Left behind by a walk that was interrupted.
+    docker("rm", "-f", driver, check=False)
     made = ["create", "-i", "--rm", "--name", driver, "--network", INSIDE, *_python(venv)]
     docker(*made, UV, "python", "-m", "tests.bolna_walk", *parts)
     docker("network", "connect", OUTSIDE, driver)
@@ -280,6 +282,8 @@ def walk(venv: str, parts: list[str]) -> int:
 
 
 def main() -> None:
+    # A Windows console is not UTF-8, and what people say on these calls is in Telugu.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--only", default="", help="parts of the walk, comma separated")
     parser.add_argument("--list", action="store_true", help="name the parts and stop")

@@ -222,6 +222,9 @@ async def set_up_platform(world: World) -> None:
     for result in checked["results"]:
         must(result["ok"], f"Check now: {result}")
         world.ok(f"{result['label']}: {result['said']}")
+    # A worker reads the prices saved in the console twice a minute, and a call it settles before
+    # that has no cost (`runbooks/bolna.md`, set-up).
+    await asyncio.sleep(35)
 
 
 async def new_client(world: World, name: str, *, funded: str = "10000.00") -> Client:
@@ -519,6 +522,8 @@ async def deliveries(world: World) -> None:
     early = {"/executions/{execution_id}": [{"status": 200, "json": held}]}
     await bolna.post("set", next_answers=early)
     await bolna.post(f"calls/{call}/deliver")
+    await asyncio.sleep(5)
+    await tick("reconcile_executions")
     done = await settled(client, person, limit_s=200)
     same("read when it was final", done["duration_s"], 92)
     same("paid once", await charged(client, done["id"]), Decimal("9.00"))
@@ -657,11 +662,10 @@ async def numbers(world: World) -> None:
         confirm=buy_number_confirmation(client.tenant),
     )
     same("what it costs us a month", Decimal(bought["monthly_rental_usd"]), Decimal("5"))
-    print(bought)
     rung = await world.bolna.post("ring", number=wanted["e164"], caller="+919876500061")
-    print(rung)
+    must(rung["answered"] and rung["told"], f"nobody answered: {rung}")
     release = release_number_confirmation(client.tenant, UUID(bought["id"]))
-    print(await ops.ask("POST", f"{path}/{bought['id']}/release", confirm=release))
+    await ops.ask("POST", f"{path}/{bought['id']}/release", confirm=release)
     held = (await world.bolna.state())["numbers"].values()
     must(wanted["e164"] not in [n["phone_number"] for n in held], "the number is still rented")
     world.ok("a bought number answers, and is given back")
@@ -676,16 +680,18 @@ async def campaign(world: World) -> None:
         {
             "name": "Walk Realty caller",
             "direction": "outbound",
+            "starter": "call_leads",
             "language_primary": "te-IN",
             "opening_line": "Hello, this is Walk Realty.",
         },
     )
-    print(caller)
     client.agent = UUID(caller["id"])
     voice = {"engine_voice_id": VOICES["te-IN"]}
     await client.owner.ask("PATCH", f"/v1/agents/{client.agent}", voice)
     await client.owner.ask("POST", f"/v1/agents/{client.agent}/activate")
-    _number, e164 = await give_number(world, client, direction="both")
+    number, e164 = await give_number(world, client, direction="both")
+    rings_for = {"agent_id": str(client.agent)}
+    await client.owner.ask("POST", f"/v1/numbers/{number}/assign", rings_for)
     await verify_kyc_and_pledge_for_tests(client.tenant)
     await declare_calling_numbers_for_tests(client.tenant, client.agent)
     held = await client.owner.ask("GET", "/v1/campaigns/numbers")
@@ -706,13 +712,14 @@ async def campaign(world: World) -> None:
     path = f"/v1/campaigns/{made['id']}"
     script = SCRIPT.model_copy(
         update={
-            "opening_line": "",
-            "outbound_opening_line": "Hello {lead_name}, this is Walk Realty.",
+            "opening_line": "Hello {{lead_name}}, this is Walk Realty.",
             "goal": "Book a visit to the site.",
         }
     )
     await client.owner.ask("PUT", f"{path}/script", {"script": script.model_dump(mode="json")})
-    people = [("+919876500031", "Sita"), ("+919876500032", "Arjun")]
+    # New numbers every time: a walk on the stack left up must not meet its own last campaign.
+    stem = f"+9198{uuid.uuid4().int % 10**7:07d}"
+    people = [(f"{stem}1", "Sita"), (f"{stem}2", "Arjun")]
     await client.owner.ask(
         "POST", f"{path}/contacts", {"contacts": [{"phone": p, "name": n} for p, n in people]}
     )
@@ -748,9 +755,13 @@ async def campaign(world: World) -> None:
     first = await until("the campaign dials again", rung_again, 90)
     state = await world.bolna.state()
     agent = state["calls"][first]["agent_id"]
-    print([r[2] for r in state["requests"] if r[1] == "/call"][-1])
-    print([(i, a["agent_name"]) for i, a in state["agents"].items()][-3:])
-    must(people[1][0] not in [c["user_number"] for c in state["calls"].values()], "two at once")
+    said = [body for _m, path, body in state["requests"] if path == "/call"][-1]["user_data"]
+    same("its first words", said["first_words"], f"Hello {said['lead_name']}, this is Walk Realty.")
+    must("Site visits" in state["agents"][agent]["agent_name"], "not the campaign's own agent")
+    rung = [c["user_number"] for i, c in state["calls"].items() if i not in (refused, first)]
+    must(not set(rung) & set(dict(people)), "it rang two people at once")
+    nobody = state["calls"][first]["user_number"]
+    other = next(phone for phone, _name in people if phone != nobody)
     await world.bolna.post(
         f"calls/{first}/finish",
         status="no-answer",
@@ -761,23 +772,33 @@ async def campaign(world: World) -> None:
         usage_breakdown=None,
     )
     await world.bolna.post(f"calls/{first}/deliver")
-    second = await placed(world, people[1][0])
+    second = await placed(world, other)
+    waits = await rows(
+        client.tenant,
+        "SELECT status, attempts, next_attempt_at > now() + interval '1 minute' "
+        "FROM campaign_contacts WHERE phone_e164 = :p",
+        p=nobody,
+    )
+    same("somebody who did not pick up", tuple(waits[0]), ("pending", 1, True))
+    world.ok("one at a time, by name, and somebody who did not pick up is rung again later")
+
+    # It ends and Bolna says nothing. Deleting the agent would delete the only record.
     await world.bolna.post(f"calls/{second}/finish", transcript=TRANSCRIPT)
-    print(await client.owner.ask("GET", f"{path}/contacts"))
-    print(await client.owner.ask("POST", f"{path}/pause"))
-    print(await client.owner.ask("POST", f"{path}/archive"))
+    await client.owner.ask("POST", f"{path}/pause")
+    await client.owner.ask("POST", f"{path}/archive")
     await tick("sweep_campaign_engine_agents")
     await asyncio.sleep(5)
     state = await world.bolna.state()
-    print("agent still there before its call is copied:", agent in state["agents"])
+    must(agent in state["agents"], "the agent was deleted before its call was copied")
     await world.bolna.post(f"calls/{second}/deliver")
-    await settled(client, people[1][0])
+    await settled(client, other)
 
     async def gone() -> bool | None:
         return True if agent not in (await world.bolna.state())["agents"] else None
 
     await tick("sweep_campaign_engine_agents")
     await until("the campaign's agent was deleted", gone, 90)
+    world.ok("the campaign's agent goes once its calls are ours, and not before")
 
 
 async def trouble(world: World) -> None:
@@ -795,18 +816,58 @@ async def trouble(world: World) -> None:
         "headers": {"Retry-After": "2"},
     }
     await world.bolna.post("set", next_answers={"/call": [busy]})
-    print(await ask("+919876500041"))
+    await ask("+919876500041")
     call = await placed(world, "+919876500041")
     await world.bolna.post(f"calls/{call}/finish")
     await world.bolna.post(f"calls/{call}/deliver")
     await settled(client, "+919876500041")
+    world.ok("a dial Bolna was too busy for is tried again")
+
     await world.bolna.post("set", wallet=0)
-    print(await ask("+919876500042"))
+    await ask("+919876500042")
     call = await placed(world, "+919876500042")
     await world.bolna.post(f"calls/{call}/deliver")
-    await asyncio.sleep(6)
-    print(await call_row(client, "+919876500042"))
+
+    async def failed() -> bool | None:
+        return True if (await call_row(client, "+919876500042"))["status"] == "failed" else None
+
+    await until("the call an empty account refused is closed", failed)
     await world.bolna.post("set", wallet=42.17)
+    world.ok("a call an empty Bolna account refused is closed and an operator is paged")
+
+    # Bolna places one and its answer is lost; the next never reaches it at all.
+    async def lost(phone: str) -> None:
+        body = {"phone": phone, "agent_id": str(client.agent), "reason": "About the order"}
+        said = await client.owner.ask("POST", "/v1/one-calls", body, key=f"l-{phone}", wanted=503)
+        must(said["type"].endswith("dial_unconfirmed"), f"a lost answer: {said}")
+
+    await world.bolna.post("set", lose_calls=1)
+    await lost("+919876500043")
+    gone = {"status": 504, "json": {"message": "Gateway Timeout"}}
+    await world.bolna.post("set", next_answers={"/call": [gone]})
+    await lost("+919876500044")
+    async with tenant_session(client.tenant) as session:
+        # The ten minutes it waits before asking, gone.
+        await session.execute(
+            text(
+                "UPDATE calls SET created_at = created_at - interval '11 minutes' "
+                "WHERE engine_call_id LIKE 'local:%'"
+            )
+        )
+    await tick("reconcile_outstanding_calls")
+
+    async def found() -> list[Any] | None:
+        held = await rows(
+            client.tenant,
+            "SELECT to_e164, status, not_placed_reason, engine_call_id FROM calls "
+            "WHERE to_e164 IN ('+919876500043', '+919876500044') ORDER BY to_e164",
+        )
+        return None if held[0][3].startswith("local:") or held[1][1] == "queued" else held
+
+    one, other = await until("both lost dials are settled", found, 90)
+    same("the one Bolna placed", one[3], f"bolna:{await placed(world, one[0])}")
+    same("the one it never had", (other[1], other[2]), ("failed", "dial_lost"))
+    world.ok("a dial whose answer was lost is found by our id, or closed as never placed")
 
 
 async def care(world: World) -> None:
@@ -825,7 +886,6 @@ async def care(world: World) -> None:
     must(ours, "the number has no agent")
     await world.bolna.post("spoil", number=e164)
     await tick("sweep_engine_drift")
-    await tick("reconcile_engine_webhooks")
 
     async def put_back() -> bool | None:
         held = await agent_there()
@@ -843,7 +903,14 @@ async def care(world: World) -> None:
 
     await until("the number stopped answering with words that are not ours", silent)
     await client.owner.ask("POST", f"/v1/inbound-lines/{line}/publish")
-    must(await agent_there(), "the line was put live again and its number is still silent")
+
+    async def answering() -> bool | None:
+        # Only the sweep's own reading lifts it: the line's first, then the agent's.
+        await tick("sweep_engine_drift")
+        await asyncio.sleep(4)
+        return True if await agent_there() else None
+
+    await until("the number answers again once the sweep has read the agent", answering)
     world.ok("an agent that lost the truthful answers takes no calls until it is put live again")
 
     person = "+919876500051"
@@ -851,12 +918,63 @@ async def care(world: World) -> None:
     await world.bolna.post(f"calls/{call}/finish", transcript=TRANSCRIPT)
     await world.bolna.post(f"calls/{call}/deliver")
     done = await settled(client, person)
-    print(await client.owner.ask("POST", "/v1/compliance/deletion-requests", {"phone": person}))
-    await asyncio.sleep(15)
-    print(await client.owner.ask("GET", "/v1/compliance/deletion-requests"))
-    print(await world.operator.ask("GET", "/v1/ops/vendor-deletions"))
-    print(await rows(client.tenant, "SELECT from_e164, recording_url, summary FROM calls"))
-    del done
+    request = await client.owner.ask("POST", "/v1/compliance/deletion-requests", {"phone": person})
+
+    async def erased() -> dict[str, Any] | None:
+        path = f"/v1/compliance/deletion-requests/{request['request_id']}"
+        held = await client.owner.ask("GET", path)
+        return dict(held) if held["completed_at"] else None
+
+    proof = await until("the erasure ran", erased)
+    same("what was erased", len(proof["proof"]["scope"]["calls"]), 1)
+    kept = await rows(
+        client.tenant,
+        "SELECT from_e164, summary, recording_url, (SELECT string_agg(coalesce(text, '') || "
+        "coalesce(text_redacted, ''), '') FROM transcript_turns t WHERE t.call_id = calls.id) "
+        "FROM calls WHERE id = CAST(:id AS uuid)",
+        id=done["id"],
+    )
+    same("the call's numbers, summary and recording", tuple(kept[0][:3]), (None, None, None))
+    same("its words", set(kept[0][3].split("]")), {"[erased", ""})
+    asked = (await world.operator.ask("GET", "/v1/ops/vendor-deletions"))["waiting"]
+    mine = [one for one in asked if one["tenant_id"] == str(client.tenant)]
+    same("who must be asked", [(o["holder"], o["vendor_refs"]) for o in mine], [("Bolna", [call])])
+    world.ok("a person is erased here, and an operator is told which call to ask Bolna about")
+
+
+async def repairs(world: World) -> None:
+    """A key goes from Bolna's account, and a recording's link dies before it is fetched."""
+    before = (await world.bolna.state())["providers"]
+    await world.bolna.post("set", drop_providers=[before[0]])
+    await tick("check_bolna_keys")
+
+    async def key_back() -> bool | None:
+        return True if (await world.bolna.state())["providers"] == before else None
+
+    await until("the key was put back", key_back)
+    world.ok("a provider's key removed from Bolna's account is put back")
+
+    client = await new_client(world, "Walk Books")
+    _line, e164 = await open_line(world, client)
+    person = "+919876500071"
+    await world.bolna.post("set", link_life_s=-1)
+    call = (await world.bolna.post("ring", number=e164, caller=person))["call"]
+    await world.bolna.post(f"calls/{call}/finish", transcript=TRANSCRIPT)
+    await world.bolna.post(f"calls/{call}/deliver")
+    done = await settled(client, person)
+    must(not done["has_recording"], "a dead link gave a recording")
+    await world.bolna.post("set", link_life_s=86400)
+    async with tenant_session(client.tenant) as session:
+        # The two hours a copy is given before it is called missing, gone.
+        await session.execute(text("UPDATE calls SET ended_at = ended_at - interval '3 hours'"))
+    await tick("report_missing_recordings")
+
+    async def copied() -> bool | None:
+        held = await client.owner.ask("GET", f"/v1/calls/{done['id']}")
+        return True if held["has_recording"] else None
+
+    await until("the recording was asked for again", copied)
+    world.ok("a recording whose link had died is fetched again from Bolna's lasting address")
 
 
 PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
@@ -868,6 +986,7 @@ PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
     "campaign": campaign,
     "trouble": trouble,
     "care": care,
+    "repairs": repairs,
 }
 
 
