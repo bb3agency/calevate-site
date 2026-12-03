@@ -16,6 +16,7 @@ import {
   formatIST,
 } from "@/components/ui";
 import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 import { SwitchDrawer } from "./SwitchDrawer";
 import { SwitchProgress } from "./SwitchProgress";
@@ -89,7 +90,7 @@ function Board({ state }: { state: EngineSwitch }) {
                     className={PRIMARY_BUTTON}
                     onClick={() => setChoosing(ready)}
                   >
-                    Switch to {ready.label}
+                    Switch to {engineInSentence(ready.label)}
                   </button>
                 )
               }

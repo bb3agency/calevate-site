@@ -18,10 +18,12 @@ import {
   FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatIST,
 } from "@/components/ui";
+import { CopyButton } from "@/components/interior/copy-button";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
 import {
@@ -241,12 +243,7 @@ export function SecretRow({
               Removed {formatIST(secret.created_at)} by {secret.created_by ?? "unknown"} (version{" "}
               <MonoValue>{secret.version}</MonoValue> of {formatCount(secret.versions)})
             </p>
-          ) : (
-            // NOT an empty row: "nothing is installed" is a fact an operator acts on.
-            <p className="mt-1 text-meta text-ink-muted">
-              Not installed — this deployment has never stored one here.
-            </p>
-          )}
+          ) : null}
           {secret.shadowed_by_env && (
             // The escape hatch that would otherwise make a rotation on this screen silently
             // do nothing: the same key is set on the server itself, and that always wins.
@@ -272,6 +269,11 @@ export function SecretRow({
             disabled={!access.allowed}
             title={access.reason ?? undefined}
             aria-expanded={open}
+            aria-label={
+              open
+                ? undefined
+                : `${secret.installed ? "Rotate" : "Install"} ${credentialLabel(secret.key)}`
+            }
             className={TEXT_ACTION}
           >
             {open ? "Cancel" : secret.installed ? "Rotate" : "Install"}
@@ -440,6 +442,12 @@ function StoredReceipt({ stored }: { stored: PlatformSecret }) {
   );
 }
 
+/** 256 random bits as hex: long enough for every shared secret we hold, and safe to paste. */
+function newSharedSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * The write-only credential form.
  *
@@ -458,7 +466,12 @@ function SecretForm({
   onStored: (row: PlatformSecret) => void;
 }) {
   const [value, setValue] = useState("");
-  const [reason, setReason] = useState("");
+  // Nothing is replaced by a first key, so its reason is known and there is nothing to
+  // confirm by typing: that is kept for a key calls are running on.
+  const first = !secret.installed;
+  const [reason, setReason] = useState(first ? "First set-up" : "");
+  const [made, setMade] = useState<string | null>(null);
+  const ours = secret.ours_also_goes;
   const [confirm, setConfirm] = useState("");
   const test = useTestSecret();
   const save = useSetSecret();
@@ -472,7 +485,8 @@ function SecretForm({
   // The key and the reason are answered AT their controls now, so an operator who presses
   // Install with an empty box is told which box. The typed confirmation stays here: it is
   // a gate on the act, not an answer on the form.
-  const ready = confirmationMatches(confirm, word, "exact");
+  const ready = first || confirmationMatches(confirm, word, "exact");
+  const whereFrom = ours ? "Paste the value, or make one." : "Paste the key from your vendor's dashboard.";
 
   return (
     <form
@@ -511,6 +525,7 @@ function SecretForm({
       {test.data && (
         <TestOutcome
           outcome={test.data.outcome}
+          detail={test.data.detail}
           verified={test.data.verified}
           lastFour={test.data.candidate_last_four}
         />
@@ -520,20 +535,49 @@ function SecretForm({
         id={`secret-value-${secret.key}`}
         label={secret.installed ? "New key" : "Key"}
         required
-        control={valid.track("value", "Paste the key from your vendor's dashboard.")}
+        control={valid.track("value", whereFrom)}
         error={valid.message("value")}
         value={value}
         onChange={(next) => {
           setValue(next);
+          setMade(null);
           // THE RESULT DIES WITH ITS CANDIDATE. A result is about the exact string that
           // was sent; one keystroke later it is about a string nobody checked, and a stale
           // result box beside a changed value is this panel's version of the lie §52 is
           // named for.
           test.reset();
         }}
-        placeholder="Paste the key from your vendor's dashboard"
-        hint="This is stored securely and never shown again — only its last four characters. If you need it later, get it from your vendor's dashboard."
+        placeholder={whereFrom.replace(/\.$/, "")}
+        hint={
+          ours
+            ? "Only its last four characters are shown after it is saved."
+            : "Only its last four characters are shown after it is saved. Your vendor's dashboard keeps the rest."
+        }
       />
+
+      {ours && made === null && (
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          onClick={() => {
+            const fresh = newSharedSecret();
+            setValue(fresh);
+            setMade(fresh);
+            test.reset();
+          }}
+        >
+          Make one
+        </button>
+      )}
+      {ours && (
+        <div className="space-y-2">
+          {made !== null && <CopyButton variant="text" value={made} label="Copy new value" />}
+          <p className="text-meta text-ink-muted">
+            {made !== null && "Copy it before saving. "}
+            {ours}
+          </p>
+        </div>
+      )}
 
       <label className="block">
         <span className={FIELD_LABEL}>Reason</span>
@@ -550,27 +594,29 @@ function SecretForm({
         {valid.error("reason")}
       </label>
 
-      <TypedConfirmation
-        match="exact"
-        id={`secret-confirm-${secret.key}`}
-        phrase={word}
-        value={confirm}
-        onChange={setConfirm}
-      />
+      {!first && (
+        <TypedConfirmation
+          match="exact"
+          id={`secret-confirm-${secret.key}`}
+          phrase={word}
+          value={confirm}
+          onChange={setConfirm}
+        />
+      )}
 
       {/* THE CONTROL THAT PREVENTS THE OUTAGE, said where the decision is made. A wrong key
           stored here is silent until a call drops, so the test is the thing that catches it
           at the screen. It does NOT block installing — "we couldn't reach the vendor" and
           "we can't test this one" are real answers you must be able to store past — so the
           nudge is a sentence, not a disabled button. */}
-      {value.length > 0 && !test.data && !test.isPending && (
+      {secret.testable && value.length > 0 && !test.data && !test.isPending && (
         <p className="flex items-start gap-1.5 text-meta text-warn">
           <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           This key has not been checked with the vendor. Test it first — a wrong key stored
           here is not refused; it is discovered when a call drops.
         </p>
       )}
-      {!secret.testable && (
+      {!secret.testable && !ours && (
         // Was a `title` on the button: invisible to a keyboard and to a screen reader,
         // which is where this panel's operators most need it.
         <p className="text-meta text-ink-muted">
@@ -583,17 +629,19 @@ function SecretForm({
       <div className="flex flex-wrap gap-2">
         {/* TEST FIRST, and it needs no typed confirmation: it stores nothing, and a
             confirmation on a check only teaches operators to type past them. */}
-        <ActionButton
-          variant="secondary-sm"
-          disabled={value.length === 0}
-          status={testFeedback.status}
-          pendingLabel="Testing…"
-          successLabel="Checked"
-          onClick={() => testFeedback.run({ key: secret.key, value })}
-        >
-          <ShieldCheck aria-hidden className="h-3.5 w-3.5" />
-          Test with the vendor
-        </ActionButton>
+        {!ours && (
+          <ActionButton
+            variant="secondary-sm"
+            disabled={value.length === 0}
+            status={testFeedback.status}
+            pendingLabel="Testing…"
+            successLabel="Checked"
+            onClick={() => testFeedback.run({ key: secret.key, value })}
+          >
+            <ShieldCheck aria-hidden className="h-3.5 w-3.5" />
+            Test with the vendor
+          </ActionButton>
+        )}
         <ActionButton
           type="submit"
           variant="primary-sm"

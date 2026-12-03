@@ -62697,6 +62697,17 @@
             "title": "Last Four",
             "type": "string"
           },
+          "ours_also_goes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ours Also Goes"
+          },
           "shadowed_by_env": {
             "title": "Shadowed By Env",
             "type": "boolean"
@@ -62726,6 +62737,7 @@
           "created_by",
           "shadowed_by_env",
           "testable",
+          "ours_also_goes",
           "applies",
           "caveat"
         ],
@@ -62773,7 +62785,7 @@
       },
       "SecretTestOut": {
         "additionalProperties": false,
-        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the\nlast two are deliberately NOT collapsed into a failure: \"we could not check this\" and\n\"the vendor said no\" send an operator to different systems.",
+        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /\n`no_probe`, and the last three are deliberately NOT collapsed into a failure: \"we\u0001    could not check this\" and \"the vendor said no\" send an operator to different systems.",
         "properties": {
           "candidate_last_four": {
             "title": "Candidate Last Four",
@@ -62792,6 +62804,7 @@
               "accepted",
               "rejected",
               "unreachable",
+              "incomplete",
               "no_probe"
             ],
             "title": "Outcome",
@@ -67688,6 +67701,17 @@
             "title": "Client",
             "type": "string"
           },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "lines": {
             "title": "Lines",
             "type": "integer"
@@ -67702,6 +67726,17 @@
               }
             ],
             "title": "New Voice"
+          },
+          "new_voice_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Voice Language"
           },
           "tenant_id": {
             "format": "uuid",
@@ -67729,6 +67764,8 @@
           "campaigns",
           "voice",
           "new_voice",
+          "new_voice_language",
+          "language",
           "blocked"
         ],
         "title": "SwitchAgentOut",
@@ -67742,6 +67779,7 @@
               "engine_key",
               "own_keys",
               "speech_data_use",
+              "language_model",
               "carrier",
               "stream_address",
               "callback_address",
@@ -67777,6 +67815,17 @@
             ],
             "title": "Missing"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -67786,6 +67835,7 @@
               {
                 "enum": [
                   "data_use",
+                  "model_price",
                   "price",
                   "voices"
                 ],
@@ -67813,6 +67863,7 @@
           "credentials",
           "settings",
           "panel",
+          "model",
           "gives_address"
         ],
         "title": "SwitchCheckOut",
@@ -67932,6 +67983,10 @@
             "format": "uuid",
             "title": "Tenant Id",
             "type": "string"
+          },
+          "trying": {
+            "title": "Trying",
+            "type": "boolean"
           }
         },
         "required": [
@@ -67940,7 +67995,8 @@
           "agent",
           "code",
           "detail",
-          "at"
+          "at",
+          "trying"
         ],
         "title": "SwitchFailureOut",
         "type": "object"

@@ -52,6 +52,38 @@ describe("the engine switch screen", () => {
     });
   });
 
+  it("shows an agent asked for again as being tried, and waits for its answer", async () => {
+    const run = ENGINE_SWITCH.run;
+    if (!run) throw new Error("the fixture has no switch");
+    renderAdminPage(<EngineSwitchPage />, {
+      "/v1/ops/engine-switch": {
+        ...ENGINE_SWITCH,
+        run: { ...run, failures: run.failures.map((failure) => ({ ...failure, trying: true })) },
+      },
+    });
+    const button = await screen.findByRole("button", { name: "Try again: Front desk" });
+    expect(button.getAttribute("aria-busy") ?? button.getAttribute("aria-disabled") ?? button.hasAttribute("disabled")).toBeTruthy();
+  });
+
+  it("names an agent whose new voice has another language's accent, and where to fix it", async () => {
+    renderAdminPage(<EngineSwitchPage />, {
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-switch/preview?to=thinnest": {
+        ...SWITCH_PREVIEW,
+        agents: SWITCH_PREVIEW.agents.map((agent) => ({
+          ...agent,
+          new_voice_language: "Telugu",
+          language: "Hindi",
+        })),
+      },
+    });
+    fireEvent.click((await screen.findAllByRole("button", { name: /Switch to/ }))[0]!);
+    expect(await screen.findByText("No Hindi voice is switched on for ThinnestAI")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Choose voices" }).getAttribute("href")).toBe(
+      "/admin/ops/engine/thinnest?step=voices",
+    );
+  });
+
   it("shows what stays behind before it will switch, and asks why", async () => {
     const { calls } = renderAdminPage(<EngineSwitchPage />, {
       [PATH]: ENGINE_SWITCH,

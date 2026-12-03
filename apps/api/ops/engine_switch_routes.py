@@ -58,6 +58,8 @@ class SwitchCheckOut(_Out):
     settings: list[str]
     #: The step's own panel, for one that is more than keys and settings.
     panel: switch.CheckPanel | None
+    #: The model a `model_price` panel prices.
+    model: str | None
     #: Our answer address has to be pasted into the phone carrier's own console.
     gives_address: bool
 
@@ -85,6 +87,8 @@ class SwitchFailureOut(_Out):
     code: str
     detail: str | None
     at: Instant
+    #: Try again was pressed and the new engine has not answered for it yet.
+    trying: bool
 
 
 class SwitchRunOut(_Out):
@@ -119,6 +123,9 @@ class SwitchAgentOut(_Out):
     campaigns: int
     voice: str | None
     new_voice: str | None
+    #: Set together when the new voice's own language is not the agent's.
+    new_voice_language: str | None
+    language: str | None
     blocked: str | None
 
 

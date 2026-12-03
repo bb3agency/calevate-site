@@ -32,6 +32,7 @@ import {
   appliesCopy,
   confirmPhrase,
   draftOf,
+  firstReason,
   optionFor,
   serverFieldMessage,
   settingState,
@@ -90,7 +91,7 @@ export function ConfigForm({
 
   const [mode, setMode] = useState<"set" | "revert">("set");
   const [draft, setDraft] = useState(draftOf(field, field.value));
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(() => firstReason(field));
   const [confirm, setConfirm] = useState("");
   const [triedSave, setTriedSave] = useState(false);
   /** The draft the server last refused, so its words are shown only beside that draft. */
@@ -108,7 +109,7 @@ export function ConfigForm({
   const next: ConfigValue = reverting ? field.default : valueOf(field, draft);
   // A revert always has something to do: it removes the stored row, even one equal to the default.
   const changed = reverting || JSON.stringify(next) !== JSON.stringify(field.value);
-  useUnsavedGuard((!reverting && changed) || reason.trim() !== "" || confirm !== "");
+  useUnsavedGuard((!reverting && changed) || reason.trim() !== firstReason(field) || confirm !== "");
 
   const conflicted = (etagOf(field) ?? "") !== basisTag || refused;
   const high = field.control.risk === "high";
@@ -354,7 +355,7 @@ export function ConfigForm({
           phrase={phrase}
           value={confirm}
           onChange={setConfirm}
-          hint="Typing the new value is a second look at exactly what will apply."
+          hint="A second look at what will apply."
         />
       )}
       </div>
@@ -392,7 +393,7 @@ export function ConfigForm({
                 : !reverting && reasonProblem !== null
                   ? "Add a reason to save."
                   : high && !confirmed
-                    ? "Type the new value to confirm."
+                    ? "Type the words above to confirm."
                     : null}
         </p>
       </div>

@@ -2,6 +2,7 @@
 
 import type { AdminAccess } from "@/app/admin/access";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
+import { ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
@@ -34,6 +35,14 @@ export function SetupStep({
   if (check.panel === "price") return <EngineMinutePricePanel access={settings} engine={engine} />;
   if (check.panel === "data_use") return <InCallDataUsePanel access={settings} titled={false} />;
   if (check.panel === "voices") return <SetupVoices engine={engine} />;
+  if (check.panel === "model_price" && check.model !== null) {
+    return (
+      <div className="space-y-5">
+        <SettingRows keys={check.settings} access={settings} />
+        <ModelPriceForCalls model={check.model} access={settings} />
+      </div>
+    );
+  }
   if (check.credentials.length === 0 && check.settings.length === 0) {
     return (
       <p className="max-w-prose text-body text-ink-muted">
@@ -116,7 +125,7 @@ function AnswerAddress({ engine }: { engine: EngineName }) {
             <code className="min-w-0 max-w-full rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [overflow-wrap:anywhere]">
               {ask.data.address}
             </code>
-            <CopyButton variant="text" value={ask.data.address} label="our answer address" />
+            <CopyButton variant="text" value={ask.data.address} label="Copy our address" />
           </div>
           <p className="text-meta text-ink-muted">
             It holds a secret. Paste it into the flow and nowhere else.

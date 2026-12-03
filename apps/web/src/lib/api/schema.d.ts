@@ -39951,6 +39951,8 @@ export interface components {
             key: string;
             /** Last Four */
             last_four: string;
+            /** Ours Also Goes */
+            ours_also_goes: string | null;
             /** Shadowed By Env */
             shadowed_by_env: boolean;
             /** Testable */
@@ -39976,9 +39978,8 @@ export interface components {
          * SecretTestOut
          * @description The vendor's verdict, in OUR vocabulary.
          *
-         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the
-         *     last two are deliberately NOT collapsed into a failure: "we could not check this" and
-         *     "the vendor said no" send an operator to different systems.
+         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
+         *     `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we    could not check this" and "the vendor said no" send an operator to different systems.
          */
         SecretTestOut: {
             /** Candidate Last Four */
@@ -39991,7 +39992,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "accepted" | "rejected" | "unreachable" | "no_probe";
+            outcome: "accepted" | "rejected" | "unreachable" | "incomplete" | "no_probe";
             /** Status */
             status: number | null;
             /** Verified */
@@ -41838,10 +41839,14 @@ export interface components {
             campaigns: number;
             /** Client */
             client: string;
+            /** Language */
+            language: string | null;
             /** Lines */
             lines: number;
             /** New Voice */
             new_voice: string | null;
+            /** New Voice Language */
+            new_voice_language: string | null;
             /**
              * Tenant Id
              * Format: uuid
@@ -41856,7 +41861,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "engine_key" | "own_keys" | "speech_data_use" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
             /** Credentials */
             credentials: string[];
             /** Gives Address */
@@ -41865,10 +41870,12 @@ export interface components {
             label: string;
             /** Missing */
             missing: string | null;
+            /** Model */
+            model: string | null;
             /** Ok */
             ok: boolean;
             /** Panel */
-            panel: ("data_use" | "price" | "voices") | null;
+            panel: ("data_use" | "model_price" | "price" | "voices") | null;
             /** Settings */
             settings: string[];
         };
@@ -41919,6 +41926,8 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+            /** Trying */
+            trying: boolean;
         };
         /** SwitchIn */
         SwitchIn: {

@@ -58,7 +58,7 @@ the exception to "shown and dead").
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -146,6 +146,9 @@ class SecretOut(BaseModel):
     #: True when this build can ask the vendor whether a candidate works. False means
     #: `/test` will answer `no_probe` rather than a green tick.
     testable: bool
+    #: For a value we make ourselves rather than collect from a vendor: where the same value has
+    #: to be put as well. Null for a vendor's own key.
+    ours_also_goes: str | None
     #: WHEN A ROTATION ACTUALLY REACHES THE CODE THAT USES THIS CREDENTIAL.
     #:
     #: `live` for most, and `on_restart` for the ones a process captures once, so a key
@@ -193,9 +196,9 @@ class SecretTestIn(BaseModel):
 class SecretTestOut(BaseModel):
     """The vendor's verdict, in OUR vocabulary.
 
-    `outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the
-    last two are deliberately NOT collapsed into a failure: "we could not check this" and
-    "the vendor said no" send an operator to different systems.
+    `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
+    `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we could
+    not check this" and "the vendor said no" send an operator to different systems.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -221,6 +224,17 @@ class SecretTestOut(BaseModel):
     candidate_last_four: str
 
 
+#: The stored values no vendor issues: we make one and put it in both places.
+_OURS_ALSO_GOES: Final[dict[str, str]] = {
+    "voice_worker_api_token": (
+        "Put the same value on the call loop's server as WORKER_API_TOKEN, then restart the loop."
+    ),
+    "whatsapp_webhook_verify_token": (
+        "Put the same value in Meta's app dashboard: WhatsApp, Configuration, Verify token."
+    ),
+}
+
+
 def _out(record: SecretRecord, *, testable: bool) -> SecretOut:
     return SecretOut(
         key=record.key,
@@ -234,6 +248,7 @@ def _out(record: SecretRecord, *, testable: bool) -> SecretOut:
         created_by=record.created_by,
         shadowed_by_env=record.shadowed_by_env,
         testable=testable,
+        ours_also_goes=_OURS_ALSO_GOES.get(record.key),
         applies=record.applies,
         caveat=record.caveat,
     )

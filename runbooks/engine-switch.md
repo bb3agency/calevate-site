@@ -13,19 +13,22 @@ it moves nothing that already exists (D-1097, TRD §5.0):
 
 Do all of this while the old engine is still carrying calls. Ops console, **Switch engine**, then **Set up**
 beside the engine. Each thing it needs is a step on that page, with the keys and settings that finish it.
-`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from.
+`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from. The call loop's shared
+secret is ours: **Make one** on its row, copy it, and put it on the loop's server too.
 
 1. **Account key or phone carrier, and where our call loop runs.** Press Test before saving a key.
 2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
 3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
-4. **Our address for call results.** Both addresses are public `https://` ones. On the server,
+4. **Language model.** The model calls answer with needs its price. Publishing refuses one without, so
+   every agent would be left behind.
+5. **Our address for call results.** Both addresses are public `https://` ones. On the server,
    `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
-5. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
+6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
    published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
    speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
-6. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
-   speaks. Studio voices are the same Cartesia voices on every engine.
+7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
+   speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
 Then press **Check now**: it asks each account whether it answers.
 
@@ -62,7 +65,7 @@ goes on by itself once the client has one.
 
 - Calls arrive and finish: the Calls list, and `runbooks/calls-stopped.md` if they do not.
 - Call results land within a few minutes. `GET /healthz/ready` is green on api and voice-runtime.
-- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.5 is missing: record it, and
+- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.6 is missing: record it, and
   know that the calls already metered keep no cost.
 - Listen to two recordings from start to end.
 

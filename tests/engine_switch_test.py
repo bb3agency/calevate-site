@@ -731,6 +731,50 @@ async def test_the_walk_moves_records_a_failure_and_tries_it_again(
     assert _all_on(await account.refs(), "pipecat")
 
 
+async def test_a_try_again_is_shown_until_it_is_answered(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    engines["pipecat"].down = True
+    await walk.move_agents_to_engine({}, {"run_id": str(run_id)})
+    async with untenanted_session() as session:
+        assert await engine_switch.retry_failed(session, agent_id=account.agent_id) == 1
+    assert (await _run(run_id)).failures[0].trying
+    async with untenanted_session() as session:
+        assert await engine_switch.retry_failed(session, agent_id=None) == 0, "queued twice"
+
+    # It failed in a way worth trying later: the person who pressed is told now.
+    payload = {
+        "run_id": str(run_id),
+        "tenant_id": str(account.tenant_id),
+        "agent_id": str(account.agent_id),
+    }
+    with pytest.raises(Retry):
+        await walk.move_agent_to_engine({"job_try": 1}, payload)
+    assert [f.trying for f in (await _run(run_id)).failures] == [False]
+
+
+async def test_an_agent_a_resumed_walk_moves_is_no_longer_listed_as_not_moved(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _only_this_account(monkeypatch, account)
+    monkeypatch.setattr(walk, "STOP_AFTER_UNAVAILABLE", 1)
+    monkeypatch.setattr(walk, "alert", lambda *_a, **_kw: None)
+    _select(monkeypatch, "pipecat")
+    run_id = await _run_from_here(account, "pipecat")
+    engines["pipecat"].down = True
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("paused")
+    assert len((await _run(run_id)).failures) == 1
+    engines["pipecat"].down = False
+    async with untenanted_session() as session:
+        await engine_switch.set_paused(session, paused=False)
+    assert (await walk.move_agents_to_engine({}, {"run_id": str(run_id)})).startswith("done")
+    run = await _run(run_id)
+    assert run.failures == () and run.moved == 1
+
+
 async def test_a_paused_or_reversed_run_moves_nobody(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:

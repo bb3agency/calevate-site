@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engineSetup";
 import type { SwitchEngine } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 /** `2 agents, 3 documents and 1 number`, leaving out what there is none of. */
 function listed(left: EngineLeft): string {
@@ -42,8 +43,8 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
         </h2>
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
           {inUse
-            ? `Agents still work on ${engine.label}. If it has stopped for good, move them first.`
-            : `${listed(held)}. If ${engine.label} has stopped for good, close them.`}
+            ? `Agents still work on ${engineInSentence(engine.label)}. If it has stopped for good, move them first.`
+            : `${listed(held)}. If ${engineInSentence(engine.label)} has stopped for good, close them.`}
         </p>
       </div>
       <button
@@ -56,7 +57,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
       </button>
       {asking && (
         <ConfirmDialog
-          title={`Is ${engine.label} gone for good?`}
+          title={`Is ${engineInSentence(engine.label)} gone for good?`}
           confirmLabel="Close its records"
           pendingLabel="Closing…"
           status={feedback.status}

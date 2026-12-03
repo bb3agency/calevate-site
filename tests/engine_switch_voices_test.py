@@ -26,6 +26,7 @@ from apps.api.agents.hosted_voices import (
     speaks_here,
     sync_hosted_voices,
 )
+from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -130,6 +131,44 @@ async def test_the_nearest_voice_stands_in_and_the_agents_own_comes_back(
                 language="xx-IN",
             )
     assert none_speaks_it.value.code == engine_voices.NO_VOICE_HERE
+
+
+async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
+    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every Sarvam voice speaks every language with its own accent, so a Hindi agent given a
+    Telugu voice is a change a person has to be shown."""
+    tenant_id, agent_id, _ = await _tenant()
+    own = await _add(
+        voices, f"t{uuid.uuid4().hex[:8]}", gender="male", tones=("warm",), accent="hi"
+    )
+    telugu = await _add(voices, _sarvam("te"), gender="male", tones=("warm",), accent="te")
+    on_offer = {telugu}
+
+    async def offered(session: Any) -> list[Any]:
+        rows = await list_hosted_voices(session, scope="all")
+        return [row for row in rows if row.voice_id in on_offer]
+
+    monkeypatch.setattr(engine_voices, "offered_hosted_voices", offered)
+
+    async def change() -> tuple[str | None, str | None, str | None]:
+        async with untenanted_session() as session:
+            names = {r.voice_id: r for r in await list_hosted_voices(session, scope="all")}
+        with on_engine("bolna"):
+            async with tenant_session(tenant_id) as session:
+                found = await engine_switch._voice_change(
+                    session,
+                    to="bolna",
+                    agent_id=agent_id,
+                    voice_id=own,
+                    language="hi-IN",
+                    names=names,
+                )
+        return found.now, found.now_language, found.language
+
+    assert await change() == (telugu[-12:], "Telugu", "Hindi")
+    on_offer.add(hindi := await _add(voices, _sarvam("hi"), gender="male", accent="hi"))
+    assert await change() == (hindi[-12:], None, None)
 
 
 async def test_voice_moves_are_invisible_across_tenants(voices: CatalogueRows) -> None:
@@ -290,6 +329,31 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     assert all(
         check.credentials or check.settings or check.panel for check in ready.checks if not check.ok
     )
+
+
+async def test_the_model_calls_answer_with_is_a_step_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Publishing refuses an unpriced model, so an engine called ready without one would leave
+    every agent behind."""
+    said: list[str | None] = [NO_ATTESTED_PRICE_REASON]
+    monkeypatch.setattr(engine_switch, "unofferable_reason", lambda *_a, **_kw: said[0])
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "key")
+
+    async def step() -> engine_switch.Check:
+        async with untenanted_session() as session:
+            found = await engine_switch.readiness(session, "pipecat")
+        return next(check for check in found.checks if check.code == "language_model")
+
+    unpriced = await step()
+    assert not unpriced.ok and "price" in (unpriced.missing or "")
+    assert unpriced.model == get_settings().thinnest_own_model_default
+    said[0] = "this platform does not run it"
+    assert "Choose another model" in ((await step()).missing or "")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
+    assert "Gemini key" in ((await step()).missing or "")
+    said[0] = None
+    assert (await step()).ok
 
 
 async def test_the_engine_is_not_saved_on_the_settings_screen() -> None:

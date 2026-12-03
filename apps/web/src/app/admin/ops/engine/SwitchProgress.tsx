@@ -10,6 +10,7 @@ import {
   type SwitchEngine,
   type SwitchRun,
 } from "@/lib/api/engineSwitch";
+import { engineInSentence } from "@/lib/engineLabel";
 
 const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "warn" | "ok" }> = {
   running: { label: "Moving agents", tone: "neutral" },
@@ -44,7 +45,7 @@ export function SwitchProgress({
     <section aria-labelledby="engine-switch-run" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="engine-switch-run" className="text-heading text-ink">
-          {run.from_label} to {run.to_label}
+          {run.from_label} to {engineInSentence(run.to_label)}
         </h2>
         <StatusPill tone={STATE[run.status].tone}>{STATE[run.status].label}</StatusPill>
       </div>
@@ -84,7 +85,7 @@ export function SwitchProgress({
             disabled={!goBack.ready}
             onClick={() => onGoBack(goBack)}
           >
-            Go back to {goBack.label}
+            Go back to {engineInSentence(goBack.label)}
           </button>
         )}
       </div>
@@ -107,19 +108,19 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
     successToast: "Trying again",
     successDescription: "The list updates as each agent is moved.",
   });
-  const busy = retry.isPending;
+  const idle = failures.filter((failure) => !failure.trying).length;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-body font-semibold text-ink">
           {formatCountOf(failures.length, "agent")} not moved, still working on the old engine
         </h3>
-        {failures.length > 1 && (
+        {idle > 1 && (
           <ActionButton
             variant="secondary"
             status={retry.variables === null ? feedback.status : "idle"}
             pendingLabel="Trying…"
-            disabled={busy}
+            disabled={retry.isPending}
             onClick={() => feedback.run(null)}
           >
             Try all again
@@ -143,9 +144,11 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
             </div>
             <ActionButton
               variant="secondary"
-              status={retry.variables === failure.agent_id ? feedback.status : "idle"}
+              status={
+                failure.trying ? "pending" : retry.variables === failure.agent_id ? feedback.status : "idle"
+              }
               pendingLabel="Trying…"
-              disabled={busy}
+              disabled={retry.isPending || failure.trying}
               aria-label={`Try again: ${failure.agent ?? "this agent"}`}
               onClick={() => feedback.run(failure.agent_id)}
             >

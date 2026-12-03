@@ -91,7 +91,7 @@ _ADVANCE: Final = text(
 _FORGET_FAILURE: Final = text(
     "UPDATE engine_switch_runs SET failures = COALESCE((SELECT jsonb_agg(f) FROM "
     "jsonb_array_elements(failures) f WHERE f->>'agent_id' <> :agent), '[]'::jsonb), "
-    "updated_at = now() WHERE id = :id"
+    "updated_at = now() WHERE id = :id AND failures <> '[]'::jsonb"
 )
 _ADD_FAILURE: Final = text(
     "UPDATE engine_switch_runs SET failures = CASE WHEN jsonb_array_length(failures) < :keep "
@@ -193,6 +193,8 @@ async def move_agents_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) ->
             moved += done
             step |= {"moved": int(done), "gone": int(not done)}
         async with untenanted_session() as session:
+            if step["moved"] or step["gone"]:
+                await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id)})
             going = (await session.execute(_ADVANCE, step)).first()
         if going is None:
             return f"stopped moved={moved}"
@@ -261,9 +263,10 @@ async def move_agent_to_engine(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     try:
         done = await move_one(tenant_id=tenant_id, agent_id=agent_id, to=selected)
     except Exception as exc:
+        # Said before trying again later, so the person who pressed is not left waiting.
+        await _record_failure(run_id, tenant_id=tenant_id, agent_id=agent_id, exc=exc)
         if not is_permanent(exc) and attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc
-        await _record_failure(run_id, tenant_id=tenant_id, agent_id=agent_id, exc=exc)
         return "not_moved"
     async with untenanted_session() as session:
         await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id)})

@@ -26,7 +26,7 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
    (`carriers.md`), or let Bolna rent numbers. Set **Phone carrier Bolna uses** in our console to match.
    An Indian number needs the business's documents approved first.
 5. Set **Simultaneous calls on the Bolna account** to the total concurrency on Bolna's Account page.
-6. Record the rates (`engine-switch.md` step 1.4). Bolna's own fee is $0.02 a minute while all three legs
+6. Record the rates (`engine-switch.md`, Price per minute). Bolna's own fee is $0.02 a minute while all three legs
    run on our keys (`frequently-asked-questions.md`).
 
 ## When something is wrong

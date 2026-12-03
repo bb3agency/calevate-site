@@ -219,7 +219,7 @@ export function EngineMinutePricePanel({
                     </p>
                   ) : (
                     <p className="text-meta font-medium text-warn">
-                      Not recorded — not sold
+                      {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
                     </p>
                   )}
                   <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />

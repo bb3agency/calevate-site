@@ -50,13 +50,17 @@ export function switchConfirmation(to: EngineName): string {
 export const PAUSE_CONFIRMATION = "pause_engine_switch";
 export const RESUME_CONFIRMATION = "resume_engine_switch";
 
+function moving(run: SwitchRun | null | undefined): boolean {
+  return run?.status === "running" || (run?.failures.some((failure) => failure.trying) ?? false);
+}
+
 /** Polled every five seconds while agents are moving, so the count is watched, not guessed. */
 export function useEngineSwitch(): UseQueryResult<EngineSwitch> {
   return useQuery({
     queryKey: ENGINE_SWITCH_QUERY_KEY,
     queryFn: () => apiRequest<EngineSwitch>(adminSession(), ENGINE_SWITCH_PATH),
     refetchInterval: untilRefused((query) =>
-      query.state.data?.run?.status === "running" ? 5_000 : 60_000,
+      moving(query.state.data?.run) ? 5_000 : 60_000,
     ),
   });
 }

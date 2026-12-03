@@ -16,12 +16,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
+from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,7 +32,8 @@ from apps.api.agents.hosted_voices import (
     offered_hosted_voices,
     speaks_here,
 )
-from apps.api.agents.own_model import OWN_MODEL_PROVIDER
+from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, unofferable_reason
+from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_label
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     attested_rate_keys,
@@ -69,6 +71,7 @@ CheckCode = Literal[
     "engine_key",
     "own_keys",
     "speech_data_use",
+    "language_model",
     "carrier",
     "stream_address",
     "callback_address",
@@ -76,7 +79,7 @@ CheckCode = Literal[
     "voices",
 ]
 #: A check whose fix is more than keys and settings, with a panel of its own on the set-up page.
-CheckPanel = Literal["data_use", "price", "voices"]
+CheckPanel = Literal["data_use", "model_price", "price", "voices"]
 RunStatus = Literal["running", "paused", "done", "cancelled"]
 
 
@@ -94,6 +97,8 @@ class Check:
     credentials: tuple[str, ...] = ()
     settings: tuple[str, ...] = ()
     panel: CheckPanel | None = None
+    #: The model a `model_price` panel prices.
+    model: str | None = None
     #: The phone carrier needs our answer address pasted into its own console.
     gives_address: bool = False
 
@@ -180,6 +185,32 @@ def require_ready(found: EngineReadiness) -> None:
         )
 
 
+def _model_check(cfg: Settings) -> Check:
+    """Can the model agents answer with run a call? Publishing refuses one that cannot
+    (`own_model.refuse_unofferable_own_model`), so a switch would leave every agent behind."""
+    model = cfg.thinnest_own_model_default
+    reason = unofferable_reason(model, own_model_call=True)
+    name = own_model_label(model).removesuffix(" (our key)")
+    missing: str | None = None
+    if reason == NO_ATTESTED_PRICE_REASON:
+        missing = f"The price of {name} is not recorded yet."
+    elif reason is not None:
+        missing = (
+            f"{name} needs the Gemini key."
+            if not cfg.gemini_api_key
+            else f"{name} cannot answer calls. Choose another model."
+        )
+    return Check(
+        "language_model",
+        "Language model",
+        ok=reason is None,
+        missing=missing,
+        settings=("thinnest_own_model_default",),
+        panel="model_price",
+        model=model,
+    )
+
+
 async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadiness:
     """Everything a switch to `engine` needs, each thing named whether or not it is there."""
     cfg = get_settings()
@@ -255,6 +286,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                 panel="data_use",
             )
         )
+        checks.append(_model_check(cfg))
 
     addresses_ok = cfg.app_env == "local" or (
         is_public_callback_base(cfg.webhook_base_url)
@@ -346,6 +378,10 @@ class AgentToMove:
     #: The voice it speaks now and the one it would speak, when that changes.
     voice: str | None = None
     new_voice: str | None = None
+    #: The new voice's own language and the agent's, when they differ: it speaks the agent's
+    #: with another accent, and a voice of the agent's own language is not on offer.
+    new_voice_language: str | None = None
+    language: str | None = None
     #: Why this agent could not be moved as things stand.
     blocked: str | None = None
 
@@ -380,6 +416,20 @@ class SwitchPreview:
     trial_number_left: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class _VoiceChange:
+    was: str | None = None
+    now: str | None = None
+    blocked: str | None = None
+    now_language: str | None = None
+    language: str | None = None
+
+
+def _language_name(tag: str) -> str:
+    found = find_language(tag)
+    return found.english_name if found else tag
+
+
 async def _voice_change(
     session: AsyncSession,
     *,
@@ -388,20 +438,31 @@ async def _voice_change(
     voice_id: str | None,
     language: str,
     names: dict[str, HostedVoiceRow],
-) -> tuple[str | None, str | None, str | None]:
-    """`(voice, new voice, why blocked)` for one agent moving to `to`."""
+) -> _VoiceChange:
+    """What happens to one agent's voice when it moves to `to`."""
     if voice_id is None:
-        return None, None, "It has no voice chosen."
+        return _VoiceChange(blocked="It has no voice chosen.")
     if speaks_here(to, voice_id):
-        return None, None, None
+        return _VoiceChange()
     was = names[voice_id].label if voice_id in names else None
     try:
         chosen = await choose_voice_here(
             session, agent_id=agent_id, voice_id=voice_id, language=language
         )
     except ProblemError as refused:
-        return was, None, refused.detail
-    return was, names[chosen].label if chosen in names else None, None
+        return _VoiceChange(was=was, blocked=refused.detail)
+    found = names.get(chosen)
+    if found is None:
+        return _VoiceChange(was=was)
+    own = found.native_language
+    if own is None or own == language:
+        return _VoiceChange(was=was, now=found.label)
+    return _VoiceChange(
+        was=was,
+        now=found.label,
+        now_language=_language_name(own),
+        language=_language_name(language),
+    )
 
 
 async def preview(to: EngineName) -> SwitchPreview:
@@ -443,7 +504,7 @@ async def preview(to: EngineName) -> SwitchPreview:
         with on_engine(to):
             async with tenant_session(tenant_id) as session:
                 for row in (await session.execute(_AGENTS_SQL, {"ids": ids})).all():
-                    was, now, blocked = await _voice_change(
+                    voice = await _voice_change(
                         session,
                         to=to,
                         agent_id=UUID(str(row[0])),
@@ -459,9 +520,11 @@ async def preview(to: EngineName) -> SwitchPreview:
                             agent=str(row[1]),
                             lines=int(row[4]),
                             campaigns=int(row[5]),
-                            voice=was,
-                            new_voice=now,
-                            blocked=blocked,
+                            voice=voice.was,
+                            new_voice=voice.now,
+                            blocked=voice.blocked,
+                            new_voice_language=voice.now_language,
+                            language=voice.language,
                         )
                     )
                 for row in (await session.execute(_NUMBERS_SQL, {"elsewhere": elsewhere})).all():
@@ -499,6 +562,8 @@ class Failure:
     code: str
     detail: str | None
     at: datetime
+    #: Asked for again and not answered yet.
+    trying: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -521,6 +586,23 @@ _RUN_COLUMNS: Final = (
 )
 
 
+#: A try again that has said nothing for this long was lost, and may be pressed again.
+RETRY_SILENT_AFTER: Final = timedelta(minutes=5)
+
+_MARK_RETRIED: Final = text(
+    "UPDATE engine_switch_runs SET failures = (SELECT COALESCE(jsonb_agg("
+    "CASE WHEN f->>'agent_id' = ANY(:agents) "
+    "THEN f || jsonb_build_object('retried_at', CAST(:at AS text)) ELSE f END), '[]'::jsonb) "
+    "FROM jsonb_array_elements(failures) f), updated_at = now() WHERE id = :id"
+)
+
+
+def _trying(retried_at: object) -> bool:
+    if retried_at is None:
+        return False
+    return datetime.now(UTC) - datetime.fromisoformat(str(retried_at)) < RETRY_SILENT_AFTER
+
+
 def _run(row: Any) -> Run:
     return Run(
         id=UUID(str(row[0])),
@@ -537,6 +619,7 @@ def _run(row: Any) -> Run:
                 code=str(f["code"]),
                 detail=f.get("detail"),
                 at=datetime.fromisoformat(str(f["at"])),
+                trying=_trying(f.get("retried_at")),
             )
             for f in sorted(row[6], key=lambda f: str(f["at"]), reverse=True)
         ),
@@ -719,7 +802,18 @@ async def retry_failed(session: AsyncSession, *, agent_id: UUID | None) -> int:
             "There is no switch to try again.",
             remediation="Reload this page to see where the switch is.",
         )
-    wanted = [f for f in run.failures if agent_id is None or f.agent_id == agent_id]
+    wanted = [
+        f for f in run.failures if not f.trying and (agent_id is None or f.agent_id == agent_id)
+    ]
+    if wanted:
+        await session.execute(
+            _MARK_RETRIED,
+            {
+                "id": run.id,
+                "agents": [str(f.agent_id) for f in wanted],
+                "at": datetime.now(UTC).isoformat(),
+            },
+        )
     for failure in wanted:
         await enqueue_outbox(
             session,
