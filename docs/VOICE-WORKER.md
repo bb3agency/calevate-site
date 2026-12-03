@@ -43,7 +43,7 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `voice_worker/guard.py` | What the model wrote, made fit to be said |
 | `voice_worker/tools.py` | The business's tools, hang up, recorded message, hand-over |
 | `voice_worker/recorder.py` | Both sides of the call on disk, then one stereo file |
-| `voice_worker/lines.json` | The few sentences the loop says itself. **The Telugu and Hindi ones are machine drafts waiting for the founder** |
+| `voice_worker/lines.py` | The few sentences the loop says itself: the ones our API sends with the call, else the ones in the image (below, "What it says itself") |
 
 It is a project of its own with its own `uv.lock`, not a member of the root workspace: Pipecat holds
 protobuf and numpy to ranges the API does not share. From `apps/voice-worker`:
@@ -70,14 +70,24 @@ before a release", says what it covers.
 - **What was heard is what is remembered.** A reply cut off is trimmed to the sound that had played,
   in whole words, in the conversation the model sees and in the report. Where in the sentence the
   sound had got to is an ESTIMATE from its length.
-- **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye, unless the caller speaks.
+- **Goodbye.** `end_call` closes the line 1.5 seconds after the goodbye (`own_loop_goodbye_wait_ms`), unless the caller speaks.
 - **Silence.** The nudge comes after `nudge_after_s` of quiet, up to `nudge_count` times; the line
   closes after `end_after_silence_s` without the caller's words, and never within four seconds of a
-  nudge.
-- **Limit.** Half a minute before `max_call_seconds` the model is told to finish. Six seconds before
+  nudge (`own_loop_nudge_answer_ms`).
+- **Limit.** Half a minute (`own_loop_wrap_up_seconds`) before `max_call_seconds` the model is told to finish. Six seconds before
   it, the agent says it must stop, so the call ends inside the carrier's own limit.
 - **Recorded message.** On a call we place, the model may end it when it hears one
   (`leave_on_voicemail`). It is told by what the voice says, not by a word list.
+
+## What it says itself
+
+Four lines: it asks for a lost turn again, says the call cannot go on, says the time is up, and
+declines to read its instructions out. The shipped ones are in
+`packages/shared/src/calevate_shared/voice_lines.json`. The founder writes over any of them, one
+language at a time, on **Ops > Call lines**, which says which lines still need his words and what
+callers hear until then: a machine's draft (Telugu, Hindi), or the English line in a language with
+none. A saved line is sent in `VoiceSession.own_lines` when a call opens, so the next call says it
+without a deploy. The file in the image is said only for a line the API did not send.
 
 ## When something fails
 

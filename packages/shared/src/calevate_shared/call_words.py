@@ -358,8 +358,9 @@ def words(key: str) -> tuple[str, ...]:
 
 def extend(english: str, key: str) -> str:
     """`english`, a pattern of alternatives (written in code, or the entry `<key>.english` read
-    with `say`), with the string entry `key`'s alternatives after it; `english` alone when
-    the founder has emptied the entry. Rather than `say` with `NEVER` appended, so the result is also a valid PostgreSQL pattern."""
+    with `say`), with the string entry `key`'s alternatives after it; `english` alone when the
+    founder has emptied the entry. Rather than `say` with `NEVER` appended, so the result is
+    also a valid PostgreSQL pattern."""
     value = _entries()[key]
     if not isinstance(value, str):
         raise TypeError(f"call_words entry {key!r} is not a string")

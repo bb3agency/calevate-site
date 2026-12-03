@@ -192,6 +192,7 @@ function EntryRow({
         {/* Full width on a phone, so the pills wrap under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
           <p className="text-body font-medium text-ink">{name}</p>
+          {entry.note ? <p className="max-w-2xl text-body text-ink-muted">{entry.note}</p> : null}
           <p className="break-words font-mono text-meta text-ink-muted">{preview(entry)}</p>
         </div>
         {needsWords(entry) ? <StatusPill tone="warn">Needs your words</StatusPill> : null}
@@ -210,7 +211,6 @@ function EntryRow({
       {entry.asked_for ? (
         <p className={`text-body ${needsWords(entry) ? "text-ink" : "text-ink-muted"}`}>{entry.asked_for}</p>
       ) : null}
-      {entry.note && editing ? <p className="text-meta text-ink-muted">{entry.note}</p> : null}
       {editing ? <EntryEditor entry={entry} onClose={onClose} /> : null}
     </li>
   );
@@ -235,7 +235,10 @@ export function CallWordsScreen() {
     const shown = entries.filter(
       (entry) =>
         (show === "all" || (show === "asked" ? needsWords(entry) : entry.edited)) &&
-        (!needle || entry.key.toLowerCase().includes(needle) || entryName(entry.key).includes(needle)),
+        (!needle ||
+          entry.key.toLowerCase().includes(needle) ||
+          entryName(entry.key).includes(needle) ||
+          (entry.note ?? "").toLowerCase().includes(needle)),
     );
     const byGroup = new Map<string, CallWord[]>();
     for (const entry of shown) byGroup.set(entry.group, [...(byGroup.get(entry.group) ?? []), entry]);

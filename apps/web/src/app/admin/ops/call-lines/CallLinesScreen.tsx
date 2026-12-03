@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { CircleAlert } from "lucide-react";
+
+import { useAdminAccess } from "@/app/admin/access";
+import { WriteFailure } from "@/app/admin/writeFailure";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PageHeader } from "@/components/console/pageHeader";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
+import {
+  FIELD,
+  FIELD_HINT,
+  FIELD_LABEL,
+  NoticeBox,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON_SM,
+  Skeleton,
+} from "@/components/ui";
+import {
+  useChangeVoiceLine,
+  useVoiceLines,
+  type VoiceLine,
+  type VoiceLineGroup,
+  type VoiceLines,
+} from "@/lib/api/voiceLines";
+
+const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
+  say_again: "The answer did not come",
+  trouble: "The call cannot go on",
+  time_up: "The call ran out of time",
+  cannot_share: "Asked for its instructions",
+};
+
+const SOURCE_PILLS: Record<VoiceLine["source"], { tone: "ok" | "neutral" | "warn"; label: string }> = {
+  written: { tone: "ok", label: "Your words" },
+  shipped: { tone: "neutral", label: "As shipped" },
+  draft: { tone: "warn", label: "Needs your words" },
+  missing: { tone: "warn", label: "Needs your words" },
+};
+
+/** What is said until the founder writes the line. */
+function meanwhile(row: VoiceLine): string | null {
+  if (row.source === "draft") return "Until then callers hear this draft, written by a machine.";
+  if (row.source === "missing") return `No ${row.language_name} line yet. Callers hear the English one.`;
+  return null;
+}
+
+/** "Telugu 4, Hindi 4": how many lines wait in each language. */
+export function waitingByLanguage(lines: VoiceLines): string {
+  const counts = new Map<string, number>();
+  for (const group of lines.lines) {
+    for (const row of group.languages) {
+      // Counted at 0 too, so the languages keep the screen's order.
+      counts.set(row.language_name, (counts.get(row.language_name) ?? 0) + (row.waiting ? 1 : 0));
+    }
+  }
+  return [...counts]
+    .filter(([, count]) => count > 0)
+    .map(([name, count]) => `${name} ${count}`)
+    .join(", ");
+}
+
+function LineEditor({
+  line,
+  row,
+  maxChars,
+  onClose,
+}: {
+  line: VoiceLineGroup["line"];
+  row: VoiceLine;
+  maxChars: number;
+  onClose: () => void;
+}) {
+  const change = useChangeVoiceLine();
+  const feedback = useActionFeedback(change, {
+    errorDisplay: "inline",
+    successToast: (_data, vars) =>
+      vars.text === null ? "Shipped line back in use" : "Saved. The next call says it",
+  });
+  // A line nobody wrote starts empty: the English one is no start for another language.
+  const [text, setText] = useState(row.source === "missing" ? "" : row.said);
+  const id = `line-${line}-${row.language}`;
+  const pressedReset = change.variables?.text === null;
+
+  useEffect(() => {
+    if (feedback.status === "success") onClose();
+  }, [feedback.status, onClose]);
+
+  const send = (value: string | null) =>
+    feedback.run({ line, language: row.language, text: value, confirmation: row.confirmation });
+
+  return (
+    <form
+      className="space-y-3 border-t border-line pt-3"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) send(text.trim());
+      }}
+    >
+      <label className="block max-w-2xl" htmlFor={id}>
+        <span className={FIELD_LABEL}>{row.language_name} line</span>
+        <span className={FIELD_HINT}>
+          {row.language.startsWith("en-")
+            ? "Write it as it should be spoken."
+            : `Write it as it should be spoken, every word in ${row.language_name} letters.`}
+        </span>
+        <textarea
+          id={id}
+          rows={3}
+          lang={row.language}
+          value={text}
+          maxLength={maxChars}
+          onChange={(e) => setText(e.target.value)}
+          className={FIELD}
+        />
+      </label>
+      {change.error ? <WriteFailure error={change.error} actionLabel="Save" /> : null}
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          type="submit"
+          status={pressedReset ? "idle" : feedback.status}
+          disabled={!text.trim() || (change.isPending && pressedReset)}
+          pendingLabel="Saving…"
+        >
+          Save
+        </ActionButton>
+        {row.source === "written" ? (
+          <ActionButton
+            variant="secondary"
+            status={pressedReset ? feedback.status : "idle"}
+            disabled={change.isPending && !pressedReset}
+            pendingLabel="Putting back…"
+            onClick={() => send(null)}
+          >
+            Use the shipped line
+          </ActionButton>
+        ) : null}
+        <ActionButton variant="secondary" disabled={change.isPending} onClick={onClose}>
+          Cancel
+        </ActionButton>
+      </div>
+    </form>
+  );
+}
+
+function LineRow({
+  group,
+  row,
+  maxChars,
+  editing,
+  onEdit,
+  onClose,
+}: {
+  group: VoiceLineGroup;
+  row: VoiceLine;
+  maxChars: number;
+  editing: boolean;
+  onEdit: () => void;
+  onClose: () => void;
+}) {
+  const pill = SOURCE_PILLS[row.source];
+  const note = meanwhile(row);
+  return (
+    <li className="space-y-2 px-3 py-2.5">
+      <div className="flex flex-wrap items-start gap-3">
+        {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
+        <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
+          <p className="text-body font-medium text-ink">{row.language_name}</p>
+          <p
+            className="break-words text-body text-ink-muted"
+            lang={row.source === "missing" ? "en-IN" : row.language}
+          >
+            {row.said}
+          </p>
+          {note && row.offered ? <p className="text-meta text-ink-muted">{note}</p> : null}
+        </div>
+        {row.offered || row.source === "written" ? (
+          <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
+        ) : (
+          <StatusPill tone="neutral">English is said</StatusPill>
+        )}
+        {!editing ? (
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            onClick={onEdit}
+            aria-label={`${row.waiting ? "Write" : "Edit"}: ${LINE_NAMES[group.line]}, ${row.language_name}`}
+          >
+            {row.waiting ? "Write it" : "Edit"}
+          </button>
+        ) : null}
+      </div>
+      {editing ? <LineEditor line={group.line} row={row} maxChars={maxChars} onClose={onClose} /> : null}
+    </li>
+  );
+}
+
+/**
+ * Ops > Call lines (D-1101): the sentences our own call service says when something behind a
+ * call fails. The founder writes each in each language; the next call says it.
+ */
+export function CallLinesScreen() {
+  const access = useAdminAccess("ops:manage", "change what callers hear when a call goes wrong");
+  const list = useVoiceLines(!access.refused);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const rows = (group: VoiceLineGroup, offered: boolean, maxChars: number) =>
+    group.languages
+      .filter((row) => row.offered === offered)
+      .map((row) => {
+        const key = `${group.line}.${row.language}`;
+        return (
+          <LineRow
+            key={key}
+            group={group}
+            row={row}
+            maxChars={maxChars}
+            editing={editing === key}
+            onEdit={() => setEditing(key)}
+            onClose={() => setEditing(null)}
+          />
+        );
+      });
+
+  return (
+    <div className="max-w-4xl space-y-8 pb-12">
+      <PageHeader description="What our own call service says when something goes wrong on a call. The next call uses what you save." />
+      {access.refused ? (
+        <RestrictionNote reason={access.reason} />
+      ) : list.error != null ? (
+        <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+      ) : !list.data ? (
+        <Skeleton rows={6} label="Loading the lines" />
+      ) : (
+        <>
+          {list.data.waiting > 0 ? (
+            <NoticeBox
+              tone="warn"
+              icon={<CircleAlert aria-hidden className="h-5 w-5" />}
+              title={`${list.data.waiting} line${list.data.waiting === 1 ? " needs" : "s need"} your words`}
+            >
+              <p className="mt-1">{waitingByLanguage(list.data)}.</p>
+            </NoticeBox>
+          ) : null}
+          {list.data.lines.map((group) => {
+            const later = rows(group, false, list.data.max_chars);
+            return (
+              <Section key={group.line} title={LINE_NAMES[group.line]} description={group.use}>
+                <ul className="divide-y divide-line border-y border-line">
+                  {rows(group, true, list.data.max_chars)}
+                </ul>
+                {later.length > 0 ? (
+                  <details className="mt-3 text-body text-ink-muted">
+                    <summary className="cursor-pointer text-ink">
+                      Languages clients cannot choose yet ({later.length})
+                    </summary>
+                    <ul className="mt-2 divide-y divide-line border-y border-line">{later}</ul>
+                  </details>
+                ) : null}
+              </Section>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}

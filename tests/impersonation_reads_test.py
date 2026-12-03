@@ -60,6 +60,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the operator's view of one client's forwarded numbers (D-746); the client's own is "
         "GET /v1/forwarding, which is org:read"
     ),
+    "/v1/ops/voice-lines": (
+        "what our own call loop says when a call goes wrong (D-1101), written by the founder on "
+        "Ops > Call lines: platform-wide, never a client screen"
+    ),
     "/v1/ops/spoken-style": (
         "the platform's spoken-style table under the founder's review (D-744): how agents "
         "speak each language, platform-wide, never a client screen"
