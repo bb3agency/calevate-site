@@ -32,6 +32,7 @@ from apps.api.db.session import tenant_session
 from apps.api.follow_ups.campaign_routes import router as follow_up_router
 from apps.api.inbound.routes import router as inbound_router
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
+from calevate_shared import spoken_lines
 from calevate_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -121,7 +122,7 @@ def _preset_in(config: AgentConfig) -> None:
     assert config.reask_after_ms == gct.REASK_AFTER_MS
     assert config.max_call_duration_s == gct.preset_call_cap_s()
     # "Can you see it?" only on a holder whose script guides the caller's phone (D-1045).
-    phrase = gct.NUDGE_PHRASES.get(config.language_primary)
+    phrase = spoken_lines.lines("still_there").get(config.language_primary)
     if phrase:
         assert (config.nudge_phrase == phrase) is config.caller_has_screen
 

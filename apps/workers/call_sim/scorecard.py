@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from calevate_shared.call_script import CallScript
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.events import TranscriptTurn
 from calevate_shared.opening_notices import denies_ai, says_ai
 from calevate_shared.spoken_guard import has_indic_letters
@@ -102,11 +103,7 @@ _ACTION_CLAUSE: Final = re.compile(r",|\band\b|\bthen\b", re.IGNORECASE)
 #: English caller's "Okay sir." / "Aa sari sir." (both from the founder's call of 28 Nov 2026,
 #: 00:48). `turn_checks.only_reaction` reads the acknowledgements the register data lists;
 #: this adds the romanised ones that data does not hold.
-_LATIN_ACK: Final = re.compile(
-    r"(?:(?:ok(?:ay)?|okey|sare|sari|aa|haa?|hmm+|sir|madam|ma'?am|andi|ji|achha|theek|fine)"
-    r"[\s,.!]*)+",
-    re.IGNORECASE,
-)
+_LATIN_ACK: Final = LivePattern(lambda: say("call_scorecard._LATIN_ACK"), re.IGNORECASE)
 #: "Records" as the agent of the founder's call of 27 Nov 2026 (21:35) said it in Telugu
 #: letters ("our records show you registered"), copied from that call's transcript. Only the
 #: plural: the singular is the app's own "record the expense", a thing to do.
@@ -119,11 +116,7 @@ _DIGIT_RUN: Final = re.compile(r"\d{3,}")
 #: it, an English unit after it, or the call's own letters after it (an Indian-language amount
 #: or quantity, which `spoken_number` judges).
 _AMOUNT_BEFORE: Final = re.compile(r"(?:₹|\brs\.?|\binr)\s*$", re.IGNORECASE)
-_AMOUNT_AFTER: Final = re.compile(
-    r"^\s*(?:/-|%|rupees?\b|rs\b|lakhs?\b|crores?\b|thousand\b|hundred\b|percent\b|"
-    r"(?:kg|kgs|km|grams?|litres?|acres?|minutes?|hours?|days?)\b)",
-    re.IGNORECASE,
-)
+_AMOUNT_AFTER: Final = LivePattern(lambda: say("call_scorecard._AMOUNT_AFTER"), re.IGNORECASE)
 _YEAR: Final = re.compile(r"(?:19|20)\d\d")
 
 #: What a distinct kind costs a persona's score. A check kind not listed costs by its class.

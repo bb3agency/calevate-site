@@ -39,11 +39,6 @@ ROOTS = (
 #: (file, words it may hold, reason). `words` is matched against the clinic word found.
 ALLOWED: tuple[tuple[str, frozenset[str], str], ...] = (
     (
-        "apps/api/retrieval/routing.py",
-        frozenset({"doctor", "dentist", "which doctor"}),
-        "multi-trade vocabulary that routes a caller's question to the business's own facts",
-    ),
-    (
         "apps/api/engine/fake.py",
         frozenset({"clinic", "doctor"}),
         "ENGINE=fake, the test-only engine; its sample call is a clinic booking the "

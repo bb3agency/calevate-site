@@ -621,11 +621,7 @@ def copy_problems(
 #: for every call's reason (the script's "Why you are calling", Make a call), and that claim
 #: is false for anyone on a list or registered elsewhere: "you enquired with us earlier"
 #: reached a caller with nothing on file and is a retired line (`agents/retired_lines.py`).
-_EARLIER_CONTACT: Final = re.compile(
-    r"\b(?:enquir\w*|inquir\w*|you\s+(?:had\s+|have\s+)?(?:asked|contacted|called|"
-    r"requested|reached\s+out|got\s+in\s+touch|booked|filled|signed\s+up))\b",
-    re.IGNORECASE,
-)
+_EARLIER_CONTACT: Final = LivePattern(lambda: say("business_copy._EARLIER_CONTACT"), re.IGNORECASE)
 EARLIER_CONTACT_RULE: Final = "say why we call, never that the person enquired or asked first"
 
 

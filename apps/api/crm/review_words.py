@@ -18,6 +18,8 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from typing import Final
 
+from calevate_shared.call_words import LivePattern, say
+
 from apps.api.crm.step_progress import StepProgress
 
 #: The code-built sentence as releases before this one wrote it into `calls.summary`:
@@ -34,9 +36,7 @@ _NEW_WHERE: Final = re.compile(
     r"No step of the script was clearly done)\.",
 )
 #: A field label shaped as a question ("Why not using yet") reads as what the caller said.
-_QUESTION: Final = re.compile(
-    r"^(?:why|how|what|when|where|which|who|whom|whose|whether|if)\b", re.I
-)
+_QUESTION: Final = LivePattern(lambda: say("review_words._QUESTION"), re.I)
 #: The suffix the after-call worker wrote on a field's key-moment label before this release.
 _OLD_FIELD_SUFFIX: Final = re.compile(r"\s+captured$", re.I)
 

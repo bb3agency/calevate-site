@@ -16,6 +16,8 @@ import unicodedata
 from collections.abc import Sequence
 from typing import Any, Final, Literal
 
+from calevate_shared.call_words import LivePattern, say
+
 from apps.api.agents.owner_plan import OwnerPlan
 
 #: The main task's numbered list read as the call's steps (founder, 26 Nov 2026: a first draft
@@ -90,9 +92,7 @@ def _one_line(value: object, limit: int) -> str:
 #: it to the phone"), and cutting it at four words showed "Add it to the" on the call page and
 #: left a way out to "Add it to the phone" pointing at no step (29 Nov 2026).
 STEP_NAME_WORDS: Final = 8
-_NAME_TAIL: Final = re.compile(
-    r"(?:\s+(?:the|a|an|to|of|and|or|on|in|at|for|with|it|its|their|your|from|by))+$", re.I
-)
+_NAME_TAIL: Final = LivePattern(lambda: say("campaign_script_ask._NAME_TAIL"), re.I)
 
 
 def step_name(value: str) -> str:

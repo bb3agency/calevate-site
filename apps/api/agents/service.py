@@ -1029,19 +1029,15 @@ def filler_lines_for(own: Sequence[str], languages: Sequence[str]) -> tuple[str,
     return tuple(dict.fromkeys([*kept, *missing]))[:FILLER_LINES_MAX]
 
 
-#: The founder's "are you still on the line?" per language (`spoken_lines.json`, `on_the_line`).
-ON_THE_LINE: Final[dict[str, str]] = spoken_lines.lines("on_the_line")
-
-
 def platform_nudge_phrase(languages: Sequence[str]) -> str:
-    """Our "are you still on the line?" for an agent speaking `languages`, or '' for the voice
-    platform's own. The engine holds one question per agent (`voice.nudgePhrase`) and says it
-    whatever the caller speaks, while its own question is asked in the caller's language
-    (`channels/voice.md:814`, 29 Oct 2026 snapshot); so ours is set only on an agent of one
-    language, where the two cannot differ."""
+    """Our "are you still on the line?" (entry `on_the_line` of `spoken_lines`) for an agent
+    speaking `languages`, or '' for the voice platform's own. The engine holds one question per
+    agent (`voice.nudgePhrase`) and says it whatever the caller speaks, while its own question is
+    asked in the caller's language (`channels/voice.md:814`, 29 Oct 2026 snapshot); so ours is set
+    only on an agent of one language, where the two cannot differ."""
     if len(languages) != 1:
         return ""
-    return ON_THE_LINE.get(languages[0], "")
+    return spoken_lines.lines("on_the_line").get(languages[0], "")
 
 
 def _call_settings_fields(agent: AgentRow, *, languages: Sequence[str]) -> dict[str, Any]:

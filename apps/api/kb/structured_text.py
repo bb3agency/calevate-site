@@ -36,6 +36,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
+from calevate_shared.call_words import Live, LivePattern, say, words
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
@@ -55,59 +56,13 @@ _MD: Final = MarkdownIt("commonmark", {"html": False}).enable(["table", "striket
 #: Verbs that tell the AGENT what to do on the call. Deliberately not the verbs a how-to
 #: tells the CALLER ("Open the App Store", "Tap Install"): those steps are facts the agent
 #: answers from when asked how.
-_AGENT_VERBS: Final = (
-    "say",
-    "ask",
-    "tell",
-    "greet",
-    "introduce",
-    "explain",
-    "mention",
-    "keep",
-    "speak",
-    "talk",
-    "wait",
-    "repeat",
-    "confirm",
-    "thank",
-    "guide",
-    "let",
-    "make sure",
-    "remember",
-    "avoid",
-    "do not",
-    "don't",
-    "dont",
-    "never",
-    "always",
-    "be",
-    "listen",
-    "pause",
-    "spell",
-    "walk him",
-    "walk her",
-    "walk them",
-    "reply",
-    "respond",
-    "apologise",
-    "apologize",
-    "move on",
-    "note down",
-    "write down",
-    "check whether",
-    "check that",
-)
-_STARTS_INSTRUCTION: Final = re.compile(
-    r"^(?:" + "|".join(re.escape(v) for v in _AGENT_VERBS) + r")\b", re.IGNORECASE
+_AGENT_VERBS: Final = Live(lambda: words("structured_text._AGENT_VERBS"))
+_STARTS_INSTRUCTION: Final = LivePattern(
+    lambda: r"^(?:" + "|".join(re.escape(v) for v in _AGENT_VERBS()) + r")\b", re.IGNORECASE
 )
 #: "If he says…", "If the farmer is…": what to do when the person on the call does something.
 #: "If you pay by UPI…" and "If the app shows an error…" are facts the caller is told.
-_CONDITIONAL: Final = re.compile(
-    r"^(?:if|when|whenever)\s+(?:he|she|they|the\s+\w+(?:'s)?\s+(?:\w+\s+)?"
-    r"(?:says?|asks?|is|are|has|have|does|wants?|sounds?|refuses?|cannot|can't|doesn't|"
-    r"didn't|knows?|picks?|answers?))\b",
-    re.IGNORECASE,
-)
+_CONDITIONAL: Final = LivePattern(lambda: say("structured_text._CONDITIONAL"), re.IGNORECASE)
 #: Words that only appear when a sentence is about running the call.
 _CALL_TALK: Final = re.compile(
     r"\b(?:the agent|this call|on the call|the caller|the call|our agent|the voice agent|"
@@ -115,14 +70,11 @@ _CALL_TALK: Final = re.compile(
     re.IGNORECASE,
 )
 #: Headings that name a section of behaviour rather than of facts.
-_INSTRUCTION_HEADING: Final = re.compile(
-    r"\b(?:how (?:the|to) (?:agent|speak|talk|open|greet|handle|close|end)|tone|greeting|"
-    r"opening lines?|script|objections?|what to say|words to use|speaking|say this|call flow|"
-    r"do not|don't|rules|instructions|guidelines|if (?:he|she|they)\b)",
-    re.IGNORECASE,
+_INSTRUCTION_HEADING: Final = LivePattern(
+    lambda: say("structured_text._INSTRUCTION_HEADING"), re.IGNORECASE
 )
 #: A table whose header says what to say is a script table.
-_SAY_HEADER: Final = re.compile(r"^(?:say|ask|tell|what to say|you say|agent says|line)\b", re.I)
+_SAY_HEADER: Final = LivePattern(lambda: say("structured_text._SAY_HEADER"), re.I)
 #: A line wholly in quotation marks is a line to say.
 _QUOTED: Final = re.compile(r"^[\"'\u201c\u2018].*[\"'\u201d\u2019]\W*$", re.DOTALL)
 
@@ -445,7 +397,7 @@ def _row_sentence(header: Sequence[str], row: Sequence[str]) -> str:
 
 def _is_index_cell(name: str, cell: str) -> bool:
     """A "#" or "Step" column holding a number reads better as "7." than "Step: 7."."""
-    return cell.isdigit() and name.strip().lower() in ("#", "no", "no.", "step", "sl", "s.no")
+    return cell.isdigit() and name.strip().lower() in words("structured_text._is_index_cell")
 
 
 def _plain_lines(tokens: Sequence[Token]) -> list[str]:

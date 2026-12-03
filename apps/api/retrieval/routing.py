@@ -49,6 +49,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final
 
+from calevate_shared.call_words import words
 from calevate_shared.retrieval import RetrievalTier
 
 
@@ -66,16 +67,23 @@ class IntentRule:
     intent: str
     #: The tier this class of question earns.
     tier: RetrievalTier
-    #: What a human edits. Plain words and short phrases, never regular expressions — a
-    #: table anybody can edit is worth more than one that can express anything.
-    phrases: tuple[str, ...]
     #: WHY this row routes the way it does. Required: a row without a reason is a rule the
     #: next person deletes or, worse, keeps for the wrong reason.
     why: str
-    #: Phrases that mean this row only for a health business ("doctor" is a staff question
-    #: at a clinic and a stranger's word anywhere else). Matched like `phrases` when the
-    #: business is, or may be, one (`classify`'s `health`).
-    health_phrases: tuple[str, ...] = ()
+
+    @property
+    def phrases(self) -> tuple[str, ...]:
+        """What a human edits (`call_words.json`, `routing.<intent>`). Plain words and short
+        phrases, never regular expressions — a table anybody can edit is worth more than one
+        that can express anything."""
+        return words(f"routing.{self.intent}")
+
+    @property
+    def health_phrases(self) -> tuple[str, ...]:
+        """Phrases that mean this row only for a health business ("doctor" is a staff question
+        at a clinic and a stranger's word anywhere else). Matched like `phrases` when the
+        business is, or may be, one (`classify`'s `health`)."""
+        return words("routing.staff.health") if self.intent == "staff" else ()
 
 
 #: THE TABLE. Ordered, first match wins.
@@ -88,25 +96,6 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="policy",
         tier="t3",
-        phrases=(
-            "policy",
-            "policies",
-            "refund",
-            "refunds",
-            "cancellation",
-            "terms",
-            "conditions",
-            "warranty",
-            "guarantee",
-            "insurance",
-            "claim",
-            "complaint",
-            "privacy",
-            "consent",
-            "liability",
-            "eligibility",
-            "qualify",
-        ),
         why=(
             "A policy answer is prose a client wrote and approved, it is longer than a "
             "compiled line, and getting it half right is a commitment made on their "
@@ -116,20 +105,6 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="explanatory",
         tier="t3",
-        phrases=(
-            "why",
-            "explain",
-            "difference",
-            "compare",
-            "recommend",
-            "suitable",
-            "instead of",
-            "process",
-            "procedure",
-            "steps",
-            "how does",
-            "what happens",
-        ),
         why=(
             "An explanation is assembled from several facts, and the compiled block holds "
             "one-line facts by construction (PROMPT-GUIDE §2's ~2,500-token budget). "
@@ -139,24 +114,6 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="hours",
         tier="t0",
-        phrases=(
-            "open",
-            "opening",
-            "close",
-            "closed",
-            "closing",
-            "hours",
-            "timing",
-            "timings",
-            "what time",
-            "weekend",
-            "holiday",
-            "sunday",
-            "saturday",
-            "monday",
-            "tomorrow",
-            "today",
-        ),
         why=(
             "Hours are the first line of the compiled block and the single most asked "
             "question on an SMB's phone. A retrieval here is pure waste."
@@ -165,34 +122,11 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="location",
         tier="t0",
-        phrases=(
-            "address",
-            "located",
-            "location",
-            "directions",
-            "where are",
-            "where is",
-            "landmark",
-            "parking",
-            "reach",
-            "nearby",
-            "branch",
-        ),
         why="The address is compiled verbatim from intake; there is nothing to search.",
     ),
     IntentRule(
         intent="staff",
         tier="t0",
-        phrases=(
-            "consultant",
-            "specialist",
-            "staff",
-            "team",
-            "who is",
-            "available",
-            "in today",
-        ),
-        health_phrases=("doctor", "dentist", "which doctor"),
         why=(
             "Staff names are a business-profile answer and are compiled phonetically for "
             "exactly this question (`tenancy/business_profile.py`). A search would return "
@@ -202,22 +136,6 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="services_pricing",
         tier="t0",
-        phrases=(
-            "price",
-            "prices",
-            "cost",
-            "costs",
-            "fee",
-            "fees",
-            "charge",
-            "charges",
-            "rate",
-            "rates",
-            "how much",
-            "package",
-            "offer",
-            "discount",
-        ),
         why=(
             "Service-and-price pairs are compiled from intake. They are also the facts an "
             "agent must never invent (TRD §6's T4 rule), so serving them from the same "
@@ -227,17 +145,6 @@ ROUTING_TABLE: Final[tuple[IntentRule, ...]] = (
     IntentRule(
         intent="booking",
         tier="t0",
-        phrases=(
-            "appointment",
-            "book",
-            "booking",
-            "slot",
-            "reschedule",
-            "cancel my",
-            "walk in",
-            "walk-in",
-            "waiting",
-        ),
         why=(
             "Booking RULES are an intake answer in the block. (A cancellation POLICY is "
             "not — the policy row above wins, which is why it is above.)"
@@ -299,20 +206,20 @@ def classify(
     address on file, and the question then falls through to a search. `health=False` skips
     the health-only phrases. None for either keeps the whole table.
     """
-    words = len(_WORD.findall(question))
+    length = len(_WORD.findall(question))
     for rule in ROUTING_TABLE:
         if rule.tier == "t0" and t0_with_content is not None and rule.intent not in t0_with_content:
             continue
         phrases = rule.phrases if health is False else (*rule.phrases, *rule.health_phrases)
         if any(_matches(question, phrase) for phrase in phrases):
-            if rule.tier == "t0" and words > LONG_QUESTION_WORDS:
+            if rule.tier == "t0" and length > LONG_QUESTION_WORDS:
                 # A long question that happens to contain "price" is not a price question.
                 # Only ever routes UP.
                 return RouteDecision(
-                    intent=DEFAULT_INTENT, tier=DEFAULT_TIER, rule=rule.intent, words=words
+                    intent=DEFAULT_INTENT, tier=DEFAULT_TIER, rule=rule.intent, words=length
                 )
-            return RouteDecision(intent=rule.intent, tier=rule.tier, rule=rule.intent, words=words)
-    return RouteDecision(intent=DEFAULT_INTENT, tier=DEFAULT_TIER, rule=None, words=words)
+            return RouteDecision(intent=rule.intent, tier=rule.tier, rule=rule.intent, words=length)
+    return RouteDecision(intent=DEFAULT_INTENT, tier=DEFAULT_TIER, rule=None, words=length)
 
 
 __all__ = [

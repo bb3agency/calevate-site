@@ -64,11 +64,6 @@ BUSINESS_TYPES = frozenset(
 
 #: {file: (strings with trade words, why)}.
 TRADE_ALLOWED: dict[str, tuple[int, str]] = {
-    "apps/workers/call_sim/scorecard.py": (
-        1,
-        "a detector: the units after a digit run that make it an amount, so the call "
-        "simulator's scorecard does not read an amount as a code to say digit by digit",
-    ),
     "apps/api/agents/retired_lines.py": (
         4,
         "retired lines kept only to find and remove them on live agents (D-962)",
@@ -77,10 +72,6 @@ TRADE_ALLOWED: dict[str, tuple[int, str]] = {
         1,
         "the translation prompt keeps Indian number units (lakh, crore) as said; "
         "not one trade's word",
-    ),
-    "apps/api/agents/turn_checks.py": (
-        1,
-        "practice-run reply check of units written in digits: matched, never said",
     ),
 }
 

@@ -174,7 +174,7 @@ def test_a_spec_is_built_only_when_somebody_is_on_duty() -> None:
 def test_an_unknown_language_falls_back_rather_than_going_silent() -> None:
     """A spoken line is what the caller hears while the handover is placed; a KeyError here
     would be dead air on a live call."""
-    assert handoff.spoken_line_for("xx-XX") == handoff.HANDOFF_SPOKEN_TEMPLATES["en-IN"]
+    assert handoff.spoken_line_for("xx-XX") == handoff.handover_lines()["en-IN"]
 
 
 # ------------------------------------------------------------------ the publish

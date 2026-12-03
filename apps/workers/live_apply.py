@@ -55,6 +55,7 @@ from apps.api.core.settings import repin_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import engines_holding_credentials
 from apps.api.engine.answering import still_not_answering
+from apps.api.ops.call_words_store import refresh_call_words
 from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
 
@@ -200,6 +201,7 @@ async def read_what_was_saved() -> None:
     await refresh(force=True)
     repin_settings()
     await refresh_spoken_style()
+    await refresh_call_words()
 
 
 async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
