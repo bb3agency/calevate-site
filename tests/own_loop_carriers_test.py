@@ -23,6 +23,7 @@ from apps.api.reliability.call_claims import CARRIER_PATH, hand_over_address, re
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, open_delivery
 from calevate_shared.engine import NumberSearch, NumberSpec
 from calevate_shared.events import CallStatus
+from engine_intake import verify_source
 from main import app as voice_app
 from tests.own_loop_fakes import LOOP_SETTINGS
 
@@ -303,6 +304,38 @@ async def test_a_call_with_nowhere_to_go_hears_busy_and_we_hear_about_it(
     answer = await hooks.post(_at("plivo/answer"), data={"CallUUID": "c-1"})
     assert answer.status_code == 200 and '<Hangup reason="busy"/>' in answer.text
     assert (await hooks.post(_at("exotel/answer"), json={"CallSid": "e"})).status_code >= 500
+
+
+async def test_an_answer_that_names_no_call_hangs_up(hooks: httpx.AsyncClient) -> None:
+    answer = await hooks.post(_at("plivo/answer"), data={"From": CALLER[1:]})
+    assert answer.status_code == 200 and "<Hangup" in answer.text and "<Stream" not in answer.text
+
+
+async def test_a_body_too_large_or_broken_is_never_read_as_a_call(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
+) -> None:
+    huge = b"x" * (webhook_routes.WEBHOOK_ACK.max_body_bytes + 1)
+    assert (await hooks.post(_at("exotel/status"), content=huge)).status_code == 413
+    broken = {"content-type": "multipart/form-data"}  # no boundary, so nothing can be split
+    answer = await hooks.post(_at("exotel/status"), content=b"--a", headers=broken)
+    assert answer.status_code == 200
+    assert queued == []
+
+
+async def test_without_a_usable_key_of_ours_nobody_is_answered_and_we_hear_about_it(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server started with a broken intake key refuses every phone company's request, which
+    is a fault of ours and not a stranger at the door."""
+    at = _at("plivo/hangup")
+    monkeypatch.setattr(get_settings(), "engine_intake_kek", "not a key")
+    raised: list[str] = []
+    monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
+    assert (await hooks.post(at, data={"CallUUID": "c"})).status_code >= 500
+    assert raised == ["webhook_intake_unavailable"] and queued == []
+    # The same for the engine whose address carries the same kind of key.
+    verdict = verify_source("bolna", "203.0.113.9", "x")
+    assert not verdict.ok and verdict.reason == "engine_intake_kek_unusable"
 
 
 async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> None:

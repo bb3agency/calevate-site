@@ -1663,6 +1663,7 @@ async def _apply_inbound_bindings(
             bound += elsewhere == "bound"
             released += elsewhere == "released"
             failed += elsewhere == "failed"
+            unsupported += elsewhere == "unsupported"
             continue
         if not routes_here:
             unsupported += 1
@@ -5144,15 +5145,10 @@ async def refresh_left_agent(
     the voice included, is what that engine takes. A vendor refusal is the job's to retry."""
     agent = await _load_agent(session, tenant_id, agent_id)
     engine = get_engine()
-    config = await holder_config(
-        session,
-        tenant_id=tenant_id,
-        agent=agent,
-        kind="line" if line_id is not None else "agent",
-        holder_id=line_id,
-    )
-    if config is None:
-        return
+    if line_id is not None:
+        config = await line_config(session, tenant_id=tenant_id, line_id=line_id, agent=agent)
+    else:
+        config = await _own_config(session, tenant_id=tenant_id, agent=agent)
     in_developer = scope_of(ref) is None
     config = await _in_client_workspace(
         session, engine, tenant_id=tenant_id, agent=agent, config=config, trial=in_developer
@@ -7175,15 +7171,14 @@ async def holder_config(
     `publish_line`, `publish_campaign_agent`, `publish_variant` and `publish_agent` (the
     agent's own engine agent and its test copy) build, by the same builders. None for an arm
     whose script is gone. Raises what those builders raise (a holder with no script)."""
-    engine = get_engine()
     if kind == "line" and holder_id is not None:
         return await line_config(session, tenant_id=tenant_id, line_id=holder_id, agent=agent)
     if kind == "campaign" and holder_id is not None:
         return await campaign_config(
             session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
         )
-    handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     if kind == "arm" and holder_id is not None:
+        handoff, _duty = await handoff_module.spec_for(session, dict(agent))
         row = (await session.execute(text(_ARM_SCRIPT_SQL), {"vid": holder_id})).first()
         if row is None:
             return None
@@ -7194,23 +7189,42 @@ async def holder_config(
             str(row.label),
             str(row.body),
             str(row.disclosure_line),
-            engine=engine,
+            engine=get_engine(),
             handoff=handoff,
         )
+    return await _own_config(
+        session,
+        tenant_id=tenant_id,
+        agent=agent,
+        test_copy=kind == "test_copy",
+        business_only=business_only,
+    )
+
+
+async def _own_config(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent: AgentRow,
+    test_copy: bool = False,
+    business_only: bool = False,
+) -> AgentConfig:
+    """`holder_config` for the agent's own engine agent, or its test copy."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.business_only import business_row
 
+    handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     held = (
         await business_row(session, tenant_id=tenant_id, agent=agent)
-        if kind == "test_copy" and business_only
+        if test_copy and business_only
         else agent
     )
-    config = _to_config(tenant_id, held, engine=engine, handoff=handoff)
+    config = _to_config(tenant_id, held, engine=get_engine(), handoff=handoff)
     tools = await actions_service.declare(
         session, agent_id=UUID(str(agent["id"])), direction=held["direction"]
     )
     return config.model_copy(
-        update={"action_tools": tools, **({"holder": "test_copy"} if kind == "test_copy" else {})}
+        update={"action_tools": tools, **({"holder": "test_copy"} if test_copy else {})}
     )
 
 
