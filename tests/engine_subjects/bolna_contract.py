@@ -447,7 +447,8 @@ def _printed(problem: str, value: Any, seen: Mapping[str, set[str]]) -> bool:
             held = held[0] if held else None
         else:
             held = held.get(step) if isinstance(held, dict) else None
-    return _json_type(held) in seen.get(path, set())
+    # "`null`, `0` or empty until the call finishes" (`post-call/execution-payload.md`).
+    return (held is None and path in seen) or _json_type(held) in seen.get(path, set())
 
 
 def answer_problems(route: Route, status: int, value: Any) -> list[str]:

@@ -1930,7 +1930,11 @@ async def _run_post_call_stages(
         # transaction is one serialized unit rather than two.
         await lock_call_writes(session, call_id)
         await resolve_campaign_contact(
-            session, tenant_id=tenant_id, call_id=call_id, call_status=snapshot.status
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status=snapshot.status,
+            not_placed=snapshot.not_placed_reason,
         )
         # STEP 7b — Follow-ups (D-940): a run waiting on this call moves on, and a
         # "call ended" Follow-up may start. A job, once per call, after the outcome above is

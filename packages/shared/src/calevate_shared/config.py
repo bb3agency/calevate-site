@@ -486,6 +486,9 @@ class Settings(BaseSettings):
     #: `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`). The default
     #: is the published paid-account starting figure.
     bolna_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
+    #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
+    bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
     #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
     carrier: Literal["plivo", "exotel"] = "plivo"
     plivo_auth_id: str | None = Field(default=None, max_length=64)

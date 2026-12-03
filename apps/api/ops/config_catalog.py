@@ -307,6 +307,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="10 on a paid account to start with, rising with use (Bolna's concurrency page, "
         "2 Dec 2026). Bolna queues what is above its own limit.",
     ),
+    "bolna_low_wallet_usd": _m(
+        "voice-engine",
+        "bolna",
+        "Tell us when the Bolna wallet is low",
+        "Dollars left in the Bolna wallet that raise an alarm, checked every hour. 0 turns it off.",
+        _BOLNA,
+        details="With nothing left, Bolna places no call and answers none. Set it to a few days of "
+        "calls, so there is time to add money.",
+    ),
     "bolna_webhook_source_ips": _m(
         "voice-engine",
         "bolna",
@@ -2351,6 +2360,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "whatsapp_message_inr": ControlHint(unit="rupees"),
     "thinnest_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
+    "bolna_low_wallet_usd": ControlHint(unit="dollars", help="0 to 100,000."),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once", help="1 to 5,000."),
     "hand_over_max_minutes": ControlHint(unit="minutes", help="5 to 240."),
     "thinnest_reply_length": ControlHint(unit="tokens"),

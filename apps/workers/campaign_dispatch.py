@@ -90,6 +90,7 @@ from functools import wraps
 from typing import Any, Final, NamedTuple
 from uuid import UUID
 
+from calevate_shared.events import NotPlacedReason
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1560,7 +1561,12 @@ async def emit_campaign_completed(session: Any, *, tenant_id: UUID, campaign_id:
 
 
 async def resolve_campaign_contact(
-    session: Any, *, tenant_id: UUID, call_id: UUID, call_status: str
+    session: Any,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    call_status: str,
+    not_placed: NotPlacedReason | None = None,
 ) -> str | None:
     """Close the loop: a finished call decides its contact's fate (FLOWS §5).
 
@@ -1568,9 +1574,16 @@ async def resolve_campaign_contact(
     label the dispatcher writes optimistically. `completed` → connected; anything else
     (no_answer, busy, failed) → the retry ladder, which may exhaust into `failed`.
 
+    `not_placed` `refused` is a platform that takes every dial first and refuses it
+    afterwards for our account (no balance there, a number it does not hold). It is what
+    `_refused_on_our_side` is about a refusal at the dial itself, so the attempt is given
+    back the same: an empty account would otherwise use up a whole list in minutes.
+
     Returns the new contact status, or None when the call was not part of a campaign —
     the overwhelmingly common case, so it costs one indexed lookup and stops.
     """
+    if not_placed == "refused":
+        return await settle_recalled_contact(session, call_id=call_id, person_refused=False)
     row = (
         await session.execute(
             text(
@@ -1754,10 +1767,11 @@ async def settle_recalled_contact(
 ) -> str | None:
     """Settle the contact of a dial the platform confirmed it stopped before ringing.
 
-    Called by the recall jobs in the transaction that closes the call `failed` (D-812).
-    Without it the contact stayed `dialing` behind a `failed` call, so
-    `_settle_unanswered_dials` (or `resolve_campaign_contact`) spent a rung on a dial that
-    never rang, and on the last rung `_exhaust_contact` queued the escalation message,
+    Called by the recall jobs in the transaction that closes the call `failed` (D-812), and by
+    `resolve_campaign_contact` for a dial the platform refused after taking it. Without it the
+    contact stayed `dialing` behind a `failed` call, so `_settle_unanswered_dials` (or
+    `resolve_campaign_contact`) spent a rung on a dial that never rang, and on the last rung
+    `_exhaust_contact` queued the escalation message,
     which for a DNC recall is a message to a person who has just asked us to stop.
 
     The settlement is `_refuse_contact`'s, because a recall is the same refusal arriving

@@ -1348,6 +1348,13 @@ class BolnaEngine:
         started = _when(payload.get("initiated_at")) or _when(payload.get("created_at"))
         if duration is None:
             duration = _seconds(telephony.get("duration"))
+        handoff = _handoff_leg(payload)
+        if handoff is not None and handoff.outcome == "connected" and duration is not None:
+            # A person took the caller on our own account's line, which runs on after the agent
+            # is gone: Bolna bills `conversation_duration`, and `telephony_data.duration` is the
+            # phone company's whole call (`post-call/execution-payload.md`).
+            handoff = handoff.model_copy(update={"engine_left_after_s": duration})
+            duration = max(duration, _seconds(telephony.get("duration")) or 0)
         ended = _when(payload.get("updated_at")) if raw_status in _TERMINAL_RAW else None
         if reason in _ACCOUNT_REASONS:
             alert(
@@ -1399,7 +1406,7 @@ class BolnaEngine:
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
-            handoff=_handoff_leg(payload),
+            handoff=handoff,
             engine=self.name,
         )
 

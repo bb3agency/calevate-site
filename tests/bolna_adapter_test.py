@@ -27,6 +27,7 @@ from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
+from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import bolna_keys
 from calevate_shared.engine import (
@@ -457,6 +458,23 @@ def test_a_recording_is_asked_for_with_our_key_and_only_of_hosts_bolna_keeps_the
     assert second is not None and second.url.endswith("/recordings/transfer/e-1")
 
 
+def test_a_call_a_person_took_is_the_whole_call_and_says_when_the_agent_left() -> None:
+    """The line runs on after the agent: the client pays the caller's whole call, and we pay the
+    phone company for the rest of it and for the person's leg."""
+    line = {**completed_call("e-1", agent="a", to="+1", frm=None)["telephony_data"]}
+    line["duration"] = "122"
+    took = {"status": "completed", "duration": "30"}
+    call = _read(telephony_data=line, transfer_call_data=took)
+    assert call.handoff is not None
+    assert (call.duration_s, call.handoff.engine_left_after_s) == (122, 92)
+    assert call.handoff.duration_s == 30
+    rang_out = _read(
+        telephony_data=line, transfer_call_data={"status": "no-answer", "duration": "0"}
+    )
+    assert rang_out.handoff is not None
+    assert (rang_out.duration_s, rang_out.handoff.engine_left_after_s) == (92, None)
+
+
 async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> None:
     vendor = BolnaDouble()
     engine = over(vendor)
@@ -542,6 +560,11 @@ async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
         return await engine.install_own_keys(values, replace_settings=replace_settings)
 
     monkeypatch.setattr(bolna_keys, "_stored", stored)
+
+    async def unread(_values: Any) -> None:
+        return None
+
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", unread)
     monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
     monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
     await bolna_keys.push_bolna_keys({}, {"key": "bolna_api_key"})
@@ -549,6 +572,33 @@ async def test_the_hourly_check_puts_a_lost_key_back_and_says_so(
     del vendor.providers["SARVAM"]
     await bolna_keys.check_bolna_keys({})
     assert "SARVAM" in vendor.providers and raised == ["bolna_keys_repaired"]
+
+
+async def test_a_wallet_running_out_and_a_limit_below_ours_are_told_before_a_call_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bolna takes a dial with no money behind it and refuses it afterwards."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+
+    async def read(_values: Any) -> Any:
+        return await engine.account()
+
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", read)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    await bolna_keys._check_account({})
+    assert raised == []
+    vendor.wallet = 9.99
+    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 5000)
+    await bolna_keys._check_account({})
+    assert raised == ["bolna_wallet_low", "bolna_call_limit_lower"]
+    monkeypatch.setattr(engine_setup_routes, "read_bolna_account", read)
+    told = await engine_setup_routes._bolna_account(get_settings())
+    assert [(one.label, one.ok) for one in told] == [
+        ("Bolna wallet", False),
+        ("Calls at once", False),
+    ]
 
 
 async def test_a_key_saved_after_the_process_started_is_used(

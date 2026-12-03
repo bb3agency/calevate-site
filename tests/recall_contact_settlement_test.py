@@ -173,6 +173,27 @@ async def test_a_halted_dial_cancelled_before_ringing_is_refunded_and_dialled_af
     assert call_status == "queued"
 
 
+async def test_a_dial_the_platform_took_and_then_refused_for_our_account_spends_no_attempt() -> (
+    None
+):
+    """Bolna answers every dial `queued` and refuses it afterwards, so an empty account there
+    would otherwise use up every person's attempts in minutes."""
+    tenant_id, campaign_id, call_id, _ecid = await _dialled("9876670009")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'failed', not_placed_reason = 'refused'")
+        )
+        settled = await campaign_dispatch.resolve_campaign_contact(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status="failed",
+            not_placed="refused",
+        )
+    assert settled == "pending"
+    assert await _state(tenant_id, campaign_id) == ("failed", "pending", 0, False)
+
+
 @pytest.mark.parametrize("outcome", [RecallOutcome.UNKNOWN, RecallOutcome.ALREADY_RUNNING])
 async def test_a_stop_that_may_have_rung_changes_nothing_on_the_dnc_path(
     monkeypatch: pytest.MonkeyPatch, outcome: RecallOutcome

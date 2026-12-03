@@ -518,14 +518,17 @@ async def test_a_call_back_whose_answer_was_lost_waits_on_its_call_rather_than_f
     assert row["last_call_id"] is not None
 
 
-async def test_a_call_back_whose_dial_never_reached_the_engine_is_dialled_again() -> None:
+@pytest.mark.parametrize(
+    ("reason", "rule"), [("dial_lost", "engine_unreachable"), ("refused", "engine_rejected")]
+)
+async def test_a_call_back_whose_dial_rang_nobody_is_dialled_again(reason: str, rule: str) -> None:
     tenant_id, agent_id = await _tenant()
     _MINE.append(tenant_id)
     callback_id = await _callback_on(
         tenant_id,
         agent_id,
         call_status="failed",
-        reason="dial_lost",
+        reason=reason,
         ecid=UNCONFIRMED_ENGINE_CALL_PREFIX + "{call_id}",
     )
     async with tenant_session(tenant_id) as session:
@@ -534,7 +537,7 @@ async def test_a_call_back_whose_dial_never_reached_the_engine_is_dialled_again(
     assert row is not None
     assert row["status"] == "scheduled"
     assert row["attempts"] == 0
-    assert row["last_refusal_rule"] == "engine_unreachable"
+    assert row["last_refusal_rule"] == rule
 
 
 async def test_a_call_back_waiting_on_a_lost_answer_outlives_the_stuck_reaper() -> None:

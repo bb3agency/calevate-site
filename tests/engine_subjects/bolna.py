@@ -87,6 +87,8 @@ class BolnaDouble:
         #: Leave out of Get Agent what its schema does not list.
         self.bare_agents = False
         self.wallet = 42.17
+        #: A placed call waits to be moved on by hand instead of being over at once.
+        self.live = False
         #: Answer this to the next requests of a route template, then carry on.
         self.next_answers: dict[str, list[httpx.Response]] = {}
         #: Refuse a save that lists a backup of any kind, as a region that cannot serve one does.
@@ -349,7 +351,22 @@ class BolnaDouble:
             to=body["recipient_phone_number"],
             frm=body.get("from_phone_number"),
             user_data=body.get("user_data"),
+            **({"agent_version_id": version} if version else {}),
         )
+        if self.live:
+            # An empty wallet is an execution that never rings (`errors.md`, `balance-low`).
+            empty = self.wallet <= 0
+            self.executions[execution] |= {
+                **begun_now(),
+                "status": "balance-low" if empty else "queued",
+                "termination_reason": "insufficient_balance" if empty else None,
+                "conversation_duration": 0,
+                "total_cost": 0,
+                "transcript": "",
+                "usage_breakdown": None,
+                "latency_data": None,
+            }
+            self.executions[execution]["telephony_data"] |= {"recording_url": None, "duration": "0"}
         return httpx.Response(
             200, json={"message": "done", "status": "queued", "execution_id": execution}
         )
@@ -517,6 +534,16 @@ class BolnaDouble:
             for voice, name, gender in voices
         ]
         return httpx.Response(200, json={"items": rows if query.get("page", "1") == "1" else []})
+
+
+def begun_now() -> dict[str, Any]:
+    """The times of a call that starts now; `initiated_at` carries no zone in their example."""
+    now = datetime.now(UTC)
+    return {
+        "created_at": now.isoformat(),
+        "initiated_at": now.replace(tzinfo=None).isoformat(),
+        "updated_at": now.isoformat(),
+    }
 
 
 def completed_call(
