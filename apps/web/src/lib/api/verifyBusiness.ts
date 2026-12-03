@@ -19,6 +19,7 @@ import { apiRequest, apiUpload, type Session, type UploadProgress } from "./clie
 import { goLiveKey } from "./goLive";
 import { openProtectedFile } from "./protectedFile";
 import { KYC_PATH, type KycRecord } from "./kyc";
+import { newNumberKey } from "./newNumbers";
 import { ownNumberKeys } from "./ownNumbers";
 import { readinessKeys } from "./readiness";
 import type { components } from "./schema";
@@ -52,6 +53,8 @@ export const OWNER_ID_KIND = "pan_card";
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_FILENAME_CHARS = 99;
 const ACCEPTED_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"];
+/** What a KYC upload takes, as `fileProblem` and the server check it. */
+export const KYC_FILE_HINT = "PDF, JPEG or PNG, up to 5 MB.";
 export const ACCEPT_ATTRIBUTE = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 /** The PAN shape the Income Tax Department issues: five letters, four digits, a letter. */
@@ -105,6 +108,8 @@ function invalidate(client: Client, session: Session): void {
   invalidateOutboundGates(client, session);
   // Buying a number waits on a verified business too (`purchase_readiness`).
   void client.invalidateQueries({ queryKey: ownNumberKeys.status(session.orgSlug) });
+  // The new number's own step waits on the same checks and takes a further certificate.
+  void client.invalidateQueries({ queryKey: newNumberKey(session.orgSlug) });
   // The go-live guide's "verify your business" step and the readiness checklist read the
   // same record; neither is on the live stream (`live/topics.STATIC_FAMILIES`) and the
   // guide only polls once a check is already in review.
@@ -130,7 +135,7 @@ export function useUploadKycDocument(session: Session) {
       file,
       onProgress,
     }: {
-      slot: "business" | "owner_id";
+      slot: "business" | "business_second" | "owner_id";
       kind: string;
       file: File;
       onProgress?: (progress: UploadProgress) => void;

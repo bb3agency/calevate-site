@@ -78,7 +78,15 @@ _ASKS: Final[dict[str, _Ask]] = {
             "recordings, transcripts and call data. Confirm in writing, with the date."
         ),
     ),
-    "telephony": _Ask(holder="The phone company", one_person=_CALLS, everything=_CALLS),
+    "telephony": _Ask(
+        holder="The phone company",
+        one_person=_CALLS,
+        everything=(
+            "Please permanently delete everything you hold for this customer of ours, which no "
+            "longer rents a number: the calls and the business verification applications listed "
+            "below, with the documents filed in them. Confirm in writing, with the date."
+        ),
+    ),
     "speech": _Ask(holder="Sarvam", one_person=_ALL, everything=_ALL),
     "llm": _Ask(
         holder="The language model providers (Google, Azure OpenAI)",

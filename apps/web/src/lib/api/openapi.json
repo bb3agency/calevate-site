@@ -2195,7 +2195,8 @@
                   "replayed",
                   "closed",
                   "trial",
-                  "before_first_period"
+                  "before_first_period",
+                  "covered"
                 ],
                 "type": "string"
               },
@@ -8599,6 +8600,26 @@
             "title": "Engine Number Ref",
             "type": "string"
           },
+          "first_period": {
+            "anyOf": [
+              {
+                "enum": [
+                  "charged",
+                  "invoiced",
+                  "replayed",
+                  "closed",
+                  "trial",
+                  "before_first_period",
+                  "covered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Period"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8639,6 +8660,7 @@
           "purchase_price_usd",
           "monthly_rental_usd",
           "client_inr_per_month",
+          "first_period",
           "answered_by_line"
         ],
         "title": "BoughtNumberOut",
@@ -18956,6 +18978,25 @@
           "previews_left_today"
         ],
         "title": "ClientVoiceTuningOut",
+        "type": "object"
+      },
+      "ClientsToldOut": {
+        "additionalProperties": false,
+        "properties": {
+          "passed_over": {
+            "title": "Passed Over",
+            "type": "integer"
+          },
+          "told": {
+            "title": "Told",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "told",
+          "passed_over"
+        ],
+        "title": "ClientsToldOut",
         "type": "object"
       },
       "CloneConsentOut": {
@@ -33900,6 +33941,32 @@
         "title": "ForgetCallerOut",
         "type": "object"
       },
+      "ForwardedOut": {
+        "additionalProperties": false,
+        "description": "A number this business's callers already ring.",
+        "properties": {
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reaches_new": {
+            "title": "Reaches New",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "e164",
+          "reaches_new"
+        ],
+        "title": "ForwardedOut",
+        "type": "object"
+      },
       "ForwardingOut": {
         "additionalProperties": false,
         "properties": {
@@ -39070,6 +39137,387 @@
           "fields"
         ],
         "title": "JobTeamAlertOut",
+        "type": "object"
+      },
+      "JourneyApplicationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "by_hand": {
+            "title": "By Hand",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "sending",
+              "submitted",
+              "accepted",
+              "rejected",
+              "suspended",
+              "expired",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reference",
+          "by_hand",
+          "reason",
+          "sent_at",
+          "checked_at"
+        ],
+        "title": "JourneyApplicationOut",
+        "type": "object"
+      },
+      "JourneyDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "journey": {
+            "$ref": "#/components/schemas/JourneyOut"
+          },
+          "legal_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "wanted": {
+            "items": {
+              "$ref": "#/components/schemas/WantedPaperOut"
+            },
+            "title": "Wanted",
+            "type": "array"
+          }
+        },
+        "required": [
+          "journey",
+          "legal_name",
+          "owner_name",
+          "gstin",
+          "papers",
+          "wanted"
+        ],
+        "title": "JourneyDetailOut",
+        "type": "object"
+      },
+      "JourneyNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "boolean"
+          },
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "held_by": {
+            "title": "Held By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "e164",
+          "held_by",
+          "answers"
+        ],
+        "title": "JourneyNumberOut",
+        "type": "object"
+      },
+      "JourneyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plivo",
+                  "bolna",
+                  "exotel",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "account_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Label"
+          },
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JourneyApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_send": {
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "certificate_wanted": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registration",
+                  "gst"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate Wanted"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bolna",
+                  "pipecat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "in_own_name": {
+            "title": "In Own Name",
+            "type": "boolean"
+          },
+          "kyc_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kyc Status"
+          },
+          "new_numbers": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyNumberOut"
+            },
+            "title": "New Numbers",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "old_numbers": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyNumberOut"
+            },
+            "title": "Old Numbers",
+            "type": "array"
+          },
+          "sends": {
+            "title": "Sends",
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              "business",
+              "review",
+              "certificate",
+              "send",
+              "approval",
+              "fix",
+              "number",
+              "confirm",
+              "switch",
+              "line",
+              "callers",
+              "release",
+              "done"
+            ],
+            "title": "Step",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "told_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Told At"
+          },
+          "turn": {
+            "enum": [
+              "client",
+              "us",
+              "phone_company",
+              "nobody"
+            ],
+            "title": "Turn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "client",
+          "step",
+          "turn",
+          "engine",
+          "account",
+          "account_label",
+          "sends",
+          "can_send",
+          "kyc_status",
+          "application",
+          "in_own_name",
+          "new_numbers",
+          "old_numbers",
+          "certificate_wanted",
+          "note",
+          "told_at"
+        ],
+        "title": "JourneyOut",
+        "type": "object"
+      },
+      "JourneysOut": {
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clients",
+          "total"
+        ],
+        "title": "JourneysOut",
         "type": "object"
       },
       "KbDriftOut": {
@@ -46553,6 +47001,102 @@
         "title": "NewLeadsFollowUpOut",
         "type": "object"
       },
+      "NewNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registration",
+                  "gst"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate"
+          },
+          "e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "E164"
+          },
+          "forwarded": {
+            "items": {
+              "$ref": "#/components/schemas/ForwardedOut"
+            },
+            "title": "Forwarded",
+            "type": "array"
+          },
+          "inr_per_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Month"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "old_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old E164"
+          },
+          "step": {
+            "enum": [
+              "not_started",
+              "business",
+              "certificate",
+              "waiting",
+              "confirm",
+              "line",
+              "callers",
+              "done"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "e164",
+          "old_e164",
+          "note",
+          "certificate",
+          "forwarded",
+          "inr_per_month"
+        ],
+        "title": "NewNumberOut",
+        "type": "object"
+      },
       "NewStatusPostIn": {
         "additionalProperties": false,
         "properties": {
@@ -49773,6 +50317,37 @@
           "trial"
         ],
         "title": "PaidStatusOut",
+        "type": "object"
+      },
+      "PaperOut": {
+        "additionalProperties": false,
+        "description": "A certificate on file that would be sent.",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "filename",
+          "content_type"
+        ],
+        "title": "PaperOut",
         "type": "object"
       },
       "ParamIn": {
@@ -56322,7 +56897,8 @@
                   "replayed",
                   "closed",
                   "trial",
-                  "before_first_period"
+                  "before_first_period",
+                  "covered"
                 ],
                 "type": "string"
               },
@@ -58270,6 +58846,58 @@
         "title": "RecordAlertOptInIn",
         "type": "object"
       },
+      "RecordApplicationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "accepted",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "status"
+        ],
+        "title": "RecordApplicationIn",
+        "type": "object"
+      },
       "RecordCallConsentIn": {
         "additionalProperties": false,
         "properties": {
@@ -58573,7 +59201,8 @@
                   "replayed",
                   "closed",
                   "trial",
-                  "before_first_period"
+                  "before_first_period",
+                  "covered"
                 ],
                 "type": "string"
               },
@@ -63037,6 +63666,24 @@
           }
         },
         "title": "SendExits",
+        "type": "object"
+      },
+      "SendPapersIn": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine"
+        ],
+        "title": "SendPapersIn",
         "type": "object"
       },
       "SentIn": {
@@ -69033,6 +69680,68 @@
           "body_values"
         ],
         "title": "TeamWhatsAppIn",
+        "type": "object"
+      },
+      "TellIn": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "anyOf": [
+              {
+                "enum": [
+                  "registration",
+                  "gst"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificate"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bolna",
+                  "pipecat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "tenant_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Tenant Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tenant_ids"
+        ],
+        "title": "TellIn",
         "type": "object"
       },
       "TellTeamStep": {
@@ -78800,6 +79509,39 @@
         "title": "WalletTrialOut",
         "type": "object"
       },
+      "WantedPaperOut": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "enum": [
+              "registration",
+              "gst"
+            ],
+            "title": "Certificate",
+            "type": "string"
+          },
+          "must": {
+            "title": "Must",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_file": {
+            "title": "On File",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "certificate",
+          "must",
+          "on_file"
+        ],
+        "title": "WantedPaperOut",
+        "type": "object"
+      },
       "WebhookAck": {
         "additionalProperties": false,
         "properties": {
@@ -85208,6 +85950,390 @@
         "x-calevate-permission": "org:read"
       }
     },
+    "/v1/admin/new-numbers": {
+      "get": {
+        "description": "Every open client that has a number or has started, the ones we can move first. `engine` plans for a platform where none was chosen for the client yet. Reads no phone company.",
+        "operationId": "list_new_numbers_v1_admin_new_numbers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "engine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bolna",
+                    "pipecat"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Engine"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every client on the way to its new number, and whose turn it is",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/tell": {
+      "post": {
+        "description": "One email to each account's owners and billing address and one item on its bell, about the step it is on. `certificate` asks for a further certificate and takes one client. The note is shown to the client as written.",
+        "operationId": "tell_clients_v1_admin_new_numbers_tell_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TellIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientsToldOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Write to these clients about what is theirs to do next",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/{tenant_id}": {
+      "get": {
+        "operationId": "read_one_new_number_v1_admin_new_numbers__tenant_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "engine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bolna",
+                    "pipecat"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Engine"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One client: what would be sent for it, and what the phone company asks for",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/{tenant_id}/application": {
+      "post": {
+        "description": "The verified legal name and the certificates on file, and the owner's name and GST number where the account needs them, go to that one company. Needs `X-Confirm-Action: send_business_papers:<tenant_id>:<engine>` and a fresh second factor. `number_papers_refused` means nothing was filed; a lost answer is finished by pressing Check, never by filing twice.",
+        "operationId": "send_application_v1_admin_new_numbers__tenant_id__application_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Confirm-Action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendPapersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send this client's documents to the phone company its number is rented from",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      },
+      "put": {
+        "operationId": "record_application_v1_admin_new_numbers__tenant_id__application_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordApplicationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Record an application filed by hand, and what became of it",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/{tenant_id}/application/check": {
+      "post": {
+        "operationId": "check_application_v1_admin_new_numbers__tenant_id__application_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask the phone company now where this client's application stands",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
+      "post": {
+        "description": "Refused with `new_number_not_taken_over` until the new number answers and the client said its callers have it. Its rent stops. Needs the same confirmation as every release.",
+        "operationId": "release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Number Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Confirm-Action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Give the old number up, once the new one has taken over",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/number-pricing": {
       "get": {
         "operationId": "current_price_v1_admin_number_pricing_get",
@@ -85594,7 +86720,7 @@
     },
     "/v1/admin/numbers/tenants/{tenant_id}/buy": {
       "post": {
-        "description": "Buys the named number at the voice platform and records it against this client. **This spends money and cannot be undone by retrying**: the vendor's purchase endpoint takes no idempotency key, so a repeat buys a second number and starts a second monthly rental. Refused with `number_taken` if the platform already holds the number, and with `number_series_not_purchasable` for a 140 or 160 series connection, which is taken on an Indian operator's own account and recorded here afterwards. The monthly rental is metered from the price accepted here.",
+        "description": "Buys the named number at the voice platform and records it against this client. **This spends money and cannot be undone by retrying**: the vendor's purchase endpoint takes no idempotency key, so a repeat buys a second number and starts a second monthly rental. Refused with `number_taken` if the platform already holds the number, and with `number_series_not_purchasable` for a 140 or 160 series connection, which is taken on an Indian operator's own account and recorded here afterwards. An Indian number is rented in the client's own name: refused with `number_application_not_accepted` until its documents are accepted there (`/v1/admin/new-numbers`). The monthly rental is metered from the price accepted here.",
         "operationId": "buy_number_v1_admin_numbers_tenants__tenant_id__buy_post",
         "parameters": [
           {
@@ -107842,7 +108968,7 @@
     },
     "/v1/compliance/kyc/documents": {
       "post": {
-        "description": "`slot` is `business` (kind `gst`, `incorporation` or `udyam`) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.",
+        "description": "`slot` is `business` (kind `gst`, `incorporation` or `udyam`), `business_second` (the same kinds, only while a further certificate is asked for the new number, D-1099) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.",
         "operationId": "upload_document_v1_compliance_kyc_documents_post",
         "requestBody": {
           "content": {
@@ -107881,7 +109007,7 @@
     },
     "/v1/compliance/kyc/documents/{document_id}": {
       "get": {
-        "description": "The business certificate on file, decrypted, so the account can see what it sent at any time. Only the `business` slot: the owner's ID is never handed back, and is deleted once a reviewer decides. Every view is audited.",
+        "description": "The business certificate on file, decrypted, so the account can see what it sent at any time. Only the business's certificates: the owner's ID is never handed back, and is deleted once a reviewer decides. Every view is audited.",
         "operationId": "download_own_certificate_v1_compliance_kyc_documents__document_id__get",
         "parameters": [
           {
@@ -120042,6 +121168,91 @@
         "summary": "Change a colleague's role (owner only)",
         "tags": [
           "tenancy"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/new-number": {
+      "get": {
+        "operationId": "read_new_number_v1_new_number_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewNumberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Where this business stands on the way to its new phone number",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "org:read"
+      }
+    },
+    "/v1/new-number/callers-told": {
+      "post": {
+        "description": "Refused with `new_number_still_forwards` while an existing number of this business still forwards to the old one, or its forward to the new one has not been tested.",
+        "operationId": "callers_have_it_v1_new_number_callers_told_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewNumberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say that callers have the new number, so the old one may go",
+        "tags": [
+          "campaigns"
+        ],
+        "x-calevate-permission": "org:manage"
+      }
+    },
+    "/v1/new-number/start": {
+      "post": {
+        "operationId": "start_new_number_v1_new_number_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewNumberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask for a phone number in the business's own name",
+        "tags": [
+          "campaigns"
         ],
         "x-calevate-permission": "org:manage"
       }

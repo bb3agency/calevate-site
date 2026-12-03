@@ -1633,6 +1633,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/new-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every client on the way to its new number, and whose turn it is
+         * @description Every open client that has a number or has started, the ones we can move first. `engine` plans for a platform where none was chosen for the client yet. Reads no phone company.
+         */
+        get: operations["list_new_numbers_v1_admin_new_numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/new-numbers/tell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to these clients about what is theirs to do next
+         * @description One email to each account's owners and billing address and one item on its bell, about the step it is on. `certificate` asks for a further certificate and takes one client. The note is shown to the client as written.
+         */
+        post: operations["tell_clients_v1_admin_new_numbers_tell_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/new-numbers/{tenant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One client: what would be sent for it, and what the phone company asks for */
+        get: operations["read_one_new_number_v1_admin_new_numbers__tenant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/new-numbers/{tenant_id}/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record an application filed by hand, and what became of it */
+        put: operations["record_application_v1_admin_new_numbers__tenant_id__application_put"];
+        /**
+         * Send this client's documents to the phone company its number is rented from
+         * @description The verified legal name and the certificates on file, and the owner's name and GST number where the account needs them, go to that one company. Needs `X-Confirm-Action: send_business_papers:<tenant_id>:<engine>` and a fresh second factor. `number_papers_refused` means nothing was filed; a lost answer is finished by pressing Check, never by filing twice.
+         */
+        post: operations["send_application_v1_admin_new_numbers__tenant_id__application_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/new-numbers/{tenant_id}/application/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the phone company now where this client's application stands */
+        post: operations["check_application_v1_admin_new_numbers__tenant_id__application_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the old number up, once the new one has taken over
+         * @description Refused with `new_number_not_taken_over` until the new number answers and the client said its callers have it. Its rent stops. Needs the same confirmation as every release.
+         */
+        post: operations["release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/number-pricing": {
         parameters: {
             query?: never;
@@ -1777,7 +1892,7 @@ export interface paths {
         put?: never;
         /**
          * Buy a number for this client — spends money, and is not retryable
-         * @description Buys the named number at the voice platform and records it against this client. **This spends money and cannot be undone by retrying**: the vendor's purchase endpoint takes no idempotency key, so a repeat buys a second number and starts a second monthly rental. Refused with `number_taken` if the platform already holds the number, and with `number_series_not_purchasable` for a 140 or 160 series connection, which is taken on an Indian operator's own account and recorded here afterwards. The monthly rental is metered from the price accepted here.
+         * @description Buys the named number at the voice platform and records it against this client. **This spends money and cannot be undone by retrying**: the vendor's purchase endpoint takes no idempotency key, so a repeat buys a second number and starts a second monthly rental. Refused with `number_taken` if the platform already holds the number, and with `number_series_not_purchasable` for a 140 or 160 series connection, which is taken on an Indian operator's own account and recorded here afterwards. An Indian number is rented in the client's own name: refused with `number_application_not_accepted` until its documents are accepted there (`/v1/admin/new-numbers`). The monthly rental is metered from the price accepted here.
          */
         post: operations["buy_number_v1_admin_numbers_tenants__tenant_id__buy_post"];
         delete?: never;
@@ -9675,7 +9790,7 @@ export interface paths {
         put?: never;
         /**
          * Upload the business certificate or the owner's ID
-         * @description `slot` is `business` (kind `gst`, `incorporation` or `udyam`) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.
+         * @description `slot` is `business` (kind `gst`, `incorporation` or `udyam`), `business_second` (the same kinds, only while a further certificate is asked for the new number, D-1099) or `owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The owner's ID is deleted once a reviewer decides, or after 30 days if nobody does.
          */
         post: operations["upload_document_v1_compliance_kyc_documents_post"];
         delete?: never;
@@ -9693,7 +9808,7 @@ export interface paths {
         };
         /**
          * Open this business's own certificate
-         * @description The business certificate on file, decrypted, so the account can see what it sent at any time. Only the `business` slot: the owner's ID is never handed back, and is deleted once a reviewer decides. Every view is audited.
+         * @description The business certificate on file, decrypted, so the account can see what it sent at any time. Only the business's certificates: the owner's ID is never handed back, and is deleted once a reviewer decides. Every view is audited.
          */
         get: operations["download_own_certificate_v1_compliance_kyc_documents__document_id__get"];
         put?: never;
@@ -14357,6 +14472,60 @@ export interface paths {
         patch: operations["set_member_role_v1_members__user_id__patch"];
         trace?: never;
     };
+    "/v1/new-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where this business stands on the way to its new phone number */
+        get: operations["read_new_number_v1_new_number_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/new-number/callers-told": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that callers have the new number, so the old one may go
+         * @description Refused with `new_number_still_forwards` while an existing number of this business still forwards to the old one, or its forward to the new one has not been tested.
+         */
+        post: operations["callers_have_it_v1_new_number_callers_told_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/new-number/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for a phone number in the business's own name */
+        post: operations["start_new_number_v1_new_number_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notifications": {
         parameters: {
             query?: never;
@@ -18282,7 +18451,7 @@ export interface components {
             /** E164 */
             e164: string;
             /** First Period */
-            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period") | null;
+            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period" | "covered") | null;
             /**
              * Number Id
              * Format: uuid
@@ -20415,6 +20584,8 @@ export interface components {
             e164: string;
             /** Engine Number Ref */
             engine_number_ref: string;
+            /** First Period */
+            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period" | "covered") | null;
             /**
              * Id
              * Format: uuid
@@ -23973,6 +24144,13 @@ export interface components {
             studio: boolean;
             /** Volume */
             volume: string | null;
+        };
+        /** ClientsToldOut */
+        ClientsToldOut: {
+            /** Passed Over */
+            passed_over: number;
+            /** Told */
+            told: number;
         };
         /**
          * CloneConsentOut
@@ -29428,6 +29606,21 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * ForwardedOut
+         * @description A number this business's callers already ring.
+         */
+        ForwardedOut: {
+            /** E164 */
+            e164: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reaches New */
+            reaches_new: boolean;
+        };
         /** ForwardingOut */
         ForwardingOut: {
             /** Calevate Numbers */
@@ -31285,6 +31478,107 @@ export interface components {
             saved: boolean;
             /** Team Addresses */
             team_addresses: number;
+        };
+        /** JourneyApplicationOut */
+        JourneyApplicationOut: {
+            /** By Hand */
+            by_hand: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reference */
+            reference: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "sending" | "submitted" | "accepted" | "rejected" | "suspended" | "expired" | "unknown";
+        };
+        /** JourneyDetailOut */
+        JourneyDetailOut: {
+            /** Gstin */
+            gstin: string | null;
+            journey: components["schemas"]["JourneyOut"];
+            /** Legal Name */
+            legal_name: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Papers */
+            papers: components["schemas"]["PaperOut"][];
+            /** Wanted */
+            wanted: components["schemas"]["WantedPaperOut"][];
+        };
+        /** JourneyNumberOut */
+        JourneyNumberOut: {
+            /** Answers */
+            answers: boolean;
+            /** E164 */
+            e164: string;
+            /** Held By */
+            held_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** JourneyOut */
+        JourneyOut: {
+            /** Account */
+            account: ("plivo" | "bolna" | "exotel" | "other") | null;
+            /** Account Label */
+            account_label: string | null;
+            application: components["schemas"]["JourneyApplicationOut"] | null;
+            /** Can Send */
+            can_send: boolean;
+            /** Certificate Wanted */
+            certificate_wanted: ("registration" | "gst") | null;
+            /** Client */
+            client: string;
+            /** Engine */
+            engine: ("bolna" | "pipecat") | null;
+            /** In Own Name */
+            in_own_name: boolean;
+            /** Kyc Status */
+            kyc_status: string | null;
+            /** New Numbers */
+            new_numbers: components["schemas"]["JourneyNumberOut"][];
+            /** Note */
+            note: string | null;
+            /** Old Numbers */
+            old_numbers: components["schemas"]["JourneyNumberOut"][];
+            /** Sends */
+            sends: boolean;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "business" | "review" | "certificate" | "send" | "approval" | "fix" | "number" | "confirm" | "switch" | "line" | "callers" | "release" | "done";
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Told At */
+            told_at: string | null;
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "client" | "us" | "phone_company" | "nobody";
+        };
+        /** JourneysOut */
+        JourneysOut: {
+            /** Clients */
+            clients: components["schemas"]["JourneyOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * KbDriftOut
@@ -34097,6 +34391,26 @@ export interface components {
              */
             status: "draft" | "live" | "paused" | "off";
         };
+        /** NewNumberOut */
+        NewNumberOut: {
+            /** Certificate */
+            certificate: ("registration" | "gst") | null;
+            /** E164 */
+            e164: string | null;
+            /** Forwarded */
+            forwarded: components["schemas"]["ForwardedOut"][];
+            /** Inr Per Month */
+            inr_per_month: string | null;
+            /** Note */
+            note: string | null;
+            /** Old E164 */
+            old_e164: string | null;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "not_started" | "business" | "certificate" | "waiting" | "confirm" | "line" | "callers" | "done";
+        };
         /** NewStatusPostIn */
         NewStatusPostIn: {
             /**
@@ -35217,6 +35531,23 @@ export interface components {
             trial: "running" | "ended" | "none";
             /** Via */
             via: string | null;
+        };
+        /**
+         * PaperOut
+         * @description A certificate on file that would be sent.
+         */
+        PaperOut: {
+            /** Content Type */
+            content_type: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
         };
         /** ParamIn */
         ParamIn: {
@@ -37448,7 +37779,7 @@ export interface components {
             /** E164 */
             e164: string;
             /** First Period */
-            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period") | null;
+            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period" | "covered") | null;
             /** Inbound Line Id */
             inbound_line_id?: string | null;
             /** Inr Per Month */
@@ -38219,6 +38550,23 @@ export interface components {
              */
             status: "granted" | "withdrawn";
         };
+        /** RecordApplicationIn */
+        RecordApplicationIn: {
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "bolna" | "pipecat";
+            /** Reason */
+            reason?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "submitted" | "accepted" | "rejected";
+        };
         /** RecordCallConsentIn */
         RecordCallConsentIn: {
             /** Call Id */
@@ -38326,7 +38674,7 @@ export interface components {
             /** E164 */
             e164: string;
             /** First Period */
-            first_period?: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period") | null;
+            first_period?: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period" | "covered") | null;
             /** Move Refusal */
             move_refusal?: string | null;
             /**
@@ -40064,6 +40412,14 @@ export interface components {
             not_sent?: string | null;
             /** Sent */
             sent?: string | null;
+        };
+        /** SendPapersIn */
+        SendPapersIn: {
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "bolna" | "pipecat";
         };
         /** SentIn */
         SentIn: {
@@ -42339,6 +42695,17 @@ export interface components {
             phone_number_id?: string | null;
             /** Template */
             template: string;
+        };
+        /** TellIn */
+        TellIn: {
+            /** Certificate */
+            certificate?: ("registration" | "gst") | null;
+            /** Engine */
+            engine?: ("bolna" | "pipecat") | null;
+            /** Note */
+            note?: string | null;
+            /** Tenant Ids */
+            tenant_ids: string[];
         };
         /** TellTeamStep */
         TellTeamStep: {
@@ -45975,6 +46342,20 @@ export interface components {
              */
             test_calls_only: boolean;
         };
+        /** WantedPaperOut */
+        WantedPaperOut: {
+            /**
+             * Certificate
+             * @enum {string}
+             */
+            certificate: "registration" | "gst";
+            /** Must */
+            must: boolean;
+            /** Name */
+            name: string;
+            /** On File */
+            on_file: boolean;
+        };
         /** WebhookAck */
         WebhookAck: {
             /** Amount Inr */
@@ -49553,6 +49934,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMeOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_new_numbers_v1_admin_new_numbers_get: {
+        parameters: {
+            query?: {
+                engine?: ("bolna" | "pipecat") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneysOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    tell_clients_v1_admin_new_numbers_tell_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TellIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientsToldOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_one_new_number_v1_admin_new_numbers__tenant_id__get: {
+        parameters: {
+            query?: {
+                engine?: ("bolna" | "pipecat") | null;
+            };
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    record_application_v1_admin_new_numbers__tenant_id__application_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordApplicationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    send_application_v1_admin_new_numbers__tenant_id__application_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Confirm-Action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendPapersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_application_v1_admin_new_numbers__tenant_id__application_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Confirm-Action"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+                number_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -73474,6 +74090,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_new_number_v1_new_number_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewNumberOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    callers_have_it_v1_new_number_callers_told_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewNumberOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    start_new_number_v1_new_number_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewNumberOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

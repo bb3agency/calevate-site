@@ -130,6 +130,7 @@ async def buy_number(
     agent_id: UUID | None,
     purpose: str | None,
     direction: str = "inbound",
+    application_ref: str | None = None,
 ) -> BoughtNumber:
     """Buy `e164` for this tenant, then record it. **Irreversible at step two.**
 
@@ -139,6 +140,9 @@ async def buy_number(
     a value at all, and a purchase without one is refused rather than recorded — a number
     with no rental on file is a number the monthly meter will silently skip for ever, which
     is precisely the leak this whole decision had to close.
+
+    `application_ref` is this client's own accepted application: the number is rented in its name
+    (`campaigns/new_number_papers.application_for`).
 
     THE SERIES IS READ OUT OF THE NUMBER, NEVER ASSERTED. `series_for_e164` is the same
     authority `agents/service.provision_number` uses, and a bought number whose own prefix
@@ -205,6 +209,7 @@ async def buy_number(
             e164=e164,
             provider=provider,
             purpose=purpose,
+            application_ref=application_ref,
         )
     )
     ref = bought.engine_number_ref

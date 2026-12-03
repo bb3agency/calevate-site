@@ -200,6 +200,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.campaigns.archive_admin_routes import router as campaign_archive_admin_router
     from apps.api.campaigns.engine_number_routes import router as own_numbers_router
     from apps.api.campaigns.improve_routes import router as campaign_improve_router
+    from apps.api.campaigns.new_number_routes import admin_router as new_numbers_admin_router
+    from apps.api.campaigns.new_number_routes import router as new_number_router
     from apps.api.campaigns.number_pricing_routes import (
         router as number_pricing_router,
     )
@@ -457,6 +459,8 @@ def _mount_routers(application: FastAPI) -> None:
     # campaigns package because that module owns `phone_numbers`.
     application.include_router(own_numbers_router)
     application.include_router(numbers_router)
+    application.include_router(new_number_router)
+    application.include_router(new_numbers_admin_router)
     # What a number-month costs a client, attested by an operator. Admin realm, its own
     # `/v1/admin/number-pricing` prefix rather than a path under `admin_router`, which owns
     # `/v1/admin/tenants/{tenant_id}` and would swallow a literal segment beside it.

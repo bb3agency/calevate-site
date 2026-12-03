@@ -177,6 +177,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "phone_number_holds": "numbers",
     "number_holders": "numbers",
     "engine_number_purchases": "numbers",
+    "new_number_tasks": "numbers",
+    "number_applications": "numbers",
     "forwarded_lines": "numbers",
     "forwarding_tests": "numbers",
     "forwarding_test_legs": "numbers",

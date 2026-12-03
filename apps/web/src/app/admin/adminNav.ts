@@ -22,6 +22,7 @@ import {
   MessageCircle,
   MessageSquareWarning,
   PhoneCall,
+  PhoneIncoming,
   PhoneOff,
   ShieldUser,
   SlidersHorizontal,
@@ -140,6 +141,14 @@ export const ADMIN_NAV: NavGroup[] = [
         icon: BadgeCheck,
         permission: "admin:tenants",
         action: "open the identity review queue",
+      },
+      {
+        // D-1099: every client on the way to its new number, and the one next action for each.
+        href: "/admin/new-numbers",
+        label: "New numbers",
+        icon: PhoneIncoming,
+        permission: "admin:tenants",
+        action: "open the clients getting a new number",
       },
       {
         // D-941 amended: the numbers clients authorised us to register with the telephone

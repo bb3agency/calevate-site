@@ -58,7 +58,10 @@ from apps.api.db.result import rowcount_of
 
 log = get_logger(__name__)
 
-DocumentSlot = Literal["business", "owner_id"]
+DocumentSlot = Literal["business", "owner_id", "business_second"]
+#: The slots a certificate of the business lives in. `business_second` holds the further one a
+#: phone company asked for (D-1099): added to a verified record without opening it again.
+CERTIFICATE_SLOTS: Final = ("business", "business_second")
 
 #: The numbering application's `documentKind` values (send-business-details.md:513-522).
 BUSINESS_DOCUMENT_KINDS: Final = ("gst", "incorporation", "udyam")
@@ -202,6 +205,8 @@ def assert_kind_fits_slot(*, slot: str, kind: str) -> DocumentSlot:
     """The slot/kind pairing the CHECK constraint enforces, refused with a sentence first."""
     if slot == "business" and kind in BUSINESS_DOCUMENT_KINDS:
         return "business"
+    if slot == "business_second" and kind in BUSINESS_DOCUMENT_KINDS:
+        return "business_second"
     if slot == "owner_id" and kind in OWNER_ID_KINDS:
         return "owner_id"
     if slot == "owner_id" and kind == RETIRED_AADHAAR_KIND:
@@ -448,6 +453,7 @@ async def delete_requested_documents(tenant_id: UUID, pending: list[PendingDelet
 
 __all__ = [
     "BUSINESS_DOCUMENT_KINDS",
+    "CERTIFICATE_SLOTS",
     "KYC_MAX_DOCUMENT_BYTES",
     "KYC_MAX_FILENAME_CHARS",
     "OWNER_ID_KINDS",

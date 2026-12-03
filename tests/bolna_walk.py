@@ -673,6 +673,9 @@ async def numbers(world: World) -> None:
     ops = world.operator
     wanted = (await ops.ask("GET", "/v1/admin/numbers/available?country=IN"))[0]
     path = f"/v1/admin/numbers/tenants/{client.tenant}"
+    await verify_kyc_and_pledge_for_tests(client.tenant)
+    accepted = {"engine": "bolna", "status": "accepted", "reference": str(uuid.uuid4())}
+    await ops.ask("PUT", f"/v1/admin/new-numbers/{client.tenant}/application", accepted)
     bought = await ops.ask(
         "POST",
         f"{path}/buy",

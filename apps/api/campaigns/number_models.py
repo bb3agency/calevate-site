@@ -31,6 +31,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -40,7 +41,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from apps.api.db.base import Base, PKMixin
+from apps.api.db.base import Base, PKMixin, TimestampMixin
 
 #: Is the connection registered to a person or to a registered business? The operator asks
 #: for different documents for each, so it is recorded rather than inferred from whether a
@@ -104,9 +105,6 @@ class NumberPriceAttestation(PKMixin, Base):
     )
 
 
-__all__ = ["HOLDER_TYPES", "NumberHolder", "NumberPriceAttestation"]
-
-
 class EngineNumberPurchase(PKMixin, Base):
     """One request to rent a number in a client's own ThinnestAI workspace (D-693).
 
@@ -152,3 +150,89 @@ class EngineNumberPurchase(PKMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class NumberApplication(PKMixin, TimestampMixin, Base):
+    """A business's documents at one account its number is rented from (D-1099, migration
+    e7b2c9d4f1a6). One row per account, moved on by its answer. `sending` is committed before the
+    account is asked, so a lost answer is looked up and never sent twice. `note` is the account's
+    own reason, for operators: it names vendors (D-679)."""
+
+    __tablename__ = "number_applications"
+    __table_args__ = (
+        CheckConstraint("account IN ('plivo', 'bolna', 'exotel', 'other')", name="account_enum"),
+        CheckConstraint(
+            "status IN ('sending', 'submitted', 'accepted', 'rejected', 'suspended', 'expired', "
+            "'unknown')",
+            name="status_enum",
+        ),
+        CheckConstraint("filed_by IN ('request', 'hand')", name="filed_by_enum"),
+        CheckConstraint(
+            "vendor_ref IS NULL OR vendor_ref ~ '^[A-Za-z0-9._:/-]{1,128}$'",
+            name="vendor_ref_shape",
+        ),
+        CheckConstraint("note IS NULL OR char_length(note) <= 1000", name="note_bounded"),
+        UniqueConstraint("tenant_id", "account"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    account: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    vendor_ref: Mapped[str | None] = mapped_column(Text)
+    #: Sent by us through the account's own request, or filed by a person who recorded it here.
+    filed_by: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Part of the name we file under: a lapsed application is replaced by another.
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    note: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class NewNumberTask(PKMixin, TimestampMixin, Base):
+    """One client on its way to its new number (D-1099). Holds only what no other row does; where
+    the client stands is `campaigns/new_numbers.read_journey`."""
+
+    __tablename__ = "new_number_tasks"
+    __table_args__ = (
+        CheckConstraint("engine IS NULL OR engine IN ('bolna', 'pipecat')", name="engine_enum"),
+        CheckConstraint(
+            "certificate_wanted IS NULL OR certificate_wanted IN ('registration', 'gst')",
+            name="certificate_enum",
+        ),
+        CheckConstraint(
+            "(certificate_wanted IS NULL) = (certificate_asked_at IS NULL)",
+            name="certificate_asked",
+        ),
+        CheckConstraint(
+            "ask_note IS NULL OR char_length(ask_note) <= 500", name="ask_note_bounded"
+        ),
+        UniqueConstraint("tenant_id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: The platform whose account it is got on; None: the one offered first.
+    engine: Mapped[str | None] = mapped_column(Text)
+    #: A certificate the account needs and we do not hold, and since when we ask for it.
+    certificate_wanted: Mapped[str | None] = mapped_column(Text)
+    certificate_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The operator's own words to the client. Never the account's: those name vendors.
+    ask_note: Mapped[str | None] = mapped_column(Text)
+    #: The step the client was last written to about, and when.
+    told_step: Mapped[str | None] = mapped_column(Text)
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The client said its callers have the new number.
+    callers_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+__all__ = [
+    "HOLDER_TYPES",
+    "EngineNumberPurchase",
+    "NewNumberTask",
+    "NumberApplication",
+    "NumberHolder",
+    "NumberPriceAttestation",
+]

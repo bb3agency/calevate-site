@@ -40,6 +40,7 @@ from redis.exceptions import RedisError
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
 from apps.api.reliability.call_claims import (
     callback_address,
@@ -331,7 +332,7 @@ class PlivoCarrier:
         cfg = get_settings()
         return bool(cfg.plivo_auth_id and cfg.plivo_auth_token)
 
-    async def _request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
+    async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
         cfg = get_settings()
         if not cfg.plivo_auth_id or not cfg.plivo_auth_token:
             raise _not_ready("Plivo", "PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN")
@@ -348,7 +349,7 @@ class PlivoCarrier:
         self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
     ) -> str:
         base = get_settings().webhook_base_url
-        answered = await self._request(
+        answered = await self.request(
             "POST",
             "/Call/",
             route="/Call/",
@@ -380,7 +381,7 @@ class PlivoCarrier:
             raise ValueError("a call is hung up by its id")
         for path in (f"/Call/{safe}/", f"/Request/{safe}/"):
             try:
-                await self._request("DELETE", path, route=path.replace(safe, "{id}"))
+                await self.request("DELETE", path, route=path.replace(safe, "{id}"))
             except EngineRejectedError as exc:
                 if not exc.object_absent:
                     raise
@@ -401,7 +402,7 @@ class PlivoCarrier:
             number=number,
         )
         safe = quote(carrier_call_id, safe="")
-        await self._request(
+        await self.request(
             "POST",
             f"/Call/{safe}/",
             route="/Call/{id}/",
@@ -412,7 +413,7 @@ class PlivoCarrier:
         """The call record of one that is over, else the live call ("Retrieve a Call" and
         "Retrieve a Live Call", `plivo/voice_api_calls.md`)."""
         safe = quote(carrier_call_id, safe="")
-        record = await self._request(
+        record = await self.request(
             "GET", f"/Call/{safe}/", route="/Call/{id}/", absent_is_success=True
         )
         if record.get("call_uuid"):
@@ -433,7 +434,7 @@ class PlivoCarrier:
                 duration_s=duration,
                 cause=cause[:64],
             )
-        live = await self._request(
+        live = await self.request(
             "GET",
             f"/Call/{safe}/",
             route="/Call/{id}/?status=live",
@@ -453,13 +454,17 @@ class PlivoCarrier:
         )
 
     async def ping(self) -> None:
-        await self._request("GET", "/", route="/")
+        await self.request("GET", "/", route="/")
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
         params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
+        if query.country == "IN":
+            # A business application covers one number type, and ours are filed for this one
+            # (`numbers_phone-numbers.md`, `compliance_application_id`).
+            params["type"] = PLIVO_NUMBER_TYPE
         if query.pattern:
             params["pattern"] = query.pattern
-        found = await self._request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
+        found = await self.request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
         return [
             AvailableNumber(
                 e164=plus(row.get("number")),
@@ -472,15 +477,25 @@ class PlivoCarrier:
         ]
 
     async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
-        """An Indian number is rented under an accepted business application; with none named
-        Plivo takes the account's own (`numbers_phone-numbers.md`, "Compliance Errors")."""
+        """An Indian number is rented under an accepted business application. Ours always names
+        the client's: with none named Plivo takes "the most recent accepted application"
+        (`numbers_phone-numbers.md`, `compliance_application_id`), which is another client's."""
         assert spec.e164 is not None
+        if spec.country == "IN" and spec.application_ref is None:
+            raise application_not_accepted()
         number = _digits(spec.e164)
-        await self._request(
+        await self.request(
             "POST",
             f"/PhoneNumber/{number}/",
             route="/PhoneNumber/{number}/",
-            json={"app_id": await self._application()},
+            json={
+                "app_id": await self._application(),
+                **(
+                    {"compliance_application_id": spec.application_ref}
+                    if spec.application_ref
+                    else {}
+                ),
+            },
         )
         return ProvisionedNumber(
             e164=spec.e164, provider="plivo", engine_number_ref=number, engine_owned=True
@@ -488,7 +503,7 @@ class PlivoCarrier:
 
     async def release(self, e164: E164, ref: str) -> None:
         number = _digits(e164)
-        await self._request(
+        await self.request(
             "DELETE", f"/Number/{number}/", route="/Number/{number}/", absent_is_success=True
         )
 
@@ -496,7 +511,7 @@ class PlivoCarrier:
         held: list[ProvisionedNumber] = []
         offset = 0
         while True:
-            page = await self._request(
+            page = await self.request(
                 "GET", "/Number/", route="/Number/", params={"limit": 20, "offset": offset}
             )
             rows = [r for r in page.get("objects") or () if isinstance(r, dict)]
@@ -518,7 +533,7 @@ class PlivoCarrier:
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
         number = _digits(e164)
-        await self._request(
+        await self.request(
             "POST",
             f"/Number/{number}/",
             route="/Number/{number}/",
@@ -534,7 +549,7 @@ class PlivoCarrier:
             "hangup_url": callback_address(base, "plivo", "hangup"),
             "hangup_method": "POST",
         }
-        page = await self._request(
+        page = await self.request(
             "GET",
             "/Application/",
             route="/Application/",
@@ -544,14 +559,14 @@ class PlivoCarrier:
             if isinstance(row, dict) and row.get("app_name") == self._APPLICATION:
                 app_id = str(row.get("app_id"))
                 if any(row.get(k) != v for k, v in wanted.items()):
-                    await self._request(
+                    await self.request(
                         "POST",
                         f"/Application/{app_id}/",
                         route="/Application/{id}/",
                         json=wanted,
                     )
                 return app_id
-        made = await self._request(
+        made = await self.request(
             "POST",
             "/Application/",
             route="/Application/",

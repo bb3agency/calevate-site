@@ -21,6 +21,8 @@ export function firstPeriodPhrase(period: FirstPeriod | undefined, inrPerMonth: 
       return `${monthly} a month, free during the trial; charging starts at the first renewal after it.`;
     case "closed":
       return "Account closed: nothing charged.";
+    case "covered":
+      return `${monthly} a month, from when its old number is given up.`;
     case "replayed":
       return "Already charged for this period.";
     default:

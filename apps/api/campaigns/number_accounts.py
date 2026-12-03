@@ -165,6 +165,9 @@ async def record_held_number(
 
     The handle and the rent are read from the account's own list: a hand-typed handle is the
     value most likely to be wrong, and a number the account does not hold answers nobody."""
+    # Both read this module.
+    from apps.api.campaigns import new_number_papers, new_numbers
+
     engine = engine_holding(provider)
     assert engine is not None
     if is_platform_line(e164):
@@ -181,6 +184,9 @@ async def record_held_number(
             "This number is not in our account there.",
             remediation="Buy or bring it there first, then record it here.",
         )
+    await new_number_papers.put_in_own_name(
+        session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
+    )
     # Every number in our account bills us unless the platform says somebody else rents it.
     ours = held.engine_owned is not False
     number_id = await agents_service.provision_number(
@@ -196,6 +202,7 @@ async def record_held_number(
         engine_owned=ours,
         monthly_rental_usd=held.monthly_rental_usd,
     )
+    await new_numbers.given(session, tenant_id=tenant_id, number_id=number_id, engine=engine)
     if ours:
         await price_from_today(session, tenant_id=tenant_id, number_id=number_id)
     log.info(
