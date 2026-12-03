@@ -161,6 +161,8 @@ class EngineLeftOut(_Out):
     #: Copies of clients' documents.
     documents: int
     numbers: int
+    #: Of those numbers, the ones a client's callers ring or its campaigns call from.
+    numbers_in_use: int
 
 
 class MoveOneOut(_Out):

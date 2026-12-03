@@ -28658,6 +28658,10 @@
             "title": "Numbers",
             "type": "integer"
           },
+          "numbers_in_use": {
+            "title": "Numbers In Use",
+            "type": "integer"
+          },
           "routes": {
             "title": "Routes",
             "type": "integer"
@@ -28671,7 +28675,8 @@
           "working",
           "routes",
           "documents",
-          "numbers"
+          "numbers",
+          "numbers_in_use"
         ],
         "title": "EngineLeftOut",
         "type": "object"

@@ -224,3 +224,14 @@ def test_no_tier_is_chosen_on_an_engine_that_runs_its_own_models() -> None:
         assert llm_tiers.resolve_tier_choice(None, current_model="gpt-4o-mini", field="x") is None
     assert refused.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
     assert refused.value.detail == llm_tiers.TIER_INCLUDED_NOTE
+
+
+def test_no_tier_is_chosen_where_our_keys_run_the_call() -> None:
+    """On Bolna and our own loop the choice changed nothing: the page offered Plus and Pro, and
+    told the client the model answering their calls was "not on yet"."""
+    from apps.api.engine.fake import FakeEngine
+    from tests.hosted_voice_fakes import selected
+
+    for name in ("bolna", "pipecat"):
+        with selected(FakeEngine(name=name)):
+            assert not llm_tiers.tiers_choosable()

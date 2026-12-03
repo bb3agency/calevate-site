@@ -30,6 +30,7 @@ from decimal import Decimal
 from typing import Final, get_args
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, LlmTier
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -185,13 +186,16 @@ TIER_INCLUDED_NOTE: Final = "The language model is included in your per-minute p
 
 
 def tiers_choosable() -> bool:
-    """May a client choose a tier at all? Not on an engine that runs its own models
+    """May a client choose a tier at all? Not where our keys run the call
+    (`OWN_KEY_ENGINES`): every agent answers on the model an operator set
+    (`own_model.own_model_for`). And not on an engine that runs its own models
     (ThinnestAI): the tier settings point at models that engine never runs, and Calevate
     offers there only the engine's models included in the per-minute price, chosen by an
     operator (founder, 11 Oct 2026, D-750). Refusing a choice, rather than storing one that
     changes nothing, keeps the screen from claiming a control it does not have. Clearing a
     choice (`None`) stays allowed so an old one can be removed."""
-    return not isinstance(get_engine(), HoldsCatalogue)
+    engine = get_engine()
+    return engine.name not in OWN_KEY_ENGINES and not isinstance(engine, HoldsCatalogue)
 
 
 def resolve_tier_choice(

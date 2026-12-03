@@ -31,7 +31,7 @@ const AROUND = {
   },
   "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
-  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0 },
+  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0, numbers_in_use: 0 },
 };
 
 function ready(): EngineSwitch {
@@ -209,12 +209,13 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: { agents: [] },
-      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
-      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
+      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
+      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 1 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
     expect(calls.some((r) => r.path.endsWith("/gone"))).toBe(false);
     const asked = await screen.findByRole("dialog", { name: /gone for good/ });
+    expect(within(asked).getByText("1 number still in use by clients")).toBeTruthy();
     expect(within(asked).getByText(/2 agents and 1 number/)).toBeTruthy();
     fireEvent.click(within(asked).getByRole("button", { name: "Close its records" }));
     await waitFor(() => {
@@ -227,7 +228,7 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch": NOT_READY,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: SETUP_AGENTS,
-      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0 },
+      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0, numbers_in_use: 0 },
     });
     const button = await screen.findByRole<HTMLButtonElement>("button", {
       name: "This engine is gone",
