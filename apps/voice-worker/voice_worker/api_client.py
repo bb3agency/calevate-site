@@ -9,6 +9,7 @@ with no transcript.
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
@@ -30,9 +31,13 @@ from loguru import logger
 
 from voice_worker.settings import WorkerSettings
 
-#: The API answers `open` in well under a second; the second try covers one dropped connection.
-#: Opening twice returns the same session.
+#: The API answers `open` in well under a second. The tries after the first cover an API that is
+#: restarting, for as long as a caller waits on a quiet line. Opening twice returns the same
+#: session.
 OPEN_TIMEOUT_S: Final = 3.0
+OPEN_WAITS_S: Final = (0.2, 1.0, 2.0, 3.0)
+#: No try starts later than this, however slowly the ones before it failed.
+OPEN_PATIENCE_S: Final = 8.0
 #: How long the caller hears nothing but "one moment" before the agent says it did not work.
 TOOL_TIMEOUT_S: Final = 6.0
 HAND_OVER_TIMEOUT_S: Final = 8.0
@@ -82,7 +87,11 @@ class ApiClient:
 
     async def open(self, request: OpenSession) -> VoiceSession | RefusedSession:
         answered: httpx.Response | None = None
-        for _ in range(2):
+        give_up = time.monotonic() + OPEN_PATIENCE_S
+        for wait in (0.0, *OPEN_WAITS_S):
+            if time.monotonic() + wait > give_up:
+                break
+            await asyncio.sleep(wait)
             try:
                 answered = await self._http.post(
                     f"{self._base}{SESSIONS_PATH}/open",
