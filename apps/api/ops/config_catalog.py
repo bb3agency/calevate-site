@@ -385,10 +385,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "How agents know the caller has finished",
-        "Silence: the pause alone ends the turn. Ear: it also waits when a sentence or a phone "
-        "number is not complete.",
+        "Silence: the pause alone ends the turn. Ear: an unfinished sentence is waited for too.",
         _OWN_LOOP,
-        details="One agent can be put on another way on its own page.",
+        details="Ear waits for the rest of a phone number as well. One agent can be put on another "
+        "way on its own page.",
     ),
     "own_loop_unfinished_wait_ms": _m(
         "voice-engine",
