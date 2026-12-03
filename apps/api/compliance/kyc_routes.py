@@ -67,6 +67,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns import new_numbers
 from apps.api.campaigns.provisioning import number_purchase_available
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc import (
@@ -78,6 +79,7 @@ from apps.api.compliance.kyc import (
     submit_for_manual_review,
 )
 from apps.api.compliance.kyc_documents import (
+    CERTIFICATE_SLOTS,
     KYC_MAX_DOCUMENT_BYTES,
     RETIRED_AADHAAR_KIND,
     KycDocumentRow,
@@ -627,9 +629,10 @@ async def save_details(
     openapi_extra=permission_meta("org:manage"),
     summary="Upload the business certificate or the owner's ID",
     description=(
-        "`slot` is `business` (kind `gst`, `incorporation` or `udyam`) or `owner_id` (kind "
-        "`pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at most 5 MB, "
-        "a filename of at most 99 characters. Files are encrypted before storage. The "
+        "`slot` is `business` (kind `gst`, `incorporation` or `udyam`), `business_second` (the "
+        "same kinds, only while a further certificate is asked for the new number, D-1099) or "
+        "`owner_id` (kind `pan_card`; an Aadhaar copy is refused, D-696). PDF, JPEG or PNG, at "
+        "most 5 MB, a filename of at most 99 characters. Files are encrypted before storage. The "
         "owner's ID is deleted once a reviewer decides, or after 30 days if nobody does."
     ),
 )
@@ -655,7 +658,13 @@ async def upload_document(
         )
     checked_slot = assert_kind_fits_slot(slot=slot, kind=kind)
     record = await read_kyc(session, tenant_id=principal.tenant_id)
-    if record.is_verified:
+    if checked_slot == "business_second":
+        # Asked for after verification, for the number and not for the check, so the lock below
+        # is not about it.
+        await new_numbers.assert_certificate_asked(
+            session, tenant_id=principal.tenant_id, kind=kind
+        )
+    elif record.is_verified:
         raise ProblemError.business_rule(
             "kyc_documents_locked",
             "Your business is verified, so the certificate can no longer be changed."
@@ -663,7 +672,7 @@ async def upload_document(
             else "Your business is verified, so these documents can no longer be changed.",
             remediation="Contact support if your registration details have changed.",
         )
-    if record.status in ("submitted", "in_review"):
+    elif record.status in ("submitted", "in_review"):
         raise ProblemError.business_rule(
             "kyc_documents_locked",
             "These documents are with our review team, so they cannot be replaced here.",
@@ -735,8 +744,8 @@ DOCUMENT_SUFFIX = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "
     summary="Open this business's own certificate",
     description=(
         "The business certificate on file, decrypted, so the account can see what it sent "
-        "at any time. Only the `business` slot: the owner's ID is never handed back, and is "
-        "deleted once a reviewer decides. Every view is audited."
+        "at any time. Only the business's certificates: the owner's ID is never handed back, and "
+        "is deleted once a reviewer decides. Every view is audited."
     ),
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
@@ -753,8 +762,11 @@ async def download_own_certificate(
     from apps.workers.storage import read_kb_object
 
     async with tenant_session(principal.tenant_id) as scoped:
-        row = (await current_documents(scoped, tenant_id=principal.tenant_id)).get("business")
-        if row is None or row.id != document_id or not row.held:
+        held = await current_documents(scoped, tenant_id=principal.tenant_id)
+        row = next(
+            (held[s] for s in CERTIFICATE_SLOTS if s in held and held[s].id == document_id), None
+        )
+        if row is None or not row.held:
             raise ProblemError.not_found("Document")
         ciphertext = await read_kb_object(row.object_key)
         if ciphertext is None:

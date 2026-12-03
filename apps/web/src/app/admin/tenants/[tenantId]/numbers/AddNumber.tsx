@@ -32,7 +32,6 @@ import {
   Skeleton,
   formatPhone,
 } from "@/components/ui";
-import { formatPayableINR } from "@/lib/numberDisplay";
 import { useProvisionNumber } from "@/lib/api/admin";
 import {
   useBuyNumber,
@@ -44,6 +43,7 @@ import { searchDigits } from "@/lib/api/ownNumbers";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { firstPeriodPhrase } from "./firstPeriod";
 import { RecordTypedNumber } from "./RecordTypedNumber";
 
 type Direction = "inbound" | "outbound" | "both";
@@ -330,7 +330,7 @@ function NewNumber({
       `${answeredBy(data.answered_by_line, direction)} ${
         data.client_inr_per_month === null
           ? "They pay nothing until a number price is set."
-          : `They pay ${formatPayableINR(data.client_inr_per_month)} a month.`
+          : firstPeriodPhrase(data.first_period, data.client_inr_per_month)
       }`,
   });
   const [chosen, setChosen] = useState<string | null>(null);

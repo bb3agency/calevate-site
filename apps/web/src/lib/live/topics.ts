@@ -318,6 +318,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   numbers: [
     "attention",
     "own-numbers",
+    // A client's way to its new number (D-1099), and the operators' list of them all.
+    "new-number",
+    "admin/new-numbers",
     "campaign-numbers",
     "forwarding",
     // The declaration lists the rented numbers and which agent numbers are undeclared.

@@ -62,7 +62,9 @@ in `SUBPROCESSOR-REGISTER.md`.
 - Does: "The calling numbers and the phone line the calls run over. The numbers are rented either
   from the voice platform in the next row or from a phone carrier where we hold our own account."
 - Receives: "The caller's and the called number, when each call happened and how long it lasted,
-  and the sound of the call as it is carried."
+  and the sound of the call as it is carried. To rent a number in a business's own name: the
+  business's legal name, its GST number, its registration or GST certificate and, at one company,
+  the owner's name."
 - Location: "An Indian number is carried by an Indian phone network. Where the carrier keeps its
   records has not been verified for every carrier we can use."
 - Status: "Core: every call is carried by one of them."

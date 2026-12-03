@@ -1,0 +1,220 @@
+"""The work between the presses on a client's way to its new number (D-1099).
+
+- `notify_new_number` (outbox, promised by `campaigns/new_numbers.tell_client`): one email to the
+  account's owners and billing address and one item on its bell, about the step the operator
+  pressed for. The step is read again when it is sent, so a client that has done it meanwhile is
+  not written to.
+- `check_number_applications` (every quarter of an hour): reads each application still being
+  decided where it was filed, and once a day each one already decided, because an accepted one can
+  be suspended later and its number then stops calling. Nothing is sent to a client from here.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Any, Final
+from uuid import UUID
+
+from arq import Retry
+from calevate_shared.backoff import ladder_delay_s
+from sqlalchemy import text
+
+from apps.api.campaigns.new_number_papers import check_papers
+from apps.api.campaigns.new_numbers import Journey, read_journey
+from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.number_papers import PapersStatus
+from apps.api.notifications.preferences import post_bell
+from apps.workers.account_closure import account_recipients
+from apps.workers.auth_email import CONSOLE_BASE
+from apps.workers.email_render import from_text
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
+
+log = get_logger(__name__)
+
+#: Minutes past each IST hour, free of every other walk over all clients.
+CHECK_MINUTES: Final = frozenset({10, 25, 40, 55})
+_RETRY_S: Final = (60.0, 300.0, 900.0)
+
+#: Each client's applications due a reading: one being decided on every tick, one decided daily.
+_DUE_SQL: Final = (
+    "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
+    "AND (filed_by = 'request' OR vendor_ref IS NOT NULL) "
+    "AND (status IN ('sending', 'submitted', 'unknown') OR (status IN ('accepted', 'suspended') "
+    "AND (checked_at IS NULL OR checked_at < now() - interval '20 hours')))"
+)
+_TURNED_DOWN: Final[frozenset[PapersStatus]] = frozenset({"rejected", "suspended", "expired"})
+
+#: What a client calls each certificate.
+CERTIFICATE_WORDS: Final = {
+    "gst": "GST certificate",
+    "registration": "Certificate of Incorporation or Udyam certificate",
+}
+
+
+def spoken(e164: str) -> str:
+    """`+91 80 4567 8901`: as it is read off a page, not as it is dialled."""
+    digits = e164.removeprefix("+91")
+    if not e164.startswith("+91") or len(digits) != 10:
+        return e164
+    return f"+91 {digits[:2]} {digits[2:6]} {digits[6:]}"
+
+
+def compose(journey: Journey) -> tuple[str, str, str] | None:
+    """`(subject, body, button)` for the client's turn; None when it is not its turn. Short lines,
+    no company's name but ours."""
+    number = spoken(journey.new_numbers[0].e164) if journey.new_numbers else ""
+    keep = "Your number now keeps working until the new one is ready."
+    match journey.step:
+        case "business":
+            lines = ["Your business needs a new phone number, rented in its own name."]
+            if journey.old_numbers:
+                lines.append(keep)
+            lines.append("To start, we have to check your business.")
+            return "Your business needs a new phone number", "\n\n".join(lines), "Start"
+        case "certificate":
+            assert journey.task is not None and journey.task.certificate_wanted is not None
+            paper = CERTIFICATE_WORDS[journey.task.certificate_wanted]
+            return (
+                "One more paper for your phone number",
+                f"To rent your new number we also need your {paper}.\n\nA clear PDF is best.",
+                "Send it",
+            )
+        case "confirm":
+            lines = [
+                f"Your new number is {number}.",
+                "Confirm it, so your agents may call from it.",
+            ]
+            if journey.old_numbers:
+                lines.append("Keep giving people your old number until we write again.")
+            return "Your new phone number is here", "\n\n".join(lines), "Confirm it"
+        case "line":
+            return (
+                "Choose who answers your new number",
+                f"Nobody answers {number} yet.",
+                "Choose who answers",
+            )
+        case "callers":
+            return (
+                "Your new number is answering",
+                f"{number} is answering calls.\n\nPoint your existing number and your listings to "
+                "it, then tell us. Your old number stops after that.",
+                "Move your callers",
+            )
+        case _:
+            return None
+
+
+async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    tenant_id = UUID(str(payload["tenant_id"]))
+    async with tenant_session(tenant_id) as session:
+        journey = await read_journey(session, tenant_id=tenant_id)
+        composed = compose(journey) if journey.step == payload["step"] else None
+        if composed is None:
+            return "superseded"
+        subject, body, button = composed
+        task = journey.task
+        assert task is not None and task.told_at is not None
+        await post_bell(
+            session,
+            tenant_id=tenant_id,
+            kind="numbers",
+            dedupe_key=f"new-number:{journey.step}:{task.told_at.isoformat()}",
+            title=subject,
+            detail=task.ask_note,
+            href="/phone-number",
+        )
+        recipients = await account_recipients(session, tenant_id=tenant_id)
+    if not recipients:
+        alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
+        return "no_address"
+    if task.ask_note:
+        body = f"{body}\n\n{task.ask_note}"
+    message = from_text(
+        subject=subject,
+        preheader=subject,
+        heading=subject,
+        text=f"{body}\n\n{CONSOLE_BASE}/c/{journey.slug}/phone-number",
+        cta=button,
+    )
+    transport = get_transport(EmailPurpose.NOTIFICATIONS)
+    delivered = 0
+    for address in recipients:
+        delivered += bool(
+            await asyncio.to_thread(
+                transport.send, to=address, subject=subject, body=message.text, html=message.html
+            )
+        )
+    # Retried only when nobody got it: a retry after a partial send mails twice.
+    if not delivered:
+        raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    log.info(
+        "new_number_notice_sent",
+        extra={"tenant_id": str(tenant_id), "step": journey.step, "delivered": delivered},
+    )
+    return "sent"
+
+
+async def check_number_applications(ctx: dict[str, Any]) -> str:
+    """Read what the phone companies decided."""
+    async with admin_session() as directory:
+        tenants = [
+            UUID(str(t))
+            for t in (
+                await directory.execute(
+                    text("SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY id")
+                )
+            ).scalars()
+        ]
+    read = moved = failed = 0
+    async for tenant_id in resumed_walk("number_applications", tenants, WalkBudget()):
+        async with tenant_session(tenant_id) as session:
+            due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
+        for account, before in due:
+            try:
+                state = await check_papers(tenant_id, account=account)
+            except ProblemError as exc:
+                failed += 1
+                log.warning(
+                    "number_application_unread",
+                    extra={"tenant_id": str(tenant_id), "account": account, "code": exc.code},
+                )
+                continue
+            read += 1
+            if state is None or state.status == before:
+                continue
+            moved += 1
+            if state.status in _TURNED_DOWN:
+                alert(
+                    "CORE_LOGIC",
+                    "number_application_turned_down",
+                    detail=(
+                        "a client's business documents were turned down or withdrawn where its "
+                        "phone number is rented, so a number cannot be rented for it, and one "
+                        "already rented under them may stop calling. The reason is on the New "
+                        "numbers page."
+                    ),
+                    tenant_id=str(tenant_id),
+                    account=str(account),
+                    status=state.status,
+                )
+    summary = {"read": read, "moved": moved, "failed": failed}
+    log.info("number_applications_checked", extra=summary)
+    if failed and job_try(ctx) < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    return json.dumps(summary)
+
+
+__all__ = [
+    "CERTIFICATE_WORDS",
+    "CHECK_MINUTES",
+    "check_number_applications",
+    "compose",
+    "notify_new_number",
+    "spoken",
+]

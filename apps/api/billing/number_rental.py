@@ -74,6 +74,8 @@ it is decided, for the purchase and the daily renewal alike:
   rental" line on their invoice at the same frozen price, written to `one_time_charges`
   (kind `number_rental`, the same `rental_ref` key), so it is idempotent per (number,
   period) exactly as the debit is. It is not part of the retainer.
+* **A number given in place of one on another platform** is charged nothing while the client
+  still pays for that one (`covered_by_old_number`, D-1099).
 * **A closed account** (`organizations.closed_at` set, erased or not) is charged nothing.
 * **A period that begins inside the account's trial** is charged nothing, on either
   route. Charging resumes at the first renewal date after the trial, never backwards.
@@ -130,6 +132,7 @@ from apps.api.billing.trials import trial_covers
 from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
+from apps.api.engine import number_holder_in_reach
 from apps.api.tenancy.closure import read_closure
 
 log = get_logger(__name__)
@@ -481,7 +484,35 @@ async def invoice_number_rental(
 #: What happened to one period: `charged` (wallet) and `invoiced` moved money, `replayed`
 #: found it already done, and the other three are the founder's reasons for charging
 #: nothing (module docstring).
-RentalOutcome = Literal["charged", "invoiced", "replayed", "closed", "trial", "before_first_period"]
+RentalOutcome = Literal[
+    "charged", "invoiced", "replayed", "closed", "trial", "before_first_period", "covered"
+]
+
+_REPLACED_SQL: Final = (
+    "SELECT o.created_at, o.released_at, o.client_inr_per_month IS NOT NULL, o.provider "
+    "FROM phone_numbers n JOIN phone_numbers o ON o.id = n.replaces_number_id WHERE n.id = :nid"
+)
+
+
+async def covered_by_old_number(
+    session: AsyncSession, *, number_id: UUID, period_start: date
+) -> bool:
+    """Does the rent of the number this one was given for already cover the period (D-1099)?
+
+    A client moved to another platform holds both numbers while its callers move over, and pays
+    one rent for the pair: the old number's, until it is given up, and to the end of the month it
+    last paid for. Old numbers nobody can reach any more are charged to nobody
+    (`workers/number_rental.renew_number_rentals`), so they cover nothing."""
+    row = (await session.execute(text(_REPLACED_SQL), {"nid": number_id})).first()
+    if row is None or not row[2]:
+        return False
+    recorded_at, released_at, _priced, provider = row
+    if released_at is None:
+        return number_holder_in_reach(provider)
+    anchor = ist_date(recorded_at)
+    last = rental_period_start(anchor, ist_date(released_at))
+    months = (last.year - anchor.year) * 12 + last.month - anchor.month
+    return period_start < add_months(anchor, months + 1)
 
 
 async def collect_number_rental(
@@ -520,6 +551,8 @@ async def collect_number_rental(
     )
     if await trial_covers(session, tenant_id=tenant_id, at=began):
         return "trial"
+    if await covered_by_old_number(session, number_id=number_id, period_start=period_start):
+        return "covered"
     if await is_prepaid(session, tenant_id=tenant_id):
         charge = await charge_number_rental(
             session,
@@ -619,6 +652,7 @@ __all__ = [
     "add_months",
     "charge_number_rental",
     "collect_number_rental",
+    "covered_by_old_number",
     "invoice_number_rental",
     "is_prepaid",
     "ist_date",

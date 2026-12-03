@@ -929,6 +929,40 @@ async def test_the_written_request_names_the_clients_knowledge_bases_too() -> No
 
 
 @pytest.mark.anyio
+async def test_the_phone_company_is_asked_to_delete_the_documents_filed_with_it() -> None:
+    """D-1099: the certificates are ours to delete, the application made with them is not. An id a
+    person typed that is no id is not quoted, and the request is still owed."""
+    tenant_id, _, _ = await _tenant()
+    ref = str(uuid.uuid4())
+    async with tenant_session(tenant_id) as session:
+        for account, filed_as in (("plivo", ref), ("exotel", "mail/3-Dec")):
+            await session.execute(
+                text(
+                    "INSERT INTO number_applications (id, tenant_id, account, status, vendor_ref, "
+                    "filed_by, sent_at) VALUES (:id, :t, :a, 'accepted', :ref, 'request', now())"
+                ),
+                {"id": uuid.uuid4(), "t": tenant_id, "a": account, "ref": filed_as},
+            )
+        await session.execute(
+            text("INSERT INTO new_number_tasks (id, tenant_id) VALUES (:id, :t)"),
+            {"id": uuid.uuid4(), "t": tenant_id},
+        )
+    await _churn(tenant_id)
+    filed = await _post(await _admin(), tenant_id, confirm=_confirm(tenant_id))
+    await _run_worker(tenant_id, filed.json()["request_id"])
+    async with tenant_session(tenant_id) as session:
+        left, quoted = (
+            await session.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM number_applications) "
+                    "+ (SELECT count(*) FROM new_number_tasks), (SELECT vendor_refs FROM "
+                    "processor_erasure_tasks WHERE processor = 'telephony')"
+                )
+            )
+        ).one()
+    assert (left, quoted) == (0, [ref])
+
+
 async def test_a_former_own_runtime_tenant_erasure_completes_and_files_the_carrier_request() -> (
     None
 ):

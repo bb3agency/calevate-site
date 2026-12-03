@@ -19,9 +19,9 @@ request.
 3. On the console's home page: copy the Auth ID into **Plivo Auth ID** (Platform configuration, Our own call
    loop) and save the Auth Token as `plivo_auth_token` in Keys and secrets. Save the ID first, because Test
    needs both. Press Test.
-4. **Numbers are in the name of the business that uses them.** File the business's documents (GST
-   certificate, certificate of incorporation or Udyam), wait for "Approved", then rent the number. An
-   application that is not approved refuses the rental, and calls from the number.
+4. **Our own business first.** Plivo reads the first application of an account for our billing address, and
+   it must be **signed and carry the company seal**. File it for our own account from **New numbers** (next
+   section) with such a copy of the certificate. The clients' follow.
 5. Nothing is set by hand for answering: we make one application in the account, point it at our answer
    address and attach each number to it. If somebody deletes or edits it, it is put right the next time a
    number is attached.
@@ -49,6 +49,50 @@ request.
    publish again the agents that hand over. Turned on without those steps, a caller who asks for a
    person is cut off. Test it with your own phone: let it ring out once and answer it once.
 
+## Numbers in each client's name
+
+An Indian number is rented for the business that uses it, after the phone company has accepted that
+business's documents. **New numbers** (`/admin/new-numbers`) lists every client, whose turn it is and the
+one thing to press. Nothing is sent to a client or a phone company without a press.
+
+1. **Write to the client.** It gets one email and a bell note about its own next step: verify the business,
+   send a certificate, confirm the number, or send its callers to it. *Write to all* takes only the clients
+   on the screen that were not told yet.
+2. **Send its documents.** The drawer shows exactly what leaves and to whom. It asks for your code.
+3. Its answer is read every 15 minutes, and once a day after that: an accepted application can be suspended
+   later, and its number is then refused every call (`number_application_turned_down`). **Check now** asks at
+   once.
+4. **Get its number.** Bought or given on the client's Numbers page, always under its own application. Buying
+   from our console needs our written permission to supply numbers in **Platform configuration**; without
+   it, rent the number in the carrier's console under the client's application and give it from the list.
+5. The client confirms it. After the switch it answers, the client moves its callers, and only then can the
+   old number be given up.
+
+The old number works all along, and the client pays one rent while it has both.
+
+| | Plivo | Bolna's own numbers | Exotel |
+|---|---|---|---|
+| Documents | One of GST, incorporation or Udyam by its guide; its request page lists a registration certificate **and** GST. We send what we hold of the list and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
+| From our console | Yes | Yes | No: file there, then record the result |
+| How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 12 to 24 hours | 1 to 3 working days |
+| Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | The same, through Plivo | Landline or mobile. Toll-free cannot call out |
+
+Read on 3 Dec 2026: `own-loop-findings/2026-12-03/{plivo,exotel}/` and `bolna-findings/snapshots/2026-12-02/`.
+Because Exotel rents nothing in the client's own name, use it only when Plivo cannot serve a client.
+
+**Turned down.** The drawer has the phone company's reason. Usual ones: the name differs from the
+certificate, a blurred or cropped file, a lapsed registration. *Ask the client for a certificate* opens an
+upload on its Phone numbers page, for that one paper, without opening its verification again. Then send
+again: a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
+(complaints about calls), never by filing again.
+
+**Sent, and no answer came.** *Check now* looks for our application there and goes on from it. If there is
+none it can be sent again; it is never filed twice.
+
+**The documents.** They are the encrypted files of Verify your business. Every opening and every sending is
+in the audit log. When an account is erased, **Operations, Deletions to ask for** lists the application for
+the phone company to delete, once the number is gone.
+
 ## Point our loop at the carrier
 
 On the same page, set **Phone carrier our call loop uses**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
@@ -62,7 +106,7 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 | The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel) |
 | Nothing is dialled; "not set up" names a key | A credential is missing for the chosen carrier | Keys and secrets, then `/healthz/ready` |
 | Plivo refuses a call with hang-up code 4590 | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
-| Number cannot be rented | The business's documents are not approved | Step 4 of Plivo |
+| Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
 | Calls are refused when busy | The account's limit on calls at once or calls a second | Lower **Simultaneous calls on our call loop**, or ask the carrier to raise it |
 | A call finished but has no transcript | The loop died before it reported | The call is closed from the carrier's own record after a grace period and is marked as having no transcript. See `voice-worker.md` |
 

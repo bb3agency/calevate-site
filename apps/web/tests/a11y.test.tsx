@@ -26,6 +26,7 @@ import {
   workspaceFixture,
 } from "./campaignFixtures";
 import { ADMIN_FORWARDING, CODES, READY_TO_FORWARD, SETTLED_TEST, WITH_LINE } from "./fixtures/forwarding";
+import { JOURNEYS, newNumber } from "./fixtures/newNumbers";
 import { CALLER_QUESTION, FULL_ACCOUNT_IMPROVE, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
 import { FULL_DIAGNOSIS, GIVE_TIME_ON } from "./fixtures/diagnosis";
 
@@ -69,6 +70,7 @@ import HeldAccountsPage from "@/app/admin/holds/page";
 import AnnouncementsPage from "@/app/admin/announcements/page";
 import KycReviewsPage from "@/app/admin/kyc-reviews/page";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
+import NewNumbersPage from "@/app/admin/new-numbers/page";
 import NewClientPage from "@/app/admin/new/page";
 import GlobalDncPage from "@/app/admin/ops/dnc/page";
 import OpsAlertsPage from "@/app/admin/ops/alerts/page";
@@ -3985,6 +3987,15 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <PhoneNumberPage />,
     routes: {
       "/v1/me": ME,
+      // D-1099: the new number's callers step, with an existing number still to move.
+      "/v1/new-number": newNumber("callers", {
+        e164: "+918047110001",
+        forwarded: [{ id: "l1", e164: "+919812345678", reaches_new: false }],
+      }),
+      "/v1/forwarding": {
+        ...WITH_LINE,
+        calevate_numbers: [{ id: "new-1", e164: "+918047110001", answering: true }],
+      },
       "/v1/call-lines": { call_lines: 2, in_progress: 1, on_trial: false },
       "/v1/forwarding/save-number": { enabled: true },
       "/v1/campaigns/numbers": [
@@ -4852,6 +4863,26 @@ const ADMIN_SCREENS: Screen[] = [
           submitted_at: "2026-02-01T06:00:00Z",
         },
       ],
+    },
+  },
+  {
+    // D-1099: a client at each kind of turn, so every pill and every next action is swept.
+    file: "admin/new-numbers/page.tsx",
+    realm: "admin",
+    element: () => <NewNumbersPage />,
+    routes: {
+      "/v1/admin/me": { ...ADMIN_ME, permissions: ["org:read", "admin:tenants"] },
+      "/v1/admin/numbers/accounts": [
+        {
+          engine: "pipecat",
+          label: "our own call loop",
+          in_use: false,
+          buying_blocked: null,
+          answering_blocked: null,
+        },
+      ],
+      "/v1/admin/new-numbers?engine=pipecat": { clients: JOURNEYS, total: JOURNEYS.length },
+      "/v1/admin/new-numbers": { clients: JOURNEYS, total: JOURNEYS.length },
     },
   },
   {

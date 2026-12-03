@@ -29,6 +29,7 @@ import { ApiProblem, type Session, type UploadProgress } from "@/lib/api/client"
 import { ViewerBlockedError } from "@/lib/api/protectedFile";
 import {
   ACCEPT_ATTRIBUTE,
+  KYC_FILE_HINT,
   BUSINESS_DOCUMENT_KINDS,
   DIGILOCKER_OUTCOME,
   GSTIN_PATTERN,
@@ -451,9 +452,6 @@ function DetailsForm({ session, record, access }: { session: Session; record: Ky
     </form>
   );
 }
-
-/** What a KYC upload takes, as `fileProblem` and the server check it. */
-const KYC_FILE_HINT = "PDF, JPEG or PNG, up to 5 MB.";
 
 /** A step's one button spans a phone's width, where the thumb reaches it; natural from `sm`. */
 const PHONE_WIDE = "w-full justify-center sm:w-auto";

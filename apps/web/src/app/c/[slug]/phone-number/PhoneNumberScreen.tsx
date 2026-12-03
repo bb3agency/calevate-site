@@ -10,12 +10,14 @@ import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatPhone } 
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
+import { useNewNumber } from "@/lib/api/newNumbers";
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { EXISTING_SECTION, FROM_CALEVATE_SECTION } from "@/lib/phoneNumbersSection";
 
 import { SpamLabels } from "./SpamLabels";
 import { CallsAtOnce, ExistingNumberSection, SaveNumber } from "./ExistingNumber";
+import { AskForANumber, NewNumberTask } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
 import { TrialLockNotice } from "../TrialLockNotice";
@@ -73,7 +75,12 @@ function CalevateNumbers() {
   // Where calls run on one account of ours, we add a number when the business asks.
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
-  const getNumber = own.isLoading ? (
+  // A business moving to its new number does that one thing: the screen offers no other way to
+  // get one, and buying one where its calls are leaving would be money spent on nothing.
+  const newNumber = useNewNumber(session);
+  const moving =
+    newNumber.data !== undefined && !["not_started", "done"].includes(newNumber.data.step);
+  const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
     <Skeleton rows={3} label="Loading how to get a number" />
   ) : own.error || !own.data ? (
     <ProblemNotice error={own.error ?? new Error("Your number options did not load.")} onRetry={() => void own.refetch()} />
@@ -82,11 +89,15 @@ function CalevateNumbers() {
   ) : own.data.trial !== null ? (
     <TrialLockNotice lock="numbers" />
   ) : (
-    <AskForANumber />
+    none ? <AskForANumber /> : <AskForAnother />
   );
 
   return (
     <div className="space-y-6">
+      {newNumber.error && (
+        <ProblemNotice error={newNumber.error} onRetry={() => void newNumber.refetch()} />
+      )}
+      {moving && newNumber.data && <NewNumberTask task={newNumber.data} />}
       {/* With no number yet, getting one IS the job, so it comes first. */}
       {none && getNumber}
 
@@ -117,12 +128,12 @@ function CalevateNumbers() {
   );
 }
 
-/** Where numbers are not picked and paid for on this screen: we add one when asked. */
-function AskForANumber() {
+/** One more, where numbers are not picked and paid for on this screen: we add it when asked. */
+function AskForAnother() {
   return (
     <NoticeBox
       tone="neutral"
-      title="Need a number?"
+      title="Need another number?"
       action={
         <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("A phone number")}`}>
           Contact us

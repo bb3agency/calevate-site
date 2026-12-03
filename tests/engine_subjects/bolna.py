@@ -481,8 +481,6 @@ class BolnaDouble:
         if path == "/phone-numbers/search":
             row = {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
             return httpx.Response(200, json=[row])
-        if path == "/compliance/list":
-            return httpx.Response(200, json=[{"id": str(uuid.uuid4()), "status": "accepted"}])
         if path == "/phone-numbers/buy":
             if body["country"] == "IN" and not body.get("compliance_application_id"):
                 return _error(400, "A compliance application is required")

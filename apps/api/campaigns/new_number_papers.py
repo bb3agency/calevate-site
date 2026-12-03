@@ -1,0 +1,379 @@
+"""Filing a client's documents where its new number is rented, and reading the answer (D-1099).
+
+One application per account (`number_applications`), filed on an operator's press and read back
+until it is decided (`workers/new_numbers`). The certificates are read from the encrypted store and
+opened in memory for that one request; nothing about them is logged.
+
+A filing is two steps apart from the account's answer: `sending` is committed first, and the
+account is asked for an application of ours before one is filed, so a press whose answer was lost
+finishes that filing and never makes a second.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
+from typing import Final
+from uuid import UUID
+
+from calevate_shared.config import EngineName
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.campaigns.new_numbers import (
+    Application,
+    Journey,
+    certificates,
+    read_application,
+    read_journey,
+    start,
+)
+from apps.api.compliance.kyc import KycRecord, read_kyc
+from apps.api.compliance.kyc_documents import open_document
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
+from apps.api.engine import acting_on
+from apps.api.engine.number_papers import (
+    ACCOUNT_NAMES,
+    TAKES_PAPERS,
+    BusinessPapers,
+    Paper,
+    PapersAccount,
+    PapersState,
+    application_not_accepted,
+    number_papers,
+    papers_account,
+)
+
+log = get_logger(__name__)
+
+#: States a new filing is what moves on. A suspension is lifted at the phone company
+#: (`own-loop-findings/2026-12-03/plivo/numbers_rent-india-numbers.md`, "Application Status"),
+#: never by filing again.
+SENDABLE: Final = frozenset({"none", "rejected", "expired"})
+
+
+def _marker(tenant_id: UUID, attempt: int) -> str:
+    """What an application is filed under, so one of ours is found again by it. Our own id, and
+    nothing about the business."""
+    return f"calevate-{tenant_id}-{attempt}"
+
+
+async def _papers(tenant_id: UUID) -> BusinessPapers:
+    from apps.workers.storage import read_kb_object
+
+    async with tenant_session(tenant_id) as session:
+        kyc = await read_kyc(session, tenant_id=tenant_id)
+        rows = await certificates(session, tenant_id=tenant_id)
+    if not rows or not kyc.is_verified or not kyc.legal_business_name:
+        raise ProblemError.business_rule(
+            "number_papers_missing",
+            "This business is not verified, or we hold no certificate for it.",
+            remediation="Ask the client for what is missing, then send.",
+        )
+    papers: list[Paper] = []
+    for row in rows:
+        ciphertext = await read_kb_object(row.object_key)
+        if ciphertext is None:
+            raise ProblemError.business_rule(
+                "business_document_unavailable",
+                "A certificate on file could not be read.",
+                remediation="Ask the client to send it again.",
+            )
+        papers.append(
+            Paper(
+                kind=row.kind,
+                filename=row.filename,
+                content_type=row.content_type,
+                data=open_document(
+                    tenant_id=tenant_id, document_id=row.id, envelope=row.envelope(ciphertext)
+                ),
+            )
+        )
+    return BusinessPapers(
+        legal_name=kyc.legal_business_name,
+        owner_name=owner_name(kyc),
+        gstin=kyc.gstin if kyc.gst_registered else None,
+        papers=tuple(papers),
+    )
+
+
+def owner_name(kyc: KycRecord) -> str:
+    return kyc.signatory_name or kyc.verified_name or ""
+
+
+async def _store(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    account: PapersAccount,
+    state: PapersState,
+    by_hand: bool,
+    attempt: int,
+    sent: bool,
+) -> None:
+    """Record what the account said. `sent`: this is a new filing, so its date moves."""
+    await session.execute(
+        text(
+            "INSERT INTO number_applications (id, tenant_id, account, status, vendor_ref, "
+            "filed_by, attempt, note, sent_at, checked_at) VALUES (:id, :tid, :account, :status, "
+            ":ref, :by, :attempt, :note, now(), now()) "
+            "ON CONFLICT (tenant_id, account) DO UPDATE SET status = EXCLUDED.status, "
+            # Another attempt is another application: the last one's id is not its id.
+            "vendor_ref = COALESCE(EXCLUDED.vendor_ref, CASE WHEN number_applications.attempt = "
+            "EXCLUDED.attempt THEN number_applications.vendor_ref END), "
+            "filed_by = EXCLUDED.filed_by, attempt = EXCLUDED.attempt, note = EXCLUDED.note, "
+            "sent_at = CASE WHEN :sent THEN now() ELSE number_applications.sent_at END, "
+            "checked_at = now(), updated_at = now()"
+        ),
+        {
+            "id": uuid7(),
+            "tid": tenant_id,
+            "account": account,
+            "status": state.status,
+            "ref": state.ref,
+            "by": "hand" if by_hand else "request",
+            "attempt": attempt,
+            "note": state.note,
+            "sent": sent,
+        },
+    )
+
+
+def _sendable(journey: Journey) -> tuple[EngineName, PapersAccount]:
+    if journey.account is None or journey.engine is None:
+        raise ProblemError.business_rule(
+            "number_account_not_reachable",
+            "No phone-number account is set up yet.",
+            remediation="Finish the next engine's set-up page first.",
+        )
+    before = journey.application
+    if not journey.kyc.is_verified or (before is not None and before.status not in SENDABLE):
+        raise ProblemError.conflict(
+            "number_papers_not_sendable",
+            "The documents cannot be sent now: the business is not verified, or they are already "
+            "with the phone company.",
+            remediation="Read where this client stands again.",
+        )
+    return journey.engine, journey.account
+
+
+#: Writes the audit row in the session that records the account's answer.
+Audit = Callable[[AsyncSession, PapersAccount], Awaitable[None]]
+
+
+async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audit) -> Journey:
+    """File this business's documents with the account its number is rented from."""
+    business = await _papers(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        # Held until `sending` is committed, which refuses a second press.
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"number-papers:{tenant_id}"},
+        )
+        await start(session, tenant_id=tenant_id, engine=engine)
+        journey = await read_journey(session, tenant_id=tenant_id)
+        on, account = _sendable(journey)
+        desk = number_papers(account)
+        if desk is None:
+            raise ProblemError.business_rule(
+                "number_papers_by_hand",
+                f"{ACCOUNT_NAMES[account]} takes no documents from here.",
+                remediation="File them there yourself, then record the result.",
+            )
+        before = journey.application
+        correcting = before.ref if before is not None and before.status == "rejected" else None
+        attempt = 1 if before is None else before.attempt + (0 if correcting else 1)
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=PapersState(status="sending", ref=correcting),
+            by_hand=False,
+            attempt=attempt,
+            sent=True,
+        )
+    marker = _marker(tenant_id, attempt)
+    try:
+        with acting_on(on):
+            there = None if correcting else await desk.find(business, marker=marker)
+            if there is not None and there.status == "rejected":
+                correcting, there = there.ref, None
+            state = there or await desk.send(business, marker=marker, rejected_ref=correcting)
+    except ProblemError as exc:
+        if exc.code in ("number_papers_refused", "carrier_not_configured"):
+            # Nothing was filed, so this client is back where it was.
+            await _put_back(tenant_id, account=account, before=before)
+        raise
+    async with tenant_session(tenant_id) as session:
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=state,
+            by_hand=False,
+            attempt=attempt,
+            sent=False,
+        )
+        await audit(session, account)
+        after = await read_journey(session, tenant_id=tenant_id)
+    log.info(
+        "number_papers_sent",
+        extra={"tenant_id": str(tenant_id), "account": account, "status": state.status},
+    )
+    return after
+
+
+async def _put_back(tenant_id: UUID, *, account: PapersAccount, before: Application | None) -> None:
+    async with tenant_session(tenant_id) as session:
+        if before is None:
+            await session.execute(
+                text("DELETE FROM number_applications WHERE tenant_id = :tid AND account = :acc"),
+                {"tid": tenant_id, "acc": account},
+            )
+            return
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=PapersState(status=before.status, ref=before.ref, note=before.note),
+            by_hand=before.by_hand,
+            attempt=before.attempt,
+            sent=False,
+        )
+
+
+async def record_by_hand(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    engine: EngineName | None,
+    state: PapersState,
+) -> Journey:
+    """What a person did at an account and what it answered, in the caller's session."""
+    await start(session, tenant_id=tenant_id, engine=engine)
+    journey = await read_journey(session, tenant_id=tenant_id)
+    if journey.account is None or not journey.kyc.is_verified:
+        raise ProblemError.business_rule(
+            "number_papers_not_sendable",
+            "The business is not verified, or no phone-number account is set up.",
+            remediation="Read where this client stands again.",
+        )
+    if state.status == "accepted" and not state.ref and journey.account in TAKES_PAPERS:
+        raise ProblemError.business_rule(
+            "number_papers_reference_needed",
+            f"A number is rented on {ACCOUNT_NAMES[journey.account]} under the application's id.",
+            remediation="Copy the application's id from its console and record it here.",
+        )
+    before = journey.application
+    if state.ref is None and before is not None:
+        state = replace(state, ref=before.ref)
+    await _link_held(session, account=journey.account, state=state)
+    await _store(
+        session,
+        tenant_id=tenant_id,
+        account=journey.account,
+        state=state,
+        by_hand=True,
+        attempt=before.attempt if before is not None else 1,
+        sent=before is None or before.status in SENDABLE,
+    )
+    return await read_journey(session, tenant_id=tenant_id)
+
+
+async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersState | None:
+    """Read this client's application where it was filed, and record it. None when nothing is
+    filed there or that account answers no request."""
+    async with tenant_session(tenant_id) as session:
+        application = await read_application(session, tenant_id=tenant_id, account=account)
+    desk = number_papers(account)
+    if application is None or desk is None:
+        return None
+    if application.by_hand and application.ref is None:
+        return None
+    with acting_on("bolna" if account == "bolna" else "pipecat"):
+        if application.ref is not None and application.status != "sending":
+            state = await desk.read(application.ref)
+        else:
+            state = await desk.find(
+                await _papers(tenant_id), marker=_marker(tenant_id, application.attempt)
+            )
+    if state is None:
+        # Deleted there, or it never arrived: it has to be sent again.
+        state = PapersState(status="expired", note="The account holds no such application.")
+    async with tenant_session(tenant_id) as session:
+        if application.status != "accepted":
+            await _link_held(session, account=account, state=state)
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=state,
+            by_hand=application.by_hand,
+            attempt=application.attempt,
+            sent=False,
+        )
+    return state
+
+
+async def _link_held(session: AsyncSession, *, account: PapersAccount, state: PapersState) -> None:
+    """Put the numbers this client already has on that account under the application just accepted.
+    Before it is recorded as accepted, so one that cannot be linked is tried again at the next
+    reading instead of being called the client's own."""
+    if state.status != "accepted" or state.ref is None or account not in TAKES_PAPERS:
+        return
+    on: EngineName = "bolna" if account == "bolna" else "pipecat"
+    held = (
+        await session.scalars(
+            text("SELECT e164 FROM phone_numbers WHERE provider = :on AND released_at IS NULL"),
+            {"on": on},
+        )
+    ).all()
+    desk = number_papers(account) if held else None
+    if desk is None:
+        return
+    with acting_on(on):
+        for e164 in held:
+            await desk.link(str(e164), state.ref)
+
+
+async def application_for(
+    session: AsyncSession, *, tenant_id: UUID, engine: EngineName
+) -> str | None:
+    """The accepted application a number on this platform's account is rented under. None where
+    its phone company takes none by request; refused where this client's is not accepted."""
+    account = papers_account(engine)
+    application = await read_application(session, tenant_id=tenant_id, account=account)
+    if application is not None and application.status == "accepted" and application.ref:
+        return application.ref
+    if account not in TAKES_PAPERS:
+        return None
+    raise application_not_accepted()
+
+
+async def put_in_own_name(
+    session: AsyncSession, *, tenant_id: UUID, engine: EngineName, e164: str
+) -> None:
+    """Put a number our account already holds under this client's accepted application. Nothing
+    while it has none: the operator's list says the number is not in its name."""
+    account = papers_account(engine)
+    application = await read_application(session, tenant_id=tenant_id, account=account)
+    if application is None or application.status != "accepted" or application.ref is None:
+        return
+    desk = number_papers(account)
+    if desk is not None:
+        with acting_on(engine):
+            await desk.link(e164, application.ref)
+
+
+__all__ = [
+    "SENDABLE",
+    "application_for",
+    "check_papers",
+    "owner_name",
+    "put_in_own_name",
+    "record_by_hand",
+    "send_papers",
+]
