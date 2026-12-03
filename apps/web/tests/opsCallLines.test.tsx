@@ -25,6 +25,7 @@ const SUPERADMIN: AdminMe = {
 };
 
 const HINDI = `${VOICE_LINES_PATH}/say_again/hi-IN`;
+const QUIET_HINDI = `${VOICE_LINES_PATH}/on_the_line/hi-IN`;
 const TELUGU_TROUBLE = `${VOICE_LINES_PATH}/trouble/te-IN`;
 
 function routes(extra: Record<string, unknown> = {}) {
@@ -33,6 +34,7 @@ function routes(extra: Record<string, unknown> = {}) {
     [VOICE_LINES_PATH]: VOICE_LINES,
     [`PUT ${HINDI}`]: VOICE_LINES,
     [`PUT ${TELUGU_TROUBLE}`]: VOICE_LINES,
+    [`PUT ${QUIET_HINDI}`]: VOICE_LINES,
     ...extra,
   };
 }
@@ -71,6 +73,20 @@ describe("Ops > Call lines", () => {
     expect(put?.path).toBe(HINDI);
     expect(JSON.parse(put?.body ?? "{}")).toEqual({ text: "His own words." });
     expect(confirmHeader(put)).toBe("change_voice_line:say_again:hi-IN");
+  });
+
+  it("starts an agents' line from its draft, says so, and shows who asks meanwhile", async () => {
+    const { calls } = renderAdminPage(<CallLinesPage />, routes());
+    expect(await screen.findByText("What agents say")).toBeTruthy();
+    expect(screen.getByText(/The voice platform asks in its own words/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit: Are you still on the line?, Hindi" }));
+    const box = screen.getByRole("textbox", { name: /Hindi line/ });
+    expect((box as HTMLTextAreaElement).value).toBe("A machine's words.");
+    expect(screen.getByText(/starts from a draft written by a machine/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "His words." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")?.path).toBe(QUIET_HINDI);
   });
 
   it("puts the shipped line back only where he wrote one", async () => {

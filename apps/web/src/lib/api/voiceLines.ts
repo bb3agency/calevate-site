@@ -1,11 +1,11 @@
 /**
- * Ops > Call lines (D-1101): what our own call loop says on its own account.
+ * Ops > Call lines (D-1101): the fixed lines agents and our own call loop say.
  *
  *   GET /v1/ops/voice-lines                    every line in every language
  *   PUT /v1/ops/voice-lines/{line}/{language}  save one, or put the shipped line back (step-up)
  *
- * The next call says a saved line, so a save carries the `X-Confirm-Action` string the server
- * names in each line's `confirmation`.
+ * Callers hear a saved line word for word, so a save carries the `X-Confirm-Action` string the
+ * server names in each line's `confirmation`.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +49,7 @@ export function useChangeVoiceLine() {
       confirmedAdminRequest<VoiceLines>(
         `${VOICE_LINES_PATH}/${line}/${language}`,
         { method: "PUT", body: { text }, confirmAction: confirmation },
-        "Changing what callers hear when something goes wrong on a call.",
+        "Changing a line callers hear word for word.",
       ),
     onSuccess: (lines) => client.setQueryData(voiceLinesKey, lines),
   });

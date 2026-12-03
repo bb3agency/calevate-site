@@ -19,11 +19,17 @@ import unicodedata
 from collections.abc import Mapping
 from functools import cache
 from importlib import resources
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, get_args
 
 from calevate_shared.languages import find_language
 
 ReviewStatus = Literal["needs_native_review", "native_reviewed"]
+
+#: The lines an agent says that the founder writes on Ops > Call lines (D-1101). The opening's
+#: notices, the salutation joined to them and the privacy notice are not here: nothing on the
+#: console changes them.
+AgentLineKey = Literal["handover", "on_the_line", "still_there", "still_on_call"]
+AGENT_LINE_KEYS: Final[tuple[AgentLineKey, ...]] = get_args(AgentLineKey)
 
 #: The Unicode name prefix of each script's letters, by ISO 15924 code
 #: (`calevate_shared.languages.Script`).
@@ -70,9 +76,40 @@ def by_language(key: str) -> dict[str, Any]:
     return {k: _frozen(v) for k, v in _entry(key)["by_language"].items()}
 
 
-def lines(key: str) -> dict[str, str]:
-    """An entry whose values are single lines."""
-    return {k: str(v) for k, v in _entry(key)["by_language"].items()}
+#: What the founder wrote on Ops > Call lines, by (line, language tag): these entries and our
+#: call loop's own lines (`voice_lines`).
+_written: Mapping[tuple[str, str], str] = {}
+
+
+def install(written: Mapping[tuple[str, str], str] | None) -> None:
+    """Put the founder's lines in front of the files in this process; None for the files alone."""
+    global _written
+    _written = dict(written or {})
+
+
+def written() -> Mapping[tuple[str, str], str]:
+    return _written
+
+
+def lines(key: str, *, over: Mapping[tuple[str, str], str] | None = None) -> dict[str, str]:
+    """An entry whose values are single lines, with the founder's own in front of an
+    `AgentLineKey`. `over` reads those lines instead of the installed ones. Call it where the
+    line is needed: a module that keeps the answer keeps it through an edit."""
+    said = {k: str(v) for k, v in _entry(key)["by_language"].items()}
+    if key in AGENT_LINE_KEYS:
+        mine = _written if over is None else over
+        said |= {tag: text for (line, tag), text in mine.items() if line == key and text}
+    return said
+
+
+def said_when(key: AgentLineKey) -> str:
+    """When the line is said, in plain words."""
+    return str(_entry(key)["said_when"])
+
+
+def founder_wrote(key: AgentLineKey) -> tuple[str, ...]:
+    """The languages whose shipped line is the founder's own wording."""
+    return tuple(_entry(key).get("founder_wrote", ()))
 
 
 def drafts(key: str) -> dict[str, Any]:
@@ -103,11 +140,17 @@ def in_own_script(text: str, tag: str) -> bool:
 
 
 __all__ = [
+    "AGENT_LINE_KEYS",
+    "AgentLineKey",
     "ReviewStatus",
     "by_language",
     "drafts",
     "entry_keys",
+    "founder_wrote",
     "in_own_script",
+    "install",
     "lines",
     "review",
+    "said_when",
+    "written",
 ]

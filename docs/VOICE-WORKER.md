@@ -122,7 +122,8 @@ language at a time, on **Ops > Call lines**, which says which lines still need h
 callers hear until then: a machine's draft (Telugu, Hindi), or the English line in a language with
 none. The lines of every language the agent speaks are sent in `VoiceSession.own_lines` when a
 call opens, and a line is said in the language the agent is speaking then, so the next call says it
-without a deploy. The file in the image is said only for a line the API did not send.
+without a deploy. The file in the image is said only for a line the API did not send. The same screen holds
+the agents' own fixed lines, which every engine says: the hand-over and the questions to a quiet caller.
 
 ## Where a reply's time goes
 

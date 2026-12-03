@@ -1,6 +1,6 @@
-"""The founder's edits to the words the call checks listen for (G-C2) and to the lines our own
-call loop says (D-1101), and the refresh that installs them into `calevate_shared.call_words` and
-`calevate_shared.voice_lines` in every API and worker process.
+"""The founder's edits to the words the call checks listen for (G-C2) and to the lines of
+Ops > Call lines (D-1101), and the refresh that installs them into `calevate_shared.call_words` and
+`calevate_shared.spoken_lines` in every API and worker process.
 
 One append-only table (`ops/models.CallWordRevision`). The newest revision of each entry is
 in force; a NULL value puts the shipped entry back. `version()` is the row count with the
@@ -26,7 +26,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import call_words, voice_lines
+from calevate_shared import call_words, spoken_lines
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,7 +38,7 @@ log = get_logger(__name__)
 #: How many past revisions the editor shows for one entry.
 HISTORY_LIMIT = 20
 
-#: What the key of one of the loop's lines starts with: `voice_lines.<line>.<language tag>`.
+#: What the key of a line starts with: `voice_lines.<line>.<language tag>`.
 LINES: Final = "voice_lines."
 
 #: The `version()` this process installed, or None before the first read.
@@ -141,7 +141,7 @@ def overrides(revisions: dict[str, Revision]) -> dict[str, Any]:
     }
 
 
-def line_key(line: voice_lines.LineKey, language: str) -> str:
+def line_key(line: str, language: str) -> str:
     return f"{LINES}{line}.{language}"
 
 
@@ -171,7 +171,7 @@ async def refresh_call_words() -> None:
         return
     entries, lines = overrides(revisions), written_lines(revisions)
     call_words.install(entries)
-    voice_lines.install(lines)
+    spoken_lines.install(lines)
     _installed = newest
     log.info(
         "call_words_installed",
@@ -189,7 +189,7 @@ def reset_for_test() -> None:
     global _installed
     _installed = None
     call_words.install(None)
-    voice_lines.install(None)
+    spoken_lines.install(None)
 
 
 __all__ = [

@@ -10,8 +10,9 @@ function row(
   return {
     language,
     language_name: name,
-    said: source === "missing" ? "Please say that again." : `${name} words for ${line}.`,
+    said: source === "platform" ? "" : source === "missing" ? "Please say that again." : `${name} words for ${line}.`,
     source,
+    draft: null,
     offered,
     waiting: offered && (source === "draft" || source === "missing"),
     changed_at: source === "written" ? "2026-12-03T05:00:00Z" : null,
@@ -26,7 +27,17 @@ export const VOICE_LINES: VoiceLines = {
   max_chars: 200,
   lines: [
     {
+      line: "on_the_line",
+      said_by: "agents",
+      use: "The caller has gone quiet.",
+      languages: [
+        row("on_the_line", "te-IN", "Telugu", "shipped"),
+        { ...row("on_the_line", "hi-IN", "Hindi", "platform"), draft: "A machine's words." },
+      ],
+    },
+    {
       line: "say_again",
+      said_by: "loop",
       use: "Asks the caller to repeat, so the agent can try again.",
       languages: [
         row("say_again", "te-IN", "Telugu", "draft"),
@@ -37,6 +48,7 @@ export const VOICE_LINES: VoiceLines = {
     },
     {
       line: "trouble",
+      said_by: "loop",
       use: "The call cannot go on. Said last, then the line is closed.",
       languages: [
         row("trouble", "te-IN", "Telugu", "written"),
