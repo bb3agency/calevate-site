@@ -164,6 +164,8 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
 | The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
+| The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
 
@@ -301,6 +303,17 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   5 seconds, `apps/api/engine/loop_health.py`). A loop that does not answer, is stopping, holds another
   secret or cannot reach our API: nobody is rung, and the second such dial holds every other until the
   loop answers. A full loop: the contact waits a minute. Pipecat Cloud has nothing to ask.
+- How the loop stands is read every ten seconds (`read_voice_loop`) and kept in Redis, because
+  voice-runtime makes no request of its own. A reading older than 30 seconds is not believed and the
+  loop is tried. What follows `<Stream>` in our answer to Plivo is our own address: its page says the
+  rest of the document runs "only after stream disconnects", so a stream our loop did not take ends
+  there too, and not in silence. On Exotel the step after the stream is the flow's Connect step
+  (`runbooks/carriers.md`); without it, or without a phone to ring, the call ends.
+- One business has at most `own_loop_places_per_business_pct` of the places (70% unless changed), and
+  never more than its plan's calls at once. Inside that its callers come before its campaigns, and the
+  last places of the whole loop are kept from every campaign.
+- `/healthz` tells anybody `status` and `api`. `calls`, `max_calls` and the rest need
+  `Authorization: Bearer` with the loop's own secret.
 - `calls` on `/healthz`, and the room it leaves, count only calls our API has opened. Anybody can open
   the address, so a socket that has not named a call of ours takes no caller's place.
 - A stream whose address carries no claim of ours is looked up at the phone company, for at most 30

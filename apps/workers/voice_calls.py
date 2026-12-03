@@ -40,6 +40,7 @@ from apps.api.engine.voice_parts import earlier_report
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
+from apps.api.reliability.untaken_callers import why_untaken
 from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
 from apps.workers.storage import object_exists, recording_key
 
@@ -317,7 +318,8 @@ async def _close(
 
 async def _unopened_caller(event: CarrierEvent) -> str:
     """Somebody rang a client's number and our loop never saw the call. It is recorded, so the
-    client sees who rang and can ring back."""
+    client sees who rang and can ring back, also when their own phone was rung in its place. It is
+    never charged: no agent of ours was on it."""
     if event.direction == "outbound" or not event.to_number:
         return "unknown"
     async with dialled_number_session(event.to_number) as session:
@@ -334,6 +336,7 @@ async def _unopened_caller(event: CarrierEvent) -> str:
         return "unknown"
     tenant_id = UUID(str(number[0]))
     call_id = uuid7()
+    why = await why_untaken(event.carrier_call_id)
     async with tenant_session(tenant_id) as session:
         found_answer = await answering(session, UUID(str(number[1])))
         # An account being erased or closed records nothing more (`retention._WITHDRAW_ROUTES_SQL`),
@@ -359,7 +362,7 @@ async def _unopened_caller(event: CarrierEvent) -> str:
         if fresh:
             await session.execute(
                 text("UPDATE voice_calls SET cause = :cause WHERE id = :id"),
-                {"id": call_id, "cause": found_answer.refusal or ""},
+                {"id": call_id, "cause": found_answer.refusal or why},
             )
             await record_inbound_call(
                 session,

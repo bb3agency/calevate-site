@@ -116,6 +116,12 @@ def test_without_its_settings_the_next_step_is_to_write_them(ready: Server) -> N
     assert said.splitlines()[-1] == "Next: runbooks/voice-worker.md, step 2"
 
 
+def test_a_loop_with_another_secret_still_says_it_takes_calls(ready: Server) -> None:
+    ready.answers["127.0.0.1:8200/healthz"] = '{"status": "ok", "api": "refused"}'
+    _, said = ready.check()
+    assert "voice-a takes calls (it runs with another WORKER_API_TOKEN" in said
+
+
 def test_settings_others_can_read_are_named(ready: Server) -> None:
     ready.settings((ready.root / ".env.voice").read_text(), mode=0o644)
     code, said = ready.check()

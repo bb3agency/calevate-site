@@ -160,6 +160,8 @@ def _loop_env() -> dict[str, str]:
         "WORKER_API_BASE_URL": f"https://api.{DOMAIN}",
         "WORKER_API_TOKEN": _stack_env()["VOICE_WORKER_API_TOKEN"],
         "DRAIN_SECONDS": "60",
+        # Few enough for the walk to fill one ("loop-full").
+        "MAX_CALLS": "4",
         "PYTHONPATH": "/app/apps/voice-worker",
     }
 

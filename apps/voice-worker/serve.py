@@ -4,8 +4,8 @@
 
 `/ws/plivo` and `/ws/exotel` take carriers' audio streams, on the same paths Pipecat Cloud's
 gateway serves, so the address our API hands a carrier differs only in its host. `/healthz`
-says how many calls are on and whether our API takes this loop's secret, and answers 503 once the
-process is stopping.
+says whether it takes calls and whether our API takes this loop's secret, and answers 503 once the
+process is stopping. How many calls are on it says only to whoever holds that secret.
 
 STOPPING. The first SIGTERM refuses new calls and lets the ones on finish, for up to
 `DRAIN_SECONDS`; calls still on then are told goodbye. The process leaves when the last report
@@ -18,6 +18,7 @@ its event loop has not turned for `_STUCK_S`.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import os
 import threading
 import time
@@ -27,7 +28,7 @@ from types import FrameType
 from typing import Any, Final
 
 import uvicorn
-from fastapi import FastAPI, Response, WebSocket
+from fastapi import FastAPI, Request, Response, WebSocket
 from loguru import logger
 from voice_worker.api_client import ApiClient, ApiStanding
 from voice_worker.call import Call, settle, talk
@@ -140,6 +141,7 @@ async def _watch_standing(board: Board, client: ApiClient) -> None:
 
 def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None) -> FastAPI:
     client = api or ApiClient(cfg)
+    ours = f"Bearer {cfg.worker_api_token.get_secret_value()}".encode()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -160,10 +162,14 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.get("/healthz")
-    async def healthz(response: Response) -> dict[str, Any]:
+    async def healthz(request: Request, response: Response) -> dict[str, Any]:
         if board.draining:
             response.status_code = 503
-        return board.facts()
+        facts = board.facts()
+        presented = request.headers.get("authorization", "").encode()
+        if hmac.compare_digest(presented, ours):
+            return facts
+        return {name: facts[name] for name in ("status", "api")}
 
     async def take(websocket: WebSocket) -> None:
         if board.full:

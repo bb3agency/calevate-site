@@ -223,6 +223,18 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
     )
 
 
+def plus(number: object) -> str:
+    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
+    digits = "".join(ch for ch in str(number or "") if ch.isdigit())
+    if not digits:
+        return ""
+    if digits.startswith("0") and len(digits) == 11:
+        digits = f"91{digits[1:]}"
+    elif len(digits) == 10:
+        digits = f"91{digits}"
+    return f"+{digits}"
+
+
 def stream_address(
     cfg: Settings, carrier: CarrierName, *, claim: str, sample_rate: int | None = None
 ) -> str:
@@ -300,6 +312,7 @@ __all__ = [
     "hand_over_claim",
     "inbound_claim",
     "placed_claim",
+    "plus",
     "read_claim",
     "stream_address",
     "unnamed_claim",

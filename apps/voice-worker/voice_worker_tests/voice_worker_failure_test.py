@@ -14,6 +14,7 @@ from calevate_shared import voice_lines
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, start_stand
 from voice_worker_tests.doubles import Reply
 
+OUR_SECRET = {"Authorization": f"Bearer {'t' * 32}"}
 SAY_AGAIN = voice_lines.said("say_again", "te-IN").text
 TROUBLE = voice_lines.said("trouble", "te-IN").text
 
@@ -188,7 +189,11 @@ async def test_a_full_process_refuses_the_next_call_and_says_so() -> None:
         phone = await stand.phone(key)
         await phone.until_agent_speaks()
         async with httpx.AsyncClient() as http:
-            facts = (await http.get(health)).json()
+            # How many are on is nobody's business but ours.
+            assert (await http.get(health)).json() == {"status": "ok", "api": "ok"}
+            wrong = {"Authorization": "Bearer guess"}
+            assert "calls" not in (await http.get(health, headers=wrong)).json()
+            facts = (await http.get(health, headers=OUR_SECRET)).json()
         assert (facts["calls"], facts["full"], facts["status"]) == (1, True, "ok")
         second, world = stand.call()
         with pytest.raises(Exception, match="403"):

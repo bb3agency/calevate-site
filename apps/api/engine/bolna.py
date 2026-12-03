@@ -1340,7 +1340,6 @@ class BolnaEngine:
                 title="The voice platform is not running this change",
                 detail="The calls this agent places did not take the saved instructions.",
                 remediation="Publish the agent again.",
-                failure_stage="CORE_LOGIC",
             )
 
     async def edit_tools(

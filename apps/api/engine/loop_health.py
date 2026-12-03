@@ -2,31 +2,33 @@
 
 One reading of the loop's `/healthz` (`apps/voice-worker/serve.py`), for the ops console's Check
 now, for the watch that raises an alarm (`workers/voice_loop_watch`) and for every dial
-(`loop_standing`). It goes through the public address a phone carrier uses, so a broken name,
+(`loop_reading`). It goes through the public address a phone carrier uses, so a broken name,
 certificate or vhost shows here too.
 """
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
-from typing import Final, Literal, cast
+from typing import Final, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from calevate_shared.config import Settings
 
 from apps.api.core.logging import get_logger
-from apps.api.core.redis import get_redis
+from apps.api.reliability.loop_reading import (
+    DIAL_READING_S,
+    LoopReading,
+    LoopStanding,
+    keep_reading,
+    kept_reading,
+)
 
 log = get_logger(__name__)
 
 #: Long enough for our own server under load, short enough for a button to answer.
 TIMEOUT_S: Final = 5.0
-
-#: How long one reading answers for every dial. The public address takes one question a second
-#: from one caller (`infra/nginx/voice.conf.template`, zone `health`), and a campaign dials faster.
-READING_KEPT_S: Final = 5
-_KEPT_KEY: Final = "calevate:voice_loop:standing"
 
 #: `hosted` is Pipecat Cloud, which starts a copy for each call and has nothing to ask between
 #: them. `stopping` is a loop that answers and takes no calls.
@@ -55,9 +57,13 @@ async def read_loop_health(cfg: Settings) -> LoopHealth:
         return LoopHealth("unset")
     if cfg.voice_worker_service_host:
         return LoopHealth("hosted")
+    secret = (cfg.voice_worker_api_token or "").strip()
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
-            answer = await client.get(health_address(cfg.voice_worker_stream_url))
+            answer = await client.get(
+                health_address(cfg.voice_worker_stream_url),
+                headers={"Authorization": f"Bearer {secret}"} if secret else {},
+            )
     except httpx.HTTPError as exc:
         log.warning("voice_loop_unreachable", extra={"reason": type(exc).__name__})
         return LoopHealth("unreachable")
@@ -65,20 +71,20 @@ async def read_loop_health(cfg: Settings) -> LoopHealth:
         return LoopHealth("stopping")
     try:
         facts = answer.json()
+        if facts["status"] != "ok":
+            return LoopHealth("stopping")
+        # The counts are for our secret only, so a loop that holds another one says none: `api`
+        # then says what is wrong.
         return LoopHealth(
             "running",
-            calls=int(facts["calls"]),
-            max_calls=int(facts["max_calls"]),
-            full=bool(facts["full"]),
+            calls=int(facts.get("calls", 0)),
+            max_calls=int(facts.get("max_calls", 0)),
+            full=bool(facts.get("full", False)),
             api=str(facts.get("api", "unknown")),
         )
     except (ValueError, KeyError, TypeError):
         # Something other than our loop answers at its address: a proxy's own page, for one.
         return LoopHealth("unreachable")
-
-
-#: What a dial needs to know. `down` is any reason a person who picked up would hear nothing.
-LoopStanding = Literal["takes_calls", "full", "down"]
 
 
 def standing_of(health: LoopHealth) -> LoopStanding:
@@ -89,30 +95,33 @@ def standing_of(health: LoopHealth) -> LoopStanding:
     return "full" if health.full else "takes_calls"
 
 
-async def loop_standing(cfg: Settings) -> LoopStanding:
-    """Would the loop take a call placed now? One reading serves every process for
-    `READING_KEPT_S`; without Redis each dial asks for itself."""
-    try:
-        kept = await get_redis().get(_KEPT_KEY)
-        if kept in ("takes_calls", "full", "down"):
-            return cast("LoopStanding", kept)
-    except Exception as exc:
-        log.warning("voice_loop_standing_unread", extra={"error": type(exc).__name__})
-    standing = standing_of(await read_loop_health(cfg))
-    try:
-        await get_redis().set(_KEPT_KEY, standing, ex=READING_KEPT_S)
-    except Exception as exc:
-        log.warning("voice_loop_standing_unkept", extra={"error": type(exc).__name__})
-    return standing
+async def take_reading(cfg: Settings) -> LoopReading:
+    """Ask the loop now, and keep what it said for every process."""
+    health = await read_loop_health(cfg)
+    reading = LoopReading(
+        standing_of(health), calls=health.calls, max_calls=health.max_calls, taken_at=time.time()
+    )
+    await keep_reading(reading)
+    return reading
+
+
+async def loop_reading(cfg: Settings) -> LoopReading:
+    """What a dial goes by. One answer serves them all for a few seconds: the public address takes
+    one question a second from one caller (`infra/nginx/voice.conf.template`, zone `health`), and a
+    campaign dials faster."""
+    kept = await kept_reading()
+    if kept is not None and kept.younger_than(DIAL_READING_S):
+        return kept
+    return await take_reading(cfg)
 
 
 __all__ = [
     "TIMEOUT_S",
     "LoopHealth",
-    "LoopStanding",
     "LoopState",
     "health_address",
-    "loop_standing",
+    "loop_reading",
     "read_loop_health",
     "standing_of",
+    "take_reading",
 ]

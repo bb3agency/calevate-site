@@ -378,6 +378,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Calls at once across every client. Keep it within the carrier's and the loop's limit.",
         _OWN_LOOP,
     ),
+    "own_loop_places_per_business_pct": _m(
+        "voice-engine",
+        "own-loop",
+        "Most of those calls one client may have",
+        "The rest stay free for other clients. Their plan's limit can make it less.",
+        _OWN_LOOP,
+        details="A caller over it is rung through to the client's own phone if they gave one, and "
+        "otherwise hears a busy line. Campaigns stop earlier, so the client's callers come first. "
+        "Set 100 while there is only one client.",
+    ),
     "hand_over_max_minutes": _m(
         "voice-engine",
         "own-loop",
@@ -2527,6 +2537,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
     "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),

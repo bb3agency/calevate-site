@@ -509,6 +509,9 @@ class Settings(BaseSettings):
     exotel_flow_transfers: bool = False
     #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
     pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: The most of those one business may have at once, as a share, its callers and its campaigns
+    #: together (`engine/business_places`). Its plan's own limit can make it less.
+    own_loop_places_per_business_pct: int = Field(default=70, ge=10, le=100)
     #: How long a caller and the person they were put through to may talk. The carrier ends
     #: the call there; the agent's own limit has ended the agent's part long before.
     hand_over_max_minutes: int = Field(default=120, ge=5, le=240)
