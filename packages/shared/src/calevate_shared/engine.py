@@ -63,6 +63,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     NotPlacedReason,
     TranscriptTurn,
 )
@@ -6447,6 +6448,9 @@ class ExecutionSnapshot(BaseModel):
     #: reported nothing (yet): a call it did not measure, one that never connected, or the
     #: moment a call ends before its figures are ready.
     quality: CallQuality | None = None
+    #: What went wrong on the call for the caller, on an engine that says so in the call's own
+    #: record rather than while the call is live (`EngineProblem` is the live one).
+    problem: EngineProblemKind | None = None
     #: The language-model tokens the call's replies used (D-764), our own model key's
     #: included. None when the engine reported nothing.
     llm_usage: CallLlmUsage | None = None

@@ -60,6 +60,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     TranscriptTurn,
     TurnTiming,
 )
@@ -246,6 +247,14 @@ def _spread(values: list[int]) -> tuple[int | None, int | None, int | None]:
     return ordered[len(ordered) // 2], ordered[min(last, int(len(ordered) * 0.9))], ordered[last]
 
 
+#: What a failed provider was for the caller, by what it does.
+_PROBLEMS: Final[dict[str, EngineProblemKind]] = {
+    "hearing": "own_key_failed",
+    "thinking": "no_answer_from_model",
+    "speaking": "voice_failed",
+}
+
+
 def report_quality(report: CallReport) -> CallQuality | None:
     heard = [t for t in report.timings if t.first_audio_ms is not None]
     if not report.timings and not report.interruptions:
@@ -355,6 +364,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             for index, turn in enumerate(said)
         ],
         quality=report_quality(report) if report else None,
+        problem=_PROBLEMS.get(report.failed_provider) if report else None,
         llm_usage=CallLlmUsage(
             input_tokens=report.spend.input_tokens,
             output_tokens=report.spend.output_tokens,

@@ -417,6 +417,31 @@ def test_a_call_is_settled_only_once_its_figures_are_in() -> None:
     assert _read().billable_ready
 
 
+def test_a_talked_call_without_timings_is_not_read_as_a_silent_one() -> None:
+    """The healer moves an agent off its voice when a call has no figures or no turns."""
+    talked = _read(
+        latency_data={"time_to_first_audio": 189.69},
+        transcript="assistant: Namaste.\nuser: Hello?\nassistant: How can I help?",
+    )
+    assert talked.quality is not None and talked.quality.turns == 1
+    assert _read(latency_data=None, transcript="assistant: Namaste.").quality is None
+
+
+@pytest.mark.parametrize(
+    ("reason", "problem"),
+    [
+        ("agent_voice_error", "voice_failed"),
+        ("agent_llm_error", "no_answer_from_model"),
+        ("agent_transcription_error", "own_key_failed"),
+        ("user_hung_up", None),
+    ],
+)
+def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
+    reason: str, problem: str | None
+) -> None:
+    assert _read(termination_reason=reason).problem == problem
+
+
 def test_only_tokens_spent_on_our_own_model_key_are_ours() -> None:
     usage = parse_llm_usage(completed_call("e", agent="a", to="+1", frm=None)["usage_breakdown"])
     assert usage is not None

@@ -42,6 +42,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
@@ -87,6 +88,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     Speaker,
     TranscriptTurn,
     TurnTiming,
@@ -228,10 +230,13 @@ _REACHED_REASONS: Final = frozenset(
         "agent_network_error",
     }
 )
-#: Ends where one of our own three providers failed in the middle of a conversation.
-_PROVIDER_REASONS: Final = frozenset(
-    {"agent_llm_error", "agent_transcription_error", "agent_voice_error"}
-)
+#: Ends where one of our own three providers failed in the middle of a conversation, and
+#: what that was for the caller.
+_PROVIDER_REASONS: Final[dict[str, EngineProblemKind]] = {
+    "agent_llm_error": "no_answer_from_model",
+    "agent_transcription_error": "own_key_failed",
+    "agent_voice_error": "voice_failed",
+}
 
 _NAME_TAG_PREFIX: Final = " #cv-"
 _NAME_TAG_RE: Final = re.compile(r" #cv-[0-9a-f]{12}$")
@@ -687,11 +692,22 @@ def _middle(values: list[int], share: float) -> int | None:
     return ordered[min(len(ordered) - 1, int(len(ordered) * share))] if ordered else None
 
 
+def answered_turns(turns: Sequence[TranscriptTurn]) -> int:
+    """Caller turns the agent answered, from what was said."""
+    return sum(
+        before.speaker == "caller" and after.speaker == "agent" for before, after in pairwise(turns)
+    )
+
+
 def parse_quality(
-    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None
+    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None, *, answered: int = 0
 ) -> CallQuality | None:
     """How long replies took, from Bolna's per-turn timings (`latency_data`). Numbers only:
-    the transcriber's entries also hold what was recognised, which is never read here."""
+    the transcriber's entries also hold what was recognised, which is never read here.
+
+    `answered` stands in for the turns where a record carries no per-turn timings, as Bolna's
+    own example does not (`executions/get_execution.md`): a talked call with no figures at all
+    reads as one the caller heard nothing on (`healer/health.silent_call_sql`)."""
     backups = [
         _int(_mapping(row.get("usage")).get("turns")) or 0
         for row in _rows(_mapping(usage), "fallback_usage")
@@ -703,10 +719,10 @@ def parse_quality(
         if (value := _int(turn.get("time_to_first_token"))) is not None
     ]
     stats = _mapping(latency.get("interruption_stats"))
-    if not firsts and not stats:
+    if not firsts and not stats and not answered:
         return None
     return CallQuality(
-        turns=len(firsts) or None,
+        turns=len(firsts) or answered or None,
         first_token_ms_median=_middle(firsts, 0.5),
         first_token_ms_p90=_middle(firsts, 0.9),
         first_token_ms_max=max(firsts, default=None),
@@ -1375,7 +1391,10 @@ class BolnaEngine:
             transcript_lines_unparsed=unparsed,
             billable_ready_at=ended if raw_status in _TERMINAL_RAW else None,
             engine_summary=_text(payload.get("summary")),
-            quality=parse_quality(_mapping(payload.get("latency_data")), usage),
+            quality=parse_quality(
+                _mapping(payload.get("latency_data")), usage, answered=answered_turns(turns)
+            ),
+            problem=_PROVIDER_REASONS.get(reason or ""),
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),

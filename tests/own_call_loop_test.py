@@ -724,6 +724,7 @@ async def test_a_call_run_on_other_instructions_and_a_lost_recording_are_alarmed
         "voice_recording_lost",
     ]
     assert (await records.read_call(handle)).settled_at is not None
+    assert (await PipecatEngine().get_execution(handle)).problem == "voice_failed"
 
 
 async def test_a_report_about_another_call_changes_nothing(
