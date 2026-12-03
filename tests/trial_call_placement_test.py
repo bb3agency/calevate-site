@@ -390,15 +390,17 @@ async def test_only_the_own_number_test_call_reaches_the_engine_without_calling_
 
 
 async def test_a_dial_that_is_not_a_test_call_cannot_ask_to_ring_at_any_hour() -> None:
-    with pytest.raises(ValueError):
-        await agents_service.dispatch_call(
-            None,  # type: ignore[arg-type]
-            tenant_id=uuid.uuid4(),
-            agent_id=uuid.uuid4(),
-            lead_id=None,
-            phone_e164="+919876543210",
-            rings_at_any_hour=True,
-        )
+    tenant_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ValueError):
+            await agents_service.dispatch_call(
+                session,
+                tenant_id=tenant_id,
+                agent_id=uuid.uuid4(),
+                lead_id=None,
+                phone_e164="+919876543210",
+                rings_at_any_hour=True,
+            )
 
 
 async def test_attesting_something_that_is_not_a_phone_number_is_refused() -> None:

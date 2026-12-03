@@ -69,6 +69,8 @@ def borrowed_line(monkeypatch: pytest.MonkeyPatch) -> agents_service.CallerLine:
 
     monkeypatch.setattr(agents_service, "choose_caller_line", _choose)
     monkeypatch.setattr(agents_service, "outbound_number_provider", lambda: "thinnest")
+    # Only an engine with a workspace per client lends a number to one agent at a time.
+    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a: True)
     return line
 
 

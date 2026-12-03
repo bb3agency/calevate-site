@@ -1,0 +1,171 @@
+"""An engine that will never answer again, taken out of our records (D-1097).
+
+Leaving an engine normally clears up after itself: what a moved agent left there goes once its
+last call and its last number have gone (`agents/engine_moves`). When the vendor has closed, or
+our account there has, nobody can be asked any more and those leftovers would stay for good: a
+client paying for a number nobody can answer, a document still counted as held, an engine agent
+every silence tries to reach.
+
+So an operator says the engine is gone, and everything of it is closed in OUR records: the
+routes, the knowledge claims, the test holders and the numbers, which stops their monthly
+charge. No vendor call is made. Refused while any agent works there, because its callers would
+reach nobody: it is moved first.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, fields
+from typing import Any, Final
+from uuid import UUID
+
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.config import EngineName
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.campaigns.number_holds import close_holds_of_released_numbers
+from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.db.result import rowcount_of
+from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.acting import handle_pattern
+
+log = get_logger(__name__)
+
+#: Every organization, erased ones included: an erased account's numbers are still recorded.
+_DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")
+
+_LEFT_SQL: Final = text(
+    "SELECT (SELECT count(*) FROM agents WHERE engine_agent_ref ~ :mine AND deleted_at IS NULL "
+    "AND archived_at IS NULL AND status IN ('live', 'paused')) "
+    "+ (SELECT count(*) FROM inbound_lines WHERE engine_agent_ref ~ :mine "
+    "AND archived_at IS NULL AND published_at IS NOT NULL) "
+    "+ (SELECT count(*) FROM campaigns WHERE engine_agent_ref ~ :mine AND archived_at IS NULL "
+    "AND status IN ('running', 'paused')), "
+    "(SELECT count(*) FROM engine_agent_routes WHERE engine = :engine AND active), "
+    "(SELECT count(*) FROM engine_kb_routes WHERE engine = :engine), "
+    "(SELECT count(*) FROM phone_numbers WHERE provider = :provider AND released_at IS NULL)"
+)
+
+_CLOSE_ROUTES: Final = text(
+    "UPDATE engine_agent_routes SET active = false, updated_at = now() "
+    "WHERE engine = :engine AND active"
+)
+_CLOSE_DOCUMENTS: Final = text("DELETE FROM engine_kb_routes WHERE engine = :engine")
+_CLOSE_NUMBERS: Final = text(
+    "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, updated_at = now() "
+    "WHERE provider = :provider AND released_at IS NULL"
+)
+#: Handles no caller reaches: drafts' test holders, test copies, ended campaigns. A publish
+#: that found one would try to update an agent on an engine that is not there.
+_FORGET: Final = (
+    text("DELETE FROM agent_test_copies WHERE engine_agent_ref ~ :mine"),
+    text("UPDATE agents SET engine_agent_ref = NULL WHERE engine_agent_ref ~ :mine"),
+    text("UPDATE inbound_lines SET engine_agent_ref = NULL WHERE engine_agent_ref ~ :mine"),
+    text("UPDATE campaigns SET engine_agent_ref = NULL WHERE engine_agent_ref ~ :mine"),
+    text(
+        "UPDATE prompt_experiment_variants SET engine_agent_ref = NULL "
+        "WHERE engine_agent_ref ~ :mine"
+    ),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Left:
+    """What our records still say is on an engine."""
+
+    #: Agents, live lines and going campaigns whose calls run there.
+    working: int = 0
+    #: Engine agents, those working included.
+    routes: int = 0
+    documents: int = 0
+    numbers: int = 0
+
+    def __add__(self, other: Left) -> Left:
+        return Left(*(getattr(self, f.name) + getattr(other, f.name) for f in fields(self)))
+
+
+async def _accounts() -> list[UUID]:
+    """The directory: the one read under the admin role."""
+    async with admin_session() as directory:
+        return [UUID(str(t)) for t in (await directory.execute(_DIRECTORY)).scalars()]
+
+
+def _params(engine: EngineName) -> dict[str, Any]:
+    return {
+        "engine": engine,
+        "mine": handle_pattern(engine),
+        "provider": ENGINE_NUMBER_PROVIDER.get(engine),
+    }
+
+
+async def _left_in(session: AsyncSession, engine: EngineName) -> Left:
+    row = (await session.execute(_LEFT_SQL, _params(engine))).one()
+    return Left(*(int(value) for value in row))
+
+
+async def what_is_left(engine: EngineName) -> Left:
+    """Every account's, each read in its own session."""
+    total = Left()
+    for tenant_id in await _accounts():
+        async with tenant_session(tenant_id) as session:
+            total += await _left_in(session, engine)
+    return total
+
+
+def _refuse_if_working(label: str, left: Left) -> None:
+    if left.working:
+        raise ProblemError.conflict(
+            "engine_still_works",
+            f"Agents still work on {label}, so their callers would reach nobody.",
+            remediation="Move every agent to the engine in use first.",
+        )
+
+
+async def close_records(
+    engine: EngineName, *, label: str, actor: Principal, ip: str | None
+) -> Left:
+    """Close everything of `engine` in our records, one account at a time, and say what was
+    closed. Pressing again finishes one that was interrupted and changes nothing else."""
+    if engine == get_settings().engine:
+        raise ProblemError.conflict(
+            "engine_in_use",
+            f"{label} is the engine in use.",
+            remediation="Switch to another engine first.",
+        )
+    _refuse_if_working(label, await what_is_left(engine))
+    params = _params(engine)
+    closed = Left()
+    for tenant_id in await _accounts():
+        async with tenant_session(tenant_id) as session:
+            # Asked again here: an agent moved back since the count above keeps its calls.
+            _refuse_if_working(label, await _left_in(session, engine))
+            routes = rowcount_of(await session.execute(_CLOSE_ROUTES, params))
+            documents = rowcount_of(await session.execute(_CLOSE_DOCUMENTS, params))
+            numbers = rowcount_of(await session.execute(_CLOSE_NUMBERS, params))
+            for forget in _FORGET:
+                await session.execute(forget, params)
+            if numbers:
+                await close_holds_of_released_numbers(session)
+                await write_audit(
+                    session,
+                    action="number.released",
+                    actor=actor,
+                    tenant_id=tenant_id,
+                    object_type="engine",
+                    object_id=engine,
+                    ip=ip,
+                    summary={"numbers": numbers, "reason": "engine_gone"},
+                )
+        closed += Left(routes=routes, documents=documents, numbers=numbers)
+    log.warning(
+        "engine_records_closed",
+        extra={"engine": engine, "routes": closed.routes, "numbers": closed.numbers},
+    )
+    return closed
+
+
+__all__ = ["Left", "close_records", "what_is_left"]

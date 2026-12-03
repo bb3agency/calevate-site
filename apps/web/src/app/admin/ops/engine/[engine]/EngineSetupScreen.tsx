@@ -12,6 +12,7 @@ import { useCheckSetup } from "@/lib/api/engineSetup";
 import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
 
 import { SwitchDrawer } from "../SwitchDrawer";
+import { EngineGone } from "./EngineGone";
 import { SetupStep } from "./SetupStep";
 import { TryOneAgent } from "./TryOneAgent";
 
@@ -111,6 +112,8 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
       <CheckNow engine={engine} />
 
       {!engine.selected && inUse && <TryOneAgent engine={engine} inUse={inUse} moving={moving} />}
+
+      {!engine.selected && <EngineGone engine={engine} moving={moving} />}
 
       {switching && <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} />}
     </>

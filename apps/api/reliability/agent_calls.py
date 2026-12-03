@@ -8,13 +8,15 @@ hang-up, minutes before the engine's record is final and the post-call job has r
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import Any, Final
 from uuid import UUID
 
 from calevate_shared.engine import VoiceEngine
-from sqlalchemy import text
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
 from apps.api.db.session import tenant_session
@@ -67,25 +69,55 @@ async def call_not_kept(
     Whether a call without a copy was recorded at all is the engine's to say, so it is asked;
     an engine that does not answer raises, and the caller keeps the agent."""
     async with tenant_session(tenant_id) as session:
-        rows = (
-            await session.execute(
-                _MAYBE_OWED_SQL,
-                {
-                    "tid": tenant_id,
-                    "aid": agent_id,
-                    "ref": engine_agent_ref,
-                    "engine": engine.name,
-                    "horizon": ENGINE_LINE_HORIZON.total_seconds(),
-                    "floor": RECORDING_FLOOR_DAYS,
-                },
-            )
-        ).all()
+        rows = await _maybe_owed(
+            session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=engine_agent_ref
+        )
+    return await _first_owed(engine, rows, ref=engine_agent_ref)
+
+
+async def call_not_kept_in(
+    session: AsyncSession,
+    engine: VoiceEngine,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    engine_agent_ref: str,
+) -> CallNotKept | None:
+    """`call_not_kept`, read in the caller's own tenant session: for one that already holds a
+    second connection and must not take a third."""
+    rows = await _maybe_owed(
+        session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=engine_agent_ref
+    )
+    return await _first_owed(engine, rows, ref=engine_agent_ref)
+
+
+async def _maybe_owed(
+    session: AsyncSession, engine: VoiceEngine, *, tenant_id: UUID, agent_id: UUID, ref: str
+) -> Sequence[Row[Any]]:
+    return (
+        await session.execute(
+            _MAYBE_OWED_SQL,
+            {
+                "tid": tenant_id,
+                "aid": agent_id,
+                "ref": ref,
+                "engine": engine.name,
+                "horizon": ENGINE_LINE_HORIZON.total_seconds(),
+                "floor": RECORDING_FLOOR_DAYS,
+            },
+        )
+    ).all()
+
+
+async def _first_owed(
+    engine: VoiceEngine, rows: Sequence[Row[Any]], *, ref: str
+) -> CallNotKept | None:
     for call_id, engine_call_id, over_at, unsettled, no_copy, no_transfer_copy in rows:
         owed = CallNotKept(call_id=UUID(str(call_id)), since=over_at)
         if unsettled:
             return owed
         told = await engine.get_execution(str(engine_call_id))
-        if told.engine_agent_ref not in (None, engine_agent_ref):
+        if told.engine_agent_ref not in (None, ref):
             continue
         handed = told.handoff.recording_url if told.handoff is not None else None
         if (no_copy and told.recording_url) or (no_transfer_copy and handed):
@@ -93,4 +125,4 @@ async def call_not_kept(
     return None
 
 
-__all__ = ["CallNotKept", "call_not_kept"]
+__all__ = ["CallNotKept", "call_not_kept", "call_not_kept_in"]

@@ -320,13 +320,18 @@ _AGENTS_SQL: Final = text(
     "AND a.status IN ('live', 'paused') AND a.deleted_at IS NULL AND a.archived_at IS NULL "
     "ORDER BY a.created_at, a.id"
 )
-#: Numbers in use that another engine holds, with who answers them.
+#: Numbers in use that another engine holds, with who answers them and the going campaign that
+#: calls from them.
 _NUMBERS_SQL: Final = text(
-    "SELECT n.id, n.e164, n.provider, a.name, l.name, o.name FROM phone_numbers n "
+    "SELECT n.id, n.e164, n.provider, a.name, l.name, o.name, c.name FROM phone_numbers n "
     "JOIN organizations o ON o.id = n.tenant_id LEFT JOIN agents a ON a.id = n.agent_id "
     "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
+    "LEFT JOIN LATERAL (SELECT k.name FROM campaigns k WHERE k.number_id = n.id "
+    "AND k.archived_at IS NULL AND k.status IN ('scheduled', 'running', 'paused') "
+    "ORDER BY k.created_at, k.id LIMIT 1) c ON true "
     "WHERE n.released_at IS NULL AND n.provider = ANY(:elsewhere) "
-    "AND (n.agent_id IS NOT NULL OR l.id IS NOT NULL) ORDER BY n.created_at, n.id"
+    "AND (n.agent_id IS NOT NULL OR l.id IS NOT NULL OR c.name IS NOT NULL) "
+    "ORDER BY n.created_at, n.id"
 )
 
 
@@ -347,7 +352,9 @@ class AgentToMove:
 
 @dataclass(frozen=True, slots=True)
 class NumberLeft:
-    """A number the next engine cannot answer, because the engine being left holds it."""
+    """A number the next engine can neither answer nor call from, because the engine being left
+    holds it. A campaign that calls from one uses another of the client's numbers there, or
+    stops and says why when there is none."""
 
     number_id: UUID
     tenant_id: UUID
@@ -355,6 +362,8 @@ class NumberLeft:
     e164: str
     held_by: str
     answered_by: str | None
+    #: The campaign that calls from it, when one is going.
+    calls_for: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -464,6 +473,7 @@ async def preview(to: EngineName) -> SwitchPreview:
                             e164=str(row[1]),
                             held_by=ENGINE_LABELS.get(str(row[2]), str(row[2])),
                             answered_by=row[4] or row[3],
+                            calls_for=row[6],
                         )
                     )
     return SwitchPreview(

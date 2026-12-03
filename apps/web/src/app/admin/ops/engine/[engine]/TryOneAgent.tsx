@@ -115,7 +115,7 @@ function Trying({
         </button>
       )}
       <p className="max-w-prose text-meta text-ink-muted">
-        Publishing one of these agents by hand also moves it back to {inUse.label}.
+        Saving or publishing one of these agents keeps it here. Only Move back returns it.
       </p>
       {back.error !== null && <ProblemNotice error={back.error} />}
     </div>

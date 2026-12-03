@@ -86,7 +86,8 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, NamedTuple, cast
+from functools import wraps
+from typing import Any, Final, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
@@ -101,6 +102,7 @@ from apps.api.agents.service import (
     campaign_dial_backoff_s,
     dial_was_not_placed,
     dispatch_call,
+    engine_of_holder,
     unconfirmed_engine_call_id,
 )
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
@@ -155,7 +157,13 @@ from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import acting_on, engine_for, engines_holding_credentials, get_engine
+from apps.api.engine import (
+    acting_on,
+    engine_for,
+    engines_holding_credentials,
+    get_engine,
+    on_engine,
+)
 from apps.api.engine.dial_lines import (
     ENGINE_BACKOFF_DEFAULT_S,
     dial_backoff_remaining_s,
@@ -182,7 +190,7 @@ from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE, read_call_lines
 # tick's line budget.
 from apps.workers.callbacks import MAX_PER_TICK as MAX_CALLBACKS_PER_TICK
 from apps.workers.callbacks import dispatch_due_callbacks
-from apps.workers.engine_delivery import FindsPlacedCalls
+from apps.workers.engine_delivery import FindsPlacedCalls, askable_handles, can_still_say
 
 log = get_logger(__name__)
 
@@ -946,6 +954,26 @@ async def _fire_due_schedules(tenant_id: UUID) -> int:
     return started
 
 
+type _Slice = Callable[[UUID, UUID, int, dict[str, Any]], Awaitable[dict[str, int]]]
+
+
+def _on_the_campaigns_engine(dispatch: _Slice) -> _Slice:
+    """Its numbers, hold-offs and limits are those of the engine the campaign is on, which while
+    agents are being moved is not always the selected one (D-1097)."""
+
+    @wraps(dispatch)
+    async def on_it(
+        tenant_id: UUID, campaign_id: UUID, slots: int, policy: dict[str, Any]
+    ) -> dict[str, int]:
+        async with tenant_session(tenant_id) as session:
+            engine = await engine_of_holder(session, campaign_id=campaign_id)
+        with on_engine(engine):
+            return await dispatch(tenant_id, campaign_id, slots, policy)
+
+    return on_it
+
+
+@_on_the_campaigns_engine
 async def _dispatch_for_campaign(
     tenant_id: UUID, campaign_id: UUID, slots: int, retry_policy: dict[str, Any]
 ) -> dict[str, int]:
@@ -1299,7 +1327,7 @@ async def _dispatch_for_campaign(
                         "code": unconfirmed.code,
                     },
                 )
-                if _finds_placed_calls():
+                if await can_still_say(session, unconfirmed.call_id):
                     # The contact stays `dialing` on the unconfirmed call, which may hold
                     # a line, until the engine says whether it placed it
                     # (`_resolve_unconfirmed_dials`).
@@ -1918,11 +1946,6 @@ async def _another_engine_dials() -> bool:
     return False
 
 
-def _finds_placed_calls() -> bool:
-    """Can the engine say, after the fact, whether it placed a dial we lost the answer to?"""
-    return isinstance(get_engine(), FindsPlacedCalls)
-
-
 #: Unconfirmed dials asked about per campaign visit, oldest first. Each costs up to two
 #: engine reads (the client's workspace and ours); the rest wait for the next tick.
 UNCONFIRMED_RESOLVE_PER_VISIT: Final = 5
@@ -1933,6 +1956,7 @@ _UNCONFIRMED_CONTACTS_SQL = text(
     "JOIN calls c ON c.id = cc.last_call_id "
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' AND c.status = 'queued' "
     "AND c.engine_call_id LIKE :unconfirmed "
+    "AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[])) "
     "AND c.created_at < now() - make_interval(secs => :after) "
     "ORDER BY c.created_at, c.id LIMIT :cap"
 )
@@ -1969,11 +1993,14 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
     * **no answer** — left exactly as it is, `dialing`, for the next visit. A campaign
       with such a contact cannot complete, which is right: we do not know its outcome.
 
+    Only dials on an engine that can be asked are read: after a switch one campaign may have
+    some on each, and one that can never say is the reaper's (`_reap_stuck_dialing`).
     Asked only after `pipeline.UNCONFIRMED_DIAL_PROBE_AFTER` (a dial that went out rings at
     once, and a lost response is lost in seconds), never while the engine is held, and
     each engine round trip outside any transaction.
     """
-    if not _finds_placed_calls() or await hold_is_on():
+    askable = askable_handles()
+    if not askable:
         return 0
     from apps.workers.pipeline import (
         UNCONFIRMED_DIAL_PROBE_AFTER,
@@ -1987,25 +2014,34 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
                 {
                     "cid": campaign_id,
                     "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                    "askable": askable,
                     "after": UNCONFIRMED_DIAL_PROBE_AFTER.total_seconds(),
                     "cap": UNCONFIRMED_RESOLVE_PER_VISIT,
                 },
             )
         ).all()
     settled = 0
+    silent: set[str] = set()
     for contact_id, call_id, dialled_ref in rows:
         call = UUID(str(call_id))
         # Where the dial went out, which after a switch may be the engine being left (D-1097).
         engine = engine_for(str(dialled_ref)) if dialled_ref else get_engine()
-        try:
-            handle = await _placed_call_handle(cast(FindsPlacedCalls, engine), tenant_id, call)
-        except Exception as exc:
-            # The engine could not say. Nothing is written; the next visit asks again.
-            log.info(
-                "campaign_unconfirmed_dial_unresolved",
-                extra={"call_id": str(call), "error": type(exc).__name__},
-            )
-            break
+        if engine.name in silent or not isinstance(engine, FindsPlacedCalls):
+            continue
+        with acting_on(engine.name):
+            if await hold_is_on():
+                silent.add(engine.name)
+                continue
+            try:
+                handle = await _placed_call_handle(engine, tenant_id, call)
+            except Exception as exc:
+                # The engine could not say. Nothing is written; the next visit asks again.
+                log.info(
+                    "campaign_unconfirmed_dial_unresolved",
+                    extra={"call_id": str(call), "error": type(exc).__name__},
+                )
+                silent.add(engine.name)
+                continue
         if handle is not None:
             await enqueue(
                 INGEST_JOB,
@@ -2116,29 +2152,27 @@ async def _reap_stuck_dialing(
     # An engine that can be asked later leaves them `dialing` for `_resolve_unconfirmed_dials`
     # however long it stays silent: exhausting one would end a reachable person on the
     # vendor's outage. Only an engine that can never say has them exhausted here.
-    stranded: list[Any] = (
-        []
-        if _finds_placed_calls()
-        else list(
-            (
-                await session.execute(
-                    text(
-                        "SELECT cc.id FROM campaign_contacts cc "
-                        "JOIN calls c ON c.id = cc.last_call_id "
-                        "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
-                        "AND cc.last_attempt_at < now() - make_interval(secs => :stuck) "
-                        "AND c.engine_call_id LIKE :unconfirmed"
-                    ),
-                    {
-                        "cid": campaign_id,
-                        "stuck": STUCK_DIALING_AFTER.total_seconds(),
-                        "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
-                    },
-                )
+    stranded = (
+        (
+            await session.execute(
+                text(
+                    "SELECT cc.id FROM campaign_contacts cc "
+                    "JOIN calls c ON c.id = cc.last_call_id "
+                    "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
+                    "AND cc.last_attempt_at < now() - make_interval(secs => :stuck) "
+                    "AND c.engine_call_id LIKE :unconfirmed "
+                    "AND NOT COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[]))"
+                ),
+                {
+                    "cid": campaign_id,
+                    "stuck": STUCK_DIALING_AFTER.total_seconds(),
+                    "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                    "askable": askable_handles(),
+                },
             )
-            .scalars()
-            .all()
         )
+        .scalars()
+        .all()
     )
     for contact_id in stranded:
         await _exhaust_contact(

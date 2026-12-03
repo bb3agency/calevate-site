@@ -26,6 +26,7 @@ from contextlib import AbstractContextManager, nullcontext
 from functools import wraps
 from typing import Any, Final, cast, get_args
 
+from calevate_shared.carrier import engine_holding
 from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
 from calevate_shared.engine_scope import engine_of_handle
@@ -149,6 +150,16 @@ def engines_holding_credentials() -> list[VoiceEngine]:
     cfg = get_settings()
     others = (name for name in get_args(EngineName) if name not in (cfg.engine, "fake"))
     return [get_engine(cfg), *(e for e in map(engine_named, others) if e.holds_credentials())]
+
+
+def number_holder_in_reach(provider: str | None) -> bool:
+    """Can we still act on a number recorded under `provider`? False only when an engine's
+    account holds it and we hold no key to that engine any more: it can then be neither given
+    back nor answered, and nobody is charged for it. The fake stands in for every engine."""
+    holder = engine_holding(provider)
+    if holder is None or get_settings().engine in (holder, "fake"):
+        return True
+    return reachable_among({holder}) is not None
 
 
 def reachable_among(names: Container[str]) -> EngineName | None:
@@ -338,6 +349,7 @@ __all__ = [
     "get_engine",
     "known_engine",
     "missing_engine_credential_keys",
+    "number_holder_in_reach",
     "on_engine",
     "on_every_engine",
     "on_the_jobs_engine",

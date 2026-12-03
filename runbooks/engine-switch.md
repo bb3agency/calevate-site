@@ -36,7 +36,8 @@ smallest of what the engine's vendor, the carrier, Sarvam and Cartesia allow.
 ## 2. Prove it on one test agent
 
 On the same page, **Try it with one agent** moves one agent there and leaves every other where it is.
-Choose one of our own account, run OPERATIONS §2 gates E-1 to E-3 on it, then **Move back**. Do not move a client's agent on the
+Choose one of our own account, run OPERATIONS §2 gates E-1 to E-3 on it, then **Move back**. Until
+then it stays there: saving it, publishing it, a repair or a test call never moves it back by itself. Do not move a client's agent on the
 strength of passing tests: the tests use doubles of every vendor.
 
 ## 3. The law
@@ -53,7 +54,9 @@ was, working, with the reason beside it and a retry.
 
 **Numbers are the part that needs a person.** A number rented by ThinnestAI cannot answer an agent
 on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
-and only then let the old number go.
+and only then let the old number go. A campaign whose number stayed behind calls from another of the
+client's numbers on the new engine; with none there it stops calling and says so on the campaign, and
+goes on by itself once the client has one.
 
 ## 5. Watch the first hour
 
@@ -70,7 +73,15 @@ moved back the same way. Nothing has to be undone by hand, and an agent's old Cl
 it. **After 31 Dec 2026 ThinnestAI is not somewhere to go back to**: the way back is the other new
 engine, so keep its keys, rates and one test agent ready.
 
-## 7. If the engine in use goes down
+## 7. When the old engine is gone for good
+
+After its last day, or once our account there is closed, what moved agents left behind can never be
+cleared up by asking it. Move every agent first, then open that engine's **Set up** page and press
+**This engine is gone**. It closes what is left in our records (agents, knowledge copies, numbers) and
+clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
+own console first. Removing its key alone also stops the number charges, but leaves the records.
+
+## 8. If the engine in use goes down
 
 There is no automatic switch, because moving every client on a vendor's ten-minute outage does more
 harm than the outage. The outage alarm names the engine. Check the vendor's status page, and if it

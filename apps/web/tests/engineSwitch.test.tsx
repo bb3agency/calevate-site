@@ -60,7 +60,7 @@ describe("the engine switch screen", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Go back to ThinnestAI" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch to ThinnestAI" });
-    expect(await within(dialog).findByText("1 number ThinnestAI cannot answer")).toBeTruthy();
+    expect(await within(dialog).findByText("1 number ThinnestAI cannot use")).toBeTruthy();
     expect(within(dialog).getByText("Kavitha becomes Meera")).toBeTruthy();
     expect(within(dialog).getByText("Free-trial test calls will stop")).toBeTruthy();
     const go = within(dialog).getByRole("button", { name: "Switch to ThinnestAI" });

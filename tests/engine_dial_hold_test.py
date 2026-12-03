@@ -23,6 +23,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import apps.api.engine as engine_module
 import httpx
 import pytest
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, dial_was_not_placed
@@ -33,6 +34,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import outage
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import (
     EngineRejectedError,
@@ -100,14 +102,19 @@ class _Engine(FakeEngine):
         return self.placed.get(reference)
 
 
+#: The handle pattern of every engine agent in this file: none names its engine.
+ANY_ENGINE = handle_pattern("fake")
+
+
 def _use(monkeypatch: pytest.MonkeyPatch, engine: FakeEngine) -> None:
     for target in (
         "apps.api.agents.service.get_engine",
         "apps.api.engine.outage.get_engine",
         "apps.workers.campaign_dispatch.get_engine",
-        "apps.workers.callbacks.get_engine",
     ):
         monkeypatch.setattr(target, lambda: engine)
+    # What an engine can say about a lost dial is asked of every engine in reach.
+    monkeypatch.setitem(engine_module._instances, "fake", engine)
 
 
 def _quiet_alarms(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -522,7 +529,7 @@ async def test_a_call_back_whose_dial_never_reached_the_engine_is_dialled_again(
         ecid=UNCONFIRMED_ENGINE_CALL_PREFIX + "{call_id}",
     )
     async with tenant_session(tenant_id) as session:
-        assert await callbacks.settle_dialled(session, unconfirmed_wait=True) == 1
+        assert await callbacks.settle_dialled(session, askable=[ANY_ENGINE]) == 1
         row = await callbacks.get_callback(session, callback_id)
     assert row is not None
     assert row["status"] == "scheduled"
@@ -542,7 +549,7 @@ async def test_a_call_back_waiting_on_a_lost_answer_outlives_the_stuck_reaper() 
     )
     later = datetime.now(UTC) + callbacks.STUCK_DIALING_AFTER + timedelta(minutes=1)
     async with tenant_session(tenant_id) as session:
-        assert await callbacks.settle_dialled(session, now=later, unconfirmed_wait=True) == 0
+        assert await callbacks.settle_dialled(session, now=later, askable=[ANY_ENGINE]) == 0
         waiting = await callbacks.get_callback(session, callback_id)
         # An engine that can never say still ends it, as before.
         assert await callbacks.settle_dialled(session, now=later) == 1

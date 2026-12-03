@@ -201,7 +201,7 @@ class Account:
             )
 
 
-async def _number_on(account: Account, engine: str, *, line: bool) -> str:
+async def _number_on(account: Account, engine: str, *, line: bool, attached: bool = True) -> str:
     ref = f"{engine}:num{uuid.uuid4().hex[:10]}"
     async with tenant_session(account.tenant_id) as session:
         await session.execute(
@@ -214,7 +214,7 @@ async def _number_on(account: Account, engine: str, *, line: bool) -> str:
             {
                 "id": uuid7(),
                 "t": account.tenant_id,
-                "a": account.agent_id,
+                "a": account.agent_id if attached else None,
                 "l": account.line_id if line else None,
                 "e": f"+9180{uuid.uuid4().int % 10**8:08d}",
                 "p": engine,
@@ -250,6 +250,9 @@ async def account(engines: dict[str, NamedEngine]) -> AsyncIterator[Account]:
             {"id": campaign_id, "t": tenant_id, "a": agent_id, "s": SCRIPT.model_dump_json()},
         )
     made = Account(tenant_id, agent_id, line_id, campaign_id)
+    # A call from an engine whose one account holds every client's numbers must name one.
+    for name in engines:
+        await _number_on(made, name, line=False, attached=False)
     await put_line_live(tenant_id=tenant_id, line_id=line_id)
     async with tenant_session(tenant_id) as session:
         await agents_service.publish_campaign_agent(

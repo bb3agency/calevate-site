@@ -3088,12 +3088,16 @@ async def _holder_ref(
 async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | None:
     """The engine agent whose knowledge a holder's claims name: the one it uses, or, when that
     engine keeps no knowledge, the one it left on an engine that does and which still answers
-    a number there (D-1097, `agents/engine_moves`). None when no copy can exist."""
+    a number there (D-1097, `agents/engine_moves`). None when no copy can exist, or the engine
+    it is on is one we hold no key to any more."""
     if not ref or engine_for(ref).capabilities.has("knowledge_base"):
         return ref
     for name in ENGINE_NUMBER_PROVIDER:
-        if engine_named(cast(EngineName, name)).capabilities.has("knowledge_base") and (
-            kept := await kept_ref(session, engine=name, like=ref)
+        engine = engine_named(cast(EngineName, name))
+        if (
+            engine.capabilities.has("knowledge_base")
+            and engine.holds_credentials()
+            and (kept := await kept_ref(session, engine=name, like=ref))
         ):
             return kept
     return None
@@ -3166,6 +3170,22 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
                 attached=await _listing_or_none(engine, ref, agent_id=route.agent_id),
             )
         except ProblemError as exc:
+            if ref != holder_ref:
+                # Left on another engine: that engine failing must not keep a document live on
+                # the one in use. The claim stays, so the copy is still accounted for.
+                alert(
+                    "CORE_LOGIC",
+                    "kb_retired_agent_copy_left",
+                    detail=(
+                        "a withdrawn document is still on an agent left on another voice engine, "
+                        "which did not answer. Move the number it answers, or if that engine no "
+                        "longer works, say so on its set-up page."
+                    ),
+                    tenant_id=str(tenant_id),
+                    agent_id=str(route.agent_id),
+                    source_id=str(source_id),
+                )
+                continue
             if not route.test_copy:
                 raise
             # A test copy that will not let go of the document is retired whole: deleting

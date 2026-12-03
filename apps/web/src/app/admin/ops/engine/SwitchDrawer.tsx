@@ -102,12 +102,13 @@ function Preview({ preview }: { preview: SwitchPreview }) {
       {preview.numbers_total > 0 && (
         <section aria-labelledby="switch-numbers" className="space-y-3">
           <h3 id="switch-numbers" className="text-body font-semibold text-ink">
-            {formatCountOf(preview.numbers_total, "number")} {preview.to_label} cannot answer
+            {formatCountOf(preview.numbers_total, "number")} {preview.to_label} cannot use
           </h3>
           <NoticeBox tone="warn">
             <p>
-              They keep ringing on the engine that holds them, for as long as it answers. Give
-              each client a number on {preview.to_label}, then put their line on it.
+              They keep ringing on the engine that holds them, for as long as it answers. A
+              campaign uses another of the client&apos;s numbers on {preview.to_label}, or stops
+              if there is none. Give each client a number there, then put their line on it.
             </p>
           </NoticeBox>
           <ul className={HAIRLINE_LIST}>
@@ -120,7 +121,8 @@ function Preview({ preview }: { preview: SwitchPreview }) {
                   <p className="text-body tabular-nums text-ink">{formatPhone(number.e164)}</p>
                   <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                     {number.client}
-                    {number.answered_by ? `, answered by ${number.answered_by}` : ""}. Held by{" "}
+                    {number.answered_by ? `, answered by ${number.answered_by}` : ""}
+                    {number.calls_for ? `, calls for ${number.calls_for}` : ""}. Held by{" "}
                     {number.held_by}.
                   </p>
                 </div>

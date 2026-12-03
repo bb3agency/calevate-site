@@ -64,7 +64,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import acting_on, get_engine, known_engine, reachable_among
+from apps.api.engine import acting_on, get_engine, known_engine
 from apps.api.engine.hosted_platform import engine_number_console, engine_platform_label
 from apps.api.engine.thinnest_numbers import digits
 from apps.api.ops.config_service import current_revision, propagate, set_value
@@ -637,15 +637,9 @@ async def _release_where_held(
         )
     ).scalar()
     holder = engine_holding(provider)
-    if (
-        holder is not None
-        and engine_has_workspaces(holder)
-        and holder != get_settings().engine
-        and reachable_among({holder}) is not None
-    ):
-        with acting_on(holder):
-            done = forget_engine_number if keep else partial(release_engine_number, by_admin=True)
-            return await done(session, tenant_id=tenant_id, number_id=number_id)
+    if holder is not None and engine_has_workspaces(holder) and holder != get_settings().engine:
+        done = forget_engine_number if keep else partial(release_engine_number, by_admin=True)
+        return await done(session, tenant_id=tenant_id, number_id=number_id)
     await number_supply.release_number(session, get_engine(), number_id=number_id, keep=keep)
     return True
 

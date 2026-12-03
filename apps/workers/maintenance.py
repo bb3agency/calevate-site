@@ -84,7 +84,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import engine_for, get_engine, on_engine
+from apps.api.engine import engine_for, get_engine
 from apps.api.ops.maintenance import (
     InFlight,
     MaintenanceWindow,
@@ -406,7 +406,7 @@ async def _restore_scripts(budget: WalkBudget) -> EngineScriptOutcome:
     Failures are counted and alerted, never raised: a restore that could not reach three
     agents must not abandon the rest, and the window is over either way.
     """
-    from apps.api.agents.service import engine_of_agent, publish_agent
+    from apps.api.agents.service import publish_agent
 
     applied = 0
     failed = 0
@@ -420,8 +420,7 @@ async def _restore_scripts(budget: WalkBudget) -> EngineScriptOutcome:
         for agent_id in agent_ids:
             try:
                 async with tenant_session(tenant_id) as session:
-                    with on_engine(await engine_of_agent(session, agent_id=agent_id)):
-                        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+                    await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
             except Exception:
                 failed += 1
                 log.warning("maintenance_restore_failed", extra={"agent_id": str(agent_id)})

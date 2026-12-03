@@ -43,9 +43,11 @@ INVALID_STATUS_TRANSITION, naming what was found), or no visible campaign has th
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import Any, Final
+from functools import wraps
+from typing import Any, Final, cast
 from uuid import UUID
 
 from calevate_shared.calling_window import IST
@@ -60,7 +62,10 @@ from apps.api.agents.service import (
     NUMBER_INBOUND_ONLY_RULE,
     NUMBER_NOT_ON_CARRIER_REASON,
     NUMBER_NOT_ON_CARRIER_RULE,
+    caller_lines,
     engine_agent_allowance_blocker,
+    engine_of_holder,
+    number_stayed_behind,
     outbound_number_provider,
 )
 from apps.api.agents.workspace_slots import SlotHolder
@@ -115,6 +120,7 @@ from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.db.transition import transition_status
+from apps.api.engine import on_engine
 from apps.api.engine.dial_lines import outbound_line_pool
 from apps.api.ingest.lead_policy import business_holidays, load_plan
 from apps.api.ingest.service import normalize_phone
@@ -339,6 +345,9 @@ class _CampaignFacts:
     #: The client's own workspace, where the campaign's engine agent is made, for an agent
     #: that holds no engine agent of its own (D-1019); None otherwise.
     client_workspace: str | None = None
+    #: The number is on another engine's account than the campaign is on, and another of the
+    #: client's numbers makes its calls instead (`agents.service._chosen_line`).
+    another_number_calls: bool = False
 
     @property
     def dialler_scope(self) -> str | None:
@@ -373,6 +382,10 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
     ).first()
     if row is None:
         raise ProblemError.not_found("Campaign")
+    # Only asked when the agent holds no engine agent of its own (D-1019): the campaign's own
+    # engine agent is then made in the client's workspace.
+    client_workspace = None if row[13] else await resolve_workspace(session, UUID(str(row[14])))
+    stood_in = row[2] is not None and await number_stayed_behind(session, row[2])
     return _CampaignFacts(
         status=str(row[0]),
         classification=str(row[1]),
@@ -388,11 +401,9 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         consent_collected_at=row[11],
         number_engine_ref=row[12],
         agent_engine_ref=row[13],
-        # Only asked when the agent holds no engine agent of its own (D-1019): the campaign's
-        # own engine agent is then made in the client's workspace.
-        client_workspace=(
-            None if row[13] else await resolve_workspace(session, UUID(str(row[14])))
-        ),
+        client_workspace=client_workspace,
+        another_number_calls=stood_in
+        and bool(await caller_lines(session, agent_id=row[3], workspace=client_workspace)),
     )
 
 
@@ -497,7 +508,7 @@ def _channel_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     if misclassified is not None:
         blockers.append(misclassified)
 
-    if facts.number_id is None:
+    if facts.number_id is None or facts.another_number_calls:
         return blockers
     # Any of the client's numbers may carry any of its agents' calls (founder, 4 Nov 2026):
     # the dial lends it to the campaign's agent (`agents.service._lend_client_number`).
@@ -535,6 +546,25 @@ def number_dial_refusal(provider: str | None, direction: str | None) -> LaunchBl
     return None
 
 
+def _where_it_calls_from[**P](
+    ask: Callable[P, Awaitable[list[LaunchBlocker]]],
+) -> Callable[P, Coroutine[Any, Any, list[LaunchBlocker]]]:
+    """Ask on the engine the campaign is on, or will start on: which numbers can make its calls
+    is that engine's to say, and while agents are being moved it is not always the selected
+    one (D-1097)."""
+
+    @wraps(ask)
+    async def asked(*args: P.args, **kwargs: P.kwargs) -> list[LaunchBlocker]:
+        named = cast(dict[str, Any], kwargs)
+        with on_engine(
+            await engine_of_holder(cast(AsyncSession, args[0]), campaign_id=named["campaign_id"])
+        ):
+            return await ask(*args, **kwargs)
+
+    return asked
+
+
+@_where_it_calls_from
 async def dispatch_blockers(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
 ) -> list[LaunchBlocker]:
@@ -1386,6 +1416,7 @@ async def account_outbound_blockers(
     return found
 
 
+@_where_it_calls_from
 async def launch_blockers(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
 ) -> list[LaunchBlocker]:

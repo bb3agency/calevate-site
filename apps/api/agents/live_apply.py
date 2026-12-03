@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, Literal
@@ -624,17 +625,17 @@ async def converge_agent(
     from apps.api.agents.service import (
         CAMPAIGN_HOLDING_STATUSES,
         HOLDER_REFUSALS_KEY,
-        engine_of_agent,
         publish_agent,
     )
     from apps.api.db.session import tenant_session
-    from apps.api.engine import acting_for, on_engine
+    from apps.api.engine import acting_for
+    from apps.api.engine.acting import moving_to
 
     async with tenant_session(tenant_id) as session:
         name = (await session.execute(_PUBLISHED_AGENT, {"aid": agent_id})).scalar()
         if name is None:
             return "not_live", None
-        with on_engine(onto or await engine_of_agent(session, agent_id=agent_id)):
+        with moving_to(onto) if onto is not None else nullcontext():
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         refused: list[BaseException] = session.info.pop(HOLDER_REFUSALS_KEY, [])
         refs = (

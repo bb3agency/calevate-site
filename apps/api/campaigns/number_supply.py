@@ -50,8 +50,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import cast
 from uuid import UUID
 
+from calevate_shared.carrier import engine_holding
+from calevate_shared.config import EngineName
 from calevate_shared.engine import (
     AvailableNumber,
     NumberSearch,
@@ -74,8 +77,10 @@ from apps.api.compliance.trial_access import refuse_trial_numbers
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_ZONE
-from apps.api.engine import engine_for
+from apps.api.engine import acting_on, engine_named, number_holder_in_reach
+from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES
 
 log = get_logger(__name__)
 
@@ -279,8 +284,9 @@ async def release_number(
     """Take a number off this client. It goes back to the vendor and the rental stops, unless
     `keep`: then it stays in our account, answering nobody, to be given to another client.
 
-    Acts on the engine whose handle the number carries, so a number on an engine we have left is
-    still given up there; `engine` is the one for a handle that names none.
+    Acts on the engine whose account holds it (`provider`), so a number on an engine we have left
+    is still given up there. One we hold no key to any more is released in our record only, and
+    the client pays nothing for it from then. `engine` acts for a number no engine's account holds.
 
     NOT GATED on the permission to supply numbers: this ends a charge, and an operator who may no
     longer buy must still be able to stop paying.
@@ -307,7 +313,16 @@ async def release_number(
     # A number the voice platform holds is released in the workspace its handle names
     # (`engine_number_purchase.release_engine_number`), which also stops our rental; this
     # path would release it without either check.
-    if provider is not None and provider == engine_number_provider():
+    holder_name = engine_holding(provider)
+    in_reach = number_holder_in_reach(provider)
+    if (
+        in_reach
+        and provider is not None
+        and (
+            provider == engine_number_provider()
+            or (holder_name in WORKSPACE_ENGINES and get_settings().engine != "fake")
+        )
+    ):
         raise ProblemError.business_rule(
             "number_released_in_voice_workspace",
             "This number is held by the voice platform, so it is released from the client's "
@@ -334,12 +349,15 @@ async def release_number(
         engine_number_ref=engine_number_ref,
         series=series,
     )
-    ref = str(engine_number_ref or "")
-    here = ref.split(":", 1)[0] == engine.name or ":" not in ref
-    holder = engine if here else engine_for(ref)
-    await holder.unbind_inbound_number(spec)
-    if not keep:
-        await holder.release_number(spec)
+    if in_reach:
+        elsewhere = holder_name is not None and engine.name not in (holder_name, "fake")
+        holder = engine_named(cast(EngineName, holder_name)) if elsewhere else engine
+        with acting_on(holder.name):
+            await holder.unbind_inbound_number(spec)
+            if not keep:
+                await holder.release_number(spec)
+    else:
+        log.warning("number_released_in_record_only", extra={"number_id": str(number_id)})
     await session.execute(
         text(
             "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, "

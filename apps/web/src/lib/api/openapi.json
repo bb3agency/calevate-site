@@ -28647,6 +28647,35 @@
         "title": "EngineHealthOut",
         "type": "object"
       },
+      "EngineLeftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "numbers": {
+            "title": "Numbers",
+            "type": "integer"
+          },
+          "routes": {
+            "title": "Routes",
+            "type": "integer"
+          },
+          "working": {
+            "title": "Working",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "working",
+          "routes",
+          "documents",
+          "numbers"
+        ],
+        "title": "EngineLeftOut",
+        "type": "object"
+      },
       "EngineMinutePriceAttestIn": {
         "additionalProperties": false,
         "properties": {
@@ -67944,6 +67973,17 @@
             ],
             "title": "Answered By"
           },
+          "calls_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls For"
+          },
           "client": {
             "title": "Client",
             "type": "string"
@@ -67973,7 +68013,8 @@
           "client",
           "e164",
           "held_by",
-          "answered_by"
+          "answered_by",
+          "calls_for"
         ],
         "title": "SwitchNumberOut",
         "type": "object"
@@ -122251,6 +122292,113 @@
           }
         },
         "summary": "Ask each account this engine runs on whether it answers now",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/gone": {
+      "post": {
+        "description": "Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.",
+        "operationId": "engine_is_gone_v1_ops_engine_setup__engine__gone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineLeftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "This engine is gone: close everything of it in our records (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-setup/{engine}/left": {
+      "get": {
+        "operationId": "left_on_engine_v1_ops_engine_setup__engine__left_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "enum": [
+                "fake",
+                "thinnest",
+                "bolna",
+                "pipecat"
+              ],
+              "title": "Engine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineLeftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What our records still say is on one engine",
         "tags": [
           "ops"
         ],

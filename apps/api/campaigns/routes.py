@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from calevate_shared.carrier import engine_holding
 from calevate_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 from calevate_shared.extraction import GoalVerdict
 from fastapi import APIRouter, Depends, Query, Request
@@ -53,7 +54,7 @@ from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET, Instant, Strict
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
-from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
+from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 
@@ -943,15 +944,13 @@ async def list_numbers(
             )
         )
     ).all()
-    engine = engine_numbers.engine_number_provider()
     holding = outbound_number_provider()
     own_workspace: str | None = None
-    if engine_has_workspaces() and any(r[9] == engine for r in rows):
+    if any(engine_holding(r[9]) in WORKSPACE_ENGINES for r in rows):
         own_workspace = (await read_workspace_state(session, principal.tenant_id)).workspace_id
     held = await number_holds.held_numbers(session)
     out: list[NumberOut] = []
     for r in rows:
-        on_engine = engine is not None and r[9] == engine
         on_hold = r[0] in held
         # Only a number the voice platform in use holds can be answered: it routes the number
         # to the answering agent our record gives it.
@@ -985,7 +984,7 @@ async def list_numbers(
                 held=on_hold,
                 release_at=held.get(r[0]),
                 releasable=(
-                    on_engine
+                    engine_holding(r[9]) in WORKSPACE_ENGINES
                     and bool(r[10])
                     and engine_numbers.releasable_by(
                         str(r[10]), own_workspace=own_workspace, by_admin=False

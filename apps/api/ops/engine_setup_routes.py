@@ -9,6 +9,9 @@
     POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer now
     GET  /v1/ops/engine-setup/{engine}/agents          the agents working on it
     POST /v1/ops/engine-setup/{engine}/agents          move ONE agent to it (step-up, audited)
+    GET  /v1/ops/engine-setup/{engine}/left            what our records still say is on it
+    POST /v1/ops/engine-setup/{engine}/gone            it will never answer again: close all of
+                                                       that in our records (step-up, audited)
 
 The voices screen acts on the engine in use, and a switch needs the next engine's voices on
 offer first, so these act on the engine named in the path (`engine.on_engine`).
@@ -56,6 +59,7 @@ from apps.api.engine import engine_named, on_engine
 from apps.api.engine.carriers import callback_address, carrier
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.ops import engine_switch as switch
+from apps.api.ops.engine_gone import close_records, what_is_left
 
 log = get_logger(__name__)
 
@@ -76,6 +80,10 @@ def answer_address_confirmation(engine: str) -> str:
 def move_one_confirmation(engine: str) -> str:
     """Names the engine, so a captured header cannot move an agent anywhere else."""
     return f"move_agent_to_engine:{engine}"
+
+
+def gone_confirmation(engine: str) -> str:
+    return f"engine_is_gone:{engine}"
 
 
 class _Out(BaseModel):
@@ -143,6 +151,16 @@ class SetupAgentsOut(_Out):
 class MoveOneIn(_In):
     tenant_id: UUID
     agent_id: UUID
+
+
+class EngineLeftOut(_Out):
+    #: Agents, live lines and going campaigns whose calls still run there.
+    working: int
+    #: Engine agents recorded there, those working included.
+    routes: int
+    #: Copies of clients' documents.
+    documents: int
+    numbers: int
 
 
 class MoveOneOut(_Out):
@@ -484,4 +502,73 @@ async def move_one_agent(
     return MoveOneOut(moved=moved)
 
 
-__all__ = ["answer_address_confirmation", "move_one_confirmation", "router"]
+# --- an engine that is gone -------------------------------------------------------------
+
+
+@router.get(
+    "/{engine}/left",
+    response_model=EngineLeftOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="What our records still say is on one engine",
+)
+async def left_on_engine(_: Operator, engine: EngineId) -> EngineLeftOut:
+    return EngineLeftOut.model_validate(await what_is_left(engine))
+
+
+@router.post(
+    "/{engine}/gone",
+    response_model=EngineLeftOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="This engine is gone: close everything of it in our records (step-up, audited)",
+    description=(
+        "Retires what agents left there, the knowledge copies and the numbers, whose monthly "
+        "charge stops. Nothing is asked of the engine, so a number it still rents us goes on "
+        "being charged there. Cannot be undone. Refused for the engine in use and while any "
+        "agent, line or campaign works there. Answers with what was closed. Requires "
+        "`X-Confirm-Action: engine_is_gone:<engine>`."
+    ),
+)
+async def engine_is_gone(
+    session: GlobalSession,
+    request: Request,
+    principal: Operator,
+    step_up: StepUpGate,
+    engine: EngineId,
+    x_confirm_action: Annotated[str | None, Header()] = None,
+) -> EngineLeftOut:
+    step_up.require(x_confirm_action, gone_confirmation(engine))
+    run = await switch.latest_run(session)
+    if run is not None and run.status in ("running", "paused"):
+        raise ProblemError.conflict(
+            "engine_switch_open",
+            "A switch is still moving agents.",
+            remediation="Wait for it to finish first.",
+        )
+    closed = await close_records(
+        engine,
+        label=switch.ENGINE_LABELS[engine],
+        actor=principal,
+        ip=client_request_ip(request),
+    )
+    await _audit(
+        session,
+        request,
+        principal,
+        action="platform.engine_gone",
+        object_type="engine",
+        object_id=engine,
+        summary={
+            "routes": closed.routes,
+            "documents": closed.documents,
+            "numbers": closed.numbers,
+        },
+    )
+    return EngineLeftOut.model_validate(closed)
+
+
+__all__ = [
+    "answer_address_confirmation",
+    "gone_confirmation",
+    "move_one_confirmation",
+    "router",
+]

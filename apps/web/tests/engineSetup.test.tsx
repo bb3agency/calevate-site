@@ -3,7 +3,11 @@ import { Suspense } from "react";
 import { describe, expect, it } from "vitest";
 
 import EngineSetupPage from "@/app/admin/ops/engine/[engine]/page";
-import { answerAddressConfirmation, moveOneConfirmation } from "@/lib/api/engineSetup";
+import {
+  answerAddressConfirmation,
+  engineGoneConfirmation,
+  moveOneConfirmation,
+} from "@/lib/api/engineSetup";
 import type { EngineSwitch } from "@/lib/api/engineSwitch";
 
 import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_PREVIEW } from "./engineSwitchFixture";
@@ -27,6 +31,7 @@ const AROUND = {
   },
   "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
+  [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0 },
 };
 
 function ready(): EngineSwitch {
@@ -59,6 +64,7 @@ describe("the engine set-up page", () => {
   it("builds the confirmations the API expects", () => {
     expect(answerAddressConfirmation("pipecat")).toBe("show_answer_address:pipecat");
     expect(moveOneConfirmation("bolna")).toBe("move_agent_to_engine:bolna");
+    expect(engineGoneConfirmation("bolna")).toBe("engine_is_gone:bolna");
   });
 
   it("puts a voice on offer from the step that needs one", async () => {
@@ -108,5 +114,46 @@ describe("the engine set-up page", () => {
         agent_id: agent?.agent_id,
       });
     });
+  });
+
+  it("says a tried agent stays where it is tried", async () => {
+    await open({
+      "/v1/ops/engine-switch": ready(),
+      "/v1/ops/engine-switch/preview?to=pipecat": SWITCH_PREVIEW,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: SETUP_AGENTS,
+    });
+    expect(await screen.findByText(/keeps it here/)).toBeTruthy();
+  });
+
+  it("closes the records of an engine that is gone, once confirmed", async () => {
+    const { calls } = await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
+      [`POST ${BASE}/gone`]: { working: 0, routes: 2, documents: 0, numbers: 1 },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
+    expect(calls.some((r) => r.path.endsWith("/gone"))).toBe(false);
+    const asked = await screen.findByRole("dialog", { name: /gone for good/ });
+    expect(within(asked).getByText(/2 agents and 1 number/)).toBeTruthy();
+    fireEvent.click(within(asked).getByRole("button", { name: "Close its records" }));
+    await waitFor(() => {
+      expect(calls.some((r) => r.method === "POST" && r.path.endsWith("/gone"))).toBe(true);
+    });
+  });
+
+  it("does not close an engine agents still work on", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: SETUP_AGENTS,
+      [`${BASE}/left`]: { working: 1, routes: 1, documents: 0, numbers: 0 },
+    });
+    const button = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "This engine is gone",
+    });
+    expect(button.disabled).toBe(true);
   });
 });

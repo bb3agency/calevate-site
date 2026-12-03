@@ -94,6 +94,7 @@ from apps.api.agents.own_model import refuse_own_model_choice
 from apps.api.agents.service import (
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     publish_agent,
+    publishes_where_it_works,
     refuse_call_cap_out_of_range,
     retire_in_call_actions,
     route_inbound_numbers,
@@ -541,6 +542,7 @@ async def _check_engine_choice(
     )
 
 
+@publishes_where_it_works
 async def update_agent(
     session: AsyncSession,
     *,

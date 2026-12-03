@@ -27,18 +27,23 @@ archive holds the signed original.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, cast, runtime_checkable
 from uuid import UUID
 
+from calevate_shared.config import EngineName
 from calevate_shared.engine import ExecutionSnapshot, VoiceEngine
 from calevate_shared.engine_scope import scope_of
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
+from apps.api.engine import engines_holding_credentials
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.engine_intake_keys import open_delivery, seal_delivery
@@ -95,6 +100,25 @@ class FindsPlacedCalls(Protocol):
     holds no such call in the ambient workspace; any answer it cannot vouch for raises."""
 
     async def find_placed_call(self, reference: str) -> str | None: ...
+
+
+def askable_handles() -> list[str]:
+    """The handle pattern of every engine that can still say whether it placed a dial whose
+    answer we lost: it can look one up by our reference and we hold its key. A dial on any
+    other engine can never be settled by asking."""
+    return [
+        handle_pattern(cast("EngineName", engine.name))
+        for engine in engines_holding_credentials()
+        if isinstance(engine, FindsPlacedCalls)
+    ]
+
+
+async def can_still_say(session: AsyncSession, call_id: UUID) -> bool:
+    """Can the engine this call was dialled on say later whether it placed it?"""
+    ref = await session.scalar(
+        text("SELECT engine_agent_ref FROM calls WHERE id = :id"), {"id": call_id}
+    )
+    return any(re.search(pattern, str(ref or "")) for pattern in askable_handles())
 
 
 def placed_call_id(engine: VoiceEngine, snapshot: ExecutionSnapshot) -> UUID | None:
@@ -308,7 +332,9 @@ __all__ = [
     "FindsPlacedCalls",
     "NamesPlacedCalls",
     "ReadsDeliveries",
+    "askable_handles",
     "awaiting_transcript",
+    "can_still_say",
     "content_final",
     "delivered_document",
     "execution_truth",

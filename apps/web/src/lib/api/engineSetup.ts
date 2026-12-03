@@ -23,6 +23,7 @@ export type SetupVoices = Schemas["SetupVoicesOut"];
 export type SetupVoice = Schemas["SetupVoiceOut"];
 export type SetupAgent = Schemas["SetupAgentOut"];
 export type SetupCheck = Schemas["SetupCheckOut"];
+export type EngineLeft = Schemas["EngineLeftOut"];
 
 type Suffix<P> = P extends `${typeof ENGINE_SETUP_PATH}/{engine}/${infer Rest}` ? Rest : never;
 
@@ -36,6 +37,9 @@ export function answerAddressConfirmation(engine: EngineName): string {
 }
 export function moveOneConfirmation(engine: EngineName): string {
   return `move_agent_to_engine:${engine}`;
+}
+export function engineGoneConfirmation(engine: EngineName): string {
+  return `engine_is_gone:${engine}`;
 }
 
 const voicesKey = (engine: EngineName) => ["admin", "ops", "engine-switch", "setup", engine, "voices"] as const;
@@ -132,5 +136,27 @@ export function useMoveOneAgent(shownOn: EngineName) {
       void client.invalidateQueries({ queryKey: agentsKey(shownOn) });
       void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
     },
+  });
+}
+
+/** What our records still say is on an engine. Reads every account, so only when asked for. */
+export function useLeftOnEngine(engine: EngineName): UseQueryResult<EngineLeft> {
+  return useQuery({
+    queryKey: ["admin", "ops", "engine-switch", "setup", engine, "left"],
+    queryFn: () => apiRequest<EngineLeft>(adminSession(), setupPath(engine, "left")),
+    staleTime: 60_000,
+  });
+}
+
+export function useEngineGone(engine: EngineName) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      confirmedAdminRequest<EngineLeft>(
+        setupPath(engine, "gone"),
+        { method: "POST", confirmAction: engineGoneConfirmation(engine) },
+        "Closing an engine's records.",
+      ),
+    onSettled: () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY }),
   });
 }

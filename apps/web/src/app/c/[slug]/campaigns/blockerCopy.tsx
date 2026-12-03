@@ -106,7 +106,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   number_not_on_carrier: {
     text: "Your chosen number can't make calls.",
-    why: "Choose another number, or none to use your agent's own.",
+    why: "Get a number that can make calls, then choose it here.",
     owner: "client",
   },
   number_inbound_only: {

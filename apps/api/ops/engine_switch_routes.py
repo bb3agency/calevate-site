@@ -129,6 +129,7 @@ class SwitchNumberOut(_Out):
     e164: str
     held_by: str
     answered_by: str | None
+    calls_for: str | None
 
 
 class SwitchPreviewOut(_Out):

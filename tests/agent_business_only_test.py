@@ -185,7 +185,7 @@ async def test_the_business_chat_talks_to_the_copy_and_keeps_its_session(
         )()
 
     # The fake engine has no test chat; the chat's own port is what is replaced.
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", _send)
     async with tenant_session(tenant_id) as session:
@@ -511,7 +511,7 @@ async def test_the_copy_is_never_republished_under_a_live_test_call(
             "Turn", (), {"session": "s-2", "reply": "Hello.", "tools": (), "failed_part_way": False}
         )()
 
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", _send)
     monkeypatch.setattr(try_chat, "refresh_test_copy", _refresh)

@@ -496,7 +496,7 @@ async def call_off_for_stopped_campaigns(
 
 
 async def settle_dialled(
-    session: AsyncSession, *, now: datetime | None = None, unconfirmed_wait: bool = False
+    session: AsyncSession, *, now: datetime | None = None, askable: Sequence[str] = ()
 ) -> int:
     """End the callbacks whose dial has finished. Returns how many.
 
@@ -517,9 +517,10 @@ async def settle_dialled(
     The last arm is the backstop `campaign_dispatch._reap_stuck_dialing` has: a `dialing`
     callback whose call never reached a terminal status at all, past the longest a call may
     legally last. It ends `failed` rather than going back on the ladder, for that reaper's
-    reason — a dial we cannot prove did not ring must never be retried. `unconfirmed_wait`
-    (the engine can be asked about such a dial by our reference) keeps one whose answer was
-    lost out of it until the engine has said.
+    reason — a dial we cannot prove did not ring must never be retried. `askable` (the
+    handle patterns of the engines that can be asked about such a dial by our reference,
+    `engine_delivery.askable_handles`) keeps one whose answer was lost there out of it until
+    the engine has said.
     """
     from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 
@@ -555,12 +556,13 @@ async def settle_dialled(
             "WHERE s.status = 'dialing' AND s.updated_at < :cutoff "
             # On an engine that will say whether it placed a dial we lost the answer to, that
             # dial waits for its answer however long the engine is silent.
-            "  AND NOT (:wait AND EXISTS (SELECT 1 FROM calls c WHERE c.id = s.last_call_id "
-            "    AND c.status = 'queued' AND c.engine_call_id LIKE :unconfirmed))"
+            "  AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = s.last_call_id "
+            "    AND c.status = 'queued' AND c.engine_call_id LIKE :unconfirmed "
+            "    AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[])))"
         ),
         {
             "cutoff": moment - STUCK_DIALING_AFTER,
-            "wait": unconfirmed_wait,
+            "askable": list(askable),
             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
         },
     )

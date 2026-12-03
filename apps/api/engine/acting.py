@@ -45,6 +45,30 @@ def on_engine(name: EngineName) -> Iterator[None]:
         _ACTING.reset(token)
 
 
+#: Set only while something is deliberately moved to another engine.
+_MOVING: ContextVar[EngineName | None] = ContextVar("calevate_moving_engine", default=None)
+
+
+@contextmanager
+def moving_to(name: EngineName) -> Iterator[None]:
+    """Publish onto `name` until the block ends, whatever engine each thing published is on.
+
+    Only the switch and the operator's one-agent trial say this. Every other publish goes
+    where the thing it publishes already works (`agents.service.publishes_where_it_works`),
+    so a saved setting or a repair never moves an agent."""
+    token = _MOVING.set(name)
+    try:
+        with on_engine(name):
+            yield
+    finally:
+        _MOVING.reset(token)
+
+
+def moving_engine() -> EngineName | None:
+    """The engine a `moving_to` block moves to, or None outside one."""
+    return _MOVING.get()
+
+
 def handle_pattern(name: EngineName) -> str:
     """The pattern (PostgreSQL's and Python's alike) of a handle `name` issued. ThinnestAI and
     the fake name none of theirs, so they are told by every other engine's name being absent."""
@@ -54,4 +78,11 @@ def handle_pattern(name: EngineName) -> str:
     return f"^{name}:"
 
 
-__all__ = ["acting_engine_name", "handle_pattern", "named_acting_engine", "on_engine"]
+__all__ = [
+    "acting_engine_name",
+    "handle_pattern",
+    "moving_engine",
+    "moving_to",
+    "named_acting_engine",
+    "on_engine",
+]

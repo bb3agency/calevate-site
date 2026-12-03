@@ -101,7 +101,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import acting_engine_name, get_engine, sweeps_every_engine
+from apps.api.engine import (
+    acting_engine_name,
+    get_engine,
+    number_holder_in_reach,
+    sweeps_every_engine,
+)
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -393,7 +398,7 @@ async def _reconcile_console_numbers() -> str:
 #: the hold ends first. Skipping it writes nothing, so once a hold ends the next tick asks
 #: for the period containing that day like for any other number and collects it.
 _RENEWING = (
-    "SELECT n.id, n.created_at, n.client_inr_per_month, n.rental_charged_from "
+    "SELECT n.id, n.created_at, n.client_inr_per_month, n.rental_charged_from, n.provider "
     "FROM phone_numbers n WHERE n.client_inr_per_month IS NOT NULL "
     f"AND n.released_at IS NULL AND NOT {number_on_hold_sql('n')} ORDER BY n.created_at, n.id"
 )
@@ -430,7 +435,13 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
         probed += 1
         async with tenant_session(tenant_id) as scoped:
             numbers = (await scoped.execute(text(_RENEWING))).all()
-        for number_id, created_at, inr_per_month, charged_from in numbers:
+        for number_id, created_at, inr_per_month, charged_from, provider in numbers:
+            if not number_holder_in_reach(provider):
+                # Nobody can answer it, so the client is not charged. Nothing is given up for it:
+                # a key put back charges from the next tick, and an engine gone for good is said
+                # on its set-up page, which releases its numbers.
+                counts["holder_out_of_reach"] += 1
+                continue
             try:
                 async with tenant_session(tenant_id) as scoped:
                     outcome = await collect_number_rental(

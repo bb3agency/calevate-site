@@ -212,9 +212,10 @@ async def put_on_first_line(
     a number (D-1019), and say which. None for a number that only makes calls, or while the
     client has no line yet.
 
-    A number on a platform new calls do not run on yet is put on the line without telling that
-    platform anything: nothing of this client's is there to answer it until the switch, which
-    makes the line there and routes its numbers."""
+    A number on a platform new calls do not run on yet is answered there at once when the line
+    already works there (one agent being tried on it, or not moved off it). Otherwise it is put on
+    the line without telling that platform anything: nothing of this client's is there to answer
+    it until the switch, which makes the line there and routes its numbers."""
     from apps.api.inbound import lines
     from apps.api.inbound.publish import onto_first_line
 
@@ -227,6 +228,8 @@ async def put_on_first_line(
             line_id = await lines.first_line(session)
             if line_id is not None:
                 await lines.assign_number(session, line_id, number_id)
+                if await agents_service.engine_of_holder(session, line_id=line_id) == engine:
+                    await agents_service.route_number(session, number_id=number_id)
     if line_id is None:
         return None
     async with tenant_session(tenant_id) as session:

@@ -40,7 +40,7 @@ from apps.api.core.queue import job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, acting_for, get_engine
 from apps.api.engine.health import SPIKE_THRESHOLD, PlatformStatus, ReportsPlatformStatus
 from apps.api.healer import health, incidents, ledger, money, notices, proposals, protection
 from apps.api.healer import voice as voices
@@ -1033,17 +1033,18 @@ async def repair_agent_plumbing(tenant_id: UUID, agent_id: UUID) -> str:
     refs = await _agent_refs(tenant_id, agent_id)
     if not refs:
         return "not_published"
-    engine = get_settings().engine
     outcomes: list[str] = []
     for ref in refs:
-        checked = await check_agent_settings(
-            tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
-        )
-        async with tenant_session(tenant_id) as session:
-            webhook = await ensure_agent_webhook(session, engine=engine, engine_agent_ref=ref)
-        actions = await check_agent_actions(
-            tenant_id=tenant_id, engine=engine, engine_agent_ref=ref
-        )
+        with acting_for(ref):
+            engine = acting_engine_name()
+            checked = await check_agent_settings(
+                tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref
+            )
+            async with tenant_session(tenant_id) as session:
+                webhook = await ensure_agent_webhook(session, engine=engine, engine_agent_ref=ref)
+            actions = await check_agent_actions(
+                tenant_id=tenant_id, engine=engine, engine_agent_ref=ref
+            )
         settings_outcome = (
             "unchecked" if checked is None else ("repaired" if checked.repaired else "clean")
         )

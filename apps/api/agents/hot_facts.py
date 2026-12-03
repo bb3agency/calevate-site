@@ -80,7 +80,6 @@ from apps.api.agents.prompt_size import measure_config
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
-from apps.api.engine import on_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 
 log = get_logger(__name__)
@@ -594,7 +593,7 @@ async def recompute_agent(
     unchanged set writes and republishes nothing. The caller holds the tenant's knowledge
     lock (`kb.service.lock_tenant_knowledge`), the order every publish path keeps."""
     from apps.api.agents.models import is_published
-    from apps.api.agents.service import engine_of_agent, publish_agent
+    from apps.api.agents.service import publish_agent
 
     if not hosted_agent_limits(engine).facts_in_knowledge:
         return "not_applicable"
@@ -663,8 +662,7 @@ async def recompute_agent(
     )
     if is_published(agent[0]):
         # Where the agent is: what it knows changed, not its engine (D-1097).
-        with on_engine(await engine_of_agent(session, agent_id=agent_id)):
-            await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         return "republished"
     return "changed"
 

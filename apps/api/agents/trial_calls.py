@@ -39,9 +39,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
-from typing import Any, Final, Literal, TypeVar
+from functools import wraps
+from typing import Any, Final, Literal, TypeVar, cast
 from uuid import UUID
 
 from calevate_shared.config import OWN_KEY_ENGINES
@@ -65,7 +66,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_engine_name, get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_engine
 from apps.api.engine.outage import counts_as_engine_down, dial_hold_refusal, note_dial_failure
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ingest.service import normalize_phone
@@ -214,6 +215,33 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
         )
 
 
+def _on_the_tested_engine[**P](
+    place: Callable[P, Awaitable[TrialCallResult]],
+) -> Callable[P, Coroutine[Any, Any, TrialCallResult]]:
+    """Judge and place a test call on the engine the tested agent, line or campaign is on: one
+    being tried on another engine is heard there (D-1097). Read in the client's own session,
+    because an operator's test call arrives in another."""
+
+    @wraps(place)
+    async def placed(*args: P.args, **kwargs: P.kwargs) -> TrialCallResult:
+        from apps.api.agents.service import engine_of_holder
+
+        named = cast(dict[str, Any], kwargs)
+        tenant_id = named.get("tenant_id") or named["principal"].tenant_id
+        async with tenant_session(tenant_id) as session:
+            engine = await engine_of_holder(
+                session,
+                agent_id=named["agent_id"],
+                line_id=named.get("line_id"),
+                campaign_id=named.get("campaign_id"),
+            )
+        with on_engine(engine):
+            return await place(*args, **kwargs)
+
+    return placed
+
+
+@_on_the_tested_engine
 async def place_trial_call(
     session: AsyncSession,
     *,

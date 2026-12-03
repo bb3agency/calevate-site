@@ -68,7 +68,7 @@ def chat(monkeypatch: pytest.MonkeyPatch) -> _Chat:
         return None
 
     recorded = _Chat()
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", recorded)
     return recorded
@@ -203,7 +203,7 @@ async def test_a_reply_with_two_actions_is_flagged_for_the_script(
     async def _nothing(*_a: Any, **_k: Any) -> None:
         return None
 
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", recorded)
     done = await _rehearse(tenant_id, "campaign", campaign_id)

@@ -15252,6 +15252,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-setup/{engine}/gone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * This engine is gone: close everything of it in our records (step-up, audited)
+         * @description Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.
+         */
+        post: operations["engine_is_gone_v1_ops_engine_setup__engine__gone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/left": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What our records still say is on one engine */
+        get: operations["left_on_engine_v1_ops_engine_setup__engine__left_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/engine-setup/{engine}/voices": {
         parameters: {
             query?: never;
@@ -27620,6 +27657,17 @@ export interface components {
             window_server_errors: number;
             /** Window Unreachable */
             window_unreachable: number;
+        };
+        /** EngineLeftOut */
+        EngineLeftOut: {
+            /** Documents */
+            documents: number;
+            /** Numbers */
+            numbers: number;
+            /** Routes */
+            routes: number;
+            /** Working */
+            working: number;
         };
         /** EngineMinutePriceAttestIn */
         EngineMinutePriceAttestIn: {
@@ -41881,6 +41929,8 @@ export interface components {
         SwitchNumberOut: {
             /** Answered By */
             answered_by: string | null;
+            /** Calls For */
+            calls_for: string | null;
             /** Client */
             client: string;
             /** E164 */
@@ -75063,6 +75113,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupCheckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    engine_is_gone_v1_ops_engine_setup__engine__gone_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLeftOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    left_on_engine_v1_ops_engine_setup__engine__left_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLeftOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
