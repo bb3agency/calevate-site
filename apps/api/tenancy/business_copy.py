@@ -37,6 +37,7 @@ from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from calevate_shared.call_script import SOUNDS_LIKE_MAX, STAGE_TITLE_MAX
+from calevate_shared.call_words import LivePattern, say
 from calevate_shared.config import setting_default
 from calevate_shared.spoken_guard import textbook_problem
 from pydantic import ConfigDict, Field, StrictBool, StringConstraints
@@ -424,15 +425,11 @@ CLINIC_WORDS: Final = re.compile(
 
 #: Providers a client never reads about (D-679): the voice platform, the voices, the carriers
 #: and the language models.
-VENDOR_WORDS: Final = re.compile(
-    r"\b(?:sarvam|cartesia|saaras|sonic|plivo|thinnest(?:ai)?|bolna|exotel|gemini|"
-    r"google|openai|chatgpt|gpt|azure|microsoft|anthropic|claude|elevenlabs|deepgram)\b",
-    re.IGNORECASE,
-)
+VENDOR_WORDS: Final = LivePattern(lambda: say("business_copy.VENDOR_WORDS"), re.IGNORECASE)
 
 #: A way to pay, not a provider: "we take Google Pay" is what a business tells its callers
 #: (founder, 20 Oct 2026). Removed before `VENDOR_WORDS` is matched, so "Google" alone still is.
-_PAYMENT_NAMES: Final = re.compile(r"\b(?:google\s*pay|g\s?pay)\b", re.IGNORECASE)
+_PAYMENT_NAMES: Final = LivePattern(lambda: say("business_copy._PAYMENT_NAMES"), re.IGNORECASE)
 
 
 def provider_words(text: str) -> frozenset[str]:

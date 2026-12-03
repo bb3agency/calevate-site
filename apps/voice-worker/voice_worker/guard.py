@@ -130,7 +130,7 @@ class SpokenGuard(FrameProcessor):
         ledger: CallLedger,
         leak: LeakCheck,
         language: str,
-        cannot_share: str,
+        cannot_share: Callable[[], str],
         on_start: Callable[[], int],
         on_speech: Callable[[int], None],
         on_end: Callable[[int, bool, bool], Awaitable[None]],
@@ -186,7 +186,7 @@ class SpokenGuard(FrameProcessor):
         if self._leak.recites(written):
             logger.bind(words=len(written.split())).warning("reply_recited_rules")
             self._silenced = True
-            await self._say(self._cannot_share)
+            await self._say(self._cannot_share())
         elif self._leak.names_our_parts(written):
             logger.bind(words=len(written.split())).warning("reply_named_our_parts")
         else:

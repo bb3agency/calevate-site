@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import gc
 
+from calevate_shared import voice_lines
 from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
 
 from voice_worker.ambience import office
 from voice_worker.guard import said_aloud
-from voice_worker.lines import line_for
 from voice_worker.providers import warm_tls
 
 
@@ -23,7 +23,7 @@ def warm_up() -> None:
     # The SDK builds these two's validators on first use.
     GenerateContentConfig(max_output_tokens=1)
     GenerateContentResponse.model_validate({"candidates": []})
-    said_aloud(line_for("say_again", "te-IN"), "te-IN")
+    said_aloud(voice_lines.said("say_again", "te-IN").text, "te-IN")
     office("office")
     office("office-quiet")
     gc.collect()

@@ -256,15 +256,7 @@ _NUMBER_MARK: Final = re.compile(r"(?:^|(?<=\s))(\d{1,2})[.)]\s+", re.MULTILINE)
 _BULLET_MARK: Final = re.compile(r"^[ \t]*[-*•]\s+", re.MULTILINE)
 _WORD: Final = re.compile(r"[A-Za-z]+")
 #: Words of a task that say nothing about which task it is.
-_PLAIN_WORDS: Final = frozenset(
-    {
-        "the", "and", "for", "that", "this", "them", "they", "their", "then", "with", "from",
-        "into", "onto", "how", "what", "which", "when", "where", "who", "why", "are", "was",
-        "were", "has", "have", "had", "its", "our", "your", "you", "all", "any", "each", "one",
-        "first", "also", "help", "ask", "tell", "call", "caller", "person", "customer", "user",
-        "step", "steps", "way", "make", "sure", "out", "find", "explain", "better",
-    }
-)  # fmt: skip
+_PLAIN_WORDS: Final = Live(lambda: frozenset(words("script_shape._PLAIN_WORDS")))
 #: Long enough to tell tasks apart, short enough that "installed" meets "install".
 _STEM: Final = 5
 
@@ -282,7 +274,7 @@ def _stems(text: str) -> set[str]:
     return {
         _stem(word)
         for word in _WORD.findall(text)
-        if len(word) >= 3 and word.casefold() not in _PLAIN_WORDS
+        if len(word) >= 3 and word.casefold() not in _PLAIN_WORDS()
     }
 
 
@@ -662,11 +654,7 @@ def goal_unreached_problems(script: CallScript, goal: str) -> list[str]:
 
 
 #: The agent saying it will write something down ("I'll note it", "let me record that").
-_AGENT_RECORDS: Final = re.compile(
-    r"\b(?:i'?ll|i will|let me|i'?m going to|i am going to|i can)\s+(?:just\s+)?"
-    r"(?:note|record|enter|save|write|fill|register|log|update|add)\b",
-    re.IGNORECASE,
-)
+_AGENT_RECORDS: Final = LivePattern(lambda: say("script_shape._AGENT_RECORDS"), re.IGNORECASE)
 
 
 def _step_of(path: str) -> int | None:
@@ -710,13 +698,7 @@ def caller_action_claimed_problems(script: CallScript) -> list[str]:
 #: the system". The in-call agent has no records tool, so the claim is untrue on every call;
 #: the founder's call of 27 Nov 2026 said it from a small step written as "mention that our
 #: records show their number was registered".
-_RECORDS_CLAIM: Final = re.compile(
-    r"\b(?:our|the|my)\s+(?:records?|system|database|files?)\s+(?:shows?|says?|tells?|"
-    r"confirms?|lists?|has|have)\b|\b(?:according to|as per|per|in|from)\s+(?:our|the)\s+"
-    r"(?:records?|system|database)\b|\b(?:checked|looked (?:up|at|in))\s+(?:our|the|your)\s+"
-    r"(?:records?|system|database|account)\b",
-    re.IGNORECASE,
-)
+_RECORDS_CLAIM: Final = LivePattern(lambda: say("script_shape._RECORDS_CLAIM"), re.IGNORECASE)
 
 
 def records_claim_problems(script: CallScript) -> list[str]:
@@ -759,12 +741,8 @@ def echo_problems(script: CallScript) -> list[str]:
 
 #: An instruction sentence that has the agent ask. "Note" is left out, since noting a
 #: judgement is the agent's own reading, and so is "confirm".
-_ASK_VERB: Final = re.compile(
-    r"\b(?:ask|asks|asking|collect|collects|get|gets|find out|request|tell me)\b", re.IGNORECASE
-)
-_ASK_NEGATED: Final = re.compile(
-    r"\b(?:do not|don'?t|never|not|without)\s+(?:\w+\s+)?(?:ask|collect|request)", re.IGNORECASE
-)
+_ASK_VERB: Final = LivePattern(lambda: say("script_shape._ASK_VERB"), re.IGNORECASE)
+_ASK_NEGATED: Final = LivePattern(lambda: say("script_shape._ASK_NEGATED"), re.IGNORECASE)
 _SENTENCE: Final = re.compile(r"[^.?!;]+[.?!;]?")
 
 
@@ -790,8 +768,9 @@ def _names_detail(sentence: str, label: str) -> bool:
     wanted = _stems(label)
     if wanted and wanted <= _stems(sentence):
         return True
+    whose = say("script_shape._POSSESSIVES")
     return any(
-        re.search(rf"\b(?:your|their|his|her)\s+(?:\w+\s+)?{re.escape(w)}s?\b", sentence, re.I)
+        re.search(rf"\b(?:{whose})\s+(?:\w+\s+)?{re.escape(w)}s?\b", sentence, re.I)
         for w in _judged_words(label)
     )
 

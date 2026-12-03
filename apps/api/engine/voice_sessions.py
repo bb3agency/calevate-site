@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
 
-from calevate_shared import call_words
+from calevate_shared import call_words, voice_lines
 from calevate_shared.call_script import fill_spoken_line, substitute_variables
 from calevate_shared.engine import (
     AgentConfig,
@@ -53,11 +53,6 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.thinnest_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.voice_records import HeldAgent
 
-#: A stopped agent says one sentence and goodbye; this only bounds a caller who stays on.
-STOPPED_CALL_SECONDS: Final = 60
-#: The wait of an opening held for the other person, when the client set none.
-OPENING_WAIT_MS: Final = 4000
-
 #: Our turn detection in the loop's words. `smart` is ThinnestAI's name for a model that judges the
 #: end of a turn.
 _TURN_MODES: Final[dict[TurnDetection, Literal["timer", "ear", "check"]]] = {
@@ -66,18 +61,6 @@ _TURN_MODES: Final[dict[TurnDetection, Literal["timer", "ear", "check"]]] = {
     "smart": "check",
     "timer_v2": "check",
 }
-_ENGLISH_DIGITS: Final = (
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-)
 _OfficeSound = Literal["office", "office-quiet"]
 #: Cartesia reads digits, dates and amounts by the locale it is told, apart from the language it
 #: speaks (`own-loop-findings/2026-12-03/cartesia/advanced-capabilities.md`, "Hindi voice, English
@@ -162,7 +145,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
             *call_words.words("turn_checks._DIGIT_WORDS.2"),
             call_words.say("turn_checks._DIGIT_WORDS.3"),
             *call_words.words("turn_checks._DIGIT_WORDS.4"),
-            *_ENGLISH_DIGITS,
+            *call_words.words("turn_taking.english_digits"),
         ],
         number_question=call_words.say("turn_checks._PHONE_NUMBER"),
     )
@@ -170,13 +153,16 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
 
 def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -> CallManners:
     cfg = agent.config
+    settings = get_settings()
     if agent.override is not None:
+        # It says one sentence and goodbye; the limits only bound a caller who stays on.
         return CallManners(
-            max_call_seconds=min(time_limit_s, STOPPED_CALL_SECONDS),
+            max_call_seconds=min(time_limit_s, settings.stopped_agent_call_seconds),
             end_when_finished=True,
             interrupt_words=cfg.interrupt_words,
-            end_after_silence_s=8,
+            end_after_silence_s=settings.stopped_agent_silence_seconds,
             filler_after_ms=cfg.thinking_delay_ms,
+            goodbye_wait_ms=settings.own_loop_goodbye_wait_ms,
         )
     placed = direction == "outbound"
     return CallManners(
@@ -184,7 +170,7 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         end_when_finished=cfg.end_call_on_finish,
         interrupt_words=cfg.interrupt_words,
         # Somebody who rang is waiting to be greeted; only the person we rang says hello first.
-        wait_to_open_ms=(cfg.opening_wait_ms or OPENING_WAIT_MS)
+        wait_to_open_ms=(cfg.opening_wait_ms or settings.own_loop_opening_wait_ms)
         if placed and cfg.opening_waits_for_caller
         else None,
         nudge_after_s=cfg.nudge_after_seconds,
@@ -198,6 +184,9 @@ def _manners(agent: HeldAgent, *, direction: CallDirection, time_limit_s: int) -
         background_sound=cast(_OfficeSound | None, cfg.ambience),
         background_volume_pct=cfg.ambience_volume_pct,
         leave_on_voicemail=placed and cfg.detect_machines,
+        goodbye_wait_ms=settings.own_loop_goodbye_wait_ms,
+        nudge_answer_ms=settings.own_loop_nudge_answer_ms,
+        wrap_up_s=settings.own_loop_wrap_up_seconds,
     )
 
 
@@ -288,6 +277,9 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         if call.hand_over is not None and (agent.override is None or agent.forward is not None)
         else None,
         manners=_manners(agent, direction=call.direction, time_limit_s=call.time_limit_s),
+        own_lines={
+            tag: voice_lines.lines_for(tag) for tag in (cfg.language_primary, *cfg.languages_extra)
+        },
         recording_url=SecretStr(call.recording_url) if call.recording_url else None,
         part=call.part,
         came_back=call.came_back,
@@ -295,8 +287,6 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
 
 
 __all__ = [
-    "OPENING_WAIT_MS",
-    "STOPPED_CALL_SECONDS",
     "SessionCall",
     "build_session",
     "call_prompt",

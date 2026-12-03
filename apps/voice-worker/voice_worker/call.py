@@ -42,7 +42,6 @@ from voice_worker.carrier import (
 )
 from voice_worker.guard import LeakCheck, SpokenGuard
 from voice_worker.ledger import CallLedger
-from voice_worker.lines import line_for
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.providers import build_hearing, build_thinking, build_voice, last_words
 from voice_worker.recorder import joined, start_recording
@@ -194,7 +193,7 @@ class Call:
             ledger=ledger,
             leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
             language=language,
-            cannot_share=line_for("cannot_share", language),
+            cannot_share=lambda: conductor.line("cannot_share"),
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,

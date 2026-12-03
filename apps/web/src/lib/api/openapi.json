@@ -78103,6 +78103,152 @@
         "title": "VoiceComparisonVoicesOut",
         "type": "object"
       },
+      "VoiceLineGroupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceLineOut"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "line": {
+            "enum": [
+              "say_again",
+              "trouble",
+              "time_up",
+              "cannot_share"
+            ],
+            "title": "Line",
+            "type": "string"
+          },
+          "use": {
+            "title": "Use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "use",
+          "languages"
+        ],
+        "title": "VoiceLineGroupOut",
+        "type": "object"
+      },
+      "VoiceLineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "VoiceLineIn",
+        "type": "object"
+      },
+      "VoiceLineOut": {
+        "additionalProperties": false,
+        "description": "One line in one language.",
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "confirmation": {
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "language_name": {
+            "title": "Language Name",
+            "type": "string"
+          },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "written",
+              "shipped",
+              "draft",
+              "missing"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "language",
+          "language_name",
+          "said",
+          "source",
+          "offered",
+          "waiting",
+          "changed_at",
+          "confirmation"
+        ],
+        "title": "VoiceLineOut",
+        "type": "object"
+      },
+      "VoiceLinesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceLineGroupOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "max_chars": {
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "max_chars",
+          "lines"
+        ],
+        "title": "VoiceLinesOut",
+        "type": "object"
+      },
       "VoiceNoteIn": {
         "additionalProperties": false,
         "properties": {
@@ -127218,6 +127364,117 @@
           }
         },
         "summary": "The Cartesia and Sarvam voices a round may use (admin realm)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voice-lines": {
+      "get": {
+        "operationId": "list_voice_lines_v1_ops_voice_lines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceLinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What our own call loop says on its own account, in every language",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voice-lines/{line}/{language}": {
+      "put": {
+        "description": "The line as the caller hears it, in the language's own letters, or null for the shipped one. The next call says it, without a deploy. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.",
+        "operationId": "change_voice_line_v1_ops_voice_lines__line___language__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "enum": [
+                "say_again",
+                "trouble",
+                "time_up",
+                "cannot_share"
+              ],
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceLineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceLinesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Save one line of our own call loop, or put the shipped one back (step-up, audited)",
         "tags": [
           "ops"
         ],

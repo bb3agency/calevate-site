@@ -16778,6 +16778,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/voice-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What our own call loop says on its own account, in every language */
+        get: operations["list_voice_lines_v1_ops_voice_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/voice-lines/{line}/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one line of our own call loop, or put the shipped one back (step-up, audited)
+         * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. The next call says it, without a deploy. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
+         */
+        put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/voices/clones": {
         parameters: {
             query?: never;
@@ -45834,6 +45871,57 @@ export interface components {
             sarvam_complete: boolean;
             /** Sarvam Note */
             sarvam_note: string | null;
+        };
+        /** VoiceLineGroupOut */
+        VoiceLineGroupOut: {
+            /** Languages */
+            languages: components["schemas"]["VoiceLineOut"][];
+            /**
+             * Line
+             * @enum {string}
+             */
+            line: "say_again" | "trouble" | "time_up" | "cannot_share";
+            /** Use */
+            use: string;
+        };
+        /** VoiceLineIn */
+        VoiceLineIn: {
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * VoiceLineOut
+         * @description One line in one language.
+         */
+        VoiceLineOut: {
+            /** Changed At */
+            changed_at: string | null;
+            /** Confirmation */
+            confirmation: string;
+            /** Language */
+            language: string;
+            /** Language Name */
+            language_name: string;
+            /** Offered */
+            offered: boolean;
+            /** Said */
+            said: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "written" | "shipped" | "draft" | "missing";
+            /** Waiting */
+            waiting: boolean;
+        };
+        /** VoiceLinesOut */
+        VoiceLinesOut: {
+            /** Lines */
+            lines: components["schemas"]["VoiceLineGroupOut"][];
+            /** Max Chars */
+            max_chars: number;
+            /** Waiting */
+            waiting: number;
         };
         /** VoiceNoteIn */
         VoiceNoteIn: {
@@ -78289,6 +78377,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceComparisonVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_voice_lines_v1_ops_voice_lines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceLinesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_voice_line_v1_ops_voice_lines__line___language__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                line: "say_again" | "trouble" | "time_up" | "cannot_share";
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceLineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceLinesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

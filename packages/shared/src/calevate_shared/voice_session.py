@@ -183,6 +183,12 @@ class CallManners(BaseModel):
     #: The quiet after one filler before the next.
     filler_repeat_ms: int = Field(default=2500, ge=500, le=20_000)
     leave_on_voicemail: bool = False
+    #: The quiet after a goodbye in which the caller may still say something.
+    goodbye_wait_ms: int = Field(default=1500, ge=500, le=10_000)
+    #: A nudge is a question, so the line is not closed on silence sooner than this after one.
+    nudge_answer_ms: int = Field(default=4000, ge=1000, le=20_000)
+    #: How long before the limit the model is told to finish.
+    wrap_up_s: int = Field(default=30, ge=10, le=120)
     #: A question nobody answered is asked once more after this quiet; None never.
     reask_after_ms: int | None = Field(default=None, ge=500, le=30_000)
     background_sound: Literal["office", "office-quiet"] | None = None
@@ -233,6 +239,9 @@ class VoiceSession(BaseModel):
     tools: list[SessionTool] = Field(default_factory=list, max_length=20)
     hand_over: HandOver | None = None
     manners: CallManners
+    #: What the loop says on its own account: by each language the agent speaks, then by
+    #: `voice_lines.LineKey`.
+    own_lines: dict[str, dict[str, str]] = Field(default_factory=dict, max_length=20)
     #: Where the call's audio is put when it ends; None when the call is not recorded.
     recording_url: SecretStr | None = None
     #: Which time on the line this is, from 0, given back on the report.

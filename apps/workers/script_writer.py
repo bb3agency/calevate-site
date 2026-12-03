@@ -313,10 +313,10 @@ def _example_lines(script: CallScript) -> list[tuple[int, str, str]]:
 #: How a person may reach the business, as an English line names it. A line in a call
 #: language's own letters is not read here: its words belong in the registry's
 #: `call_words.json` (`agents/script_checks`).
-_CHANNELS: Final[dict[str, re.Pattern[str]]] = {
-    "call": re.compile(r"\bcall(?:ing)?\b|\bphone\b|\bring\b", re.I),
-    "message": re.compile(r"\bmessages?\b|\bwhats\s?app\b|\bsms\b|\btext(?:s|ing)?\b", re.I),
-    "email": re.compile(r"\be-?mails?\b", re.I),
+_CHANNELS: Final[dict[str, LivePattern]] = {
+    "call": LivePattern(lambda: say("script_writer._CHANNELS.call"), re.I),
+    "message": LivePattern(lambda: say("script_writer._CHANNELS.message"), re.I),
+    "email": LivePattern(lambda: say("script_writer._CHANNELS.email"), re.I),
 }
 
 
@@ -693,13 +693,7 @@ OUTLINE_FORMAT: Final[dict[str, object]] = {
 #: A close that has the agent declare or ask that the whole job is done: the 27 Nov 2026
 #: founder call heard "all done" with steps left, and the 28 Nov first run planned "Confirm
 #: all steps are done" as its last step.
-_ALL_DONE: Final = re.compile(
-    r"\b(?:all|every|each)\b[^.]{0,40}\b(?:steps?|tasks?|entries|things)\b[^.]{0,40}"
-    r"\b(?:done|completed?|finished|saved)\b"
-    r"|\bconfirm\b[^.]{0,30}\b(?:all|everything)\b"
-    r"|\beverything\b[^.]{0,20}\b(?:is|was|has been)\s+(?:done|completed?|finished|set)\b",
-    re.IGNORECASE,
-)
+_ALL_DONE: Final = LivePattern(lambda: say("script_writer._ALL_DONE"), re.IGNORECASE)
 
 
 #: A step that has the person do something on a screen; at the close, after the owner's last
@@ -1157,7 +1151,7 @@ ANSWER_FIRST: Final = "Say the answer for what they say before moving on; never 
 _SAYS_ANSWER_FIRST: Final = re.compile(r"\bbefore\s+(?:moving|going)\s+on\b", re.IGNORECASE)
 #: A stuck rule about finding something on the screen, which every step the person acts in
 #: carries ("Can't find a button -> never guess where it is").
-_FINDING: Final = re.compile(r"\b(?:find|found|see|locate|where)\b", re.IGNORECASE)
+_FINDING: Final = LivePattern(lambda: say("script_writer._FINDING"), re.IGNORECASE)
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+")
 
 

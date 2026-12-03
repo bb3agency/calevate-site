@@ -4,6 +4,7 @@ import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_NUMBERS } from "./eng
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
+import { VOICE_LINES } from "./fixtures/voiceLines";
 import {
   COMPARISON_ROUNDS,
   COMPARISON_SENTENCES,
@@ -84,6 +85,7 @@ import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
 import KitPage from "@/app/admin/ops/kit/page";
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
 import SpokenStylePage from "@/app/admin/ops/spoken-style/page";
+import CallLinesPage from "@/app/admin/ops/call-lines/page";
 import CallWordsPage from "@/app/admin/ops/call-words/page";
 import VoicesPage from "@/app/admin/ops/voices/page";
 import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
@@ -5412,6 +5414,19 @@ const ADMIN_SCREENS: Screen[] = [
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
       "/v1/ops/call-words": CALL_WORDS,
+    },
+  },
+  {
+    // Ops > Call lines (D-1101): a line of each source, so every pill and note is swept.
+    file: "admin/ops/call-lines/page.tsx",
+    realm: "admin",
+    element: () => <CallLinesPage />,
+    routes: {
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "ops:manage"],
+      },
+      "/v1/ops/voice-lines": VOICE_LINES,
     },
   },
   {
