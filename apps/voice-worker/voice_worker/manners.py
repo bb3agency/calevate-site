@@ -60,7 +60,7 @@ TIME_UP_S: Final = 6.0
 #: After our API agreed to a hand-over, how long the carrier has to take the call.
 HAND_OVER_S: Final = 30.0
 #: How long a call whose stream has closed waits for that agreement: both tries of the request.
-PUT_THROUGH_ANSWER_S: Final = 17.0
+PUT_THROUGH_ANSWER_S: Final = 25.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2

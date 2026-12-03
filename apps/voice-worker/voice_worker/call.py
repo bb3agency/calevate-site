@@ -76,8 +76,11 @@ class Call:
         self._api = api
         self._context = LLMContext()
         for turn in session.came_back.turns if session.came_back else ():
-            role = "user" if turn.speaker == "caller" else "assistant"
-            self._context.add_message({"role": role, "content": turn.text})
+            said: Any = {
+                "role": "user" if turn.speaker == "caller" else "assistant",
+                "content": turn.text,
+            }
+            self._context.add_message(said)
         self.ledger = CallLedger(self._context)
         self._recorder = Recorder() if session.recording_url is not None else None
         self.conductor = Conductor(
