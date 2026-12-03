@@ -280,13 +280,7 @@ def own_script_problem(
 
 
 #: English function words: any English sentence of a summary's length carries several.
-_ENGLISH_WORDS: Final = frozenset((
-    "a", "an", "the", "to", "of", "and", "or", "but", "is", "are", "was", "were", "be",
-    "been", "has", "have", "had", "will", "would", "can", "could", "for", "in", "on", "at",
-    "by", "with", "from", "about", "after", "before", "that", "this", "it", "he", "she",
-    "they", "them", "their", "his", "her", "who", "which", "what", "when", "if", "so",
-    "not", "no", "as",
-))  # fmt: skip
+_ENGLISH_WORDS: Final = _Live(lambda: frozenset(_words("spoken_guard._ENGLISH_WORDS")))
 #: Telugu and Hindi grammar words as STT and models romanise them. None is an English word,
 #: and nouns are left out on purpose: a code-mixed Indian summary is mostly English nouns.
 #: The key keeps the name it was saved under on Ops > Call words.
@@ -308,7 +302,7 @@ def reads_as_romanised(text: str) -> bool:
     if has_indic_letters(text):
         return False
     words = [w.strip(".,;:!?'\"()").casefold() for w in text.split()]
-    english = sum(1 for w in words if w in _ENGLISH_WORDS)
+    english = sum(1 for w in words if w in _ENGLISH_WORDS())
     known = _ROMANISED_WORDS()
     romanised = sum(1 for w in words if w in known)
     return romanised >= 2 and romanised > english
@@ -329,10 +323,13 @@ def question_end_problem(where: str, text: str) -> str | None:
 #: and honorifics in Indian letters are the founder's (`call_words.json`).
 def _greeting_head() -> str:
     greetings = _extend(
-        r"hello|hi|hey|namaste|namaskar(?:am)?|good (?:morning|afternoon|evening)",
+        _say("spoken_guard._GREETING_HEAD.greetings.english"),
         "spoken_guard._GREETING_HEAD.greetings",
     )
-    honorifics = _extend("ji|andi|garu|sir|madam", "spoken_guard._GREETING_HEAD.honorifics")
+    honorifics = _extend(
+        _say("spoken_guard._GREETING_HEAD.honorifics.english"),
+        "spoken_guard._GREETING_HEAD.honorifics",
+    )
     return rf"^\W*(?:{greetings})(?=[\s,.!?।]|$)(?:\s+(?:{honorifics})(?=[\s,.!?।]|$))?[\s,.!?।]*"
 
 
@@ -340,7 +337,10 @@ _GREETING_HEAD: Final = _LivePattern(_greeting_head, re.IGNORECASE)
 
 
 def _honorifics() -> str:
-    return _extend("ji|andi|garu|sir|madam", "spoken_guard._GREETING_HEAD.honorifics")
+    return _extend(
+        _say("spoken_guard._GREETING_HEAD.honorifics.english"),
+        "spoken_guard._GREETING_HEAD.honorifics",
+    )
 
 
 _HONORIFIC: Final = _LivePattern(lambda: rf"(?:{_honorifics()})(?=[\s,.!?।]|$)", re.IGNORECASE)
@@ -384,10 +384,12 @@ def honorific_once(text: str) -> str:
 #: opening a line with no greeting, since Hindi opens a reply with "ji" meaning yes.
 def _empty_title() -> str:
     greetings = _extend(
-        r"hello|hi|hey|namaste|namaskar(?:am)?|good (?:morning|afternoon|evening)",
+        _say("spoken_guard._GREETING_HEAD.greetings.english"),
         "spoken_guard._GREETING_HEAD.greetings",
     )
-    titles = _extend("ji|andi|garu", "spoken_guard._GREETING_HEAD.honorifics")
+    titles = _extend(
+        _say("spoken_guard._EMPTY_TITLE.titles.english"), "spoken_guard._GREETING_HEAD.honorifics"
+    )
     return rf"^(\W*(?:{greetings})(?=[\s,.!?।]))[\s,]*((?:{titles}))(?=[\s,.!?।]|$)[\s,]*"
 
 

@@ -11,7 +11,8 @@ Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/voice-v1_api-reference_
 `exotel/exophones_api-reference_*.md`.
 
 WHO HANGS UP. Both carriers end a call when its audio stream closes: Plivo because
-`keepCallAlive` holds the call for the stream and nothing follows it in the document
+`keepCallAlive` holds the call for the stream and what follows it in the document is nothing, or on
+a call that came in our own address, which ends every call our loop has had
 (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), Exotel because the
 stream is the whole call. So the loop needs no carrier credential: it closes its socket.
 """
@@ -47,13 +48,12 @@ from apps.api.reliability.call_claims import (
     hand_over_address,
     hand_over_claim,
     placed_claim,
+    plus,
     stream_address,
     waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
 
-#: How long a dialled phone rings before it counts as unanswered.
-RING_SECONDS: Final = 30
 #: How long a transfer left for the phone company to collect is kept. It asks as soon as our
 #: stream has closed.
 TRANSFER_WAITS_S: Final = 60
@@ -108,18 +108,6 @@ def _usd(value: object) -> Decimal | None:
 
 def _digits(e164: str) -> str:
     return "".join(ch for ch in e164 if ch.isdigit())
-
-
-def plus(number: object) -> str:
-    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
-    digits = _digits(str(number or ""))
-    if not digits:
-        return ""
-    if digits.startswith("0") and len(digits) == 11:
-        digits = f"91{digits[1:]}"
-    elif len(digits) == 10:
-        digits = f"91{digits}"
-    return f"+{digits}"
 
 
 #: `CallStatus` on a Plivo callback (`plivo/voice_api_calls.md`), and Exotel's `Status`
@@ -360,7 +348,7 @@ class PlivoCarrier:
                 "answer_method": "POST",
                 "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
                 "hangup_method": "POST",
-                "ring_timeout": RING_SECONDS,
+                "ring_timeout": get_settings().own_loop_ring_seconds,
                 "time_limit": time_limit_s,
             },
         )
@@ -809,7 +797,6 @@ def install_carrier(instance: Carrier | None) -> None:
 
 
 __all__ = [
-    "RING_SECONDS",
     "Carrier",
     "CarrierEvent",
     "ExotelCarrier",

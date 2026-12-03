@@ -232,18 +232,14 @@ def _promo(text: str, context: LintContext) -> Finding | None:
 
 
 #: A sentence that makes an action depend on what the agent can do; the platform decides.
-_CONDITIONAL: Final = re.compile(
-    r"\bonly if\b|\bif you (?:can|have)\b|\bunless\b|\bif (?:the|a) (?:tool|person|call back)",
-    re.IGNORECASE,
-)
+_CONDITIONAL: Final = _LivePattern(lambda: _say_entry("script_lint._CONDITIONAL"), re.IGNORECASE)
 #: A clause that says the action will NOT happen ("I can't connect you now") promises nothing.
 #: The romanised Telugu forms are the negative verb endings ("pampinchalemu", "cheyalenu").
-#: Every Indian-language alternative below is the founder's (`call_words.json`); the English
-#: stays here.
+#: Every word list below is the founder's (`call_words.json`): the English of one that also
+#: reads the call languages is its own entry, `<name>.english`, so emptying either leaves the
+#: other listening.
 _NEGATED: Final = _LivePattern(
-    lambda: _extend(
-        r"\b(?:can'?t|cannot|won'?t|not|no one|nobody|never|unable)\b", "script_lint._NEGATED"
-    ),
+    lambda: _extend(_say_entry("script_lint._NEGATED.english"), "script_lint._NEGATED"),
     re.IGNORECASE,
 )
 #: Where one clause ends and the next begins. A negation is read only in the promise's own
@@ -252,36 +248,33 @@ _NEGATED: Final = _LivePattern(
 _CLAUSE_BREAK: Final = _LivePattern(
     lambda: (
         r"\s*[,;:\N{EN DASH}\N{EM DASH}]\s*|\s+(?:"
-        + _extend("and|but|so", "script_lint._CLAUSE_BREAK")
+        + _extend(_say_entry("script_lint._CLAUSE_BREAK.english"), "script_lint._CLAUSE_BREAK")
         + r")\s+"
     ),
     re.IGNORECASE,
 )
 _WHATSAPP: Final = _LivePattern(
-    lambda: _extend(r"whats\s?app", "script_lint._WHATSAPP"), re.IGNORECASE
+    lambda: _extend(_say_entry("script_lint._WHATSAPP.english"), "script_lint._WHATSAPP"),
+    re.IGNORECASE,
 )
 #: Each verb also in the Latin-letter Telugu and Hindi that scripts are written in as often as
 #: the native scripts ("WhatsApp lo pampistanu", "bhej dunga").
 _SENDS: Final = _LivePattern(
-    lambda: _extend(r"\bsend|\bsent\b|\bshare", "script_lint._SENDS"), re.IGNORECASE
+    lambda: _extend(_say_entry("script_lint._SENDS.english"), "script_lint._SENDS"), re.IGNORECASE
 )
 _SMS: Final = _LivePattern(
-    lambda: _extend(r"\bsms\b|\btext message", "script_lint._SMS"), re.IGNORECASE
+    lambda: _extend(_say_entry("script_lint._SMS.english"), "script_lint._SMS"), re.IGNORECASE
 )
 _CALL_BACK: Final = _LivePattern(
-    lambda: _extend(r"call (?:you )?back|call-back|callback", "script_lint._CALL_BACK"),
+    lambda: _extend(_say_entry("script_lint._CALL_BACK.english"), "script_lint._CALL_BACK"),
     re.IGNORECASE,
 )
 _BOOKS: Final = _LivePattern(
-    lambda: _extend(
-        r"\b(?:i(?:'ll| will)|let me|we(?:'ll| will)) (?:book|confirm|fix)\b", "script_lint._BOOKS"
-    ),
+    lambda: _extend(_say_entry("script_lint._BOOKS.english"), "script_lint._BOOKS"),
     re.IGNORECASE,
 )
 _HANDS_OVER: Final = _LivePattern(
-    lambda: _extend(
-        r"\b(?:transfer|connect|put) you\b|\bput you through\b", "script_lint._HANDS_OVER"
-    ),
+    lambda: _extend(_say_entry("script_lint._HANDS_OVER.english"), "script_lint._HANDS_OVER"),
     re.IGNORECASE,
 )
 
@@ -364,23 +357,16 @@ PLACED_LATER_RULE: Final = (
 )
 
 #: A promise to call at the time the person names, or a request that they call the business.
-#: English here; the call languages' forms are the founder's (`call_words.json`).
 _CALLS_AT_THEIR_TIME: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:tell|let)\s+(?:me|us)\s+(?:know\s+)?(?:when|what\s+time)\b[^.?!]{0,80}\bcall\b"
-        r"|\b(?:call|ring)\s+(?:you\s+)?(?:back\s+)?(?:at|on)\s+(?:that|the|your)\s+"
-        r"(?:time|day|hour)\b"
-        r"|\bat\s+(?:a|the|whatever)\s+time\s+(?:that\s+)?(?:suits|works for)\s+you\b[^.?!]{0,40}"
-        r"\bcall\b",
+        _say_entry("script_lint._CALLS_AT_THEIR_TIME.english"),
         "script_lint._CALLS_AT_THEIR_TIME",
     ),
     re.IGNORECASE,
 )
 _ASKS_TO_CALL_US: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:call|ring|phone)\s+us\s+back\b"
-        r"|\b(?:call|ring|phone|give)\s+us\b[^.?!]{0,50}\b(?:free|have\s+(?:the\s+|some\s+)?time"
-        r"|convenient|suits\s+you)\b",
+        _say_entry("script_lint._ASKS_TO_CALL_US.english"),
         "script_lint._ASKS_TO_CALL_US",
     ),
     re.IGNORECASE,
@@ -411,13 +397,11 @@ def later_problem(where: str, text: str, context: LintContext) -> str | None:
 
 
 #: A reassurance only the business can stand behind: that something is safe, secure,
-#: private, guaranteed or without risk. English here; the call languages' words are the
-#: founder's (`call_words.json`). Matched as the claim's own word, so "safety" in a question
+#: private, guaranteed or without risk. Matched as the claim's own word, so "safety" in a question
 #: the agent repeats back counts only where it asserts.
 _ASSURES: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:safe|secure|securely|protected|private|confidential|guaranteed?|"
-        r"risk[- ]free|no risk|never shared?|encrypted)\b",
+        _say_entry("script_lint._ASSURES.english"),
         "script_lint._ASSURES",
     ),
     re.IGNORECASE,
@@ -463,28 +447,12 @@ def assurance_problem(where: str, text: str, context: LintContext) -> str | None
 
 
 #: An offer only the business can make: support, help, a team or desk, a service, or that
-#: something is free. English here; the call languages' words are the founder's
-#: (`call_words.json`: `_OFFERS_HELP` for support, help, a team or a service, `_OFFERS_FREE`
+#: something is free. The call languages' words are two entries (`call_words.json`:
+#: `_OFFERS_HELP` for support, help, a team or a service, `_OFFERS_FREE`
 #: for free). "Feel free to", "free time" and "when you are free" offer nothing.
 _OFFERS: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:free|24\s*/\s*7|round[- ]the[- ]clock|dedicated|personal)\s+"
-        r"(?:of\s+(?:cost|charge)\s+)?(?:support|help|service|assistance|training|guidance|demo|installation|set\s*up|"
-        r"consultation|visit|delivery|parking|trial|check-?up)s?\b"
-        r"|\b(?:support|help|service|customer\s+care|care)\s+(?:team|desk|centre|center|line|"
-        r"staff|executives?)\b|\bhelp\s*lines?\b|\bhelp\s*desk\b|\bcustomer\s+(?:care|support|"
-        r"service)\b"
-        # A team that offers something, or help coming from one: "our team will help", "the
-        # free support from our Hyderabad team". Passing details "to the team" offers nothing.
-        r"|\b(?:team|staff|experts?|executives?)\s+(?:will|can|would|is\s+there\s+to|are\s+there"
-        r"\s+to)\s+(?:help|support|assist|guide|solve|answer|fix)\w*\b"
-        r"|\b(?:from|by|with)\s+(?:our|the)\s+(?:[A-Za-z]+\s+){0,2}(?:team|staff|experts?)\b"
-        r"|\b(?:team|staff)\s+(?:in|at|based\s+in)\s+[A-Za-z]+"
-        r"|\b(?:support|assistance|help)\s+(?:is\s+)?available\b|\bavailable\s+to\s+help\b"
-        r"|\bfree\s+of\s+(?:cost|charge)\b|\bat\s+no\s+cost\b|\bno\s+(?:charge|fee|cost)s?\b"
-        r"|\bcosts?\s+nothing\b"
-        r"|(?<!\byou\s)(?<!\bthey\s)(?<!\bwe\s)\b(?:is|are|it's|for|completely|totally|"
-        r"absolutely)\s+free\b(?!\s+(?:to|time|now|today))",
+        _say_entry("script_lint._OFFERS_HELP.english"),
         "script_lint._OFFERS_HELP",
     ),
     re.IGNORECASE,
@@ -493,97 +461,20 @@ _OFFERS: Final = _LivePattern(
 #: is free backs it, and nothing else does.
 _OFFERS_FREE: Final = _LivePattern(lambda: _extend(r"(?!)", "script_lint._OFFERS_FREE"))
 #: In an English fact: that something is free, and that the business offers help.
-_FREE_FACT: Final = re.compile(
-    r"\bfree\b|\bno\s+(?:charge|fee|cost)s?\b|\bat\s+no\s+cost\b|\bcosts?\s+nothing\b",
-    re.IGNORECASE,
-)
-_HELP_FACT: Final = re.compile(
-    r"\b(?:support|help\s*(?:line|desk)|team|staff|customer\s+care|service\s+(?:centre|center))\b",
-    re.IGNORECASE,
-)
+_FREE_FACT: Final = _LivePattern(lambda: _say_entry("script_lint._FREE_FACT"), re.IGNORECASE)
+_HELP_FACT: Final = _LivePattern(lambda: _say_entry("script_lint._HELP_FACT"), re.IGNORECASE)
 #: Words of an offer that name no thing offered, so a fact need not hold them.
-_OFFER_GLUE: Final = frozenset(
-    {
-        "our",
-        "the",
-        "is",
-        "are",
-        "it's",
-        "its",
-        "for",
-        "of",
-        "available",
-        "completely",
-        "totally",
-        "absolutely",
-        "free",
-        "no",
-        "at",
-        "cost",
-        "costs",
-        "charge",
-        "fee",
-        "nothing",
-        "dedicated",
-        "personal",
-        "to",
-    }
-)
+_OFFER_GLUE: Final = _Live(lambda: frozenset(_word_list("script_lint._OFFER_GLUE")))
 
 
-_ASKED_ABOUT: Final = re.compile(r"\b(?:whether|asks?|asked|asking|wonders?)\b", re.IGNORECASE)
+_ASKED_ABOUT: Final = _LivePattern(lambda: _say_entry("script_lint._ASKED_ABOUT"), re.IGNORECASE)
 
 
 #: What a line calls the thing it says is free without naming it: the business's own
 #: offering, which a fact that its offering is free backs.
-_OWN_OFFERING: Final = frozenset(
-    {
-        "app",
-        "service",
-        "product",
-        "platform",
-        "website",
-        "site",
-        "portal",
-        "registration",
-        "account",
-        "yes",
-        "sir",
-        "madam",
-    }
-)
+_OWN_OFFERING: Final = _Live(lambda: frozenset(_word_list("script_lint._OWN_OFFERING")))
 #: Words before a bare "is free" that name nothing it is said of.
-_OFFER_SUBJECT_STOP: Final = frozenset(
-    {
-        "the",
-        "and",
-        "you",
-        "your",
-        "our",
-        "first",
-        "also",
-        "which",
-        "will",
-        "can",
-        "with",
-        "tell",
-        "say",
-        "them",
-        "they",
-        "remind",
-        "that",
-        "there",
-        "here",
-        "has",
-        "have",
-        "very",
-        "really",
-        "fully",
-        "now",
-        "then",
-        "this",
-    }
-)
+_OFFER_SUBJECT_STOP: Final = _Live(lambda: frozenset(_word_list("script_lint._OFFER_SUBJECT_STOP")))
 
 
 def _offer_backed(offer: str, facts: str, *, about: Sequence[str] = ()) -> bool:
@@ -594,9 +485,9 @@ def _offer_backed(offer: str, facts: str, *, about: Sequence[str] = ()) -> bool:
     bare "is free" is said of, from its own clause, of which the fact must name one, so
     "free parking" does not back "the first check-up is free"."""
     words = [w.casefold() for w in re.findall(r"[A-Za-z]+", offer)]
-    things = [w for w in words if w not in _OFFER_GLUE and len(w) > 2]
+    things = [w for w in words if w not in _OFFER_GLUE() and len(w) > 2]
     free = bool(_FREE_FACT.search(offer)) or "free" in words
-    subject = [] if things else [w for w in about if w not in _OWN_OFFERING]
+    subject = [] if things else [w for w in about if w not in _OWN_OFFERING()]
     for fact in backing_clauses(facts, negated=True):
         said = fact.casefold()
         if free and not _FREE_FACT.search(fact):
@@ -613,7 +504,7 @@ def _said_of(clause: str, offer: str) -> list[str]:
     return [
         word
         for w in re.findall(r"[A-Za-z]{3,}", clause.split(offer, 1)[0])
-        if (word := w.casefold()) not in _OFFER_GLUE and word not in _OFFER_SUBJECT_STOP
+        if (word := w.casefold()) not in _OFFER_GLUE() and word not in _OFFER_SUBJECT_STOP()
     ]
 
 
@@ -640,7 +531,7 @@ def backing_clauses(facts: str, *, negated: bool = False) -> list[str]:
     return out
 
 
-def _native_offer_backed(kind: re.Pattern[str], facts: str) -> bool:
+def _native_offer_backed(kind: _LivePattern, facts: str) -> bool:
     """Whether a fact backs an offer said in a call language's own letters: for free, a
     clause saying something is free (`_FREE_FACT`); for help, a clause that itself offers
     the business's support (`_OFFERS`), not one that merely names a team ("our team will
@@ -687,22 +578,17 @@ def offer_problem(where: str, text: str, context: LintContext) -> str | None:
 
 
 #: An invitation to call or contact the business ("feel free to call us", "contact our
-#: office"). English here; the call languages' forms are the founder's (`call_words.json`).
+#: office").
 _INVITES_CONTACT: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:call|ring|phone|contact|reach|message|whatsapp)\s+(?:out\s+to\s+)?(?:us|our\s+\w+)\b"
-        r"|\bgive\s+us\s+a\s+(?:call|ring)\b|\bget\s+in\s+touch\b|\breach\s+out\b",
+        _say_entry("script_lint._INVITES_CONTACT.english"),
         "script_lint._INVITES_CONTACT",
     ),
     re.IGNORECASE,
 )
 #: A way to reach the business that a fact gives: a phone number, an email, an address on
 #: the web, or the owner's own "call us" sentence.
-_REACH_FACT: Final = re.compile(
-    r"\+?\d[\d\s-]{7,}\d|[\w.+-]+@[\w-]+\.[\w.]+|\bhttps?://|\bwww\.|\b(?:call|contact|"
-    r"whatsapp|reach)\s+us\b",
-    re.IGNORECASE,
-)
+_REACH_FACT: Final = _LivePattern(lambda: _say_entry("script_lint._REACH_FACT"), re.IGNORECASE)
 
 
 def contact_problem(where: str, text: str, context: LintContext) -> str | None:
@@ -730,36 +616,9 @@ _LABEL_PATH: Final = re.compile(
     r"(?:\N{RIGHTWARDS ARROW}|->|>|\N{RIGHTWARDS DOUBLE ARROW})\s*"
     r"([A-Z][\w']*(?:\s+[A-Z][\w']*){0,3})"
 )
-_NAMED_PLACE: Final = re.compile(
-    r"\b([A-Z][\w']*(?:\s+[A-Z][\w']*){0,2})\s+(?:tab|button|menu|screen|page|option|icon|"
-    r"section|link)s?\b"
-)
+_NAMED_PLACE: Final = _LivePattern(lambda: _say_entry("script_lint._NAMED_PLACE"))
 #: Capitalised words that start a sentence rather than name a screen.
-_NOT_A_LABEL: Final = frozenset(
-    {
-        "the",
-        "a",
-        "an",
-        "your",
-        "this",
-        "that",
-        "on",
-        "in",
-        "tap",
-        "open",
-        "go",
-        "press",
-        "click",
-        "select",
-        "choose",
-        "then",
-        "now",
-        "next",
-        "first",
-        "find",
-        "see",
-    }
-)
+_NOT_A_LABEL: Final = _Live(lambda: frozenset(_word_list("script_lint._NOT_A_LABEL")))
 
 
 def named_labels(text: str) -> tuple[str, ...]:
@@ -772,7 +631,7 @@ def named_labels(text: str) -> tuple[str, ...]:
     out: dict[str, None] = {}
     for label in found:
         words = label.split()
-        while words and words[0].casefold() in _NOT_A_LABEL:
+        while words and words[0].casefold() in _NOT_A_LABEL():
             words = words[1:]
         if words:
             out.setdefault(" ".join(words))
@@ -801,10 +660,7 @@ def label_problem(where: str, text: str, known: str) -> str | None:
 _LATIN_LABEL: Final = re.compile(r"(?<![\w'])[A-Z][\w'&+-]*(?:\s+[A-Z][\w'&+-]*){0,3}")
 #: Names a line may give that are no screen of the step: the platforms, their apps and stores,
 #: and words every phone shows.
-_NOT_A_SCREEN: Final = frozenset(
-    {"android", "iphone", "ios", "chrome", "safari", "google", "play", "store", "app",
-     "whatsapp", "otp", "sms", "upi", "ok", "okay", "sir", "madam", "hello", "hi"}
-)  # fmt: skip
+_NOT_A_SCREEN: Final = _Live(lambda: frozenset(_word_list("script_lint._NOT_A_SCREEN")))
 
 
 def line_labels(text: str) -> tuple[str, ...]:
@@ -824,9 +680,9 @@ def label_mismatch(text: str, own: str, names: Sequence[str] = ()) -> str | None
     skip = {w.casefold() for name in names for w in name.split()}
     for label in line_labels(text):
         words = [w.casefold() for w in re.findall(r"[A-Za-z][\w'&+-]*", label)]
-        if not words or all(w in skip or w in _NOT_A_SCREEN for w in words):
+        if not words or all(w in skip or w in _NOT_A_SCREEN() for w in words):
             continue
-        if not any(w in held for w in words if w not in _NOT_A_SCREEN):
+        if not any(w in held for w in words if w not in _NOT_A_SCREEN()):
             return label
     return None
 
@@ -848,24 +704,16 @@ def mixed_person_problem(where: str, text: str) -> str | None:
     )
 
 
-#: That a line or instruction says why the call is made. English here; the call languages'
-#: forms are the founder's (`call_words.json`).
+#: That a line or instruction says why the call is made.
 _STATES_REASON: Final = _LivePattern(
     lambda: _extend(
-        r"\bthis\s+call\s+is\b|\b(?:we|i)(?:\s+are|\s+am|'re|'m)\s+calling\b|\bcalling\s+"
-        r"(?:you\s+)?(?:to|because|about)\b|\bthe\s+reason\b|\bwhy\s+this\s+call\b|"
-        r"\bto\s+(?:check|see|find\s+out|know|learn)\s+(?:whether|if|how)\b",
+        _say_entry("script_lint._STATES_REASON.english"),
         "script_lint._STATES_REASON",
     ),
     re.IGNORECASE,
 )
 #: A first step that asks whether the person has done something: a check-in.
-_ASKS_STATUS: Final = re.compile(
-    r"\b(?:ask|check|see|find\s+out|confirm)\w*\b[^.]{0,40}\b(?:whether|if)\b[^.]{0,80}\b"
-    r"(?:start\w*|us(?:e|es|ing)|install\w*|set\s*up|added|registered|activated|paid|booked|"
-    r"visited|done|taken|received|got)\b",
-    re.IGNORECASE,
-)
+_ASKS_STATUS: Final = _LivePattern(lambda: _say_entry("script_lint._ASKS_STATUS"), re.IGNORECASE)
 
 
 def states_reason(text: str) -> bool:
@@ -899,12 +747,8 @@ def reason_unstated_problems(script: CallScript, context: LintContext) -> list[s
 
 #: An address on the street: a PIN code or a street word.
 _PIN_CODE: Final = re.compile(r"(?<!\d)\d{6}(?!\d)|(?<!\d)\d{3}\s\d{3}(?!\d)")
-_STREET: Final = re.compile(
-    r"\b(?:road|street|lane|nagar|colony|layout|plot|door\s*no|flat\s*no|floor|opposite|"
-    r"cross\s+road|main\s+road|h\.?\s*no)\b",
-    re.IGNORECASE,
-)
-_ASKED_FOR_ADDRESS: Final = re.compile(r"\baddress\b|\bpin\s*code\b|\bdirections?\b", re.I)
+_STREET: Final = _LivePattern(lambda: _say_entry("script_lint._STREET"), re.IGNORECASE)
+_ASKED_FOR_ADDRESS: Final = _LivePattern(lambda: _say_entry("script_lint._ASKED_FOR_ADDRESS"), re.I)
 
 
 def address_problem(where: str, text: str, owner_text: str) -> str | None:
@@ -923,19 +767,8 @@ def address_problem(where: str, text: str, owner_text: str) -> str | None:
 
 #: India's states and union territories, by the English name: a place named beside one is a
 #: city in it ("Hyderabad, Telangana").
-INDIAN_STATES: Final = frozenset(
-    {"andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh", "goa",
-     "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka", "kerala",
-     "madhya pradesh", "maharashtra", "manipur", "meghalaya", "mizoram", "nagaland", "odisha",
-     "punjab", "rajasthan", "sikkim", "tamil nadu", "telangana", "tripura", "uttar pradesh",
-     "uttarakhand", "west bengal", "delhi", "puducherry", "chandigarh", "ladakh",
-     "jammu and kashmir", "lakshadweep", "andaman and nicobar islands",
-     "dadra and nagar haveli and daman and diu"}
-)  # fmt: skip
-_PLACE_AFTER: Final = re.compile(
-    r"\b(?:in|at|from|based\s+in|located\s+in|office\s+in)\s*:?\s+"
-    r"([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)"
-)
+INDIAN_STATES: Final = _Live(lambda: frozenset(_word_list("script_lint.INDIAN_STATES")))
+_PLACE_AFTER: Final = _LivePattern(lambda: _say_entry("script_lint._PLACE_AFTER"))
 _PLACE_PAIR: Final = re.compile(r"\b([A-Z][a-z]{2,})\s*,\s*([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)")
 _PLACE_BY_PIN: Final = re.compile(r"\b([A-Z][a-z]{2,})\s*,?\s*\d{3}\s?\d{3}\b")
 
@@ -946,7 +779,7 @@ def named_places(text: str, names: Sequence[str] = ()) -> set[str]:
     skip = {n.casefold() for name in names for n in (name, *name.split()) if n}
     found = {m.group(1) for m in _PLACE_AFTER.finditer(text)}
     for city, state in _PLACE_PAIR.findall(text):
-        if state.casefold() in INDIAN_STATES:
+        if state.casefold() in INDIAN_STATES():
             found |= {city, state}
     found |= {m.group(1) for m in _PLACE_BY_PIN.finditer(text)}
     return {
@@ -954,7 +787,7 @@ def named_places(text: str, names: Sequence[str] = ()) -> set[str]:
         for p in found
         if p.casefold() not in skip
         and not any(w.casefold() in skip for w in p.split())
-        and p.casefold() not in _NOT_A_SCREEN
+        and p.casefold() not in _NOT_A_SCREEN()
     }
 
 
@@ -1002,62 +835,22 @@ def two_devices_problem(where: str, text: str) -> str | None:
 
 
 #: An answer that says the agent does not know.
-_NO_DETAIL: Final = re.compile(
-    r"\b(?:do\s+not|don't|dont)\s+have\s+(?:that|this|the|those)\s+(?:detail|information|"
-    r"info)\w*|\bnot\s+sure\b|\bno\s+information\b|\bcannot\s+say\b|\bcan't\s+say\b",
-    re.IGNORECASE,
-)
+_NO_DETAIL: Final = _LivePattern(lambda: _say_entry("script_lint._NO_DETAIL"), re.IGNORECASE)
+#: An answer that says it costs something.
+_SAYS_PAID: Final = _LivePattern(lambda: _say_entry("script_lint._SAYS_PAID"), re.IGNORECASE)
 #: Words of one topic, so "Do I have to pay?" meets the fact "free for farmers".
-_TOPICS: Final[tuple[frozenset[str], ...]] = (
-    frozenset(
-        {
-            "free",
-            "pay",
-            "paid",
-            "cost",
-            "costs",
-            "price",
-            "prices",
-            "charge",
-            "charges",
-            "fee",
-            "fees",
-            "money",
-            "rupees",
-            "expensive",
-            "cheap",
-        }
-    ),
-    frozenset({"open", "hours", "timing", "timings", "time", "closed", "close"}),
-    frozenset({"where", "located", "location", "address", "based", "office", "branch"}),
+_TOPICS: Final = _Live(
+    lambda: tuple(
+        frozenset(_word_list(f"script_lint._TOPICS.{topic}"))
+        for topic in ("cost", "hours", "place")
+    )
 )
-_STOP: Final = frozenset(
-    {
-        "the",
-        "and",
-        "you",
-        "your",
-        "for",
-        "this",
-        "that",
-        "have",
-        "with",
-        "what",
-        "does",
-        "can",
-        "will",
-        "are",
-        "app",
-        "use",
-        "how",
-        "who",
-    }
-)
+_STOP: Final = _Live(lambda: frozenset(_word_list("script_lint._STOP")))
 
 
 def _topic_words(text: str) -> set[str]:
-    words = {w.casefold() for w in re.findall(r"[A-Za-z]{3,}", text)} - _STOP
-    for topic in _TOPICS:
+    words = {w.casefold() for w in re.findall(r"[A-Za-z]{3,}", text)} - _STOP()
+    for topic in _TOPICS():
         if words & topic:
             words |= topic
     return words
@@ -1076,11 +869,7 @@ def ignored_fact(objection: str, response: str, facts: str) -> str | None:
             continue
         if _NO_DETAIL.search(response):
             return fact.strip()
-        if _FREE_FACT.search(fact) and re.search(
-            r"\b(?:not\s+free|you\s+(?:have|need)\s+to\s+pay|charges?\s+apply|paid)\b",
-            response,
-            re.IGNORECASE,
-        ):
+        if _FREE_FACT.search(fact) and _SAYS_PAID.search(response):
             return fact.strip()
     return None
 
@@ -1090,7 +879,7 @@ def ignored_fact(objection: str, response: str, facts: str) -> str | None:
 _LEFT_TO_TEAM: Final = _LivePattern(lambda: _say_entry("script_lint._LEFT_TO_TEAM"), re.IGNORECASE)
 #: Words any answer uses whatever it claims, so they tie no claim to a fact: the founder's
 #: list (`call_words.json`) on top of `_STOP`.
-_ANSWER_FILLER: Final = _Live(lambda: _STOP | frozenset(_word_list("script_lint._ANSWER_FILLER")))
+_ANSWER_FILLER: Final = _Live(lambda: _STOP() | frozenset(_word_list("script_lint._ANSWER_FILLER")))
 #: Below this many distinct English words, the facts and sources are mostly in another
 #: script or too thin to read an English answer against, and nothing is judged.
 _MIN_GROUNDING_WORDS: Final = 12
@@ -1373,7 +1162,7 @@ def unbacked_screen_name(
     folded = _folded_text(known)
     given = known_screen_names(known) if names is None else names
     left_out = {w.casefold() for name in skip for w in _LATIN_WORD.findall(name)}
-    left_out |= _NOT_A_SCREEN | _language_names()
+    left_out |= _NOT_A_SCREEN() | _language_names()
     for label in screen_names(text):
         named = _named_part(label)
         words = [w.casefold() for w in _LATIN_WORD.findall(named)]
@@ -1535,7 +1324,7 @@ def asks_count(text: str) -> int:
 #: Latin letters only: an agent name is configured in them, and its Telugu or Hindi spelling
 #: cannot be compared with it without a transliteration we do not have. The lead-in in any
 #: case ("My name is" starts a sentence); the name capitalised, as a name is written.
-_SELF_NAMED: Final = re.compile(r"\b(?i:my name is|i am|i'm|this is) ([A-Z][a-z]+)\b")
+_SELF_NAMED: Final = _LivePattern(lambda: _say_entry("script_lint._SELF_NAMED"))
 
 
 def other_persona(text: str, *, agent_name: str, business_name: str) -> str | None:
@@ -1597,16 +1386,15 @@ def placed_opening_problem(where: str, text: str) -> str | None:
 _NUMBERED_ITEM: Final = re.compile(r"(?:^|\s)(?:\d{1,2}[.)]|step \d{1,2}\b)", re.IGNORECASE)
 #: What a caller does on their own phone. Counted rather than "then": the agent's own sequence
 #: ("read back the time, then close") is one turn of its own and is right as it is.
-_EN_CALLER_ACTION: Final = (
-    r"\b(?:open|tap|press|click|type|select|choose|scroll|swipe|install|download|enter|"
-    r"go to|log in|sign in)\b"
+_CALLER_ACTION: Final = _LivePattern(
+    lambda: _say_entry("script_lint._EN_CALLER_ACTION"), re.IGNORECASE
 )
-_CALLER_ACTION: Final = re.compile(_EN_CALLER_ACTION, re.IGNORECASE)
 #: The same actions in any language a spoken line is written in: the Indian-language verbs
 #: are the founder's (`call_words.json`), matched inside a word, since both scripts join
 #: endings to the verb ("నొక్కండి", "నొక్కితే").
 _SPOKEN_ACTION: Final = _LivePattern(
-    lambda: _extend(_EN_CALLER_ACTION, "script_lint._CALLER_ACTION"), re.IGNORECASE
+    lambda: _extend(_say_entry("script_lint._EN_CALLER_ACTION"), "script_lint._CALLER_ACTION"),
+    re.IGNORECASE,
 )
 
 
@@ -1620,8 +1408,7 @@ def names_caller_action(text: str) -> bool:
 #: the person has done the one it waits on.
 _AFTER_CLAUSE: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:once|after)\s+(?:it|that|this|you|the)\b|"
-        r"\bwhen (?:it|that|this) (?:opens|shows|appears|loads|comes)\b",
+        _say_entry("script_lint._AFTER_CLAUSE.english"),
         "script_lint._AFTER_CLAUSE",
     ),
     re.IGNORECASE,
@@ -1638,16 +1425,12 @@ def stacked_actions(text: str) -> bool:
 #: An English instruction's own verb, said where an instruction starts: wider than
 #: `_CALLER_ACTION`, because it is read only at the start of a clause, so a label ("tap
 #: Save", "the Add Farm button") is never counted as a second action.
-_STEP_VERB: Final = re.compile(
-    r"(?:open|tap|press|click|type|select|choose|pick|enter|fill|add|save|submit|search|"
-    r"scroll|swipe|install|download|upload|allow|accept|go to|log in|sign in)\b",
-    re.IGNORECASE,
-)
+_STEP_VERB: Final = _LivePattern(lambda: _say_entry("script_lint._STEP_VERB"), re.IGNORECASE)
 #: Where one English instruction joins another inside a sentence.
 _STEP_JOIN: Final = re.compile(r",|\band then\b|\bthen\b|\band\b", re.IGNORECASE)
 #: One verb given two boxes or choices ("enter the amount and the farm", "select the farm
 #: and the crop"): two things to fill in, said as one.
-_TWO_FIELDS: Final = re.compile(r"^(?:enter|type|fill in|select|choose|pick)\b[^,]*\band\b", re.I)
+_TWO_FIELDS: Final = _LivePattern(lambda: _say_entry("script_lint._TWO_FIELDS.english"), re.I)
 
 
 def english_steps(text: str) -> int:
@@ -1673,9 +1456,8 @@ def english_steps(text: str) -> int:
 _JOINER: Final = re.compile(r"(,\s*(?:and\s+)?(?:then\s+)?|\s+and\s+then\s+|\s+then\s+|\s+and\s+)")
 #: Sentence ends inside an action, but not the dots of a web address ("www.example.com").
 _ACTION_END: Final = re.compile(r"[.!?;]+(?=\s|$)")
-_TWO_FIELDS_SPLIT: Final = re.compile(
-    r"^(?P<verb>enter|type|fill in|select|choose|pick)\s+(?P<a>[^,]+?)\s+and\s+(?P<b>[^,]+)$",
-    re.IGNORECASE,
+_TWO_FIELDS_SPLIT: Final = _LivePattern(
+    lambda: _say_entry("script_lint._TWO_FIELDS_SPLIT"), re.IGNORECASE
 )
 
 
@@ -1770,13 +1552,10 @@ def stacked_line(text: str) -> bool:
 
 
 #: Asking the person to say when a step is done ("tell me once it opens", "అది ఓపెన్ అయ్యాక
-#: నాకు చెప్పండి"). English here; the Indian-language forms are the founder's.
+#: నాకు చెప్పండి").
 _ASKS_WHEN_DONE: Final = _LivePattern(
     lambda: _extend(
-        r"\b(?:let me know|tell me|say)\s+(?:when|once|after|as soon as|whether)\s+"
-        r"(?:it|that|this|the|you)\b[^?]*?\b(?:done|finished|ready|open|opens|opened|there|"
-        r"in|installed|logged|signed|shows?|showing|appears?|loads?|comes?|see|works?|added|"
-        r"saved)\b|\blet me know\W*$",
+        _say_entry("script_lint._ASKS_WHEN_DONE.english"),
         "script_lint._ASKS_WHEN_DONE",
     ),
     re.IGNORECASE,
@@ -1796,10 +1575,7 @@ def asks_when_done(text: str) -> str | None:
 
 
 #: Words that may come before an English instruction's verb ("Now tap ...", "OK, please open").
-_LEAD_IN: Final = re.compile(
-    r"^(?:(?:now|please|then|next|first|ok|okay|so|and|just|sure|great|good)\b[\s,]*)+",
-    re.IGNORECASE,
-)
+_LEAD_IN: Final = _LivePattern(lambda: _say_entry("script_lint._LEAD_IN"), re.IGNORECASE)
 
 
 def tells_caller_to_act(clause: str) -> bool:
@@ -1839,13 +1615,7 @@ def asks_caller_to_act(script: CallScript) -> bool:
 
 
 #: Words of a lead detail's label that say nothing about which detail it is.
-_GENERIC_WORDS: Final = frozenset(
-    {
-        "the", "and", "for", "any", "are", "was", "has", "have", "with", "what", "which",
-        "their", "your", "they", "them", "from", "about", "does", "did", "not", "yes",
-        "caller", "customer", "person", "lead", "details", "detail", "other",
-    }
-)  # fmt: skip
+_GENERIC_WORDS: Final = _Live(lambda: frozenset(_word_list("script_lint._GENERIC_WORDS")))
 _WORD: Final = re.compile(r"[A-Za-z]+")
 #: Long enough to tell details apart, short enough that "satisfied" meets "Satisfaction".
 _STEM: Final = 5
@@ -1855,7 +1625,7 @@ def _stems(text: str) -> set[str]:
     return {
         word.casefold()[:_STEM]
         for word in _WORD.findall(text)
-        if len(word) >= 3 and word.casefold() not in _GENERIC_WORDS
+        if len(word) >= 3 and word.casefold() not in _GENERIC_WORDS()
     }
 
 
@@ -2050,43 +1820,33 @@ def promise_problem(where: str, text: str, context: LintContext, *, spoken: bool
 # which reads every rule as written. English only: the owner's rules are typed in the
 # dashboard, and a rule in another language is not read here.
 
-_PROHIBITION: Final = re.compile(
-    r"^\s*(?:never|do\s+not|don'?t|dont|must\s+not|mustn'?t|should\s+not|shouldn'?t|"
-    r"no\s+one\s+should|avoid|no)\b",
-    re.IGNORECASE,
-)
+_PROHIBITION: Final = _LivePattern(lambda: _say_entry("script_lint._PROHIBITION"), re.IGNORECASE)
 #: Where one rule ends and the next begins inside one pinned fact.
 _RULE_SENTENCE_END: Final = re.compile(r"(?<=[.!?।])\s+|\s*\n+\s*")
-_TIME_WORD: Final = re.compile(
-    r"\b(?:time|times|hour|hours|when|exact|specific|o'?clock|slot|slots)\b", re.I
-)
+_TIME_WORD: Final = _LivePattern(lambda: _say_entry("script_lint._TIME_WORD"), re.I)
 #: A clock time said in a line: "5 PM", "5:30", "at 5", "five o'clock", and an hour said with
 #: the call languages' hour words ("5 గంటలకు", "5 baje", "5 बजे").
 _CLOCK_SAID: Final = _LivePattern(
     lambda: (
         r"\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|\b\d{1,2}:\d{2}\b|\bo'?clock\b|"
         r"\bat\s+\d{1,2}\b|\b\d{1,2}\s*(?:"
-        + _extend(r"baje\b|gantala", "script_lint._HOUR_WORDS")
+        + _extend(_say_entry("script_lint._HOUR_WORDS.english"), "script_lint._HOUR_WORDS")
         + ")|"
         # An hour or a part of the day said in words ("పది గంటలకు", "Tuesday morning"): the
         # same list the reply check reads, so a line and a reply break the rule alike.
-        + _extend(r"\bnoon\b|\b(?:morning|afternoon|evening|tonight)\b", "turn_checks._HOUR_SAID")
+        + _extend(_say_entry("script_lint._CLOCK_SAID.day_parts"), "turn_checks._HOUR_SAID")
     ),
     re.IGNORECASE,
 )
 #: A time named without a clock ("which time", "a time"): it breaks the rule only in a clause
 #: that does not refuse it ("I can't give a time" keeps it).
-_TIME_NAMED: Final = re.compile(r"\b(?:which|what|a|the|exact)\s+time\b", re.IGNORECASE)
-_DISCOUNT: Final = re.compile(
-    r"\bdiscounts?\b|\d+\s*%\s*off\b|\bpercent off\b|\bconcessions?\b|\bcashback\b|"
-    r"\bcheaper\b|\blower\s+price\b|\bprice\s+cut\b",
-    re.I,
-)
-_PRICE_RULE: Final = re.compile(r"\b(?:prices?|pricing|costs?|fees?|rates?|charges?)\b", re.I)
-_PRICE_SAID: Final = re.compile(r"₹\s*\d|\brs\.?\s*\d|\b\d[\d,]*\s*(?:rupees|rs\b|/-)", re.I)
-_REFUND: Final = re.compile(r"\brefunds?\b|\bmoney back\b", re.IGNORECASE)
-_GUARANTEE: Final = re.compile(r"\bguarantee[sd]?\b|\bassured?\b|\b100\s*%", re.IGNORECASE)
-_BOOKING_RULE: Final = re.compile(r"\b(?:book|booking|appointments?|confirm)\b", re.IGNORECASE)
+_TIME_NAMED: Final = _LivePattern(lambda: _say_entry("script_lint._TIME_NAMED"), re.IGNORECASE)
+_DISCOUNT: Final = _LivePattern(lambda: _say_entry("script_lint._DISCOUNT"), re.I)
+_PRICE_RULE: Final = _LivePattern(lambda: _say_entry("script_lint._PRICE_RULE"), re.I)
+_PRICE_SAID: Final = _LivePattern(lambda: _say_entry("script_lint._PRICE_SAID"), re.I)
+_REFUND: Final = _LivePattern(lambda: _say_entry("script_lint._REFUND"), re.IGNORECASE)
+_GUARANTEE: Final = _LivePattern(lambda: _say_entry("script_lint._GUARANTEE"), re.IGNORECASE)
+_BOOKING_RULE: Final = _LivePattern(lambda: _say_entry("script_lint._BOOKING_RULE"), re.IGNORECASE)
 
 
 def _rule_kind(words: str) -> OwnerRuleKind | None:
@@ -2290,11 +2050,7 @@ def name_segment_problem(where: str, text: str, *, placed: bool) -> str | None:
 #: An instruction that only says the step is not wanted, as a model writes it when it means
 #: to drop a step it was told to keep the shape of ("Not needed.", "N/A", "-"). English
 #: only: instructions are written in English (`english_problem`).
-_PLACEHOLDER: Final = re.compile(
-    r"^(?:this )?(?:step )?(?:is )?(?:not (?:needed|used|required|applicable)|"
-    r"no longer (?:needed|used|required)|unused|removed|deleted|delete|remove|skip(?:ped)?|"
-    r"omit(?:ted)?|n ?a|none|nil|tbd|todo|blank|empty)(?: any ?more)?$"
-)
+_PLACEHOLDER: Final = _LivePattern(lambda: _say_entry("script_lint._PLACEHOLDER"))
 
 
 def placeholder_instruction(text: str) -> bool:
@@ -2351,19 +2107,11 @@ def reachable_steps(script: CallScript, start: int) -> set[int]:
 
 
 #: Something the caller sets up during the call. Read in the English instructions only.
-_SETS_UP: Final = re.compile(
-    r"\b(?:install|set(?:ting)? (?:it |them )?up|setup|download|sign(?:ing)? up|register|"
-    r"activat|creat\w* (?:an |a |their |the )?account)",
-    re.IGNORECASE,
-)
-_HELPS: Final = re.compile(r"\b(?:help|guide|walk|show|assist|support|take them through)", re.I)
+_SETS_UP: Final = _LivePattern(lambda: _say_entry("script_lint._SETS_UP"), re.IGNORECASE)
+_HELPS: Final = _LivePattern(lambda: _say_entry("script_lint._HELPS"), re.I)
 #: Asking how the caller uses or likes something, which needs them to have used it.
-_ASKS_EXPERIENCE: Final = re.compile(
-    r"\b(?:satisf\w*|experience with|feedback|suggestions|improvements?|"
-    r"how (?:they|you) (?:like|find|feel about)|purpose of us\w*|"
-    r"what (?:they|you) (?:are )?(?:use|using)\b|(?:use|using) (?:it|the \w+) for\b|"
-    r"how (?:often|much) (?:they|you) use)",
-    re.IGNORECASE,
+_ASKS_EXPERIENCE: Final = _LivePattern(
+    lambda: _say_entry("script_lint._ASKS_EXPERIENCE"), re.IGNORECASE
 )
 
 
@@ -2377,30 +2125,19 @@ def _sets_up(stage: ConversationStage) -> bool:
 
 
 #: An instruction that takes the caller's use as given ("they already use the app").
-_PRESUMES_USE: Final = re.compile(
-    r"\b(?:already|since (?:they|you)|as (?:they|you))\b[^.;?]{0,25}\b(?:us(?:e|es|ed|ing)|user)\b|"
-    r"\b(?:they|you) (?:are|were|have been|had been) (?:already )?using\b",
-    re.IGNORECASE,
-)
+_PRESUMES_USE: Final = _LivePattern(lambda: _say_entry("script_lint._PRESUMES_USE"), re.IGNORECASE)
 #: A way out whose condition says the caller uses it: the only way a step that takes their
 #: use as given may be reached. Having it, installing it or registering is not using it:
 #: the Rytu Khata caller of 9 Nov 2026 had registered and never used the app.
-_SAYS_USES: Final = re.compile(r"\b(?:us(?:e|es|ed|ing)|user|tried)\b", re.IGNORECASE)
-_DENIES: Final = re.compile(
-    r"n't\b|\b(?:not|never|no|nor|yet to|only|without|stopped|unused)\b", re.IGNORECASE
-)
+_SAYS_USES: Final = _LivePattern(lambda: _say_entry("script_lint._SAYS_USES"), re.IGNORECASE)
+_DENIES: Final = _LivePattern(lambda: _say_entry("script_lint._DENIES"), re.IGNORECASE)
 #: A step that decides for itself who it is for: it asks first whether the caller uses it,
 #: or goes on only for callers who said they do. A linear script (a new draft has no ways
 #: out) can gate a step only this way.
-_ASKS_WHETHER_USES: Final = re.compile(
-    r"\b(?:ask|check|find out|confirm)\w*\b[^.;?]{0,30}\b(?:whether|if)\b[^.;?]{0,40}"
-    r"\b(?:us(?:e|es|ed|ing)|tried)\b",
-    re.IGNORECASE,
+_ASKS_WHETHER_USES: Final = _LivePattern(
+    lambda: _say_entry("script_lint._ASKS_WHETHER_USES"), re.IGNORECASE
 )
-_ONLY_IF_USES: Final = re.compile(
-    r"\b(?:if|when|once)\s+(?:they|the caller)\b[^.;?,]{0,25}\b(?:us(?:e|es|ed|ing)|tried)\b",
-    re.IGNORECASE,
-)
+_ONLY_IF_USES: Final = _LivePattern(lambda: _say_entry("script_lint._ONLY_IF_USES"), re.IGNORECASE)
 
 
 def _gates_itself(instruction: str) -> bool:
@@ -2596,12 +2333,8 @@ def repeated_line_problems(script: CallScript) -> list[str]:
 
 #: A step told to do what the opening line already did: greet, say who is calling, or ask
 #: whether now is a good time. Read in the English instructions only.
-_REDOES_OPENING: Final = re.compile(
-    r"\b(?:greet\w*|introduce (?:yourself|herself|himself|the agent)|"
-    r"identify (?:yourself|herself|himself)|say who (?:you are|is calling)|"
-    r"(?:ask|check)\w* (?:if|whether) (?:they|it is|now)\b[^.;]{0,30}"
-    r"\b(?:talk|speak|good time|convenient|free|suits?)\b)",
-    re.IGNORECASE,
+_REDOES_OPENING: Final = _LivePattern(
+    lambda: _say_entry("script_lint._REDOES_OPENING"), re.IGNORECASE
 )
 
 
@@ -2977,19 +2710,9 @@ def romanised_instruction_problems(script: CallScript) -> list[str]:
 #: gives the person. English only, because the ending and a step's instruction are English
 #: (`romanised_instruction_problems`); a line in Telugu or Hindi letters is not read for it
 #: until those words are written and reviewed by a native speaker (`call_words.json`).
-_MESSAGE_US: Final = re.compile(
-    r"\b(?:message|text|msg|whats\s?app)\s+(?:us|the\s+(?:team|office|business))\b"
-    r"|\b(?:send|drop|leave)\s+(?:us\s+)?an?\s+(?:message|text|whats\s?app)\b"
-    r"|\b(?:message|text|write to|reach|contact)\s+us\s+on\s+whats\s?app\b",
-    re.IGNORECASE,
-)
-_CALL_US: Final = re.compile(
-    r"\b(?:call|phone|ring)\s+(?:us|the\s+(?:team|office|shop|store|helpline))\b"
-    r"|\bgive\s+us\s+a\s+(?:call|ring)\b"
-    r"|\bcall\s+(?:on\s+)?(?:this|our)\s+number\b",
-    re.IGNORECASE,
-)
-CONTACT_CHANNELS: Final[dict[str, re.Pattern[str]]] = {"message": _MESSAGE_US, "call": _CALL_US}
+_MESSAGE_US: Final = _LivePattern(lambda: _say_entry("script_lint._MESSAGE_US"), re.IGNORECASE)
+_CALL_US: Final = _LivePattern(lambda: _say_entry("script_lint._CALL_US"), re.IGNORECASE)
+CONTACT_CHANNELS: Final[dict[str, _LivePattern]] = {"message": _MESSAGE_US, "call": _CALL_US}
 
 
 def contact_channels(text: str) -> frozenset[str]:
@@ -3103,12 +2826,7 @@ def step_outcome_problems(script: CallScript) -> list[str]:
 
 
 #: A step that asks the person when to call them back. Read in the English instruction.
-_ASKS_A_TIME: Final = re.compile(
-    r"\b(?:better|convenient|suitable|good|preferred|another|later) (?:time|day)\b|"
-    r"\bwhen (?:to|we (?:can|should)|i (?:can|should)|they (?:want|would like) (?:us )?to) "
-    r"call\b|\bcall (?:them |you )?(?:back )?later\b",
-    re.IGNORECASE,
-)
+_ASKS_A_TIME: Final = _LivePattern(lambda: _say_entry("script_lint._ASKS_A_TIME"), re.IGNORECASE)
 
 
 def asks_a_time(stage: ConversationStage) -> bool:
@@ -3174,35 +2892,27 @@ def pronunciation_problems(script: CallScript, context: LintContext) -> list[str
 #: A conditional sentence of an English instruction, condition first ("If they cannot, offer
 #: to call back") or action first ("End politely if they are not interested"). "unless" is
 #: left out: its condition is the negation of what it says, which code cannot write.
-_CONDITION_FIRST: Final = re.compile(
-    r"^(?:\w+\s+)?(?:if|when|whenever|in case)\s+(?P<cond>[^,]{2,200}?)\s*(?:,|\bthen\b)"
-    r"\s*(?P<act>.+)$",
-    re.IGNORECASE,
+_CONDITION_FIRST: Final = _LivePattern(
+    lambda: _say_entry("script_lint._CONDITION_FIRST"), re.IGNORECASE
 )
-_ACTION_FIRST: Final = re.compile(
-    r"^(?P<act>.+?)\s+(?:if|when|whenever|in case)\s+(?P<cond>.{2,200})$", re.IGNORECASE
-)
+_ACTION_FIRST: Final = _LivePattern(lambda: _say_entry("script_lint._ACTION_FIRST"), re.IGNORECASE)
 #: An action that tells the agent NOT to take the way out ("do not end the call").
-_ACTION_NEGATED: Final = re.compile(r"\b(?:do not|don'?t|never|not|without)\b", re.IGNORECASE)
+_ACTION_NEGATED: Final = _LivePattern(
+    lambda: _say_entry("script_lint._ACTION_NEGATED"), re.IGNORECASE
+)
 #: The ways out a stated action names, each to a branch target (`call_script.SPECIAL_TARGETS`).
-_WAY_OUT_ACTIONS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
-    (CALL_BACK, re.compile(r"\bcall[\s-]?(?:them\s+)?back\b|\bcallback\b", re.IGNORECASE)),
+_WAY_OUT_ACTIONS: Final[tuple[tuple[str, _LivePattern], ...]] = (
+    (
+        CALL_BACK,
+        _LivePattern(lambda: _say_entry("script_lint._WAY_OUT_ACTIONS.call_back"), re.IGNORECASE),
+    ),
     (
         HAND_OVER,
-        re.compile(
-            r"\bhand(?:s|ing)?\s+(?:them\s+|the\s+call\s+|it\s+)?over\b|"
-            r"\btransfer\s+(?:them|the\s+call|it)\b|\bput\s+them\s+through\b|"
-            r"\bconnect\s+them\s+(?:to|with)\b",
-            re.IGNORECASE,
-        ),
+        _LivePattern(lambda: _say_entry("script_lint._WAY_OUT_ACTIONS.hand_over"), re.IGNORECASE),
     ),
     (
         END_OF_CALL,
-        re.compile(
-            r"\bend(?:s|ing)?\s+(?:the\s+call\b|it\b|politely\b)|"
-            r"\bclose\s+(?:the\s+call\b|politely\b)|\bhang\s+up\b|\bsay\s+goodbye\b",
-            re.IGNORECASE,
-        ),
+        _LivePattern(lambda: _say_entry("script_lint._WAY_OUT_ACTIONS.end_call"), re.IGNORECASE),
     ),
 )
 

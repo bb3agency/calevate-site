@@ -97,6 +97,12 @@ class Line:
     #: For how long, all of them together.
     with_agent_s: float = 0.0
     time_limit_s: float = 14_400
+    #: The address the phone company asks once the stream has closed.
+    then: str = ""
+    #: What the person on the line was told without a loop: `busy`, or a sentence.
+    heard: list[str] = field(default_factory=list)
+    #: Phones rung in our loop's place.
+    rung: list[str] = field(default_factory=list)
     callbacks: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -120,6 +126,8 @@ class Line:
             "streams": self.streams,
             "with_agent_s": round(self.with_agent_s, 1),
             "heard_s": self.phone.heard_seconds if self.phone else 0.0,
+            "heard": self.heard,
+            "rung": self.rung,
             "callbacks": self.callbacks,
         }
 
@@ -201,7 +209,7 @@ class PhoneCompany:
         line.status, line.answered = "in-progress", line.answered or time.time()
         stream = await answer(line)
         if stream is None:
-            await self.over(line, "completed", "End Of XML Instructions")
+            await self.over(line, "completed", line.cause or "End Of XML Instructions")
             return
         inbound = line.direction == "inbound"
         phone = FakePhone(
@@ -217,7 +225,12 @@ class PhoneCompany:
         try:
             await phone.connect()
         except Exception as exc:  # the loop refused the socket, or is not there
-            await self.over(line, "completed", f"stream:{type(exc).__name__}")
+            if line.carrier == "exotel" and await self.exotel_connect(line):
+                await self.connect(line, self.exotel_flow)
+            elif line.then:
+                await self.connect(line, self.plivo_answer(line.then))
+            else:
+                await self.over(line, "completed", f"stream:{type(exc).__name__}")
             return
         line.phone, line.streams, began = phone, line.streams + 1, time.time()
         with suppress(TimeoutError):
@@ -229,6 +242,10 @@ class PhoneCompany:
         left = line.carrier == "exotel" and line.streams == 1 and not line.hung_up
         if left and await self.exotel_connect(line):
             await self.connect(line, self.exotel_flow)
+            return
+        if line.then and not line.hung_up and line.ended is None:
+            # "Subsequent XML executes only after stream disconnects."
+            await self.connect(line, self.plivo_answer(line.then))
             return
         await self.over(line, "completed", line.cause or "Normal Hangup")
 
@@ -277,19 +294,37 @@ class PhoneCompany:
 
     def plivo_answer(self, answer_url: str) -> Callable[[Line], Awaitable[Stream | None]]:
         async def ask(line: Line) -> Stream | None:
-            return self._plivo_stream(await self._tell(line, answer_url, self.plivo_fields(line)))
+            said = await self._tell(line, answer_url, self.plivo_fields(line))
+            return await self._plivo_does(line, said)
 
         return ask
 
-    @staticmethod
-    def _plivo_stream(said: httpx.Response | None) -> Stream | None:
+    async def _plivo_does(self, line: Line, said: httpx.Response | None) -> Stream | None:
+        """What a document says, up to its stream. A caller turned away before anything else was
+        done with the call is not picked up for."""
+        line.then = ""
         if said is None or not said.is_success:
             return None
-        stream = ET.fromstring(said.text).find("Stream")
-        if stream is None or not stream.text:
-            return None
-        assert stream.get("keepCallAlive") == "true" and stream.get("bidirectional") == "true"
-        return stream.text.strip(), {}
+        document = ET.fromstring(said.text)
+        line.then = document.findtext("Redirect") or ""
+        for part in document:
+            if part.tag == "Stream" and part.text:
+                assert part.get("keepCallAlive") == "true" and part.get("bidirectional") == "true"
+                return part.text.strip(), {}
+            if part.tag == "Dial":
+                number = str(part.findtext("Number"))
+                line.rung.append(number)
+                person = self.person(number)
+                await asyncio.sleep(person.rings_s)
+                if person.answers == "yes":
+                    await asyncio.sleep(person.talks_s)
+                    return None
+            elif part.tag == "Speak":
+                line.heard.append(part.text or "")
+            elif part.tag == "Hangup" and part.get("reason") == "busy" and not line.streams:
+                line.heard.append("busy")
+                line.answered, line.cause = None, "Busy Line"
+        return None
 
     async def put_through(self, line: Line, address: str) -> None:
         """Take the caller off the stream and ring whoever the document names."""
@@ -321,7 +356,7 @@ class PhoneCompany:
         fields = {**legs, "DialStatus": status, "DialRingStatus": "true"}
 
         async def after(line: Line) -> Stream | None:
-            return self._plivo_stream(await self._tell(line, result, fields))
+            return await self._plivo_does(line, await self._tell(line, result, fields))
 
         # "Redirect to action URL when complete": what it answers is what the call does next.
         line.redirected = False

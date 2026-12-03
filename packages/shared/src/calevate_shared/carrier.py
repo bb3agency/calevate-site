@@ -41,9 +41,15 @@ def engine_holding(provider: str | None) -> str | None:
 CALLBACK_SECRET_PARAM: Final = "callback_key"
 
 
+#: What a caller hears when nobody of ours takes the call: an agent stopped for want of credit says
+#: it, and the phone company does when our own loop never had the call.
+NOT_TAKEN_MESSAGE: Final = "Sorry, we cannot take your call right now. Please try again later."
+
+
 __all__ = [
     "CALLBACK_SECRET_PARAM",
     "ENGINE_NUMBER_PROVIDER",
+    "NOT_TAKEN_MESSAGE",
     "NumberProvider",
     "RecordableNumberProvider",
     "engine_holding",

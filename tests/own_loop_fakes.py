@@ -15,7 +15,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import carriers, pipecat
 from apps.api.engine import voice_records as records
-from apps.api.engine.loop_health import LoopStanding
+from apps.api.reliability.loop_reading import LoopReading, LoopStanding
 from calevate_shared.engine import AvailableNumber, NumberSearch, NumberSpec, ProvisionedNumber
 from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
 from sqlalchemy import text
@@ -33,11 +33,13 @@ LOOP_SETTINGS: dict[str, Any] = {
 }
 
 
-def loop_says(standing: LoopStanding) -> Callable[[Any], Awaitable[LoopStanding]]:
-    """What `pipecat.loop_standing` is replaced by: no test has a loop to ask."""
+def loop_says(
+    standing: LoopStanding, *, calls: int = 0, max_calls: int = 10
+) -> Callable[[Any], Awaitable[LoopReading]]:
+    """What `pipecat.loop_reading` is replaced by: no test has a loop to ask."""
 
-    async def said(_cfg: Any) -> LoopStanding:
-        return standing
+    async def said(_cfg: Any) -> LoopReading:
+        return LoopReading(standing, calls=calls, max_calls=max_calls)
 
     return said
 
@@ -114,11 +116,11 @@ def configured(carrier: carriers.Carrier, **more: Any) -> Iterator[None]:
     token = settings_module._pinned.set(cfg)
     before = dict(carriers._CARRIERS)
     carriers.install_carrier(carrier)
-    asked, pipecat.loop_standing = pipecat.loop_standing, loop_says("takes_calls")
+    asked, pipecat.loop_reading = pipecat.loop_reading, loop_says("takes_calls")
     try:
         yield
     finally:
-        pipecat.loop_standing = asked
+        pipecat.loop_reading = asked
         carriers._CARRIERS.clear()
         carriers._CARRIERS.update(before)
         settings_module._pinned.reset(token)

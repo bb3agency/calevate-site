@@ -75,6 +75,8 @@ FREE_TEXT: Final[dict[str, str]] = {
     "exotel_flow_id": "a number from the phone company's dashboard, checked by its pattern",
     "own_stack_stt_model": "a model name its provider publishes, with no list here",
     "own_stack_studio_tts_model": "a model name its provider publishes, with no list here",
+    "bolna_backup_stt_model": "a model name its provider publishes, with no list here",
+    "bolna_backup_llm_model": "a model name its provider publishes, with no list here",
     "object_store_bucket": "a bucket name chosen when the storage was created",
     "healer_shadow_playbooks": "playbook keys from the healer's own list, checked by its pattern",
     "copilot_upload_bucket": "the name of Pip's uploads bucket, chosen when it was created",

@@ -36,7 +36,9 @@ from apps.api.ops.in_call_data_use_routes import attest_confirmation as data_use
 from apps.api.ops.model_price_routes import attest_confirmation as model_confirmation
 from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
+from apps.api.reliability.loop_reading import kept_reading
 from calevate_shared.call_script import CallScript
+from calevate_shared.carrier import NOT_TAKEN_MESSAGE
 from calevate_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
 from sqlalchemy import text
 from tests.conftest import (
@@ -434,7 +436,8 @@ LOOPS = ("loop-a", "loop-b")
 
 
 async def loop_facts(world: World, name: str) -> dict[str, Any]:
-    return dict((await world.http.get(f"http://{name}:8080/healthz")).json())
+    ours = {"Authorization": f"Bearer {get_settings().voice_worker_api_token}"}
+    return dict((await world.http.get(f"http://{name}:8080/healthz", headers=ours)).json())
 
 
 def said(call: dict[str, Any], speaker: str) -> list[str]:
@@ -1073,6 +1076,97 @@ async def api_down(world: World) -> None:
     world.ok("the one that could not start is on the client's list, with the caller's number")
 
 
+async def reading_is(standing: str) -> None:
+    """What ringing phones go by has been read since the loops changed."""
+
+    async def look() -> bool | None:
+        kept = await kept_reading()
+        return True if kept is not None and kept.standing == standing else None
+
+    await until(f"our loop is read as {standing}", look, 45)
+
+
+async def not_taken(world: World, shop: Client, why: str | None) -> dict[str, Any]:
+    """Somebody rings while our loop takes nobody. What their phone company did with them."""
+    caller = somebody()
+    line = await world.outside.post("ring", carrier="plivo", to=shop.e164, **{"from": caller})
+
+    async def ended() -> dict[str, Any] | None:
+        held = next(one for one in await world.outside.lines() if one["id"] == line["id"])
+        return dict(held) if held["over"] else None
+
+    done = await until("the call was over", ended, 60)
+
+    async def missed() -> str | None:
+        found = await rows(
+            shop.tenant,
+            "SELECT c.id FROM calls c JOIN voice_calls v ON v.id = c.id "
+            "WHERE c.from_e164 = :p AND c.status = ANY(:missed) "
+            "AND (CAST(:why AS text) IS NULL OR v.cause = :why)",
+            p=caller,
+            missed=["failed", "busy", "no_answer"],
+            why=why,
+        )
+        return str(found[0][0]) if found else None
+
+    call = await until("the caller is on the client's list", missed)
+    page = await shop.owner.ask("GET", f"/v1/calls/{call}")
+    must(page["caller_e164"] == caller, str(page))
+    billed = await rows(
+        shop.tenant,
+        "SELECT count(*) FROM usage_events WHERE call_id = :c AND qty > 0",
+        c=call,
+    )
+    must(int(billed[0][0]) == 0, f"charged for a call nobody of ours took: {billed}")
+    return dict(done)
+
+
+async def loop_down(world: World) -> None:
+    """Our loop is gone: callers hear a busy line or ring the business's phone, and nobody is
+    rung by us."""
+    shop = await new_shop(world)
+    for name in LOOPS:
+        host("stop", name)
+    try:
+        await reading_is("down")
+        line = await not_taken(world, shop, "loop_down")
+        must(line["heard"] == ["busy"] and not line["streams"], str(line))
+        world.ok("a busy line at once, and the caller is on the client's list, uncharged")
+        mine = somebody()
+        await shop.owner.ask("PUT", "/v1/healer/fallback-phone", {"phone_e164": mine})
+        line = await not_taken(world, shop, "loop_down")
+        must(line["rung"] == [mine.lstrip("+")], str(line))
+        world.ok("with a phone of their own, it rang there")
+    finally:
+        for name in LOOPS:
+            host("start", name)
+    await until("both loops are back", both_loops(world))
+    await reading_is("takes_calls")
+
+
+async def loop_full(world: World) -> None:
+    """Our loop has no room: one caller is refused after the phone company answered, the next hears
+    a busy line, and the calls that are on go on."""
+    shop = await new_shop(world)
+    host("stop", LOOPS[1])
+    try:
+        most = int((await loop_facts(world, LOOPS[0]))["max_calls"])
+        on = [await ring(world, shop, somebody()) for _ in range(most)]
+        line = await not_taken(world, shop, None)
+        must(line["heard"] in ([NOT_TAKEN_MESSAGE], ["busy"]), f"they heard {line['heard']}")
+        world.ok(f"the caller after the last place heard: {line['heard'][0]}")
+        await reading_is("full")
+        line = await not_taken(world, shop, "loop_full")
+        must(line["heard"] == ["busy"], str(line))
+        world.ok("the next one heard a busy line")
+        for phone in on:
+            await phone.do("hang-up")
+        await reading_is("takes_calls")
+    finally:
+        host("start", LOOPS[1])
+    await until("both loops are back", both_loops(world))
+
+
 PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
     "inbound": inbound,
     "interruption": interruption,
@@ -1087,6 +1181,8 @@ PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
     "trial": trial,
     "exotel": exotel,
     "drain": drain,
+    "loop-down": loop_down,
+    "loop-full": loop_full,
     "api-down": api_down,
 }
 

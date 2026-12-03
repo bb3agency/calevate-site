@@ -1063,6 +1063,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "PUT /v1/ops/call-words/{key}",
         )
     },
+    **{
+        route: BoundedByConstruction(
+            by=(
+                "`lines` is one row per `voice_lines.LineKey` and `languages` one per "
+                "`languages.built_languages()`, both lists in the code."
+            )
+        )
+        for route in ("GET /v1/ops/voice-lines", "PUT /v1/ops/voice-lines/{line}/{language}")
+    },
     "GET /v1/ops/engine-minute-prices": BoundedByConstruction(
         by=(
             "one row per engine in `billing/engine_minutes.ATTESTED_MINUTE_ENGINES` times "

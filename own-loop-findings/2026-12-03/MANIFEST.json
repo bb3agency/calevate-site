@@ -2,7 +2,11 @@
  "read": "2026-12-03",
  "source": {
   "cartesia": "https://docs.cartesia.ai/build-with-cartesia/capability-guides/<name>.md, and /use-the-api/tts-websocket/buffering.md",
-  "exotel": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+  "exotel (first three)": "https://docs.exotel.com/exotel-agentstream/<name>.md",
+  "exotel/exophone-setup.md": "https://developer.exotel.com/docs/getting-started/exophone-setup.md",
+  "exotel/faqs_number-types.md": "https://developer.exotel.com/docs/faqs/number-types.md",
+  "exotel/kyc-verification.md": "https://developer.exotel.com/docs/getting-started/kyc-verification.md",
+  "exotel/ownership-of-landline-exophones.md, rentals.md": "https://docs.exotel.com/business-phone-system/<name>",
   "google": "https://ai.google.dev/gemini-api/docs/thinking.md.txt",
   "pipecat": "https://docs.pipecat.ai (api-reference/server/utilities/turn-detection, pipecat/fundamentals, pipecat/learn), and https://raw.githubusercontent.com/pipecat-ai/smart-turn/main/README.md",
   "sarvam": "https://docs.sarvam.ai/api/api-guides-tutorials (speech-to-text/how-to/keyterms, text-to-speech/bulbul-v3-best-practices)",
@@ -10,7 +14,9 @@
   "exotel/exophone-setup.md": "https://developer.exotel.com/docs/getting-started/exophone-setup.md",
   "exotel/faqs_number-types.md": "https://developer.exotel.com/docs/faqs/number-types.md",
   "exotel/ownership-of-landline-exophones.md, rentals.md": "https://docs.exotel.com/business-phone-system/<name>",
-  "plivo": "https://www.plivo.com/docs/<path with _ as />.md"
+  "plivo": "https://www.plivo.com/docs/<path with _ as />.md",
+  "plivo": "https://www.plivo.com/docs/<path with _ as />.md",
+  "sarvam": "https://docs.sarvam.ai/api/api-guides-tutorials (speech-to-text/how-to/keyterms, text-to-speech/bulbul-v3-best-practices)"
  },
  "sha256": {
   "cartesia/advanced-capabilities.md": "51b34fb39d7bc0a5e5f1b946edca6bac1eeafb4d32cfb973f56720f09f47db53",

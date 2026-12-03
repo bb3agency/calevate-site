@@ -264,6 +264,10 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # D-1097. Signs and seals what a stream address says about its call. Stdlib, the
         # AES-GCM primitive the envelope already loads, and the intake keys beside it.
         "apps.api.reliability.call_claims",
+        # D-1102. How our own loop stands, and who takes a caller it did not: one Redis read on
+        # every ringing phone, and three short queries on none of those our loop takes.
+        "apps.api.reliability.loop_reading",
+        "apps.api.reliability.untaken_callers",
         "apps.api.reliability.service",
         # D-678: the engine intake key ring and the two seal/open pairs over it. No ORM,
         # no I/O — envelope calls and context strings.

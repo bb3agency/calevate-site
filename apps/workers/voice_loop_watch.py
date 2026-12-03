@@ -15,7 +15,7 @@ from sqlalchemy import text
 from apps.api.core.alerting import alert
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine.loop_health import LoopHealth, read_loop_health
+from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
 
 #: Every odd minute, between the sweeps of its calls.
 WATCH_MINUTES: Final = set(range(1, 60, 2))
@@ -92,4 +92,46 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
     return found
 
 
-__all__ = ["SECOND_LOOK_S", "WATCH_MINUTES", "trouble", "watch_voice_loop"]
+#: Between two looks at a loop that seems down: a ringing phone gets a busy line on the strength of
+#: this, so one lost request must not be enough.
+AGAIN_S: Final = 1.0
+READ_SECONDS: Final = {1, 11, 21, 31, 41, 51}
+
+
+async def _may_ring() -> bool:
+    """Can anybody ring our loop: the engine in use, or an agent of ours kept on it, left there
+    with a number included."""
+    if get_settings().engine == "pipecat":
+        return True
+    async with untenanted_session() as session:
+        row = await session.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM engine_agent_routes "
+                "WHERE active AND engine = 'pipecat')"
+            )
+        )
+        return bool(row.scalar_one())
+
+
+async def read_voice_loop(ctx: dict[str, Any]) -> str:
+    """Keep the loop's standing for whoever answers a ringing phone, who may not ask for himself
+    (`reliability/loop_reading`)."""
+    del ctx
+    if not await _may_ring():
+        return "not_in_use"
+    reading = await take_reading(get_settings())
+    if reading.standing == "down":
+        await asyncio.sleep(AGAIN_S)
+        reading = await take_reading(get_settings())
+    return reading.standing
+
+
+__all__ = [
+    "AGAIN_S",
+    "READ_SECONDS",
+    "SECOND_LOOK_S",
+    "WATCH_MINUTES",
+    "read_voice_loop",
+    "trouble",
+    "watch_voice_loop",
+]

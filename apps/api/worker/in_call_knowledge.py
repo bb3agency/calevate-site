@@ -26,6 +26,7 @@ from calevate_shared.engine import neutralise_markers
 from calevate_shared.retrieval import RetrievalRequest, RetrievalResult
 
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.api.retrieval.service import look_up
@@ -39,9 +40,6 @@ FULL_SEARCH_S: Final = 0.9
 WORDS_SEARCH_S: Final = 0.6
 #: When a search nobody is waiting for any more gives its database connection back.
 ABANDON_S: Final = 4.0
-PASSAGES: Final = 4
-#: Enough for four passages and short enough to read between two turns.
-FACTS_CHARS: Final = 2400
 QUESTION_CHARS: Final = 300
 
 FOUND_SAY: Final = (
@@ -64,7 +62,11 @@ _finishing: set[asyncio.Task[RetrievalResult]] = set()
 async def _full(tenant_id: UUID, question: str) -> RetrievalResult:
     async with asyncio.timeout(ABANDON_S), tenant_session(tenant_id) as session:
         _, result = await look_up(
-            session, tenant_id=tenant_id, question=question, k=PASSAGES, tier="t3"
+            session,
+            tenant_id=tenant_id,
+            question=question,
+            k=get_settings().in_call_knowledge_passages,
+            tier="t3",
         )
         return result
 
@@ -73,7 +75,11 @@ async def _words(tenant_id: UUID, question: str) -> RetrievalResult:
     async with asyncio.timeout(ABANDON_S), tenant_session(tenant_id) as session:
         return await PgVectorRetriever(session, words_only=True).retrieve(
             RetrievalRequest(
-                tenant_id=tenant_id, question=question, k=PASSAGES, tier="t3", allow_degrade=True
+                tenant_id=tenant_id,
+                question=question,
+                k=get_settings().in_call_knowledge_passages,
+                tier="t3",
+                allow_degrade=True,
             )
         )
 
@@ -107,11 +113,12 @@ def _facts(result: RetrievalResult) -> str:
     words are read by the model as an answer, so they pass the prompt's one marker gate."""
     kept: list[str] = []
     used = 0
+    most = get_settings().in_call_knowledge_chars
     for passage in result.passages:
         words = neutralise_markers(" ".join(passage.text.split()))
-        if kept and used + len(words) > FACTS_CHARS:
+        if kept and used + len(words) > most:
             break
-        kept.append(words[:FACTS_CHARS])
+        kept.append(words[:most])
         used += len(words)
     return "\n\n".join(kept)
 

@@ -250,6 +250,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                     "voice_worker_stream_url",
                     "voice_worker_service_host",
                     "pipecat_max_concurrent_calls",
+                    "own_loop_places_per_business_pct",
                     "hand_over_max_minutes",
                 ),
             )

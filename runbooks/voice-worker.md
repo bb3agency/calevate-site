@@ -65,7 +65,8 @@ sudo -u calevate scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.calevate.tech/healthz
 ```
 
-`healthz` answers `{"status": "ok", "calls": 0, "max_calls": 10, "full": false, ..., "api": "ok"}`.
+`healthz` answers `{"status": "ok", "api": "ok"}`. How many calls are on is told only to whoever sends the
+loop's own secret, which `scripts/voice-loop-check.sh` does.
 `api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
 **4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call loop" to
@@ -75,9 +76,11 @@ Nothing of it needs a backup: it stores nothing, and `.env.voice` is written aga
 From then on every deploy includes it when its code changed, and three alarms watch it while calls use
 it: `voice_loop_down`, `voice_loop_secret_refused` and `voice_loop_full` (`runbooks/alarm-index.md`).
 Outgoing calls stop by themselves meanwhile (`engine_dial_hold`) and go on when it answers: nobody is rung
-to hear silence. People who ring in are not protected by this.
+to hear silence. People who ring in are put through to the business's backup phone (the client's
+Settings, Line protection), or hear a busy line. They are on the client's call list.
 
-To stop using this server: point the console somewhere else, wait for `"calls": 0`, then
+To stop using this server: point the console somewhere else, wait until
+`scripts/voice-loop-check.sh` says 0 calls on, then
 
 ```
 sudo -u calevate docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b

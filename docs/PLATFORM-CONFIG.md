@@ -321,6 +321,19 @@ script it wrote before giving up; the standby is never asked, since its 4,096-to
 whole Telugu script off (`apps/workers/campaign_script.py`).
 `caller_memory_calls_recalled` (3, 1 to 10, live, D-1098) is how many of a person's last calls an
 agent that remembers callers is told about, on an engine that keeps no memory of its own.
+D-1101 (3 Dec 2026) moves numbers of our own call loop out of code, each default the old value and
+all live from the next call: `own_loop_ring_seconds` (30, 15 to 60) and `hand_over_ring_seconds`
+(30, 10 to 60), how long a dialled phone and the person a caller is put through to are rung;
+`own_loop_opening_wait_ms` (4,000, 500 to 10,000), the silence after which an opening held for a
+hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge_answer_ms` (4,000,
+1,000 to 20,000) and `own_loop_wrap_up_seconds` (30, 10 to 120), how a call ends
+(`docs/VOICE-WORKER.md`); `stopped_agent_call_seconds` (60, 30 to 300) and
+`stopped_agent_silence_seconds` (8, 3 to 30), the bounds of a call to an agent stopped for credit.
+`in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound
+what one search of a business's knowledge gives an agent during a call, on every engine that
+searches through us. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
+`bolna_backup_llm_model` (`sarvam-105b-conversations`) are the models that take over on Bolna when
+the one that hears or answers fails; saving one republishes every live agent on Bolna.
 D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:
 under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice_fallback.py`)
 `healer_voice_probe_max_chars` (40), `healer_voice_probe_minutes` (10),

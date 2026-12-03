@@ -73,6 +73,7 @@ from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import voice_records as records
+from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
     DIAL_PRECONDITION_FAILED,
     engine_lacks,
@@ -89,13 +90,14 @@ from apps.api.engine.catalogue import (
     VoiceClone,
     VoiceCloneSample,
 )
+from apps.api.engine.dial_lines import inbound_line_reserve
 from apps.api.engine.document import engine_document
 from apps.api.engine.forwarding_probe import (
     TEST_CALL_MAX_SECONDS,
     TEST_CALL_PURPOSE,
     ForwardingLegReport,
 )
-from apps.api.engine.loop_health import loop_standing
+from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.own_stack import (
     STUDIO_PROVIDER,
     call_variables,
@@ -202,14 +204,21 @@ def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemErro
 async def _refuse_without_a_loop() -> None:
     """Nobody is rung while there is nothing to speak to them. The phone company accepts a dial
     whatever state our loop is in, so without this a campaign rings its whole list while the loop
-    is down, and everybody who picks up hears silence."""
+    is down, and everybody who picks up hears silence. The last places are left for people who
+    ring in, whom the count of our own dials (`dial_lines`) does not see."""
     # Imported here: `outage` reads the engine in use from this package.
     from apps.api.engine.outage import note_dial_failure, outage_hold_error
 
-    standing = await loop_standing(get_settings())
-    if standing == "full":
+    cfg = get_settings()
+    loop = await loop_reading(cfg)
+    kept = (
+        inbound_line_reserve(loop.max_calls, cfg.inbound_reserved_lines, cfg.inbound_reserve_ratio)
+        if loop.max_calls > 1
+        else 0
+    )
+    if loop.standing == "full" or (loop.max_calls and loop.max_calls - loop.calls <= kept):
         raise lines_busy_error()
-    if standing == "down":
+    if loop.standing == "down":
         # Counted like a dial the engine failed, so the second one holds every other.
         await note_dial_failure()
         raise outage_hold_error()
@@ -695,6 +704,11 @@ class PipecatEngine:
                 time_limit_s=limit,
                 facts=facts,
             )
+            if fresh and not await has_room(
+                session, get_settings(), tenant_id=tenant_id, caller=False
+            ):
+                # Raised here, so the row goes with the transaction and nobody is rung.
+                raise lines_busy_error()
         if not fresh:
             log.info("engine_dial_repeated", extra={"engine": self.name, "call_id": str(call_id)})
             return handle
@@ -800,7 +814,7 @@ class PipecatEngine:
         await carrier().ping()
         from apps.api.engine.outage import PROBE_REFERENCE, outage_hold_error
 
-        if reference == PROBE_REFERENCE and await loop_standing(get_settings()) == "down":
+        if reference == PROBE_REFERENCE and (await loop_reading(get_settings())).standing == "down":
             raise outage_hold_error()
         return None
 

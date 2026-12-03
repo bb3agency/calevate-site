@@ -8,11 +8,12 @@ import logging
 import re
 import wave
 from pathlib import Path
-from typing import IO, Literal, cast
+from typing import IO, Any, Literal, cast
 
 import httpx
 import numpy as np
 import pytest
+from calevate_shared import voice_lines
 from calevate_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -256,10 +257,19 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
 # -- our own lines -----------------------------------------------------------------------------
 
 
-def test_our_lines_come_in_the_calls_language_or_english() -> None:
-    assert line_for("trouble", "te-IN") != line_for("trouble", "en-IN")
-    assert line_for("trouble", "te") == line_for("trouble", "te-IN")
-    assert line_for("trouble", "ml-IN") == line_for("trouble", "en-IN")
+def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
+    """The founder's words come with the call. An API older than this loop sends none, and then
+    the file says it, in the call's language."""
+    sent = a_session("te-IN", "sarvam", own_lines={"te-IN": {"trouble": "The founder wrote this."}})
+    assert line_for("trouble", sent) == "The founder wrote this."
+    language = sent.speaking.language
+    assert line_for("time_up", sent) == voice_lines.said("time_up", language).text
+    assert (
+        line_for("trouble", a_session("te-IN", "sarvam"))
+        == voice_lines.said("trouble", language).text
+    )
+    # The caller changed the language, and nothing was sent for it.
+    assert line_for("trouble", sent, "hi-IN") == voice_lines.said("trouble", "hi-IN").text
     assert all(stand_in_voice())
 
 
@@ -299,9 +309,11 @@ SPEAKS = codes_in("sarvam/text-to-speech_web-socket.md")
 CARTESIA = codes_in("cartesia/tts-websocket.md")
 
 
-def a_session(language: str, voice: str) -> VoiceSession:
+def a_session(language: str, voice: str, **over: Any) -> VoiceSession:
     return VoiceSession.model_validate(
-        session_for("k", "http://x", voice=voice, speaking={"language": language, "speed": 9.0})
+        session_for(
+            "k", "http://x", voice=voice, speaking={"language": language, "speed": 9.0}, **over
+        )
     )
 
 

@@ -52,6 +52,7 @@ from uuid import UUID
 import httpx
 from calevate_shared.call_script import fill_spoken_line
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM
+from calevate_shared.config import setting_default
 from calevate_shared.engine import (
     E164,
     AccountKBListing,
@@ -275,8 +276,8 @@ _FIELD_RE: Final = re.compile(r"\{\{([A-Za-z_]\w*)\}\}|\{([A-Za-z_]\w*)\}")
 #: The models that take over when one of our three fails mid-call, each on a key of ours and
 #: none from the provider it stands in for. A language-model backup may not be Google's
 #: (`fallback-models.md`, "Checks when you save"), so the model is Sarvam's.
-_BACKUP_HEARING: Final = ("gemini", "gemini-3.5-transcribe-live")
-_BACKUP_MODEL: Final = ("sarvam", "sarvam-105b-conversations")
+_BACKUP_HEARING_PROVIDER: Final = "gemini"
+_BACKUP_MODEL_PROVIDER: Final = "sarvam"
 _BACKUP_CLEAR_MODEL: Final = CLEAR_EVERY_LANGUAGE_MODEL
 #: The languages the hearing backup is offered in, as Bolna's codes (`gemini-transcriber.md`).
 _BACKUP_HEARING_LANGUAGES: Final = frozenset({"en", "hi", "ta", "te", "kn", "ml", "mr", "gu", "bn"})
@@ -333,7 +334,14 @@ _TRUNK_NUMBER: Final = "trunk-"
 #: the live agents (`hosted_platform.PLATFORM_AGENT_VALUES`).
 PLATFORM_DOCUMENT_VALUES: Final[dict[str, Any]] = {
     "bolna_voice_buffer": _VOICE_BUFFER,
-    "bolna_backups": [*_BACKUP_HEARING, *_BACKUP_MODEL, _BACKUP_CLEAR_MODEL],
+    # Saving a new backup model republishes by itself; here is what the code ships.
+    "bolna_backups": [
+        _BACKUP_HEARING_PROVIDER,
+        setting_default("bolna_backup_stt_model"),
+        _BACKUP_MODEL_PROVIDER,
+        setting_default("bolna_backup_llm_model"),
+        _BACKUP_CLEAR_MODEL,
+    ],
     "bolna_call_id_line": _CALL_ID_LINE,
 }
 
@@ -1106,18 +1114,21 @@ class BolnaEngine:
     @staticmethod
     def _transcriber(cfg: AgentConfig, tag: str) -> dict[str, Any]:
         language = _base_language(tag, CLEAR_PROVIDER)
-        provider, model = _BACKUP_HEARING
+        settings = get_settings()
+        backup = {
+            "provider": _BACKUP_HEARING_PROVIDER,
+            "model": settings.bolna_backup_stt_model,
+            "language": language,
+        }
         backed = language in _BACKUP_HEARING_LANGUAGES and _held("gemini_api_key")
         return {
             "provider": CLEAR_PROVIDER,
-            "model": get_settings().own_stack_stt_model,
+            "model": settings.own_stack_stt_model,
             "language": language,
             "stream": True,
             "endpointing": cfg.turn_silence_ms,
             "keywords": ",".join(hearing_terms(cfg)) or None,
-            "fallbacks": [{"provider": provider, "model": model, "language": language}]
-            if backed
-            else [],
+            "fallbacks": [backup] if backed else [],
         }
 
     def _languages(self, cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
@@ -1155,8 +1166,10 @@ class BolnaEngine:
 
     @staticmethod
     def _backup_model() -> list[dict[str, Any]]:
-        provider, model = _BACKUP_MODEL
-        return [{"provider": provider, "model": model}] if _held("sarvam_voice_api_key") else []
+        if not _held("sarvam_voice_api_key"):
+            return []
+        model = get_settings().bolna_backup_llm_model
+        return [{"provider": _BACKUP_MODEL_PROVIDER, "model": model}]
 
     @staticmethod
     def _synthesizer(cfg: AgentConfig, voice: _AgentVoice, tag: str) -> dict[str, Any]:
@@ -1327,7 +1340,6 @@ class BolnaEngine:
                 title="The voice platform is not running this change",
                 detail="The calls this agent places did not take the saved instructions.",
                 remediation="Publish the agent again.",
-                failure_stage="CORE_LOGIC",
             )
 
     async def edit_tools(
