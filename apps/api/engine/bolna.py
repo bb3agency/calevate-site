@@ -37,7 +37,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -225,6 +227,7 @@ _REACHED_REASONS: Final = frozenset(
         "agent_transcription_error",
         "agent_voice_error",
         "agent_network_error",
+        "agent_realtime_error",
     }
 )
 #: Ends where one of our own three providers failed in the middle of a conversation.
@@ -299,6 +302,11 @@ _VOICE_BUFFER: Final = 150
 EXECUTION_VARIABLE: Final = "execution_id"
 _CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
 
+#: The phone companies Bolna sells numbers of (`phone-numbers/search.md` and `buy.md`,
+#: `provider`). A number on any other is bought from the company itself and listed by Bolna once
+#: the account is connected.
+_SOLD_BY_BOLNA: Final = frozenset({"twilio", "plivo", "vobiz"})
+
 #: A number on our own carrier's trunk, told apart in our handle because its routes differ.
 _TRUNK_NUMBER: Final = "trunk-"
 
@@ -359,6 +367,24 @@ def _int(value: Any) -> int | None:
         return int(value)
     # `telephony_data.duration` is documented as a string and shown as a number.
     return int(value) if isinstance(value, str) and value.strip().isdigit() else None
+
+
+def _seconds(value: Any) -> int | None:
+    """A duration with a fraction (`conversation_duration` is a float) as the whole seconds it is
+    billed by: 60.4 is a call that ran into its second minute."""
+    if isinstance(value, float) and value > 1:
+        return math.ceil(value)
+    return _int(value)
+
+
+def _number_key(raw: str) -> str:
+    """A number's id in one form. The list and the mapping answer it without dashes, and buying,
+    mapping and deleting ask for it with them (`phone-numbers/get_all.md` against `buy.md`,
+    `delete.md` and `inbound/agent.md`)."""
+    try:
+        return str(uuid.UUID(raw))
+    except ValueError:
+        return raw
 
 
 def _usd(value: Any) -> Decimal | None:
@@ -466,11 +492,19 @@ def _without_backups(body: dict[str, Any]) -> bool:
     return found
 
 
+def _flat(document: Mapping[str, Any]) -> dict[str, Any]:
+    """An agent or a version with its configuration beside its id. Their schema shows it so and
+    the prose of `versions/get.md` names an `agent_config` around it, so either is read."""
+    wrapped = document.get("agent_config")
+    if not isinstance(wrapped, dict):
+        return dict(document)
+    return {**wrapped, **{key: value for key, value in document.items() if key != "agent_config"}}
+
+
 def _with_tools(document: Mapping[str, Any], tools: Mapping[str, Any]) -> dict[str, Any]:
     """An agent or a version as Bolna returned it, as the body that saves it back with
     `tools`. Refused when the answer is missing what a save without it would erase."""
-    source = _mapping(document.get("agent_config")) or document
-    config = {key: value for key, value in source.items() if key not in _READ_ONLY_FIELDS}
+    config = {key: value for key, value in document.items() if key not in _READ_ONLY_FIELDS}
     prompts = _mapping(document.get("agent_prompts"))
     tasks = _rows(config, "tasks")
     if not tasks or not prompts or "agent_welcome_message" not in config:
@@ -481,6 +515,9 @@ def _with_tools(document: Mapping[str, Any], tools: Mapping[str, Any]) -> dict[s
         "api_tools": dict(tools) if tools.get("tools") else None,
     }
     config["tasks"] = [first, *tasks[1:]]
+    # `AgentV2`, what Get Agent answers with, does not list it, and a save without it is an
+    # agent that reports no call to anybody.
+    config["webhook_url"] = webhook_address(receiver_address())
     lookup = _mapping(config.get("ingest_source_config"))
     if lookup.get("source_type") == "api":
         # Sent rather than copied: a secret a vendor masks on the way out would be saved masked.
@@ -515,6 +552,11 @@ def name_tag(cfg: AgentConfig) -> str:
 def _vendor_name(cfg: AgentConfig) -> str:
     tag = name_tag(cfg)
     return f"{cfg.name.strip()[: _NAME_MAX - len(tag)].rstrip()}{tag}"
+
+
+def receiver_address() -> str:
+    """Where Bolna sends what happens on a call (`apps/voice-runtime`)."""
+    return f"{get_settings().webhook_base_url}/hooks/v1/engine/bolna"
 
 
 def webhook_address(base: str | None) -> str | None:
@@ -566,7 +608,7 @@ def _merged_tools(cfg: AgentConfig, held: Mapping[str, Any] | None) -> dict[str,
 def held_tools(agent: Mapping[str, Any]) -> dict[str, Any] | None:
     """`tools_config.api_tools` of an agent as Get Agent returns it, its `tools` as a list:
     the reference shows a list and calls it a JSON string (`agent/v2/create.md`, `ApiTools`)."""
-    tasks = _rows(_mapping(agent.get("agent_config")) or agent, "tasks")
+    tasks = _rows(agent, "tasks")
     config = _mapping(tasks[0].get("tools_config")) if tasks else {}
     held = config.get("api_tools")
     if not isinstance(held, dict):
@@ -666,6 +708,24 @@ def parse_backup_usage(usage: Mapping[str, Any]) -> list[CallBackupUsage]:
             )
         )
     return served
+
+
+def _on_bolnas_keys(payload: Mapping[str, Any]) -> list[str]:
+    """Which of hearing, model and voice this call ran on Bolna's account instead of ours
+    (`post-call/execution-payload.md`, `provider_source`), or was charged for in cents. The
+    platform's own checks (`llm_breakdown.hangup` and the like) are its bill either way."""
+    source = _mapping(_mapping(payload.get("usage_breakdown")).get("provider_source"))
+    cost = _mapping(payload.get("cost_breakdown"))
+    charged = {
+        "transcriber": cost.get("transcriber"),
+        "llm": _mapping(cost.get("llm_breakdown")).get("conversation"),
+        "synthesizer": cost.get("synthesizer"),
+    }
+    return [
+        leg
+        for leg, cents in charged.items()
+        if source.get(leg) == "bolna" or (_usd(cents) or Decimal(0)) > 0
+    ]
 
 
 def _middle(values: list[int], share: float) -> int | None:
@@ -822,7 +882,7 @@ class BolnaEngine:
             "agent_welcome_message": f"{{{FIRST_WORDS_VARIABLE}}}"
             if placed
             else wire_text(compose_first_utterance(cfg)),
-            "webhook_url": webhook_address(cfg.webhook_url),
+            **({"webhook_url": address} if (address := webhook_address(cfg.webhook_url)) else {}),
             # Our own reading is the record of what was said; a second summary would cost
             # tokens on our key and could disagree with it.
             "call_summary_enabled": False,
@@ -852,7 +912,6 @@ class BolnaEngine:
                         "input": dict(telephony),
                         "output": dict(telephony),
                         "api_tools": _merged_tools(cfg, tools),
-                        "multilingual_config": None,
                     },
                     "task_config": self._task_config(cfg),
                 }
@@ -983,10 +1042,10 @@ class BolnaEngine:
         (`agent/v2/get_all.md`; `bolna-ai/mcp@71b83e1`, `src/tools/index.ts`, measured there
         against the live API)."""
         payload = await self.request("GET", "/v2/agent/all", route="/v2/agent/all")
-        return [row for row in _rows(payload, "agents") if _text(row.get("id")) is not None]
+        return [_flat(row) for row in _rows(payload, "agents") if _text(row.get("id")) is not None]
 
     async def read_agent(self, raw: str) -> dict[str, Any]:
-        return await self.request("GET", f"/v2/agent/{raw}", route="/v2/agent/{id}")
+        return _flat(await self.request("GET", f"/v2/agent/{raw}", route="/v2/agent/{id}"))
 
     async def _put(self, method: str, path: str, *, route: str, body: dict[str, Any]) -> Any:
         """Save an agent's document. A backup Bolna will not take (a voice it dropped, a
@@ -1078,7 +1137,7 @@ class BolnaEngine:
                     f"/v2/agent/{raw}/versions/{version}",
                     route="/v2/agent/{id}/versions/{version}",
                 )
-                await self.save_placed_version(raw, _with_tools(saved, tools))
+                await self.save_placed_version(raw, _with_tools(_flat(saved), tools))
         return tools
 
     async def save_placed_version(self, raw: str, body: dict[str, Any]) -> None:
@@ -1285,10 +1344,10 @@ class BolnaEngine:
         inbound = (telephony.get("call_type") or payload.get("direction")) == "inbound"
         human, ours = _text(payload.get("user_number")), _text(payload.get("agent_number"))
         agent = _text(payload.get("agent_id"))
-        duration = _int(payload.get("conversation_duration"))
+        duration = _seconds(payload.get("conversation_duration"))
         started = _when(payload.get("initiated_at")) or _when(payload.get("created_at"))
         if duration is None:
-            duration = _int(telephony.get("duration"))
+            duration = _seconds(telephony.get("duration"))
         ended = _when(payload.get("updated_at")) if raw_status in _TERMINAL_RAW else None
         if reason in _ACCOUNT_REASONS:
             alert(
@@ -1305,6 +1364,15 @@ class BolnaEngine:
                 detail=f"Bolna ended a conversation with {reason}: check that provider's key, "
                 "quota and balance",
                 episode=f"bolna:{reason}",
+            )
+        elif raw_status in _TERMINAL_RAW and (theirs := _on_bolnas_keys(payload)):
+            alert(
+                "CORE_LOGIC",
+                "engine_own_key_not_used",
+                detail=f"A call ran its {', '.join(theirs)} on Bolna's account and at Bolna's "
+                "rates, which the metered cost does not hold: check the keys on the Bolna page "
+                "of the console, then Bolna's Providers page",
+                episode="bolna:own-key-not-used",
             )
         return ExecutionSnapshot(
             engine_call_id=call_id,
@@ -1484,7 +1552,7 @@ class BolnaEngine:
         require_capability("numbers", engine=self)
         params = {
             "country": query.country,
-            "provider": query.provider or get_settings().bolna_telephony_provider,
+            "provider": self._number_seller(query.provider),
             **({"pattern": query.pattern} if query.pattern else {}),
         }
         payload = await self.request(
@@ -1518,7 +1586,7 @@ class BolnaEngine:
         body: dict[str, Any] = {
             "country": spec.country,
             "phone_number": spec.e164,
-            "provider": spec.provider or get_settings().bolna_telephony_provider,
+            "provider": self._number_seller(spec.provider),
         }
         if spec.country == "IN":
             application = await self._accepted_application()
@@ -1549,13 +1617,27 @@ class BolnaEngine:
         return ProvisionedNumber(
             e164=_text(payload.get("phone_number")) or spec.e164,
             provider=_text(payload.get("telephony_provider")) or spec.provider,
-            engine_number_ref=named_handle("bolna", raw),
+            engine_number_ref=named_handle("bolna", _number_key(raw)),
             series=spec.series,
             # "Price for the phone number in cents" (`phone-numbers/buy.md`).
             purchase_price_usd=cents / 100 if cents is not None else None,
             engine_owned=payload.get("bolna_owned")
             if isinstance(payload.get("bolna_owned"), bool)
             else None,
+        )
+
+    @staticmethod
+    def _number_seller(asked: str | None) -> str:
+        """The phone company a number is searched and bought on, refused where Bolna sells
+        none: it would answer with the numbers of another company."""
+        company = asked or get_settings().bolna_telephony_provider
+        if company in _SOLD_BY_BOLNA:
+            return company
+        raise ProblemError.business_rule(
+            "numbers_sold_by_the_phone_company",
+            "Numbers on this phone company are bought from the company itself.",
+            remediation="Buy the number there and connect that account to the voice platform, "
+            "then record the number from the voice platform's list.",
         )
 
     async def _accepted_application(self) -> str | None:
@@ -1591,7 +1673,7 @@ class BolnaEngine:
                 ProvisionedNumber(
                     e164=e164,
                     provider=_text(row.get("telephony_provider")),
-                    engine_number_ref=named_handle("bolna", raw),
+                    engine_number_ref=named_handle("bolna", _number_key(raw)),
                     monthly_rental_usd=_usd(row.get("price")),
                     engine_owned=row.get("rented") if isinstance(row.get("rented"), bool) else None,
                     answering_agent_ref=named_handle("bolna", agent) if agent else None,
@@ -1639,7 +1721,7 @@ class BolnaEngine:
                 "answer it.",
                 remediation="Record the number from the voice platform's list, then try again.",
             )
-        return vendor_id(number.engine_number_ref)
+        return _number_key(vendor_id(number.engine_number_ref))
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
         raw = self._number_id(number)
@@ -1985,6 +2067,7 @@ __all__ = [
     "parse_llm_usage",
     "parse_quality",
     "parse_transcript",
+    "receiver_address",
     "webhook_address",
     "wire_text",
 ]

@@ -1,12 +1,13 @@
 """Bolna for the conformance suite: the adapter over its documented REST surface, in memory.
 
-Every shape is one `bolna-findings/snapshots/2026-12-02/pages/docs/` prints (paths below are
-under it). It refuses what Bolna documents refusing, so an adapter that sent a field in the
-wrong form fails here rather than on a first real publish, and it answers 404 for anything it
-never issued. A route the docs do not describe is a 404 too.
+Every request is checked against Bolna's own reference (`bolna_contract`) before it is answered,
+and so is every answer, so an adapter that sent a field in the wrong form fails here rather than
+on a first real publish. What the reference says in prose only is refused by `_check`. It answers
+404 for anything it never issued.
 
-Used by the adapter's own tests as well (`tests/bolna_adapter_test.py`), which is why the store
-is a class with its contents on show.
+Used by the adapter's own tests as well (`tests/bolna_adapter_test.py`) and served over HTTP to
+the running system by `bolna_stand.py`, which is why the store is a class with its contents on
+show.
 """
 
 from __future__ import annotations
@@ -21,6 +22,11 @@ from typing import Any, Final
 
 import httpx
 from apps.api.engine.bolna import _MAX_PAGES, _PAGE_SIZE, BASE_URL, BolnaEngine
+from tests.engine_subjects.bolna_contract import (
+    answer_problems,
+    request_problems,
+    route_of,
+)
 from tests.engine_subjects.subject import Subject
 
 SATURATED_AGENT: Final = "0d1f6c7e-0000-4000-8000-000000000001"
@@ -71,13 +77,25 @@ class BolnaDouble:
         self.providers: dict[str, str] = {}
         self.numbers: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str, Any]] = []
+        #: What our side sent that Bolna's reference does not describe. In a test that is the end
+        #: of the test, because a refusal can be retried past; served over HTTP it is a 400.
+        self.undescribed: list[str] = []
+        self.in_memory = True
+        #: Get Agent's answer with the configuration under `agent_config`, the shape the prose of
+        #: `versions/get.md` names while its schema shows it flat.
+        self.wrapped = False
+        #: Leave out of Get Agent what its schema does not list.
+        self.bare_agents = False
+        self.wallet = 42.17
+        #: Answer this to the next requests of a route template, then carry on.
+        self.next_answers: dict[str, list[httpx.Response]] = {}
         #: Refuse a save that lists a backup of any kind, as a region that cannot serve one does.
         self.refuse_backups = False
         self.saturated = saturated
         if saturated:
             self.agents[SATURATED_AGENT] = {"id": SATURATED_AGENT, "agent_name": "Busy"}
         #: The number the suite binds (`contract_test.LINKED_NUMBER`).
-        self.number = "num_known_to_engine"
+        self.number = "0d1f6c7e-0000-4000-8000-0000000000aa"
         self.numbers[self.number] = {
             "id": self.number,
             "phone_number": "+918035739222",
@@ -105,15 +123,36 @@ class BolnaDouble:
         path = request.url.path
         body = json.loads(request.content) if request.content else None
         self.requests.append((request.method, path, body))
+        route = route_of(request.method, path)
+        if route is None:
+            self.undescribed.append(f"{request.method} {path}: not a route Bolna describes")
+            assert not self.in_memory, self.undescribed
+            return _error(404, "Not Found")
+        if queued := self.next_answers.get(route.template):
+            return queued.pop(0)
+        wrong = request_problems(route, dict(request.url.params), body)
+        # An id nobody issued is an id we were handed, not a request we built wrongly.
+        mistakes = [one for one in wrong if one.split(":", 1)[0] not in route.values]
+        self.undescribed += [f"{request.method} {route.template}: {one}" for one in mistakes]
+        assert not (mistakes and self.in_memory), self.undescribed
+        if mistakes:
+            return _error(400, "; ".join(mistakes))
+        answer = self._answer(request, path, body)
+        if answer.is_success:
+            invented = answer_problems(route, answer.status_code, answer.json())
+            assert not invented, f"the stand-in answered what the docs do not show: {invented}"
+        return answer
+
+    def _answer(self, request: httpx.Request, path: str, body: Any) -> httpx.Response:
         parts = path.strip("/").split("/")
         query = request.url.params
         if parts[:2] == ["v2", "agent"]:
             return self._agents(request.method, parts[2:], body, query)
-        if path == "/call" and request.method == "POST":
+        if path == "/call":
             return self._call(body)
-        if parts[0] == "call" and len(parts) == 3 and parts[2] == "stop":
+        if parts[0] == "call":
             return self._stop(parts[1])
-        if parts[0] == "executions" and len(parts) == 2 and request.method == "GET":
+        if parts[0] == "executions":
             held = self.executions.get(parts[1])
             return httpx.Response(200, json=held) if held else _error(404, "Execution not found")
         if parts[0] == "providers":
@@ -126,21 +165,14 @@ class BolnaDouble:
             return self._voice_rows(query)
         if path == "/user/me":
             return httpx.Response(
-                200, json={"wallet": 42.17, "concurrency": {"max": 10, "current": 0}}
+                200, json={"wallet": self.wallet, "concurrency": {"max": 10, "current": 0}}
             )
         return _error(404, "Not Found")
 
     def _check(self, body: Any) -> httpx.Response | None:
-        """What `create.md` documents refusing, for the fields we send."""
-        config = body.get("agent_config")
-        if not isinstance(config, dict):
-            return _error(400, "agent_config is required")
-        if not config.get("tasks"):
-            return _error(400, "tasks is required")
-        for banned in ("id", "agent_status", "created_at", "updated_at", "agent_prompts"):
-            if banned in config:
-                return _error(400, f"unknown field {banned}")
-        task = config["tasks"][0]
+        """What the docs refuse in words (`create.md`, `fallback-models.md`,
+        `sarvam-transcriber.md`) and their schema does not."""
+        task = body["agent_config"]["tasks"][0]
         tools = task["tools_config"]
         if task["toolchain"]["pipelines"] != [["transcriber", "llm", "synthesizer"]]:
             return _error(400, "toolchain.pipelines must be array of arrays")
@@ -153,8 +185,6 @@ class BolnaDouble:
         voices = [tools["synthesizer"], *(tools["synthesizer"].get("fallbacks") or [])]
         for voice in voices:
             chosen = voice["provider_config"]
-            if not {"voice", "voice_id", "model", "language"} <= set(chosen):
-                return _error(400, "Tools Config > Voice: This field is required")
             known = any(
                 slug == voice["provider"]
                 and model == chosen["model"]
@@ -182,7 +212,7 @@ class BolnaDouble:
         names = [tool["name"] for tool in held.get("tools") or []]
         if len(set(names)) != len(names) or set(names) != set(held.get("tools_params") or {}):
             return _error(400, "tools_params keys must match the tools' names")
-        if "task_1" not in (body.get("agent_prompts") or {}):
+        if "task_1" not in body["agent_prompts"]:
             return _error(400, "agent_prompts is required")
         return None
 
@@ -201,20 +231,20 @@ class BolnaDouble:
             ]
             return httpx.Response(201, json={"agent_id": agent, "state": "created"})
         if rest == ["all"] and method == "GET":
-            return httpx.Response(200, json=list(self.agents.values()))
+            return httpx.Response(200, json=[self._shown(one) for one in self.agents.values()])
         agent = rest[0]
         if agent not in self.agents:
             return _error(404, "Agent not found")
         held = self.agents[agent]
         if len(rest) == 1:
             if method == "GET":
-                return httpx.Response(200, json=held)
+                return httpx.Response(200, json=self._shown(held))
             if method == "PUT":
                 refused = self._check(body)
                 if refused is not None:
                     return refused
                 self.agents[agent] = self._document(agent, body)
-                return httpx.Response(200, json={"message": "success", "state": "updated"})
+                return httpx.Response(200, json={"agent_id": agent, "status": "updated"})
             if method == "PATCH":
                 for key in ("agent_welcome_message", "agent_name", "webhook_url"):
                     if key in body.get("agent_config", {}):
@@ -241,6 +271,16 @@ class BolnaDouble:
             "updated_at": datetime.now(UTC).isoformat(),
         }
 
+    def _shown(self, held: dict[str, Any]) -> dict[str, Any]:
+        shown = copy.deepcopy(held)
+        if self.bare_agents:
+            shown.pop("webhook_url", None)
+        if self.wrapped:
+            beside = ("id", "agent_status", "created_at", "updated_at", "agent_prompts")
+            top = {key: shown.pop(key) for key in beside if key in shown}
+            shown = {**top, "agent_config": shown}
+        return shown
+
     def _versions(
         self,
         method: str,
@@ -252,7 +292,6 @@ class BolnaDouble:
     ) -> httpx.Response:
         held = self.versions[agent]
         if not rest and method == "GET":
-            assert 1 <= int(query["page_size"]) <= 50, "`page_size` is 1-50"
             rows = [{k: v for k, v in row.items() if k != "body"} for row in held]
             return httpx.Response(
                 200, json={"versions": rows, "total": len(rows), "has_more": False}
@@ -277,11 +316,19 @@ class BolnaDouble:
                 "body": body,
             }
             held.insert(0, row)
-            return httpx.Response(200, json={"agent_id": agent, "version_id": row["id"]})
+            return httpx.Response(
+                200,
+                json={
+                    "agent_id": agent,
+                    "version_id": row["id"],
+                    "version_name": name,
+                    "state": "saved" if method == "POST" else "updated",
+                },
+            )
         saved = next((r for r in held if r["id"] == rest[0]), None)
         if saved is None:
             return _error(404, "Agent version not found")
-        document = self._document(agent, saved["body"])
+        document = self._shown(self._document(agent, saved["body"]))
         return httpx.Response(200, json={**document, "version_name": saved["version_name"]})
 
     # --- calls ------------------------------------------------------------------------
@@ -323,7 +370,12 @@ class BolnaDouble:
             return _error(400, "The range cannot exceed 7 days")
         page, size = int(query["page_number"]), int(query["page_size"])
         assert size <= 50, "`page_size` is at most 50"
-        rows = [row for row in self.executions.values() if row["agent_id"] == agent]
+        rows = [
+            row
+            for row in self.executions.values()
+            if row["agent_id"] == agent
+            and start <= datetime.fromisoformat(row["created_at"]) <= end
+        ]
         if query.get("status"):
             rows = [row for row in rows if row["status"] == query["status"]]
         if self.saturated:
@@ -363,10 +415,14 @@ class BolnaDouble:
     def _providers(self, method: str, rest: list[str], body: Any) -> httpx.Response:
         if method == "GET":
             rows = [
-                {"provider_name": name, "provider_value": f"xxxxxxx{value[-2:]}"}
+                {
+                    "provider_id": str(uuid.uuid5(uuid.NAMESPACE_URL, name)),
+                    "provider_name": name,
+                    "provider_value": f"xxxxxxx{value[-2:]}",
+                }
                 for name, value in self.providers.items()
             ]
-            return httpx.Response(200, json={"providers": rows, "providers_data": None})
+            return httpx.Response(200, json=rows)
         if method == "POST":
             if body["provider_name"] in self.providers:
                 return _error(400, "Provider already exists")
@@ -379,7 +435,15 @@ class BolnaDouble:
         self, method: str, path: str, body: Any, query: httpx.QueryParams
     ) -> httpx.Response:
         if path == "/phone-numbers/all":
-            return httpx.Response(200, json=list(self.numbers.values()))
+            # The list names a number without the dashes that buying it and mapping it carry
+            # (`phone-numbers/get_all.md` against `buy.md` and `inbound/agent.md`).
+            rows = [
+                {key: value for key, value in row.items() if (key, value) != ("agent_id", None)}
+                for row in self.numbers.values()
+            ]
+            return httpx.Response(
+                200, json=[{**row, "id": uuid.UUID(row["id"]).hex} for row in rows]
+            )
         if path == "/phone-numbers/search":
             row = {"phone_number": "+918035739299", "price": 5, "region": "Karnataka"}
             return httpx.Response(200, json=[row])
@@ -414,7 +478,9 @@ class BolnaDouble:
             if path.endswith("setup") and body["agent_id"] not in self.agents:
                 return _error(400, "Agent not found")
             row["agent_id"] = body.get("agent_id")
-            return httpx.Response(200, json={"id": row["id"], "url": None})
+            return httpx.Response(
+                200, json={"id": uuid.UUID(row["id"]).hex, "phone_number": row["phone_number"]}
+            )
         number = path.rsplit("/", 1)[-1]
         if method == "DELETE":
             if self.numbers.pop(number, None) is None:
@@ -423,8 +489,6 @@ class BolnaDouble:
         return _error(404, "Not Found")
 
     def _voice_providers(self, query: httpx.QueryParams) -> httpx.Response:
-        if not query.get("language"):
-            return httpx.Response(422, json={"detail": "Field required"})
         providers: dict[str, dict[str, Any]] = {}
         for slug, provider, model, internal, _rows in _VOICES:
             row = providers.setdefault(
@@ -436,7 +500,6 @@ class BolnaDouble:
         )
 
     def _voice_rows(self, query: httpx.QueryParams) -> httpx.Response:
-        assert int(query["page_size"]) <= 100
         rows = [
             {
                 "id": str(uuid.uuid5(uuid.NAMESPACE_URL, voice)),
