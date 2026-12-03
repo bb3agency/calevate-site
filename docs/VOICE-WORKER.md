@@ -159,7 +159,7 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
 | A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
-| The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
+| The caller speaks while a tool runs | An "okay" changes nothing. Anything more is answered, and the tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
