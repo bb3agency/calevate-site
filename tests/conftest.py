@@ -999,7 +999,7 @@ class FakeS3:
         self._check()
         if Key not in self.objects:
             raise ClientError({"Error": {"Code": "404", "Message": "gone"}}, "HeadObject")
-        return {}
+        return {"ContentLength": len(self.objects[Key])}
 
     def generate_presigned_url(self, operation: str, **_: Any) -> str:
         return f"https://store.example.test/{operation}"
