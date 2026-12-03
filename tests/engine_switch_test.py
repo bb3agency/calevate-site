@@ -24,6 +24,7 @@ import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.campaigns import engine_agent
+from apps.api.campaigns.service import dispatch_blockers
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -824,6 +825,60 @@ async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
     number = next(n for n in found.numbers if n.tenant_id == account.tenant_id)
     assert (number.held_by, number.answered_by) == ("Bolna", "Front desk")
     assert _all_on(await account.refs(), "bolna"), "a preview moved something"
+
+
+async def test_a_number_left_behind_is_listed_until_the_client_has_another(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The switch is finished and the campaign rings nobody: the operator still sees the number
+    to replace, and the client is told, until a number of the new engine makes its calls."""
+    from apps.api.crm.attention import stalled_campaigns
+
+    async def told() -> list[str]:
+        async with tenant_session(account.tenant_id) as session:
+            found = await stalled_campaigns(session)
+            assert found.total == len(found.items)
+            return [str(item.rule) for item in found.items]
+
+    async def to_replace() -> int:
+        numbers, _ = await engine_switch.numbers_left("pipecat")
+        return len([n for n in numbers if n.tenant_id == account.tenant_id])
+
+    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
+    ref = await _number_on(account, "bolna", line=True)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE provider = 'pipecat'")
+        )
+        await session.execute(
+            text(
+                "UPDATE campaigns SET number_id = (SELECT id FROM phone_numbers WHERE "
+                "engine_number_ref = :r) WHERE id = :c"
+            ),
+            {"r": ref, "c": account.campaign_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status) "
+                "VALUES (:i, :t, :c, '+919000000123', 'pending')"
+            ),
+            {"i": uuid7(), "t": account.tenant_id, "c": account.campaign_id},
+        )
+    _select(monkeypatch, "pipecat")
+    # Not moved yet: the campaign still calls from the engine its number is on.
+    assert await told() == []
+    await account.move("pipecat")
+    assert await told() == [agents_service.NUMBER_NOT_ON_CARRIER_RULE]
+    async with tenant_session(account.tenant_id) as session:
+        reasons = await dispatch_blockers(
+            session, tenant_id=account.tenant_id, campaign_id=account.campaign_id
+        )
+    numbered = [b.rule for b in reasons if b.rule.startswith("number_")]
+    assert numbered == [agents_service.NUMBER_NOT_ON_CARRIER_RULE], "one reason for one number"
+    assert await to_replace() == 1
+
+    await _number_on(account, "pipecat", line=False)
+    assert await told() == []
 
 
 async def test_our_keys_are_kept_where_the_workspaces_are_whichever_engine_is_selected(

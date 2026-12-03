@@ -58,8 +58,9 @@ was, working, with the reason beside it and a retry.
 **Numbers are the part that needs a person.** A number rented by ThinnestAI cannot answer an agent
 on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
-client's numbers on the new engine; with none there it stops calling and says so on the campaign, and
-goes on by itself once the client has one.
+client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
+client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
+listing every number still **to replace**, each with **Add a number**, until none is left.
 
 ## 5. Watch the first hour
 

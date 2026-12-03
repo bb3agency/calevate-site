@@ -15365,6 +15365,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/engine-switch/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Numbers in use that the engine in use cannot answer or call from */
+        get: operations["read_numbers_left_v1_ops_engine_switch_numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/engine-switch/pause": {
         parameters: {
             query?: never;
@@ -39979,7 +39996,8 @@ export interface components {
          * @description The vendor's verdict, in OUR vocabulary.
          *
          *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
-         *     `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we    could not check this" and "the vendor said no" send an operator to different systems.
+         *     `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we could
+         *     not check this" and "the vendor said no" send an operator to different systems.
          */
         SecretTestOut: {
             /** Candidate Last Four */
@@ -41956,6 +41974,13 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** SwitchNumbersOut */
+        SwitchNumbersOut: {
+            /** Numbers */
+            numbers: components["schemas"]["SwitchNumberOut"][];
+            /** Total */
+            total: number;
         };
         /** SwitchPreviewOut */
         SwitchPreviewOut: {
@@ -75381,6 +75406,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_numbers_left_v1_ops_engine_switch_numbers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchNumbersOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

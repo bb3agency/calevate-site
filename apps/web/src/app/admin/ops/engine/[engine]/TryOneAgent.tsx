@@ -41,7 +41,7 @@ export function TryOneAgent({
           {moving
             ? "Wait for the switch under way to finish."
             : engine.ready
-              ? `Its calls run on ${engineInSentence(engine.label)}. Every other agent stays on ${engineInSentence(inUse.label)}.`
+              ? `Its calls run on ${engineInSentence(engine.label)}. Every other agent stays on ${engineInSentence(inUse.label)}. Choose one of ours, not a client's.`
               : "Finish the steps above first."}
         </p>
       </div>

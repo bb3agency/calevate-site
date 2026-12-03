@@ -342,6 +342,9 @@ _TO_MOVE_SQL: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
     "WHERE active AND left_at IS NULL AND engine <> :to ORDER BY tenant_id, agent_id"
 )
+_CLIENTS_WITH_AGENTS_SQL: Final = text(
+    "SELECT DISTINCT tenant_id FROM engine_agent_routes WHERE active ORDER BY tenant_id"
+)
 _AGENTS_SQL: Final = text(
     "SELECT a.id, a.name, a.language_primary, a.engine_voice_id, "
     "(SELECT count(*) FROM inbound_lines l WHERE l.agent_id = a.id AND l.archived_at IS NULL "
@@ -465,6 +468,32 @@ async def _voice_change(
     )
 
 
+async def numbers_left(to: EngineName) -> tuple[list[NumberLeft], int]:
+    """Numbers in use that `to` cannot answer or call from, and how many there are: before a
+    switch what it would leave behind, after it what each client still has to be given. Each
+    client's rows are read in its own session."""
+    async with untenanted_session() as session:
+        tenants = [UUID(str(t)) for t in (await session.scalars(_CLIENTS_WITH_AGENTS_SQL)).all()]
+    elsewhere = [p for e, p in ENGINE_NUMBER_PROVIDER.items() if e != to]
+    found: list[NumberLeft] = []
+    for tenant_id in tenants:
+        async with tenant_session(tenant_id) as session:
+            rows = (await session.execute(_NUMBERS_SQL, {"elsewhere": elsewhere})).all()
+        found += [
+            NumberLeft(
+                number_id=UUID(str(row[0])),
+                tenant_id=tenant_id,
+                client=str(row[5]),
+                e164=str(row[1]),
+                held_by=ENGINE_LABELS.get(str(row[2]), str(row[2])),
+                answered_by=row[4] or row[3],
+                calls_for=row[6],
+            )
+            for row in rows
+        ]
+    return found[:PREVIEW_LIST_MAX], len(found)
+
+
 async def preview(to: EngineName) -> SwitchPreview:
     """What a switch to `to` would do, changing nothing. Each client's rows are read in its own
     session."""
@@ -497,9 +526,8 @@ async def preview(to: EngineName) -> SwitchPreview:
     by_tenant: dict[UUID, list[UUID]] = {}
     for tenant_id, agent_id in rows:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
-    elsewhere = [p for e, p in ENGINE_NUMBER_PROVIDER.items() if e != to]
     agents: list[AgentToMove] = []
-    numbers: list[NumberLeft] = []
+    numbers, numbers_total = await numbers_left(to)
     for tenant_id, ids in by_tenant.items():
         with on_engine(to):
             async with tenant_session(tenant_id) as session:
@@ -527,25 +555,13 @@ async def preview(to: EngineName) -> SwitchPreview:
                             language=voice.language,
                         )
                     )
-                for row in (await session.execute(_NUMBERS_SQL, {"elsewhere": elsewhere})).all():
-                    numbers.append(
-                        NumberLeft(
-                            number_id=UUID(str(row[0])),
-                            tenant_id=tenant_id,
-                            client=str(row[5]),
-                            e164=str(row[1]),
-                            held_by=ENGINE_LABELS.get(str(row[2]), str(row[2])),
-                            answered_by=row[4] or row[3],
-                            calls_for=row[6],
-                        )
-                    )
     return SwitchPreview(
         to=to,
         # What needs a person first.
         agents=tuple(sorted(agents, key=lambda a: a.blocked is None)[:PREVIEW_LIST_MAX]),
         agents_total=len(agents),
-        numbers=tuple(numbers[:PREVIEW_LIST_MAX]),
-        numbers_total=len(numbers),
+        numbers=tuple(numbers),
+        numbers_total=numbers_total,
         calls_running=running,
         trial_number_left=trial,
     )
@@ -648,7 +664,7 @@ class Standing:
 
     engine: EngineName
     agents: int
-    #: Engine agents left answering numbers this engine holds, or waiting for a call to end.
+    #: Agents moved off it that still answer a number it holds, or wait for a call to end there.
     left_behind: int
 
 
@@ -657,7 +673,7 @@ async def standing(session: AsyncSession) -> list[Standing]:
         text(
             "SELECT engine, "
             "count(DISTINCT agent_id) FILTER (WHERE left_at IS NULL AND campaign_id IS NULL), "
-            "count(*) FILTER (WHERE left_at IS NOT NULL) FROM engine_agent_routes "
+            "count(DISTINCT agent_id) FILTER (WHERE left_at IS NOT NULL) FROM engine_agent_routes "
             "WHERE active GROUP BY engine ORDER BY engine"
         )
     )

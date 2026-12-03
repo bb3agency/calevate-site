@@ -1,5 +1,5 @@
 import type { SetupAgent, SetupVoices } from "@/lib/api/engineSetup";
-import type { EngineSwitch, SwitchPreview } from "@/lib/api/engineSwitch";
+import type { EngineSwitch, SwitchNumbers, SwitchPreview } from "@/lib/api/engineSwitch";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const AGENT = "22222222-2222-4222-8222-222222222222";
@@ -160,3 +160,6 @@ export const SETUP_VOICES: SetupVoices = {
 export const SETUP_AGENTS: { agents: SetupAgent[] } = {
   agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };
+
+/** What the switch left behind: the client's number another engine holds. */
+export const SWITCH_NUMBERS: SwitchNumbers = { numbers: SWITCH_PREVIEW.numbers, total: 1 };

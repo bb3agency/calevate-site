@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES } from "./engineSwitchFixture";
+import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_NUMBERS } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
@@ -4969,7 +4969,10 @@ const ADMIN_SCREENS: Screen[] = [
     file: "admin/ops/engine/page.tsx",
     realm: "admin",
     element: () => <EngineSwitchPage />,
-    routes: { "/v1/ops/engine-switch": ENGINE_SWITCH },
+    routes: {
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
+    },
   },
   {
     file: "admin/ops/engine/[engine]/page.tsx",

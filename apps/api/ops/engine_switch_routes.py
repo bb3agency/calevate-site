@@ -139,6 +139,11 @@ class SwitchNumberOut(_Out):
     calls_for: str | None
 
 
+class SwitchNumbersOut(_Out):
+    numbers: list[SwitchNumberOut]
+    total: int
+
+
 class SwitchPreviewOut(_Out):
     to: EngineName
     to_label: str
@@ -252,6 +257,19 @@ async def preview_engine_switch(
         numbers_total=found.numbers_total,
         calls_running=found.calls_running,
         trial_number_left=found.trial_number_left,
+    )
+
+
+@router.get(
+    "/numbers",
+    response_model=SwitchNumbersOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Numbers in use that the engine in use cannot answer or call from",
+)
+async def read_numbers_left(_: Operator) -> SwitchNumbersOut:
+    numbers, total = await switch.numbers_left(get_settings().engine)
+    return SwitchNumbersOut(
+        numbers=[SwitchNumberOut.model_validate(n) for n in numbers], total=total
     )
 
 

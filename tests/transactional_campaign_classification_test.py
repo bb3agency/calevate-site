@@ -136,7 +136,11 @@ def test_a_number_in_another_workspace_than_the_agent_refuses_the_launch(
         "service", number_engine_ref="918065580032@org_client", agent_engine_ref="ag_1@org_client"
     )
     waiting = _facts(
-        "service", number_engine_ref="918065580032", agent_engine_ref="ag_1@org_client"
+        "service",
+        number_provider="thinnest",
+        number_direction="both",
+        number_engine_ref="918065580032",
+        agent_engine_ref="ag_1@org_client",
     )
     assert "number_not_in_agent_account" not in _rules(_channel_blockers(moved))
     assert "number_not_in_agent_account" in _rules(_channel_blockers(waiting))

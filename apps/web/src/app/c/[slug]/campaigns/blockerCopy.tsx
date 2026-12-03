@@ -105,8 +105,8 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     owner: "calevate",
   },
   number_not_on_carrier: {
-    text: "Your chosen number can't make calls.",
-    why: "Get a number that can make calls, then choose it here.",
+    text: "Your number can't make calls any more.",
+    why: "Get a new number and the campaign goes on by itself.",
     owner: "client",
   },
   number_inbound_only: {

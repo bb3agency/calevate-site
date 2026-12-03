@@ -62785,7 +62785,7 @@
       },
       "SecretTestOut": {
         "additionalProperties": false,
-        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /\n`no_probe`, and the last three are deliberately NOT collapsed into a failure: \"we\u0001    could not check this\" and \"the vendor said no\" send an operator to different systems.",
+        "description": "The vendor's verdict, in OUR vocabulary.\n\n`outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /\n`no_probe`, and the last three are deliberately NOT collapsed into a failure: \"we could\nnot check this\" and \"the vendor said no\" send an operator to different systems.",
         "properties": {
           "candidate_last_four": {
             "title": "Candidate Last Four",
@@ -68073,6 +68073,28 @@
           "calls_for"
         ],
         "title": "SwitchNumberOut",
+        "type": "object"
+      },
+      "SwitchNumbersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchNumberOut"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numbers",
+          "total"
+        ],
+        "title": "SwitchNumbersOut",
         "type": "object"
       },
       "SwitchPreviewOut": {
@@ -122749,6 +122771,34 @@
           }
         },
         "summary": "Switch the voice engine, or go back, and start moving every agent (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-calevate-permission": "platform:config"
+      }
+    },
+    "/v1/ops/engine-switch/numbers": {
+      "get": {
+        "operationId": "read_numbers_left_v1_ops_engine_switch_numbers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchNumbersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Numbers in use that the engine in use cannot answer or call from",
         "tags": [
           "ops"
         ],

@@ -151,6 +151,8 @@ function NumberCard({
 }) {
   const { session, href } = useClientRealm();
   const answers = agent !== undefined && agent.direction !== "outbound";
+  // It was got to call out from and no longer can (`places_calls`, the launch gate's own rule).
+  const receivesOnly = !number.held && !number.places_calls && number.direction !== "inbound";
   // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
   // `live`). An answering number is Ready only once the platform routes it (`answerable`);
   // until then it is still being set up, which is ours to finish, not the owner's.
@@ -164,7 +166,9 @@ function NumberCard({
           ? { text: `${agent.name} is off`, tone: "neutral" as const }
           : answers && number.supplied_by_us && !number.answerable
             ? { text: "Setting up", tone: "neutral" as const }
-            : { text: "Ready", tone: "ok" as const };
+            : receivesOnly
+              ? { text: "Receives calls only", tone: "warn" as const }
+              : { text: "Ready", tone: "ok" as const };
   // A number on an Inbound line answers with the line (`NumberAssignment` says which), so
   // naming its agent here would describe the agent-centred model the line replaced.
   const doing = number.inbound_line_id
@@ -195,6 +199,9 @@ function NumberCard({
             </>
           )}
         </p>
+      )}
+      {receivesOnly && (
+        <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
       <NumberAssignment

@@ -8,7 +8,14 @@ import { useAdminAccess } from "@/app/admin/access";
 import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PageHeader } from "@/components/console/pageHeader";
-import { Disclosure, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import {
+  Disclosure,
+  PRIMARY_BUTTON,
+  ProblemNotice,
+  SECONDARY_BUTTON,
+  Skeleton,
+  formatCountOf,
+} from "@/components/ui";
 import { useCheckSetup } from "@/lib/api/engineSetup";
 import { useEngineSwitch, type EngineSwitch, type SwitchEngine } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
@@ -82,7 +89,9 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
         description={
           engine.selected
             ? "What this engine runs on. A change here reaches the next call."
-            : "Nothing here changes a call until you switch to it."
+            : engine.agents > 0
+              ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
+              : "Nothing here changes a call until you switch to it."
         }
         actions={
           !engine.selected &&

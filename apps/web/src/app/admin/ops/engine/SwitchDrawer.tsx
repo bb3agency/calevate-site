@@ -26,6 +26,8 @@ import {
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
+import { NumbersLeft } from "./NumbersLeft";
+
 /** "Kavitha", or "Kavitha, a Telugu voice speaking Hindi" when it is not the agent's own. */
 export function newVoice(
   agent: Pick<SwitchPreview["agents"][number], "new_voice" | "new_voice_language" | "language">,
@@ -116,7 +118,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
       <p className="text-body text-ink">
         {formatCountOf(preview.agents_total, "agent")} to move.
         {preview.calls_running > 0 &&
-          ` ${formatCountOf(preview.calls_running, "call")} running now will finish where they are.`}
+          ` ${formatCountOf(preview.calls_running, "outgoing call")} running now will finish where they are.`}
       </p>
 
       {preview.numbers_total > 0 && (
@@ -131,36 +133,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
               none. Give each client a number there, then put their line on it.
             </p>
           </NoticeBox>
-          <ul className={HAIRLINE_LIST}>
-            {preview.numbers.map((number) => (
-              <li
-                key={number.number_id}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-body tabular-nums text-ink">{formatPhone(number.e164)}</p>
-                  <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                    {number.client}
-                    {number.answered_by ? `, answered by ${number.answered_by}` : ""}
-                    {number.calls_for ? `, calls for ${number.calls_for}` : ""}. Held by{" "}
-                    {number.held_by}.
-                  </p>
-                </div>
-                <Link
-                  href={`/admin/tenants/${number.tenant_id}/numbers?add=${preview.to}`}
-                  className="text-body font-medium text-ink underline underline-offset-4"
-                  aria-label={`Open ${number.client} to add a number`}
-                >
-                  Add a number
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {preview.numbers.length < preview.numbers_total && (
-            <p className="text-meta text-ink-muted">
-              The first {preview.numbers.length} are listed.
-            </p>
-          )}
+          <NumbersLeft numbers={preview.numbers} total={preview.numbers_total} to={preview.to} />
         </section>
       )}
 

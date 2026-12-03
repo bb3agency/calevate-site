@@ -514,7 +514,8 @@ def _channel_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     # the dial lends it to the campaign's agent (`agents.service._lend_client_number`).
     refused = number_dial_refusal(facts.number_provider, facts.number_direction)
     if refused is not None:
-        blockers.append(refused)
+        # One reason per number: a number this engine does not hold has no workspace in it.
+        return [*blockers, refused]
     # The number is lent to the campaign's agent at each dial, which the platform does only
     # inside one workspace: a Calevate-held number recorded for the client but not yet moved
     # into its workspace refuses every dial (`engine_number_other_workspace`).
@@ -680,6 +681,46 @@ PAUSE_REASON_SQL = (
     "WHEN c.paused_by_heal_id IS NOT NULL THEN 'healer' "
     "ELSE 'person' END"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class StoppedCampaign:
+    id: UUID
+    name: str
+    since: datetime
+
+
+async def campaigns_without_a_number(session: AsyncSession) -> list[StoppedCampaign]:
+    """The running campaigns with people left to call that no number of this client's can ring
+    from: their number stayed on an engine they have left (D-1097). The gate decides; the query
+    only spares it the campaigns whose number is where calls are made now."""
+    carrier = outbound_number_provider()
+    if carrier is None:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT c.id, c.name, c.updated_at FROM campaigns c "
+            "JOIN phone_numbers n ON n.id = c.number_id "
+            "WHERE c.status = 'running' AND c.archived_at IS NULL "
+            "AND n.provider IS DISTINCT FROM :carrier AND EXISTS (SELECT 1 FROM "
+            "campaign_contacts k WHERE k.campaign_id = c.id AND k.status = 'pending') "
+            "ORDER BY c.updated_at DESC, c.id"
+        ),
+        {"carrier": carrier},
+    )
+    return [
+        StoppedCampaign(id=row[0], name=str(row[1]), since=row[2])
+        for row in rows.all()
+        if any(
+            blocker.rule == NUMBER_NOT_ON_CARRIER_RULE
+            for blocker in await _number_blockers(session, campaign_id=row[0])
+        )
+    ]
+
+
+@_where_it_calls_from
+async def _number_blockers(session: AsyncSession, *, campaign_id: UUID) -> list[LaunchBlocker]:
+    return _channel_blockers(await _campaign_facts(session, campaign_id))
 
 
 async def not_calling_reasons(
@@ -2470,6 +2511,7 @@ __all__ = [
     "campaign_progress",
     "campaign_status_counts",
     "campaign_window_open",
+    "campaigns_without_a_number",
     "create_campaign",
     "declare_consent_provenance",
     "dispatch_blockers",
