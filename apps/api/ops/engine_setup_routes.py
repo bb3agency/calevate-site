@@ -311,7 +311,9 @@ async def offer_setup_voice(
     response_class=Response,
     openapi_extra=permission_meta("platform:config"),
     summary="Hear one line in a voice, spoken by its provider on our key",
-    responses={200: {"content": {"audio/mpeg": {}}}},
+    responses={
+        200: {"content": {"audio/mpeg": {"schema": {"type": "string", "format": "binary"}}}}
+    },
 )
 async def setup_voice_sample(
     _: Operator,

@@ -557,7 +557,12 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # (`admin/engine_workspace_routes.py::admin_set_agent_allowance`,
     # `agent_allowance_confirmation`, bound to the client): it lifts the cap the vendor bills
     # against.
-    assert sites == 95, f"found {sites} step-up call sites, expected 95; the census went stale"
+    # SIX MORE are the engine switch (D-1097). Three on the run itself
+    # (`ops/engine_switch_routes.py`): start, pause and resume decide where every client's
+    # calls run. Three on an engine's set-up page (`ops/engine_setup_routes.py`): making the
+    # answer address changes what our phone carrier calls, trying one agent moves a client's
+    # agent to another engine, and "This engine is gone" closes its records for good.
+    assert sites == 101, f"found {sites} step-up call sites, expected 101; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.

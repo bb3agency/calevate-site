@@ -75307,7 +75307,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "audio/mpeg": unknown;
+                    "audio/mpeg": string;
                 };
             };
             /** @description RFC-9457 problem+json */

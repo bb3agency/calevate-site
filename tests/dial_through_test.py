@@ -302,6 +302,8 @@ async def test_a_line_dial_lends_only_a_number_the_line_does_not_answer(
         return True
 
     monkeypatch.setattr(agents_service, "outbound_number_provider", lambda: "thinnest")
+    # Lending is for an engine whose numbers belong to one agent at a time.
+    monkeypatch.setattr(agents_service, "engine_has_workspaces", lambda *_a: True)
     monkeypatch.setattr(engine_numbers, "lend_client_number", _lend)
     through = await _through(tenant_id, agent_id)
     assert through.line is not None

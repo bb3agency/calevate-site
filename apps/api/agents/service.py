@@ -7244,13 +7244,18 @@ def _on_the_dialled_engine[**P](
     """Place the dial on the engine that holds the agent it rings through (D-1097): its caller
     id, its account's lines, its hold-offs and its opening are all that engine's. After an
     engine switch an agent not moved yet goes on calling from the old one, and a dial that
-    read its handle just before the move still reaches the agent it was read for."""
+    read its handle just before the move still reaches the agent it was read for.
+
+    This is the first thing a dial runs, so the session is checked against its tenant here,
+    before any row is read."""
 
     @wraps(dial)
     async def placed(*args: P.args, **kwargs: P.kwargs) -> str:
         how = cast(dict[str, Any], kwargs)
+        session = cast(AsyncSession, args[0])
+        await _assert_dialling_tenant_owns_the_session(session, tenant_id=how["tenant_id"])
         ref = await _dialled_ref(
-            cast(AsyncSession, args[0]),
+            session,
             agent_id=how["agent_id"],
             campaign=how.get("campaign"),
             line_test=how.get("line_test"),
@@ -7402,7 +7407,6 @@ async def dispatch_call(
         raise ValueError("copy_test is a paying account's own-number test call only")
     if sum(holder is not None for holder in (campaign, line_test, line, copy_test)) > 1:
         raise ValueError("a call rings through one holder: campaign, line_test, line or copy")
-    await _assert_dialling_tenant_owns_the_session(session, tenant_id=tenant_id)
 
     agent = await _load_agent(session, tenant_id, agent_id)
     # Who speaks this call: the campaign's own row when it rings a campaign, else the agent.

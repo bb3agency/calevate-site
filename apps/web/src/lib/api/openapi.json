@@ -122593,7 +122593,12 @@
         "responses": {
           "200": {
             "content": {
-              "audio/mpeg": {}
+              "audio/mpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
             "description": "Successful Response"
           },
