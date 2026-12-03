@@ -31,6 +31,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import on_engine
+from apps.api.engine.acting import moving_to
 from apps.api.engine.catalogue import HostedVoice, HostedVoiceListing
 from apps.api.engine.fake import FakeEngine
 from apps.api.ops import engine_switch
@@ -169,6 +170,76 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
     assert await change() == (telugu[-12:], "Telugu", "Hindi")
     on_offer.add(hindi := await _add(voices, _sarvam("hi"), gender="male", accent="hi"))
     assert await change() == (hindi[-12:], None, None)
+
+
+async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_comes_back(
+    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ThinnestAI, our loop, Bolna, ThinnestAI. Bolna's list leaves out the stand-in our loop
+    gave: the move is not refused, the preview says so, and two stand-ins later the agent has
+    the voice it began with."""
+    tenant_id, agent_id, _ = await _tenant()
+    own = await _add(voices, f"t{uuid.uuid4().hex[:8]}", gender="female", accent="te")
+    on_loop = await _add(voices, _sarvam("loop"), gender="female", accent="te")
+    on_bolna = await _add(voices, _sarvam("bolna"), gender="female", accent="te")
+    async with admin_session() as session:
+        await session.execute(
+            text(
+                "UPDATE platform_voice_catalog SET withdrawn_from = "
+                "jsonb_build_object(CAST(:e AS text), now()) WHERE voice_id = :v"
+            ),
+            [{"v": on_loop, "e": "bolna"}, {"v": on_bolna, "e": "pipecat"}],
+        )
+
+    async def offered(session: Any) -> list[Any]:
+        rows = await list_hosted_voices(session, scope="all")
+        return [r for r in rows if r.voice_id in {on_loop, on_bolna} and r.withdrawn_at is None]
+
+    monkeypatch.setattr(engine_voices, "offered_hosted_voices", offered)
+
+    async def move(to: Any, voice: str | None) -> str | None:
+        with moving_to(to):
+            async with tenant_session(tenant_id) as session:
+                held = await engine_voices.voice_here(session, agent_id=agent_id, voice_id=voice)
+                return await engine_voices.settle_voice(
+                    session,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    voice_id=held,
+                    language="te-IN",
+                )
+
+    assert await move("pipecat", own) == on_loop
+    with on_engine("bolna"):
+        async with tenant_session(tenant_id) as session:
+            assert not await engine_voices.keeps_voice(session, voice_id=on_loop)
+            # Not a move: a saved setting never changes a voice by itself.
+            assert on_loop == await engine_voices.settle_voice(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                voice_id=on_loop,
+                language="te-IN",
+            )
+    assert await move("bolna", on_loop) == on_bolna
+    assert await move("thinnest", on_bolna) == own
+
+
+async def test_the_preview_reads_the_engines_own_list_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.agents import hosted_voices
+
+    read: list[str] = []
+
+    async def sync(_session: Any, _engine: Any, *, engine_name: str, **_kw: Any) -> None:
+        read.append(engine_name)
+        raise ProblemError.business_rule("down", "It did not answer.")
+
+    monkeypatch.setattr(hosted_voices, "sync_hosted_voices", sync)
+    # A list that cannot be read stops nothing.
+    assert (await engine_switch.preview("pipecat")).to == "pipecat"
+    assert read == ["pipecat"]
 
 
 async def test_voice_moves_are_invisible_across_tenants(voices: CatalogueRows) -> None:

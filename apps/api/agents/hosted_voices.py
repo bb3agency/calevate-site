@@ -409,6 +409,19 @@ def _listed_by(engine: str) -> ColumnElement[bool]:
     )
 
 
+async def dropped_voices(session: AsyncSession, voice_ids: Set[str], *, engine: str) -> set[str]:
+    """Those of `voice_ids` that `engine`'s own list no longer names."""
+    if not voice_ids:
+        return set()
+    entry = PlatformVoiceCatalogEntry
+    rows = await session.scalars(
+        select(entry.voice_id).where(
+            entry.voice_id.in_(sorted(voice_ids)), func.jsonb_exists(entry.withdrawn_from, engine)
+        )
+    )
+    return set(rows)
+
+
 def _withdrawn_here(entry: PlatformVoiceCatalogEntry) -> datetime | None:
     """When the engine being acted on stopped having this voice, or None while it has it."""
     dropped = (entry.withdrawn_from or {}).get(acting_engine_name())
@@ -1446,6 +1459,7 @@ __all__ = [
     "consent_document_key",
     "count_hosted_voices",
     "count_listed_bands",
+    "dropped_voices",
     "hosted_refresh_note",
     "hosted_voice_id",
     "hosted_voice_unofferable_reason",
