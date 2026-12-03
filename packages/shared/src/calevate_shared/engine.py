@@ -4769,8 +4769,8 @@ class AgentConfig(BaseModel):
     #: from the console switch, only on an engine that has one. Excluded from every dump for
     #: `detect_machines`' reason.
     engine_own_rules: bool = Field(default=False, exclude=True)
-    #: The engine's default call rules are replaced by ours (`CALL_INSTRUCTIONS`, D-850).
-    #: Read at publish from the console switch, only on an engine that has the field.
+    #: Calls run on our call rules (`CALL_INSTRUCTIONS`, D-850), in place of the engine's
+    #: defaults where it has any. Read at publish (`engine/hosted_platform.runs_our_call_rules`).
     #: Excluded from every dump for `detect_machines`' reason.
     engine_call_instructions: bool = Field(default=False, exclude=True)
     #: The client forwards a published number to its Calevate number (D-746): the agent

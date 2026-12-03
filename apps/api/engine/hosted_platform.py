@@ -224,6 +224,16 @@ def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
     return lacks | _OWN_LOOP_LACKS
 
 
+def runs_our_call_rules(engine: VoiceEngine | str) -> bool:
+    """Do calls on `engine` run on our call rules (`engine.call_instructions`) and the agent's
+    own speech-habit block after them? Always on our own keys, where neither engine has rules of
+    its own; behind the console's switch on ThinnestAI, where ours replace the defaults."""
+    name = engine if isinstance(engine, str) else engine.name
+    if name in OWN_KEY_ENGINES:
+        return True
+    return name == "thinnest" and get_settings().thinnest_call_instructions
+
+
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
     """What `engine` holds as an agent's greeting: the field the publish limits measure and
     the read-back compares. `first_words` (the notices and the opening line,

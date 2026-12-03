@@ -294,7 +294,7 @@ from apps.api.engine.dial_lines import (
     outbound_line_pool,
     start_dial_backoff,
 )
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import hosted_agent_limits, runs_our_call_rules
 from apps.api.engine.outage import (
     OUTAGE_HOLD_CODE,
     PROBE_INTERVAL_S,
@@ -1146,7 +1146,7 @@ def _to_config(
         # The engine's own hand-over and lead sentences left out, ours in the prompt (D-847).
         engine_own_rules=engine.name == "thinnest" and settings.thinnest_own_rules,
         # Our call rules in place of the engine's default call rules (D-850).
-        engine_call_instructions=engine.name == "thinnest" and settings.thinnest_call_instructions,
+        engine_call_instructions=runs_our_call_rules(engine),
         detect_machines=bool(agent.get("detect_machines", False)),
         opening_waits_for_caller=bool(agent.get("opening_waits_for_caller", False)),
         **_call_settings_fields(
