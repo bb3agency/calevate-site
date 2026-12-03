@@ -89,12 +89,13 @@ before a release", says what it covers.
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
-| A tool fails or takes over 6 seconds | The agent says it did not work; it is told never to say it was done |
+| A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
 | The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
@@ -223,6 +224,14 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   the loop and the API can be deployed in either order.
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
   must be a JSON object.
+- Before every dial our API reads `/healthz` at the public address (one reading serves all dials for
+  5 seconds, `apps/api/engine/loop_health.py`). A loop that does not answer, is stopping, holds another
+  secret or cannot reach our API: nobody is rung, and the second such dial holds every other until the
+  loop answers. A full loop: the contact waits a minute. Pipecat Cloud has nothing to ask.
+- `calls` on `/healthz`, and the room it leaves, count only calls our API has opened. Anybody can open
+  the address, so a socket that has not named a call of ours takes no caller's place.
+- A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
+  of them a minute.
 - Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
   door.
 - The speaking rules (`spoken_style.json`, `call_words.json`) are the ones in the image. A word the

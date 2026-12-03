@@ -8,15 +8,19 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import loop_health, outage, pipecat
 from apps.api.engine.loop_health import LoopHealth, read_loop_health
+from apps.api.engine.pipecat import PipecatEngine
 from apps.api.main import app
 from apps.api.ops import engine_setup_routes
 from apps.workers import voice_loop_watch
 from calevate_shared.voice_session import SESSIONS_PATH
 from sqlalchemy import text
-from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, configured
+from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, configured, loop_says
 
 _RUNNING: dict[str, Any] = {
     "status": "ok",
@@ -93,6 +97,43 @@ async def test_a_loop_that_is_back_on_the_second_look_raises_nothing(
     asked[:] = [httpx.ConnectError("restarting"), _facts()]
     assert await voice_loop_watch.watch_voice_loop({}) == "passing"
     assert raised == []
+
+
+@pytest.mark.parametrize(
+    "answer,standing",
+    [
+        (_facts(), "takes_calls"),
+        (_facts(calls=20, full=True), "full"),
+        (httpx.ConnectError("no"), "down"),
+        (httpx.Response(503, json=_RUNNING), "down"),
+        (_facts(api="refused"), "down"),
+        # It is up, and whoever picked up would hear eight seconds of nothing and a closed line.
+        (_facts(api="unreachable"), "down"),
+    ],
+)
+async def test_one_reading_serves_every_dial_for_a_few_seconds(
+    asked: list[Any], answer: Any, standing: str
+) -> None:
+    await get_redis().delete(loop_health._KEPT_KEY)
+    asked[:] = [answer, AssertionError("asked twice")]
+    try:
+        assert await loop_health.loop_standing(get_settings()) == standing
+        assert await loop_health.loop_standing(get_settings()) == standing
+        assert 0 < await get_redis().ttl(loop_health._KEPT_KEY) <= loop_health.READING_KEPT_S
+    finally:
+        await get_redis().delete(loop_health._KEPT_KEY)
+
+
+async def test_the_hold_on_dials_is_not_lifted_while_the_loop_is_down(
+    asked: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipecat, "loop_standing", loop_says("down"))
+    with pytest.raises(ProblemError):
+        await PipecatEngine().find_placed_call(outage.PROBE_REFERENCE)
+    # Whether a person was rung is the phone company's to say, loop or no loop.
+    assert await PipecatEngine().find_placed_call(str(uuid4())) is None
+    monkeypatch.setattr(pipecat, "loop_standing", loop_says("full"))
+    assert await PipecatEngine().find_placed_call(outage.PROBE_REFERENCE) is None
 
 
 async def _on_the_loop() -> list[tuple[UUID, str]]:

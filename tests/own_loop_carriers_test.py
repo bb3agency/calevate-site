@@ -367,6 +367,10 @@ async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> N
     answer = await hooks.get(_at("exotel/answer", **asked))
     claim = _claim_in(answer.json()["url"])
     assert (claim.carrier_call_id, claim.from_number) == ("ex-9", "09876500011")
+    assert claim.engine_call_id is None
+    ours = await hooks.get(_at("exotel/answer", **asked, Direction="outbound-dial"))
+    claim = _claim_in(ours.json()["url"])
+    assert (claim.carrier_call_id, claim.engine_call_id, claim.from_number) == ("ex-9", "", "")
     assert (await hooks.get(_at("exotel/answer"))).status_code == 422
 
 
