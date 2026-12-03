@@ -47,7 +47,7 @@ sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullc
 ```
 
 **2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
-`voice_worker_api_token`, under Keys and secrets. This asks for it, so the value is not left in the
+`voice_worker_api_token`, under Credentials and keys. This asks for it, so the value is not left in the
 shell's history:
 
 ```
