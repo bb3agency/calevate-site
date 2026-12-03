@@ -260,7 +260,7 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         await _verify(account)
         assert await jobs.notify_new_number({}, payload) == "superseded"
         row = await _on_board(ops, account)
-        assert (row["step"], row["turn"], row["sends"]) == ("send", "us", True)
+        assert (row["step"], row["turn"], row["sends"]) == ("send", "operator", True)
         detail = (await ops.get(f"{BOARD}/{account.tenant_id}")).json()
         assert detail["legal_name"] == NAME
         assert [(w["certificate"], w["on_file"]) for w in detail["wanted"]] == [
@@ -311,7 +311,7 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         await _confirm_numbers(account)
         assert (await _on_board(ops, account))["step"] == "switch"
         waiting = (await owner.get("/v1/new-number")).json()
-        assert waiting["step"] == "waiting" and waiting["old_e164"]
+        assert waiting["step"] == "waiting" and waiting["old_numbers"]
 
         # The old one cannot go while it is the only one that answers.
         release = f"{BOARD}/{account.tenant_id}/numbers/{old}/release"
@@ -399,7 +399,8 @@ async def test_a_rejection_asks_the_client_for_the_paper_and_corrects_the_same_a
         taken = await _upload(owner, "incorporation")
         assert taken.status_code == 201, taken.text
 
-        assert (await _on_board(ops, account))["step"] == "fix"
+        row = await _on_board(ops, account)
+        assert (row["step"], row["certificate_came"]) == ("fix", True)
         resent = await _send(ops, account)
         assert resent.json()["step"] == "approval", resent.text
     assert len(plivo.applications) == 1
@@ -643,10 +644,30 @@ async def test_no_way_of_giving_a_number_up_leaves_callers_with_nobody(
             for one in both:
                 assert not await left_without(session, tenant_id=account.tenant_id, giving_up={one})
             assert await left_without(session, tenant_id=account.tenant_id, giving_up=both)
-            # A closed account keeps nobody waiting.
             await session.execute(text("DELETE FROM phone_numbers WHERE id <> :old"), {"old": old})
         knowing = {"X-Confirm-Action": f"give_up_last_number:{account.tenant_id}:{old}"}
         assert (await ops.post(path, headers=knowing)).status_code == 204
+
+
+async def test_a_clients_word_is_about_the_number_it_had_then(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A business moved once and is moved again: the first "my callers have it" does not give up
+    the number they ring now."""
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET inbound_line_id = :l, agent_id = :a"),
+            {"l": account.line_id, "a": account.agent_id},
+        )
+        old = set(
+            await session.scalars(text("SELECT id FROM phone_numbers WHERE provider = 'bolna'"))
+        )
+        await new_numbers.start(session, tenant_id=account.tenant_id, engine="pipecat")
+        for said, alone in (("now() - interval '1 day'", True), ("now()", False)):
+            await session.execute(text(f"UPDATE new_number_tasks SET callers_told_at = {said}"))
+            assert alone == await left_without(session, tenant_id=account.tenant_id, giving_up=old)
 
 
 async def test_one_press_writes_only_to_the_clients_named_and_whose_turn_it_is(

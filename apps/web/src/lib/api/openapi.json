@@ -39366,6 +39366,10 @@
             "title": "Can Send",
             "type": "boolean"
           },
+          "certificate_came": {
+            "title": "Certificate Came",
+            "type": "boolean"
+          },
           "certificate_wanted": {
             "anyOf": [
               {
@@ -39507,6 +39511,7 @@
           "new_numbers",
           "old_numbers",
           "certificate_wanted",
+          "certificate_came",
           "note",
           "told_at"
         ],
@@ -47074,16 +47079,12 @@
             ],
             "title": "Note"
           },
-          "old_e164": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Old E164"
+          "old_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Old Numbers",
+            "type": "array"
           },
           "step": {
             "enum": [
@@ -47103,7 +47104,7 @@
         "required": [
           "step",
           "e164",
-          "old_e164",
+          "old_numbers",
           "note",
           "certificate",
           "forwarded",

@@ -80,6 +80,9 @@ function CalevateNumbers() {
   const newNumber = useNewNumber(session);
   const moving =
     newNumber.data !== undefined && !["not_started", "done"].includes(newNumber.data.step);
+  // Its numbers are where calls no longer run, so the next one is its own new one, not one more.
+  const old = newNumber.data?.old_numbers ?? [];
+  const left = newNumber.data?.step === "not_started" && old.length > 0;
   const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
     <Skeleton rows={3} label="Loading how to get a number" />
   ) : own.error || !own.data ? (
@@ -89,7 +92,7 @@ function CalevateNumbers() {
   ) : own.data.trial !== null ? (
     <TrialLockNotice lock="numbers" />
   ) : (
-    none ? <AskForANumber /> : <AskForAnother />
+    none || left ? <AskForANumber /> : <AskForAnother />
   );
 
   return (
@@ -111,7 +114,8 @@ function CalevateNumbers() {
               <NumberCard
                 key={number.id}
                 number={number}
-                anotherCalls={rows.some((other) => other.places_calls)}
+                old={!ownNumbers && old.includes(number.e164)}
+                anotherCalls={moving || rows.some((other) => other.places_calls)}
                 agent={agents.data?.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
@@ -153,12 +157,16 @@ const SECTIONS: SegmentedOption[] = [
 /** One number: the number, one word for its state, what happens on it, and its agent. */
 function NumberCard({
   number,
+  old,
   anotherCalls,
   agent,
   releasable,
 }: {
   number: CampaignNumber;
-  /** One of this business's numbers can call out, so nothing is needed when this one cannot. */
+  /** Calls no longer run where this one is: it waits for the new number, not for us. */
+  old: boolean;
+  /** One of this business's numbers can call out or is on its way, so nothing is needed when this
+   *  one cannot. */
   anotherCalls: boolean;
   /** The number's agent, when it has one that is not deleted. */
   agent: Agent | undefined;
@@ -180,7 +188,7 @@ function NumberCard({
         : agent.status !== "live"
           ? { text: `${agent.name} is off`, tone: "neutral" as const }
           : answers && number.supplied_by_us && !number.answerable
-            ? { text: "Setting up", tone: "neutral" as const }
+            ? { text: old ? "Old number" : "Setting up", tone: "neutral" as const }
             : receivesOnly
               ? { text: "Receives calls only", tone: "warn" as const }
               : { text: "Ready", tone: "ok" as const };

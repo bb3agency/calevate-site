@@ -110,8 +110,8 @@ class NewNumberOut(Strict):
     step: ClientStep
     #: The new number, once there is one.
     e164: str | None
-    #: The number it is for, while the business still has it.
-    old_e164: str | None
+    #: The numbers it stands in for, while the business still has them.
+    old_numbers: list[str]
     #: Our words to this client, when we asked for something.
     note: str | None
     certificate: CertificateKind | None
@@ -127,7 +127,7 @@ async def client_view(session: AsyncSession, journey: Journey) -> NewNumberOut:
     return NewNumberOut(
         step=_CLIENT_STEP[journey.step] if started else "not_started",
         e164=new.e164 if new and started else None,
-        old_e164=journey.old_numbers[0].e164 if journey.old_numbers else None,
+        old_numbers=[number.e164 for number in journey.old_numbers],
         note=journey.task.ask_note
         if journey.task and journey.turn == "client" and journey.task.told_step == journey.step
         else None,
@@ -246,6 +246,8 @@ class JourneyOut(Strict):
     new_numbers: list[JourneyNumberOut]
     old_numbers: list[JourneyNumberOut]
     certificate_wanted: CertificateKind | None
+    #: The one asked for came, and no documents were sent since.
+    certificate_came: bool
     note: str | None
     #: When the client was last written to about the step it is on now.
     told_at: datetime | None
@@ -322,6 +324,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         new_numbers=_numbers_out(journey.new_numbers),
         old_numbers=_numbers_out(journey.old_numbers),
         certificate_wanted=task.certificate_wanted if task else None,
+        certificate_came=journey.certificate_came,
         note=task.ask_note if task else None,
         told_at=task.told_at if task and task.told_step == journey.step else None,
     )

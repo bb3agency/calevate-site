@@ -83,7 +83,7 @@ function Body({ task }: { task: NewNumber }) {
             </Link>
           }
         >
-          {task.old_e164 && <KeepsWorking number={task.old_e164} />}
+          <KeepsWorking numbers={task.old_numbers} />
         </Says>
       );
     case "certificate":
@@ -99,7 +99,7 @@ function Body({ task }: { task: NewNumber }) {
             </Link>
           }
         >
-          {task.old_e164 && <KeepsWorking number={task.old_e164} />}
+          <KeepsWorking numbers={task.old_numbers} />
         </Says>
       );
     case "line":
@@ -119,15 +119,15 @@ function Body({ task }: { task: NewNumber }) {
     default:
       return task.e164 ? (
         <Says number={task.e164} lead="It is yours. We will write when it starts answering.">
-          {task.old_e164 && (
+          {task.old_numbers.length > 0 && (
             <p className="text-body text-ink-muted">
-              Keep giving people {formatPhone(task.old_e164)} until then.
+              Keep giving people {oldOnes(task.old_numbers, "your old numbers")} until then.
             </p>
           )}
         </Says>
       ) : (
         <Says lead="We are getting it for you. Nothing to do now.">
-          {task.old_e164 && <KeepsWorking number={task.old_e164} />}
+          <KeepsWorking numbers={task.old_numbers} />
         </Says>
       );
   }
@@ -154,10 +154,17 @@ function Says({
   );
 }
 
-function KeepsWorking({ number }: { number: string }) {
+/** One old number by itself, more than one by `several`: the list below names them. */
+function oldOnes(numbers: string[], several: string): string {
+  return numbers.length === 1 ? formatPhone(numbers[0]!) : several;
+}
+
+function KeepsWorking({ numbers }: { numbers: string[] }) {
+  if (numbers.length === 0) return null;
   return (
     <p className="text-body text-ink-muted">
-      {formatPhone(number)} keeps working until the new one is ready.
+      {oldOnes(numbers, "Your old numbers")} {numbers.length === 1 ? "keeps" : "keep"} working until
+      the new one is ready.
     </p>
   );
 }
@@ -271,8 +278,8 @@ function Callers({ task }: { task: NewNumber }) {
           onConfirm={() => told.mutate(undefined, { onSuccess: () => setAsking(false) })}
         >
           <p>
-            {task.old_e164 ? formatPhone(task.old_e164) : "Your old number"} will stop soon after. People
-            who still ring it will not reach you.
+            {oldOnes(task.old_numbers, "Your old numbers")} will stop soon after. People who still ring{" "}
+            {task.old_numbers.length === 1 ? "it" : "them"} will not reach you.
           </p>
         </ConfirmDialog>
       )}

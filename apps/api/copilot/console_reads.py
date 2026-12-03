@@ -556,12 +556,21 @@ async def _new_number(session: AsyncSession, tenant_id: UUID) -> str:
     """The client's own answer to where its new number stands (`GET /v1/new-number`)."""
     from apps.api.campaigns.new_number_routes import client_view
     from apps.api.campaigns.new_numbers import read_journey
+    from apps.api.core.settings import get_settings
 
-    seen = await client_view(session, await read_journey(session, tenant_id=tenant_id))
+    journey = await read_journey(session, tenant_id=tenant_id)
+    seen = await client_view(session, journey)
+    if seen.step == "not_started" and seen.old_numbers:
+        if journey.engine == get_settings().engine:
+            return (
+                "\nIts calls need a new phone number. Next for the client: press Ask for a "
+                "number on the Phone numbers screen."
+            )
+        return "\nNothing to do about a new phone number now; Calevate writes when there is."
     said = _NEW_NUMBER.get(seen.step)
     if said is None:
         return ""
-    keeps = " The present number keeps working until then." if seen.old_e164 else ""
+    keeps = " The present number keeps working until then." if seen.old_numbers else ""
     # The step first: the numbers themselves are in the list above, masked like the rest.
     return _clean(f"\nMoving to a new phone number. {said}{keeps}") + (
         _clean(f" Calevate's note: {seen.note}") if seen.note else ""

@@ -43,9 +43,9 @@ import { engineInSentence } from "@/lib/engineLabel";
 import { PapersDrawer } from "./PapersDrawer";
 
 const TURN: Record<ClientJourney["turn"], { label: string; tone: "warn" | "neutral" | "ok" }> = {
-  us: { label: "Our turn", tone: "warn" },
+  operator: { label: "Our turn", tone: "warn" },
   client: { label: "Client's turn", tone: "neutral" },
-  phone_company: { label: "Being checked", tone: "neutral" },
+  carrier: { label: "Being checked", tone: "neutral" },
   nobody: { label: "Done", tone: "ok" },
 };
 
@@ -163,6 +163,8 @@ function TellAll({
   write: AdminAccess;
 }) {
   const waiting = clients.filter((client) => client.turn === "client" && client.told_at === null);
+  // What one request takes; the rest stay on the list for another press.
+  const batch = waiting.slice(0, 100);
   const tell = useTellClients();
   const feedback = useActionFeedback(tell, {
     errorDisplay: "inline",
@@ -183,11 +185,11 @@ function TellAll({
           setAsking(true);
         }}
       >
-        Write to all {waiting.length}
+        Write to {batch.length < waiting.length ? "the first" : "all"} {batch.length}
       </ActionButton>
       {asking && (
         <ConfirmDialog
-          title={`Write to ${formatCountOf(waiting.length, "client")}?`}
+          title={`Write to ${formatCountOf(batch.length, "client")}?`}
           confirmLabel="Write to them"
           pendingLabel="Writing…"
           status={feedback.status}
@@ -196,8 +198,7 @@ function TellAll({
           onConfirm={() =>
             tell.mutate(
               {
-                // What one request takes; the rest stay on the list for another press.
-                tenant_ids: waiting.slice(0, 100).map((client) => client.tenant_id),
+                tenant_ids: batch.map((client) => client.tenant_id),
                 engine,
               },
               { onSuccess: () => setAsking(false) },
@@ -206,7 +207,7 @@ function TellAll({
         >
           <p>Each gets one email and one bell note about its own next step:</p>
           <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {waiting.map((client) => (
+            {batch.map((client) => (
               <li key={client.tenant_id} className="[overflow-wrap:anywhere]">
                 {client.client}
               </li>
@@ -243,7 +244,7 @@ function Row({
           <StatusPill tone={turn.tone}>{turn.label}</StatusPill>
         </div>
         <p className="text-body text-ink-muted">
-          {PLACE[client.step]}
+          {client.certificate_came ? "It sent the certificate you asked for." : PLACE[client.step]}
           {client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
         </p>
         <Numbers client={client} />

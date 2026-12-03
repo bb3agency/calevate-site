@@ -46,8 +46,6 @@ async def left_without(
     if (await read_closure(session, tenant_id=tenant_id)).is_closed:
         return False
     selected = get_settings().engine
-    task = await new_numbers.read_task(session, tenant_id=tenant_id)
-    told = task is not None and task.callers_told_at is not None
     staying = [n for n in held if n.id not in giving_up]
 
     def stands_in(one: new_numbers.HeldNumber, gone: new_numbers.HeldNumber) -> bool:
@@ -55,7 +53,7 @@ async def left_without(
             # On a platform we left, our record of who answers is the new platform's: what rings
             # there is what was put to use there.
             return one.answers if one.engine == selected else one.in_use
-        return one.answers and told
+        return one.answers and one.callers_have_it
 
     return any(not any(stands_in(one, gone) for one in staying) for gone in going)
 

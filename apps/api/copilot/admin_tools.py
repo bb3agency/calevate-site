@@ -377,6 +377,13 @@ _NUMBER_STEP: Final[dict[str, str]] = {
     "done": "is on its new number",
 }
 
+_WAITS_FOR: Final[dict[str, str]] = {
+    "operator": "our turn",
+    "client": "waiting for client",
+    "carrier": "waiting for the phone company",
+    "nobody": "nothing to do",
+}
+
 
 async def _admin_new_numbers(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
@@ -391,7 +398,7 @@ async def _admin_new_numbers(
     lines = [
         _clean(
             f"{j.client} ({j.slug}): {_NUMBER_STEP[j.step]}; "
-            f"{'our turn' if j.turn == 'us' else 'waiting for ' + j.turn.replace('_', ' ')}"
+            f"{_WAITS_FOR[j.turn]}"
             + (f", last written to {_when(j.task.told_at)}" if j.task and j.task.told_at else "")
             + ("" if j.new_numbers else "; no new number yet")
         )

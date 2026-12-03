@@ -31545,6 +31545,8 @@ export interface components {
             application: components["schemas"]["JourneyApplicationOut"] | null;
             /** Can Send */
             can_send: boolean;
+            /** Certificate Came */
+            certificate_came: boolean;
             /** Certificate Wanted */
             certificate_wanted: ("registration" | "gst") | null;
             /** Client */
@@ -34411,8 +34413,8 @@ export interface components {
             inr_per_month: string | null;
             /** Note */
             note: string | null;
-            /** Old E164 */
-            old_e164: string | null;
+            /** Old Numbers */
+            old_numbers: string[];
             /**
              * Step
              * @enum {string}
