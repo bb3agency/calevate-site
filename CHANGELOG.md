@@ -20,9 +20,10 @@ not work was fixed (D-1098). Calls stay on ThinnestAI until the switch is presse
   a forwarded number can be tested. End call shows only when a call can be ended.
 - **Switch engine (admin).** A switch starts at once. Saved prices, keys and settings show
   straight away. The language model's price is a step, each finished step leads to the next, and
-  after a switch the page lists every number still to replace.
+  after a switch the page lists every number still to replace. It shows the voices each agent
+  will really have, and going back returns every agent's own voice.
 - **Campaigns.** A campaign whose number cannot call says so and goes on by itself once it has
-  one. If a calling account runs out of money, nobody on the list loses their turn. A call whose
+  one, and a new number still to be confirmed is shown with a button. If a calling account runs out of money, nobody on the list loses their turn. A call whose
   start could not be confirmed is found, or closed as never placed.
 - **Charges.** A call is charged by the engine it ran on, so a model choice that changes nothing
   costs nothing, and is no longer offered.
