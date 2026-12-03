@@ -1836,7 +1836,14 @@ class PlatformVoiceCatalogEntry(Base):
     #: voice platform no longer offers this" send an operator to different places.
     #: `read_cached_catalogue` drops a withdrawn row from the catalogue entirely, so it
     #: leaves the picker exactly as a deleted row used to.
+    #:
+    #: Gone on EVERY engine (a deleted clone). An engine whose own list dropped the voice is in
+    #: `withdrawn_from`, with when: engines on our own keys list the same provider's voices, and
+    #: what one leaves out the others may still speak.
     withdrawn_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    withdrawn_from: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     #: WHY THIS ROW EXISTS (D-590) — `agents/voices.VoiceOrigin`. `synced` means a sync read
     #: it off the voice platform's list; `operator` means somebody typed its facts into the
     #: admin console's Add-a-voice form and they were verified against that list before the

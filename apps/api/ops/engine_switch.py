@@ -13,6 +13,7 @@ and the screen shows which other one is ready; a person decides.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -26,11 +27,10 @@ from calevate_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.engine_voices import choose_voice_here
+from apps.api.agents.engine_voices import choose_voice_here, keeps_voice
 from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     offered_hosted_voices,
-    speaks_here,
 )
 from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, unofferable_reason
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_label
@@ -66,6 +66,8 @@ ENGINE_LABELS: Final[dict[str, str]] = (
 )
 #: Rows listed in the preview and in a run's failures. Counts are exact.
 PREVIEW_LIST_MAX: Final = 200
+#: The longest a preview or a one-agent trial waits for the engine's own voice list.
+VOICE_READ_S: Final = 10
 
 CheckCode = Literal[
     "engine_key",
@@ -159,7 +161,13 @@ _CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
     "plivo": (("plivo_auth_token",), ("carrier", "plivo_auth_id")),
     "exotel": (
         ("exotel_api_key", "exotel_api_token"),
-        ("carrier", "exotel_account_sid", "exotel_api_host", "exotel_flow_id"),
+        (
+            "carrier",
+            "exotel_account_sid",
+            "exotel_api_host",
+            "exotel_flow_id",
+            "exotel_flow_transfers",
+        ),
     ),
 }
 #: Each vendor engine's own account: its key where the console stores it, and its settings.
@@ -445,7 +453,7 @@ async def _voice_change(
     """What happens to one agent's voice when it moves to `to`."""
     if voice_id is None:
         return _VoiceChange(blocked="It has no voice chosen.")
-    if speaks_here(to, voice_id):
+    if await keeps_voice(session, voice_id=voice_id):
         return _VoiceChange()
     was = names[voice_id].label if voice_id in names else None
     try:
@@ -494,11 +502,31 @@ async def numbers_left(to: EngineName) -> tuple[list[NumberLeft], int]:
     return found[:PREVIEW_LIST_MAX], len(found)
 
 
+async def read_its_voices(to: EngineName) -> None:
+    """Read `to`'s own voice list before agents are given voices there. The hourly read may be
+    up to an hour behind a key saved today, and each agent on a voice `to` turns out not to
+    have is then refused. Not being able to read it stops nothing: the last list stands."""
+    from apps.api.agents.hosted_voices import sync_hosted_voices
+    from apps.api.engine.catalogue import HostsVoices
+
+    adapter = engine_named(to)
+    if not isinstance(adapter, HostsVoices) or adapter.capabilities.is_ours("tts"):
+        return
+    try:
+        async with asyncio.timeout(VOICE_READ_S):
+            with on_engine(to):
+                async with untenanted_session() as session:
+                    await sync_hosted_voices(session, adapter, engine_name=to)
+    except Exception as exc:
+        log.warning("engine_voices_not_read", extra={"engine": to, "error": type(exc).__name__})
+
+
 async def preview(to: EngineName) -> SwitchPreview:
-    """What a switch to `to` would do, changing nothing. Each client's rows are read in its own
+    """What a switch to `to` would do, moving nobody. Each client's rows are read in its own
     session."""
     from apps.api.agents.hosted_voices import list_hosted_voices
 
+    await read_its_voices(to)
     async with untenanted_session() as session:
         rows = (await session.execute(_TO_MOVE_SQL, {"to": to})).all()
         names = {row.voice_id: row for row in await list_hosted_voices(session, scope="all")}

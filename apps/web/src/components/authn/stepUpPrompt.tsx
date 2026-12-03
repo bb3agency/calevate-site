@@ -37,6 +37,7 @@ import { createPortal } from "react-dom";
 import { KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
 
 import { AuthProblemNotice } from "@/components/authn/fields";
+import { codeWasJustSent } from "@/lib/authn/problems";
 import { OtpInput } from "@/components/interior/otp-input";
 import { ActionButton } from "@/components/arc/feedback";
 import { MODAL_PANEL, MODAL_SCRIM, SECONDARY_BUTTON } from "@/components/ui";
@@ -176,7 +177,11 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
         setSentAt(Date.now());
         setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
       })
-      .catch(setError)
+      .catch((refused: unknown) => {
+        // Sent before this page was reloaded: the code is in their email and needs a box.
+        if (codeWasJustSent(refused)) setSentAt(Date.now());
+        setError(refused);
+      })
       .finally(() => setSending(false));
   }, [cooldown, sending, side]);
 

@@ -31,7 +31,7 @@ describe("ending a test call", () => {
       ],
     });
     expect(await screen.findAllByText("On the call")).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: /End the test call/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^End call/ })).toHaveLength(1);
   });
 });
 

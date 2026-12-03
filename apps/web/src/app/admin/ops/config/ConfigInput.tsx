@@ -458,7 +458,23 @@ function numberDetail(candidate: {
   return parts.filter(Boolean).join(" · ");
 }
 
+/** Two settings take a number of ours: the one trial calls ring from, and any other by its name. */
+const NUMBER_WORDS = {
+  trial: {
+    legend: "Choose the number trial calls ring from",
+    none: { title: "No trial number", detail: "Trial test calls are switched off." },
+    lost: "Set now, but not a free number in our account. Trial calls fail until one is chosen.",
+  },
+  other: {
+    legend: "Choose a number",
+    none: { title: "No number", detail: "Nothing rings from it." },
+    lost: "Set now, but not a free number in our account. Choose another.",
+  },
+} as const;
+
 function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
+  const isTrial = field.key === "trial_caller_number";
+  const words = isTrial ? NUMBER_WORDS.trial : NUMBER_WORDS.other;
   const numbers = useTrialNumber();
   if (numbers.error) {
     return (
@@ -483,11 +499,11 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
     cards.unshift({
       value: current,
       title: <span className="font-mono">{formatPhone(current)}</span>,
-      detail: "Set now, but not a free number in our account. Trial calls fail until one is chosen.",
+      detail: words.lost,
     });
   }
   if (field.nullable) {
-    cards.push({ value: "", title: "No trial number", detail: "Trial test calls are switched off." });
+    cards.push({ value: "", ...words.none });
   }
   return (
     <div className="space-y-2">
@@ -505,9 +521,9 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
           </p>
         </NoticeBox>
       )}
-      {data.line && <TrialLinePanel line={data.line} />}
+      {isTrial && data.line && <TrialLinePanel line={data.line} />}
       <ChoiceCards
-        legend="Choose the number trial calls ring from"
+        legend={words.legend}
         selected={(value) => value === draft}
         onToggle={onChange}
         cards={cards}

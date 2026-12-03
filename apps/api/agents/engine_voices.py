@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
+    dropped_voices,
     list_hosted_voices,
     offered_hosted_voices,
     parse_hosted_voice_id,
@@ -36,6 +37,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.engine import acting_engine_name, get_engine
+from apps.api.engine.acting import moving_engine
 from apps.api.engine.hosted_platform import engine_platform_label
 
 log = get_logger(__name__)
@@ -43,11 +45,10 @@ log = get_logger(__name__)
 #: No Clear voice the new engine can speak is on offer in this agent's language.
 NO_VOICE_HERE: Final = "engine_has_no_voice_for_agent"
 
-#: The voices this one stands in for, or that stood in for it, newest first: the pairs are
-#: read both ways.
-_PAIRED_SQL: Final = text(
-    "SELECT CASE WHEN to_voice = :v THEN from_voice ELSE to_voice END FROM agent_voice_moves "
-    "WHERE agent_id = :aid AND :v IN (from_voice, to_voice) ORDER BY updated_at DESC LIMIT 20"
+#: Which voice stood in for which, newest first.
+_MOVES_SQL: Final = text(
+    "SELECT from_voice, to_voice FROM agent_voice_moves WHERE agent_id = :aid "
+    "ORDER BY updated_at DESC LIMIT 50"
 )
 
 _RECORD_SQL: Final = text(
@@ -57,21 +58,49 @@ _RECORD_SQL: Final = text(
 )
 
 
+async def _usable_here(session: AsyncSession, voice_ids: Iterable[str], *, engine: str) -> set[str]:
+    """Those of `voice_ids` that `engine` can speak and still lists. Engines on our own keys
+    speak one provider's voices, and each lists its own share of them. A Studio voice is ours on
+    every engine."""
+    spoken = {voice for voice in voice_ids if speaks_here(engine, voice)}
+    shared = {v for v in spoken if (ref := parse_hosted_voice_id(v)) and ref.source == "engine"}
+    return spoken - await dropped_voices(session, shared, engine=engine)
+
+
 async def _paired(
     session: AsyncSession, *, agent_id: UUID, voice_id: str, engine: str
 ) -> str | None:
-    rows = await session.execute(_PAIRED_SQL, {"aid": agent_id, "v": voice_id})
-    return next((str(v) for v in rows.scalars() if speaks_here(engine, str(v))), None)
+    """The voice that stood in for this one on `engine`, or that it stands in for: read both
+    ways and through the voices between, so an agent that went by way of another engine gets
+    its own voice back."""
+    moves = [
+        (str(a), str(b)) for a, b in (await session.execute(_MOVES_SQL, {"aid": agent_id})).all()
+    ]
+    usable = await _usable_here(session, {v for move in moves for v in move}, engine=engine)
+    seen, nearest_first = {voice_id}, [voice_id]
+    for voice in nearest_first:
+        for pair in moves:
+            if voice in pair and (other := pair[pair[0] == voice]) not in seen:
+                if other in usable:
+                    return other
+                seen.add(other)
+                nearest_first.append(other)
+    return None
 
 
 async def voice_here(session: AsyncSession, *, agent_id: UUID, voice_id: str | None) -> str | None:
-    """The voice this agent speaks on the acting engine: its own where that engine can speak
-    it, else the one recorded as standing in for it. Its own again when none is recorded, which
-    a publish then replaces (`settle_voice`) or refuses by name."""
+    """The voice this agent speaks on the acting engine: its own where that engine has it, else
+    the one recorded as standing in for it. Its own again when none is recorded, which a publish
+    then replaces (`settle_voice`) or refuses by name."""
     engine = acting_engine_name()
-    if voice_id is None or speaks_here(engine, voice_id):
+    if voice_id is None or await _usable_here(session, [voice_id], engine=engine):
         return voice_id
     return await _paired(session, agent_id=agent_id, voice_id=voice_id, engine=engine) or voice_id
+
+
+async def keeps_voice(session: AsyncSession, *, voice_id: str) -> bool:
+    """Can the acting engine go on with this voice, for an agent about to be moved to it?"""
+    return bool(await _usable_here(session, [voice_id], engine=acting_engine_name()))
 
 
 def nearest(
@@ -136,9 +165,15 @@ async def settle_voice(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, voice_id: str | None, language: str
 ) -> str | None:
     """`choose_voice_here` for a publish: recorded in its transaction, so a publish that fails
-    records nothing. `voice_id` unchanged where the acting engine speaks it."""
+    records nothing. `voice_id` unchanged where the acting engine has it. A voice its list
+    dropped is replaced only for an agent being moved there: any other publish is refused by
+    name, and a person chooses."""
     engine = acting_engine_name()
-    if voice_id is None or parse_hosted_voice_id(voice_id) is None or speaks_here(engine, voice_id):
+    if voice_id is None or parse_hosted_voice_id(voice_id) is None:
+        return voice_id
+    if speaks_here(engine, voice_id) and (
+        moving_engine() is None or await keeps_voice(session, voice_id=voice_id)
+    ):
         return voice_id
     chosen = await choose_voice_here(
         session, agent_id=agent_id, voice_id=voice_id, language=language
@@ -162,6 +197,7 @@ async def record_voice_move(
 __all__ = [
     "NO_VOICE_HERE",
     "choose_voice_here",
+    "keeps_voice",
     "nearest",
     "record_voice_move",
     "settle_voice",

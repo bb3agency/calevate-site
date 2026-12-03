@@ -119,6 +119,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
 
+from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.rates import (
     PRICED_LLM_MODELS,
     is_surchargeable_llm_model,
@@ -838,6 +839,18 @@ def resolve_llm_model(
     if organization_model:
         return ResolvedLlmModel(model=organization_model, source="organization")
     return ResolvedLlmModel(model=platform_default_model(), source="platform")
+
+
+def resolve_call_model(
+    engine: str | None, *, agent_model: str | None, organization_model: str | None
+) -> ResolvedLlmModel:
+    """The model as it counts for a call on `engine`: what a client is shown, stamped and
+    charged for. Where the model is part of the minute's price (D-750, D-1097) a tier chosen
+    before, or on another engine, changes neither the call nor the bill, so nobody on the
+    client's side has chosen one."""
+    if engine in ATTESTED_MINUTE_ENGINES:
+        return resolve_llm_model(agent_model=None, organization_model=None)
+    return resolve_llm_model(agent_model=agent_model, organization_model=organization_model)
 
 
 def every_selectable_model_is_priced() -> bool:

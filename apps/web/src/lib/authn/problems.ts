@@ -140,6 +140,11 @@ export function needsReauthentication(error: unknown): boolean {
 }
 
 /** A 429 from either budget — the failure budget (`too_many_attempts`) or the middleware. */
+/** A code asked for again inside the cooldown: the one sent before still works. */
+export function codeWasJustSent(error: unknown): boolean {
+  return codeOf(error) === AUTHN_CODES.resendTooSoon;
+}
+
 export function isRateLimited(error: unknown): boolean {
   const code = codeOf(error);
   return code === AUTHN_CODES.tooManyAttempts || code === AUTHN_CODES.rateLimited;

@@ -146,19 +146,19 @@ async def test_staff_can_read_the_engine_state_and_every_field_is_populated() ->
     which is the population D-22 makes this route exist for.
 
     Every field of `EngineStateOut` is asserted, not just the status: `in_sync` alone
-    is a boolean an empty handler could return, while `engine_agent_ref` and the
-    tri-state `*_applied` triple are what make the answer a FINDING rather than a
-    shrug. A published, unedited agent must read back in sync.
+    is a boolean an empty handler could return, while the tri-state `*_applied` triple is
+    what makes the answer a FINDING rather than a shrug. The engine and its handle name a
+    provider, so a client is sent neither (D-679). A published, unedited agent must read back
+    in sync.
     """
-    tenant_id, agent_id, ref, _engine = await _live_agent_with_a_staged_draft()
+    tenant_id, agent_id, _ref, _engine = await _live_agent_with_a_staged_draft()
     headers = await _client_headers(tenant_id, role="staff")
     async with _client() as http:
         response = await http.get(ENGINE_STATE.format(agent_id=agent_id), headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["agent_id"] == str(agent_id)
-    assert body["engine"] == "fake"
-    assert body["engine_agent_ref"] == ref, "the handle is what makes the answer checkable"
+    assert (body["engine"], body["engine_agent_ref"]) == (None, None)
     assert body["checked"] is True, "an unchecked read is a vendor call that did not happen"
     assert body["state"] == "applied"
     assert body["in_sync"] is True
@@ -347,3 +347,17 @@ async def test_undo_on_an_agent_with_nothing_staged_is_not_an_error() -> None:
     assert response.status_code == 200, response.text
     assert response.json()["undone"] is False
     assert await _audit(tenant_id, "agent.changes_undone") == []
+
+
+async def test_the_engine_is_named_to_an_operator_and_never_to_a_client() -> None:
+    """One row, read by the owner and by an operator inside the account."""
+    from apps.api.agents.routes import get_agent, list_agents
+    from apps.api.core.context import Principal
+
+    tenant_id, agent_id, _ref, _engine = await _live_agent_with_a_staged_draft()
+    for realm, named in (("client", None), ("admin", "fake")):
+        reader = Principal(realm=realm, user_id=None, tenant_id=tenant_id, role="owner")  # type: ignore[arg-type]
+        async with tenant_session(tenant_id) as session:
+            one = await get_agent(agent_id, session, reader)
+            every = await list_agents(session, limit=50, status=None, principal=reader)
+        assert {one.engine, *(agent.engine for agent in every)} == {named}
