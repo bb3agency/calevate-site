@@ -41,10 +41,17 @@ class FakePhone:
         carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
         parameters: dict[str, str] | None = None,
+        url: str | None = None,
+        call_id: str | None = None,
+        caller: str = "+919876543210",
+        called: str = "+918047491899",
     ) -> None:
         if query is None:
             query = claim_query(key) if carrier == "plivo" else urlencode(short_claim(key))
-        self.url = f"{base}/ws/{carrier}?{query}"
+        #: A whole address our API wrote, or one made here for a double of it.
+        self.url = url or f"{base}/ws/{carrier}?{query}"
+        self.call_id = call_id or f"{carrier}-{key}"
+        self.caller, self.called = caller, called
         #: What Exotel gives back in its first message.
         self.parameters = parameters or {}
         self.key = key
@@ -74,7 +81,7 @@ class FakePhone:
     def _start(self) -> dict[str, Any]:
         if self.carrier == "plivo":
             start = {
-                "callId": f"plivo-{self.key}",
+                "callId": self.call_id,
                 "streamId": f"stream-{self.key}",
                 "accountId": "MA",
                 "tracks": ["inbound"],
@@ -83,10 +90,10 @@ class FakePhone:
             return {"event": "start", "sequenceNumber": 1, "start": start, "extra_headers": ""}
         start = {
             "stream_sid": f"stream-{self.key}",
-            "call_sid": f"exotel-{self.key}",
+            "call_sid": self.call_id,
             "account_sid": "AC",
-            "from": "+919876543210",
-            "to": "+918047491899",
+            "from": self.caller,
+            "to": self.called,
             "custom_parameters": self.parameters,
             "media_format": {"encoding": "audio/x-raw", "sample_rate": str(RATE)},
         }

@@ -54,6 +54,10 @@ uv run pytest -q          # whole calls in real time, about six minutes
 uv run mypy
 ```
 
+Those tests run the loop alone. `python scripts/walk_own_loop.py`, from the repository's root, makes
+whole calls through every process of ours at once; `runbooks/voice-worker.md`, "Walk whole calls
+before a release", says what it covers.
+
 ## How it behaves
 
 - **Turns** are Sarvam's to decide (`saaras:v4`, its own detector, `stream_type=fast`). No local
@@ -87,7 +91,7 @@ uv run mypy
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
 | A tool fails or takes over 6 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
-| Our API is down when a call connects | The line closes |
+| Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
 
@@ -159,8 +163,12 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
-  audio is already there.
-- `POST .../open` is tried twice, so opening the same call again must return the same session. A 4xx
+  audio is already there. That address is where the recording stays: the work after a call looks at
+  the object in our store (`storage.seen_recording`) and never fetches it as it would a vendor's.
+- `end_call`, `voicemail_reached` and `transfer_call_to_team` are the loop's own tools
+  (`calevate_shared.voice_session.LINE_TOOLS`). A business's action of the same name reaches the
+  model as `our_<name>`, because two functions of one name are refused.
+- `POST .../open` is tried up to five times in 8 seconds, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
 - The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,
   whose parameters may hold 256 characters in all. Exotel gives them back in its first message, and
