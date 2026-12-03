@@ -35,13 +35,16 @@ NAME = "calevate-walk"
 TLS = f"{NAME}-tls"
 DOMAIN = "calevate-walk.test"
 
+_ENGINE = (ROOT / "packages/shared/src/calevate_shared/engine.py").read_text(encoding="utf-8")
+#: Read from the one line allowed to spell it (`scripts/check_model_residency.py`).
+GOOGLE = _ENGINE.split('_GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "', 1)[1].split("/", 1)[0]
 #: The providers' own names, answered by `outside.py`.
 PROVIDERS = (
     "api.plivo.com",
     "api.in.exotel.com",
     "api.sarvam.ai",
     "api.cartesia.ai",
-    "generativelanguage.googleapis.com",
+    GOOGLE,
 )
 OURS = {f"{name}.{DOMAIN}": name for name in ("api", "hooks", "voice")}
 
