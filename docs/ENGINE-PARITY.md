@@ -28,6 +28,7 @@ shapes and our own stub servers.
 | Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
 | Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py` |
+| Numbers in the client's own name | yes | yes | yes | ThinnestAI in the client's workspace; Plivo and Bolna by request, Exotel recorded by hand (`apps/api/campaigns/new_number_papers.py`, `apps/api/engine/number_papers.py`) |
 | Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
 | Checking a forwarded number by ringing it | yes | yes | yes | `apps/api/forwarding/testing.py`, once a shared trial number is chosen; on Bolna a connected leg cannot be hung up, so it ends at its one-minute limit |
 | Live calls | yes | yes | yes | `apps/api/live/topics.py` |

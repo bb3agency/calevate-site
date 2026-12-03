@@ -233,6 +233,14 @@ async def test_a_number_is_searched_bought_and_let_go_on_either_carrier() -> Non
         _client(_always(200, {"sid": "n-1", "phone_number": OURS}), [])
     ).buy(NumberSpec(e164=OURS))
     assert bought.engine_number_ref == "n-1"
+    sent: list[httpx.Request] = []
+    made = {"objects": [], "app_id": "77"}
+    plivo = PlivoCarrier(_client(_always(200, made), sent))
+    with pytest.raises(ProblemError) as unnamed:
+        await plivo.buy(NumberSpec(e164=OURS))
+    assert unnamed.value.code == "number_application_not_accepted" and not sent
+    await plivo.buy(NumberSpec(e164=OURS, application_ref="app-1"))
+    assert json.loads(sent[-1].content) == {"app_id": "77", "compliance_application_id": "app-1"}
     for carrier in (PlivoCarrier, ExotelCarrier):
         await carrier(_client(_always(404), [])).release(OURS, "n-1")
 

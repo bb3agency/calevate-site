@@ -788,7 +788,12 @@ async def test_a_number_is_one_number_however_its_id_is_spelled() -> None:
     (listed,) = await engine.list_engine_numbers()
     assert listed.answering_agent_ref == ref
     bought = await engine.provision_number(
-        NumberSpec(country="IN", e164="+918035739299", series="standard")
+        NumberSpec(
+            country="IN",
+            e164="+918035739299",
+            series="standard",
+            application_ref=str(uuid7()),
+        )
     )
     refs = {row.engine_number_ref for row in await engine.list_engine_numbers()}
     assert refs == {listed.engine_number_ref, bought.engine_number_ref}

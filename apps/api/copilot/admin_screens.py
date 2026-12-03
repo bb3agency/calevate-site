@@ -58,6 +58,13 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "admin:tenants",
     ),
     AdminScreen(
+        "/admin/new-numbers",
+        "New numbers",
+        None,
+        "Clients moving to a new number.",
+        "admin:tenants",
+    ),
+    AdminScreen(
         "/admin/calling-numbers",
         "Calling numbers",
         None,

@@ -41,6 +41,7 @@ from apps.api.engine import acting_on
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
     CERTIFICATES,
+    TAKES_PAPERS,
     CertificateKind,
     PapersAccount,
     PapersState,
@@ -302,7 +303,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         engine=journey.engine if journey.engine in ("bolna", "pipecat") else None,
         account=journey.account,
         account_label=ACCOUNT_NAMES[journey.account] if journey.account else None,
-        sends=journey.account is not None and number_papers(journey.account) is not None,
+        sends=journey.account in TAKES_PAPERS,
         kyc_status=journey.kyc.status,
         application=JourneyApplicationOut(
             status=application.status,
@@ -352,7 +353,7 @@ class TellIn(Strict):
     note: str | None = Field(default=None, max_length=500)
 
 
-class ToldOut(Strict):
+class ClientsToldOut(Strict):
     told: int
     #: Clients it was no longer the turn of.
     passed_over: int
@@ -360,7 +361,7 @@ class ToldOut(Strict):
 
 @admin_router.post(
     "/tell",
-    response_model=ToldOut,
+    response_model=ClientsToldOut,
     openapi_extra=permission_meta("admin:tenants"),
     summary="Write to these clients about what is theirs to do next",
     description=(
@@ -371,7 +372,7 @@ class ToldOut(Strict):
 )
 async def tell_clients(
     payload: TellIn, session: AdminSession, request: Request, principal: Operator
-) -> ToldOut:
+) -> ClientsToldOut:
     if len(payload.tenant_ids) > 1 and (payload.certificate or payload.note):
         raise ProblemError.business_rule(
             "new_number_tell_one",
@@ -408,7 +409,7 @@ async def tell_clients(
                 raise
             continue
         told += 1
-    return ToldOut(told=told, passed_over=len(payload.tenant_ids) - told)
+    return ClientsToldOut(told=told, passed_over=len(payload.tenant_ids) - told)
 
 
 def _wanted_out(
@@ -449,11 +450,12 @@ async def read_one_new_number(
     await record_admin_tenant_read(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
-    desk = number_papers(journey.account) if journey.account is not None else None
     wanted: list[tuple[str, CertificateKind, bool]] = []
-    if desk is not None and journey.engine is not None and journey.step in ("send", "fix"):
-        with acting_on(journey.engine):
-            wanted = [(w.name, w.certificate, w.must) for w in await desk.wanted()]
+    if journey.account and journey.engine and journey.step in ("send", "fix"):
+        desk = number_papers(journey.account)
+        if desk is not None:
+            with acting_on(journey.engine):
+                wanted = [(w.name, w.certificate, w.must) for w in await desk.wanted()]
     return JourneyDetailOut(
         journey=_journey_out(journey),
         legal_name=journey.kyc.legal_business_name,

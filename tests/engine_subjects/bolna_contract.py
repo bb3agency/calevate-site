@@ -58,7 +58,6 @@ _PAGES: Final = (
     "phone-numbers/delete",
     "inbound/agent",
     "inbound/unlink",
-    "compliance/list",
     "trunks/list",
     "trunks/assign_agent",
     "user/info",

@@ -156,6 +156,9 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
       <p className="max-w-prose text-body text-ink-muted">
         {inUse.label} cannot call from them. They ring only while the engine that holds them answers.
       </p>
+      <Link href="/admin/new-numbers" className={TEXT_ACTION}>
+        See where each client stands
+      </Link>
       <NumbersLeft numbers={left.data.numbers} total={left.data.total} to={inUse.engine} />
     </section>
   );

@@ -25,12 +25,14 @@ and switching between them later is one button.
 - **Plivo**: `carriers.md`, Plivo, steps 1 to 4. The account must be made in the India data region: that
   cannot be changed later.
 - **The numbers.** An Indian number is rented in the name of the business that uses it, with its
-  documents. ThinnestAI's numbers do not come with us, so **every client needs a new number**: collect the
-  documents from each client now, and file one of our own first for the tests.
+  documents. ThinnestAI's numbers do not come with us, so **every client needs a new number**. Start it
+  now, calls stay where they are: **New numbers** in the ops console, from top to bottom
+  (`carriers.md`, Numbers in each client's name). File our own business first, with a certificate that is
+  signed and sealed, and use its number for the tests.
 - **Sarvam, Google and Cartesia** accounts with money and enough calls at once (gate E-10).
 - **Bolna**, as the spare: `bolna.md`, steps 1 and 2.
 
-Done when one number is rented and approved.
+Done when our own number is rented, and New numbers shows no client waiting for us.
 
 ## 2. Agreements
 
@@ -82,8 +84,12 @@ Done when E-1 to E-3 have passed on the engine you will switch to.
 Aim for **a quiet morning before 24 December**, so a week is left for what turns up.
 
 1. Publish the legal text (step 2).
-2. Give each client its new number, and have the old one forwarded or the new one published.
+2. **New numbers**: every client has its number and has confirmed it ("It answers after the switch"). One
+   that has not keeps its old number, which works until 31 December and not a day longer.
 3. `engine-switch.md`, sections 4 and 5: start the switch, watch the agents move, then the first hour.
+4. **New numbers** again: *Write to all*. Each client sends its callers to the new number, forwarding tested,
+   and says so.
+5. Give up each old number where the list says so. Its rent stops.
 
 Going back is the same button (section 6), and it works only until 31 December.
 

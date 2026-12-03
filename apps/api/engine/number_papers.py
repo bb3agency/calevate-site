@@ -56,6 +56,9 @@ ACCOUNT_NAMES: Final[dict[PapersAccount, str]] = {
     "other": "the phone company behind our trunk",
 }
 
+#: The accounts that take documents by request; a person files them with the others.
+TAKES_PAPERS: Final[frozenset[PapersAccount]] = frozenset({"plivo", "bolna"})
+
 #: Landline numbers (022, 080, ...): the ones for a business's own service and transactional
 #: calls. 140 is for promotional calls and 160 for banks (`numbers_rent-india-numbers.md`,
 #: "Rent Numbers After Approval").
@@ -481,6 +484,7 @@ __all__ = [
     "ACCOUNT_NAMES",
     "CERTIFICATES",
     "PLIVO_NUMBER_TYPE",
+    "TAKES_PAPERS",
     "BolnaPapers",
     "BusinessPapers",
     "CertificateKind",

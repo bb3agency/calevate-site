@@ -61,7 +61,8 @@ on Bolna or on our loop. Rent a replacement, have the client publish it or forwa
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
 client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
 client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
-listing every number still **to replace**, each with **Add a number**, until none is left.
+listing every number still **to replace**, each with **Add a number**, until none is left. **New numbers**
+has each client's place on the way: its documents, the approval, the number, its callers (`carriers.md`).
 
 **The client then confirms the new number** (Verify your business, Calling numbers). Until it does, every
 call it would place is refused by law (D-941); its campaign and Needs attention say so, with the button.

@@ -37,6 +37,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
+    TAKES_PAPERS,
     BusinessPapers,
     Paper,
     PapersAccount,
@@ -117,9 +118,9 @@ async def _store(
     await session.execute(
         text(
             "INSERT INTO number_applications (id, tenant_id, account, status, vendor_ref, "
-            "filed_by, attempt, note, sent_at, checked_at) VALUES (:id, :tid, :account, :status, :ref, :by, "
-            ":attempt, :note, now(), now()) ON CONFLICT (tenant_id, account) DO UPDATE SET "
-            "status = EXCLUDED.status, "
+            "filed_by, attempt, note, sent_at, checked_at) VALUES (:id, :tid, :account, :status, "
+            ":ref, :by, :attempt, :note, now(), now()) "
+            "ON CONFLICT (tenant_id, account) DO UPDATE SET status = EXCLUDED.status, "
             # Another attempt is another application: the last one's id is not its id.
             "vendor_ref = COALESCE(EXCLUDED.vendor_ref, CASE WHEN number_applications.attempt = "
             "EXCLUDED.attempt THEN number_applications.vendor_ref END), "
@@ -260,7 +261,7 @@ async def record_by_hand(
             "The business is not verified, or no phone-number account is set up.",
             remediation="Read where this client stands again.",
         )
-    if state.status == "accepted" and not state.ref and number_papers(journey.account) is not None:
+    if state.status == "accepted" and not state.ref and journey.account in TAKES_PAPERS:
         raise ProblemError.business_rule(
             "number_papers_reference_needed",
             f"A number is rented on {ACCOUNT_NAMES[journey.account]} under the application's id.",
@@ -323,7 +324,7 @@ async def application_for(
     application = await read_application(session, tenant_id=tenant_id, account=account)
     if application is not None and application.status == "accepted" and application.ref:
         return application.ref
-    if number_papers(account) is None:
+    if account not in TAKES_PAPERS:
         return None
     raise application_not_accepted()
 
@@ -335,13 +336,10 @@ async def put_in_own_name(
     while it has none: the operator's list says the number is not in its name."""
     account = papers_account(engine)
     application = await read_application(session, tenant_id=tenant_id, account=account)
+    if application is None or application.status != "accepted" or application.ref is None:
+        return
     desk = number_papers(account)
-    if (
-        desk is not None
-        and application is not None
-        and application.status == "accepted"
-        and application.ref is not None
-    ):
+    if desk is not None:
         with acting_on(engine):
             await desk.link(e164, application.ref)
 

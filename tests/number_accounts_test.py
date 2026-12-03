@@ -201,6 +201,13 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
             await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
         ).json()
         (offer,) = offers
+        # Rented in the client's own name, so its documents are accepted first (D-1099).
+        accepted = await http.put(
+            f"/v1/admin/new-numbers/{account.tenant_id}/application",
+            json={"engine": "pipecat", "status": "accepted", "reference": "app-1"},
+            headers=headers,
+        )
+        assert accepted.status_code == 200, accepted.text
         bought = await http.post(
             f"/v1/admin/numbers/tenants/{account.tenant_id}/buy",
             json={
