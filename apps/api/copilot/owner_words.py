@@ -30,7 +30,10 @@ MACHINE_WORDS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     # Not Google: Google Calendar and Sheets are connections the owner makes themselves.
     (
         "a provider",
-        re.compile(r"\b(?:gemini|sarvam|azure|openai|thinnest(?:ai)?|cartesia)\b", re.I),
+        re.compile(
+            r"\b(?:gemini|sarvam|azure|openai|thinnest(?:ai)?|bolna|pipecat|exotel|plivo|cartesia)\b",
+            re.I,
+        ),
     ),
 )
 

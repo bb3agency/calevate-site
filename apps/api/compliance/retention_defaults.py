@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+#: How long an agent may remember what a caller said on earlier calls: the period the owner's
+#: statement names (`caller_memory.CALLER_MEMORY_ATTESTATIONS`).
+CALLER_MEMORY_DAYS: Final = 180
+
 # Retention: SEC-COMP §1. The DB enforces a 90-day floor on `recording`
 # (CheckConstraint recording_ttl_floor) — do not lower it here, it will fail.
 DEFAULT_RETENTION_POLICIES: Final[tuple[dict[str, Any], ...]] = (
@@ -61,5 +65,5 @@ DEFAULT_RETENTION_POLICIES: Final[tuple[dict[str, Any], ...]] = (
     # call must not inherit the call's period by default. It is a PLATFORM ceiling in
     # practice: a client raising this slider raises how long their agent remembers a person
     # who never chose us, which the spoken notice (D-507) does not restate.
-    {"data_category": "caller_memory", "ttl_days": 180, "action": "delete"},
+    {"data_category": "caller_memory", "ttl_days": CALLER_MEMORY_DAYS, "action": "delete"},
 )

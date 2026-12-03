@@ -1,0 +1,85 @@
+# What works on each voice engine
+
+ThinnestAI switches off after 31 Dec 2026, so a feature that only works there is a feature we
+lose. This is the list, read from the code (D-1098). `tests/engine_parity_test.py` fails when the
+two tables marked **checked** stop matching it, or when a file named here is gone.
+
+Words: **yes** works · **absent** cannot be done there, and the screen hides it or says what
+happens instead · **carrier** depends on the phone company in use. Nothing below has been heard on
+a real Bolna call or a real call of our own loop: it is proved against the vendors' documented
+shapes and our own stub servers.
+
+## Product features
+
+| Feature | ThinnestAI | Bolna | Own loop | Where |
+|---|---|---|---|---|
+| Test calls, free trial and paid, to the owner's phone | yes | yes | yes | `apps/api/agents/trial_calls.py` (there are no browser test calls on any engine) |
+| End a test call from the screen | yes | absent | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`; Bolna stops only a call still waiting to ring |
+| Test chat with an agent | yes | yes | yes | `apps/api/agents/own_stack_chat.py` on our own keys |
+| Voices, previews, speed, pronunciation | yes | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
+| Cloning a voice from our console | yes | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
+| Languages, and changing language mid-call | yes | yes | yes | the agent's main language and the ones added to it; an agent with one language listens in that one (mixed with English) |
+| Opening line and its A/B test | yes | yes | yes | `apps/api/agents/experiments.py` |
+| AI and recording notices | yes | yes | yes | in the opening line on every engine; `packages/shared/src/calevate_shared/opening_notices.py` |
+| In-call actions, look-ups, the caller's details on an incoming call | yes | yes | yes | `apps/api/reliability/engine_actions.py`, `apps/api/reliability/engine_lookups.py` |
+| Opt-out, call-back and hand-over said on a call | yes | yes | yes | `apps/api/worker/engine_actions.py` |
+| Hand-over to a person | yes | yes | carrier | Plivo moves a live call; Exotel does not, so the agent offers a call-back (`apps/api/engine/carriers.py`) |
+| Remembering callers | yes | yes | yes | ThinnestAI keeps its own memory; on the others the agent is told the last calls' summaries from our records (`apps/api/crm/caller_lookup.py`, setting `caller_memory_calls_recalled`), so an erasure clears it |
+| Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
+| Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
+| Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py` |
+| Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
+| Checking a forwarded number by ringing it | yes | absent | absent | `apps/api/forwarding/testing.py`; the screen then says to ring it from another phone |
+| Live calls | yes | yes | yes | `apps/api/live/topics.py` |
+| Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py` |
+| The healer: speech habits and script | yes | yes | yes | `runs_our_call_rules`, `apps/api/engine/hosted_platform.py` |
+| The healer: moving off a failed voice | yes | yes | yes | live on ThinnestAI, from the finished call elsewhere (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
+| The healer: ringing callers through to the owner's phone | yes | absent | carrier | `can_forward_line`, `apps/api/agents/service.py`; where it cannot, callers are asked to ring later and the screen says so |
+| Drift: the live script against ours | yes | yes | yes | `apps/workers/engine_reconciliation.py` |
+| Drift: each call setting, and places besides the phone | yes | absent | absent | nothing else answers on those engines, and a publish writes and reads back the whole agent |
+| Alarms when money or a key runs out | yes | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
+| What each call cost us | yes | yes | yes | attested prices; only ThinnestAI's own charge can be checked against ours (`apps/api/engine/charges.py`) |
+| Erasing a person | yes | by hand | yes | Bolna has no per-person deletion we may call, so an operator is told (`apps/api/compliance/processor_erasure.py`) |
+| Retention and data export | yes | yes | yes | our own records |
+
+## Agent settings a call ignores (checked)
+
+Hidden from the screens by `settings_not_followed` (`apps/api/engine/hosted_platform.py`).
+
+| Setting | Bolna | Own loop |
+|---|---|---|
+| `background_sound` | only on Plivo | ignored |
+| `emotion` | ignored | followed |
+| `filler_lines` | ignored | followed |
+| `keeps_asking` | ignored | followed |
+| `loudness` | ignored | followed |
+| `reask` | ignored | ignored |
+| `turn_detection` | ignored | ignored |
+| `waits_for_hello` | ignored | followed |
+
+## What each adapter can do beyond the common contract (checked)
+
+Every `runtime_checkable` protocol that any of the three adapters answers.
+
+| Ability | ThinnestAI | Bolna | Own loop | Without it |
+|---|---|---|---|---|
+| `FindsPlacedCalls` | yes | yes | yes | Bolna has no search by our id: the agent's calls created around the dial are read, and each gives our id back |
+| `ForwardsLine` | no | no | yes | ThinnestAI forwards the number itself; Bolna's callers are asked to ring later |
+| `HangsUpCalls` | yes | no | yes | no End call button |
+| `HoldsCatalogue` | yes | no | no | models come from our own list |
+| `HoldsTrialLine` | yes | no | no | a trial number needs no lending step |
+| `HostsVoices` | yes | yes | yes | |
+| `NamesPlacedCalls` | yes | yes | yes | |
+| `PlacesForwardingTests` | yes | no | no | the forwarding test call is not offered |
+| `ReadsDeliveries` | yes | no | yes | the call is read by its id instead |
+| `ReadsNotices` | yes | no | no | nothing of ours uses them |
+| `ReadsOptOuts` | yes | no | no | opt-outs come from the in-call action and the transcript |
+| `ReadsProblems` | yes | no | no | the finished call names the problem (`ExecutionSnapshot.problem`) |
+| `ReadsWorkspaceEvents` | yes | no | no | there are no client workspaces |
+| `ReconcilesAgentSettings` | yes | no | no | a publish writes the whole agent |
+| `ReportsAnswerSurfaces` | yes | no | no | agents answer the phone only |
+| `ReportsCharges` | yes | no | no | our attested prices stand alone |
+| `ReportsOwnKeys` | yes | no | no | every key is ours |
+| `ReportsPlatformStatus` | yes | no | no | an outage is judged by our own failed requests |
+| `RunsOwnModel` | yes | no | no | our model always runs |
+| `RunsTestChat` | yes | no | no | the chat runs on our keys |

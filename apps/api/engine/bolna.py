@@ -44,6 +44,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
@@ -89,6 +90,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     Speaker,
     TranscriptTurn,
     TurnTiming,
@@ -134,6 +136,7 @@ from apps.api.engine.own_stack import (
     nudge_line,
     own_key_state,
     spoken_voice,
+    with_call_frame,
 )
 from apps.api.engine.recording_source import EngineRecordingSource, RecordingFetchRules
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
@@ -230,10 +233,13 @@ _REACHED_REASONS: Final = frozenset(
         "agent_realtime_error",
     }
 )
-#: Ends where one of our own three providers failed in the middle of a conversation.
-_PROVIDER_REASONS: Final = frozenset(
-    {"agent_llm_error", "agent_transcription_error", "agent_voice_error"}
-)
+#: Ends where one of our own three providers failed in the middle of a conversation, and
+#: what that was for the caller.
+_PROVIDER_REASONS: Final[dict[str, EngineProblemKind]] = {
+    "agent_llm_error": "no_answer_from_model",
+    "agent_transcription_error": "own_key_failed",
+    "agent_voice_error": "voice_failed",
+}
 
 _NAME_TAG_PREFIX: Final = " #cv-"
 _NAME_TAG_RE: Final = re.compile(r" #cv-[0-9a-f]{12}$")
@@ -248,6 +254,10 @@ _MAX_PAGES: Final = 40
 _VOICE_PAGE_SIZE: Final = 100
 #: "The range between them cannot exceed 7 days" (`executions/get_executions.md`).
 _LISTING_STEP: Final = timedelta(days=7)
+#: How far from the moment we minted its id a call we placed can have been created: their clock
+#: and ours may differ, and a dial is given up on in seconds.
+_PLACED_BEFORE: Final = timedelta(minutes=2)
+_PLACED_WITHIN: Final = timedelta(minutes=5)
 
 #: A call's field in the prompt, unpadded, as Bolna's renderer matches one
 #: (`bolna-ai/bolna@dd8c71d`, `helpers/utils.py` `PROMPT_TOKEN_PATTERN`).
@@ -457,6 +467,21 @@ def _saved_key() -> str | None:
     return (get_settings().bolna_api_key or "").strip() or None
 
 
+def _our_call_id(document: bytes | None) -> str | None:
+    """Our `calls.id` in a call's record, which came back in its `context_details`."""
+    found = re.search(rb'"calevate_call_id":"([0-9a-f-]{36})"', document or b"")
+    return found.group(1).decode() if found else None
+
+
+@dataclass(frozen=True, slots=True)
+class _Listed:
+    """One agent's calls in a window, and why that may not be all of them."""
+
+    rows: list[dict[str, Any]]
+    pages: int
+    incomplete: ListingIncompleteReason | None
+
+
 @dataclass(frozen=True, slots=True)
 class _AgentVoice:
     """A voice as Bolna names it, and the one that takes over if its provider fails."""
@@ -475,6 +500,14 @@ class _AgentVoice:
         }
 
 
+def _language_entries(tools_config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The languages Bolna holds for an agent beyond its own, each with what it changes."""
+    switch = _mapping(tools_config.get("multilingual_config"))
+    if switch.get("enabled") is not True:
+        return []
+    return [_mapping(entry) for entry in _mapping(switch.get("languages")).values()]
+
+
 def _without_backups(body: dict[str, Any]) -> bool:
     """Empty every backup list in `body`; False when there was none to blame."""
     found = False
@@ -484,6 +517,11 @@ def _without_backups(body: dict[str, Any]) -> bool:
             _mapping(_mapping(tools.get("llm_agent")).get("llm_config")),
             _mapping(tools.get("transcriber")),
             _mapping(tools.get("synthesizer")),
+            *(
+                _mapping(entry.get(leg))
+                for entry in _language_entries(tools)
+                for leg in ("transcriber", "synthesizer")
+            ),
         )
         for holder in holders:
             if holder.get("fallbacks"):
@@ -733,11 +771,22 @@ def _middle(values: list[int], share: float) -> int | None:
     return ordered[min(len(ordered) - 1, int(len(ordered) * share))] if ordered else None
 
 
+def answered_turns(turns: Sequence[TranscriptTurn]) -> int:
+    """Caller turns the agent answered, from what was said."""
+    return sum(
+        before.speaker == "caller" and after.speaker == "agent" for before, after in pairwise(turns)
+    )
+
+
 def parse_quality(
-    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None
+    latency: Mapping[str, Any], usage: Mapping[str, Any] | None = None, *, answered: int = 0
 ) -> CallQuality | None:
     """How long replies took, from Bolna's per-turn timings (`latency_data`). Numbers only:
-    the transcriber's entries also hold what was recognised, which is never read here."""
+    the transcriber's entries also hold what was recognised, which is never read here.
+
+    `answered` stands in for the turns where a record carries no per-turn timings, as Bolna's
+    own example does not (`executions/get_execution.md`): a talked call with no figures at all
+    reads as one the caller heard nothing on (`healer/health.silent_call_sql`)."""
     backups = [
         _int(_mapping(row.get("usage")).get("turns")) or 0
         for row in _rows(_mapping(usage), "fallback_usage")
@@ -749,10 +798,10 @@ def parse_quality(
         if (value := _int(turn.get("time_to_first_token"))) is not None
     ]
     stats = _mapping(latency.get("interruption_stats"))
-    if not firsts and not stats:
+    if not firsts and not stats and not answered:
         return None
     return CallQuality(
-        turns=len(firsts) or None,
+        turns=len(firsts) or answered or None,
         first_token_ms_median=_middle(firsts, 0.5),
         first_token_ms_p90=_middle(firsts, 0.9),
         first_token_ms_max=max(firsts, default=None),
@@ -871,7 +920,7 @@ class BolnaEngine:
         ):
             require_speech_leg(leg, engine=self, value=value)  # type: ignore[arg-type]
         settings = get_settings()
-        prompt = wire_text(compose_engine_prompt(cfg)) + _CALL_ID_LINE
+        prompt = wire_text(with_call_frame(compose_engine_prompt(cfg), cfg)) + _CALL_ID_LINE
         telephony = {"provider": settings.bolna_telephony_provider, "format": "wav"}
         if settings.bolna_telephony_provider == "trunk":
             telephony["format"] = "linear16"
@@ -907,11 +956,12 @@ class BolnaEngine:
                                 "fallbacks": self._backup_model(),
                             },
                         },
-                        "synthesizer": self._synthesizer(cfg, voice),
-                        "transcriber": self._transcriber(cfg),
+                        "synthesizer": self._synthesizer(cfg, voice, cfg.language_primary),
+                        "transcriber": self._transcriber(cfg, cfg.language_primary),
                         "input": dict(telephony),
                         "output": dict(telephony),
                         "api_tools": _merged_tools(cfg, tools),
+                        **self._languages(cfg, voice),
                     },
                     "task_config": self._task_config(cfg),
                 }
@@ -932,10 +982,8 @@ class BolnaEngine:
         }
 
     @staticmethod
-    def _transcriber(cfg: AgentConfig) -> dict[str, Any]:
-        # One language: the model hears a caller speaking another, and Bolna's per-language
-        # switch needs a voice and a whole prompt for each.
-        language = _base_language(cfg.language_primary, CLEAR_PROVIDER)
+    def _transcriber(cfg: AgentConfig, tag: str) -> dict[str, Any]:
+        language = _base_language(tag, CLEAR_PROVIDER)
         provider, model = _BACKUP_HEARING
         backed = language in _BACKUP_HEARING_LANGUAGES and _held("gemini_api_key")
         return {
@@ -950,14 +998,47 @@ class BolnaEngine:
             else [],
         }
 
+    def _languages(self, cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
+        """Every language the agent takes, so a caller who changes to one is heard in it
+        (`customizations/multilingual-config-reference.md`). Left out for an agent of one
+        language: Bolna refuses a list of fewer than two, and describes no null.
+
+        One voice in all of them, because the caller is talking to one person. A v4 Flash voice
+        keeps its own language in the document: it speaks whatever script the reply is in, and
+        is listed under that language alone (`sarvam-voice.md`). No prompt of its own for any:
+        ours names the languages, and a second one would lack hard rule 5's answers."""
+        tags: dict[str, str] = {}
+        for tag in (cfg.language_primary, *cfg.languages_extra):
+            tags.setdefault(_base_language(tag, CLEAR_PROVIDER), tag)
+        if len(tags) < 2:
+            return {}
+        own_script = voice.spoken.model.startswith("bulbul:v4")
+        languages = {
+            key: {
+                "transcriber": self._transcriber(cfg, tag),
+                "synthesizer": self._synthesizer(
+                    cfg, voice, cfg.language_primary if own_script else tag
+                ),
+            }
+            for key, tag in tags.items()
+        }
+        return {
+            "multilingual_config": {
+                "enabled": True,
+                "active_language": _base_language(cfg.language_primary, CLEAR_PROVIDER),
+                "language_switch_trigger": "requested_or_auto_detected",
+                "languages": languages,
+            }
+        }
+
     @staticmethod
     def _backup_model() -> list[dict[str, Any]]:
         provider, model = _BACKUP_MODEL
         return [{"provider": provider, "model": model}] if _held("sarvam_voice_api_key") else []
 
     @staticmethod
-    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice) -> dict[str, Any]:
-        config = voice.provider_config(cfg.language_primary)
+    def _synthesizer(cfg: AgentConfig, voice: _AgentVoice, tag: str) -> dict[str, Any]:
+        config = voice.provider_config(tag)
         tuning = cfg.engine_byok_voice_tuning
         speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
         if speed is not None:
@@ -978,7 +1059,7 @@ class BolnaEngine:
             "fallbacks": [
                 {
                     "provider": voice.backup.spoken.provider,
-                    "provider_config": voice.backup.provider_config(cfg.language_primary),
+                    "provider_config": voice.backup.provider_config(tag),
                 }
             ]
             if voice.backup is not None
@@ -1234,6 +1315,13 @@ class BolnaEngine:
             if isinstance(prompt, str)
             else None,
             system_prompt_readable=isinstance(prompt, str),
+            # A prompt somebody gave one language in Bolna's own console, which a caller of that
+            # language is answered from.
+            alternate_prompts=tuple(
+                wire_text(said)
+                for entry in _language_entries(config)
+                if (said := _text(entry.get("system_prompt"))) is not None
+            ),
             greeting=wire_text(greeting) if isinstance(greeting, str) else "",
             greeting_readable="agent_welcome_message" in data,
             knowledge_base_refs=[],
@@ -1401,7 +1489,10 @@ class BolnaEngine:
             transcript_lines_unparsed=unparsed,
             billable_ready_at=ended if raw_status in _TERMINAL_RAW else None,
             engine_summary=_text(payload.get("summary")),
-            quality=parse_quality(_mapping(payload.get("latency_data")), usage),
+            quality=parse_quality(
+                _mapping(payload.get("latency_data")), usage, answered=answered_turns(turns)
+            ),
+            problem=_PROVIDER_REASONS.get(reason or ""),
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
@@ -1446,10 +1537,7 @@ class BolnaEngine:
 
     def placed_reference(self, snapshot: ExecutionSnapshot) -> str | None:
         """Our `calls.id`, sent with the dial and returned in `context_details`."""
-        if snapshot.raw_document is None:
-            return None
-        found = re.search(rb'"calevate_call_id":"([0-9a-f-]{36})"', snapshot.raw_document)
-        return found.group(1).decode() if found else None
+        return _our_call_id(snapshot.raw_document)
 
     def recording_source(self, snapshot: ExecutionSnapshot) -> EngineRecordingSource | None:
         """The recording behind our key: required on every request since the week of 30 Nov
@@ -1481,6 +1569,80 @@ class BolnaEngine:
             auth_hosts=frozenset({_API_HOST}),
         )
 
+    async def find_placed_call(
+        self, reference: str, *, agent_ref: EngineAgentRef | None = None
+    ) -> str | None:
+        """The call we placed under `reference` (our `calls.id`), or None when none was placed.
+
+        Bolna has no search by our id, but lists an agent's calls by when they were created
+        (`executions/get_executions.md`) and gives each one's `user_data` back in
+        `context_details` (`post-call/execution-payload.md`). Our id is a uuid7, minted just
+        before the dial, so it says when to look.
+
+        None is proof nobody was rung, so a list read short, or a call in it that does not say
+        which of ours it is, raises."""
+        try:
+            minted = uuid.UUID(reference)
+        except ValueError:
+            # The probe of a held engine: any answer will do.
+            await self.request("GET", "/user/me", route="/user/me")
+            return None
+        dialled = datetime.fromtimestamp((minted.int >> 80) / 1000, tz=UTC)
+        agents = [vendor_id(agent_ref)] if agent_ref else [r["id"] for r in await self._agents()]
+        unnamed = False
+        for raw in agents:
+            found = await self._executions(
+                raw,
+                dialled - _PLACED_BEFORE,
+                min(dialled + _PLACED_WITHIN, datetime.now(UTC)),
+                call_type="outbound",
+            )
+            for row in found.rows:
+                held = _text(row.get("id")) or ""
+                ours = _our_call_id(engine_document(row, engine=self.name))
+                if ours is None and held:
+                    # The list may be a summary; the call's own record is whole.
+                    whole = await self.get_execution(named_handle("bolna", held))
+                    ours = _our_call_id(whole.raw_document)
+                if ours == reference and held:
+                    return named_handle("bolna", held)
+                unnamed = unnamed or ours is None
+            if found.incomplete is not None:
+                raise _bad_response("The voice platform listed its calls only in part.")
+        if unnamed:
+            raise _bad_response("The voice platform listed a call without saying which it is.")
+        return None
+
+    async def _executions(
+        self, raw: str, start: datetime, until: datetime, **filters: str
+    ) -> _Listed:
+        """One agent's calls created between two moments, every page of them."""
+        rows: dict[str, dict[str, Any]] = {}
+        for page in range(1, _MAX_PAGES + 1):
+            payload = await self.request(
+                "GET",
+                f"/v2/agent/{raw}/executions",
+                route="/v2/agent/{id}/executions",
+                params={
+                    "from": start.isoformat(),
+                    "to": until.isoformat(),
+                    "page_number": page,
+                    "page_size": _PAGE_SIZE,
+                    **filters,
+                },
+            )
+            found = _rows(payload, "executions")
+            before = len(rows)
+            for row in found:
+                rows.setdefault(str(row.get("id")), row)
+            more = payload.get("has_more")
+            if more is not True:
+                short = not isinstance(more, bool) and len(found) >= _PAGE_SIZE
+                return _Listed(list(rows.values()), page, "full_page_suspected" if short else None)
+            if len(rows) == before:
+                return _Listed(list(rows.values()), page, "next_link_no_progress")
+        return _Listed(list(rows.values()), _MAX_PAGES, "page_cap_reached")
+
     async def list_executions(self, *, since: datetime) -> ExecutionListing:
         """Every call of every agent since `since`, one agent at a time: Bolna lists no
         account-wide history (`executions/get_executions.md`)."""
@@ -1488,46 +1650,25 @@ class BolnaEngine:
         reason: ListingIncompleteReason | None = None
         pages = 1
         snapshots: dict[str, ExecutionSnapshot] = {}
-        for row in await self._agents():
+        for agent in await self._agents():
             start = since.astimezone(UTC)
             while start < now:
                 until = min(start + _LISTING_STEP, now)
-                for page in range(1, _MAX_PAGES + 1):
-                    payload = await self.request(
-                        "GET",
-                        f"/v2/agent/{row['id']}/executions",
-                        route="/v2/agent/{id}/executions",
-                        params={
-                            "from": start.isoformat(),
-                            "to": until.isoformat(),
-                            "page_number": page,
-                            "page_size": _PAGE_SIZE,
-                        },
+                listed = await self._executions(agent["id"], start, until)
+                pages += listed.pages
+                reason = reason or listed.incomplete
+                for item in listed.rows:
+                    # A listed row may leave its agent out; it was asked for by agent.
+                    snapshot = self._snapshot(
+                        {**item, "agent_id": item.get("agent_id") or agent["id"]}
                     )
-                    pages += 1
-                    found = _rows(payload, "executions")
-                    before = len(snapshots)
-                    for item in found:
-                        # A listed row may leave its agent out; it was asked for by agent.
-                        agent = item.get("agent_id") or row["id"]
-                        snapshot = self._snapshot({**item, "agent_id": agent})
-                        snapshots.setdefault(snapshot.engine_call_id, snapshot)
-                    more = payload.get("has_more")
-                    if more is not True:
-                        if not isinstance(more, bool) and len(found) >= _PAGE_SIZE:
-                            reason = reason or "full_page_suspected"
-                        break
-                    if len(snapshots) == before:
-                        reason = reason or "next_link_no_progress"
-                        break
-                else:
-                    reason = reason or "page_cap_reached"
+                    snapshots.setdefault(snapshot.engine_call_id, snapshot)
                 start = until
         return ExecutionListing(
             snapshots=list(snapshots.values()),
             complete=reason is None,
             incomplete_reason=reason,
-            pages_fetched=max(pages, 1),
+            pages_fetched=pages,
         )
 
     def verify_webhook(

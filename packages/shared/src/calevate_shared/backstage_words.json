@@ -1,5 +1,5 @@
 {
-  "_about": "Names of what runs behind Calevate that a client must never read in an error (D-679): the voice platform, the speech and language models, the voice provider, and our own consoles. The API replaces any refusal text on a client path that contains one of these with a plain line (apps/api/core/client_copy.py), and tests/client_problem_text_test.py fails a raise site that writes one outside the operator files it lists. NOT here on purpose: Google, WhatsApp, Meta and Razorpay, which are services a business connects to its own account and must be able to read by name. Matched whole-word, case-insensitive. Founder-owned: add names here.",
+  "_about": "Names of what runs behind Calevate that a client must never read in an error (D-679): the voice platform, the phone carriers, the speech and language models, the voice provider, and our own consoles. The API replaces any refusal text on a client path that contains one of these with a plain line (apps/api/core/client_copy.py), and tests/client_problem_text_test.py fails a raise site that writes one outside the operator files it lists. NOT here on purpose: Google, WhatsApp, Meta and Razorpay, which are services a business connects to its own account and must be able to read by name. Matched whole-word, case-insensitive. Founder-owned: add names here.",
   "names": [
     "ThinnestAI",
     "Thinnest",
@@ -12,6 +12,9 @@
     "Anthropic",
     "Claude",
     "Pipecat",
+    "Bolna",
+    "Exotel",
+    "Plivo",
     "Langfuse",
     "Deepgram",
     "ElevenLabs"

@@ -41,9 +41,6 @@ const STATUS_WORDS: Record<string, string> = {
   failed: "Did not connect",
 };
 
-/** Still on the line: End call is offered. */
-const LIVE = ["queued", "ringing", "in_progress"];
-
 function length(seconds: number | null): string {
   if (seconds == null) return "";
   const m = Math.floor(seconds / 60);
@@ -154,7 +151,7 @@ function TestCallRow({
   // One End mutation serves every row, so its state counts only for the row it ended.
   const mine = end?.variables === call.call_id;
   const ending = mine && end?.isPending === true;
-  const live = end != null && LIVE.includes(call.status) && !(mine && end.isSuccess);
+  const live = end != null && call.can_end && !(mine && end.isSuccess);
   const words = wordsFor(STATUS_WORDS, call.status);
 
   return (

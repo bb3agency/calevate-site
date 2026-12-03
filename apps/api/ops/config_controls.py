@@ -67,12 +67,12 @@ FREE_TEXT: Final[dict[str, str]] = {
     "thinnest_in_call_default_model": (
         "a model id or console name from ThinnestAI's live list, checked when it is saved"
     ),
-    "bolna_webhook_source_ips": "a list of network addresses Bolna publishes",
+    "bolna_webhook_source_ips": "a list of network addresses the voice platform publishes",
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
-    "plivo_auth_id": "an id issued in the Plivo console",
-    "exotel_account_sid": "an id issued in the Exotel dashboard",
-    "exotel_api_host": "a server name from Exotel's account settings, checked by its pattern",
-    "exotel_flow_id": "a number from the Exotel dashboard, checked by its pattern",
+    "plivo_auth_id": "an id issued in the phone company's console",
+    "exotel_account_sid": "an id issued in the phone company's dashboard",
+    "exotel_api_host": "a server name the phone company gives, checked by its pattern",
+    "exotel_flow_id": "a number from the phone company's dashboard, checked by its pattern",
     "own_stack_stt_model": "a model name its provider publishes, with no list here",
     "own_stack_studio_tts_model": "a model name its provider publishes, with no list here",
     "object_store_bucket": "a bucket name chosen when the storage was created",

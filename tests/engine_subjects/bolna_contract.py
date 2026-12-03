@@ -130,7 +130,16 @@ _ADDED: Final[dict[str, Any]] = {
 _ADDED_FIELDS: Final[dict[tuple[str, str], Any]] = {
     # `customizations/auto-switch-multilingual-messages.md`, the agent's "Still there" message.
     ("ConversationConfig", "check_user_online_message"): _TEXT_BY_LANGUAGE,
+    # `customizations/multilingual-config-reference.md`, "Top-level fields".
+    ("MultilingualConfig", "language_switch_trigger"): {
+        "type": "string",
+        "enum": ["requested_or_auto_detected", "caller_requested"],
+    },
 }
+#: One language's hearing and voice may carry every field the agent's own may, backups included
+#: (the same page, "Per-language entry"; `customizations/fallback-models.md`, "Multilingual
+#: agents"). Their schema names only the few it needs.
+_PER_LANGUAGE: Final = {"transcriber": "Transcriber", "synthesizer": "Synthesizer"}
 #: `(schema, field) -> its schema` for what Get Agent answers beyond its own schema.
 #: `bolna-ai/mcp@71b83e1` `src/tools/graph-agents.ts` reads `agent_welcome_message` from the
 #: flat answer and puts everything but five fields back, so the rest of the body is there too.
@@ -203,6 +212,9 @@ def _document() -> dict[str, Any]:
     schemas.update(_ADDED)
     for (name, field), schema in {**_ADDED_FIELDS, **_ANSWERED}.items():
         schemas[name]["properties"].setdefault(field, schema)
+    for field, name in _PER_LANGUAGE.items():
+        entry = schemas["MultilingualLanguageEntry"]["properties"]
+        entry[field] = {"$ref": f"#/components/schemas/{name}"}
     return merged
 
 

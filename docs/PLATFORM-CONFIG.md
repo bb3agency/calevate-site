@@ -319,6 +319,8 @@ Turn it off before launch.
 `campaign_script_repair_rounds` (2, 1 to 5, live) is how many times Pip may repair a campaign
 script it wrote before giving up; the standby is never asked, since its 4,096-token ceiling cuts a
 whole Telugu script off (`apps/workers/campaign_script.py`).
+`caller_memory_calls_recalled` (3, 1 to 10, live, D-1098) is how many of a person's last calls an
+agent that remembers callers is told about, on an engine that keeps no memory of its own.
 D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:
 under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice_fallback.py`)
 `healer_voice_probe_max_chars` (40), `healer_voice_probe_minutes` (10),

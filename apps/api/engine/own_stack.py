@@ -24,6 +24,8 @@ from typing import Final
 from calevate_shared import spoken_lines
 from calevate_shared.engine import (
     DETAILS_VARIABLE,
+    EARLIER_CALLS_VARIABLE,
+    LAYER_SEPARATOR,
     NAME_VARIABLE,
     PHONE_VARIABLE,
     PLATFORM_CALL_VARIABLES,
@@ -32,6 +34,7 @@ from calevate_shared.engine import (
     AgentConfig,
     CallContext,
     call_details_value,
+    call_instructions,
     call_reason_value,
     call_variable_value,
     contact_call_variables,
@@ -39,6 +42,7 @@ from calevate_shared.engine import (
     phone_value,
     said_first_values,
     today_value,
+    without_this_call,
 )
 from calevate_shared.spoken_style import opening_in
 
@@ -216,6 +220,17 @@ def nudge_line(cfg: AgentConfig) -> str:
     return written or spoken_lines.lines("still_on_call")["en-IN"]
 
 
+def with_call_frame(composed: str, cfg: AgentConfig) -> str:
+    """`composed` (`compose_engine_prompt` of `cfg`) with our call rules in it, as both engines
+    on our keys run it: neither has call rules of its own, or a field for ours.
+
+    Our call frame and the agent's speech-habit block (`call_instructions`) go after every
+    rule and before this call's values: late enough to weigh, as ThinnestAI places them, and
+    still ahead of what changes per call, so the model's cached prefix covers them."""
+    rules = without_this_call(composed)
+    return f"{rules}{LAYER_SEPARATOR}{call_instructions(cfg)}{composed[len(rules) :]}"
+
+
 def in_call_model(cfg: AgentConfig) -> str:
     """The Gemini model this agent answers with: its own choice, else the platform's."""
     return cfg.engine_own_model or get_settings().thinnest_own_model_default
@@ -236,6 +251,7 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
         REASON_VARIABLE: call_reason_value(ctx.context_note),
         NAME_VARIABLE: call_variable_value(ctx.lead_name) if ctx.lead_name else "",
         TODAY_VARIABLE: today_value(datetime.now(UTC)),
+        EARLIER_CALLS_VARIABLE: ctx.earlier_calls,
         **said_first_values(opening),
     }
     blank = dict.fromkeys(PLATFORM_CALL_VARIABLES, "")
@@ -262,4 +278,5 @@ __all__ = [
     "own_key_state",
     "preview_line",
     "spoken_voice",
+    "with_call_frame",
 ]

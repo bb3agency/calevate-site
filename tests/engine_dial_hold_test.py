@@ -95,7 +95,7 @@ class _Engine(FakeEngine):
             raise unreachable_error(self.failure)
         return await super().start_outbound_call(ref, to, ctx)
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         self.probes += 1
         if self.down:
             raise unreachable_error(httpx.ConnectError("refused"))

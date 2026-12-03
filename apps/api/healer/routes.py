@@ -39,6 +39,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.handoff import india_handoff_number
+from apps.api.agents.service import can_forward_line
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -48,6 +49,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.base import uuid7
+from apps.api.engine import get_engine
 from apps.api.healer import (
     decisions,
     incidents,
@@ -339,14 +341,6 @@ class FallbackPhoneOut(_Out):
     forwarding_supported: bool
 
 
-def _forwarding_supported() -> bool:
-    from apps.api.agents.service import ForwardsLine
-    from apps.api.campaigns.engine_numbers import numbers_can_forward
-    from apps.api.engine import get_engine
-
-    return numbers_can_forward() or isinstance(get_engine(), ForwardsLine)
-
-
 async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
     row = (
         await session.execute(text("SELECT phone_e164, updated_at FROM heal_fallback_phones"))
@@ -354,7 +348,7 @@ async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
     return FallbackPhoneOut(
         phone_e164=row[0] if row else None,
         updated_at=row[1] if row else None,
-        forwarding_supported=_forwarding_supported(),
+        forwarding_supported=can_forward_line(get_engine()),
     )
 
 

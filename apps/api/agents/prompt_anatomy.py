@@ -34,9 +34,9 @@ from apps.api.kb.service import HeldDocument, held_documents
 LayerOwner = Literal["platform", "client", "per_call"]
 
 #: How caller memory stands on this agent. `kept_by_engine`: the engine keeps and supplies
-#: memory itself on each call, and the prompt carries only the rule not to invent one. An
-#: engine that keeps none gives no memory at all (D-973), so that agent is `off`.
-CallerMemory = Literal["off", "kept_by_engine"]
+#: memory itself on each call, and the prompt carries only the rule not to invent one.
+#: `from_our_calls`: each call brings what our own calls with that person said (D-1098).
+CallerMemory = Literal["off", "kept_by_engine", "from_our_calls"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +73,7 @@ LAYER_GUIDE: Final[dict[PromptLayer, LayerGuide]] = {
         "platform", True, "The greeting and notices already spoken, so they are not repeated."
     ),
     "caller_memory": LayerGuide(
-        "platform", True, "Never to invent an earlier call; the voice platform keeps them."
+        "platform", True, "When to bring up an earlier call, and never to invent one."
     ),
     "client_script": LayerGuide(
         "client", True, "The client's own script: who the agent is, its steps and its facts."
@@ -181,9 +181,11 @@ class AgentAnatomy:
 
 
 def caller_memory_of(cfg: AgentConfig) -> CallerMemory:
-    if cfg.caller_memory_enabled and cfg.caller_memory_in_engine:
-        return "kept_by_engine"
-    return "off"
+    if not cfg.caller_memory_enabled:
+        return "off"
+    if cfg.caller_memory_from_our_calls:
+        return "from_our_calls"
+    return "kept_by_engine" if cfg.caller_memory_in_engine else "off"
 
 
 def _published(row: Any) -> Published | None:

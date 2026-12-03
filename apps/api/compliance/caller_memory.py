@@ -1,12 +1,15 @@
 """Whether an agent may remember its callers: the switch's gates, not the memory.
 
-Caller memory is the engine's (D-973). `agents.caller_memory_enabled` publishes ThinnestAI
-`voice.pastConversations` as `recap` or `fresh` (`engine/thinnest.py`), and the engine keeps
-and forgets what earlier calls said. This module holds what decides whether the switch may
-be on and whether it counts: the SPDI refusal (D-507(b)), the owner's versioned statement
-(D-513, D-900, D-971), and `MEMORY_ON_SQL`, the one predicate every reader of the switch
-uses. It also lists the callers those agents may remember (`remembered_callers`, W7.3),
-from our own calls, because the engine offers no per-contact list yet (ThinnestAI Q6).
+`agents.caller_memory_enabled` is followed in one of two ways. ThinnestAI keeps the memory
+itself (D-973): its `voice.pastConversations` is published as `recap` or `fresh`
+(`engine/thinnest.py`). On our own keys the engine keeps none, so each call brings what our own
+calls with that person said, read at that moment (`crm/caller_lookup.earlier_calls`, D-1098),
+and switching memory off or erasing the caller stops it at the next call. This module holds
+what decides whether the switch may be on and whether it counts: the SPDI refusal (D-507(b)),
+the owner's versioned statement (D-513, D-900, D-971), and `MEMORY_ON_SQL`, the one predicate
+every reader of the switch uses. It also lists the callers those agents may remember
+(`remembered_callers`, W7.3), from our own calls: ThinnestAI offers no per-contact list yet
+(Q6), and elsewhere our calls are the memory.
 
 Our own store of notes is retired (D-973): nothing writes or reads `caller_memories` or
 `calls.caller_memory_state` any more. Rows written before then are still erased by DPDP

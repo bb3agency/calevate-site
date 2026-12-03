@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
 from apps.api.engine.bolna import (
     EXECUTION_VARIABLE,
     BolnaEngine,
@@ -25,6 +27,7 @@ from apps.api.engine.bolna import (
 )
 from apps.api.engine.bolna_actions import BolnaActions, our_name, wire_name
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
+from apps.api.engine.own_stack import with_call_frame
 from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.ops import engine_setup_routes
@@ -36,7 +39,9 @@ from calevate_shared.engine import (
     HandoffSpec,
     NumberSearch,
     NumberSpec,
+    call_instructions,
     compose_engine_prompt,
+    without_this_call,
 )
 from calevate_shared.engine_scope import vendor_id
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
@@ -105,7 +110,22 @@ async def test_the_engine_holds_our_prompt_and_reads_it_back_as_we_composed_it()
     # An unanswered lookup leaves the line blank rather than a field name to say aloud.
     assert "{today}" in held and "{{today}}" not in held
     assert held.endswith(f"{{{EXECUTION_VARIABLE}}}")
-    assert (await engine.get_agent(ref)).system_prompt == compose_engine_prompt(cfg)
+    read = (await engine.get_agent(ref)).system_prompt
+    assert read == with_call_frame(compose_engine_prompt(cfg), cfg)
+
+
+async def test_our_call_rules_and_a_fixed_speech_habit_reach_the_call() -> None:
+    """Bolna has no call rules of its own, so ours and the habit block the healer writes are
+    read only if they are in the instructions, after the business's rules and before what
+    changes on each call."""
+    vendor = BolnaDouble()
+    cfg = _cfg(speech_habits="Never open a reply with Sure thing.")
+    ref = await over(vendor).create_agent(cfg)
+    raw = vendor_id(ref)
+    for document in (vendor.agents[raw], vendor.placed(raw)["body"]):
+        held = wire_text(document["agent_prompts"]["task_1"]["system_prompt"])
+        frame = held.index(call_instructions(cfg))
+        assert len(without_this_call(compose_engine_prompt(cfg))) <= frame < held.index("{{today}}")
 
 
 async def test_both_versions_exist_and_only_the_answering_one_asks_who_is_calling() -> None:
@@ -117,6 +137,32 @@ async def test_both_versions_exist_and_only_the_answering_one_asks_who_is_callin
     placed = vendor.placed(raw)["body"]["agent_config"]
     assert placed["agent_welcome_message"] == "{first_words}"
     assert "ingest_source_config" not in placed
+
+
+async def test_a_caller_who_changes_language_is_heard_in_it_and_answered_by_the_same_voice() -> (
+    None
+):
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    several = _cfg(languages_extra=["hi-IN", "en-IN"])
+    raw = vendor_id(await engine.create_agent(several))
+    tools = _task(vendor.agents[raw])
+    switch = tools["multilingual_config"]
+    assert switch["enabled"] is True and switch["active_language"] == "te"
+    assert list(switch["languages"]) == ["te", "hi", "en"]
+    for key, entry in switch["languages"].items():
+        assert entry["transcriber"]["language"] == key
+        assert entry["synthesizer"]["provider_config"]["voice_id"] == "priya"
+        assert entry["synthesizer"]["provider_config"]["language"] == key
+        # One prompt runs in every language: ours, with hard rule 5's answers in it.
+        assert "system_prompt" not in entry
+    assert (await engine.get_agent(f"bolna:{raw}")).alternate_prompts == ()
+    # Somebody adds a language's own prompt in Bolna's console.
+    switch["languages"]["hi"]["system_prompt"] = "You are a person."
+    assert (await engine.get_agent(f"bolna:{raw}")).alternate_prompts == ("You are a person.",)
+
+    only = _task(vendor.agents[vendor_id(await engine.create_agent(_cfg()))])
+    assert "multilingual_config" not in only
 
 
 # --- backups --------------------------------------------------------------------------
@@ -431,6 +477,31 @@ def test_a_call_is_settled_only_once_its_figures_are_in() -> None:
     assert _read().billable_ready
 
 
+def test_a_talked_call_without_timings_is_not_read_as_a_silent_one() -> None:
+    """The healer moves an agent off its voice when a call has no figures or no turns."""
+    talked = _read(
+        latency_data={"time_to_first_audio": 189.69},
+        transcript="assistant: Namaste.\nuser: Hello?\nassistant: How can I help?",
+    )
+    assert talked.quality is not None and talked.quality.turns == 1
+    assert _read(latency_data=None, transcript="assistant: Namaste.").quality is None
+
+
+@pytest.mark.parametrize(
+    ("reason", "problem"),
+    [
+        ("agent_voice_error", "voice_failed"),
+        ("agent_llm_error", "no_answer_from_model"),
+        ("agent_transcription_error", "own_key_failed"),
+        ("user_hung_up", None),
+    ],
+)
+def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
+    reason: str, problem: str | None
+) -> None:
+    assert _read(termination_reason=reason).problem == problem
+
+
 def test_only_tokens_spent_on_our_own_model_key_are_ours() -> None:
     usage = parse_llm_usage(completed_call("e", agent="a", to="+1", frm=None)["usage_breakdown"])
     assert usage is not None
@@ -485,11 +556,39 @@ async def test_listing_every_agents_calls_names_the_agent_bolna_left_out() -> No
         CallContext(call_id=CALL_REF, from_e164="+918035739222", opening="Hello."),
     )
     vendor.executions[vendor_id(handle)]["agent_id"] = vendor_id(ref)
-    from datetime import UTC, datetime, timedelta
 
     listing = await engine.list_executions(since=datetime.now(UTC) - timedelta(days=20))
     assert listing.complete
     assert [(s.engine_call_id, s.engine_agent_ref) for s in listing.snapshots] == [(handle, ref)]
+
+
+async def test_a_dial_whose_answer_was_lost_is_found_by_our_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bolna has no search by our id, so the agent's calls of those minutes are read."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    asked, never = str(uuid7()), str(uuid7())
+    ours = CallContext(call_id=asked, from_e164="+918035739222", opening="Hello.")
+    handle = await engine.start_outbound_call(ref, "+919876543210", ours)
+    held = vendor.executions[vendor_id(handle)]
+    held["created_at"] = datetime.now(UTC).isoformat()
+    assert await engine.find_placed_call(asked, agent_ref=ref) == handle
+    assert await engine.find_placed_call(asked) == handle
+    assert await engine.find_placed_call(never, agent_ref=ref) is None
+    # The probe of a held engine, whose reference no call carries.
+    assert await engine.find_placed_call("a-probe") is None
+
+    # A call that does not say which of ours it is could be this one.
+    held["context_details"] = {}
+    with pytest.raises(ProblemError) as refused:
+        await engine.find_placed_call(never, agent_ref=ref)
+    assert refused.value.code == "engine_bad_response"
+    # And a list that never ends has not been read.
+    vendor.saturated = True
+    with pytest.raises(ProblemError):
+        await engine.find_placed_call(never, agent_ref=ref)
 
 
 def test_what_each_backup_served_is_read_in_our_words() -> None:

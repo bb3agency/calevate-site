@@ -65,6 +65,12 @@ def _error(status: int, message: str) -> httpx.Response:
     return httpx.Response(status, json={"error": status, "message": message})
 
 
+#: `sarvam-transcriber.md`, "Supported languages": the rest of Sarvam's fail the save here.
+_HEARD_BY_SARVAM: Final = frozenset(
+    ["en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "od", "as"]
+)
+
+
 class BolnaDouble:
     """Bolna's account, in memory."""
 
@@ -179,12 +185,20 @@ class BolnaDouble:
         if task["toolchain"]["pipelines"] != [["transcriber", "llm", "synthesizer"]]:
             return _error(400, "toolchain.pipelines must be array of arrays")
         hearing = tools["transcriber"]
-        if hearing["provider"] == "sarvam" and "-" in hearing["language"]:
-            return _error(400, f"Provided language: {hearing['language']} is not available")
+        switch = tools.get("multilingual_config") or {}
+        spoken = (switch.get("languages") or {}) if switch.get("enabled") else {}
+        if switch.get("enabled") and (
+            len(spoken) < 2 or switch.get("active_language") not in spoken
+        ):
+            return _error(400, "Invalid multilingual config")
+        for heard in (hearing, *(one["transcriber"] for one in spoken.values())):
+            if heard["provider"] == "sarvam" and heard["language"] not in _HEARD_BY_SARVAM:
+                return _error(400, f"Provided language: {heard['language']} is not available")
         terms = (hearing.get("keywords") or "").split(",")
         if len(terms) > 50 or any(len(term) > 64 for term in terms):
             return _error(400, "keyterms over the limit")
-        voices = [tools["synthesizer"], *(tools["synthesizer"].get("fallbacks") or [])]
+        speaking = [tools["synthesizer"], *(one["synthesizer"] for one in spoken.values())]
+        voices = [one for leg in speaking for one in (leg, *(leg.get("fallbacks") or []))]
         for voice in voices:
             chosen = voice["provider_config"]
             known = any(
@@ -393,6 +407,9 @@ class BolnaDouble:
             if row["agent_id"] == agent
             and start <= datetime.fromisoformat(row["created_at"]) <= end
         ]
+        if query.get("call_type"):
+            kind = query["call_type"]
+            rows = [row for row in rows if row["telephony_data"]["call_type"] == kind]
         if query.get("status"):
             rows = [row for row in rows if row["status"] == query["status"]]
         if self.saturated:

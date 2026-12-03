@@ -529,6 +529,10 @@ class Settings(BaseSettings):
     own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
     own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
     own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
+    #: Earlier calls with a caller an agent that remembers them is told about, where the engine
+    #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
+    #: every turn of the call.
+    caller_memory_calls_recalled: int = Field(default=3, ge=1, le=10)
     #: The developer workspace runs on ALL THREE of its own keys (full BYOK, scope `all`): our
     #: speech-to-text, language-model and voice accounts. NOT the Studio tier, which is our
     #: Cartesia key alone, switched on per client workspace (D-717). ThinnestAI sets full

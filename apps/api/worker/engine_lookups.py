@@ -64,6 +64,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.engine.own_stack import CALL_CLOCK
 from apps.api.engine.thinnest_actions import DELIVERED_AT_HEADER, SIGNATURE_HEADER, parse_call_start
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
@@ -214,7 +215,12 @@ async def lookup_answer(
                 session, tenant_id=tenant_id, caller_e164=caller_e164, engine_call_id=call_id
             )
             if verdict.test_id is None and not verdict.caller_hidden:
-                return await caller_variables(session, agent_id=agent_id, phone_e164=caller_e164)
+                return await caller_variables(
+                    session,
+                    agent_id=agent_id,
+                    phone_e164=caller_e164,
+                    recall=hosted_agent_limits(engine).recalls_our_calls,
+                )
         if verdict.test_id is not None:
             await queue_early_hang_up(tenant_id, verdict.test_id)
             return {}

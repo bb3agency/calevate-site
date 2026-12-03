@@ -1994,10 +1994,8 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
     """Ask the engine about this campaign's dials whose answer we lost. Returns how many
     were settled either way.
 
-    Our `calls.id` is the dial's `reference` and its `Idempotency-Key`
-    (`engine/thinnest.start_outbound_call`), so the engine is asked by it
-    (`GET /calls?reference=`, snapshots/2026-10-29/pages/api-reference/calls/list-calls.md:
-    484-493):
+    Every dial carries our `calls.id`, so the engine is asked by it
+    (`engine_delivery.FindsPlacedCalls`):
 
     * **found** — the call was placed. The ingest adopts our row (the reconciliation
       sweep's own job and key), and the contact settles from that call like any other.

@@ -94,12 +94,15 @@ class NamesPlacedCalls(Protocol):
 
 @runtime_checkable
 class FindsPlacedCalls(Protocol):
-    """An adapter that can look a call up by the id we placed it under (`ThinnestEngine`).
+    """An adapter that can look a call up by the id we placed it under .
 
+    `agent_ref` is the agent it was placed through, for an engine that keeps its calls by agent.
     `find_placed_call` returns the engine's handle, or None only when the engine positively
     holds no such call in the ambient workspace; any answer it cannot vouch for raises."""
 
-    async def find_placed_call(self, reference: str) -> str | None: ...
+    async def find_placed_call(
+        self, reference: str, *, agent_ref: str | None = None
+    ) -> str | None: ...
 
 
 def askable_handles() -> list[str]:

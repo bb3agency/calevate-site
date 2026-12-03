@@ -46,7 +46,7 @@ from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
 from apps.api.engine import get_engine
-from apps.api.engine.hosted_platform import settings_not_followed
+from apps.api.engine.hosted_platform import remembers_callers
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
@@ -966,7 +966,7 @@ async def caller_memory_paused(session: AsyncSession) -> AttentionSource:
     an older caller-memory statement (a LIVE state, like `low_credit`). It links to the
     first such agent's settings, where the statement is accepted once for the account. None
     where calls cannot use a memory: there is nothing to resume."""
-    if "caller_memory" in settings_not_followed(get_engine()):
+    if not remembers_callers(get_engine()):
         return AttentionSource(kind="caller_memory_paused", items=[], total=0)
     row = (await session.execute(text(_CALLER_MEMORY_PAUSED_SQL))).first()
     if row is None:

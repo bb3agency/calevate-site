@@ -240,6 +240,7 @@ from apps.workers.engine_outage import (
     OutageStreak,
     engine_unavailable,
 )
+from apps.workers.engine_signals import record_call_problem
 from apps.workers.extraction import (
     MODEL_FAILURE,
     CallSetting,
@@ -693,6 +694,14 @@ async def _ingest_stages(
     call_id = await _upsert_call(
         tenant_id, agent_id, snapshot, agent_ref, placed_as=placed_call_id(engine, snapshot)
     )
+    if snapshot.problem is not None:
+        await record_call_problem(
+            tenant_id,
+            agent_id,
+            engine_call_id=snapshot.engine_call_id,
+            kind=snapshot.problem,
+            at=snapshot.ended_at,
+        )
 
     # WHEN THE RECORD IS READY: the engine settles its execution record after disconnect,
     # so terminal is not ready and `billable_ready` is (D-31).
@@ -6601,9 +6610,13 @@ async def _placed_call_handle(
     out from either: the client's agents from its own, a trial-line test call and an agent
     published before D-693 from ours. The search is by our own unique call id, so the
     developer workspace cannot answer with another client's call."""
+    async with tenant_session(tenant_id) as session:
+        agent_ref = await session.scalar(
+            text("SELECT engine_agent_ref FROM calls WHERE id = :id"), {"id": call_id}
+        )
     for scope in dict.fromkeys([await workspace_for_tenant(tenant_id), None]):
         with in_workspace(scope):
-            handle = await engine.find_placed_call(str(call_id))
+            handle = await engine.find_placed_call(str(call_id), agent_ref=agent_ref)
         if handle is not None:
             return handle
     return None

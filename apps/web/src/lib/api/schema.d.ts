@@ -9887,7 +9887,7 @@ export interface paths {
         put?: never;
         /**
          * Forget one caller: file a DPDP erasure for the person on this call
-         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false because clearing the platform's memory of past conversations is not available yet.
+         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false where the platform keeps a memory of past conversations we cannot clear.
          */
         post: operations["forget_caller_v1_compliance_remembered_callers__call_id__forget_post"];
         delete?: never;
@@ -21216,7 +21216,7 @@ export interface components {
             /** Filler Lines Max */
             filler_lines_max: number;
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Nudge After Max S */
             nudge_after_max_s: number;
             /** Nudge After Min S */
@@ -22880,6 +22880,8 @@ export interface components {
              * Format: uuid
              */
             call_id: string;
+            /** Can End */
+            can_end: boolean;
             /** Duration S */
             duration_s: number | null;
             /** Has Recording */
@@ -23916,7 +23918,7 @@ export interface components {
             /** Emotions */
             emotions: string[];
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Previews Per Day */
             previews_per_day: number;
             /** Speed Max */
@@ -29391,11 +29393,8 @@ export interface components {
         ForgetCallerOut: {
             /** Already Open */
             already_open: boolean;
-            /**
-             * Engine Memory Cleared
-             * @constant
-             */
-            engine_memory_cleared: false;
+            /** Engine Memory Cleared */
+            engine_memory_cleared: boolean;
             /**
              * Request Id
              * Format: uuid
@@ -30204,7 +30203,7 @@ export interface components {
              * Caller Memory
              * @enum {string}
              */
-            caller_memory: "off" | "kept_by_engine";
+            caller_memory: "off" | "kept_by_engine" | "from_our_calls";
             /** Changed Since Publish */
             changed_since_publish: boolean | null;
             /** Documents */
@@ -45587,7 +45586,7 @@ export interface components {
             /** Models */
             models: string[];
             /** Not Followed */
-            not_followed: ("background_sound" | "caller_memory" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Old Model */
             old_model: string;
             /** Preview Text Max Chars */

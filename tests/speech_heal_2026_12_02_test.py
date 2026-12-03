@@ -484,6 +484,16 @@ async def test_the_sweep_queues_each_due_agent_once_an_hour(
 
 
 @pytest.mark.rls
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+async def test_an_agent_on_our_own_keys_is_healed_whatever_the_old_switch_says(
+    _on: None, monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "engine", engine)
+    monkeypatch.setattr(get_settings(), "thinnest_call_instructions", False)
+    assert (await worker._sweep(datetime.now(UTC))).startswith("due=")
+
+
+@pytest.mark.rls
 async def test_off_with_our_call_rules_off(_on: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "thinnest_call_instructions", False)
     assert await worker._sweep(datetime.now(UTC)) == "skipped:call_rules_off"

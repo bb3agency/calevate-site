@@ -41,6 +41,7 @@ from calevate_shared.engine import (
     ExecutionSnapshot,
     HandoffLeg,
     HandoffLegOutcome,
+    HandoffSpec,
     KBSourceRef,
     LlmCredentialPlacement,
     LlmProvider,
@@ -59,6 +60,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     TranscriptTurn,
     TurnTiming,
 )
@@ -245,6 +247,14 @@ def _spread(values: list[int]) -> tuple[int | None, int | None, int | None]:
     return ordered[len(ordered) // 2], ordered[min(last, int(len(ordered) * 0.9))], ordered[last]
 
 
+#: What a failed provider was for the caller, by what it does.
+_PROBLEMS: Final[dict[str, EngineProblemKind]] = {
+    "hearing": "own_key_failed",
+    "thinking": "no_answer_from_model",
+    "speaking": "voice_failed",
+}
+
+
 def report_quality(report: CallReport) -> CallQuality | None:
     heard = [t for t in report.timings if t.first_audio_ms is not None]
     if not report.timings and not report.interruptions:
@@ -354,6 +364,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             for index, turn in enumerate(said)
         ],
         quality=report_quality(report) if report else None,
+        problem=_PROBLEMS.get(report.failed_provider) if report else None,
         llm_usage=CallLlmUsage(
             input_tokens=report.spend.input_tokens,
             output_tokens=report.spend.output_tokens,
@@ -449,6 +460,30 @@ class PipecatEngine:
     ) -> None:
         await records.set_override(
             ref, opening_line=opening_line.strip(), system_prompt=system_prompt
+        )
+
+    async def forward_line(
+        self,
+        ref: EngineAgentRef,
+        *,
+        phone_e164: str,
+        line: str,
+        opening_line: str,
+        system_prompt: str,
+    ) -> None:
+        """Put every caller of this agent through to another phone. The phone company is asked
+        as the call opens (`worker/voice_service`), before any part of ours that may be what is
+        broken; the words are for a call it would not move."""
+        require_capability("in_call_handoff", engine=self)
+        await records.set_override(
+            ref,
+            opening_line=opening_line.strip(),
+            system_prompt=system_prompt,
+            forward=HandoffSpec(
+                destination_e164=phone_e164,
+                trigger="Straight after your greeting, whatever the caller says.",
+                spoken_line=line,
+            ),
         )
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
@@ -611,7 +646,7 @@ class PipecatEngine:
         """A call's id here IS its `calls.id`."""
         return str(records.parse_call_ref(snapshot.engine_call_id)[1])
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         """None is proof nobody was rung: the row is written before the phone company is asked.
         It is asked whether it answers at all, because the hold on a failing phone company is
         lifted by this call (`engine/outage.py`)."""

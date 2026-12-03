@@ -1,11 +1,11 @@
 """Client-realm endpoints for "What your agents remember" on Data rights (W7.3).
 
-The list is read from OUR calls (`caller_memory.remembered_callers`): the engine holds the
-memory itself (D-973) and has no documented per-contact list or delete (ThinnestAI Q6).
-"Forget this caller" therefore files the ordinary DPDP erasure for that person
-(`deletion.request_erasure`), which erases what we hold and asks the engine to delete the
-contact in the client's own workspace; whether that also clears the engine's memory of
-past conversations is not known, and the response says so in `engine_memory_cleared`
+The list is read from OUR calls (`caller_memory.remembered_callers`). "Forget this caller"
+files the ordinary DPDP erasure for that person (`deletion.request_erasure`). On our own keys
+that is the whole memory, because an agent is told only what our calls hold (D-1098).
+ThinnestAI holds its own (D-973) with no documented per-contact list or delete (Q6): the
+erasure asks it to delete the contact in the client's own workspace, and whether that clears
+its memory of past conversations is not known, so `engine_memory_cleared` is false there
 rather than letting the screen imply it.
 
 Forget is keyed by a call id, never a number: the caller's number never leaves the server
@@ -15,7 +15,7 @@ on this surface, in a URL, a body or a log (hard rule 6).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from calevate_shared.extraction import OutcomeTag
@@ -35,6 +35,8 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.settings import get_settings
+from apps.api.engine.hosted_platform import hosted_agent_limits
 
 router = APIRouter(prefix="/v1/compliance/remembered-callers", tags=["compliance"])
 
@@ -63,8 +65,8 @@ class RememberedCallersOut(Strict):
     #: More than `limit` callers: the newest are listed.
     more: bool
     limit: int
-    #: Whether Forget can also clear the engine's own memory. False until ThinnestAI
-    #: answers Q6 (a per-contact list and delete of past conversations).
+    #: Does Forget clear everything an agent remembers of the person? False where the voice
+    #: platform keeps a memory we cannot clear.
     engine_memory_clearable: bool
 
 
@@ -72,8 +74,12 @@ class ForgetCallerOut(Strict):
     request_id: UUID
     status: str
     already_open: bool
-    #: Always False today: see `RememberedCallersOut.engine_memory_clearable`.
-    engine_memory_cleared: Literal[False]
+    #: As `RememberedCallersOut.engine_memory_clearable`, once the erasure has run.
+    engine_memory_cleared: bool
+
+
+def _memory_is_our_calls() -> bool:
+    return hosted_agent_limits(get_settings().engine).recalls_our_calls
 
 
 @router.get(
@@ -104,7 +110,7 @@ async def list_remembered_callers(session: Session, principal: Reader) -> Rememb
         ],
         more=found.more,
         limit=REMEMBERED_CALLERS_LIMIT,
-        engine_memory_clearable=False,
+        engine_memory_clearable=_memory_is_our_calls(),
     )
 
 
@@ -118,8 +124,7 @@ async def list_remembered_callers(session: Session, principal: Reader) -> Rememb
         "Files the same erasure as Data rights for the other party of this call, by the "
         "call's id so no number is sent. It erases this account's records of the person "
         "and asks the voice platform to delete the contact; `engine_memory_cleared` is "
-        "false because clearing the platform's memory of past conversations is not "
-        "available yet."
+        "false where the platform keeps a memory of past conversations we cannot clear."
     ),
 )
 async def forget_caller(
@@ -160,5 +165,5 @@ async def forget_caller(
         request_id=record.id,
         status=record.status,
         already_open=record.already_open,
-        engine_memory_cleared=False,
+        engine_memory_cleared=_memory_is_our_calls(),
     )

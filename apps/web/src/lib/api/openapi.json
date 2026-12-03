@@ -11438,7 +11438,6 @@
             "items": {
               "enum": [
                 "background_sound",
-                "caller_memory",
                 "emotion",
                 "filler_lines",
                 "keeps_asking",
@@ -16191,6 +16190,10 @@
             "title": "Call Id",
             "type": "string"
           },
+          "can_end": {
+            "title": "Can End",
+            "type": "boolean"
+          },
           "duration_s": {
             "anyOf": [
               {
@@ -16221,7 +16224,8 @@
           "placed_at",
           "status",
           "duration_s",
-          "has_recording"
+          "has_recording",
+          "can_end"
         ],
         "title": "CampaignTestCallItem",
         "type": "object"
@@ -18793,7 +18797,6 @@
             "items": {
               "enum": [
                 "background_sound",
-                "caller_memory",
                 "emotion",
                 "filler_lines",
                 "keeps_asking",
@@ -33832,7 +33835,6 @@
             "type": "boolean"
           },
           "engine_memory_cleared": {
-            "const": false,
             "title": "Engine Memory Cleared",
             "type": "boolean"
           },
@@ -35969,7 +35971,8 @@
           "caller_memory": {
             "enum": [
               "off",
-              "kept_by_engine"
+              "kept_by_engine",
+              "from_our_calls"
             ],
             "title": "Caller Memory",
             "type": "string"
@@ -77675,7 +77678,6 @@
             "items": {
               "enum": [
                 "background_sound",
-                "caller_memory",
                 "emotion",
                 "filler_lines",
                 "keeps_asking",
@@ -108149,7 +108151,7 @@
     },
     "/v1/compliance/remembered-callers/{call_id}/forget": {
       "post": {
-        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false because clearing the platform's memory of past conversations is not available yet.",
+        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false where the platform keeps a memory of past conversations we cannot clear.",
         "operationId": "forget_caller_v1_compliance_remembered_callers__call_id__forget_post",
         "parameters": [
           {
