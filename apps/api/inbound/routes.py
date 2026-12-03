@@ -56,6 +56,7 @@ from apps.api.campaigns.workspace_routes import (
     part_focus,
     remember_test_number,
     saved_test_numbers,
+    test_call_item,
 )
 from apps.api.campaigns.workspace_routes import _proposal as proposal_out
 from apps.api.compliance.audit import write_audit
@@ -1104,22 +1105,14 @@ async def line_test_calls(
     await lines.read_line(session, line_id)
     rows = await session.execute(
         text(
-            "SELECT id, created_at, status, duration_s, recording_url IS NOT NULL FROM calls "
+            "SELECT id, created_at, status, duration_s, recording_url IS NOT NULL, "
+            "engine_call_id FROM calls "
             "WHERE inbound_line_id = :lid AND (trial_call OR paid_test_call) "
             "ORDER BY created_at DESC, id DESC LIMIT :n"
         ),
         {"lid": line_id, "n": TEST_CALLS_SHOWN},
     )
-    return [
-        CampaignTestCallItem(
-            call_id=r[0],
-            placed_at=r[1],
-            status=str(r[2]),
-            duration_s=r[3],
-            has_recording=bool(r[4]),
-        )
-        for r in rows
-    ]
+    return [test_call_item(r) for r in rows]
 
 
 @router.get(

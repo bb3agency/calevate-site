@@ -312,7 +312,7 @@ describe("one inbound line", () => {
       lineRoutes(line({ main_task: "Book visits.", script: SCRIPT }), {
         [`/v1/inbound-lines/${LINE_ID}/test-numbers`]: { numbers: ["+919876543210"] },
         [`/v1/inbound-lines/${LINE_ID}/test-calls`]: [
-          { call_id: CALL_ID, placed_at: "2026-11-16T05:00:00Z", status: "completed", duration_s: 64, has_recording: false },
+          { call_id: CALL_ID, placed_at: "2026-11-16T05:00:00Z", status: "completed", duration_s: 64, has_recording: false, can_end: false },
         ],
         [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", blocked_reason: null, blocked_rule: null, call_id: CALL_ID },
         // The Improve section reviews the latest test call.

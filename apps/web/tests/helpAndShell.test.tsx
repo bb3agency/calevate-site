@@ -220,6 +220,16 @@ describe("what your agents remember", () => {
     );
   });
 
+  it("promises nothing is left behind where the memory is our own call records", async () => {
+    await renderClientPage(<DataRightsPage />, {
+      ...base,
+      "/v1/compliance/remembered-callers": { ...LISTED, engine_memory_clearable: true },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Forget" }));
+    const dialog = await screen.findByRole("dialog", { name: /Forget Caller ending 4321/ });
+    expect(within(dialog).queryByText(/may stay until we can clear it/)).toBeNull();
+  });
+
   it("says memory is off with nobody listed", async () => {
     await renderClientPage(<DataRightsPage />, base);
     await screen.findByText("Memory is off. Every call starts fresh.");
