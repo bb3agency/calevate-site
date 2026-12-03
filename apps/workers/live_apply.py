@@ -51,6 +51,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import refresh
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import repin_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import engines_holding_credentials
 from apps.api.engine.answering import still_not_answering
@@ -192,8 +193,10 @@ async def _queue_retry(run_id: UUID, *, tenant_id: UUID, agent_id: UUID) -> None
 async def read_what_was_saved() -> None:
     """The settings and the founder's spoken style (D-744) as stored now, for a job a save queued:
     it must publish the saved value. Forced, because the shared version number a plain `refresh`
-    compares can itself be some seconds old."""
+    compares can itself be some seconds old. Call it before anything else is read: the job's
+    settings are pinned when it starts (`workers.settings`), and are pinned again here."""
     await refresh(force=True)
+    repin_settings()
     await refresh_spoken_style()
 
 

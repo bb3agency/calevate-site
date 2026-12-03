@@ -463,6 +463,14 @@ def settings_scope() -> Iterator[Settings]:
         _pinned.reset(token)
 
 
+def repin_settings() -> None:
+    """Hold today's settings for the rest of this unit of work instead of those it opened on.
+    For a job a save queued, after its `refresh` and before it reads anything else: its scope
+    opened before the refresh, so without this it works on the settings from before the save."""
+    if _pinned.get() is not None:
+        _pinned.set(_current_settings())
+
+
 def get_settings() -> Settings:
     """This process's EFFECTIVE settings: `os.environ`/.env → `platform_settings` → code
     default (PLATFORM-CONFIG §4's resolution order, minus the refusal, which belongs to
@@ -1085,6 +1093,7 @@ __all__ = [
     "is_public_callback_base",
     "platform_overrides",
     "readiness_missing_keys",
+    "repin_settings",
     "resolve_hmac_key",
     "runtime_config_missing_keys",
     "settings_scope",
