@@ -44,7 +44,7 @@ from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.providers import build_hearing, build_thinking, build_voice, last_words
-from voice_worker.recorder import Recorder, joined
+from voice_worker.recorder import joined, start_recording
 from voice_worker.settings import SAMPLE_RATE, WorkerSettings
 from voice_worker.stages import Ear, Mouth, Turns
 from voice_worker.tools import CallTools
@@ -76,13 +76,11 @@ class Call:
         self._api = api
         self._context = LLMContext()
         for turn in session.came_back.turns if session.came_back else ():
-            said: Any = {
-                "role": "user" if turn.speaker == "caller" else "assistant",
-                "content": turn.text,
-            }
-            self._context.add_message(said)
+            role = "user" if turn.speaker == "caller" else "assistant"
+            message: Any = {"role": role, "content": turn.text}
+            self._context.add_message(message)
         self.ledger = CallLedger(self._context)
-        self._recorder = Recorder() if session.recording_url is not None else None
+        self._recorder = start_recording() if session.recording_url is not None else None
         self.conductor = Conductor(
             session,
             self.ledger,

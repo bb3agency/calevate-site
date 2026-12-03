@@ -8,6 +8,7 @@ import logging
 import re
 import wave
 from pathlib import Path
+from typing import IO, Literal, cast
 
 import httpx
 import numpy as np
@@ -27,7 +28,7 @@ from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
-from voice_worker.recorder import Recorder
+from voice_worker.recorder import Recorder, start_recording
 
 from voice_worker_tests.conftest import session_for, worker_settings
 from voice_worker_tests.fake_carrier import claim_query
@@ -197,6 +198,31 @@ async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     recorder.add("agent", loud)
     recorder.discard()
     assert not path.exists()
+
+
+async def test_a_full_disk_costs_the_recording_and_never_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Full:
+        def write(self, _audio: bytes) -> int:
+            raise OSError(28, "No space left on device")
+
+        def close(self) -> None:
+            raise OSError(28, "No space left on device")
+
+    recorder = Recorder()
+    recorder._files["agent"].close()
+    recorder._files["agent"] = cast("IO[bytes]", Full())
+    for side in ("caller", "agent", "caller"):
+        recorder.add(cast("Literal['caller', 'agent']", side), bytes(320))
+    assert await recorder.finish() is None
+    recorder.discard()
+
+    def nowhere(**_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("voice_worker.recorder.tempfile.TemporaryDirectory", nowhere)
+    assert start_recording() is None
 
 
 # -- logs --------------------------------------------------------------------------------------

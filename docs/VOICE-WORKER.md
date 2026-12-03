@@ -93,6 +93,7 @@ before a release", says what it covers.
 | The caller speaks while a tool runs | The tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
+| The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
 | The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
 | The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
