@@ -665,7 +665,7 @@ jobs:
         # how a check starts being edited around instead of read.
         run: shellcheck -S warning $(git ls-files '*.sh')
 
-      - name: Both compose files are valid and address different projects
+      - name: Every compose file is valid and addresses a project of its own
         # `config` is client-side: it interpolates, merges and validates without a
         # daemon. The empty `.env` stands in for the one a human places from the secrets
         # manager — `compose.prod.yml` declares `env_file: [.env]`, so without a file
@@ -683,9 +683,19 @@ jobs:
           [[ -f .env ]] || : > .env
           docker compose -f compose.prod.yml config -q
           docker compose -f docker-compose.yml config -q
+          # The call loop's file (D-1097). Both its services carry a profile, and `.env.voice` is
+          # placed by hand on the one server that runs it.
+          [[ -f .env.voice ]] || : > .env.voice
+          docker compose -f compose.voice.yml --profile a --profile b config -q
           prod=$(docker compose -f compose.prod.yml config --format json | jq -r '.name')
           dev=$(docker compose -f docker-compose.yml config --format json | jq -r '.name')
           printf 'prod project: %s\ndev project:  %s\n' "$prod" "$dev"
+          voice=$(docker compose -f compose.voice.yml config --format json | jq -r '.name')
+          if [[ "$voice" == "$prod" || "$voice" == "$dev" ]]; then
+            echo "::error::compose.voice.yml declares the project '$voice', which another file has."
+            echo "::error::A deploy of the API would then restart a process with callers on it."
+            exit 1
+          fi
           if [[ "$prod" == "$dev" ]]; then
             echo "::error::both compose files declare the project '$prod'. Both define a"
             echo "::error::'redis' service and only the prod one persists it, so a bare"
