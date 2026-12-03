@@ -668,10 +668,15 @@ def _moved(wanted: Mapping[str, Any], held: Mapping[str, Any]) -> list[str]:
     return list(dict.fromkeys(moved))
 
 
+def _prompt_of(document: Mapping[str, Any]) -> str | None:
+    prompt = _mapping(_mapping(document.get("agent_prompts")).get("task_1")).get("system_prompt")
+    return prompt if isinstance(prompt, str) else None
+
+
 def _keeps_the_answers(document: Mapping[str, Any]) -> bool:
     """Does its prompt still carry hard rule 5's truthful answers?"""
-    prompt = _mapping(_mapping(document.get("agent_prompts")).get("task_1")).get("system_prompt")
-    return isinstance(prompt, str) and carries_truthful_answer_floor(wire_text(prompt))
+    prompt = _prompt_of(document)
+    return prompt is not None and carries_truthful_answer_floor(wire_text(prompt))
 
 
 def wire_text(words: str) -> str:
@@ -1311,6 +1316,18 @@ class BolnaEngine:
     ) -> None:
         body = self._agent_body(cfg, placed=True, voice=voice, tools=tools)
         await self.save_placed_version(raw, body)
+        # A publish reads back the version that answers (`agents/verification`); every call we
+        # place runs on this one, and nobody may be rung by an agent that could deny being an AI.
+        held = await self._read_placed(raw)
+        if held is not None and _prompt_of(held) is not None and not _keeps_the_answers(held):
+            raise ProblemError(
+                kind="dependency",
+                code="engine_publish_not_applied",
+                title="The voice platform is not running this change",
+                detail="The calls this agent places did not take the saved instructions.",
+                remediation="Publish the agent again.",
+                failure_stage="CORE_LOGIC",
+            )
 
     async def edit_tools(
         self, raw: str, change: Callable[[dict[str, Any]], dict[str, Any]]
