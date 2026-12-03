@@ -185,6 +185,9 @@ class BoughtNumberOut(BaseModel):
     monthly_rental_usd: str
     #: What the client pays a month from today; null while no price is set.
     client_inr_per_month: Decimal | None
+    #: What became of the client's first month: `covered` while it still pays for the number this
+    #: one replaces.
+    first_period: RentalOutcome | None
     #: The inbound line that answers it; null for a number that only makes calls, or while the
     #: client has no line.
     answered_by_line: str | None
@@ -496,7 +499,7 @@ async def buy_number(
                 )
     # The number is ours from here whatever fails below, so its record is already committed.
     async with tenant_session(tenant_id) as scoped:
-        price = await _price_bought(
+        priced = await _price_bought(
             scoped,
             tenant_id=tenant_id,
             number_id=bought.number_id,
@@ -526,14 +529,15 @@ async def buy_number(
             str(bought.purchase_price_usd) if bought.purchase_price_usd is not None else None
         ),
         monthly_rental_usd=str(payload.monthly_price_usd),
-        client_inr_per_month=price,
+        client_inr_per_month=priced.inr_per_month,
+        first_period=priced.first_period,
         answered_by_line=line,
     )
 
 
 async def _price_bought(
     session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engine: str
-) -> Decimal | None:
+) -> number_accounts.ClientPrice:
     """Charge the client for a number just bought. A failure leaves it unpriced, which the daily
     number check prices from its next renewal, rather than failing a purchase that happened."""
     try:
@@ -541,16 +545,15 @@ async def _price_bought(
             await new_numbers.given(
                 session, tenant_id=tenant_id, number_id=number_id, engine=engine
             )
-            priced = await number_accounts.price_from_today(
+            return await number_accounts.price_from_today(
                 session, tenant_id=tenant_id, number_id=number_id
             )
-            return priced.inr_per_month
     except Exception as exc:
         log.error(
             "number_bought_not_priced",
             extra={"number_id": str(number_id), "error": type(exc).__name__},
         )
-        return None
+        return number_accounts.ClientPrice(inr_per_month=None, first_period=None)
 
 
 @router.post(

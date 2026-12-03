@@ -35,6 +35,7 @@ import {
   type NumberEngine,
   type RecordApplication,
 } from "@/lib/api/newNumbers";
+import { lookup } from "@/lib/lookup";
 
 const KIND: Record<string, string> = {
   gst: "GST certificate",
@@ -221,13 +222,13 @@ function Files({ tenantId, papers }: { tenantId: string; papers: JourneyDetail["
         {papers.map((paper) => (
           <li key={paper.id} className="flex flex-wrap items-center justify-between gap-3">
             <span className="min-w-0 text-body text-ink [overflow-wrap:anywhere]">
-              {KIND[paper.kind] ?? paper.kind}
+              {lookup(KIND, paper.kind) ?? paper.kind}
             </span>
             <button
               type="button"
               className={SECONDARY_BUTTON_SM}
               disabled={opening === paper.id}
-              aria-label={`Open the ${KIND[paper.kind] ?? "certificate"}`}
+              aria-label={`Open the ${lookup(KIND, paper.kind) ?? "certificate"}`}
               onClick={() => {
                 setOpening(paper.id);
                 setError(null);
@@ -362,7 +363,10 @@ function RecordForm({
         <select
           className={FIELD}
           value={status}
-          onChange={(event) => setStatus(event.target.value as RecordApplication["status"])}
+          onChange={(event) => {
+            const chosen = RESULT.find((one) => one.value === event.target.value);
+            if (chosen) setStatus(chosen.value);
+          }}
         >
           {RESULT.map((one) => (
             <option key={one.value} value={one.value}>

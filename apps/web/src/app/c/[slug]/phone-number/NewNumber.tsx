@@ -76,7 +76,7 @@ function Body({ task }: { task: NewNumber }) {
     case "business":
       return (
         <Says
-          lead="It will be rented in your business's name, so we check your business first."
+          lead="We rent it in your name, so we check your business first."
           action={
             <Link href={href(verify)} className={`${PRIMARY_BUTTON} ${FULL}`}>
               Verify your business
@@ -92,7 +92,7 @@ function Body({ task }: { task: NewNumber }) {
       return (
         <Says
           number={task.e164}
-          lead="This is your new number. Confirm it, so your agents can call from it."
+          lead="Confirm it, so your agents can call from it."
           action={
             <Link href={href(`${verify}#calling-numbers`)} className={`${PRIMARY_BUTTON} ${FULL}`}>
               Confirm it
@@ -118,7 +118,7 @@ function Body({ task }: { task: NewNumber }) {
       return <Callers task={task} />;
     default:
       return task.e164 ? (
-        <Says number={task.e164} lead="This is your new number. We will write to you when it starts answering.">
+        <Says number={task.e164} lead="It is yours. We will write when it starts answering.">
           {task.old_e164 && (
             <p className="text-body text-ink-muted">
               Keep giving people {formatPhone(task.old_e164)} until then.
@@ -126,7 +126,7 @@ function Body({ task }: { task: NewNumber }) {
           )}
         </Says>
       ) : (
-        <Says lead="We are getting your new number. There is nothing for you to do now.">
+        <Says lead="We are getting it for you. Nothing to do now.">
           {task.old_e164 && <KeepsWorking number={task.old_e164} />}
         </Says>
       );
@@ -164,12 +164,13 @@ function KeepsWorking({ number }: { number: string }) {
 
 const CERTIFICATE_LEAD: Record<CertificateKind, string> = {
   gst: "We also need your GST certificate.",
-  registration: "We also need your Certificate of Incorporation or your Udyam certificate.",
+  registration: "We also need your company or Udyam certificate.",
 };
 
 function Certificate({ wanted }: { wanted: CertificateKind }) {
   const { session } = useClientRealm();
   const upload = useUploadKycDocument(session);
+  useActionFeedback(upload, { errorDisplay: "inline", successToast: "Certificate sent" });
   const write = useWriteAccess(session, "org:manage", "send a certificate");
   const [kind, setKind] = useState<"incorporation" | "udyam">("incorporation");
   const [sending, setSending] = useState<{ file: File; percent: number | null } | null>(null);
@@ -245,7 +246,7 @@ function Callers({ task }: { task: NewNumber }) {
         </ul>
       )}
       <p className="max-w-prose text-body text-ink-muted">
-        Change it on your website, Google and anywhere else people find you.
+        Change it on your website, Google and your cards too.
       </p>
       <RestrictionNote reason={write.reason} />
       <ActionButton

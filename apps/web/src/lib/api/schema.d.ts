@@ -20580,6 +20580,8 @@ export interface components {
             e164: string;
             /** Engine Number Ref */
             engine_number_ref: string;
+            /** First Period */
+            first_period: ("charged" | "invoiced" | "replayed" | "closed" | "trial" | "before_first_period" | "covered") | null;
             /**
              * Id
              * Format: uuid

@@ -8581,6 +8581,26 @@
             "title": "Engine Number Ref",
             "type": "string"
           },
+          "first_period": {
+            "anyOf": [
+              {
+                "enum": [
+                  "charged",
+                  "invoiced",
+                  "replayed",
+                  "closed",
+                  "trial",
+                  "before_first_period",
+                  "covered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Period"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8621,6 +8641,7 @@
           "purchase_price_usd",
           "monthly_rental_usd",
           "client_inr_per_month",
+          "first_period",
           "answered_by_line"
         ],
         "title": "BoughtNumberOut",
