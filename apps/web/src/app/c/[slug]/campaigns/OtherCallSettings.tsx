@@ -8,7 +8,7 @@
  *   platform's 09:00-21:00 IST). Until the owner changes them they are the business's own from
  *   Leads & hours, and saving them unchanged keeps following those (null on the wire); and
  *   optionally a day and time to start (the existing Start later).
- * - If nobody answers: try again at the same time the next day until they are reached, on up to
+ * - If nobody answers: the retries as they are until one is picked; a try a day, on up to
  *   as many days as the console's most tries (`GET /v1/campaigns/limits`), while a day's gap is
  *   one of the gaps it allows, so this is the existing policy
  *   `max_attempts = days, gaps = [1440] * (days - 1)`. Unending retries are not offered: calling
@@ -37,7 +37,7 @@ import { useCampaignPurpose } from "@/lib/api/compliancePack";
 import { useClientRealm } from "@/lib/api/session";
 
 import { AtOnceHint } from "./CampaignSettings";
-import { campaignNumbers } from "./NewCampaignSteps";
+import { campaignNumbers, describeRetry } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap } from "./campaignForm";
 
 import { FoldSection } from "./FoldSection";
@@ -56,10 +56,13 @@ import {
 } from "./callingWindow";
 
 const DAY_MINUTES = 1440;
+/** The retries the campaign has now, when they are not one try a day. */
+const AS_SET = 0;
 
+/** The days a one-try-a-day policy keeps trying, or `AS_SET` for any other policy. */
 function retryDays(policy: { max_attempts: number; gaps_minutes?: number[] }): number {
   const daily = (policy.gaps_minutes ?? []).every((g) => g === DAY_MINUTES);
-  return daily ? policy.max_attempts : 0;
+  return daily ? policy.max_attempts : AS_SET;
 }
 
 export function OtherCallSettings({
@@ -103,7 +106,13 @@ export function OtherCallSettings({
   const limits = useCampaignLimits(session);
   // A try a day needs a day's gap on the menu; without one only a single try is offered.
   const maxDays = limits.retry_gap_choices.includes(DAY_MINUTES) ? limits.max_retry_attempts : 1;
-  const [days, setDays] = useState(retryDays(retryPolicy) || maxDays);
+  // Unchosen, the retries stay as they are: a save of the hours or the calls at once must not
+  // turn "3 tries, 30 min then 2 hours apart" into a call a day.
+  const [pickedDays, setPickedDays] = useState<number | null>(null);
+  const retriesNow = describeRetry(retryPolicy);
+  useEffect(() => setPickedDays(null), [retriesNow]);
+  const storedDays = retryDays(retryPolicy);
+  const asSet = storedDays === AS_SET || storedDays > maxDays;
   const callLines = useMyCallLines(session);
   const cap = concurrencyCap(callLines.data?.call_lines, limits.max_concurrency);
   const numbers = useCampaignNumbers(session);
@@ -138,7 +147,9 @@ export function OtherCallSettings({
       // following them when the business changes them.
       calling_hours: followsHours ? null : { start, end },
       calling_days: followsDays ? null : inWeekOrder(callDays),
-      retry_policy: { max_attempts: days, gaps_minutes: Array(days - 1).fill(DAY_MINUTES) },
+      ...(pickedDays
+        ? { retry_policy: { max_attempts: pickedDays, gaps_minutes: Array(pickedDays - 1).fill(DAY_MINUTES) } }
+        : {}),
       concurrency: clampConcurrency(atOnce, cap, limits.max_concurrency),
       ...(numberEditable ? { number_id: numberId || null } : {}),
     });
@@ -225,15 +236,16 @@ export function OtherCallSettings({
 
         <div>
           <h3 className="text-body font-semibold text-ink">If nobody answers</h3>
-          <p className="mt-0.5 text-meta text-ink-muted">Try again at the same time the next day.</p>
+          <p className="mt-0.5 text-meta text-ink-muted">Try again on another day.</p>
           <label className="mt-2 block text-meta font-medium text-ink">
             Keep trying for
             <select
               className={`${FIELD} mt-1 block`}
-              value={days}
+              value={pickedDays ?? (asSet ? AS_SET : storedDays)}
               disabled={disabled}
-              onChange={(e) => setDays(Number(e.target.value))}
+              onChange={(e) => setPickedDays(Number(e.target.value) || null)}
             >
+              {asSet && <option value={AS_SET}>As now: {retriesNow}</option>}
               {Array.from({ length: maxDays }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n === 1 ? "1 day (no retry)" : `${n} days`}
