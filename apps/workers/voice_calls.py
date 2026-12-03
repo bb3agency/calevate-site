@@ -30,11 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
-from apps.api.engine.carriers import RING_SECONDS, CarrierEvent, carrier, read_event
+from apps.api.engine.carriers import CarrierEvent, carrier, read_event
 from apps.api.engine.voice_parts import earlier_report
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
@@ -48,8 +49,9 @@ log = get_logger(__name__)
 #: puts the recording away first, then tries its report for about five minutes
 #: (`apps/voice-worker/voice_worker/api_client.py`).
 REPORT_GRACE: Final = timedelta(minutes=10)
-#: How long a dial nothing was heard of is left before the phone company is asked.
-UNHEARD_AFTER: Final = timedelta(seconds=RING_SECONDS * 4)
+#: How many times its ringing a dial nothing was heard of is left before the phone company is
+#: asked.
+_UNHEARD_RINGS: Final = 4
 #: How long past its own limit a call is left before the phone company is asked.
 OVERRUN: Final = timedelta(minutes=5)
 #: The longest a call the phone company has no record of stays open.
@@ -381,7 +383,8 @@ async def _unopened_caller(event: CarrierEvent) -> str:
 
 def _due(row: CallRow, now: datetime) -> bool:
     if row.opened_at is None:
-        return now - row.created_at >= UNHEARD_AFTER
+        ringing = timedelta(seconds=get_settings().own_loop_ring_seconds)
+        return now - row.created_at >= ringing * _UNHEARD_RINGS
     if row.handed_over_at is not None and row.carrier_over_at is None:
         return now - row.handed_over_at >= OVERRUN
     if row.carrier_over_at is not None:

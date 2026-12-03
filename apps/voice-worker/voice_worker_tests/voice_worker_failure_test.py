@@ -8,13 +8,13 @@ import time
 
 import httpx
 import pytest
-from voice_worker.lines import line_for
+from calevate_shared import voice_lines
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, start_stand
 from voice_worker_tests.doubles import Reply
 
-SAY_AGAIN = line_for("say_again", "te-IN")
-TROUBLE = line_for("trouble", "te-IN")
+SAY_AGAIN = voice_lines.said("say_again", "te-IN").text
+TROUBLE = voice_lines.said("trouble", "te-IN").text
 
 
 async def test_a_stalled_answer_is_asked_for_again(stand: Stand) -> None:

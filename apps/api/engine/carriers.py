@@ -51,8 +51,6 @@ from apps.api.reliability.call_claims import (
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
 
-#: How long a dialled phone rings before it counts as unanswered.
-RING_SECONDS: Final = 30
 #: How long a transfer left for the phone company to collect is kept. It asks as soon as our
 #: stream has closed.
 TRANSFER_WAITS_S: Final = 60
@@ -359,7 +357,7 @@ class PlivoCarrier:
                 "answer_method": "POST",
                 "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
                 "hangup_method": "POST",
-                "ring_timeout": RING_SECONDS,
+                "ring_timeout": get_settings().own_loop_ring_seconds,
                 "time_limit": time_limit_s,
             },
         )
@@ -794,7 +792,6 @@ def install_carrier(instance: Carrier | None) -> None:
 
 
 __all__ = [
-    "RING_SECONDS",
     "Carrier",
     "CarrierEvent",
     "ExotelCarrier",

@@ -40,7 +40,7 @@ from calevate_shared.call_script import (
     SPECIAL_TARGETS,
     STAGE_TITLE_MAX,
 )
-from calevate_shared.call_words import LivePattern, say
+from calevate_shared.call_words import Live, LivePattern, say, words
 from calevate_shared.device_paths import (
     Platform,
     depends_on_device,
@@ -76,16 +76,7 @@ from apps.api.agents.script_plan import (
 
 #: A call whose job is getting people to start or keep using something. English, because
 #: what a call is for is written in English (the owner's brief or Pip's main task).
-_ADOPTION: Final = re.compile(
-    r"\b(?:start(?:ed|s)?|begin|began|keep|kept|stop(?:ped|s)?|still|are|is|not|been)\s+"
-    r"using\b"
-    r"|\b(?:check|see|find\s+out|know)\w*\s+(?:if|whether)\b[^.]{0,80}"
-    r"\b(?:us(?:e|es|ing)|install\w*|set\s*up|activated?)\b"
-    r"|\badopt(?:ion|ing|s)?\b|\bonboard(?:ing)?\b"
-    r"|\bactivat\w+\b[^.]{0,30}\b(?:account|app|card|service|plan|membership)\b"
-    r"|\bguid\w+\b[^.]{0,40}\b(?:install|set\s*(?:it\s+)?up|download)\w*\b",
-    re.IGNORECASE,
-)
+_ADOPTION: Final = LivePattern(lambda: say("owner_plan_shapes._ADOPTION"), re.IGNORECASE)
 
 CHECK_KEY: Final = "where-they-are"
 GOING_KEY: Final = "how-it-is-going"
@@ -157,10 +148,7 @@ ADOPTION_REASON_FIELD: Final = ExtractionField(
 
 #: The sentence that introduces the owner's list of why people do not start ("the reasons
 #: farmers are not using it:", "why they have not started yet"). English: the main task is.
-_REASONS_LEAD: Final = re.compile(
-    r"\breasons?\b|\bwhy\b|\b(?:not|n't|never)\s+(?:\w+\s+){0,2}(?:us(?:e|ing)|start\w*)\b",
-    re.IGNORECASE,
-)
+_REASONS_LEAD: Final = LivePattern(lambda: say("owner_plan_shapes._REASONS_LEAD"), re.IGNORECASE)
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+")
 #: Where a numbered list starts, as `owner_plan.numbered_items` reads one.
 _FIRST_ITEM: Final = re.compile(r"(?:^|(?<=\s))1[.)]\s+", re.MULTILINE)
@@ -173,30 +161,22 @@ REASON_CHOICE_MAX: Final = 80
 #: Matched on the owner's own words for the reason; what the answer says comes from the
 #: owner's facts and task, so no business's reasons are written here. First match wins: a
 #: store reason often also says "cannot start".
-_REASON_ANSWERS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+_REASON_ANSWERS: Final[tuple[tuple[LivePattern, str], ...]] = (
     (
-        re.compile(
-            r"\b(?:stores?|play\s*store|app\s*store)\b|\bcan(?:not|'t)\s+find\b|\bsearch",
-            re.IGNORECASE,
-        ),
+        LivePattern(lambda: say("owner_plan_shapes._REASON_ANSWERS.store"), re.IGNORECASE),
         "say what the owner says about where it is found (not in a store where they say so), "
         "then go on to the set-up for their device",
     ),
     (
-        re.compile(r"\bforg[eo]t\w*|\bremember", re.IGNORECASE),
+        LivePattern(lambda: say("owner_plan_shapes._REASON_ANSWERS.forgot"), re.IGNORECASE),
         "remind them in one sentence what it does, from the facts",
     ),
     (
-        re.compile(
-            r"\b(?:understand|unclear|confus\w*)|\bnot\s+clear\b|\bwhat\s+(?:it|the\s+\w+)\s+does\b",
-            re.IGNORECASE,
-        ),
+        LivePattern(lambda: say("owner_plan_shapes._REASON_ANSWERS.unclear"), re.IGNORECASE),
         "say in one line what it does, from the facts",
     ),
     (
-        re.compile(
-            r"\bstart\w*|\bbegin\w*|\bhow\s+to\b|\bset\s*up\b|\bdifficult|\bstuck", re.IGNORECASE
-        ),
+        LivePattern(lambda: say("owner_plan_shapes._REASON_ANSWERS.starting"), re.IGNORECASE),
         "offer to do it together now, then go on to the set-up",
     ),
 )
@@ -224,7 +204,7 @@ def owner_reason_answers(text: str) -> tuple[tuple[str, str], ...]:
 
 
 #: The case an owner's list ends with for every other answer.
-_CATCH_ALL: Final = re.compile(r"^\s*(?:any\s+)?(?:other|anything\s+else|else)\b", re.IGNORECASE)
+_CATCH_ALL: Final = LivePattern(lambda: say("owner_plan_shapes._CATCH_ALL"), re.IGNORECASE)
 
 
 def owner_reasons(text: str) -> tuple[str, ...]:
@@ -256,13 +236,13 @@ def reason_answer(reason: str) -> str:
 
 
 #: Who the owner's reason is about, which a choice leaves out ("They forgot" is "Forgot").
-_REASON_SUBJECT: Final = re.compile(
-    r"^(?:they|he|she|i|we|the\s+(?:person|customer|caller|user)s?)\s+", re.IGNORECASE
+_REASON_SUBJECT: Final = LivePattern(
+    lambda: say("owner_plan_shapes._REASON_SUBJECT"), re.IGNORECASE
 )
 #: "looked for it in the store and could not find it": the clause after the join says the
 #: reason when it is the one with the "not" in it, or follows a "but".
 _REASON_JOIN: Final = re.compile(r"\s+(and|but)\s+", re.IGNORECASE)
-_NEGATION: Final = re.compile(r"\b(?:not|never|no)\b|n't\b|\bcannot\b", re.IGNORECASE)
+_NEGATION: Final = LivePattern(lambda: say("owner_plan_shapes._NEGATION"), re.IGNORECASE)
 _CONTRACTIONS: Final = (
     (re.compile(r"\bcould not\b", re.I), "couldn't"),
     (re.compile(r"\bdid not\b", re.I), "didn't"),
@@ -273,10 +253,7 @@ _CONTRACTIONS: Final = (
 #: The most words a choice keeps: a label a results table shows, not the owner's sentence,
 #: which the step carries with its answer (`why_intent`, `owner_reason_answers`).
 REASON_CHOICE_WORDS: Final = 5
-_CHOICE_TAIL: Final = re.compile(
-    r"(?:\s+(?:the|a|an|to|of|in|on|for|or|and|what|how|which|where|why|about\s+it))+$",
-    re.IGNORECASE,
-)
+_CHOICE_TAIL: Final = LivePattern(lambda: say("owner_plan_shapes._CHOICE_TAIL"), re.IGNORECASE)
 
 
 def reason_choice(reason: str) -> str:
@@ -330,16 +307,9 @@ def adoption_reason_field(text: str) -> ExtractionField:
 
 #: A step that asks whether it is set up or used, which the check step already asks (Rytu
 #: Khata, 28 Nov 2026: "Check Installation" as step 3 after "Where they are").
-_STATUS_STEP: Final = re.compile(
-    r"\b(?:check|confirm|verify|ask|see)\w*\b[^.]{0,40}\b(?:install\w*|using|uses?|set\s*up|"
-    r"registered|status|started)\b",
-    re.IGNORECASE,
-)
+_STATUS_STEP: Final = LivePattern(lambda: say("owner_plan_shapes._STATUS_STEP"), re.IGNORECASE)
 #: What a set-up step does beyond asking.
-_GUIDES: Final = re.compile(
-    r"\b(?:guid|help|walk|show|tap|open|type|download|add|enter|log)\w*\b|\bstep\s+by\s+step\b",
-    re.IGNORECASE,
-)
+_GUIDES: Final = LivePattern(lambda: say("owner_plan_shapes._GUIDES"), re.IGNORECASE)
 
 
 def _asks_status_only(step: PlanStep) -> bool:
@@ -379,18 +349,9 @@ def _without_status_steps(steps: list[PlanStep]) -> list[PlanStep]:
 
 #: An outline's first step that pitches or checks interest, which the adoption steps replace
 #: (28 Nov 2026 first run: "Check interest: explain the app ... ask if they want to proceed").
-_PITCH_STEP: Final = re.compile(
-    r"\b(?:check|confirm|gauge|ask about)\s+(?:their\s+)?interest\b|\bexplain\w*\s+(?:the\s+)?"
-    r"(?:benefits?|app|service|what)\b|\bwhy we called\b|\bintroduc\w+\b",
-    re.IGNORECASE,
-)
+_PITCH_STEP: Final = LivePattern(lambda: say("owner_plan_shapes._PITCH_STEP"), re.IGNORECASE)
 #: A step that sets something up rather than uses it.
-_SET_UP: Final = re.compile(
-    r"\b(?:install|download|activat\w*|home\s*screen|log\s*(?:s\s+)?in|sign\s*(?:s\s+)?(?:in|up)|register|"
-    r"create\s+(?:an?\s+|their\s+)?account|set\s*(?:it\s+)?up|verify|otp|open\s+(?:the\s+)?"
-    r"(?:website|link|site|portal|app)|select\s+(?:the\s+|their\s+)?language)\b",
-    re.IGNORECASE,
-)
+_SET_UP: Final = LivePattern(lambda: say("owner_plan_shapes._SET_UP"), re.IGNORECASE)
 
 
 def adoption_call(text: str) -> bool:
@@ -494,13 +455,10 @@ REASON_FIRST: Final = (
     "using "
     "it; then"
 )
-_HOW_IT_GOES: Final = re.compile(
-    r"\bhow\s+(?:it\s+is|it's|is\s+it)\s+going\b|\balready\s+(?:us\w+|added|set\s*up)\b",
-    re.IGNORECASE,
-)
-_USING_WAY: Final = re.compile(r"\b(?:already\s+)?(?:using|uses|use)\s+it\b|\bthey\s+use\b", re.I)
-_NOT_WAY: Final = re.compile(r"\bnot\b|\bn't\b|\bnever\b", re.IGNORECASE)
-_WHY_STEP: Final = re.compile(r"\bwhy\b|\breasons?\b", re.IGNORECASE)
+_HOW_IT_GOES: Final = LivePattern(lambda: say("owner_plan_shapes._HOW_IT_GOES"), re.IGNORECASE)
+_USING_WAY: Final = LivePattern(lambda: say("owner_plan_shapes._USING_WAY"), re.I)
+_NOT_WAY: Final = LivePattern(lambda: say("owner_plan_shapes._NOT_WAY"), re.IGNORECASE)
+_WHY_STEP: Final = LivePattern(lambda: say("owner_plan_shapes._WHY_STEP"), re.IGNORECASE)
 
 
 def _numbers_compacted(steps: list[PlanStep]) -> list[PlanStep]:
@@ -583,16 +541,13 @@ def adoption_in_place(
     return replace(plan, steps=tuple(steps))
 
 
-_DETAIL_STOP: Final = frozenset(
-    {"which", "what", "when", "where", "why", "how", "they", "their", "them", "the", "got",
-     "yet", "not", "using", "used", "any", "far", "with", "from", "this", "that"}
-)  # fmt: skip
-_ASKING: Final = re.compile(r"\b(?:ask|which|whether)\b", re.IGNORECASE)
+_DETAIL_STOP: Final = Live(lambda: frozenset(words("owner_plan_shapes._DETAIL_STOP")))
+_ASKING: Final = LivePattern(lambda: say("owner_plan_shapes._ASKING"), re.IGNORECASE)
 
 
 def _detail_words(label: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z]{3,}", label.casefold()) if w not in _DETAIL_STOP} | {
-        w.rstrip("s") for w in re.findall(r"[a-z]{4,}", label.casefold()) if w not in _DETAIL_STOP
+    return {w for w in re.findall(r"[a-z]{3,}", label.casefold()) if w not in _DETAIL_STOP()} | {
+        w.rstrip("s") for w in re.findall(r"[a-z]{4,}", label.casefold()) if w not in _DETAIL_STOP()
     }
 
 
@@ -633,7 +588,7 @@ def _step_named(plan: ScriptPlan, name: str, besides: str) -> PlanStep | None:
     """The plan's step the owner's part name `name` means: the one whose name says the most
     of it, at least half its words; never `besides` (the step the way leaves)."""
     wanted = {w for w in re.findall(r"[a-z0-9]+", name.casefold()) if len(w) > 2}
-    wanted -= {"the", "and", "for", "its", "their", "them", "this", "that", "with"}
+    wanted -= set(words("owner_plan_shapes._STEP_NAME_STOP"))
     if not wanted:
         return None
     best: tuple[float, PlanStep | None] = (0.0, None)
@@ -1100,17 +1055,9 @@ def _split_keys(plan: ScriptPlan, whole: ScriptPlan) -> frozenset[str]:
 
 
 #: A step that only asks: whether they have it or use it, why not, which they have.
-_ASKS_WHETHER: Final = re.compile(
-    r"\b(?:ask|check|see|find\s+out|confirm|learn)\w*\b[^.]{0,60}\b(?:whether|if|why)\b",
-    re.IGNORECASE,
-)
+_ASKS_WHETHER: Final = LivePattern(lambda: say("owner_plan_shapes._ASKS_WHETHER"), re.IGNORECASE)
 #: What a step that has them act says beyond asking.
-_HAS_THEM_ACT: Final = re.compile(
-    r"\b(?:guide|walk|show|help)\s+(?:them|the\s+person|him|her)\b|\bstep\s+by\s+step\b|"
-    r"\b(?:tap|type|press|enter|install|download|open)\b(?!\w)|\bgive\s+(?:only\s+)?"
-    r"(?:that|their|the)\s+(?:phone|device)(?:'s)?\s+steps\b",
-    re.IGNORECASE,
-)
+_HAS_THEM_ACT: Final = LivePattern(lambda: say("owner_plan_shapes._HAS_THEM_ACT"), re.IGNORECASE)
 
 
 def acts_on_device(step: PlanStep) -> bool:
@@ -1125,10 +1072,7 @@ def acts_on_device(step: PlanStep) -> bool:
 
 
 #: A step name that sets the thing up on the device, the kind a merge may fold.
-_SET_UP_NAME: Final = re.compile(
-    r"\b(?:install\w*|add\w*|download\w*|home\s*screen|set\s*up|setup|phone|device)\b",
-    re.IGNORECASE,
-)
+_SET_UP_NAME: Final = LivePattern(lambda: say("owner_plan_shapes._SET_UP_NAME"), re.IGNORECASE)
 
 
 def _without_twin_device_steps(steps: list[PlanStep], *, owner: bool) -> list[PlanStep]:

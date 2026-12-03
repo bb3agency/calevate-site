@@ -43,10 +43,6 @@ REPLY_LOST_S: Final = 12.0
 #: Speech sent to the voice with no sound by now, and no error either.
 SPEECH_LOST_S: Final = 7.0
 REPLY_WRITTEN_S: Final = 1.0
-#: The quiet after a goodbye in which the caller may still say something.
-GOODBYE_WAIT_S: Final = 1.5
-#: A nudge is a question, so the line is not closed on silence straight after one.
-NUDGE_ANSWER_S: Final = 4.0
 #: Both carriers stream the caller without a pause, silence included, so this long with
 #: nothing means the line is gone and the socket has not noticed.
 STREAM_LOST_S: Final = 20.0
@@ -54,8 +50,7 @@ STREAM_LOST_S: Final = 20.0
 LAST_SOUND_S: Final = 0.5
 #: A last line that has not been said by now will not be.
 LAST_LINE_S: Final = 15.0
-#: How long before the limit the model is told to finish, and the last line begins.
-WRAP_UP_S: Final = 30.0
+#: How long before the limit the last line begins.
 TIME_UP_S: Final = 6.0
 #: After our API agreed to a hand-over, how long the carrier has to take the call.
 HAND_OVER_S: Final = 30.0
@@ -66,7 +61,7 @@ _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
 
 _WRAP_UP_NOTE: Final = (
-    "The call must end within half a minute. Finish what you are doing, tell the person the "
+    "The call must end within {seconds} seconds. Finish what you are doing, tell the person the "
     "next step in one short sentence, and say goodbye."
 )
 
@@ -373,7 +368,7 @@ class Conductor:
         if line is None:
             await self._close()
             return
-        self._last_line = line_for(line, self._session.speaking.language)
+        self._last_line = line_for(line, self._session)
         if self.failed == "speaking":
             await self._last_words()
         else:
@@ -431,7 +426,7 @@ class Conductor:
         if self._replies_lost >= _REPLIES_LOST:
             await self.finish("provider_failed", "trouble")
         else:
-            await self.say(line_for("say_again", self._session.speaking.language))
+            await self.say(line_for("say_again", self._session))
 
     async def _voice_failed(self, usable: bool) -> None:
         if self._closing_at is not None:
@@ -478,9 +473,10 @@ class Conductor:
         if now - self._answered >= limit - TIME_UP_S:
             await self.finish("time_limit", "time_up")
             return
-        if not self._warned and limit > 2 * WRAP_UP_S and now - self._answered >= limit - WRAP_UP_S:
+        wrap_up = self._manners.wrap_up_s
+        if not self._warned and limit > 2 * wrap_up and now - self._answered >= limit - wrap_up:
             self._warned = True
-            self.note(_WRAP_UP_NOTE)
+            self.note(_WRAP_UP_NOTE.format(seconds=wrap_up))
         if self._handing_over is not None:
             if now - self._handing_over >= HAND_OVER_S:
                 await self.finish("handed_over")
@@ -537,7 +533,7 @@ class Conductor:
 
     async def _tick_quiet(self, now: float) -> None:
         if self._goodbye:
-            if now - self._last_sound >= GOODBYE_WAIT_S:
+            if now - self._last_sound >= self._manners.goodbye_wait_ms / 1000:
                 await self.finish("agent_finished")
             return
         manners = self._manners
@@ -546,7 +542,7 @@ class Conductor:
         if (
             manners.end_after_silence_s is not None
             and silent >= manners.end_after_silence_s
-            and (not self._nudges or since_nudge >= NUDGE_ANSWER_S)
+            and (not self._nudges or since_nudge >= manners.nudge_answer_ms / 1000)
         ):
             await self.finish("silence")
             return

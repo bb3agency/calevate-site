@@ -143,6 +143,12 @@ class CallManners(BaseModel):
     filler_lines: list[str] = Field(default_factory=list, max_length=20)
     filler_after_ms: int = Field(ge=200, le=10_000)
     leave_on_voicemail: bool = False
+    #: The quiet after a goodbye in which the caller may still say something.
+    goodbye_wait_ms: int = Field(default=1500, ge=500, le=10_000)
+    #: A nudge is a question, so the line is not closed on silence sooner than this after one.
+    nudge_answer_ms: int = Field(default=4000, ge=1000, le=20_000)
+    #: How long before the limit the model is told to finish.
+    wrap_up_s: int = Field(default=30, ge=10, le=120)
 
 
 class ReportedTurn(BaseModel):
@@ -188,6 +194,8 @@ class VoiceSession(BaseModel):
     tools: list[SessionTool] = Field(default_factory=list, max_length=20)
     hand_over: HandOver | None = None
     manners: CallManners
+    #: What the loop says on its own account, by `voice_lines.LineKey`, in the call's language.
+    own_lines: dict[str, str] = Field(default_factory=dict, max_length=20)
     #: Where the call's audio is put when it ends; None when the call is not recorded.
     recording_url: SecretStr | None = None
     #: Which time on the line this is, from 0, given back on the report.

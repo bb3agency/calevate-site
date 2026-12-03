@@ -82,8 +82,6 @@ router = APIRouter(prefix=CARRIER_PATH, tags=["carrier-callbacks"])
 ENGINE: Final = "pipecat"
 #: `workers/voice_calls.settle_carrier_event`. A literal so `scripts/check_job_wiring` reads it.
 CARRIER_EVENT_JOB = "settle_carrier_event"
-#: How long a person being put through to is rung.
-PERSON_RING_S: Final = 30
 #: The most spent asking whether a transfer is waiting. Exotel gives our answer five seconds.
 TRANSFER_LOOK_S: Final = 1.0
 #: Our handle for a call: the engine, the tenant and the call.
@@ -137,10 +135,11 @@ def plivo_hand_over_document(
 ) -> str:
     """Ring the person, showing the number the caller rang. When that is over the phone company
     asks `after_address` what the call does next ("Dial Attributes", `action` and `redirect`)."""
+    cfg = get_settings()
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Dial callerId={quoteattr(caller_id)} timeout="{PERSON_RING_S}" '
-        f'timeLimit="{get_settings().hand_over_max_minutes * 60}" redirect="true" '
+        f'<Dial callerId={quoteattr(caller_id)} timeout="{cfg.hand_over_ring_seconds}" '
+        f'timeLimit="{cfg.hand_over_max_minutes * 60}" redirect="true" '
         f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
@@ -426,7 +425,7 @@ async def exotel_hand_over(request: Request) -> Response:
                 "destination": {"numbers": [who.to_number]},
                 "outgoing_phone_number": who.from_number,
                 "record": False,
-                "max_ringing_duration": PERSON_RING_S,
+                "max_ringing_duration": cfg.hand_over_ring_seconds,
                 "max_conversation_duration": min(
                     cfg.hand_over_max_minutes * 60, _EXOTEL_TALK_MAX_S
                 ),

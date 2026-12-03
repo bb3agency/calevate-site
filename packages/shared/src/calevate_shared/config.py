@@ -515,6 +515,23 @@ class Settings(BaseSettings):
     #: How many times one caller may be put through. After one that nobody picks up the caller
     #: comes back to the agent, and each try is half a minute of ringing to them.
     hand_over_tries: int = Field(default=1, ge=1, le=3)
+    #: How long a phone our own loop dials rings before the call counts as unanswered, and how
+    #: long the person a caller is put through to is rung before the caller comes back.
+    own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
+    hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
+    #: An opening held for the other person's hello starts after this much silence, where the
+    #: client set no wait of their own.
+    own_loop_opening_wait_ms: int = Field(default=4000, ge=500, le=10_000, multiple_of=100)
+    #: How our own loop ends a call (`voice_session.CallManners`): the quiet after a goodbye, the
+    #: least time a person gets to answer "are you still there?", and how long before the limit
+    #: the agent is told to finish.
+    own_loop_goodbye_wait_ms: int = Field(default=1500, ge=500, le=10_000, multiple_of=100)
+    own_loop_nudge_answer_ms: int = Field(default=4000, ge=1000, le=20_000, multiple_of=100)
+    own_loop_wrap_up_seconds: int = Field(default=30, ge=10, le=120)
+    #: An agent stopped for credit says one sentence and goodbye. These bound a caller who stays:
+    #: the whole call, and the silence after which it closes.
+    stopped_agent_call_seconds: int = Field(default=60, ge=30, le=300)
+    stopped_agent_silence_seconds: int = Field(default=8, ge=3, le=30)
     #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
     #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
     #: own server its own name. Read when a call is answered, so a change moves the next call.
@@ -535,6 +552,19 @@ class Settings(BaseSettings):
     own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
     own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
     own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
+    #: The models that take over on Bolna when the one that hears (Google's) or the one that
+    #: answers (Sarvam's) fails during a call, each on a key of ours.
+    bolna_backup_stt_model: str = Field(
+        default="gemini-3.5-transcribe-live", min_length=1, max_length=64
+    )
+    bolna_backup_llm_model: str = Field(
+        default="sarvam-105b-conversations", min_length=1, max_length=64
+    )
+    #: What an agent's search of the business's knowledge hands back during a call, where the
+    #: engine searches through us: the most passages, and the most letters of them. The model
+    #: reads them between two turns, so more is slower.
+    in_call_knowledge_passages: int = Field(default=4, ge=1, le=10)
+    in_call_knowledge_chars: int = Field(default=2400, ge=500, le=8000)
     #: Earlier calls with a caller an agent that remembers them is told about, where the engine
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.

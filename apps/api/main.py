@@ -298,6 +298,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.spoken_style_routes import router as ops_spoken_style_router
     from apps.api.ops.trial_number import router as ops_trial_number_router
     from apps.api.ops.voice_comparison_routes import router as ops_voice_comparison_router
+    from apps.api.ops.voice_lines_routes import router as ops_voice_lines_router
     from apps.api.public_api.routes import router as public_api_router
     from apps.api.quality.routes import router as quality_router
     from apps.api.quality.sampling_routes import router as qa_sampling_router
@@ -711,6 +712,7 @@ def _mount_routers(application: FastAPI) -> None:
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)
+    application.include_router(ops_voice_lines_router)
     # The ENCODER price attestation (D-608). Its own router for the voice one's reason and
     # one more of its own: an encoder identifier contains a slash, so its path parameter is
     # a `:path` and cannot share a prefix with `POST /v1/ops/model-prices/{model}`.

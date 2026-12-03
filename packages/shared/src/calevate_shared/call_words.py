@@ -108,6 +108,7 @@ def problems(key: str, value: Any) -> list[str]:
     if not _conforms(value, default, top=True):
         found.append(f"This entry must be {_shape_name(default)}.")
         return found
+    strips = isinstance(default, str) and bool(default) and _matches_empty(default)
     for text in strings_of(value):
         try:
             compiled = re.compile(text)
@@ -116,9 +117,32 @@ def problems(key: str, value: Any) -> list[str]:
             continue
         # An emptied entry is a check switched off (`say` turns it into NEVER); a pattern
         # that matches empty text is the opposite, a check that fires on every call.
-        if text and compiled.fullmatch("") is not None:
+        # One shipped entry is such a pattern on purpose: words dropped from the front of a
+        # sentence, every part of them optional.
+        if text and not strips and compiled.fullmatch("") is not None:
             found.append(f"“{text[:60]}” matches empty text, so it would match every call.")
+    if isinstance(default, str) and isinstance(value, str) and value and not found:
+        needed, offered = re.compile(default), re.compile(value)
+        # The check reads these parts of what it found by name or by position.
+        if needed.groups and (
+            offered.groups != needed.groups or set(offered.groupindex) != set(needed.groupindex)
+        ):
+            found.append(_kept_parts(needed))
     return found
+
+
+def _matches_empty(pattern: str) -> bool:
+    return re.fullmatch(pattern, "") is not None
+
+
+def _kept_parts(needed: re.Pattern[str]) -> str:
+    if needed.groupindex:
+        names = ", ".join(f"(?P<{name}>…)" for name in needed.groupindex)
+        return f"This pattern must keep these parts: {names}."
+    return (
+        f"This pattern must keep {needed.groups} part{'s' if needed.groups > 1 else ''} in plain "
+        "brackets ( ), which the check reads. Write any other group as (?: )."
+    )
 
 
 #: A key of a table by language: a two- or three-letter language code.
@@ -333,9 +357,9 @@ def words(key: str) -> tuple[str, ...]:
 
 
 def extend(english: str, key: str) -> str:
-    """`english`, a pattern of alternatives kept in code, with the string entry `key`'s
-    alternatives after it; `english` alone when the founder has emptied the entry. Rather
-    than `say` with `NEVER` appended, so the result is also a valid PostgreSQL pattern."""
+    """`english`, a pattern of alternatives (written in code, or the entry `<key>.english` read
+    with `say`), with the string entry `key`'s alternatives after it; `english` alone when
+    the founder has emptied the entry. Rather than `say` with `NEVER` appended, so the result is also a valid PostgreSQL pattern."""
     value = _entries()[key]
     if not isinstance(value, str):
         raise TypeError(f"call_words entry {key!r} is not a string")

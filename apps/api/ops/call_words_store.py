@@ -1,5 +1,6 @@
-"""The founder's edits to the words the call checks listen for (G-C2), and the refresh that
-installs them into `calevate_shared.call_words` in every API and worker process.
+"""The founder's edits to the words the call checks listen for (G-C2) and to the lines our own
+call loop says (D-1101), and the refresh that installs them into `calevate_shared.call_words` and
+`calevate_shared.voice_lines` in every API and worker process.
 
 One append-only table (`ops/models.CallWordRevision`). The newest revision of each entry is
 in force; a NULL value puts the shipped entry back. `version()` is the row count with the
@@ -12,6 +13,9 @@ refreshes them off the request path: `refresh_call_words` rides `ops/pricing_sna
 deciding whether to read anything else. `call_words.install` then bumps the
 process's generation, and each check's `Live` rebuilds its pattern the next time it is used.
 The saving route also refreshes its own process after commit.
+
+One table and one refresh for both, because a saved line is the same record: a key, what the
+founder wrote, who and when. A line's key starts `voice_lines.`, which no word list's does.
 """
 
 from __future__ import annotations
@@ -19,10 +23,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import call_words
+from calevate_shared import call_words, voice_lines
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +37,9 @@ log = get_logger(__name__)
 
 #: How many past revisions the editor shows for one entry.
 HISTORY_LIMIT = 20
+
+#: What the key of one of the loop's lines starts with: `voice_lines.<line>.<language tag>`.
+LINES: Final = "voice_lines."
 
 #: The `version()` this process installed, or None before the first read.
 _installed: tuple[int, int] | None = None
@@ -64,7 +71,7 @@ def _revision(row: Any) -> Revision:
 
 
 async def latest(session: AsyncSession) -> dict[str, Revision]:
-    """The newest revision of every entry that has one."""
+    """The newest revision of every word list and every line that has one."""
     rows = (
         await session.execute(
             text(
@@ -126,8 +133,26 @@ async def add_revision(
 
 
 def overrides(revisions: dict[str, Revision]) -> dict[str, Any]:
-    """The entries the console holds in place of the file's."""
-    return {key: r.value for key, r in revisions.items() if r.value is not None}
+    """The word lists the console holds in place of the file's."""
+    return {
+        key: r.value
+        for key, r in revisions.items()
+        if r.value is not None and not key.startswith(LINES)
+    }
+
+
+def line_key(line: voice_lines.LineKey, language: str) -> str:
+    return f"{LINES}{line}.{language}"
+
+
+def written_lines(revisions: dict[str, Revision]) -> dict[tuple[str, str], str]:
+    """The founder's lines in place of the file's, by (line, language)."""
+    written: dict[tuple[str, str], str] = {}
+    for key, r in revisions.items():
+        if r.value is not None and key.startswith(LINES):
+            line, _, language = key.removeprefix(LINES).partition(".")
+            written[line, language] = str(r.value)
+    return written
 
 
 async def refresh_call_words() -> None:
@@ -140,15 +165,22 @@ async def refresh_call_words() -> None:
             newest = await version(session)
             if newest == _installed:
                 return
-            entries = overrides(await latest(session))
+            revisions = await latest(session)
     except Exception as exc:
         log.error("call_words_refresh_failed", extra={"error": type(exc).__name__})
         return
+    entries, lines = overrides(revisions), written_lines(revisions)
     call_words.install(entries)
+    voice_lines.install(lines)
     _installed = newest
     log.info(
         "call_words_installed",
-        extra={"revision": newest[1], "revisions": newest[0], "entries": len(entries)},
+        extra={
+            "revision": newest[1],
+            "revisions": newest[0],
+            "entries": len(entries),
+            "lines": len(lines),
+        },
     )
 
 
@@ -157,16 +189,20 @@ def reset_for_test() -> None:
     global _installed
     _installed = None
     call_words.install(None)
+    voice_lines.install(None)
 
 
 __all__ = [
     "HISTORY_LIMIT",
+    "LINES",
     "Revision",
     "add_revision",
     "history",
     "latest",
+    "line_key",
     "overrides",
     "refresh_call_words",
     "reset_for_test",
     "version",
+    "written_lines",
 ]

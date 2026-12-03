@@ -174,7 +174,7 @@ class Call:
             ledger=ledger,
             leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
             language=language,
-            cannot_share=line_for("cannot_share", language),
+            cannot_share=line_for("cannot_share", session),
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,

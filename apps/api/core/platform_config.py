@@ -322,6 +322,25 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),
     "hand_over_tries": AppliesRule(LIVE),
+    "own_loop_ring_seconds": AppliesRule(LIVE),
+    "hand_over_ring_seconds": AppliesRule(LIVE),
+    # Sent with each call when it opens (`engine/voice_sessions`).
+    "own_loop_opening_wait_ms": AppliesRule(LIVE),
+    "own_loop_goodbye_wait_ms": AppliesRule(LIVE),
+    "own_loop_nudge_answer_ms": AppliesRule(LIVE),
+    "own_loop_wrap_up_seconds": AppliesRule(LIVE),
+    "stopped_agent_call_seconds": AppliesRule(LIVE),
+    "stopped_agent_silence_seconds": AppliesRule(LIVE),
+    # Written into each agent's document at publish (`engine/bolna`).
+    "bolna_backup_stt_model": AppliesRule(
+        LIVE_AGENTS, f"saving it gives every live agent on Bolna that backup{_NOW}"
+    ),
+    "bolna_backup_llm_model": AppliesRule(
+        LIVE_AGENTS, f"saving it gives every live agent on Bolna that backup{_NOW}"
+    ),
+    # Read per search (`worker/in_call_knowledge`).
+    "in_call_knowledge_passages": AppliesRule(LIVE),
+    "in_call_knowledge_chars": AppliesRule(LIVE),
     # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.

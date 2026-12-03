@@ -138,13 +138,11 @@ DEVICE_NOTE: Final = "One device's step names only its browser or store."
 #: English words of a step done on a screen. The call languages' own action words come from
 #: `script_lint.names_caller_action`, read only on text in their letters, where its English
 #: verbs ("enter", "choose") cannot fire on a booking.
-_SCREEN_WORDS: Final = re.compile(
-    r"\b(?:tap|press|click|scroll|swipe|install\w*|download\w*|app|apps|website|browser|"
-    r"screen|button|log\s*in|sign\s*(?:in|up)|otp|link|home\s*screen)\b",
-    re.IGNORECASE,
+_SCREEN_WORDS: Final = call_words.LivePattern(
+    lambda: call_words.say("step_writer._SCREEN_WORDS"), re.IGNORECASE
 )
-_DEVICE_WORDS: Final = re.compile(
-    r"\b(?:android|iphone|ios|chrome|safari|play\s*store|app\s*store)\b", re.IGNORECASE
+_DEVICE_WORDS: Final = call_words.LivePattern(
+    lambda: call_words.say("step_writer._DEVICE_WORDS"), re.IGNORECASE
 )
 
 

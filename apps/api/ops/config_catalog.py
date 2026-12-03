@@ -326,6 +326,22 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "secret in the address we gave it. Change this when Bolna announces new ones, or "
         "call results stop arriving by event and are read back later.",
     ),
+    "bolna_backup_stt_model": _m(
+        "voice-engine",
+        "bolna",
+        "Backup model that hears callers",
+        "Google's speech-to-text model takes over when Sarvam's fails during a call.",
+        _BOLNA,
+        details="Used in the languages it knows, and only when our Gemini key is saved.",
+    ),
+    "bolna_backup_llm_model": _m(
+        "voice-engine",
+        "bolna",
+        "Backup model that answers",
+        "Sarvam's language model takes over when Gemini fails during a call.",
+        _BOLNA,
+        details="Bolna takes no backup from the same company as the model it stands in for.",
+    ),
     "voice_worker_stream_url": _m(
         "voice-engine",
         "own-loop",
@@ -374,8 +390,66 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "When nobody picks up, the caller comes back to the agent, which may try again up to this "
         "many times.",
         _OWN_LOOP,
-        details="Each try rings for up to half a minute while the caller waits. On Exotel it is "
-        "always one.",
+        details="Each try rings for as long as the person being put through to is rung, and the "
+        "caller waits. On Exotel it is always one.",
+    ),
+    "own_loop_ring_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "How long a phone rings",
+        "A call nobody picks up by then is marked as not answered.",
+        _OWN_LOOP,
+    ),
+    "hand_over_ring_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "How long your team's phone rings",
+        "When a caller is put through and nobody picks up by then, they come back to the agent.",
+        _OWN_LOOP,
+    ),
+    "own_loop_opening_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for a hello before the opening",
+        "On a call we place, the agent speaks first after this much silence.",
+        _OWN_LOOP,
+        details="Used where the agent waits for the person's hello and the client set no wait.",
+    ),
+    "own_loop_goodbye_wait_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Quiet after a goodbye",
+        "The line closes after this much silence, so the person can still add something.",
+        _OWN_LOOP,
+    ),
+    "own_loop_nudge_answer_ms": _m(
+        "voice-engine",
+        "own-loop",
+        'Time to answer "are you still there?"',
+        "A silent call is never closed sooner than this after the agent asks.",
+        _OWN_LOOP,
+    ),
+    "own_loop_wrap_up_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Finish up before the time limit",
+        "This long before a call's longest time, the agent is told to finish and say goodbye.",
+        _OWN_LOOP,
+        details="A call too short to hold it twice is not told.",
+    ),
+    "stopped_agent_call_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest call with a stopped agent",
+        "An agent stopped for credit says one sentence. The call closes by then.",
+        _OWN_LOOP,
+    ),
+    "stopped_agent_silence_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Silence that closes a stopped agent's call",
+        "After its one sentence, the call closes when nobody speaks for this long.",
+        _OWN_LOOP,
     ),
     "plivo_auth_id": _m(
         "voice-engine",
@@ -430,6 +504,20 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "How many earlier calls with a caller an agent that remembers callers is told about.",
         _OWN_KEYS,
         details="Each is the call's short summary, read on every turn. ThinnestAI keeps its own.",
+    ),
+    "in_call_knowledge_passages": _m(
+        "voice-engine",
+        "own-keys",
+        "Passages an agent reads for one question",
+        "The most passages of a business's knowledge one search gives back during a call.",
+        _OWN_KEYS,
+    ),
+    "in_call_knowledge_chars": _m(
+        "voice-engine",
+        "own-keys",
+        "Length of what an agent reads for one question",
+        "The most letters of those passages. More gives a fuller answer, later.",
+        _OWN_KEYS,
     ),
     "own_stack_clear_tts_model": _m(
         "voice-engine",
@@ -2391,6 +2479,22 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
+    "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
+    "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "own_loop_opening_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_goodbye_wait_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_nudge_answer_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="1,000 to 20,000."
+    ),
+    "own_loop_wrap_up_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 120."),
+    "stopped_agent_call_seconds": ControlHint(kind="duration", unit="seconds", help="30 to 300."),
+    "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),
+    "in_call_knowledge_passages": ControlHint(unit="passages", help="1 to 10."),
+    "in_call_knowledge_chars": ControlHint(unit="letters", help="500 to 8,000."),
     "thinnest_reply_length": ControlHint(unit="tokens"),
     "thinnest_interrupt_words": ControlHint(unit="words"),
     "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),
@@ -2479,6 +2583,10 @@ HIGH_RISK: Final[dict[str, str]] = {
     "from its next call. A wrong name leaves them deaf.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "
     "name, from its next call. A wrong name leaves them silent.",
+    "bolna_backup_stt_model": "Every live agent on Bolna is republished. A wrong name is refused "
+    "by Bolna, or leaves calls with no backup when hearing fails.",
+    "bolna_backup_llm_model": "Every live agent on Bolna is republished. A wrong name is refused "
+    "by Bolna, or leaves calls with no backup when the model fails.",
     "webhook_base_url": "Call events stop arriving if this address is wrong.",
     "engine_actions_base_url": "In-call actions stop working if this address is wrong.",
     "thinnest_byok_enabled": "Every minute moves to the ₹1 full-BYOK rate on our own speech, "

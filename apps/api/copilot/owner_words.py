@@ -15,8 +15,10 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from calevate_shared.call_words import LivePattern, say
+
 #: `(what leaked, pattern)`. Each is a class of leak, not a word list for its own sake.
-MACHINE_WORDS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
+MACHINE_WORDS: Final[tuple[tuple[str, re.Pattern[str] | LivePattern], ...]] = (
     ("a tool", re.compile(r"\btools?\b", re.I)),
     ("the system", re.compile(r"\bthe system\b", re.I)),
     ("a function", re.compile(r"\bfunctions?\b", re.I)),
@@ -30,10 +32,7 @@ MACHINE_WORDS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     # Not Google: Google Calendar and Sheets are connections the owner makes themselves.
     (
         "a provider",
-        re.compile(
-            r"\b(?:gemini|sarvam|azure|openai|thinnest(?:ai)?|bolna|pipecat|exotel|plivo|cartesia)\b",
-            re.I,
-        ),
+        LivePattern(lambda: say("copilot_owner_words.PROVIDERS"), re.I),
     ),
 )
 

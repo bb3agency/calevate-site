@@ -1,6 +1,9 @@
 {
-  "about": "What our own call loop says when something behind it fails, and the voice it says it in when the agent's own voice is the thing that failed. Each line is keyed by a language's BCP-47 tag; a language with no line here hears the English one. The Telugu and Hindi lines were drafted by a machine and wait for the founder's wording, like the entries of spoken_lines.json marked needs_native_review.",
-  "review": "needs_native_review",
+  "about": "What our own call loop says when something behind it fails, and the voice it says it in when the agent's own voice is the thing that failed. Each line is keyed by a language's BCP-47 tag; a language with no line here hears the English one. The founder writes over any of them on Ops > Lines our call service says (calevate_shared/voice_lines.py), and the loop falls back to this file for a line our API did not send. `drafted` names the languages whose lines a machine drafted: they are said until the founder writes his own, and the screen asks for them.",
+  "drafted": [
+    "te-IN",
+    "hi-IN"
+  ],
   "lines": {
     "say_again": {
       "use": "The agent's answer did not come. Asks the caller to repeat, so the next turn is a fresh try.",

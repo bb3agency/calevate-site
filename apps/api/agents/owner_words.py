@@ -31,56 +31,36 @@ from apps.api.agents.owner_plan import numbered_items
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+|\s*\n+\s*")
 _PARENTHESES: Final = re.compile(r"\s*\([^()]*\)")
 #: A sentence that tells the agent what to do only in some case is a branch, not a task.
-_CONDITIONAL: Final = re.compile(r"^(?:if|when|unless|once|in case|whenever)\b", re.I)
+_CONDITIONAL: Final = LivePattern(lambda: say("owner_words._CONDITIONAL"), re.I)
 #: A sentence that sets a rule for the agent. "Only" is a rule when it opens the sentence
 #: ("Only call ...", "Only speak ..."); elsewhere it is a fact's ordinary word.
-_RULE_START: Final = re.compile(
-    r"^(?:never|do not|don't|dont|avoid|always|only|must not|mustn't)\b", re.I
-)
+_RULE_START: Final = LivePattern(lambda: say("owner_words._RULE_START"), re.I)
 #: Words of a statement about the business rather than an instruction to the agent.
-_STATEMENT: Final = re.compile(
-    r"\b(?:is|are|was|has|have|costs?|charges?|offers?|works?|runs?|opens?|closes?|"
-    r"based|located|free|available)\b",
-    re.I,
-)
+_STATEMENT: Final = LivePattern(lambda: say("owner_words._STATEMENT"), re.I)
 #: A sentence that tells the agent what to do opens with a verb said to it. A statement
 #: opens with its subject, so these never make a fact.
-_INSTRUCTION_START: Final = re.compile(
-    r"^(?:call|ring|help|ask|go|wait|explain|offer|tell|say|guide|walk|keep|make|be|"
-    r"speak|talk|start|end|close|thank|greet|introduce|follow|check|confirm|remind|"
-    r"invite|book|note|collect|find|get|let|see|try|please)\b",
-    re.I,
-)
+_INSTRUCTION_START: Final = LivePattern(lambda: say("owner_words._INSTRUCTION_START"), re.I)
 
 #: Things a person does on the call, said at the start of a clause. Only a sentence that
 #: holds two or more of them is read as a list of tasks, so one verb in an ordinary sentence
 #: is never a task.
-_TASK_VERB: Final = re.compile(
-    r"^(?:install|download|open|log\s*in(?:to)?|sign\s+(?:in|up)|register|set(?:\s+up)?|"
-    r"change|choose|select|pick|add|enter|record|fill(?:\s+in)?|upload|create|book|pay|"
-    r"verify|update|save|submit|connect|link|activate|scan|turn\s+on|switch\s+on|allow|"
-    r"type|tap|start\s+using)\b",
-    re.I,
-)
+_TASK_VERB: Final = LivePattern(lambda: say("owner_words._TASK_VERB"), re.I)
 #: What leads a task inside a sentence: "Help them install ...", "then enter ...".
-_TASK_LEAD: Final = re.compile(
-    r"^(?:(?:and|then|also|next|finally|after\s+that|lastly)\s+)*"
-    r"(?:(?:help|ask|guide|get|tell|walk|have|show)\s+"
-    r"(?:them|him|her|people|everyone|each\s+one|the\s+\w+|\w+s)\s+"
-    r"(?:to\s+|through\s+|how\s+to\s+)?)?"
-    r"(?:(?:and|then)\s+)*(?:to\s+)?",
-    re.I,
-)
+_TASK_LEAD: Final = LivePattern(lambda: say("owner_words._TASK_LEAD"), re.I)
 _CLAUSE_SPLIT: Final = re.compile(r"\s*[,;]\s*|\s+(?:and\s+)?then\s+", re.I)
 _AND: Final = re.compile(r"\s+and\s+", re.I)
 
 #: A time of day as an owner types it: 9, 9am, 9 am, 9:30, 9.30 a.m., 18:00.
 _TIME: Final = r"(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?"
-_WINDOW: Final = re.compile(
-    rf"(?<![\d:.]){_TIME}\s*(?:-|\u2013|\u2014|to|till|until|and)\s*{_TIME}(?![\d:])", re.I
+_WINDOW: Final = LivePattern(
+    lambda: (
+        rf"(?<![\d:.]){_TIME}\s*(?:-|\u2013|\u2014|{say('owner_words._WINDOW')})"
+        rf"\s*{_TIME}(?![\d:])"
+    ),
+    re.I,
 )
 #: A window is read only from words about placing calls.
-_ABOUT_CALLING: Final = re.compile(r"\b(?:call(?:s|ing|ed)?|ring|dial(?:l?ing)?|phone)\b", re.I)
+_ABOUT_CALLING: Final = LivePattern(lambda: say("owner_words._ABOUT_CALLING"), re.I)
 
 
 def sentences(text: str) -> list[str]:

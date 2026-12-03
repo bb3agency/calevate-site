@@ -57,6 +57,7 @@ from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_cla
 from apps.api.worker import voice_service as service
 from apps.workers import pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
+from calevate_shared import voice_lines
 from calevate_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -434,6 +435,27 @@ async def test_a_placed_calls_session_is_whole_and_opening_it_again_gives_the_sa
     assert session.keys.cartesia is None
     row = await records.read_call(handle)
     assert row.status == "in_progress" and row.prompt_sha256 == session.prompt_sha256
+
+
+async def test_a_call_is_sent_the_loops_lines_and_the_consoles_waits(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the founder saves is said and kept on the next call, with no deploy of the loop."""
+    monkeypatch.setattr(get_settings(), "own_loop_goodbye_wait_ms", 2500)
+    monkeypatch.setattr(get_settings(), "own_loop_wrap_up_seconds", 45)
+    handle = await dial(place)
+    language = (await open_placed(loop, handle))["speaking"]["language"]
+    voice_lines.install({("trouble", language): "The founder wrote this."})
+    try:
+        session = await open_placed(loop, handle)
+    finally:
+        voice_lines.install(None)
+    assert session["own_lines"] == {
+        **voice_lines.lines_for(language),
+        "trouble": "The founder wrote this.",
+    }
+    assert session["manners"]["goodbye_wait_ms"] == 2500
+    assert session["manners"]["wrap_up_s"] == 45
 
 
 async def test_a_call_that_comes_in_is_the_numbers_agents_and_on_the_clients_screen(
