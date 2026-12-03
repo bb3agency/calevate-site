@@ -240,7 +240,7 @@ def _not_ready(name: str, *keys: str) -> ProblemError:
         code="carrier_not_configured",
         title="The phone line is not connected",
         detail=f"Our {name} account is not set up here: {', '.join(keys)} missing.",
-        remediation=f"Add the {name} credentials in the ops console, then try again.",
+        remediation=f"Add the {name} details to the account keys, then try again.",
     )
 
 

@@ -482,7 +482,9 @@ async def _take(
                     opening=facts.opening,
                     secret=route.secret if route is not None else None,
                     hand_over=taker,
-                    recording_url=_recording_link(row) if agent.config.call_is_recorded else None,
+                    recording_url=(
+                        await _recording_link(row) if agent.config.call_is_recorded else None
+                    ),
                 ),
             )
         except ProblemError:
@@ -529,10 +531,10 @@ async def _taker(session: AsyncSession, agent_id: UUID, language: str) -> Handof
     return handoff_spec(duty, trigger=row[1], language=language)
 
 
-def _recording_link(row: CallRow) -> str | None:
+async def _recording_link(row: CallRow) -> str | None:
     from apps.workers.storage import presigned_put_url, recording_key
 
-    return presigned_put_url(recording_key(row.tenant_id, row.id), ttl_s=RECORDING_LINK_S)
+    return await presigned_put_url(recording_key(row.tenant_id, row.id), ttl_s=RECORDING_LINK_S)
 
 
 async def _opened(

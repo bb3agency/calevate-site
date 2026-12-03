@@ -322,8 +322,8 @@ async def exotel_answer(request: Request) -> Response:
         raise ProblemError(
             kind="validation",
             code="carrier_call_unnamed",
-            title="This request names no call",
-            detail="The request carried no call id.",
+            title="No call was named",
+            detail="The phone company did not say which call this is.",
         )
     try:
         address = stream_address(

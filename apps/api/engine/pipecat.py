@@ -646,9 +646,7 @@ class PipecatEngine:
             return None
         from apps.workers.storage import presigned_url, recording_key
 
-        url = presigned_url(
-            recording_key(*records.parse_call_ref(snapshot.engine_call_id)), disposition="inline"
-        )
+        url = presigned_url(recording_key(*records.parse_call_ref(snapshot.engine_call_id)))
         if url is None:
             return None
         host = (urlsplit(url).hostname or "").lower()

@@ -31,7 +31,7 @@ _NO_STORE: Final = {"Cache-Control": "no-store"}
 
 def _require_loop(authorization: str | None) -> None:
     if not service.verify_loop(authorization):
-        raise ProblemError.unauthorized("This request is not from our call service.")
+        raise ProblemError.unauthorized("Only our own call service can use this.")
 
 
 def _revealed(value: Any) -> Any:

@@ -6,7 +6,7 @@
     GET  /v1/ops/engine-setup/{engine}/voices/sample   one spoken line in a voice
     POST /v1/ops/engine-setup/{engine}/answer-address  the address our phone carrier is given
                                                        by hand (step-up, audited)
-    POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer now
+    POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer (audited)
     GET  /v1/ops/engine-setup/{engine}/agents          the agents working on it
     POST /v1/ops/engine-setup/{engine}/agents          move ONE agent to it (step-up, audited)
     GET  /v1/ops/engine-setup/{engine}/left            what our records still say is on it
@@ -425,8 +425,17 @@ async def _loop_health(cfg: Settings) -> SetupProbeOut:
     description="Reads only. Places no call and changes nothing.",
 )
 async def check_engine_setup(
-    session: GlobalSession, _: Operator, engine: EngineId
+    session: GlobalSession, request: Request, principal: Operator, engine: EngineId
 ) -> SetupCheckOut:
+    await _audit(
+        session,
+        request,
+        principal,
+        action="platform.engine_setup_checked",
+        object_type="engine",
+        object_id=engine,
+        summary={"engine": engine},
+    )
     cfg = get_settings()
     ready = await switch.readiness(session, engine)
     unset = {check.code: check.missing for check in ready.checks if not check.ok}

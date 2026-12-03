@@ -39,7 +39,6 @@ _OPERATOR_AUDIENCE: dict[str, int] = {
     "apps/api/admin/engine_workspace_routes.py": 1,
     "apps/api/ops/config_controls.py": 4,
     "apps/api/ops/config_service.py": 4,
-    "apps/api/ops/trial_number.py": 2,
     "apps/api/ops/voice_comparison.py": 14,
     # Shared by an admin button and a client publish: the admin needs the key's name to
     # fix it; on a client path the run-time replacement says "contact us" instead.

@@ -399,7 +399,7 @@ def _bad_response(what: str) -> ProblemError:
     return ProblemError(
         kind="dependency",
         code="engine_bad_response",
-        title="Voice engine returned an unusable response",
+        title="An answer came back that we could not read",
         detail=what,
         failure_stage="CORE_LOGIC",
     )

@@ -46,6 +46,8 @@ import time
 from datetime import UTC, datetime
 from typing import Final, Protocol, runtime_checkable
 
+from calevate_shared.config import SELECTABLE_ENGINES
+
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -85,13 +87,13 @@ _PREFIX: Final = "calevate:engine:outage"
 _PARTS: Final = ("failures", "hold", "probe", "resumed")
 
 
-def _key(part: str) -> str:
-    return f"{_PREFIX}:{acting_engine_name()}:{part}"
+def _key(part: str, engine: str | None = None) -> str:
+    return f"{_PREFIX}:{engine or acting_engine_name()}:{part}"
 
 
 def state_keys() -> tuple[str, ...]:
-    """Every Redis key the hold keeps for the acting engine."""
-    return tuple(_key(part) for part in _PARTS)
+    """Every Redis key the hold keeps, on every engine."""
+    return tuple(_key(part, name) for name in sorted(SELECTABLE_ENGINES) for part in _PARTS)
 
 
 @runtime_checkable

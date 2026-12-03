@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -108,7 +108,7 @@ def _hearing() -> MinutePart:
 def _clear_voice(model: str, chars_per_call_minute: Decimal) -> MinutePart:
     # A model not on the list is costed at the dearest one, so an unread price raises the floor.
     per_kchar = SARVAM_SPEECH_INR_PER_KCHAR.get(model) or max(SARVAM_SPEECH_INR_PER_KCHAR.values())
-    spoken = format(chars_per_call_minute.quantize(Decimal(1)), "f")
+    spoken = format(chars_per_call_minute.quantize(Decimal(1), rounding=ROUND_HALF_UP), "f")
     return MinutePart(
         label="Sarvam's voice",
         published=f"₹{per_kchar} per 1,000 characters",

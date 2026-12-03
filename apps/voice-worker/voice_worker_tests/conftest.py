@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 import pytest_asyncio
 import uvicorn
+from calevate_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
 from serve import Board, DrainingServer, build_app
 from voice_worker.settings import WorkerSettings
 
@@ -61,7 +62,7 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
             "keyterms": ["Varsha"],
             "silence_ms": 250,
         },
-        "thinking": {"model": "gemini-2.5-flash-lite", "temperature": 0.3, "max_tokens": 300},
+        "thinking": {"model": PLATFORM_DEFAULT_LLM_MODEL, "temperature": 0.3, "max_tokens": 300},
         "speaking": {
             "provider": speaking_on,
             "model": "bulbul:v4-flash" if speaking_on == "sarvam" else "sonic-3.6",

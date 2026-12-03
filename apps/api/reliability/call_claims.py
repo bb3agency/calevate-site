@@ -221,7 +221,7 @@ def stream_address(
             code="voice_worker_not_configured",
             title="Our call service has no address",
             detail="VOICE_WORKER_STREAM_URL is not set, so a call's audio has nowhere to go.",
-            remediation="Set the call service address in the ops console.",
+            remediation="Set the call service address on the engine's set-up page.",
         )
     signature = sign_call_claim(claim)
     if carrier == "exotel":

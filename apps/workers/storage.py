@@ -1423,20 +1423,25 @@ def presigned_url(
     return str(url)
 
 
-def presigned_put_url(key: str, *, ttl_s: int) -> str | None:
+async def presigned_put_url(key: str, *, ttl_s: int) -> str | None:
     """A link that writes ONE object, or None. For our own call loop to put a call's recording
     at `recording_key` without holding a storage credential (D-1097): the link names one call
-    and dies on its own. Signing is local, for `presigned_url`'s reason."""
-    try:
-        url = _client().generate_presigned_url(
-            "put_object",
-            Params={"Bucket": get_settings().object_store_bucket, "Key": key},
-            ExpiresIn=ttl_s,
+    and dies on its own."""
+
+    def _sign() -> str:
+        return str(
+            _client().generate_presigned_url(
+                "put_object",
+                Params={"Bucket": get_settings().object_store_bucket, "Key": key},
+                ExpiresIn=ttl_s,
+            )
         )
+
+    try:
+        return await asyncio.to_thread(_sign)
     except (BotoCoreError, ClientError) as exc:
         log.warning("presign_failed", extra={"error": type(exc).__name__})
         return None
-    return str(url)
 
 
 # --- files a person hands Pip (D-781) ---------------------------------------------------

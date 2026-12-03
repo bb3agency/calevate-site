@@ -705,11 +705,12 @@ async def test_a_tenant_with_two_published_agents_is_scanned_once(
             )
         ).scalar()
     assert dialing == 2, "a second published agent must not double the tenant's budget"
-    # Exactly five, named: the budget read, the reap/gate/claim transaction, one per
-    # dial, and the completion check. A duplicated scan row would run the whole sequence
-    # twice; a sixth session means the dispatch path grew one and this number is the
-    # place to say so on purpose.
-    assert visits.opened()[tenant_id] == 1 + 1 + dialing + 1, (
+    # Exactly six, named: the budget read, which engine the campaign is on (D-1097: its
+    # numbers and limits are that engine's), the reap/gate/claim transaction, one per dial,
+    # and the completion check. A duplicated scan row would run the whole sequence twice; a
+    # seventh session means the dispatch path grew one and this number is the place to say
+    # so on purpose.
+    assert visits.opened()[tenant_id] == 1 + 1 + 1 + dialing + 1, (
         "nor double the sessions the tick spends on it"
     )
 
