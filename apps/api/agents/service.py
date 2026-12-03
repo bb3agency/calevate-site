@@ -5869,8 +5869,13 @@ async def publish_campaign_agent(
                 text("DELETE FROM engine_kb_routes WHERE campaign_id = :cid AND tenant_id = :tid"),
                 {"cid": campaign_id, "tid": tenant_id},
             )
-            await retire_engine_agent(
-                session, tenant_id=tenant_id, agent_id=holder.agent_id, ref=moved_from
+            # Owed every time: going back and leaving again makes it under the same handle.
+            await _owe_holder_deletion(
+                session,
+                tenant_id=tenant_id,
+                agent_id=holder.agent_id,
+                ref=moved_from,
+                campaign_id=campaign_id,
             )
         await _ensure_results_webhook(
             engine,
