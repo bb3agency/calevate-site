@@ -39,6 +39,14 @@ async def global_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+#: `global_db` for a route whose write has to be seen at once. A dependency with `yield` exits
+#: after the response AND its background tasks (FastAPI 0.118 onwards), so a task that re-reads
+#: the saved value into this process would read the one before it, and a screen that reads again
+#: on the answer would too. Function scope commits before either, and a commit that fails is the
+#: error the caller sees.
+GLOBAL_DB_COMMITTED_FIRST = Depends(global_db, scope="function")
+
+
 async def admin_db(principal: Principal = Depends(current_admin)) -> AsyncIterator[AsyncSession]:
     """Tenant-directory session for the admin realm. Taking the admin principal as a
     DEPENDENCY rather than trusting the caller is the whole safety argument: the widened
@@ -48,4 +56,4 @@ async def admin_db(principal: Principal = Depends(current_admin)) -> AsyncIterat
         yield session
 
 
-__all__ = ["admin_db", "db", "global_db"]
+__all__ = ["GLOBAL_DB_COMMITTED_FIRST", "admin_db", "db", "global_db"]

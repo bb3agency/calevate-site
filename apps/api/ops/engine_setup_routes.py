@@ -49,7 +49,7 @@ from apps.api.agents.hosted_voices import (
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import global_db
+from apps.api.core.deps import GLOBAL_DB_COMMITTED_FIRST
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
@@ -65,7 +65,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, GLOBAL_DB_COMMITTED_FIRST]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[EngineName, Path()]
 

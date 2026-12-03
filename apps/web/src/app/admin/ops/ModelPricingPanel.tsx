@@ -13,6 +13,7 @@ import { WriteFailure } from "@/app/admin/writeFailure";
 import { BadgeCheck, Save, TriangleAlert } from "lucide-react";
 
 import { lookup } from "@/lib/lookup";
+import { withoutPadding } from "@/lib/numberDisplay";
 import {
   FIELD,
   FIELD_HINT,
@@ -256,7 +257,7 @@ export function ModelPriceForCalls({
         </h3>
         <p className="mt-0.5 max-w-prose text-body text-ink-muted">
           {known
-            ? `US$${input} in and US$${output} out for a million tokens.`
+            ? `US$${withoutPadding(input)} in and US$${withoutPadding(output)} out for a million tokens.`
             : "Not recorded. Type what your Google invoice or Google's price page says."}
         </p>
       </div>

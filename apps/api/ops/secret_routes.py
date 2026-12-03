@@ -69,7 +69,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import global_db
+from apps.api.core.deps import GLOBAL_DB_COMMITTED_FIRST
 from apps.api.core.envelope import MASKED, kek_ring, last_four
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
@@ -90,7 +90,7 @@ from apps.api.reliability.service import enqueue_outbox_once
 
 router = APIRouter(prefix="/v1/ops/secrets", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, GLOBAL_DB_COMMITTED_FIRST]
 SecretOperator = Annotated[Principal, Depends(requires("platform:secrets", realm="admin"))]
 
 SecretKey = Annotated[str, Path(max_length=64, pattern=r"^[a-z][a-z0-9_]*$")]

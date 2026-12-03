@@ -29,6 +29,7 @@ import {
 import { providerLabel } from "@/lib/api/llmModels";
 import { stepPhrase } from "@/lib/billingStep";
 import { lookup } from "@/lib/lookup";
+import { withoutPadding } from "@/lib/numberDisplay";
 
 type Access = { allowed: boolean; reason: string | null };
 
@@ -103,13 +104,13 @@ export function stepSentence(rows: readonly EngineMinutePrice[]): string | null 
 export function allInNote(row: EngineMinutePrice): string | null {
   if (!row.inr_per_min_with_fee) return null;
   if (!row.topup_fee_percent || row.topup_fee_percent === "0") return null;
-  return `${formatRupeeRateExact(row.inr_per_min_with_fee)} with the ${row.topup_fee_percent}% top-up fee`;
+  return `${formatRupeeRateExact(withoutPadding(row.inr_per_min_with_fee))} with the ${row.topup_fee_percent}% top-up fee`;
 }
 
 /** How a cost input reads beside its label: "2.36%", "₹349.00 a month", or not recorded. */
 export function costValue(cost: CostAttestation): string {
   if (!cost.value) return "Not recorded";
-  return cost.unit === "percent" ? `${cost.value}%` : `${formatRupeeRateExact(cost.value)} a month`;
+  return cost.unit === "percent" ? `${cost.value}%` : `${formatRupeeRateExact(withoutPadding(cost.value))} a month`;
 }
 
 function rowId(row: EngineMinutePrice): string {
@@ -212,7 +213,7 @@ export function EngineMinutePricePanel({
                   <p className="text-meta text-ink-muted">{saleNote(row)}</p>
                   {row.inr_per_min ? (
                     <p className="text-meta text-ink-muted">
-                      {formatRupeeRateExact(row.inr_per_min)} per minute posted
+                      {formatRupeeRateExact(withoutPadding(row.inr_per_min))} per minute posted
                       {allInNote(row) ? ` · ${allInNote(row)}` : ""} ·{" "}
                       {row.source_note ?? "—"}
                       {row.attested_at ? ` · recorded ${formatIST(row.attested_at)}` : ""}
@@ -294,7 +295,7 @@ export function EngineMinutePricePanel({
                 {valid.error("inr_per_min")}
                 <span className={FIELD_HINT}>
                   {editing.published_total_inr
-                    ? `The published parts add up to ${formatRupeeRateExact(editing.published_total_inr)}. Type what your invoices say.`
+                    ? `The published parts add up to ${formatRupeeRateExact(withoutPadding(editing.published_total_inr))}. Type what your invoices say.`
                     : `The posted rate, before the top-up fee${
                         editing.topup_fee_percent && editing.topup_fee_percent !== "0"
                           ? `; we add ${editing.topup_fee_percent}%`
@@ -354,13 +355,13 @@ function PublishedParts({ row, readOn }: { row: EngineMinutePrice; readOn: strin
   return (
     <details className="mt-1.5 text-meta text-ink-muted">
       <summary className="cursor-pointer text-ink">
-        Published parts: {formatRupeeRateExact(row.published_total_inr)} a minute
+        Published parts: {formatRupeeRateExact(withoutPadding(row.published_total_inr))} a minute
       </summary>
       <ul className="mt-1.5 space-y-1.5">
         {row.published_parts.map((part) => (
           <li key={part.label}>
             <span className="text-ink">{part.label}</span>: {part.published},{" "}
-            {formatRupeeRateExact(part.inr_per_min)} here.{" "}
+            {formatRupeeRateExact(withoutPadding(part.inr_per_min))} here.{" "}
             <a className="underline" href={part.source} target="_blank" rel="noreferrer">
               Price page
             </a>

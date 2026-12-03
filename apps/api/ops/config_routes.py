@@ -120,7 +120,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import admin_db, global_db
+from apps.api.core.deps import GLOBAL_DB_COMMITTED_FIRST, admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.fx import UsdInrRate, usd_inr_rate_now
 from apps.api.core.logging import get_logger
@@ -162,7 +162,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/config", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, GLOBAL_DB_COMMITTED_FIRST]
 #: The TENANT-DIRECTORY session, for the one question on this module that is about
 #: clients rather than about the platform: how many of them a rate card would have to be
 #: announced to. `organizations` is the tenant root and FORCEs RLS, so `global_db` returns
@@ -933,7 +933,7 @@ def _write_out(response: Response, result: WriteResult, tasks: BackgroundTasks) 
     """The response, and the propagation, in the only order that is correct.
 
     THE ORDERING PROBLEM, stated because it is easy to get backwards. The row is written
-    on a transaction that has NOT committed — `global_db` commits when the request ends —
+    on a transaction that has NOT committed — it commits when the handler returns —
     so refreshing the process snapshot here would read the state from before this write
     and report the old value back to the operator who just changed it. Two consequences:
 
@@ -941,7 +941,7 @@ def _write_out(response: Response, result: WriteResult, tasks: BackgroundTasks) 
       process's settings with this write applied. It is what the platform will be running
       one commit from now, and it is the honest thing to show the person who asked for it.
     * `propagate()` runs as a BACKGROUND TASK, which FastAPI executes after the response
-      is sent and therefore after the dependency's transaction has committed. It rebuilds
+      is sent, and `GLOBAL_DB_COMMITTED_FIRST` commits before that. It rebuilds
       this process's snapshot for real and publishes the new version to Redis so peers
       pick it up on their next poll rather than waiting for the cached sentinel to expire.
 

@@ -8,6 +8,7 @@ import {
   formatPercent,
   formatRupeeRateExact,
   roundDecimalString,
+  withoutPadding,
 } from "@/lib/numberDisplay";
 import { formatPaiseINR } from "@/lib/roi";
 
@@ -85,5 +86,17 @@ describe("an amount someone is about to pay", () => {
     expect(formatPayableINR("2500.10")).toBe("₹2,500.10");
     expect(formatPayableINR("2500.15")).toBe("₹2,500.15");
     expect(formatPayableINR(null)).toBe("—");
+  });
+});
+
+describe("withoutPadding", () => {
+  it.each([
+    ["2.900000", "2.90"],
+    ["0.250000", "0.25"],
+    ["7.1250", "7.125"],
+    ["10.00", "10.00"],
+    ["100", "100"],
+  ])("%s is shown as %s, every real digit kept", (stored, shown) => {
+    expect(withoutPadding(stored)).toBe(shown);
   });
 });

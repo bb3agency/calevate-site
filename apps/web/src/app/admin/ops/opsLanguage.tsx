@@ -271,7 +271,8 @@ export function TestOutcome({
       <p className="mt-1">{outcome === "incomplete" && detail ? detail : copy.help}</p>
       {lastFour ? (
         <p className="mt-1 text-meta opacity-80">
-          Checked the key ending <MonoValue>…{lastFour}</MonoValue>.
+          {outcome === "incomplete" ? "This key ends" : "Checked the key ending"}{" "}
+          <MonoValue>…{lastFour}</MonoValue>.
         </p>
       ) : null}
     </NoticeBox>
