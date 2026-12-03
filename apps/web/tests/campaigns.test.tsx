@@ -834,6 +834,26 @@ describe("what a campaign is for", () => {
     expect(sent.purpose).toBe("Our Diwali offer on service plans");
   });
 
+  it("keeps the draft's number when the list of numbers did not load", async () => {
+    const numberId = "0192f0aa-7777-7000-8000-000000000abc";
+    const rendered = await renderClientPage(
+      <EditCampaignPage params={Promise.resolve({ slug: "acme", campaignId: CAMPAIGN_ID })} />,
+      newRoutes({
+        [`/v1/campaigns/${CAMPAIGN_ID}`]: progressFixture({ number_id: numberId }),
+        "/v1/campaigns/numbers": problem(403, { title: "Not now", detail: "We could not read your numbers." }),
+        [`PATCH /v1/campaigns/${CAMPAIGN_ID}`]: new Response(null, { status: 204 }),
+      }),
+    );
+    await screen.findByRole("textbox", { name: GOAL_FIELD });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const sent = await vi.waitFor(() => {
+      const call = rendered.calls.find((c) => c.method === "PATCH");
+      expect(call).toBeDefined();
+      return JSON.parse(call!.body ?? "{}");
+    });
+    expect(sent.number_id).toBe(numberId);
+  });
+
   it("keeps the draft's saved name when its goal is read back on Edit", async () => {
     // The edit page sets the saved name and then the saved goal in one pass; the name must
     // not be replaced by one made from the goal.

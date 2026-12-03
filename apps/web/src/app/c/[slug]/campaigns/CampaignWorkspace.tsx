@@ -73,6 +73,7 @@ import { openingOf } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
 import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 // The review is drawn only while Pip's draft waits or the script is being edited, so it is
 // its own chunk rather than part of every campaign page's first load.
@@ -218,6 +219,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const caps = useBusinessCapabilities();
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== space.main_task.trim();
+  useUnsavedGuard(editing && dirty);
 
   const startEdit = () => {
     setText(space.main_task);

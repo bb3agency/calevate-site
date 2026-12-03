@@ -103,6 +103,7 @@ import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -304,6 +305,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const save = useUpdateInboundLine(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== line.main_task.trim();
+  useUnsavedGuard(editing && dirty);
   const cancel = () => {
     setText(line.main_task);
     save.reset();
