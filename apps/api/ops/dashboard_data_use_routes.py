@@ -60,7 +60,7 @@ from apps.api.agents.llm_models import (
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import GLOBAL_DB_COMMITTED_FIRST
+from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
@@ -73,7 +73,8 @@ from apps.api.ops.pricing_snapshot import refresh_pricing_snapshot
 
 router = APIRouter(prefix="/v1/ops/dashboard-data-use", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, GLOBAL_DB_COMMITTED_FIRST]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 DataUseOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 #: A provider on the wire. Bounded and character-classed because it is interpolated into a

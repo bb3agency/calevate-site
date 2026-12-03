@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import GLOBAL_DB_COMMITTED_FIRST
+from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
@@ -32,7 +32,8 @@ from apps.api.ops.config_service import current_revision, propagate, set_value
 
 router = APIRouter(prefix="/v1/ops/engine-switch", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, GLOBAL_DB_COMMITTED_FIRST]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 
