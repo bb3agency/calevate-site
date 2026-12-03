@@ -75,7 +75,6 @@ from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import (
@@ -247,7 +246,8 @@ async def assert_clear_band_listed(session: AsyncSession, band: object) -> None:
     whichever way the vendor behaves: refused only while the cache holds the engine's voices
     and none in `band`. A deployment never synced, or one whose engine hosts no voices,
     proves nothing and the write is allowed."""
-    bands = await count_listed_bands(session)
+    # The bands are ThinnestAI's, whichever engine is in use when the setting is changed.
+    bands = await count_listed_bands(session, engine="thinnest")
     listed = sum(bands.values())
     if not listed or bands.get(cast(HostedVoiceBand, band)):
         return
@@ -293,7 +293,8 @@ def own_voice_key_ready(state: OwnVoiceKeyState) -> bool:
 
 _STUDIO_VOICES_LISTED_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM platform_voice_catalog WHERE tts_model = 'byok' "
-    "AND provider = :provider AND withdrawn_at IS NULL)"
+    "AND provider = :provider AND withdrawn_at IS NULL "
+    "AND NOT jsonb_exists(withdrawn_from, :engine))"
 )
 
 
@@ -323,7 +324,8 @@ async def studio_voices_listed(session: AsyncSession) -> bool:
     return bool(
         (
             await session.execute(
-                text(_STUDIO_VOICES_LISTED_SQL), {"provider": STUDIO_VOICE_PROVIDER}
+                text(_STUDIO_VOICES_LISTED_SQL),
+                {"provider": STUDIO_VOICE_PROVIDER, "engine": acting_engine_name()},
             )
         ).scalar_one()
     )
@@ -400,14 +402,31 @@ def _row_values(voice: HostedVoice, *, provider: str, stamp: datetime) -> dict[s
     }
 
 
-def _still_listed(source: HostedVoiceSource, provider: str) -> ColumnElement[bool]:
-    """This source's rows still on offer from `provider`: one engine's listing says nothing
-    about the Clear voices another engine lists, so it may not withdraw them."""
+def _listed_by(engine: str) -> ColumnElement[bool]:
+    """Not gone everywhere, and not dropped from this engine's own list."""
     return and_(
-        PlatformVoiceCatalogEntry.voice_id.startswith(f"{source}{_SEPARATOR}"),
-        PlatformVoiceCatalogEntry.provider == provider,
         PlatformVoiceCatalogEntry.withdrawn_at.is_(None),
+        ~func.jsonb_exists(PlatformVoiceCatalogEntry.withdrawn_from, engine),
     )
+
+
+async def dropped_voices(session: AsyncSession, voice_ids: Set[str], *, engine: str) -> set[str]:
+    """Those of `voice_ids` that `engine`'s own list no longer names."""
+    if not voice_ids:
+        return set()
+    entry = PlatformVoiceCatalogEntry
+    rows = await session.scalars(
+        select(entry.voice_id).where(
+            entry.voice_id.in_(sorted(voice_ids)), func.jsonb_exists(entry.withdrawn_from, engine)
+        )
+    )
+    return set(rows)
+
+
+def _withdrawn_here(entry: PlatformVoiceCatalogEntry) -> datetime | None:
+    """When the engine being acted on stopped having this voice, or None while it has it."""
+    dropped = (entry.withdrawn_from or {}).get(acting_engine_name())
+    return entry.withdrawn_at or (datetime.fromisoformat(dropped) if dropped else None)
 
 
 async def _apply_listing(
@@ -416,11 +435,12 @@ async def _apply_listing(
     *,
     source: HostedVoiceSource,
     provider: str,
+    engine: str,
     stamp: datetime,
 ) -> tuple[int, int]:
-    """Upsert one listing's voices and, when the listing is whole, withdraw this source's rows
-    it no longer names. Curation and origin are never written here, and an empty listing is
-    refused upstream."""
+    """Upsert one listing's voices and, when the listing is whole, withdraw from `engine` this
+    source's rows it no longer names; what another engine lists is that engine's to say.
+    Curation and origin are never written here, and an empty listing is refused upstream."""
     rows = [_row_values(voice, provider=provider, stamp=stamp) for voice in listing.voices]
     statement = insert(PlatformVoiceCatalogEntry).values(rows)
     await session.execute(
@@ -439,23 +459,28 @@ async def _apply_listing(
                 "gender": statement.excluded.gender,
                 "synced_at": statement.excluded.synced_at,
                 "withdrawn_at": None,
+                "withdrawn_from": PlatformVoiceCatalogEntry.withdrawn_from.op("-")(engine),
             },
         )
     )
     # A short listing (`complete` False: the own-key list when the voice provider was slow)
     # leaves out voices that still exist, and withdrawing them would take voices clients
     # chose off their agents; the caller alarms instead.
-    # Two engines on our own keys list the same provider's voices, so only the one in use
-    # decides that a voice is gone; the other's listing may lag or leave one out.
-    if not listing.complete or acting_engine_name() != get_settings().engine:
+    if not listing.complete:
         return len(rows), 0
     result = await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(
-            _still_listed(source, provider),
+            PlatformVoiceCatalogEntry.voice_id.startswith(f"{source}{_SEPARATOR}"),
+            PlatformVoiceCatalogEntry.provider == provider,
+            _listed_by(engine),
             PlatformVoiceCatalogEntry.voice_id.not_in([str(row["voice_id"]) for row in rows]),
         )
-        .values(withdrawn_at=stamp)
+        .values(
+            withdrawn_from=PlatformVoiceCatalogEntry.withdrawn_from.op("||")(
+                func.jsonb_build_object(engine, stamp.isoformat())
+            )
+        )
     )
     pruned = int(result.rowcount or 0)  # type: ignore[attr-defined]
     return len(rows), pruned
@@ -624,6 +649,7 @@ async def sync_hosted_voices(
             source="engine",
             # On our own keys the company behind a Clear voice is Sarvam, not the engine.
             provider=CLEAR_PROVIDER if name in OWN_KEY_ENGINES else name,
+            engine=name,
             stamp=stamp,
         )
         written += added
@@ -657,7 +683,12 @@ async def sync_hosted_voices(
             )
         elif studio.voices:
             added, dropped = await _apply_listing(
-                session, studio, source="byok", provider=STUDIO_VOICE_PROVIDER, stamp=stamp
+                session,
+                studio,
+                source="byok",
+                provider=STUDIO_VOICE_PROVIDER,
+                engine=name,
+                stamp=stamp,
             )
             written += added
             pruned += dropped
@@ -733,6 +764,7 @@ class HostedVoiceRow:
     origin: VoiceOrigin
     synced_at: datetime
     curated_at: datetime | None
+    #: When the engine being acted on stopped having it (`_withdrawn_here`).
     withdrawn_at: datetime | None
     preview_available: bool
     preview_source: str | None
@@ -850,7 +882,7 @@ def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
         origin=cast("VoiceOrigin", entry.origin),
         synced_at=entry.synced_at,
         curated_at=entry.curated_at,
-        withdrawn_at=entry.withdrawn_at,
+        withdrawn_at=_withdrawn_here(entry),
         preview_available=entry.preview_object_key is not None,
         preview_source=entry.preview_source,
         clone_id=entry.engine_clone_id,
@@ -898,13 +930,16 @@ async def count_hosted_voices(session: AsyncSession) -> int:
     )
 
 
-async def count_listed_bands(session: AsyncSession) -> dict[HostedVoiceBand, int]:
-    """How many of the engine's own voices it still lists, per band."""
+async def count_listed_bands(session: AsyncSession, *, engine: str) -> dict[HostedVoiceBand, int]:
+    """How many of its own voices `engine` still lists, per band. The engines on our keys share
+    Sarvam's, every one kept as Studio, and none of them is a voice ThinnestAI has."""
+    sarvam = PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER
     rows = await session.execute(
         select(PlatformVoiceCatalogEntry.vendor_band, func.count())
         .where(
             PlatformVoiceCatalogEntry.tts_model == "engine",
-            PlatformVoiceCatalogEntry.withdrawn_at.is_(None),
+            sarvam if engine in OWN_KEY_ENGINES else ~sarvam,
+            _listed_by(engine),
             PlatformVoiceCatalogEntry.vendor_band.is_not(None),
         )
         .group_by(PlatformVoiceCatalogEntry.vendor_band)
@@ -1282,6 +1317,7 @@ async def record_clone(
                 "is_custom": True,
                 "vendor_band": CLONE_BAND,
                 "withdrawn_at": None,
+                "withdrawn_from": PlatformVoiceCatalogEntry.withdrawn_from.op("-")(engine),
             },
         )
     )
@@ -1377,7 +1413,8 @@ def hosted_voice_unofferable_reason(
 #: `agents` is read on the caller's tenant session; the catalogue has no tenant.
 _AGENT_VOICE_WITHDRAWN_SQL: Final = (
     "SELECT 1 FROM agents a JOIN platform_voice_catalog c ON c.voice_id = a.engine_voice_id "
-    "WHERE a.id = :aid AND c.withdrawn_at IS NOT NULL"
+    "WHERE a.id = :aid AND (c.withdrawn_at IS NOT NULL "
+    "OR jsonb_exists(c.withdrawn_from, a.engine))"
 )
 
 
@@ -1426,6 +1463,7 @@ __all__ = [
     "consent_document_key",
     "count_hosted_voices",
     "count_listed_bands",
+    "dropped_voices",
     "hosted_refresh_note",
     "hosted_voice_id",
     "hosted_voice_unofferable_reason",

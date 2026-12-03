@@ -84,7 +84,7 @@ from apps.api.agents.call_rules import owner_rules
 from apps.api.agents.field_suggestions import queue_on_repeat
 from apps.api.agents.languages import platform_default_language
 from apps.api.agents.lead_fields import business_type_label
-from apps.api.agents.llm_models import resolve_llm_model
+from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.models import AgentPurpose
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_engine_call_id
 from apps.api.agents.turn_checks import claims_done
@@ -5033,7 +5033,12 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # nothing for it and reports nothing about it, so there is no token count to put a
         # rupee against and `rates.py` says at length why inventing one would be worse than
         # the gap. This is the identifier the gap will be closed WITH, not a charge.
-        llm = resolve_llm_model(agent_model=agent_model, organization_model=organization_model)
+        #
+        # Asked of the engine the call RAN on, not the one selected now: where the model is in
+        # the minute's price a client's earlier choice is neither stamped nor charged.
+        llm = resolve_call_model(
+            snapshot.engine, agent_model=agent_model, organization_model=organization_model
+        )
         # WHICH VOICE TIER THIS CALL SPOKE ON (D-547). One derivation, in `agents/voices`,
         # from the voice id the agent row carries: an agent cannot hold a Cartesia voice
         # and a Sarvam tier because the tier is not stored anywhere to disagree. An absent
@@ -5177,7 +5182,11 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # time is unrecoverable the day after.
                 "voice_tier": voice,
                 # D-454's model choice, stamped per row for the reason argued above.
-                "llm_model": llm.model,
+                "llm_model": (
+                    minute_cost.own_model
+                    if minute_cost is not None and minute_cost.own_model is not None
+                    else llm.model
+                ),
                 "llm_model_source": llm.source,
                 # An engine priced by attested minute (D-678): which rate, how many billed
                 # minutes after the pulse, and the figure — or `null` when it was unpriced.

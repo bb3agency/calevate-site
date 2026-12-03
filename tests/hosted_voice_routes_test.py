@@ -199,7 +199,8 @@ async def test_our_voice_key_on_adds_its_voices_and_prunes_what_left(
     assert developer_off.listed_in == [STUDIO_WS]
     assert engine.own_keys_listed == 1 and engine.listed_in == [None]
     assert result.note is None and first.pruned + result.pruned >= 1
-    assert (await _entry(gone)).withdrawn_at is not None
+    dropped = await _entry(gone)
+    assert (list(dropped.withdrawn_from), dropped.withdrawn_at) == (["thinnest"], None)
     fresh = await _entry(f"byok:{kept}")
     assert (fresh.provider, fresh.languages, fresh.withdrawn_at) == ("cartesia", ["te-IN"], None)
 
@@ -1329,7 +1330,13 @@ async def test_clear_cannot_move_to_a_band_the_last_refresh_did_not_list(
     voices = [_voice("standard"), _voice("premium")]
     for voice in voices:
         hosted_rows.track(f"engine:{voice.voice_id}")
+    # Our own loop's voices are kept in the same table and the same band, and are not ThinnestAI's.
+    shared = await hosted_rows.add("engine", label="Sarvam's", band="studio")
     async with admin_session() as session:
+        await session.execute(
+            text("UPDATE platform_voice_catalog SET provider = 'sarvam' WHERE voice_id = :v"),
+            {"v": shared},
+        )
         await sync_voice_catalogue(session, HostingEngine(hosted=voices, key_state=OFF_KEY))
         await session.commit()
     _, admin_id = await _admin()
@@ -1361,7 +1368,7 @@ async def test_reverting_clear_to_its_default_band_is_gated_like_setting_it(
     last refresh did not list is refused and the stored `premium` row stays."""
     from apps.api.ops import config_service
 
-    async def _premium_only(_: Any) -> dict[str, int]:
+    async def _premium_only(_: Any, **_kw: Any) -> dict[str, int]:
         return {"premium": 2}
 
     monkeypatch.setattr(hosted_voices, "count_listed_bands", _premium_only)
@@ -1406,7 +1413,7 @@ async def test_reverting_clear_to_its_default_band_is_gated_like_setting_it(
 async def test_a_band_is_allowed_when_listed_or_when_nothing_was_ever_read(
     monkeypatch: pytest.MonkeyPatch, bands: dict[str, int], band: str
 ) -> None:
-    async def _bands(_: Any) -> dict[str, int]:
+    async def _bands(_: Any, **_kw: Any) -> dict[str, int]:
         return bands
 
     monkeypatch.setattr(hosted_voices, "count_listed_bands", _bands)
@@ -1535,7 +1542,7 @@ async def test_an_added_voice_the_platform_moved_out_of_the_band_cannot_be_enabl
 async def test_the_panel_explains_a_platform_with_none_of_the_sold_band(
     clear_on_premium: None, admin: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def _bands(session: Any) -> dict[str, int]:
+    async def _bands(session: Any, **_kw: Any) -> dict[str, int]:
         return {"standard": 4, "studio": 2}
 
     monkeypatch.setattr(routes, "count_listed_bands", _bands)

@@ -159,7 +159,7 @@ async def list_agents(
     # route comes to promise a page the reader will not serve.
     limit: int = Query(roster.AGENT_ROSTER_LIMIT, ge=1, le=roster.AGENT_ROSTER_LIMIT),
     status: AgentStatus | None = Query(None),
-    _: Principal = Depends(requires("agents:read")),
+    principal: Principal = Depends(requires("agents:read")),
 ) -> list[AgentOut]:
     """One roster query, one optional bucket (D-440) — `service.list_agents`, which is
     where the ordering and the archive default are argued.
@@ -167,7 +167,13 @@ async def list_agents(
     THE DEFAULT HIDES THE ARCHIVE, and the `description` above says so in the OpenAPI so
     the UI does not have to discover it.
     """
-    return await roster.list_agents(session, limit=limit, status=status)
+    agents = await roster.list_agents(session, limit=limit, status=status)
+    return [_for_reader(agent, principal) for agent in agents]
+
+
+def _for_reader(agent: AgentOut, principal: Principal) -> AgentOut:
+    """The row as this person may read it: only an operator is told which engine it is on."""
+    return agent if principal.realm == "admin" else agent.model_copy(update={"engine": None})
 
 
 class StarterPreviewOut(BaseModel):
@@ -436,14 +442,14 @@ async def agent_languages(
     openapi_extra=permission_meta("agents:read"),
 )
 async def get_agent(
-    agent_id: UUID, session: Session, _: Principal = Depends(requires("agents:read"))
+    agent_id: UUID, session: Session, principal: Principal = Depends(requires("agents:read"))
 ) -> AgentOut:
     """ONE row, by id, under the caller's own RLS session — so a neighbour's agent id and
     an id nobody minted are the same 404 (hard rule 1)."""
     agent = await roster.agent_by_id(session, agent_id)
     if agent is None:
         raise ProblemError.not_found("Agent")
-    return agent
+    return _for_reader(agent, principal)
 
 
 # --- the agent's life: create, edit, activate, deactivate, archive, restore (D-440) ----
@@ -778,7 +784,7 @@ async def create_agent_route(
         ip=client_request_ip(request),
         summary={"starter": payload.starter} if payload.starter is not None else None,
     )
-    return await _agent_row(session, agent_id)
+    return _for_reader(await _agent_row(session, agent_id), principal)
 
 
 @router.patch(
@@ -880,7 +886,7 @@ async def update_agent_route(
             else {"fields": ",".join(sorted(payload.model_fields_set))}
         ),
     )
-    return await _agent_row(session, agent_id)
+    return _for_reader(await _agent_row(session, agent_id), principal)
 
 
 @router.post(

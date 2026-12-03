@@ -4156,8 +4156,15 @@
             "type": "string"
           },
           "engine": {
-            "title": "Engine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
           },
           "engine_model_id": {
             "anyOf": [
@@ -29318,8 +29325,15 @@
             "title": "Disclosure Applied"
           },
           "engine": {
-            "title": "Engine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
           },
           "engine_agent_ref": {
             "anyOf": [

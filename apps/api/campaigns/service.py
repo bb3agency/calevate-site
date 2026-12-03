@@ -86,7 +86,12 @@ from apps.api.campaigns.models import (
 )
 from apps.api.campaigns.notes import starting_fields
 from apps.api.compliance import service as compliance_clock
-from apps.api.compliance.autodialer import a2p_dial_blocker
+from apps.api.compliance.autodialer import (
+    A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE,
+    a2p_declaration_blocker,
+    a2p_dial_blocker,
+    enforcement_active,
+)
 from apps.api.compliance.models import PE_REGISTRATION_STATUSES, TM_LINK_STATUSES
 from apps.api.compliance.pacing import recently_called_waiting
 from apps.api.compliance.preference_scrub import national_dnd_blocker, read_current_scrub
@@ -688,34 +693,65 @@ class StoppedCampaign:
     id: UUID
     name: str
     since: datetime
+    #: The gate's own rule: no number that can call, or one the client has not confirmed.
+    rule: str
 
 
-async def campaigns_without_a_number(session: AsyncSession) -> list[StoppedCampaign]:
-    """The running campaigns with people left to call that no number of this client's can ring
-    from: their number stayed on an engine they have left (D-1097). The gate decides; the query
-    only spares it the campaigns whose number is where calls are made now."""
-    carrier = outbound_number_provider()
-    if carrier is None:
+#: A client's running campaigns asked about at once; the newest first.
+_STOPPED_CAMPAIGNS_MAX: Final = 20
+
+
+async def campaigns_stopped_by_their_number(
+    session: AsyncSession, *, tenant_id: UUID
+) -> list[StoppedCampaign]:
+    """The running campaigns with people left to call that ring nobody because of the number
+    they would ring from: their own stayed on an engine they have left and the client has no
+    other (D-1097), or the one that took its place is not among the calling numbers the client
+    confirmed (D-941). The gates decide; nothing is asked for an account whose numbers are all
+    where calls are made now and confirmed."""
+    if not await _a_number_may_stop_calls(session, tenant_id=tenant_id):
         return []
-    rows = await session.execute(
-        text(
-            "SELECT c.id, c.name, c.updated_at FROM campaigns c "
-            "JOIN phone_numbers n ON n.id = c.number_id "
-            "WHERE c.status = 'running' AND c.archived_at IS NULL "
-            "AND n.provider IS DISTINCT FROM :carrier AND EXISTS (SELECT 1 FROM "
-            "campaign_contacts k WHERE k.campaign_id = c.id AND k.status = 'pending') "
-            "ORDER BY c.updated_at DESC, c.id"
-        ),
-        {"carrier": carrier},
-    )
-    return [
-        StoppedCampaign(id=row[0], name=str(row[1]), since=row[2])
-        for row in rows.all()
-        if any(
-            blocker.rule == NUMBER_NOT_ON_CARRIER_RULE
-            for blocker in await _number_blockers(session, campaign_id=row[0])
+    rows = (
+        await session.execute(
+            text(
+                "SELECT c.id, c.name, c.updated_at FROM campaigns c "
+                "WHERE c.status = 'running' AND c.archived_at IS NULL AND EXISTS (SELECT 1 FROM "
+                "campaign_contacts k WHERE k.campaign_id = c.id AND k.status = 'pending') "
+                "ORDER BY c.updated_at DESC, c.id LIMIT :n"
+            ),
+            {"n": _STOPPED_CAMPAIGNS_MAX},
         )
-    ]
+    ).all()
+    found: list[StoppedCampaign] = []
+    for campaign_id, name, since in rows:
+        blocker = await _number_stops_it(session, tenant_id=tenant_id, campaign_id=campaign_id)
+        # One confirmed from a day still to come needs nothing from anybody.
+        if blocker is not None and blocker.rule != A2P_DECLARATION_NOT_YET_EFFECTIVE_RULE:
+            found.append(
+                StoppedCampaign(id=campaign_id, name=str(name), since=since, rule=blocker.rule)
+            )
+    return found
+
+
+async def _a_number_may_stop_calls(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    numbers = (
+        await session.execute(
+            text(
+                "SELECT e164, provider FROM phone_numbers "
+                "WHERE released_at IS NULL AND direction IN ('outbound', 'both')"
+            )
+        )
+    ).all()
+    carrier = outbound_number_provider()
+    if carrier is not None and any(provider != carrier for _e164, provider in numbers):
+        return True
+    return not numbers or (
+        enforcement_active()
+        and await a2p_declaration_blocker(
+            session, tenant_id=tenant_id, caller_ids=[str(row[0]) for row in numbers]
+        )
+        is not None
+    )
 
 
 @_where_it_calls_from
@@ -732,8 +768,35 @@ async def _calls_from(
 
 
 @_where_it_calls_from
-async def _number_blockers(session: AsyncSession, *, campaign_id: UUID) -> list[LaunchBlocker]:
-    return _channel_blockers(await _campaign_facts(session, campaign_id))
+async def _number_stops_it(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
+) -> LaunchBlocker | None:
+    """Why the number this campaign rings from stops every one of its calls, or None."""
+    facts = await _campaign_facts(session, campaign_id)
+    for blocker in _channel_blockers(facts):
+        if blocker.rule == NUMBER_NOT_ON_CARRIER_RULE:
+            return blocker
+    return await _unconfirmed_number(session, tenant_id=tenant_id, campaign_id=campaign_id)
+
+
+async def _unconfirmed_number(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
+) -> LaunchBlocker | None:
+    """The dial gate's question about the number itself (D-941), which `check_dispatch` asks per
+    contact and which refuses every contact alike. Asked on the engine the campaign is on."""
+    facts = await _campaign_facts(session, campaign_id)
+    undeclared = await a2p_dial_blocker(
+        session,
+        tenant_id=tenant_id,
+        agent_id=facts.agent_id,
+        trial_call=False,
+        own_number_attested=False,
+        number_id=facts.number_id,
+    )
+    return None if undeclared is None else LaunchBlocker(*undeclared)
+
+
+_asked_where_it_calls = _where_it_calls_from(_unconfirmed_number)
 
 
 async def not_calling_reasons(
@@ -744,7 +807,8 @@ async def not_calling_reasons(
     The dispatcher refuses a running campaign two ways: `dispatch_blockers` before it claims
     anyone, and `check_dispatch` per contact, whose agent and account halves refuse every
     contact alike. This asks exactly those (the platform halt, the account's lifecycle and
-    dial blockers, the agent, and `dispatch_blockers`) and nothing per number, so the screen
+    dial blockers, the agent, `dispatch_blockers` and whether the number it rings from is
+    confirmed) and nothing per person rung, so the screen
     says "Not calling: <reason>" for precisely the cases where nobody will be rung. DNC and
     the calling hour are per contact and per minute and are not reasons a whole campaign
     stops; the hour is reported separately as waiting for calling hours.
@@ -763,6 +827,11 @@ async def not_calling_reasons(
     if refused_agent is not None:
         found.append(LaunchBlocker(*refused_agent))
     found.extend(await dispatch_blockers(session, tenant_id=tenant_id, campaign_id=campaign_id))
+    if not any(blocker.rule == NUMBER_NOT_ON_CARRIER_RULE for blocker in found):
+        unconfirmed = await _asked_where_it_calls(
+            session, tenant_id=tenant_id, campaign_id=campaign_id
+        )
+        found.extend([unconfirmed] if unconfirmed is not None else [])
     # The agreements are asked by both halves; one line per rule.
     unique: dict[str, LaunchBlocker] = {}
     for blocker in found:
@@ -2524,7 +2593,7 @@ __all__ = [
     "campaign_progress",
     "campaign_status_counts",
     "campaign_window_open",
-    "campaigns_without_a_number",
+    "campaigns_stopped_by_their_number",
     "create_campaign",
     "declare_consent_provenance",
     "dispatch_blockers",

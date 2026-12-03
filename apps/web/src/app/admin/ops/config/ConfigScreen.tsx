@@ -315,6 +315,10 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
     const find = () => {
       const element = document.getElementById(anchor);
       if (element) {
+        // A setting only another engine reads is inside a closed fold.
+        for (let fold = element.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) {
+          fold.open = true;
+        }
         element.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
         element.classList.add(...HIGHLIGHT);
         element.setAttribute("data-search-hit", "true");

@@ -130,6 +130,7 @@ describe("the engine set-up page", () => {
     fireEvent.click(ask);
     expect(await screen.findByText("https://hooks.test/answer")).toBeTruthy();
     expect(screen.getByText("https://hooks.test/hand-over")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Copy our hand-over address/ })).toBeTruthy();
   });
 
   it("does not offer to move an agent before the engine is ready", async () => {
