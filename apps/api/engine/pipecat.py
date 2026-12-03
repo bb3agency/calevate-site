@@ -90,10 +90,17 @@ from apps.api.engine.catalogue import (
     VoiceCloneSample,
 )
 from apps.api.engine.document import engine_document
+from apps.api.engine.forwarding_probe import (
+    TEST_CALL_MAX_SECONDS,
+    TEST_CALL_PURPOSE,
+    ForwardingLegReport,
+)
 from apps.api.engine.own_stack import (
     STUDIO_PROVIDER,
     call_variables,
     clear_voice_of,
+    forwarding_leg_report,
+    forwarding_test_config,
     in_call_model,
     missing_own_keys,
     own_key_state,
@@ -625,6 +632,38 @@ class PipecatEngine:
         )
         if not ended:
             log.warning("engine_call_not_hung_up", extra={"call_id": str(row.id)})
+
+    # --- the forwarding verification call (`engine/forwarding_probe.py`) ---------------
+
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
+        """Kept under the business being tested, like every call of this engine, so its legs
+        are read, pruned and erased with the rest. Not recorded: no call of the client's names
+        the audio, so no retention clock would reach it."""
+        return await self.create_agent(
+            forwarding_test_config(leg, tenant_id=tenant_id, recorded=False)
+        )
+
+    async def place_forwarding_test_call(
+        self, *, agent_ref: str, from_e164: str, to_e164: str, reference: str
+    ) -> str:
+        return await self.start_outbound_call(
+            agent_ref,
+            to_e164,
+            CallContext(
+                call_id=reference,
+                from_e164=from_e164,
+                opening=TEST_CALL_PURPOSE,
+                max_call_seconds=TEST_CALL_MAX_SECONDS,
+            ),
+        )
+
+    async def read_forwarding_leg(self, handle: str) -> ForwardingLegReport:
+        row = await records.read_call(handle)
+        agent = await records.read_agent(row.engine_agent_ref)
+        return forwarding_leg_report(_snapshot(row), agent.config)
+
+    async def hang_up_forwarding_leg(self, handle: str) -> None:
+        await self.hang_up_call(handle)
 
     async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
         raise engine_lacks("transfer", engine=self.name)

@@ -836,7 +836,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Second number for forwarding tests",
         "A number we rent that rings with the trial number in a forwarding test. Unset: one call.",
-        _THINNEST,
         details=(
             "The test rings the client's number from both at once, to check two callers get "
             "through."

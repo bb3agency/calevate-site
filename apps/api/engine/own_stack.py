@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
+from uuid import UUID
 
 from calevate_shared import spoken_lines
 from calevate_shared.engine import (
@@ -32,6 +33,7 @@ from calevate_shared.engine import (
     TODAY_VARIABLE,
     AgentConfig,
     CallContext,
+    ExecutionSnapshot,
     call_details_value,
     call_instructions,
     call_reason_value,
@@ -48,6 +50,13 @@ from calevate_shared.spoken_style import opening_in
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.catalogue import OwnVoiceKeyState
+from apps.api.engine.forwarding_probe import (
+    FORWARDING_TEST_AGENT_NAMES,
+    TEST_CALL_MAX_SECONDS,
+    TEST_CALL_PURPOSE,
+    TEST_CALL_SCRIPT,
+    ForwardingLegReport,
+)
 
 #: The zone an engine works out the date and time of a call in, sent with a call's values.
 CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
@@ -153,6 +162,38 @@ def preview_line(text: str | None, language: str | None) -> str:
         return words
     greeting = opening_in(language, "inbound") or spoken_lines.lines("handover")["en-IN"]
     return greeting.replace("{business}", "Calevate").strip()
+
+
+def forwarding_test_config(leg: int, *, tenant_id: UUID, recorded: bool) -> AgentConfig:
+    """The agent that places leg `leg` of a forwarding test on our own keys. It is no
+    client's agent: it has no tools, no knowledge and no number."""
+    from apps.api.engine.sarvam_voices import every_language_voice
+
+    return AgentConfig(
+        tenant_id=str(tenant_id),
+        agent_id=str(tenant_id),
+        holder=f"forwarding-test-{leg}",
+        name=FORWARDING_TEST_AGENT_NAMES[leg - 1],
+        direction="outbound",
+        language_primary="en-IN",
+        system_prompt=TEST_CALL_SCRIPT,
+        opening_line=TEST_CALL_PURPOSE,
+        engine_voice_id=every_language_voice(),
+        call_is_recorded=recorded,
+        max_call_duration_s=TEST_CALL_MAX_SECONDS,
+        end_call_on_finish=True,
+        detect_machines=False,
+    )
+
+
+def forwarding_leg_report(snapshot: ExecutionSnapshot, cfg: AgentConfig) -> ForwardingLegReport:
+    return ForwardingLegReport(
+        ended=snapshot.terminal,
+        answered=None if snapshot.duration_s is None else snapshot.duration_s > 0,
+        seconds=snapshot.duration_s,
+        llm_usage=snapshot.llm_usage,
+        llm_model=in_call_model(cfg),
+    )
 
 
 def own_key_state() -> OwnVoiceKeyState:
