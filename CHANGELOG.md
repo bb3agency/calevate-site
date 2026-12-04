@@ -3,7 +3,7 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
-## 0.11.0 — unreleased
+## 0.11.0 — 04-Dec-2026
 
 New phone numbers for every client, and our own call loop made ready to be the main engine
 (D-1099..D-1102). Calls stay on ThinnestAI until the switch is pressed.
@@ -75,6 +75,8 @@ Nine audits went through every part of the product, and what they found was fixe
   that could not be moved is kept and tried again. "This engine is gone" stops our checks asking it.
 - **Check now (admin)** asks every account a call runs on: the phone company or Bolna, our call loop,
   Sarvam, Google and Cartesia.
+- **Watching (admin).** Each engine has its own outage alarm, so one that was left cannot hide a fault
+  on the one in use. The regular check of Bolna's tools no longer raises a false alarm.
 - **Console (admin).** What you were typing, and payment receipts, stay when a page cannot refresh.
 - **Going back.** A server with our call loop can return to an older version. First make `ENGINE` in
   `.env` name the engine in use (`runbooks/deploy-failed.md` 4b).
