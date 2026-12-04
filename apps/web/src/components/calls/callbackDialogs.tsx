@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, PhoneOff } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
 import { useCallbackWhen } from "@/components/calls/followUpActions";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ModalDialog } from "@/components/modalDialog";
@@ -23,7 +23,6 @@ export function CancelCallbackDialog({
   keepLabel = "Keep it",
   children,
   status,
-  retryable,
   error,
   onClose,
   onConfirm,
@@ -34,7 +33,6 @@ export function CancelCallbackDialog({
   /** Which one: the person and its time. */
   children?: ReactNode;
   status: ReturnType<typeof useActionFeedback>["status"];
-  retryable?: boolean;
   error: unknown;
   onClose: () => void;
   onConfirm: () => void;
@@ -46,7 +44,6 @@ export function CancelCallbackDialog({
       pendingLabel="Cancelling…"
       cancelLabel={keepLabel}
       status={status}
-      retryable={retryable}
       error={error}
       onCancel={onClose}
       onConfirm={onConfirm}
@@ -65,7 +62,6 @@ export function MoveCallbackDialog({
   confirmLabel = "Move it",
   from,
   status,
-  retryable,
   error,
   onClose,
   onMove,
@@ -76,7 +72,6 @@ export function MoveCallbackDialog({
   /** The time it is booked for now, which the picker starts from. */
   from?: string;
   status: ReturnType<typeof useActionFeedback>["status"];
-  retryable?: boolean;
   error: unknown;
   onClose: () => void;
   onMove: (at: string) => void;
@@ -99,7 +94,7 @@ export function MoveCallbackDialog({
           <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>
             Keep the time
           </ActionButton>
-          <ActionButton status={status} retryable={retryable} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
+          <ActionButton status={status} retryable={retryCanCure(error)} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
             {confirmLabel}
           </ActionButton>
         </>
@@ -191,7 +186,6 @@ export function CallbackControls({
       {open === "cancel" && (
         <CancelCallbackDialog
           status={cancelFeedback.status}
-          retryable={cancelFeedback.retryable}
           error={cancel.error}
           onClose={close}
           onConfirm={() => cancel.mutate(callback.id, { onSuccess: () => setOpen(null) })}
@@ -206,7 +200,6 @@ export function CallbackControls({
           from={callback.due_at}
           description={`Now due ${due}. Pick a time, ${windowWords()}.`}
           status={moveFeedback.status}
-          retryable={moveFeedback.retryable}
           error={move.error}
           onClose={close}
           onMove={(at) =>

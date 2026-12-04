@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { ModalDialog } from "./modalDialog";
-import { ActionButton, type FeedbackStatus } from "./arc/feedback";
+import { ActionButton, retryCanCure, type FeedbackStatus } from "./arc/feedback";
 import { ProblemNotice } from "./ui";
 
 /**
@@ -53,7 +53,6 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   pending = false,
   status,
-  retryable,
   successLabel = "Done",
   confirmDisabled = false,
   error,
@@ -75,8 +74,6 @@ export function ConfirmDialog({
    * pending, then its tick or its failure, on the button itself.
    */
   status?: FeedbackStatus;
-  /** `useActionFeedback(...).retryable`: a refusal the server calls final never wears "Try again". */
-  retryable?: boolean;
   /** One past-tense word for the success face, for a caller that keeps the dialog open. */
   successLabel?: string;
   /** Holds the confirm button until the body's own gate is met (a typed confirmation). */
@@ -105,7 +102,8 @@ export function ConfirmDialog({
           <ActionButton
             variant="danger"
             status={shown}
-            retryable={retryable}
+            // A refusal the server calls final never wears "Try again".
+            retryable={retryCanCure(error)}
             pendingLabel={pendingLabel}
             successLabel={successLabel}
             onClick={onConfirm}
