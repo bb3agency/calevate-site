@@ -52,7 +52,10 @@ const LIVE_DETAIL: Record<Agent["direction"], string> = {
  * On a free trial a ready agent is as on as it can be: the trial's switch gets it ready
  * for test calls from the shared trial number (D-853), so it reads as on, not as waiting.
  */
-export function liveState(agent: Agent, onTrial = false): LiveState {
+export function liveState(
+  agent: Pick<Agent, "status" | "published" | "direction">,
+  onTrial = false,
+): LiveState {
   if (isDeleted(agent)) {
     return {
       // "Deleted", the console's word for this state since D-527 — the badge, the section

@@ -557,8 +557,9 @@ describe("launching", () => {
     });
     await screen.findByRole("button", { name: "Call 120 people" });
     const section = within(otherSettings());
-    const retries = section.getByLabelText("Keep trying for") as HTMLSelectElement;
-    expect(retries.selectedOptions[0].textContent).toBe("As now: 3 tries, 30 min then 2 hours apart");
+    const retries = section.getByLabelText("Keep trying") as HTMLSelectElement;
+    expect(retries.selectedOptions[0].textContent).toBe("As now");
+    expect(section.getByText("3 tries, 30 min then 2 hours apart.")).toBeTruthy();
 
     const sent = () =>
       calls.filter((call) => call.method === "PATCH").map((call) => JSON.parse(call.body ?? "{}") as Record<string, unknown>);

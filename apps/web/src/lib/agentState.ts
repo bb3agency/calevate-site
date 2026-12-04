@@ -49,7 +49,7 @@ export const ARCHIVED_STATUS = "archived";
  * decides whether a control is rendered at all rather than only how a badge reads. A
  * comparison repeated at each call site is a rule nobody can find; this is the rule.
  */
-export function isDeleted(agent: Agent): boolean {
+export function isDeleted(agent: Pick<Agent, "status">): boolean {
   return agent.status === ARCHIVED_STATUS;
 }
 

@@ -238,14 +238,14 @@ export function OtherCallSettings({
           <h3 className="text-body font-semibold text-ink">If nobody answers</h3>
           <p className="mt-0.5 text-meta text-ink-muted">Try again on another day.</p>
           <label className="mt-2 block text-meta font-medium text-ink">
-            Keep trying for
+            Keep trying
             <select
               className={`${FIELD} mt-1 block`}
               value={pickedDays ?? (asSet ? AS_SET : storedDays)}
               disabled={disabled}
               onChange={(e) => setPickedDays(Number(e.target.value) || null)}
             >
-              {asSet && <option value={AS_SET}>As now: {retriesNow}</option>}
+              {asSet && <option value={AS_SET}>As now</option>}
               {Array.from({ length: maxDays }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n === 1 ? "1 day (no retry)" : `${n} days`}
@@ -253,6 +253,7 @@ export function OtherCallSettings({
               ))}
             </select>
           </label>
+          {asSet && pickedDays === null && <p className="mt-1 text-meta text-ink-muted">{retriesNow}.</p>}
           <p className="mt-1 text-meta text-ink-faint">At most {maxDays} days, so no one is called every day.</p>
         </div>
       </div>
