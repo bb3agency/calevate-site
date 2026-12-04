@@ -221,8 +221,9 @@ export function SecretRow({
               at, so at 320px they painted 15px outside the card. */}
           <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {credentialLabel(secret.key)}
-            <StatusPill tone={secret.installed ? "ok" : "neutral"}>
-              {secret.installed ? "Set" : "Not set"}
+            {/* The server's own value is the one in force, whether or not one is saved here. */}
+            <StatusPill tone={secret.installed || secret.shadowed_by_env ? "ok" : "neutral"}>
+              {secret.shadowed_by_env ? "Set on the server" : secret.installed ? "Set" : "Not set"}
             </StatusPill>
           </p>
           <p className="mt-0.5 break-all text-meta text-ink-muted">

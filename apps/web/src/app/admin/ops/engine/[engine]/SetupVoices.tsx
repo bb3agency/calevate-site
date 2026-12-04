@@ -106,7 +106,7 @@ function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voic
           </p>
           <ul
             aria-label={`${name} voices`}
-            className={`${HAIRLINE_LIST} max-h-96 overflow-y-auto overscroll-contain`}
+            className={`${HAIRLINE_LIST} max-h-96 overflow-x-hidden overflow-y-auto overscroll-contain`}
           >
             {shown.map((voice) => {
               const saving = offer.isPending && offer.variables.voiceId === voice.voice_id;
