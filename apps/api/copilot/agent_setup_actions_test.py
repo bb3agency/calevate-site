@@ -29,6 +29,7 @@ from apps.api.copilot.agent_reads import (
 )
 from apps.api.copilot.tools import READ_TOOLS, ToolContext
 from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _user_of
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 
@@ -574,3 +575,78 @@ async def test_agents_list_gives_each_agent_its_id_and_names_the_deleted_ones() 
         )
     assert f"[agent_id {agent_id}]" in answer
     assert "agent_restore" in answer
+
+
+async def _cap(tenant_id: UUID, agent_id: UUID) -> Any:
+    return tuple(
+        await _one(
+            tenant_id,
+            "SELECT max_call_duration_s, caller_has_screen, turn_silence_ms FROM agents "
+            "WHERE id = :a",
+            a=agent_id,
+        )
+    )
+
+
+async def test_one_refused_setting_leaves_every_setting_on_the_card_as_it_was() -> None:
+    """The business type changed to one that may not keep caller memory while the card was open:
+    the longer call before it on the card must not be kept alone."""
+    from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION_VERSION
+
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    await _one(
+        tenant_id,
+        "UPDATE organizations SET caller_memory_attested_at = now(), "
+        "caller_memory_attestation_version = :v WHERE id = :t RETURNING id",
+        v=CALLER_MEMORY_ATTESTATION_VERSION,
+        t=tenant_id,
+    )
+    before = await _cap(tenant_id, agent_id)
+    proposal = await _propose(
+        tenant_id,
+        token,
+        "agent_settings_set",
+        _settings(agent_id, longest_call_minutes="5", caller_has_screen="on", caller_memory="on"),
+    )
+    await _one(
+        tenant_id,
+        "UPDATE organizations SET vertical_template = 'clinic' WHERE id = :t RETURNING id",
+        t=tenant_id,
+    )
+    with pytest.raises(ProblemError) as refused:
+        await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert refused.value.code == "caller_memory_refused_for_vertical"
+    assert await _cap(tenant_id, agent_id) == before
+
+
+async def test_a_calling_platform_that_fails_leaves_every_setting_as_it_was(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """And it is asked once for the whole card, not once per setting."""
+    from apps.api.copilot import agent_setup_actions
+
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    await _set_status(tenant_id, agent_id, "live")
+    before = await _cap(tenant_id, agent_id)
+    proposal = await _propose(
+        tenant_id,
+        token,
+        "agent_settings_set",
+        _settings(
+            agent_id, longest_call_minutes="5", caller_has_screen="on", turn_silence_ms="900"
+        ),
+    )
+    asked = 0
+
+    async def down(*_a: Any, **_k: Any) -> None:
+        nonlocal asked
+        asked += 1
+        raise ProblemError.business_rule("engine_down", "It did not answer.")
+
+    monkeypatch.setattr(agent_setup_actions, "publish_agent", down)
+    with pytest.raises(ProblemError):
+        await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert asked == 1
+    assert await _cap(tenant_id, agent_id) == before
