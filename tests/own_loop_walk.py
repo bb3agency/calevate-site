@@ -37,6 +37,7 @@ from apps.api.ops.model_price_routes import attest_confirmation as model_confirm
 from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.api.reliability.loop_reading import kept_reading
+from calevate_shared import voice_lines
 from calevate_shared.call_script import CallScript
 from calevate_shared.carrier import NOT_TAKEN_MESSAGE
 from calevate_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
@@ -1043,6 +1044,251 @@ async def drain(world: World) -> None:
     await caller_comes_back(world, shop, staff, loop_stops=True)
 
 
+#: Longer than the loop takes to have our API hold what was last said (`call._SO_FAR_EVERY_S`), and
+#: shorter than the quiet after which the agent asks whether they are still there.
+KEPT_S = 11
+#: The stack's `DRAIN_SECONDS` (`scripts/walk_own_loop._loop_env`).
+DRAIN_S = 60
+
+
+async def is_on(world: World) -> str:
+    """The loop process that has the one call there is."""
+    on = [name for name in LOOPS if (await loop_facts(world, name))["calls"]]
+    must(len(on) == 1, f"the call is on {on}")
+    return on[0]
+
+
+async def dies(world: World) -> str:
+    """The process that has the call is killed, without a moment to say so."""
+    await asyncio.sleep(KEPT_S)
+    name = await is_on(world)
+    host("kill -s KILL", name)
+    return name
+
+
+async def comes_round(world: World, *names: str) -> None:
+    for name in names:
+        host("start", name)
+    await until("both loops are back", both_loops(world))
+
+
+async def connected_again(world: World, phone: Phone, *words: str) -> None:
+    """They are on a second stream, and the agent is told what happened and what was said."""
+
+    async def again() -> bool | None:
+        return (await world.outside.line(phone.call))["streams"] == 2 or None
+
+    await until("the caller was connected again", again, 40)
+    await phone.do("stops")
+    asked = (await world.outside.seen())["asked"][-1]["contents"]
+    told = [part["text"] for turn in asked for part in turn["parts"] if "text" in part]
+    must("The line to this person broke" in told[-1], f"not told why: {told[-1]}")
+    must(all(word in told for word in words), f"not told what was said: {told}")
+
+
+async def is_one_call(shop: Client, call: dict[str, Any], person: str, words: list[str]) -> None:
+    """One row, one transcript in order, and nothing begun again."""
+    must(said(call, "caller") == words, f"the caller said: {said(call, 'caller')}")
+    agent = said(call, "agent")
+    must(agent.count(agent[0]) == 1, f"the opening was said again: {agent}")
+    times = [turn["start_ms"] for turn in call["transcript"]]
+    must(times == sorted(times) and times[-1] < call["duration_s"] * 1000, str(times))
+    held = await rows(
+        shop.tenant, "SELECT count(*) FROM calls WHERE :p IN (from_e164, to_e164)", p=person
+    )
+    must(held[0][0] == 1, f"{held[0][0]} calls")
+
+
+async def settled_unreported(
+    world: World, shop: Client, phone: Phone, person: str
+) -> dict[str, Any]:
+    """A call whose loop is never heard of again is left ten minutes for its report. The walk does
+    not wait for them: it moves the call's clock back, and the sweep does the rest."""
+
+    async def told() -> bool | None:
+        ended = await rows(
+            shop.tenant,
+            "UPDATE voice_calls SET carrier_over_at = carrier_over_at - interval '11 minutes', "
+            "created_at = created_at - interval '20 minutes' "
+            "WHERE carrier_call_id = :call AND carrier_over_at > now() - interval '5 minutes' "
+            "RETURNING id",
+            call=phone.call,
+        )
+        return True if ended else None
+
+    await until("the phone company said the call is over", told)
+    return await settled(shop, person, limit_s=240)
+
+
+async def lost_caller(world: World) -> None:
+    """The loop dies in the middle of a call on Plivo: the caller is with the agent again, once, and
+    it is one call, one lead and one charge."""
+    shop, caller = await new_shop(world), somebody()
+    blank: dict[str, list[Any]] = {
+        name: [] for name in ("preferred_time", "other_number", "language", "notes")
+    }
+    sorry = "I am sorry, the line broke. We are open until nine."
+    await world.outside.post(
+        "script",
+        replies=["We open at ten in the morning.", sorry, "See you on Saturday, Lakshmi."],
+        fields={
+            "name": "Lakshmi",
+            "need": "to see sofas",
+            "evidence": {**blank, "name": [5], "need": [5]},
+            "summary": "Lakshmi asked when the shop opens and will come on Saturday.",
+        },
+    )
+    phone = await ring(world, shop, caller)
+    words = ["what time do you open", "my name is Lakshmi, I will come on Saturday to see sofas"]
+    await phone.says(words[0])
+    died = await dies(world)
+    await connected_again(world, phone, words[0], "We open at ten in the morning.")
+    await phone.says(words[1])
+    await phone.do("hang-up")
+    call = await settled(shop, caller)
+    await is_one_call(shop, call, caller, words)
+    must(sorry in said(call, "agent"), str(call["transcript"]))
+    leads = (await shop.owner.ask("GET", "/v1/leads"))["items"]
+    must([(x["phone_e164"], x["name"]) for x in leads] == [(caller, "Lakshmi")], str(leads))
+    world.ok(f"{died} died: on with the other, one call, one transcript and one lead")
+    await check_money(world, shop, call)
+    await check_recording(world, shop, call)
+    await comes_round(world, died)
+
+    again = somebody()
+    await world.outside.post("script", replies=["We open at ten.", sorry, "On Sunday too."])
+    phone = await ring(world, shop, again)
+    await phone.says(words[0])
+    died = await dies(world)
+    await connected_again(world, phone, words[0])
+    # There is a loop with room, so what follows is our own rule and not for want of one.
+    await comes_round(world, died)
+    await phone.says("and on Sunday")
+    second = await dies(world)
+    await over(world, phone, 40)
+    line = await world.outside.line(phone.call)
+    must(line["streams"] == 2 and line["heard"] == [NOT_TAKEN_MESSAGE], str(line))
+    await comes_round(world, second)
+    call = await settled_unreported(world, shop, phone, again)
+    await is_one_call(shop, call, again, [words[0], "and on Sunday"])
+    must("On Sunday too." in said(call, "agent"), f"lost with it: {call['transcript']}")
+    world.ok("lost a second time, they heard our sentence, and what had been said is kept")
+    await check_money(world, shop, call)
+
+
+async def lost_on_exotel(world: World) -> None:
+    """The loop dies in the middle of a call on Exotel: the business's phone rings, and its time is
+    not charged; nobody there, and the caller is with the agent again."""
+    await set_config(world, "carrier", "exotel")
+    try:
+        shown = await world.operator.ask(
+            "POST",
+            f"/v1/ops/engine-setup/{ENGINE}/answer-address",
+            confirm=f"show_answer_address:{ENGINE}",
+        )
+        steps = {"address": shown["address"], "connect": shown["hand_over_address"]}
+        shop, mine, caller = await new_shop(world), somebody(), somebody()
+        await shop.owner.ask("PUT", "/v1/healer/fallback-phone", {"phone_e164": mine})
+        words = ["what time do you open", "at five please"]
+
+        await world.outside.post("people", **{mine: {"answers": "yes", "talks_s": 45}})
+        await world.outside.post("script", replies=["We open at ten."])
+        phone = await ring(world, shop, caller, "exotel", **steps)
+        await phone.says(words[0])
+        died = await dies(world)
+        await over(world, phone, 80)
+        line = await world.outside.line(phone.call)
+        must(line["rung"] == [mine.lstrip("+")] and line["streams"] == 1, str(line))
+        await comes_round(world, died)
+        call = await settled_unreported(world, shop, phone, caller)
+        await is_one_call(shop, call, caller, words[:1])
+        with_agent = line["with_agent_s"]
+        must(abs(call["duration_s"] - with_agent) <= 5, f"{call['duration_s']} s, {with_agent}")
+        world.ok(f"their own phone took the caller; {call['duration_s']} of {line['seconds']} s")
+        await check_money(world, shop, call)
+
+        back = somebody()
+        sorry = "I am sorry, the line broke. Shall we call you?"
+        await world.outside.post("people", **{mine: {"answers": "busy", "rings_s": 5}})
+        await world.outside.post("script", replies=["We open at ten.", sorry, "Okay, at five."])
+        phone = await ring(world, shop, back, "exotel", **steps)
+        await phone.says(words[0])
+        died = await dies(world)
+        await connected_again(world, phone, words[0])
+        await phone.says(words[1])
+        await phone.do("hang-up")
+        call = await settled(shop, back)
+        await is_one_call(shop, call, back, words)
+        world.ok("nobody there: back with the agent on the same call")
+        await check_money(world, shop, call)
+        await comes_round(world, died)
+    finally:
+        await set_config(world, "carrier", "plivo")
+
+
+async def long_drain(world: World) -> None:
+    """The loop is told to stop during a call that outlasts its patience: the caller is left to the
+    other one, and no goodbye is said."""
+    shop, caller = await the_shop(world), somebody()
+    await world.outside.post("script", replies=["Yes, we have that one."] * 30)
+    phone = await ring(world, shop, caller)
+    name = await is_on(world)
+    host("kill -s TERM", name)
+    told = asyncio.get_running_loop().time()
+    words: list[str] = []
+    # Enough of a pause at the end to be moved in, and never so much that the agent asks after them.
+    while asyncio.get_running_loop().time() - told < DRAIN_S - 12:
+        words.append(f"do you have number {len(words) + 1}")
+        await phone.says(words[-1])
+        await asyncio.sleep(3)
+    must((await world.outside.line(phone.call))["streams"] == 1, "cut off before its time")
+    await connected_again(world, phone, *words)
+    words.append("thank you, that is all")
+    await phone.says(words[-1])
+    await phone.do("hang-up")
+    call = await settled(shop, caller)
+    await is_one_call(shop, call, caller, words)
+    goodbye = voice_lines.said("trouble", "en-IN").text
+    must(all(goodbye not in line for line in said(call, "agent")), "a goodbye was said")
+    world.ok(f"{name} stopped with the caller on: they went on with the other")
+    await check_money(world, shop, call)
+    await check_recording(world, shop, call)
+    await comes_round(world, name)
+
+
+async def lost_person(world: World) -> None:
+    """The loop dies while it talks to somebody we rang: they are connected again and not rung
+    again, and the business's own phone stays quiet."""
+    shop, person, mine = await new_shop(world), somebody(), somebody()
+    agent, _number = await calling_agent(world, shop)
+    await shop.owner.ask("PUT", "/v1/healer/fallback-phone", {"phone_e164": mine})
+    words = ["yes, this is a good time", "Saturday is fine"]
+    sorry = "I am sorry, the line broke. We can deliver on Saturday."
+    await world.outside.post(
+        "script", replies=["It is about your delivery.", sorry, "Thank you. Goodbye."]
+    )
+    placed = await shop.owner.ask(
+        "POST", "/v1/one-calls", {"phone": person, "agent_id": agent, "reason": "a delivery"}
+    )
+    phone = await rung(world, person)
+    await phone.do("stops")
+    await phone.says(words[0])
+    died = await dies(world)
+    await connected_again(world, phone, words[0])
+    await phone.says(words[1])
+    await phone.do("hang-up")
+    call = await settled(shop, person)
+    must(call["id"] == placed["call_id"] and call["direction"] == "outbound", str(call["id"]))
+    await is_one_call(shop, call, person, words)
+    mine_rung = [line for line in await world.outside.lines() if mine.lstrip("+") in line["rung"]]
+    dialled = [line for line in await world.outside.lines() if line["person"] == person]
+    must(not mine_rung and len(dialled) == 1, f"rung: {mine_rung} {dialled}")
+    world.ok("on with the other loop: one dial, one call")
+    await check_money(world, shop, call)
+    await check_recording(world, shop, call)
+    await comes_round(world, died)
+
+
 async def api_down(world: World) -> None:
     """Our API is away when a call starts, and when one ends: nothing is lost."""
     shop, early, late = await the_shop(world), somebody(), somebody()
@@ -1181,6 +1427,10 @@ PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
     "trial": trial,
     "exotel": exotel,
     "drain": drain,
+    "lost-caller": lost_caller,
+    "lost-exotel": lost_on_exotel,
+    "long-drain": long_drain,
+    "lost-person": lost_person,
     "loop-down": loop_down,
     "loop-full": loop_full,
     "api-down": api_down,
@@ -1188,7 +1438,7 @@ PARTS: dict[str, Callable[[World], Awaitable[None]]] = {
 
 
 #: Parts that have somebody rung, which a client may do only between these IST hours.
-PLACES_CALLS = frozenset({"opt-out", "one-call", "campaign", "trial", "exotel"})
+PLACES_CALLS = frozenset({"opt-out", "one-call", "campaign", "trial", "exotel", "lost-person"})
 CALLING_HOURS = range(9, 21)
 
 

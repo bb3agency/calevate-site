@@ -401,6 +401,7 @@ class PhoneCompany:
         numbers = (said.get("destination") or {}).get("numbers") or []
         if not numbers:
             return False
+        line.rung.append(_digits(numbers[0]))
         person = self.person(numbers[0])
         await asyncio.sleep(person.rings_s)
         if person.answers == "yes":

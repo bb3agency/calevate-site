@@ -1231,6 +1231,11 @@ async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_no
         said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
     assert said["destination"] == {"numbers": [STAFF]}
     assert await voice_calls.settle_carrier_event({}, noted[0]) == "phoned"
+    # What it says of that phone is all it says of the call's end, when somebody answered.
+    assert parse_qs(urlsplit(said["dial_passthru_event_url"]).query)["ref"] == [handle]
+    rang = {"CallSid": call, "DialCallStatus": "busy", "DialCallDuration": "0"}
+    assert await callback(handle, rang, kind="person") == "person:busy"
+    assert (await records.read_call(handle)).carrier_over_at is None
     monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
     back = await _has(loop, place, call, carrier="exotel")
     assert (back["engine_call_id"], back["part"], back["first_words"]) == (handle, 1, "")
@@ -1238,6 +1243,20 @@ async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_no
     await loop.post(f"{SESSIONS_PATH}/{handle}/leaving", params={"part": 1})
     ended = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
     assert ended == {"destination": {"numbers": []}}
+
+
+async def test_exotels_word_that_the_business_has_hung_up_ends_the_call(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    call = uuid.uuid4().hex
+    handle = (await _has(loop, place, call, carrier="exotel"))["engine_call_id"]
+    talked = {"CallSid": call, "DialCallStatus": "completed", "DialCallDuration": "300"}
+    row = await records.read_call(handle)
+    facts = row.facts().model_copy(update={"phoned_at": datetime.now(UTC)})
+    async with tenant_session(place.tenant) as session:
+        await records.save_facts(session, facts, row.id)
+    await callback(handle, talked, kind="person")
+    assert (await records.read_call(handle)).carrier_over_at is not None
 
 
 async def test_a_line_that_breaks_around_a_transfer_is_one_call_and_one_transfer(
