@@ -1020,7 +1020,7 @@ describe("the call back and the details, round two", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel call-back" })).toBeNull());
     expect(within(dialog).getByText(/can no longer be cancelled/)).toBeTruthy();
     // The server calls it final, so the button does not offer to try again.
-    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Yes, cancel it" }).textContent).not.toContain("Try again");
     fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
     await waitFor(() => expect(document.activeElement?.id).toBe("call-verdict"));
   });

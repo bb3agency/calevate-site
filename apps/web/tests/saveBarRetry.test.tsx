@@ -16,21 +16,24 @@ const refusal = (retryable: boolean) =>
     instance: "/v1/example",
   });
 
+/** Whether the button's face after a refusal says so; its accessible name stays the action's. */
+const offers = (name: string) => screen.getByRole("button", { name }).textContent?.includes("Try again");
+
 /** A press that cannot succeed is not offered again as "Try again". */
 describe("the shared save bar and confirm dialog after a refusal", () => {
   it.each([
-    [true, 1],
-    [false, 0],
-  ])("offers Try again only when the server says it could work (%s)", (retryable, offered) => {
+    [true],
+    [false],
+  ])("offers Try again only when the server says it could work (%s)", (retryable) => {
     const error = refusal(retryable);
     const bar = render(<SaveBar label="Save changes" status="error" error={error} onCancel={() => undefined} />);
-    expect(screen.queryAllByRole("button", { name: "Try again" })).toHaveLength(offered);
+    expect(offers("Save changes")).toBe(retryable);
     bar.unmount();
     render(
       <ConfirmDialog title="Sure?" confirmLabel="Do it" pendingLabel="Doing…" status="error" error={error} onCancel={() => undefined} onConfirm={() => undefined}>
         It happens.
       </ConfirmDialog>,
     );
-    expect(screen.queryAllByRole("button", { name: "Try again" })).toHaveLength(offered);
+    expect(offers("Do it")).toBe(retryable);
   });
 });
