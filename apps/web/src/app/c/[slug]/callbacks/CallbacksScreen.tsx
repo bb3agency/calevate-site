@@ -482,6 +482,7 @@ export function CallbacksScreen() {
       {stopping && (
         <CancelCallbackDialog
           status={cancelFeedback.status}
+          retryable={cancelFeedback.retryable}
           error={cancel.error}
           onClose={() => {
             cancel.reset();
@@ -503,6 +504,7 @@ export function CallbacksScreen() {
           confirmLabel="Yes, cancel them"
           keepLabel="Keep them"
           status={changeFeedback.status}
+          retryable={changeFeedback.retryable}
           error={change.error}
           onClose={() => {
             change.reset();
@@ -542,6 +544,7 @@ export function CallbacksScreen() {
             )
           }
           status={moving.one ? moveFeedback.status : changeFeedback.status}
+          retryable={moving.one ? moveFeedback.retryable : changeFeedback.retryable}
           error={moving.one ? move.error : change.error}
           onClose={() => {
             move.reset();
