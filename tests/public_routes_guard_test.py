@@ -243,8 +243,13 @@ class TestWiring:
 
         RAISED 63 -> 64 for `GET /v1/worker/voice` (D-1098), our own call loop asking whether the
         secret it holds is the console's. The same `verify_loop` as its three routes above, with
-        the same 401; it reads nothing and answers one word."""
-        assert len(exempt) <= 64, sorted(exempt)
+        the same 401; it reads nothing and answers one word.
+
+        RAISED 64 -> 66 for `POST /v1/worker/voice/{engine_call_id}/so-far` and `/leaving`
+        (D-1104): our own loop keeping what was said so far, and saying it is about to end a
+        call. The same `verify_loop` and 401 as its other routes; they act only on a live call
+        our own id names, and answer nothing about it."""
+        assert len(exempt) <= 66, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

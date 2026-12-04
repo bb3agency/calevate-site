@@ -93,12 +93,13 @@ def build_engine(cfg: Settings) -> VoiceEngine:
     if engine_not_chosen(cfg):
         # Nobody chose it: no engine is saved, or the saved one is unknown to this release or could
         # not be read, and `.env` names none. The test double would report calls nobody received.
+        # A client can read this one; what to do is the alarm's and readiness's to say.
         raise ProblemError(
             kind="dependency",
             code="engine_not_chosen",
-            title="No voice engine is in use",
-            detail="Calls are stopped because this server does not know which voice engine to use.",
-            remediation="Choose one on Switch engine, or name it as ENGINE in the server's .env.",
+            title="Calls are stopped",
+            detail="Calls are stopped while we put right a setting on our side.",
+            remediation="Try again in a few minutes. We have been told.",
         )
     from apps.api.engine.fake import FakeEngine
 

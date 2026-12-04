@@ -8,10 +8,10 @@ kept asking for one.
 from __future__ import annotations
 
 import pytest
-from apps.api.agents import publishing
 from apps.api.agents.hosted_voices import sold_hosted_band
 from apps.api.agents.publishing import _AgentRow, _voice_state
 from apps.api.billing.engine_minutes import BYOK_VOICE_RATE_KEY
+from apps.api.core.settings import get_settings
 
 
 def _row(**overrides: object) -> _AgentRow:
@@ -56,16 +56,12 @@ def test_no_voice_at_all_still_reads_as_none() -> None:
     assert state.headline == "No voice has been set on this agent."
 
 
-class _Thinnest:
-    name = "thinnest"
-
-
 def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The client panel prices the LIVE voice's rung, so the rung must come from the rate key
     the calls are metered at, not from the voice's provider (which an engine voice has none of)."""
-    monkeypatch.setattr(publishing, "get_engine", _Thinnest)
+    monkeypatch.setattr(get_settings(), "engine", "thinnest")
     published = {"status": "live", "engine_agent_ref": "ag_1"}
 
     clear = _voice_state(
@@ -82,7 +78,7 @@ def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
 def test_an_unpublished_engine_voice_carries_the_rung_publish_would_stamp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(publishing, "get_engine", _Thinnest)
+    monkeypatch.setattr(get_settings(), "engine", "thinnest")
 
     clear = _voice_state(_row(engine_voice_id="engine:anika"))
     studio = _voice_state(_row(engine_voice_id="byok:priya"))

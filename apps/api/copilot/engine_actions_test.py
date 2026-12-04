@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from tests.conftest import declare_calling_numbers_for_tests, fund_wallet
 from tests.engine_switch_test import (
@@ -29,7 +30,8 @@ from apps.api.db.session import tenant_session
 __all__ = ["account", "engines"]
 
 #: The engine the agent is on, and the one selected.
-_PLACES = [("bolna", "bolna"), ("pipecat", "pipecat"), ("bolna", "pipecat")]
+_NEW = sorted(n for n in SELECTABLE_ENGINES if n != "thinnest" and n != "fake")
+_PLACES = [*((name, name) for name in _NEW), (_NEW[0], _NEW[1])]
 
 
 async def _one(tenant_id: UUID, sql: str, **params: Any) -> Any:
@@ -136,7 +138,7 @@ async def test_switching_an_agent_off_reaches_the_engine_it_is_on(
     assert row[0] == "paused"
 
 
-@pytest.mark.parametrize("on", ["bolna", "pipecat"])
+@pytest.mark.parametrize("on", _NEW)
 async def test_pip_offers_no_number_it_cannot_buy_or_give_up_there(
     monkeypatch: pytest.MonkeyPatch, engines: dict[str, NamedEngine], account: Account, on: str
 ) -> None:
