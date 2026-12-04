@@ -29,7 +29,7 @@ from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provision
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.session import number_is_held, tenant_session
 from apps.api.engine import acting_on, engine_named, engines_holding_credentials
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
@@ -184,6 +184,10 @@ async def record_held_number(
             "This number is not in our account there.",
             remediation="Buy or bring it there first, then record it here.",
         )
+    if await number_is_held(session, e164):
+        # Recording it would be refused too, but only after the client that has it had seen its
+        # number put under this one's documents at the phone company.
+        raise agents_service.number_taken()
     await new_number_papers.put_in_own_name(
         session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
     )

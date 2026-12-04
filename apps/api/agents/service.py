@@ -8266,14 +8266,7 @@ async def provision_number(
             },
         )
     except IntegrityError as exc:
-        raise ProblemError.conflict(
-            "number_taken",
-            "This number is already recorded against an account.",
-            remediation=(
-                "Numbers are unique across the platform. Check which account already "
-                "holds this connection before recording it again."
-            ),
-        ) from exc
+        raise number_taken() from exc
     # AND TELL THE ENGINE, if there is anything to tell it (D-420). A number assigned to an
     # agent that is already published must start being answered NOW — waiting for the next
     # publish would mean an assignment that works only if somebody happens to edit the
@@ -8311,6 +8304,17 @@ async def provision_number(
                 answers=_is_agent_direction(direction) and agent_answers_inbound(direction),
             )
     return number_id
+
+
+def number_taken() -> ProblemError:
+    return ProblemError.conflict(
+        "number_taken",
+        "This number is already recorded against an account.",
+        remediation=(
+            "Numbers are unique across the platform. Check which account already "
+            "holds this connection before recording it again."
+        ),
+    )
 
 
 async def set_number_dlt_status(session: AsyncSession, *, number_id: UUID, dlt_status: str) -> None:
