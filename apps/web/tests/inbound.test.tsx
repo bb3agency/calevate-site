@@ -249,6 +249,36 @@ describe("one inbound line", () => {
     expect(await screen.findByText("Give the line a short name.")).toBeTruthy();
   });
 
+  it("puts the keyboard back on the script once Pip's draft is discarded", async () => {
+    const proposal = {
+      id: "prop-1",
+      status: "ready" as const,
+      script: { ...SCRIPT, opening_line: "Namaskaram, thanks for calling Sri Clinic." },
+      base_script: EMPTY_SCRIPT,
+      left_out: [],
+      disclosure: null,
+      note: null,
+      reason: null,
+      why: {},
+      fixes: null,
+      requested_at: "2026-11-16T04:05:00Z",
+    };
+    let gone = false;
+    await renderClientPage(
+      <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
+      lineRoutes(line({ main_task: "Book visits." }), {
+        [`/v1/inbound-lines/${LINE_ID}`]: () =>
+          line({ main_task: "Book visits.", script: proposal.script, proposal: gone ? null : proposal }),
+        [`DELETE /v1/inbound-lines/${LINE_ID}/proposal/prop-1`]: () => {
+          gone = true;
+          return null;
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit script" })));
+  });
+
   it("keeps Pip's draft by its proposal id, which saves and puts it live", async () => {
     const proposal = {
       id: "prop-1",

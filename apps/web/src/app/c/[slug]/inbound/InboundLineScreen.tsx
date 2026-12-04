@@ -459,6 +459,14 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       editButton.current?.focus({ preventScroll: true });
     });
   };
+  // A discarded draft leaves the page only once the holder is read again, so the view is
+  // brought back then, as it is after a save.
+  const discarded = useRef(false);
+  useEffect(() => {
+    if (!discarded.current || proposal) return;
+    discarded.current = false;
+    closeEditor();
+  });
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
   const keep = (next: CallScript, proposalId?: string) =>
     save.mutate({ script: next, proposalId }, { onSuccess: closeEditor });
@@ -485,7 +493,10 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, proposal.id)}
-          onDiscard={() => stopFeedback.run(proposal.id)}
+          onDiscard={() => {
+            discarded.current = true;
+            stopFeedback.run(proposal.id);
+          }}
         >
           {proposal.fixes && (
             <p className="text-sm text-ink [overflow-wrap:anywhere]">Written to fix a mistake on calls: {proposal.fixes}.</p>
