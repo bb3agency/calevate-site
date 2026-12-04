@@ -44,7 +44,8 @@ def _logged(variable: str, value: str) -> str:
         "/oauth/callback/google_calendar?code=4/0AbCdSECRET&state=eyJhbGciOi.SECRET",
         "/oauth/callback/zoho_crm?state=eyJSECRET&code=1000.SECRET&accounts-server=x",
         "/auth/google/callback?code=SECRET&state=SECRET&scope=email",
-        "/v1/ingest/meta/0190-abc?hub.mode=subscribe&hub.verify_token=SECRET&hub.challenge=1",
+        "/hooks/v1/ingest/push/0190-abc?token=SECRET",
+        "/hooks/v1/ingest/meta/0190-abc?hub.mode=subscribe&hub.verify_token=SECRET&hub.challenge=1",
         "/auth/reset-password?token=SECRET",
         "/hooks/v1/engine/x?callback_key=SECRET",
     ],
@@ -68,6 +69,33 @@ def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:
     quiet = re.search(r"location = " + re.escape(LOOKUP_PATH) + r" \{(.*?)\n    \}", block, re.S)
     assert quiet and "error_log /var/log/nginx/error.log crit;" in quiet.group(1)
     assert "limit_req zone=worker" in quiet.group(1)
+
+
+@pytest.mark.parametrize(
+    "host,uri",
+    [
+        ("app", "/auth/reset-password?token=SECRET"),
+        ("app", "/auth/accept-invitation?token=SECRET"),
+        ("app", "/auth/google/callback?code=SECRET&state=SECRET"),
+        ("app", "/oauth/callback/hubspot?code=SECRET&state=SECRET"),
+        ("app", "/invite?token=SECRET"),
+        ("admin", "/auth/admin/bootstrap?token=SECRET"),
+        ("admin", "/auth/admin/reset-password?token=SECRET"),
+        ("api", "/hooks/v1/ingest/meta/0190-abc?hub.verify_token=SECRET"),
+        ("api", "/hooks/v1/ingest/push/0190-abc?token=SECRET"),
+        ("api", "/hooks/v1/meta/whatsapp?hub.verify_token=SECRET"),
+    ],
+)
+def test_a_one_time_secret_in_an_address_is_not_in_the_error_log(host: str, uri: str) -> None:
+    """The error log quotes the request whole when the app behind it is restarting, so the
+    location that serves it logs only what is critical."""
+    block = VHOSTS[VHOSTS.index(f"server_name {host}.") :].split("\nserver {")[0]
+    quiet = [
+        prefix
+        for prefix, body in re.findall(r"location \^~ (\S+) \{(.*?)\n    \}", block, re.S)
+        if "error_log /var/log/nginx/error.log crit;" in body and "limit_req zone=" in body
+    ]
+    assert any(uri.startswith(prefix) for prefix in quiet), quiet
 
 
 def test_an_oauth_return_page_does_not_leak_through_the_referer() -> None:
