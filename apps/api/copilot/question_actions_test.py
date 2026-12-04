@@ -312,3 +312,35 @@ def test_an_operator_in_view_as_is_never_recorded_as_the_client_user() -> None:
     operator = ToolActor(tenant_id=uuid.uuid4(), user_id=person, role="owner", impersonating=True)
     assert _client_user_id(client) == person
     assert _client_user_id(operator) is None
+
+
+async def test_a_fact_changed_since_the_card_is_neither_rewritten_nor_removed() -> None:
+    tenant_id, _agent_id, _ = await _tenant()
+    user_id = await _member(tenant_id)
+    fact_id = await _fact(tenant_id, "We open at 9.")
+    args = {"fact_id": str(fact_id), "position": None}
+    edit = await _propose(
+        tenant_id,
+        user_id,
+        "knowledge_fact_change",
+        {**args, "change": "edit", "text": "We open at 10."},
+    )
+    remove = await _propose(
+        tenant_id, user_id, "knowledge_fact_change", {**args, "change": "remove", "text": None}
+    )
+    async with tenant_session(tenant_id) as session:
+        await fact_store.update_fact(
+            session,
+            tenant_id=tenant_id,
+            fact_id=fact_id,
+            text_value="We open at 9, and at 11 on Sunday.",
+            question=None,
+            pinned=None,
+            edited_by=user_id,
+            auto_approve=True,
+        )
+    for card in (edit, remove):
+        with pytest.raises(ProblemError) as outdated:
+            await _confirm(tenant_id, user_id, card.token)
+        assert outdated.value.code == "copilot_change_outdated"
+    assert [f.text for f in await _facts(tenant_id)] == ["We open at 9, and at 11 on Sunday."]

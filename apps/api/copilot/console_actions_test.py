@@ -1162,3 +1162,73 @@ async def test_pip_buys_a_number_only_at_the_price_its_card_showed(
         json.loads(json.dumps(plan.args)),
     )
     assert sent[0]["quoted_inr_per_month"] == Decimal("399.50")
+
+
+async def test_what_pip_does_to_a_call_back_shows_on_the_call_it_was_booked_on() -> None:
+    """Moved, undone and cancelled one at a time, then moved with the bulk plan: the call's
+    outcome and next step say what is booked now (`callbacks/on_call`)."""
+    from tests.callback_on_call_test import _booked_call, _says
+
+    from apps.api.copilot import call_actions
+    from apps.api.copilot.account_actions_test import _add_member
+    from apps.api.copilot.undo import undo_client_action
+    from apps.workers.reading_truth import callback_words
+
+    tenant_id, _execution, call_id, callback_id = await _booked_call(f"pip_{uuid.uuid4()}")
+    user_id = await _add_member(tenant_id, "owner")
+    actor = write_tools.actor_for(_principal(tenant_id, user_id))
+    assert actor is not None
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE agents SET direction = 'outbound', status = 'live'"))
+
+    async def does(name: str, args: dict[str, Any]) -> None:
+        proposal = await write_tools.plan_write(
+            name, json.dumps({"callback_id": str(callback_id), **args}), actor=actor
+        )
+        await _confirm(tenant_id, user_id, proposal.token)
+
+    async def booked_for() -> str:
+        at = (await _one(tenant_id, "SELECT requested_at FROM scheduled_callbacks"))[0]
+        return f"{callback_words(at)}."
+
+    # A time Undo can put back: the one this call carries is years away.
+    first = datetime.fromisoformat(_later(4)).replace(tzinfo=IST)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE scheduled_callbacks SET requested_at = :a WHERE id = :i"),
+            {"a": first, "i": callback_id},
+        )
+        await session.execute(
+            text("UPDATE calls SET next_step = :s WHERE id = :c"),
+            {"s": f"{callback_words(first)}.", "c": call_id},
+        )
+
+    await does("callback_reschedule", {"at": _later(3, 15)})
+    moved = await booked_for()
+    assert await _says(tenant_id, call_id) == ("call_back_booked", moved, "business")
+    assert moved != f"{callback_words(first)}."
+
+    action = await _one(
+        tenant_id, "SELECT id FROM copilot_actions WHERE tool = 'callback_reschedule'"
+    )
+    async with tenant_session(tenant_id) as session:
+        await undo_client_action(
+            session, action[0], principal=_principal(tenant_id, user_id), ip=None
+        )
+    assert (await _says(tenant_id, call_id))[1] == f"{callback_words(first)}."
+
+    async with tenant_session(tenant_id) as session:
+        done = await call_actions._run_change(
+            session,
+            actor,
+            {
+                "change": "move",
+                "at": datetime.fromisoformat(_later(5)).replace(tzinfo=IST).isoformat(),
+            },
+            callback_id,
+        )
+    assert done.status == "done"
+    assert (await _says(tenant_id, call_id))[1] == await booked_for()
+
+    await does("callback_cancel", {})
+    assert await _says(tenant_id, call_id) == ("answered", None, "nobody")
