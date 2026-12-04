@@ -334,10 +334,9 @@ def _collected(agents: list[dict[str, Any]]) -> list[CollectedItem]:
     receptionist and a follow-up campaign asks for "preferred time" in both, and a notice
     that listed it twice would read as two different collections of the same thing.
 
-    A field whose description is empty falls back to its label: the description is the
-    instruction the model gets ("what to listen for"), so it is usually the better
-    sentence for a caller — but it is optional, and a blank purpose in a Rule 3 notice is
-    the defect this whole module exists to avoid.
+    A field is described by its label and never by its `reason`. That is the instruction the
+    model gets ("true ONLY if the caller agreed"), written by a template or by Pip for a machine,
+    and this text is published to callers.
     """
     items = [CollectedItem(what=what, why=why) for what, why in (*_INHERENT, *_CORE_ITEMS)]
     if any(agent["caller_memory_enabled"] for agent in agents):
@@ -361,9 +360,7 @@ def _collected(agents: list[dict[str, Any]]) -> list[CollectedItem]:
             if parsed.key in seen:
                 continue
             seen.add(parsed.key)
-            items.append(
-                CollectedItem(what=parsed.label, why=parsed.reason.strip() or parsed.label)
-            )
+            items.append(CollectedItem(what=parsed.label, why=parsed.label))
     return items
 
 
@@ -530,7 +527,10 @@ def _memory_paragraph(draft: CallerNoticeDraft) -> str:
 
 
 def _render(draft: CallerNoticeDraft) -> str:
-    collected = "\n".join(f"- **{item.what}** — {item.why}" for item in draft.collected)
+    collected = "\n".join(
+        f"- **{item.what}**" if item.why == item.what else f"- **{item.what}** — {item.why}"
+        for item in draft.collected
+    )
     retention = (
         "\n".join(f"- {line.what}: {line.days} days" for line in draft.retention)
         or "- {{NO RETENTION PERIODS ARE CONFIGURED ON THIS ACCOUNT — ASK CALEVATE}}"
