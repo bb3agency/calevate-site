@@ -13,7 +13,8 @@ from apps.api.db.session import tenant_session
 from apps.api.integrations import service
 from sqlalchemy import text
 from tests.api_keys_test import bearer, make_key
-from tests.lead_dial_routes_test import _client, _dialable_tenant
+from tests.conftest import add_receptionist_for_tests
+from tests.lead_dial_routes_test import _client, _dialable_tenant, _lead
 
 PHONE = "+919845012345"
 
@@ -52,6 +53,44 @@ async def test_a_key_reads_the_feed_masked_and_acks_its_own_cursor() -> None:
         assert acked.json()["after_event_id"] == event["id"]
         after = await http.get("/api/v1/events/next", headers=key)
     assert after.json()["events"] == []
+
+
+async def test_a_key_limited_to_one_agent_reads_and_sends_only_that_agents_events() -> None:
+    """Every other read honours the limit; the feed and the destinations did not."""
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    scopes = ["org:read", "org:manage"]
+    limited = bearer(await make_key(headers, slug, scopes=scopes, agent_ids=[str(agent_id)]))
+    everyone = bearer(await make_key(headers, slug, scopes=scopes))
+    second, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="clinic"
+    )
+    mine, _ = await _lead(tenant_id, agent_id)
+    other, _ = await _lead(tenant_id, second)
+    async with tenant_session(tenant_id) as session:
+        await service.enqueue_events(
+            session,
+            tenant_id=tenant_id,
+            event="lead.created",
+            rows=[
+                {"lead_id": str(lead), "phone": PHONE, "name": "Sita", "status": "new"}
+                for lead in (mine, other)
+            ],
+        )
+        await service.enqueue_events(
+            session, tenant_id=tenant_id, event="dnc.added", rows=[{"phone": PHONE}]
+        )
+    async with _client() as http:
+        for path in ("/api/v1/events", "/api/v1/events/next"):
+            page = await http.get(path, headers=limited)
+            assert page.status_code == 200, page.text
+            assert [e["data"]["lead_id"] for e in page.json()["events"]] == [str(mine)]
+            assert len((await http.get(path, headers=everyone)).json()["events"]) == 3
+        refused = await http.post(
+            "/api/v1/webhooks",
+            json={"url": "https://example.com/hook", "events": ["*"]},
+            headers=limited,
+        )
+    assert refused.status_code == 403 and refused.json()["type"].endswith("api_key_agent_refused")
 
 
 async def test_a_key_adds_and_removes_only_its_own_destination() -> None:
