@@ -41,6 +41,7 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
+from apps.api.crm.lead_definition import default_stage_name
 from apps.api.crm.schemas import LeadStatus
 
 #: The leads a selection may name explicitly; anything larger is a lens.
@@ -145,7 +146,8 @@ async def dial_estimate(
         await session.execute(
             text(
                 "SELECT avg(ceil(duration_s / 60.0)) FROM calls WHERE status = 'completed' "
-                "AND duration_s > 0 AND created_at > now() - interval '30 days'"
+                "AND duration_s > 0 AND forwarding_test_id IS NULL "
+                "AND created_at > now() - interval '30 days'"
             )
         )
     ).scalar_one_or_none()
@@ -216,7 +218,7 @@ async def _prepare_bulk(
         raise WriteRefusedError("a status change needs `status`")
     targets, lens_text = await chosen_leads(session, args)
     if change.action == "status":
-        why = f"Mark them {change.status}"
+        why = f"Mark them {default_stage_name(str(change.status))}"
     else:
         why = f"Give them to {await _member_name(session, change.user_id)}"
     return plans.Prepared(
@@ -242,7 +244,7 @@ async def _exclude_bulk(
             text("SELECT id FROM leads WHERE id = ANY(:ids) AND status = :s"),
             {"ids": list(lead_ids), "s": parsed.status},
         )
-        reason = f"Already {parsed.status}."
+        reason = f"Already {default_stage_name(str(parsed.status))}."
     else:
         rows = await session.execute(
             text(
