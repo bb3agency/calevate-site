@@ -34,6 +34,45 @@ New phone numbers for every client, and our own call loop made ready to be the m
   server's error log, a full disk loses a recording and never a call, and an agent no longer says a
   slow booking failed.
 
+Nine audits went through every part of the product, and what they found was fixed (D-1103, D-1104).
+
+- **A caller we lose comes back.** If our call loop stops or the line breaks during a call, the caller
+  is connected to the agent again, once, and the call goes on. When that cannot work, the business's
+  own phone rings. What was said is kept, and an update no longer ends long calls on Plivo.
+- **On a call.** "Okay" while the agent looks something up no longer loses the answer. Recordings keep
+  both sides in step. Callers from abroad keep their own number.
+- **One call at a time.** Nobody is rung while you are already on a call with them, and a new time
+  given later replaces the earlier call-back. People not yet rung keep their turn when an update lands
+  while a campaign is calling. A +91 number with a digit missing is shown as unreadable.
+- **After a call.** A late or missing recording no longer holds up the campaign, your CRM, follow-ups
+  or messages. When your phone company hides the caller, nothing is saved or sent under your own
+  number. Connected systems hear every change of a call's result. Key moments show on every engine.
+- **Charges.** A call is charged for the voice that really spoke it, also after the agent moved to a
+  backup voice. Rent already paid for the old number counts for the new one.
+- **Payments.** A closed or suspended account is never charged automatically. A short outage at the
+  payment company does not switch automatic top-ups off, and a payment we cannot match no longer
+  risks stopping payments for everyone.
+- **Pip.** Changes waiting for approval can be approved, and Undo works on them. Several settings
+  changed together are saved together or not at all. Pip never says nothing changed when something did.
+- **Scripts.** Saving a script keeps what Pip or a colleague saved while you were editing; if someone
+  changed the same words you are told. A script interrupted by an update carries on by itself.
+- **Going live.** On the new engines it asks for a number instead of waiting for ever.
+- **Campaign settings.** Saving one setting no longer changes how often people are tried again.
+- **Top up.** Changing the amount removes the button for the old one.
+- **Knowledge.** A note or web page you remove stays removed. Search finds the newest calls and leads.
+- **Privacy.** Erasing a person also removes forwarded calls that hid their number. The notice for
+  callers lists each detail by its name. The backup AI is never sent phone numbers.
+- **Security.** Resetting a password ends every session. API keys limited to certain agents see only
+  those agents' events. Links and secrets in addresses stay out of the server's logs.
+- **Switch engine (admin).** The engine chosen in the console is the one in use; nothing is edited on
+  the server first. An engine is ready only once the phone line's price is recorded too. Every agent
+  that could not be moved is kept and tried again. "This engine is gone" stops our checks asking it.
+- **Check now (admin)** asks every account a call runs on: the phone company or Bolna, our call loop,
+  Sarvam, Google and Cartesia.
+- **Console (admin).** What you were typing, and payment receipts, stay when a page cannot refresh.
+- **Going back.** A server with our call loop can return to an older version. First make `ENGINE` in
+  `.env` name the engine in use (`runbooks/deploy-failed.md` 4b).
+
 ## 0.10.1 — 03-Dec-2026
 
 Whole calls were run on both new engines with stand-ins for the outside companies, and what did
