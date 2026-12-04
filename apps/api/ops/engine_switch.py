@@ -31,7 +31,11 @@ from apps.api.agents.hosted_voices import (
     HostedVoiceRow,
     offered_hosted_voices,
 )
-from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, unofferable_reason
+from apps.api.agents.llm_models import (
+    NO_ATTESTED_PRICE_REASON,
+    NO_CREDENTIAL_REASON,
+    unofferable_reason,
+)
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_label
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
@@ -204,12 +208,15 @@ def _model_check(cfg: Settings) -> Check:
     missing: str | None = None
     if reason == NO_ATTESTED_PRICE_REASON:
         missing = f"The price of {name} is not recorded yet."
-    elif reason is not None:
+    elif reason == NO_CREDENTIAL_REASON:
+        # Only a key saved in the console is read here (`model_pricing.installed_llm_legs`).
         missing = (
-            f"{name} needs the Gemini key."
-            if not cfg.gemini_api_key
-            else f"{name} cannot answer calls. Choose another model."
+            f"{name} needs the Gemini key saved in this console. The server's own does not count."
+            if cfg.gemini_api_key
+            else f"{name} needs the Gemini key."
         )
+    elif reason is not None:
+        missing = f"{name} cannot answer calls. Choose another model."
     return Check(
         "language_model",
         "Language model",

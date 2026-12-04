@@ -602,6 +602,9 @@ async def studio_listing_workspace(engine: HostsVoices) -> StudioListingWorkspac
     return None
 
 
+STUDIO_NOT_READ_REASON: Final = "Cartesia did not give its list, so the last one stands"
+
+
 async def _studio_listing(engine: HostsVoices) -> HostedVoiceListing | None:
     """Our own-key voices as a ready workspace lists them, or None when none is ready (a
     set-up state, not an outage, so the hourly job does not alarm on it)."""
@@ -665,9 +668,17 @@ async def sync_hosted_voices(
         _alert_empty(name, "engine")
 
     skipped: str | None = None
-    studio = await _studio_listing(engine)
+    try:
+        studio = await _studio_listing(engine)
+    except ProblemError as exc:
+        # On our own keys the two rungs are two companies: Cartesia not answering must not take
+        # Sarvam's voices, read above, with it. Its own rows stay as they were last listed.
+        if name not in OWN_KEY_ENGINES:
+            raise
+        log.warning("studio_voices_not_read", extra={"engine": name, "reason": exc.code})
+        studio, skipped = None, STUDIO_NOT_READ_REASON
     if studio is None:
-        skipped = STUDIO_KEY_OFF_REASON
+        skipped = skipped or STUDIO_KEY_OFF_REASON
     else:
         seen += len(studio.voices)
         if studio.provider != STUDIO_VOICE_PROVIDER:
