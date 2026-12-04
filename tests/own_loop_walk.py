@@ -1121,8 +1121,7 @@ async def settled_unreported(
 
 
 async def lost_caller(world: World) -> None:
-    """The loop dies in the middle of a call on Plivo: the caller is with the agent again, once, and
-    it is one call, one lead and one charge."""
+    """The loop dies during a call on Plivo: the caller has the agent again, once, on one call."""
     shop, caller = await new_shop(world), somebody()
     blank: dict[str, list[Any]] = {
         name: [] for name in ("preferred_time", "other_number", "language", "notes")
@@ -1177,8 +1176,7 @@ async def lost_caller(world: World) -> None:
 
 
 async def lost_on_exotel(world: World) -> None:
-    """The loop dies in the middle of a call on Exotel: the business's phone rings, and its time is
-    not charged; nobody there, and the caller is with the agent again."""
+    """The loop dies during a call on Exotel: the business's phone rings, else the agent is back."""
     await set_config(world, "carrier", "exotel")
     try:
         shown = await world.operator.ask(
@@ -1227,8 +1225,7 @@ async def lost_on_exotel(world: World) -> None:
 
 
 async def long_drain(world: World) -> None:
-    """The loop is told to stop during a call that outlasts its patience: the caller is left to the
-    other one, and no goodbye is said."""
+    """The loop is told to stop, and a call outlasts its patience: the other loop has the caller."""
     shop, caller = await the_shop(world), somebody()
     await world.outside.post("script", replies=["Yes, we have that one."] * 30)
     phone = await ring(world, shop, caller)
@@ -1257,8 +1254,7 @@ async def long_drain(world: World) -> None:
 
 
 async def lost_person(world: World) -> None:
-    """The loop dies while it talks to somebody we rang: they are connected again and not rung
-    again, and the business's own phone stays quiet."""
+    """The loop dies while it talks to somebody we rang: connected again, and not rung again."""
     shop, person, mine = await new_shop(world), somebody(), somebody()
     agent, _number = await calling_agent(world, shop)
     await shop.owner.ask("PUT", "/v1/healer/fallback-phone", {"phone_e164": mine})
