@@ -1027,7 +1027,7 @@ describe("the call back and the details, round two", () => {
 
   it("says the call back they asked for was cancelled, not that nothing was asked", () => {
     const answered = detail({ outcome_tag: "answered", callback: { ...booked, status: "cancelled" } });
-    expect(outcomeReason(answered)).toBe("They asked to talk again later. That call-back was cancelled.");
+    expect(outcomeReason(answered)).toBe("They asked to talk later. That call-back was cancelled.");
     expect(outcomeReason({ ...answered, callback: { ...booked, status: "cancelled", booked_by: "person" } })).toBe(
       "Your team booked a call back. It was cancelled.",
     );

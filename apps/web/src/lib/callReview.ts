@@ -180,7 +180,7 @@ export function outcomeReason(
   if (call.outcome_tag === "answered" && call.callback?.status === "cancelled") {
     return call.callback.booked_by === "person"
       ? "Your team booked a call back. It was cancelled."
-      : "They asked to talk again later. That call-back was cancelled.";
+      : "They asked to talk later. That call-back was cancelled.";
   }
   const words = lookup(OUTCOME_WORDS, call.outcome_tag);
   if (words) return words.reason;
