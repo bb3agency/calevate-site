@@ -116,7 +116,13 @@ from apps.api.compliance.models import (
     DNC_REMOVABLE_SOURCES,
 )
 from apps.api.compliance.outbound_pledge import pledge_blocker
-from apps.api.compliance.pacing import pacing_reason, person_on_a_call, person_pacing_opens_at
+from apps.api.compliance.pacing import (
+    PERSON_ON_A_CALL_REASON,
+    pacing_reason,
+    person_on_a_call,
+    person_pacing_opens_at,
+)
+from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE as _PERSON_ON_A_CALL_RULE
 from apps.api.compliance.trial_access import (
     NOT_ON_TRIAL_REASON,
     NOT_ON_TRIAL_RULE,
@@ -323,12 +329,7 @@ DESTINATION_NOT_INDIA_REASON = (
 #: The account has rung this person `person_daily_call_cap` times in 24 hours (D-1046,
 #: `compliance/pacing`). Transient: it lifts at `DispatchDecision.opens_at`.
 PERSON_CONTACT_PACING_RULE = "person_contact_pacing"
-#: This account is on a call with the person now (`pacing.person_on_a_call`). Transient: it
-#: lifts when that call ends.
-PERSON_ON_A_CALL_RULE = "person_on_a_call"
-PERSON_ON_A_CALL_REASON = (
-    "You are already on a call with this person. They can be called once it ends."
-)
+PERSON_ON_A_CALL_RULE = _PERSON_ON_A_CALL_RULE
 DESTINATION_ERASED_RULE = "destination_erased"
 DESTINATION_ERASED_REASON = (
     "This person's number was deleted from this account, under a deletion request or at "

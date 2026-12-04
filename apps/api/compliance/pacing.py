@@ -31,11 +31,10 @@ number to hear the agent is not then skipped by their own campaign.
 Not a limit but asked beside them: whether a call with the person is on now
 (`person_on_a_call`), on every path, because one person can be due from two at once.
 
-A race this does not close: two dials to one number gated in the same instant by two
-processes both see the same count, because the gate's read and the dial's intent row are
-separate transactions. The dispatcher claims a campaign's contacts under one lease, so the
-race needs two different paths ringing one person within the same second; the cost is one
-call over the cap, never an unbounded run.
+Two dials to one number gated in the same instant both pass the gate, whose reads and the
+dial's row are separate transactions. `hold_person` closes that: it asks `person_on_a_call`
+again in the transaction that writes the row, one dial per person at a time, so the second
+meets the first's row. That also keeps the pair from both taking the last call under the cap.
 """
 
 from __future__ import annotations
@@ -48,6 +47,7 @@ from calevate_shared.calling_window import DEFAULT_WINDOW, IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.errors import ProblemError
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 
 #: The rolling window the per-person cap counts over.
@@ -122,6 +122,12 @@ async def person_pacing_opens_at(
     return oldest + PERSON_PACING_WINDOW
 
 
+#: The account is on a call with the person now. Transient: it lifts when that call ends.
+PERSON_ON_A_CALL_RULE: Final = "person_on_a_call"
+PERSON_ON_A_CALL_REASON: Final = (
+    "You are already on a call with this person. They can be called once it ends."
+)
+
 #: A call with this person that has not ended: one we placed, or one they rang in. The two
 #: arms are separate so each is answered from its own number's index.
 _ON_A_CALL_SQL: Final = text(
@@ -147,6 +153,29 @@ async def person_on_a_call(session: AsyncSession, *, tenant_id: UUID, phone_e164
             )
         ).scalar_one()
     )
+
+
+async def hold_person(session: AsyncSession, *, tenant_id: UUID, phone_e164: str) -> None:
+    """Let one dial at a time write its row for this person, and refuse this one while the
+    account is on a call with them.
+
+    In the dial's own intent transaction and before any lock every dial takes (the account's
+    lines, a number lent): a dial waiting here holds none of them, and one past here waits on
+    no other person's, so two dials cannot wait on each other. The lock ends with that
+    transaction, and from its commit the row itself is what the next dial meets."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"dial-person:{tenant_id}:{phone_e164}"},
+    )
+    if await person_on_a_call(session, tenant_id=tenant_id, phone_e164=phone_e164):
+        raise ProblemError(
+            kind="transient",
+            code=PERSON_ON_A_CALL_RULE,
+            title="Already on a call",
+            detail=PERSON_ON_A_CALL_REASON,
+            remediation="Try again when that call ends.",
+            failure_stage="CORE_LOGIC",
+        )
 
 
 async def recently_called_opens_at(
@@ -210,11 +239,14 @@ def pacing_reason(cap: int, opens_at: datetime, *, now: datetime | None = None) 
 
 
 __all__ = [
+    "PERSON_ON_A_CALL_REASON",
+    "PERSON_ON_A_CALL_RULE",
     "PERSON_PACING_WINDOW",
     "RECENTLY_CALLED_RULE",
     "RECENT_SKIP_DEFAULT_DAYS",
     "RECENT_SKIP_MAX_DAYS",
     "RECENT_SKIP_MIN_DAYS",
+    "hold_person",
     "next_callable_instant",
     "pacing_reason",
     "person_on_a_call",

@@ -25,6 +25,7 @@ from apps.api.compliance.service import (
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 from apps.api.ingest.service import WINDOW_REFUSALS, next_allowed_dial, normalize_phone
 from apps.api.tenancy import call_lines
 from apps.api.worker.in_call_tools import (
@@ -36,6 +37,7 @@ from apps.workers import callbacks as callback_worker
 from apps.workers import campaign_dispatch
 from apps.workers.after_call_callbacks import Booked, book_requested_callback
 from apps.workers.callbacks import dispatch_due_callbacks
+from calevate_shared.engine import CallContext
 from calevate_shared.extraction import ExtractionOutput
 from calevate_shared.worker_api import CallbackCancelIn
 from sqlalchemy import text
@@ -103,6 +105,39 @@ async def test_another_accounts_call_and_one_whose_end_was_lost_hold_nobody() ->
     await _call(first, first_agent, phone, ago=timedelta(minutes=2), status="in_progress")
     await _call(second, second_agent, phone, ago=timedelta(hours=3), status="queued")
     assert (await _gate(second, second_agent, phone)).allowed is True
+
+
+async def test_two_dials_to_one_person_in_the_same_instant_are_one_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both passed the gate; only the first to write its row rings."""
+    tenant_id, agent_id = await _dialable_tenant()
+    phone = _fresh_phone()
+    rung: list[str] = []
+    engine = get_engine()
+    place = engine.start_outbound_call
+
+    async def slowly(ref: str, to: str, ctx: CallContext) -> str:
+        rung.append(to)
+        await asyncio.sleep(0.2)
+        return await place(ref, to, ctx)
+
+    monkeypatch.setattr(engine, "start_outbound_call", slowly)
+
+    async def dial(to: str) -> object:
+        async with tenant_session(tenant_id) as session:
+            return await agents_service.dispatch_call(
+                session, tenant_id=tenant_id, agent_id=agent_id, lead_id=None, phone_e164=to
+            )
+
+    other = _fresh_phone()
+    answers = await asyncio.gather(
+        dial(phone), dial(phone), dial(phone), dial(other), return_exceptions=True
+    )
+    refused = [a for a in answers if isinstance(a, ProblemError)]
+    assert [r.code for r in refused] == [PERSON_ON_A_CALL_RULE] * 2
+    assert all(agents_service.dial_was_not_placed(r) for r in refused)
+    assert sorted(rung) == sorted([phone, other]), "one call each, and nobody else waits"
 
 
 async def test_a_new_lead_who_is_on_a_call_is_booked_for_after_it() -> None:

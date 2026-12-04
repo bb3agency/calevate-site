@@ -253,6 +253,7 @@ from apps.api.compliance.dnc_recall import (
     enqueue_dnc_recall,
     enqueue_erasure_recall,
 )
+from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE, hold_person
 from apps.api.compliance.platform_dnc import PLATFORM_DNC_BLOCK_CODE, platform_dnc_refusal
 from apps.api.compliance.trial_access import (
     TRIAL_MIN_CALL_SECONDS,
@@ -410,6 +411,8 @@ DIAL_NOT_PLACED_CODES = frozenset(
         # The same for the lines this account may hold at once (`call_lines.hold_account_line`),
         # raised inside the intent transaction, which rolls back.
         CALL_LINES_BUSY_RULE,
+        # Another dial to this person is on (`pacing.hold_person`), raised there too.
+        PERSON_ON_A_CALL_RULE,
         # The calling number used its daily allowance at the voice platform (a 429 the
         # vendor documents as nothing placed, `engine/vendor_http.number_daily_limit_error`).
         NUMBER_DAILY_LIMIT_CODE,
@@ -7597,6 +7600,9 @@ async def dispatch_call(
     call_id = uuid7()
     intent_engine_call_id = unconfirmed_engine_call_id(call_id)
     async with tenant_session(tenant_id) as intent:
+        if not rings_at_any_hour:
+            # Every dial but the owner's own-number test call, as the gate asks it.
+            await hold_person(intent, tenant_id=tenant_id, phone_e164=phone_e164)
         if trial is not None:
             await _hold_trial_line(intent)
             studio_left = await refuse_trial_studio_over_cap(
