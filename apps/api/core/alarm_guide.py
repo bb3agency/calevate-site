@@ -198,7 +198,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "voice_loop_down": _s(
         "Our call loop is not answering",
-        "Every client whose calls run on it. Callers hear nothing and no call can be placed.",
+        "Every client whose calls run on it. Callers get its backup phone or a busy line, and no "
+        "call can be placed.",
     ),
     "voice_loop_secret_refused": _s(
         "Our call loop holds the wrong secret",
