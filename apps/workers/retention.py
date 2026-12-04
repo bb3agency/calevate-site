@@ -106,6 +106,7 @@ from calevate_shared.engine import PIPECAT_REF_PREFIX
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.callbacks import on_call
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.engine_content import (
     DELETED_PER_CALL,
@@ -2384,6 +2385,7 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     updated_at = now()
 WHERE {predicate}
   AND left(phone_e164, length(:anon)) <> :anon
+RETURNING id, status
 """
 
 #: What a client reads on a call-back an erasure stopped. It says what happened without
@@ -2420,8 +2422,12 @@ async def _erase_scheduled_callbacks(session: AsyncSession, *, phone: str | None
     }
     if phone is not None:
         params["phone"] = phone
-    result = await session.execute(text(_CALLBACK_ERASE_SQL.format(predicate=predicate)), params)
-    return int(rowcount_of(result) or 0)
+    rows = (
+        await session.execute(text(_CALLBACK_ERASE_SQL.format(predicate=predicate)), params)
+    ).all()
+    # The calls they were promised on stop saying one is booked.
+    await on_call.restate(session, [row[0] for row in rows if row[1] == "cancelled"])
+    return len(rows)
 
 
 _FOLLOW_UP_RUN_ERASE_SQL = """

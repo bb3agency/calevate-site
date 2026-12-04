@@ -278,21 +278,29 @@ async def book_requested_callback(
     plan = await load_plan(session)
     policy = await load_callback_policy(session)
     named = caller_slot(extraction, call_at, now=moment, plan=plan, policy=policy)
-    if await callbacks.has_waiting_promise(
-        session,
-        agent_id=agent_id,
-        phone_e164=phone_e164,
-        after_call=call_id if named is not None else None,
-    ):
-        # They gave no new time, so the one they already have stands; or this is an old call
-        # read again and they have asked since. Booking too would ring them twice.
+    of = callbacks.PromisedTo(call_id=call_id, agent_id=agent_id, phone_e164=phone_e164)
+    if await callbacks.promise_on_another_call(session, of, later=True) is not None:
+        # An old call read again: they have asked since, and that promise stands.
         return None
-    at = named if named is not None else default_slot(call_at, now=moment, plan=plan, policy=policy)
-    # A campaign's own hours may be narrower than the platform's window.
-    at = first_dial_not_before(at, await _campaign_hours(session, call_id))
-    time_from: TimeFrom = "caller" if named is not None else "default"
+    # They gave no new time, so the one they already have is kept, on this call: booking our
+    # default beside it would ring them twice.
+    kept = (
+        None
+        if named is not None
+        else await callbacks.promise_on_another_call(session, of, later=False)
+    )
+    if kept is not None:
+        at, booked_by = kept
+        time_from: TimeFrom = callbacks.time_from(booked_by) or "caller"
+    else:
+        at = named or default_slot(call_at, now=moment, plan=plan, policy=policy)
+        # A campaign's own hours may be narrower than the platform's window.
+        at = first_dial_not_before(at, await _campaign_hours(session, call_id))
+        time_from = "caller" if named is not None else "default"
     prefix = (
-        callbacks.AFTER_CALL_PREFIX if named is not None else callbacks.AFTER_CALL_DEFAULT_PREFIX
+        callbacks.AFTER_CALL_PREFIX
+        if time_from == "caller"
+        else callbacks.AFTER_CALL_DEFAULT_PREFIX
     )
     booked = await callbacks.book(
         session,
@@ -310,14 +318,7 @@ async def book_requested_callback(
     )
     if booked is None:
         return None
-    if named is not None:
-        await callbacks.replace_earlier_promises(
-            session,
-            callback_id=booked[0],
-            call_id=call_id,
-            agent_id=agent_id,
-            phone_e164=phone_e164,
-        )
+    await callbacks.replace_earlier_promises(session, of, callback_id=booked[0])
     log.info(
         "after_call_callback_booked",
         extra={

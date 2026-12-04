@@ -46,6 +46,7 @@ from calevate_shared.lead_fields import core_meaning
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.callbacks.on_call import BOOKED_WORDS
 from apps.workers.step_truth import clauses, without_clauses
 
 #: `action_invocations.status` values that mean the action did what it is for
@@ -62,11 +63,22 @@ class BookedFacts:
     #: The promised instant of the call back booked on this call, when one is live.
     callback_at: datetime | None = None
     callback_booked: bool = False
+    #: The call back booked on this call was called off after the call ended, and no other is
+    #: live: nobody is owed one, whatever the caller asked for.
+    callback_called_off: bool = False
     #: A hand-over on this call reached a person.
     handed_over: bool = False
     #: An in-call action completed: the only way a booking, an order or a sent link exists.
     acted: bool = False
 
+
+#: Did somebody call off, after the call `c` ended, a call back booked on it? A cancel during
+#: the call is the caller changing the time, and says nothing about what they want now.
+CALLED_OFF_SQL: Final = (
+    "EXISTS (SELECT 1 FROM scheduled_callbacks x "
+    "WHERE (x.source_call_id = c.id OR x.source_execution_id = c.engine_call_id) "
+    "AND x.status = 'cancelled' AND x.settled_at > c.ended_at)"
+)
 
 #: One statement, scoped to the call by its id and the engine's id for the conversation (a
 #: call back or an action can be recorded before the `calls` row exists).
@@ -75,6 +87,7 @@ _FACTS_SQL: Final = (
     "  (SELECT min(s.requested_at) FROM scheduled_callbacks s "
     "     WHERE (s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id) "
     "       AND s.status <> 'cancelled'), "
+    f"  {CALLED_OFF_SQL}, "
     "  EXISTS (SELECT 1 FROM handoff_attempts h "
     "          WHERE h.source_call_id = c.id AND h.outcome = 'connected'), "
     "  EXISTS (SELECT 1 FROM action_invocations a WHERE a.call_ref = c.engine_call_id "
@@ -95,8 +108,9 @@ async def load_booked_facts(session: AsyncSession, tenant_id: UUID, call_id: UUI
     return BookedFacts(
         callback_at=row[0],
         callback_booked=row[0] is not None,
-        handed_over=bool(row[1]),
-        acted=bool(row[2]),
+        callback_called_off=row[0] is None and bool(row[1]),
+        handed_over=bool(row[2]),
+        acted=bool(row[3]),
     )
 
 
@@ -177,8 +191,8 @@ def callback_words(at: datetime | None) -> str:
     """The booked call back for the owner: "Call back booked for Sun 30 Nov, 6:00 pm". No
     closing mark, so a purpose can follow."""
     if at is None:
-        return "Call back booked"
-    return f"Call back booked for {slot_words(at)}"
+        return BOOKED_WORDS
+    return f"{BOOKED_WORDS} for {slot_words(at)}"
 
 
 def _callback_field(field: ExtractionField, *, asked: bool) -> bool:
@@ -234,6 +248,8 @@ def callback_times(
 _WHEN_WORDS: Final = Live(lambda: frozenset(words("reading_truth._WHEN_WORDS")))
 _CALL_BACK_STEP: Final = LivePattern(lambda: say("reading_truth._CALL_BACK_STEP"), re.I)
 _LEADS_IN: Final = Live(lambda: frozenset(words("reading_truth._LEADS_IN")))
+_WHEN_CLAUSE: Final = Live(lambda: frozenset(words("reading_truth._WHEN_CLAUSE")))
+_PURPOSE_OPENS: Final = Live(lambda: frozenset(words("reading_truth._PURPOSE_OPENS")))
 _WHEN_TOKEN: Final = LivePattern(lambda: say("reading_truth._WHEN_TOKEN"), re.I)
 
 
@@ -255,6 +271,14 @@ def _call_back_purpose(step: str) -> str | None:
         break
     # "about", "and" and an article belong to the time only inside it ("at about 6", "in
     # the evening"); at the end of the run they lead into the purpose ("about the visit").
+    # "when they have time" is all time, whatever verb it uses, so it runs to the words that
+    # open a purpose ("when they have time, to finish the set-up").
+    said = [word.strip(",").lower() for word in words]
+    opens = _WHEN_CLAUSE()
+    if any(word in opens for word in said[: cut + 1]):
+        purpose = _PURPOSE_OPENS()
+        cut = next((i for i in range(cut, len(words)) if said[i] in purpose), len(words))
+        return " ".join(words[cut:]).strip(" ,")
     while 0 < cut < len(words) and words[cut - 1].strip(",").lower() in leads_in:
         cut -= 1
     return " ".join(words[cut:]).strip(" ,")
@@ -271,6 +295,8 @@ def checked_next_step(step: str | None, facts: BookedFacts) -> str | None:
         if purpose is not None:
             booked = callback_words(facts.callback_at)
             return f"{booked}, {purpose}." if purpose else f"{booked}."
+    if facts.callback_called_off and step and _call_back_purpose(step) is not None:
+        return None
     if not step:
         return step
     return checked(step, facts).strip() or None
@@ -285,6 +311,7 @@ def checked_headline(headline: str | None, facts: BookedFacts) -> str | None:
 
 
 __all__ = [
+    "CALLED_OFF_SQL",
     "COMPLETED_ACTION_STATUSES",
     "BookedFacts",
     "callback_times",

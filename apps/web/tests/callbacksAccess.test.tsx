@@ -52,25 +52,25 @@ describe("calling off a call-back", () => {
   it("is offered to a role that holds leads:dispatch", async () => {
     await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [WAITING] });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Call off" }));
-    expect(await screen.findByText("Call this off?")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("Cancel this call-back?")).toBeTruthy();
   });
 
-  it("holds Move on that call-back while it is being called off", async () => {
+  it("holds Move on that call-back while it is being cancelled", async () => {
     await renderClientPage(<CallbacksPage />, {
       "/v1/me": OWNER,
       [LIST]: [WAITING],
       [`DELETE /v1/callbacks/${WAITING.id}`]: stillLoading(),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Call off" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Do not ring them" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel it" }));
     });
     const move = (await screen.findByRole("button", { name: "Move" })) as HTMLButtonElement;
     expect(move.disabled).toBe(true);
-    // The pressed row's Call off spins; its name stays the action.
-    expect(screen.getByRole("button", { name: "Call off" }).getAttribute("aria-busy")).toBe("true");
+    // The pressed row's Cancel spins; its name stays the action.
+    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-busy")).toBe("true");
   });
 
   it("is not offered to staff, and the screen says why instead", async () => {
@@ -81,9 +81,9 @@ describe("calling off a call-back", () => {
 
     expect(await screen.findByText("Waiting")).toBeTruthy();
     expect(
-      await screen.findByText("Only an account owner can move or call off a call-back."),
+      await screen.findByText("Only an account owner can move or cancel a call-back."),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Call off" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
   });
 });
@@ -99,7 +99,7 @@ describe("a call-back's note", () => {
     expect(screen.queryByText(/They said/)).toBeNull();
 
     // Nor does the confirmation say the person asked: a retry or a team's booking did not.
-    fireEvent.click(screen.getByRole("button", { name: "Call off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByText(/· due/)).toBeTruthy();
     expect(screen.queryByText(/asked to be rung back/)).toBeNull();
   });

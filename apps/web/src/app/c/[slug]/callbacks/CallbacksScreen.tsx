@@ -6,8 +6,7 @@ import { CalendarClock, CircleAlert, Clock, PhoneOff, ShieldCheck } from "lucide
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
-import { useCallbackWhen } from "@/components/calls/followUpActions";
-import { ConfirmDialog } from "@/components/confirmDialog";
+import { CancelCallbackDialog, MoveCallbackDialog } from "@/components/calls/callbackDialogs";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -15,7 +14,6 @@ import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { HowItWorks } from "@/components/console/howItWorks";
 import { PageHeader } from "@/components/console/pageHeader";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ModalDialog } from "@/components/modalDialog";
 import {
   MonoValue,
   NoticeBox,
@@ -54,7 +52,7 @@ import { wordsFor } from "@/lib/plainWords";
  * - Every row says WHY in the API's own `explanation` (the compliance gate's client-facing
  *   sentence for a refusal). This screen prints it and never composes one.
  * - Moving offers only the times the server accepts (9am–9pm India time, `useCallbackWhen`,
- *   the same picker as "Call back later"). Calling off is a confirmation that states the
+ *   the same picker as "Call back later"). Cancelling is a confirmation that states the
  *   consequence. Both close only on success: a failure leaves the dialog and the promise.
  * - Ticked rows change each on its own: one already being placed, ended or refused by a
  *   calling rule stays as it was, and the result says which and why, in the server's words.
@@ -71,7 +69,7 @@ const HEADINGS: Record<string, string> = {
   scheduled: "Waiting",
   dialing: "Calling now",
   completed: "Called",
-  cancelled: "Called off",
+  cancelled: "Cancelled",
   refused: "Not allowed",
   missed: "Ran out of time",
   failed: "Could not be placed",
@@ -165,7 +163,7 @@ export function CallbacksScreen() {
   // The refusal is shown inside the dialog; the toast confirms once the dialog has closed.
   const cancelFeedback = useActionFeedback(cancel, {
     errorDisplay: "inline",
-    successToast: "Call-back called off",
+    successToast: "Call-back cancelled",
     successDescription: "Nobody will ring them for it.",
   });
   const moveFeedback = useActionFeedback(move, {
@@ -173,7 +171,7 @@ export function CallbacksScreen() {
     successToast: (row) => `Moved to ${formatIST(row.requested_at)}`,
   });
   const changeFeedback = useActionFeedback(change, { errorDisplay: "inline" });
-  const write = useWriteAccess(session, "leads:dispatch", "move or call off a call-back");
+  const write = useWriteAccess(session, "leads:dispatch", "move or cancel a call-back");
   const [stopping, setStopping] = useState<ScheduledCallback | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const [stoppingMany, setStoppingMany] = useState<string[] | null>(null);
@@ -231,7 +229,7 @@ export function CallbacksScreen() {
         : []),
       {
         key: "can_cancel",
-        label: "Can this person move or call one off?",
+        label: "Can this person move or cancel one?",
         value: write.allowed ? "yes" : "no",
       },
     ],
@@ -338,7 +336,7 @@ export function CallbacksScreen() {
           <div className="grid grid-cols-2 gap-2 max-sm:pt-1 sm:flex sm:justify-end">
             <ActionButton
               variant="secondary-sm"
-              // Not while this call-back is being called off: there may be nothing left to move.
+              // Not while this call-back is being cancelled: there may be nothing left to move.
               disabled={cancel.isPending && cancel.variables === row.id}
               onClick={() => {
                 move.reset();
@@ -352,12 +350,12 @@ export function CallbacksScreen() {
             <ActionButton
               variant="secondary-sm"
               status={cancel.isPending && cancel.variables === row.id ? "pending" : "idle"}
-              pendingLabel="Calling off…"
+              pendingLabel="Cancelling…"
               onClick={() => setStopping(row)}
               className="whitespace-nowrap max-sm:min-h-11"
             >
               <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-              Call off
+              Cancel
             </ActionButton>
           </div>
         ) : row.status === "dialing" ? (
@@ -392,7 +390,7 @@ export function CallbacksScreen() {
             "Calls a Follow-up books show here too.",
             "If a check stops it, the row says why.",
             `Move it to any time, ${windowWords()}.`,
-            "Calling off does not tell the caller.",
+            "Cancelling does not tell the caller.",
             "Ring them yourself if it matters.",
           ]}
         />
@@ -477,19 +475,15 @@ export function CallbacksScreen() {
             setStoppingMany(ticked);
           }}
         >
-          Call off
+          Cancel them
         </button>
       </SelectionBar>
 
       {stopping && (
-        <ConfirmDialog
-          title="Call this off?"
-          confirmLabel="Do not ring them"
-          pendingLabel="Calling it off…"
-          cancelLabel="Keep it"
+        <CancelCallbackDialog
           status={cancelFeedback.status}
           error={cancel.error}
-          onCancel={() => {
+          onClose={() => {
             cancel.reset();
             setStopping(null);
           }}
@@ -500,21 +494,17 @@ export function CallbacksScreen() {
             {" · due "}
             <strong className="font-semibold text-ink">{formatIST(stopping.requested_at)}</strong>
           </p>
-          <p>
-            <strong className="font-semibold text-ink">Nobody tells them.</strong> Ring them if it matters.
-          </p>
-        </ConfirmDialog>
+        </CancelCallbackDialog>
       )}
 
       {stoppingMany && (
-        <ConfirmDialog
-          title={`Call off ${plural(stoppingMany.length, "call-back", "call-backs")}?`}
-          confirmLabel="Do not ring them"
-          pendingLabel="Calling them off…"
-          cancelLabel="Keep them"
+        <CancelCallbackDialog
+          title={`Cancel ${plural(stoppingMany.length, "call-back", "call-backs")}?`}
+          confirmLabel="Yes, cancel them"
+          keepLabel="Keep them"
           status={changeFeedback.status}
           error={change.error}
-          onCancel={() => {
+          onClose={() => {
             change.reset();
             setStoppingMany(null);
           }}
@@ -530,16 +520,26 @@ export function CallbacksScreen() {
             )
           }
         >
-          <p>
-            <strong className="font-semibold text-ink">Nobody tells them.</strong> Ring them if it matters.
-          </p>
           <p>Ones already ringing or done stay as they are.</p>
-        </ConfirmDialog>
+        </CancelCallbackDialog>
       )}
 
       {moving && (
-        <MoveDialog
-          moving={moving}
+        <MoveCallbackDialog
+          title={moving.one ? undefined : `Move ${plural(moving.ids.length, "call-back", "call-backs")}`}
+          confirmLabel={moving.one ? undefined : "Move them"}
+          description={
+            moving.one ? (
+              <>
+                <MonoValue className="block tabular-nums font-medium text-ink">
+                  {formatPhone(moving.one.phone_e164)}
+                </MonoValue>
+                Now due {formatIST(moving.one.requested_at)}. Pick a time, {windowWords()}.
+              </>
+            ) : (
+              `Pick a time, ${windowWords()}. Ones already ringing stay.`
+            )
+          }
           status={moving.one ? moveFeedback.status : changeFeedback.status}
           error={moving.one ? move.error : change.error}
           onClose={() => {
@@ -568,67 +568,6 @@ export function CallbacksScreen() {
   );
 }
 
-function MoveDialog({
-  moving,
-  status,
-  error,
-  onClose,
-  onMove,
-}: {
-  moving: Moving;
-  status: ReturnType<typeof useActionFeedback>["status"];
-  error: unknown;
-  onClose: () => void;
-  onMove: (at: string) => void;
-}) {
-  const when = useCallbackWhen();
-  const one = moving.one;
-  const submit = () => {
-    const at = when.check();
-    if (at) onMove(at);
-  };
-  return (
-    <ModalDialog
-      title={one ? "Move this call-back" : `Move ${plural(moving.ids.length, "call-back", "call-backs")}`}
-      description={
-        one ? (
-          <>
-            <MonoValue className="block tabular-nums font-medium text-ink">
-              {formatPhone(one.phone_e164)}
-            </MonoValue>
-            Now due {formatIST(one.requested_at)}. Pick a time, {windowWords()}.
-          </>
-        ) : (
-          `Pick a time, ${windowWords()}. Ones already ringing stay.`
-        )
-      }
-      onClose={onClose}
-      actions={
-        <>
-          <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>
-            Cancel
-          </ActionButton>
-          <ActionButton status={status} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
-            {one ? "Move it" : "Move them"}
-          </ActionButton>
-        </>
-      }
-    >
-      <form
-        className="mt-4 space-y-4"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        {when.fields}
-        <ProblemNotice error={error} />
-      </form>
-    </ModalDialog>
-  );
-}
-
 /** What a change to the ticked rows did, in the server's words for each one left out. */
 function BulkResult({ result, onDismiss }: { result: CallbacksBulkResult; onDismiss: () => void }) {
   const moved = result.results.filter((r) => r.status === "moved").length;
@@ -641,7 +580,7 @@ function BulkResult({ result, onDismiss }: { result: CallbacksBulkResult; onDism
   }
   const done = [
     moved ? `Moved ${plural(moved, "call-back", "call-backs")}.` : null,
-    cancelled ? `Called off ${plural(cancelled, "call-back", "call-backs")}.` : null,
+    cancelled ? `Cancelled ${plural(cancelled, "call-back", "call-backs")}.` : null,
   ]
     .filter(Boolean)
     .join(" ");

@@ -321,10 +321,34 @@ async def _read_again(
         )
 
 
+async def _says_booked(tenant_id: uuid.UUID, call_id: uuid.UUID) -> None:
+    """The call as its reading stored it: it ended with this call back booked."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET outcome_tag = 'call_back_booked', next_step_by = 'business', "
+                "next_step = 'Call back booked for Fri 5 Dec, 1:33 pm.', ended_at = now() "
+                "WHERE id = :c"
+            ),
+            {"c": call_id},
+        )
+
+
+async def _says(tenant_id: uuid.UUID, call_id: uuid.UUID) -> tuple[str | None, str | None]:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT outcome_tag, next_step FROM calls WHERE id = :c"), {"c": call_id}
+            )
+        ).one()
+    return row[0], row[1]
+
+
 async def test_a_new_time_on_a_later_call_replaces_the_one_asked_for_before() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     phone = _fresh_phone()
-    _, first = await _promise(tenant_id, agent_id, phone, called=timedelta(hours=3))
+    first_call, first = await _promise(tenant_id, agent_id, phone, called=timedelta(hours=3))
+    await _says_booked(tenant_id, first_call)
     later_call = await _call(tenant_id, agent_id, phone, ago=timedelta(hours=1))
 
     booked = await _read_again(tenant_id, agent_id, phone, later_call, time_named="17:00")
@@ -333,15 +357,36 @@ async def test_a_new_time_on_a_later_call_replaces_the_one_asked_for_before() ->
     replaced = await _row(tenant_id, first)
     assert replaced["status"] == "cancelled"
     assert replaced["last_refusal_reason"] == callbacks.REPLACED_BY_CALLER_REASON
+    assert await _says(tenant_id, first_call) == ("answered", None), "it no longer promises one"
 
 
-async def test_a_later_call_that_names_no_time_leaves_the_promise_alone() -> None:
+async def test_a_later_call_that_names_no_time_keeps_the_time_they_have() -> None:
+    """One call back, on the call they last asked on, so that call does not read as needing
+    somebody while one is booked."""
     tenant_id, agent_id = await _dialable_tenant()
     phone = _fresh_phone()
-    _, first = await _promise(tenant_id, agent_id, phone, called=timedelta(hours=3))
+    first_call, first = await _promise(tenant_id, agent_id, phone, called=timedelta(hours=3))
+    await _says_booked(tenant_id, first_call)
     later_call = await _call(tenant_id, agent_id, phone, ago=timedelta(hours=1))
-    assert await _read_again(tenant_id, agent_id, phone, later_call, time_named=None) is None
-    assert (await _row(tenant_id, first))["status"] == "scheduled"
+
+    booked = await _read_again(tenant_id, agent_id, phone, later_call, time_named=None)
+    assert booked is not None
+    was = await _row(tenant_id, first)
+    assert (was["status"], booked.at, booked.time_from) == (
+        "cancelled",
+        was["requested_at"],
+        "caller",
+    )
+    assert await _says(tenant_id, first_call) == ("answered", None)
+    async with tenant_session(tenant_id) as session:
+        waiting = await session.scalar(
+            text(
+                "SELECT count(*) FROM scheduled_callbacks "
+                "WHERE phone_e164 = :p AND status = 'scheduled'"
+            ),
+            {"p": phone},
+        )
+    assert waiting == 1
 
 
 async def test_an_old_call_read_again_does_not_undo_a_newer_promise() -> None:

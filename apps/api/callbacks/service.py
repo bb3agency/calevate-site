@@ -59,6 +59,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.models import CALL_CAP_MAX_S
+from apps.api.callbacks import on_call
 from apps.api.callbacks.models import STATUSES
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
@@ -105,8 +106,8 @@ STUCK_DIALING_AFTER: Final[timedelta] = timedelta(seconds=CALL_CAP_MAX_S) + time
 #: is gone.
 CLAIM_ABANDONED_AFTER: Final[timedelta] = timedelta(minutes=6)
 
-#: What the client reads on a call-back the caller gave a new time for on a later call.
-REPLACED_BY_CALLER_REASON: Final = "They asked for another time on a later call."
+#: What the client reads on a call-back a later call took the place of.
+REPLACED_BY_CALLER_REASON: Final = "They asked again on a later call."
 
 #: What the client reads on a call-back whose dial never reached the phone system.
 DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was rung; trying again."
@@ -377,47 +378,58 @@ _AGAINST_THIS_CALL: Final = (
 )
 
 
-async def has_waiting_promise(
-    session: AsyncSession, *, agent_id: UUID, phone_e164: str, after_call: UUID | None = None
-) -> bool:
-    """Is a call back this person was promised on another call still to come? With
-    `after_call`, only one promised on a call later than that one."""
-    later = "" if after_call is None else f" AND {_AGAINST_THIS_CALL.format(order='>')}"
-    return bool(
-        await session.scalar(
+@dataclass(frozen=True, slots=True)
+class PromisedTo:
+    """Whom a call back is promised to, in whose name, and the call it is asked for on."""
+
+    call_id: UUID
+    agent_id: UUID
+    phone_e164: str
+
+
+async def promise_on_another_call(
+    session: AsyncSession, of: PromisedTo, *, later: bool
+) -> tuple[datetime, str] | None:
+    """The soonest call back this person was promised on a later call than this one, or on an
+    earlier one, that is still to come: when, and what booked it."""
+    row = (
+        await session.execute(
             text(
-                "SELECT EXISTS (SELECT 1 FROM scheduled_callbacks "
-                f"WHERE {_PROMISED_ON_A_CALL}{later})"
+                "SELECT requested_at, source_execution_id FROM scheduled_callbacks "
+                f"WHERE {_PROMISED_ON_A_CALL} "
+                f"AND {_AGAINST_THIS_CALL.format(order='>' if later else '<')} "
+                "ORDER BY requested_at, id LIMIT 1"
             ),
-            {"phone": phone_e164, "aid": agent_id, "call": after_call}
-            if after_call is not None
-            else {"phone": phone_e164, "aid": agent_id},
+            {"phone": of.phone_e164, "aid": of.agent_id, "call": of.call_id},
         )
-    )
+    ).first()
+    return None if row is None else (row[0], str(row[1]))
 
 
 async def replace_earlier_promises(
-    session: AsyncSession, *, callback_id: UUID, call_id: UUID, agent_id: UUID, phone_e164: str
+    session: AsyncSession, of: PromisedTo, *, callback_id: UUID
 ) -> int:
-    """The caller named a time on a later call: the times they named before are called off, as
+    """This call back was asked for on a later call: those promised before it are called off, as
     a second booking inside one conversation moves the first (`_UPSERT`). One promise per
-    conversation is the key, so without this both rang them. Returns how many."""
+    conversation is the key, so without this each of them rang the person. Returns how many."""
     result = await session.execute(
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "  last_refusal_reason = :reason, updated_at = now() "
             f"WHERE {_PROMISED_ON_A_CALL} AND id <> :id "
-            f"AND {_AGAINST_THIS_CALL.format(order='<')}"
+            f"AND {_AGAINST_THIS_CALL.format(order='<')} RETURNING id"
         ),
         {
-            "phone": phone_e164,
-            "aid": agent_id,
+            "phone": of.phone_e164,
+            "aid": of.agent_id,
             "id": callback_id,
-            "call": call_id,
+            "call": of.call_id,
             "reason": REPLACED_BY_CALLER_REASON,
         },
     )
-    return rowcount_of(result)
+    replaced = result.scalars().all()
+    await on_call.restate(session, replaced)
+    return len(replaced)
 
 
 async def expire_stale(session: AsyncSession, *, now: datetime | None = None) -> int:
@@ -546,13 +558,14 @@ async def call_off_for_stopped_campaigns(
                 "FROM calls k JOIN campaigns c ON c.id = k.campaign_id "
                 "WHERE k.id = s.source_call_id AND s.status = 'scheduled' "
                 f"  AND c.status = 'cancelled' {only}"
-                "RETURNING c.id"
+                "RETURNING c.id, s.id"
             ),
             params,
         )
     ).all()
+    await on_call.restate(session, [row[1] for row in rows])
     per_campaign: dict[UUID, int] = {}
-    for (cid,) in rows:
+    for cid, _callback in rows:
         per_campaign[UUID(str(cid))] = per_campaign.get(UUID(str(cid)), 0) + 1
     for cid, count in sorted(per_campaign.items()):
         await write_audit(
@@ -848,11 +861,13 @@ async def cancel_recalled(session: AsyncSession, *, call_id: UUID, reason: str) 
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "  last_refusal_reason = :reason, updated_at = now() "
-            "WHERE last_call_id = :call AND status = 'dialing'"
+            "WHERE last_call_id = :call AND status = 'dialing' RETURNING id"
         ),
         {"call": call_id, "reason": reason},
     )
-    return rowcount_of(result)
+    cancelled = result.scalars().all()
+    await on_call.restate(session, cancelled)
+    return len(cancelled)
 
 
 async def settle(
@@ -881,6 +896,8 @@ async def settle(
         ),
         {"id": callback_id, "status": status, "rule": rule, "reason": reason, "call_id": call_id},
     )
+    if status == "cancelled":
+        await on_call.restate(session, [callback_id])
 
 
 class CallbackNoLongerClaimedError(Exception):
@@ -973,12 +990,14 @@ async def cancel_for_phones(
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "  last_refusal_reason = :reason, updated_at = now() "
-            "WHERE phone_e164 = ANY(:phones) AND status = 'scheduled'"
+            "WHERE phone_e164 = ANY(:phones) AND status = 'scheduled' RETURNING id"
         ),
         {"phones": list(phones), "reason": reason},
     )
+    cancelled = result.scalars().all()
+    await on_call.restate(session, cancelled)
     await stop_for_phones(session, phones=phones, reason=runs_end_as)
-    return rowcount_of(result)
+    return len(cancelled)
 
 
 #: Read and restore the transaction's tenant GUC around the walk below. `set_config(...,
@@ -1079,7 +1098,10 @@ async def cancel_one(session: AsyncSession, callback_id: UUID, *, reason: str) -
         ),
         {"id": callback_id, "reason": reason},
     )
-    return rowcount_of(result) > 0
+    if rowcount_of(result) == 0:
+        return False
+    await on_call.restate(session, [callback_id])
+    return True
 
 
 #: What the client's list and detail read of a call-back aliased `s`, with the Follow-up whose
@@ -1160,6 +1182,7 @@ __all__ = [
     "CallbackBookedBy",
     "CallbackNoLongerClaimedError",
     "DueCallback",
+    "PromisedTo",
     "book",
     "booked_by",
     "call_off_for_stopped_campaigns",
@@ -1174,11 +1197,11 @@ __all__ = [
     "defer_to_window",
     "expire_stale",
     "get_callback",
-    "has_waiting_promise",
     "hold_for_paused_campaigns",
     "hold_if_campaign_paused",
     "link_callback_to_call",
     "list_callbacks",
+    "promise_on_another_call",
     "release_resumed",
     "replace_earlier_promises",
     "settle",

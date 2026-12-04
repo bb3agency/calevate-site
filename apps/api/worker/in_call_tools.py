@@ -391,10 +391,8 @@ async def book_callback_for(
         if booked is not None:
             await callbacks.replace_earlier_promises(
                 session,
+                callbacks.PromisedTo(call_id=call.id, agent_id=call.agent_id, phone_e164=phone),
                 callback_id=booked[0],
-                call_id=call.id,
-                agent_id=call.agent_id,
-                phone_e164=phone,
             )
             await record_callback_request_consent(
                 session,
