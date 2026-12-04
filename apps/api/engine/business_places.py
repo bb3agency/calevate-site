@@ -22,12 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.engine.dial_lines import inbound_line_reserve
 
-#: A caller talking to a person has left the loop; a call the phone company has ended has too,
-#: whatever became of its report.
+#: A caller talking to a person has left the loop, and so has a call it has reported; a call the
+#: phone company has ended has too, whatever became of its report.
 _HELD_SQL: Final = text(
     "SELECT count(*) FILTER (WHERE direction = 'inbound' AND status = 'in_progress'), "
     "count(*) FILTER (WHERE direction = 'outbound') FROM voice_calls "
-    "WHERE settled_at IS NULL AND carrier_over_at IS NULL AND handed_over_at IS NULL "
+    "WHERE settled_at IS NULL AND reported_at IS NULL AND carrier_over_at IS NULL "
+    "AND handed_over_at IS NULL "
     "AND status IN ('queued', 'ringing', 'in_progress')"
 )
 _CEILING_SQL: Final = text(f"SELECT ({plan_in_effect_sql('concurrency_ceiling', at=NOW_SQL)})")

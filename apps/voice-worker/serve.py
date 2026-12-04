@@ -8,7 +8,8 @@ says whether it takes calls and whether our API takes this loop's secret, and an
 process is stopping. How many calls are on it says only to whoever holds that secret.
 
 STOPPING. The first SIGTERM refuses new calls and lets the ones on finish, for up to
-`DRAIN_SECONDS`; calls still on then are told goodbye. The process leaves when the last report
+`DRAIN_SECONDS`; calls still on then are left to the next process where the phone company can
+connect them again, and told goodbye where it cannot. The process leaves when the last report
 has been delivered. Whatever stops it must wait longer than that (`compose.voice.yml`).
 
 STUCK. Docker restarts a process that ends and never one that hangs, so a thread ends this one when
@@ -66,12 +67,18 @@ class Board:
         self.draining = False
         self.api: ApiStanding = "unknown"
         self.live: set[Call] = set()
+        #: Calls with a place, our API asked about them or not yet.
+        self.calls = 0
 
-    @property
-    def calls(self) -> int:
-        """Calls our API has opened. A socket that never says a carrier's first words, or names a
-        call that is not ours, is not one: ten silent strangers would otherwise be a full loop."""
-        return len(self.live)
+    def take_place(self) -> bool:
+        """A place for a call that has just arrived. A socket that never says a carrier's first
+        words asks for none, and one that names a call that is not ours has it for as long as our
+        API takes to say so: ten silent strangers would otherwise be a full loop."""
+        if self.calls >= self.max_calls:
+            self.refused += 1
+            return False
+        self.calls += 1
+        return True
 
     @property
     def full(self) -> bool:
@@ -182,6 +189,12 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
         board.sockets += 1
         call: Call | None = None
         taken: list[Call] = []
+        placed = False
+
+        def arrived() -> bool:
+            nonlocal placed
+            placed = board.take_place()
+            return placed
 
         def connected(opened: Call) -> None:
             taken.append(opened)
@@ -194,10 +207,12 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
                 websocket.query_params.get("body"),
                 cfg,
                 client,
+                on_arrived=arrived,
                 on_connected=connected,
             )
         finally:
             board.sockets -= 1
+            board.calls -= placed
             # However it ended: a call left here would hold a caller's place for ever.
             board.live.difference_update(taken)
         if call is None:
@@ -243,8 +258,11 @@ class DrainingServer(uvicorn.Server):
         board = self._board
         logger.bind(calls=board.sockets, seconds=self._drain_s).info("draining")
         await self._until(lambda: not board.sockets, self._drain_s)
-        for call in list(board.live):
-            await call.conductor.finish("shut_down", "trouble")
+        await asyncio.gather(
+            *(call.leave() for call in list(board.live)),
+            # One that cannot be ended must not keep the process from ending the rest.
+            return_exceptions=True,
+        )
         await self._until(lambda: not board.sockets, _LAST_CALLS_S)
         await self._until(lambda: not board.settling, _LAST_REPORTS_S)
         logger.bind(calls=board.sockets, reports_pending=board.settling).info("drained")

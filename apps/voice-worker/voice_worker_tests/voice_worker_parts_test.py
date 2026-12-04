@@ -310,11 +310,15 @@ def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Condu
     async def speak(_text: str) -> bytes | None:
         return None
 
+    async def leaving() -> None:
+        """Our API is told."""
+
     return Conductor(
         a_session("te-IN", "sarvam", **session),
         ledger,
         say_over_http=speak,
         hang_up=hang_up,
+        leaving=leaving,
         now=lambda: clock[0],
     )
 

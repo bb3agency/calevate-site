@@ -163,8 +163,8 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
-| The process is stopped | Calls finish, for `DRAIN_SECONDS`; then a goodbye |
-| The process dies | Its calls end at once with no report, and the API settles them from the carrier's facts. New calls are taken again in about two seconds |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then Plivo's are left to the next process between two sentences, as if it had died; Exotel's get a goodbye |
+| The process dies, or the line to it breaks | On Plivo, about five seconds of quiet, then the agent says sorry and goes on (below). On Exotel, and when that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
 | The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
@@ -197,6 +197,35 @@ the agent's minutes for the parts together, and the line alone for the rest. The
 counts from the first answer, with at least 45 seconds left to agree a call-back. `HAND_OVER_TRIES`
 (Platform configuration, 1 unless changed) is how often one caller may be put through. No call-back is
 booked on our own account when the caller came back and spoke: what they agreed stands.
+
+## A caller our loop lost
+
+A stream that closes says nothing of why (D-1104). So the loop tells our API before it closes one
+itself (`POST …/leaving`), from the moment it decides to end the call. Every caller it has is held in
+Redis until then (`apps/api/reliability/held_callers.py`). When a stream has closed, Plivo asks
+`voice-runtime` what the call does next:
+
+| Held | What the caller gets |
+|---|---|
+| No | The call ends |
+| Yes, the first time | Two seconds of quiet, then a new stream to whichever process has room |
+| Yes, and that stream was not taken, or broke too | The business's own phone, else one sentence and the end |
+
+A caller who hung up is never asked about: the carrier ends that call. The new stream is the same call:
+the next part of it, one row, one lead, one length, one recording, as after a transfer. The agent is told
+the line broke and what was said. That comes from the report of the process that had them, if it is alive,
+else from what it had sent so far (`POST …/so-far`, every ten seconds in which something was said). If the
+agent had not said a word yet, its opening is said, with the notices in it.
+
+The loop cannot tell a caller who hung up from a line that broke. Its report says the stream was `cut_off`,
+and such a call is settled when the carrier says it is over, or two minutes later by the sweep.
+
+Exotel's flow can ring a phone after our step and cannot open a stream, so there the business's phone is
+rung at once; if nobody answers, the flow's second Voicebot step brings the caller back to the agent.
+Time talked on the business's phone is not charged.
+
+A loop from before this says nothing (`OpenSession.announces`), and its calls end with their stream, as
+they always did.
 
 ## The report
 

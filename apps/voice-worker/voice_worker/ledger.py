@@ -328,11 +328,11 @@ class CallLedger:
         rows: list[tuple[Speaker, str, int, int]] = [
             ("caller", h.text, h.start_ms, h.end_ms) for h in self._heard
         ]
-        rows += [
-            ("agent", s.text, s.started_ms, s.ended_ms or s.started_ms)
-            for s in self._speech.values()
-            if s.text and s.started_ms is not None
-        ]
+        for said in self._speech.values():
+            # Of what is being said now, only what has been heard.
+            text = said.text if said.over else self._heard_part(said)
+            if text and said.started_ms is not None:
+                rows.append(("agent", text, said.started_ms, said.ended_ms or said.started_ms))
         rows.sort(key=lambda row: row[2])
         turns: list[ReportedTurn] = []
         for speaker, text, start, end in rows:

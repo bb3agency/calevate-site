@@ -6,6 +6,9 @@ of the report are decided here, from our own rows:
 * `open_session`: the audio of a call has arrived. The address it came to carries a claim we
   signed, so the call is known before anything the loop says is believed. A call we placed has
   its row already; a call that came in is found by the number it rang.
+* `keep_so_far`: what has been said, while the call goes on. A loop that dies leaves this.
+* `leaving`: the loop is about to close a stream itself. One that closes without this has lost its
+  caller, who is connected again once (`reliability/held_callers`).
 * `record_report`: the loop's one account of the call. Repeats change nothing.
 * `hand_over`: put the caller through to whoever is on duty this minute.
 
@@ -67,17 +70,14 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import dialled_number_session, tenant_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
-from apps.api.engine.carriers import carrier, plus
+from apps.api.engine.carriers import Carrier, carrier, plus
 from apps.api.engine.own_stack import call_variables
-from apps.api.engine.voice_parts import (
-    earlier_report,
-    earlier_turns,
-    on_the_calls_clock,
-    one_report,
-)
+from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
+from apps.api.engine.voice_parts import earlier_report, earlier_turns
 from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
+from apps.api.reliability import held_callers
 from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_untaken
@@ -104,6 +104,17 @@ CAME_BACK_AT_LEAST_S: Final = 45
 UNSIGNED_A_MINUTE: Final = 30
 #: An answered call at least this long has something on its recording.
 RECORDING_EXPECTED_S: Final = 10
+#: What the phone company is given to say whether a transfer it did not answer for was made.
+MOVED_LOOK_S: Final = 3.0
+#: What the agent is told of a caller whose line to it broke.
+LINE_BROKE_SAY: Final = (
+    "The line to this person broke for a few seconds and they have just been connected to you "
+    "again. They may have heard you stop in the middle of a sentence. In one short sentence of "
+    "your own, say sorry that the line broke. Then go on from the last thing that was said: ask "
+    "your last question again if they had not answered it. Do not greet them again, do not "
+    "introduce yourself again and do not begin the call from the start."
+)
+
 
 Refusal = Literal[
     "claim_not_ours",
@@ -521,7 +532,9 @@ async def _take(
             raise _RefusedError("call_over", **ids)
         if row.opened_at is None and not claim.fresh():
             raise _RefusedError("claim_expired", **ids)
-        if _came_back(row, claim):
+        if claim.again or _phone_not_answered(row, claim):
+            row = await _connected_again(session, row, claim, ids)
+        elif _came_back(row, claim):
             if row.reported_at is None and not _waited_for_report(claim):
                 raise NotYetError
             row = await records.take_back(session, row)
@@ -538,6 +551,15 @@ async def _take(
         )
         if facts.no_credit:
             agent = _without_credit(agent)
+        facts = facts.model_copy(
+            update={
+                "may_return": request.announces
+                and not facts.again_at
+                and carrier(row.carrier).returns_callers
+            }
+        )
+        await records.save_facts(session, facts, row.id)
+        back = _so_far(row, facts, recorded=agent.config.call_is_recorded) if facts.parts else None
         try:
             built = build_session(
                 agent,
@@ -553,11 +575,11 @@ async def _take(
                         await _recording_link(row) if agent.config.call_is_recorded else None
                     ),
                     part=len(facts.parts),
-                    came_back=(
-                        _so_far(row, facts, recorded=agent.config.call_is_recorded)
-                        if facts.parts
-                        else None
-                    ),
+                    came_back=back,
+                    unopened=back is not None
+                    and facts.parts[-1].dropped
+                    and not any(turn.speaker == "agent" for turn in back.turns),
+                    comes_back=facts.may_return,
                 ),
             )
         except ProblemError:
@@ -565,6 +587,8 @@ async def _take(
         if not _keys_held(built):
             raise _RefusedError("not_set_up", **ids)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
+    if request.announces:
+        await held_callers.hold(request.carrier_call_id, ref=row.ref, again=facts.may_return)
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
     if (
         agent.forward is not None
@@ -578,6 +602,52 @@ async def _take(
         _FORWARDING.add(moving)
         moving.add_done_callback(_FORWARDING.discard)
     return built
+
+
+async def _connected_again(
+    session: AsyncSession, row: CallRow, claim: CallClaim, ids: dict[str, str]
+) -> CallRow:
+    """The caller whose stream broke, on a new one. Once a call: the address that did it may be
+    used again for an answer lost on the way, and no other."""
+    facts = row.facts()
+    if facts.again_at == claim.written_at:
+        return row
+    if (
+        not (facts.may_return or facts.phoned_at)
+        or facts.again_at
+        or row.handed_over_at is not None
+    ):
+        raise _RefusedError("call_over", **ids)
+    if not claim.fresh():
+        raise _RefusedError("claim_expired", **ids)
+    if row.reported_at is None and not _waited_for_report(claim):
+        # The process may be alive and only the line broken: then it knows more than it last said.
+        raise NotYetError
+    told = row.own_report()
+    if row.reported_at is None and (told is None or told.end_reason != "shut_down"):
+        # Not one that was told to stop and left its callers to the next.
+        alert(
+            "CORE_LOGIC",
+            "voice_loop_lost_call",
+            detail="a caller was cut off in the middle of a call because our call service stopped "
+            "or lost its connection, and was connected again. Check whether it restarted or ran "
+            "out of memory.",
+            episode="voice_loop_lost_call",
+            **ids,
+        )
+    log.info("voice_caller_connected_again", extra=ids)
+    return await records.take_back(session, row, again_at=claim.written_at)
+
+
+def _phone_not_answered(row: CallRow, claim: CallClaim) -> bool:
+    """In Exotel's flow the step after a phone nobody picked up opens a stream like the first one:
+    a caller our loop lost, whose own business did not answer either, is back with the agent."""
+    facts = row.facts()
+    if row.opened_at is None or claim.came_back:
+        return False
+    return claim.written_at == facts.again_at or (
+        facts.phoned_at is not None and claim.written_at >= int(facts.phoned_at.timestamp())
+    )
 
 
 def _came_back(row: CallRow, claim: CallClaim) -> bool:
@@ -601,7 +671,7 @@ def _may_transfer(row: CallRow, facts: CallFacts) -> bool:
     """Every try rings a person for half a minute while the caller waits, so they are counted."""
     line = carrier(row.carrier)
     tries = min(get_settings().hand_over_tries, line.most_transfers)
-    return line.hands_over and facts.movable and len(facts.parts) < tries
+    return line.hands_over and facts.movable and facts.transfers < tries
 
 
 def _time_left_s(row: CallRow, facts: CallFacts) -> int:
@@ -622,7 +692,7 @@ def _so_far(row: CallRow, facts: CallFacts, *, recorded: bool) -> CameBack:
     )
     return CameBack(
         turns=earlier_turns(facts.parts),
-        note=HANDOFF_CAME_BACK_SAY,
+        note=LINE_BROKE_SAY if facts.parts[-1].dropped else HANDOFF_CAME_BACK_SAY,
         began_ms=facts.began_ms,
         recording_so_far=SecretStr(link) if link else None,
     )
@@ -699,39 +769,90 @@ async def _opened(
 _STATUS_OF_END: Final[dict[EndReason, CallStatus]] = {"voicemail": "voicemail"}
 
 
+async def leaving(ref: str, part: int) -> None:
+    """The loop is about to close this caller's stream, and they are not to be connected again."""
+    tenant_id, call_id = records.parse_call_ref(ref)
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id)
+    if row is None:
+        raise records.absent()
+    # A process slow to leave must not let go of a caller another one has by now.
+    if row.carrier_call_id is None or part != len(row.facts().parts):
+        return
+    try:
+        await held_callers.let_go(row.carrier_call_id)
+    except Exception as exc:
+        raise ProblemError(
+            kind="transient",
+            code="voice_caller_not_let_go",
+            title="The call could not be marked as ending",
+            detail="Ask again before the stream is closed.",
+        ) from exc
+
+
+async def _reported(session: AsyncSession, ref: str, report: CallReport) -> CallRow:
+    row = await records.load_call(session, records.parse_call_ref(ref)[1], lock=True)
+    if row is None:
+        raise records.absent()
+    if report.engine_call_id != ref or report.carrier_call_id != row.carrier_call_id:
+        raise ProblemError.conflict(
+            "voice_report_names_another_call",
+            "This report is about a different call than the one it was sent for.",
+        )
+    return row
+
+
+async def keep_so_far(ref: str, report: CallReport) -> None:
+    """What has been said and spent on a call that goes on. Nothing is settled by it; a loop that
+    is never heard of again has its call kept with this much of it."""
+    async with tenant_session(records.parse_call_ref(ref)[0]) as session:
+        row = await _reported(session, ref, report)
+        if row.reported_at is not None or row.settled_at is not None:
+            return
+        if report.part == len(row.facts().parts):
+            await _seal_report(session, row, report)
+
+
+async def _seal_report(session: AsyncSession, row: CallRow, report: CallReport) -> None:
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET report_sealed = CAST(:report AS jsonb), updated_at = now() "
+            "WHERE id = :id"
+        ),
+        {"id": row.id, "report": records.seal_report(report, row.id)},
+    )
+
+
 async def record_report(ref: str, report: CallReport) -> None:
     """The loop's account of a call. The first one is kept; every repeat is the same answer."""
     tenant_id, call_id = records.parse_call_ref(ref)
     async with tenant_session(tenant_id) as session:
-        row = await records.load_call(session, call_id, lock=True)
-        if row is None:
-            raise records.absent()
-        if report.engine_call_id != ref or report.carrier_call_id != row.carrier_call_id:
-            raise ProblemError.conflict(
-                "voice_report_names_another_call",
-                "This report is about a different call than the one it was sent for.",
-            )
+        row = await _reported(session, ref, report)
         facts = row.facts()
         if report.part < len(facts.parts):
             await _late_part(session, row, facts, report)
             return
         if row.reported_at is not None:
             return
-        said, report = report, on_the_calls_clock(report, facts.began_ms)
         before = earlier_report(facts.parts)
-        if before is not None:
-            report = one_report([before, report])
-        recorded = report.recorded or await was_uploaded(row)
+        recorded = (
+            report.recorded or (before is not None and before.recorded) or await was_uploaded(row)
+        )
         expected = recorded or await _to_be_recorded(session, row)
         ids = {"tenant_id": str(tenant_id), "call_id": str(call_id)}
         # A caller put through to a person is still on the line with them: the call settles when
         # the phone company has said that is over and how it went, because the client is billed
         # for the whole of it and our cost is both legs (`workers/voice_calls`).
         handed = row.handed_over_at is not None
-        waiting = handed and row.settled_at is None
+        # The loop cannot tell a caller who hung up from a line that broke. The phone company can,
+        # and one it still has is connected again.
+        may_return = facts.may_return and report.cut_off and row.carrier_over_at is None
+        waiting = (handed or may_return) and row.settled_at is None
         # What a call was settled and metered at stays what it lasted, whenever this arrives.
         keep_length = handed or row.settled_at is not None
-        ended = max(report.ended_at, report.answered_at)
+        # The call began when its first part did, also one whose loop was never heard of.
+        answered = (row.answered_at if facts.parts else None) or report.answered_at
+        ended = max(report.ended_at, answered)
         await session.execute(
             text(
                 "UPDATE voice_calls SET reported_at = now(), report_sealed = CAST(:report AS "
@@ -749,9 +870,9 @@ async def record_report(ref: str, report: CallReport) -> None:
                 "recorded": recorded,
                 "keep": keep_length,
                 "cause": report.end_reason,
-                "answered": report.answered_at,
+                "answered": answered,
                 "ended": ended,
-                "seconds": round((ended - report.answered_at).total_seconds()),
+                "seconds": round((ended - answered).total_seconds()),
                 "status": _STATUS_OF_END.get(report.end_reason, "completed"),
                 "waiting": waiting,
             },
@@ -763,8 +884,8 @@ async def record_report(ref: str, report: CallReport) -> None:
         else:
             await queue_ingest(session, row)
     # The recording of a caller who came back is one file, which this part was to put whole.
-    whole = said.recorded if said.part else recorded
-    _alarm_on(said, row, ids, lost=expected and not whole)
+    whole = report.recorded if report.part else recorded
+    _alarm_on(report, row, ids, lost=expected and not whole)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},
@@ -774,24 +895,14 @@ async def record_report(ref: str, report: CallReport) -> None:
 async def _late_part(
     session: AsyncSession, row: CallRow, facts: CallFacts, report: CallReport
 ) -> None:
-    """What was said before a transfer, arriving once the caller is back or the call is over."""
+    """The loop's last word on an earlier part, arriving once the caller is back or the call is
+    over."""
     part = facts.parts[report.part]
-    if part.report is not None:
+    if part.reported and part.report is not None:
         return
     parts = list(facts.parts)
-    parts[report.part] = part.model_copy(update={"report": report})
+    parts[report.part] = part.model_copy(update={"report": report, "reported": True})
     await records.save_facts(session, facts.model_copy(update={"parts": parts}), row.id)
-    whole = row.report()
-    if whole is None:
-        return
-    whole = one_report([on_the_calls_clock(report, part.began_ms), whole])
-    await session.execute(
-        text(
-            "UPDATE voice_calls SET report_sealed = CAST(:report AS jsonb), updated_at = now() "
-            "WHERE id = :id"
-        ),
-        {"id": row.id, "report": records.seal_report(whole, row.id)},
-    )
     if row.settled_at is not None:
         await queue_ingest(session, row)
 
@@ -916,14 +1027,34 @@ async def hand_over(ref: str) -> HandOverAnswer:
             ref=row.ref,
             to=taker.destination_e164,
             caller_id=facts.ours,
-            number=len(facts.parts) + 1,
+            number=facts.transfers + 1,
         )
     except ProblemError as exc:
         log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
+        if not _refused(exc) and await _moved(line, row.carrier_call_id):
+            return HandOverAnswer("connecting", taker.spoken_line, close=line.moves_on_close)
         async with tenant_session(tenant_id) as session:
             await _undo_attempt(session, row)
         return _UNAVAILABLE
     return HandOverAnswer("connecting", taker.spoken_line, close=line.moves_on_close)
+
+
+def _refused(exc: ProblemError) -> bool:
+    """The phone company never had the request, or said it would not do it."""
+    if isinstance(exc, EngineRejectedError):
+        return exc.request_refused or exc.object_absent
+    return request_never_sent(exc) or exc.code == "carrier_transfer_not_left"
+
+
+async def _moved(line: Carrier, carrier_call_id: str) -> bool:
+    """Did a transfer nobody answered for happen? Undone when it did, the person's time would be on
+    no record and a caller nobody picked up for would be let go."""
+    try:
+        async with asyncio.timeout(MOVED_LOOK_S):
+            return await line.left_our_stream(carrier_call_id)
+    except (ProblemError, TimeoutError) as exc:
+        log.warning("voice_hand_over_unknown", extra={"error": type(exc).__name__})
+        return False
 
 
 #: Held so a running task is not collected; each is one request to the phone company.
@@ -975,7 +1106,7 @@ async def _undo_attempt(session: AsyncSession, row: CallRow) -> None:
             # The record is one per call, and an earlier try that did ring somebody is in it.
             "AND NOT :tried"
         ),
-        {"ecid": row.ref, "tried": bool(row.facts().parts)},
+        {"ecid": row.ref, "tried": row.facts().transfers > 0},
     )
 
 
@@ -987,6 +1118,8 @@ __all__ = [
     "Refusal",
     "answering",
     "hand_over",
+    "keep_so_far",
+    "leaving",
     "open_session",
     "queue_ingest",
     "record_inbound_call",

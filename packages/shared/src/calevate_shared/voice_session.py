@@ -47,6 +47,9 @@ class OpenSession(BaseModel):
     signature: str = Field(default="", max_length=128)
     from_number: _Phone = ""
     to_number: _Phone = ""
+    #: This loop tells us before it closes a stream itself, so one that closes without a word has
+    #: lost its caller. False from a build that never says so: all its streams close that way.
+    announces: bool = False
 
 
 class HearingConfig(BaseModel):
@@ -210,7 +213,8 @@ class ReportedTurn(BaseModel):
 
 
 class CameBack(BaseModel):
-    """The caller was put through and nobody picked up: the call goes on where it was."""
+    """The caller was put through and nobody picked up, or the line between them and the loop broke:
+    the call goes on where it was."""
 
     model_config = _STRICT
 
@@ -252,6 +256,9 @@ class VoiceSession(BaseModel):
     #: Which time on the line this is, from 0, given back on the report.
     part: int = Field(default=0, ge=0)
     came_back: CameBack | None = None
+    #: A stream that closes without our API being told is connected again, so a loop that must stop
+    #: can leave its callers to the next one instead of saying goodbye.
+    comes_back: bool = False
 
 
 class RefusedSession(BaseModel):
@@ -331,6 +338,9 @@ class CallReport(BaseModel):
     #: A provider that failed during the call, by what it does; never its message.
     failed_provider: Literal["hearing", "thinking", "speaking", ""] = ""
     recorded: bool = False
+    #: The stream ended without the loop having ended it: the caller hung up, or the line between
+    #: them broke, which the loop cannot tell apart.
+    cut_off: bool = False
     #: `VoiceSession.part`. Times are on this part's own clock.
     part: int = Field(default=0, ge=0)
 

@@ -311,7 +311,9 @@ class PhoneCompany:
             if part.tag == "Stream" and part.text:
                 assert part.get("keepCallAlive") == "true" and part.get("bidirectional") == "true"
                 return part.text.strip(), {}
-            if part.tag == "Dial":
+            if part.tag == "Wait":
+                await asyncio.sleep(int(part.get("length") or 1))
+            elif part.tag == "Dial":
                 number = str(part.findtext("Number"))
                 line.rung.append(number)
                 person = self.person(number)
