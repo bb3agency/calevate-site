@@ -660,6 +660,38 @@ describe("releasing a number", () => {
   });
 });
 
+describe("a number that can no longer call out", () => {
+  it.each([
+    ["both", "Reception answers calls to this number."],
+    ["outbound", "Reception can no longer call out from this number."],
+  ])("never says its %s agent calls out from it", async (direction, words) => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ available: false }), {
+        "/v1/agents": [{ id: "agent-1", name: "Reception", status: "live", direction }],
+        "/v1/campaigns/numbers": [
+          {
+            id: NUMBER_ID,
+            e164: "+918012345671",
+            series: "standard",
+            dlt_status: "pending",
+            supplied_by_us: true,
+            answerable: false,
+            places_calls: false,
+            agent_id: "agent-1",
+            direction: "both",
+            releasable: false,
+            held: false,
+            release_at: null,
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("calls out from it");
+  });
+});
+
 describe("a held number (D-860)", () => {
   const heldNumber = {
     id: NUMBER_ID,
