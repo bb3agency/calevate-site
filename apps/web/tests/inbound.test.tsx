@@ -273,6 +273,7 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/script`)).toEqual({
       script: proposal.script,
+      edited_from: EMPTY_SCRIPT,
       proposal_id: "prop-1",
     });
   });
