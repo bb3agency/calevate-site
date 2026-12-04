@@ -20,11 +20,13 @@ from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.referral_routes import public_router, router
 from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError, install_error_handlers
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.tenancy.signup_routes import router as signup_router
 from apps.workers import referral_rewards
 from apps.workers.settings import WorkerSettings
+from arq import Retry
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -283,6 +285,27 @@ async def test_with_no_amount_set_nothing_is_credited_and_an_operator_is_told() 
         assert await referral_rewards.credit_referral_reward({}, payload) == "unpriced"
     assert raised == ["partner_reward_unpriced"]
     assert await _grants(partner) == []
+
+
+async def test_a_reward_met_by_a_passing_failure_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """arq finishes a job that raises anything else, and the outbox row is already spent."""
+    monkeypatch.setattr(get_settings(), "partner_referral_reward_inr", Decimal("250"))
+    partner, referred = await _referred_pair()
+    payload = {"referred_tenant_id": str(referred), "partner_tenant_id": str(partner)}
+    real = referral_rewards.record_grant
+
+    async def down(*_a: Any, **_kw: Any) -> Any:
+        raise ConnectionError("database went away")
+
+    monkeypatch.setattr(referral_rewards, "record_grant", down)
+    with pytest.raises(Retry):
+        await referral_rewards.credit_referral_reward({"job_try": 1}, payload)
+    with pytest.raises(ConnectionError):
+        await referral_rewards.credit_referral_reward({"job_try": WORKER_MAX_TRIES}, payload)
+    monkeypatch.setattr(referral_rewards, "record_grant", real)
+    assert await referral_rewards.credit_referral_reward({"job_try": 2}, payload) == "credited"
 
 
 def test_the_reward_job_is_registered() -> None:

@@ -489,8 +489,16 @@ RentalOutcome = Literal[
 ]
 
 _REPLACED_SQL: Final = (
-    "SELECT o.created_at, o.released_at, o.client_inr_per_month IS NOT NULL, o.provider "
+    "SELECT o.created_at, o.released_at, o.client_inr_per_month IS NOT NULL, o.provider, o.id, "
+    "o.tenant_id "
     "FROM phone_numbers n JOIN phone_numbers o ON o.id = n.replaces_number_id WHERE n.id = :nid"
+)
+
+#: Was this period of this number debited or invoiced?
+_COLLECTED_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM credit_ledger WHERE tenant_id = :tid AND reason = 'usage' "
+    "AND ref = :ref) OR EXISTS (SELECT 1 FROM one_time_charges WHERE tenant_id = :tid "
+    "AND kind = :kind AND ref = :ref)"
 )
 
 
@@ -502,14 +510,28 @@ async def covered_by_old_number(
     A client moved to another platform holds both numbers while its callers move over, and pays
     one rent for the pair: the old number's, until it is given up, and to the end of the month it
     last paid for. Old numbers nobody can reach any more are charged to nobody
-    (`workers/number_rental.renew_number_rentals`), so they cover nothing."""
+    (`workers/number_rental.renew_number_rentals`), so they cover only what was paid for them
+    while somebody could."""
     row = (await session.execute(text(_REPLACED_SQL), {"nid": number_id})).first()
     if row is None or not row[2]:
         return False
-    recorded_at, released_at, _priced, provider = row
-    if released_at is None:
-        return number_holder_in_reach(provider)
+    recorded_at, released_at, _priced, provider, old_id, tenant_id = row
     anchor = ist_date(recorded_at)
+    if released_at is None:
+        if number_holder_in_reach(provider):
+            return True
+        if period_start < anchor:
+            return False
+        paid_for = rental_ref(
+            UUID(str(old_id)),
+            billing_month_of_ist_date(rental_period_start(anchor, period_start)),
+        )
+        return bool(
+            await session.scalar(
+                text(_COLLECTED_SQL),
+                {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND},
+            )
+        )
     last = rental_period_start(anchor, ist_date(released_at))
     months = (last.year - anchor.year) * 12 + last.month - anchor.month
     return period_start < add_months(anchor, months + 1)

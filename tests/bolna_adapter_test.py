@@ -710,6 +710,18 @@ def test_what_each_backup_served_is_read_in_our_words() -> None:
     assert (str(served[1].audio_seconds), served[2].characters) == ("61.5", 900)
 
 
+def test_a_call_says_which_voice_spoke_it_unless_two_did() -> None:
+    def spoken(provider: str, *backups: dict[str, Any]) -> Any:
+        usage = {"synthesizer_provider": provider, "fallback_usage": list(backups)}
+        return _read(usage_breakdown=usage).billing
+
+    assert (spoken("sarvam").keys, spoken("sarvam").voice_plan) == ("llm", "studio")
+    assert spoken("Cartesia").keys == "llm_voice"
+    assert spoken("elevenlabs") is None
+    stood_in = {"component": "synthesizer", "provider": "cartesia", "usage": {"characters": 9}}
+    assert spoken("sarvam", stood_in) is None
+
+
 # --- keys, numbers, settings ----------------------------------------------------------------
 
 

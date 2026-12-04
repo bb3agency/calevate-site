@@ -35,7 +35,6 @@ from apps.api.billing.rates import ROUNDING, VoiceTier, client_billed_minutes
 from apps.api.billing.service import PAISE
 from apps.api.campaigns.service import retry_policy_view
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
 
 #: How far back the account's own calls are read.
 LOOKBACK_DAYS: Final = 30
@@ -70,12 +69,11 @@ async def _voice_tier(
 ) -> VoiceTier:
     """The rung this campaign's calls bill on: the engine band its own engine agent (or its
     agent's) was published on, else the agent's voice (`agents/voices.voice_tier`)."""
-    engine = get_settings().engine
-    route_key = (
+    route = (
         await session.execute(
             text(
                 # The routes table is global (un-RLS'd), so the tenant is named here.
-                "SELECT engine_rate_key FROM engine_agent_routes WHERE active "
+                "SELECT engine, engine_rate_key FROM engine_agent_routes WHERE active "
                 "AND engine_rate_key IS NOT NULL AND tenant_id = :tid "
                 "AND (campaign_id = :cid OR (agent_id = :aid AND campaign_id IS NULL "
                 "AND inbound_line_id IS NULL)) "
@@ -83,9 +81,10 @@ async def _voice_tier(
             ),
             {"tid": tenant_id, "cid": campaign_id, "aid": agent_id},
         )
-    ).scalar()
-    if route_key is not None:
-        tier = client_voice_tier(engine, str(route_key))
+    ).first()
+    if route is not None:
+        # The route's own engine: a key means another rung, or none, on the one in use (D-1097).
+        tier = client_voice_tier(str(route[0]), str(route[1]))
         if tier is not None:
             return tier
     voice = (

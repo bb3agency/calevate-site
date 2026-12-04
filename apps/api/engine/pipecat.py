@@ -107,6 +107,7 @@ from apps.api.engine.own_stack import (
     in_call_model,
     missing_own_keys,
     own_key_state,
+    ran_on,
     spoken_voice,
 )
 from apps.api.engine.recording_source import EngineRecordingSource
@@ -282,6 +283,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "cause": row.cause,
             "person": facts.person,
             "ours": facts.ours,
+            "spokenBy": facts.spoken_by,
             "startedAt": _iso(row.created_at),
             "openedAt": _iso(row.opened_at),
             "answeredAt": _iso(row.answered_at),
@@ -478,6 +480,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if report
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
+        billing=ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
         engine=records.ENGINE,
     )

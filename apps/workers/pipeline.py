@@ -4984,7 +4984,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             tenant_id=tenant_id,
             call_id=call_id,
             minutes=test_minutes,
-            cost=cost.total_inr,
+            cost=cost.total_inr if minute_cost is None or minute_cost.priced else None,
         ):
             return 1
         tier = await plan_tier_of(session, tenant_id)
