@@ -423,13 +423,11 @@ async def hold_account_line(session: AsyncSession, *, tenant_id: UUID) -> None:
         "dial_refused_call_lines_busy",
         extra={"tenant_id": str(tenant_id), "lines": lines, "in_progress": in_progress},
     )
-    raise ProblemError(
-        kind="transient",
-        code=CALL_LINES_BUSY_RULE,
-        title="All your lines are busy",
-        detail=call_lines_busy_reason(lines),
+    # A conflict, not a transient failure: it is the client's own number, so no alarm.
+    raise ProblemError.conflict(
+        CALL_LINES_BUSY_RULE,
+        call_lines_busy_reason(lines),
         remediation="Try again when a call ends.",
-        failure_stage="CORE_LOGIC",
     )
 
 

@@ -88,6 +88,7 @@ from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_cal
 from apps.api.ingest.sealed_secret import open_source_secret, seal_source_secret
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 
 log = get_logger(__name__)
 
@@ -99,6 +100,8 @@ log = get_logger(__name__)
 LINE_REFUSALS: frozenset[str] = frozenset(
     {
         LINES_BUSY_RULE,
+        CALL_LINES_BUSY_RULE,
+        PERSON_ON_A_CALL_RULE,
         NUMBER_DAILY_LIMIT_CODE,
         CLIENT_NUMBER_UNAVAILABLE_RULE,
         *ENGINE_DOWN_CODES,

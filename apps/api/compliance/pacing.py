@@ -168,13 +168,11 @@ async def hold_person(session: AsyncSession, *, tenant_id: UUID, phone_e164: str
         {"key": f"dial-person:{tenant_id}:{phone_e164}"},
     )
     if await person_on_a_call(session, tenant_id=tenant_id, phone_e164=phone_e164):
-        raise ProblemError(
-            kind="transient",
-            code=PERSON_ON_A_CALL_RULE,
-            title="Already on a call",
-            detail=PERSON_ON_A_CALL_REASON,
+        # A conflict, not a transient failure: nothing of ours is at fault, so no alarm.
+        raise ProblemError.conflict(
+            PERSON_ON_A_CALL_RULE,
+            PERSON_ON_A_CALL_REASON,
             remediation="Try again when that call ends.",
-            failure_stage="CORE_LOGIC",
         )
 
 
