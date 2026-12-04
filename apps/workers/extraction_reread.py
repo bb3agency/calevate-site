@@ -40,14 +40,10 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.db.session import tenant_session
-from apps.api.forwarding.save_number import queue_if_booked
 from apps.api.integrations import service as integrations
-from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers.extraction import MODEL_FAILURE, ExtractionTruncatedError, model_answered
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
-    AFTER_CALL_ACTIONS_JOB,
-    FOLLOW_UP_CALL_ENDED_JOB,
     PIPELINE_STALL_AFTER,
     _agent_business_outcomes,
     _extract_stage,
@@ -63,6 +59,7 @@ from apps.workers.pipeline import (
     extractor_transcript,
     outcomes_now,
     queue_language_pass,
+    queue_what_waited,
 )
 
 log = get_logger(__name__)
@@ -372,25 +369,6 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
     return "reread"
 
 
-async def _queue_what_waited(session: AsyncSession, *, tenant_id: UUID, call_id: UUID) -> None:
-    """What the pipeline does once from a call's reading, for a call read only now or never:
-    its after-call actions, the Follow-ups its result starts and the "save our number" message
-    of a booking. Each is kept to once by its own record."""
-    await enqueue_outbox_once(
-        session,
-        job=AFTER_CALL_ACTIONS_JOB,
-        payload={"tenant_id": str(tenant_id), "call_id": str(call_id), "read": True},
-        dedupe_key=f"after_call_actions:{call_id}:read",
-    )
-    await enqueue_outbox_once(
-        session,
-        job=FOLLOW_UP_CALL_ENDED_JOB,
-        payload={"tenant_id": str(tenant_id), "call_id": str(call_id)},
-        dedupe_key=f"follow-up-call-ended:{call_id}:read",
-    )
-    await queue_if_booked(session, tenant_id=tenant_id, call_id=call_id)
-
-
 async def reread_call_extraction(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim one attempt for this call, then read it again. `not_due` when the claim finds
     the call already read, at its cap, too soon after the last try or past the window."""
@@ -406,7 +384,7 @@ async def reread_call_extraction(ctx: dict[str, Any], payload: dict[str, Any]) -
     outcome = await reread_extraction(tenant_id, call_id)
     if outcome in ("reread", "still_truncated") or int(claimed[0]) >= REREAD_MAX_ATTEMPTS:
         async with tenant_session(tenant_id) as session:
-            await _queue_what_waited(session, tenant_id=tenant_id, call_id=call_id)
+            await queue_what_waited(session, tenant_id=tenant_id, call_id=call_id)
     log.info(
         "extraction_reread",
         extra={

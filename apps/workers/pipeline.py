@@ -2102,6 +2102,25 @@ async def _run_post_call_stages(
     return "ok"
 
 
+async def queue_what_waited(session: AsyncSession, *, tenant_id: UUID, call_id: UUID) -> None:
+    """What the pipeline does once from a call's reading, for a call read only now or never:
+    its after-call actions, the Follow-ups its result starts and the "save our number" message
+    of a booking. Each is kept to once by its own record."""
+    await enqueue_outbox_once(
+        session,
+        job=AFTER_CALL_ACTIONS_JOB,
+        payload={"tenant_id": str(tenant_id), "call_id": str(call_id), "read": True},
+        dedupe_key=f"after_call_actions:{call_id}:read",
+    )
+    await enqueue_outbox_once(
+        session,
+        job=FOLLOW_UP_CALL_ENDED_JOB,
+        payload={"tenant_id": str(tenant_id), "call_id": str(call_id)},
+        dedupe_key=f"follow-up-call-ended:{call_id}:read",
+    )
+    await queue_if_booked(session, tenant_id=tenant_id, call_id=call_id)
+
+
 async def _extract_stage(
     tenant_id: UUID,
     call_id: UUID,
