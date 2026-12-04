@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -344,3 +346,37 @@ async def test_a_job_no_model_could_answer_says_why_in_plain_words(
     assert row.status == "failed"
     assert row.error_code == "assist_unavailable"
     assert row.result == refusal.detail
+
+
+@pytest.mark.parametrize("acted", [True, False])
+async def test_a_task_that_wrote_no_answer_says_what_happened(
+    monkeypatch: pytest.MonkeyPatch, acted: bool
+) -> None:
+    from collections.abc import AsyncIterator
+    from types import SimpleNamespace
+
+    from tests.conftest import turn_pip_on_for_tests
+
+    from apps.workers import copilot_jobs
+
+    tenant_id, _slug, token = await _make_tenant()
+    await turn_pip_on_for_tests(tenant_id)
+    job = await _job(tenant_id, token)
+
+    async def silent(*_args: object, **_kwargs: object) -> AsyncIterator[Any]:
+        if acted:
+            receipt = SimpleNamespace(detail="Ravi is now Hot.", action_id=uuid.uuid4())
+            yield SimpleNamespace(
+                action=receipt, approval=None, step=None, text=None, spend=None, proposal=None
+            )
+        yield service.CopilotEvent(text="")
+
+    monkeypatch.setattr(service, "run_copilot", silent)
+    outcome = await copilot_jobs.run_copilot_job(
+        {}, {"job_id": str(job.id), "tenant_id": str(tenant_id)}
+    )
+    assert outcome == "done"
+    async with tenant_session(tenant_id) as session:
+        row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
+    assert row is not None
+    assert row.result == ("Ravi is now Hot." if acted else "The task finished. It changed nothing.")

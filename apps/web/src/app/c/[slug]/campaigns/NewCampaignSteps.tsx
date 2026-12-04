@@ -202,8 +202,8 @@ export function AgentChoice({
       {selectedAgent && !canDialOut(selectedAgent) ? (
         <p className="text-meta text-ink-muted">
           Build it now. It calls once this agent can call out.{" "}
-          <Link href={href(`/c/${session.orgSlug}/agents/${selectedAgent.id}`)} className={TEXT_ACTION}>
-            Open {selectedAgent.name}
+          <Link href={href(`/c/${session.orgSlug}/agents/${selectedAgent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
+            <span className="min-w-0 [overflow-wrap:anywhere]">Open {selectedAgent.name}</span>
           </Link>
         </p>
       ) : null}

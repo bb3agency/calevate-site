@@ -82,7 +82,7 @@ function NumberRow({ number: n }: { number: NumberHealth }) {
         <p className="text-body text-ink tabular-nums">{phone}</p>
         <p className="text-meta text-ink-muted tabular-nums">
           {n.recent_rate === null ? (
-            `${formatCount(n.recent_placed)} calls last week`
+            `${formatCount(n.recent_placed)} ${n.recent_placed === 1 ? "call" : "calls"} last week`
           ) : (
             <>
               Last week {percent(n.recent_rate)}

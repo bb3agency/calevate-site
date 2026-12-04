@@ -40,6 +40,7 @@ from apps.api.analytics.schemas import SummaryBucket
 from apps.api.billing.history import spend_series
 from apps.api.billing.plans import IST
 from apps.api.callbacks import service as callbacks_service
+from apps.api.copilot import owner_labels
 from apps.api.copilot.chart_spec import (
     DEFAULT_CHART_DAYS,
     MAX_CHART_DAYS,
@@ -160,7 +161,7 @@ async def _calls_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         "Missed = rang but no conversation.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Calls", path="/calls"),
+        open=ChartOpen(screen="Call logs", path="/calls"),
     )
 
 
@@ -187,7 +188,7 @@ async def _answered_vs_missed(
         counted=f"Every call {_span(window)}. Test calls left out.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Calls", path="/calls"),
+        open=ChartOpen(screen="Call logs", path="/calls"),
     )
 
 
@@ -199,7 +200,7 @@ async def _calls_grouped(
         session, window=window, by=by, agent_id=None, test_calls=False, limit=MAX_CHART_ROWS
     )
     if by == "outcome":
-        labels = [g.key or "No outcome" for g in result.groups]
+        labels = [owner_labels.call_outcome(g.key) or "No outcome" for g in result.groups]
     else:
         labels = [g.label or "Removed agent" for g in result.groups]
     series = (
@@ -337,7 +338,12 @@ async def _leads_grouped(
     scope = await crm_lens.resolve_lead_scope(session, _lead_lens(window))
     found = await crm_service.lead_groups(session, by=by, more=scope.more)
     shown = found.groups[:MAX_CHART_ROWS]
-    fallback = "Unknown" if by == "source" else "Removed agent"
+
+    def named(label: str | None) -> str:
+        if by == "source":
+            return owner_labels.lead_source(label)
+        return label or "Removed agent"
+
     return ChartSpec(
         chart=f"leads_by_{by}",
         args=args,
@@ -347,7 +353,7 @@ async def _leads_grouped(
         x=ChartAxis(
             label=by.title(),
             bucket="category",
-            labels=[(label or fallback).replace("_", " ") for _, label, _ in shown],
+            labels=[named(label) for _, label, _ in shown],
         ),
         series=[ChartSeries(key="leads", label="People", values=[_n(n) for _, _, n in shown])],
         total=_n(found.total),
@@ -594,7 +600,7 @@ async def _reply_speed(session: AsyncSession, ctx: ToolContext, args: ChartArgs)
         counted="Seconds from the caller finishing to the first word of the answer, per IST "
         f"week, newest first; slow is one wait in ten, shown from {speed.p90_min_calls} "
         "measured calls. Test calls left out.",
-        open=ChartOpen(screen="Analytics", path="/analytics"),
+        open=ChartOpen(screen="Performance", path="/performance"),
     )
 
 

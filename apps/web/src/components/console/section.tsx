@@ -49,7 +49,7 @@ export function Section({
     <section className={className}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <div className="flex min-w-0 items-center gap-1">
-          <Heading className="text-heading text-ink">
+          <Heading className="min-w-0 [overflow-wrap:anywhere] text-heading text-ink">
             {title}
           </Heading>
           {info ? (

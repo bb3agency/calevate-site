@@ -278,6 +278,7 @@ describe("what the agents know, grouped", () => {
       "/v1/kb/knows": {
         facts: [
           { id: "f1", text: "We deliver in Kukatpally.", question: null, pinned: false, origin: "taught", created_at: "2026-10-10T10:00:00Z" },
+          { id: "f2", text: "Sundays only.", question: "When is the workshop?", pinned: false, origin: "taught", created_at: "2026-10-10T10:00:00Z" },
         ],
         facts_state: "live",
         items: [],
@@ -289,6 +290,9 @@ describe("what the agents know, grouped", () => {
     fireEvent.change(search, { target: { value: "menu" } });
     expect(screen.getByText("Menu.docx")).toBeTruthy();
     expect(screen.queryByText("We deliver in Kukatpally.")).toBeNull();
+    // The row shows the question it answers, so the search finds it by that too.
+    fireEvent.change(search, { target: { value: "workshop" } });
+    expect(screen.getByText("Sundays only.")).toBeTruthy();
     fireEvent.change(search, { target: { value: "zzz" } });
     expect(await screen.findByText("Nothing matches your search.")).toBeTruthy();
   });

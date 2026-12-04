@@ -46,6 +46,7 @@ import {
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
@@ -95,6 +96,7 @@ function Overview({ data, canWrite, refusal }: Props) {
   // This business's own one-line description once its copy is written, a neutral one before.
   const placeholder = `For example: ${useVerticalExamples().businessLine}`;
   const dirty = text.trim() !== data.overview.trim();
+  useUnsavedGuard(editing && dirty);
 
   const cancel = () => {
     setText(data.overview);
@@ -199,6 +201,7 @@ function Training({ data, canWrite, refusal }: Props) {
   const dismissFeedback = useActionFeedback(clear, { errorTitle: "Could not dismiss it" });
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent gets it now." });
   const [draft, setDraft] = useState<string | null>(null);
+  useUnsavedGuard(draft !== null && draft !== data.training);
   const [editedVersion, setEditedVersion] = useState(data.version);
   const proposal = data.proposal;
   // Rewrite now's own operation is the request AND the rewrite it queues: it spins while the
@@ -424,8 +427,8 @@ function ShortenedFor({ data }: { data: CompanyTraining }) {
                   · {formatCount(s.cut_chars)} characters left out
                 </span>
               </span>
-              <Link href={href(to)} className={SECONDARY_BUTTON_SM}>
-                Open {s.name}
+              <Link href={href(to)} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+                <span className="min-w-0 [overflow-wrap:anywhere]">Open {s.name}</span>
               </Link>
             </li>
           );

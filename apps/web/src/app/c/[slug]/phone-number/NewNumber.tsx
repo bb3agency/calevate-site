@@ -21,10 +21,11 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
+  Skeleton,
   formatPhone,
 } from "@/components/ui";
 import { useForwarding, useChangeLine, type ForwardedLine } from "@/lib/api/forwarding";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
   useAskForNumber,
   useCallersTold,
@@ -178,7 +179,7 @@ function Certificate({ wanted }: { wanted: CertificateKind }) {
   const { session } = useClientRealm();
   const upload = useUploadKycDocument(session);
   useActionFeedback(upload, { errorDisplay: "inline", successToast: "Certificate sent" });
-  const write = useWriteAccess(session, "org:manage", "send a certificate");
+  const write = useActAccess(session, "org:manage", "compliance.kyc_documents", "send a certificate");
   const [kind, setKind] = useState<"incorporation" | "udyam">("incorporation");
   const [sending, setSending] = useState<{ file: File; percent: number | null } | null>(null);
   return (
@@ -244,11 +245,15 @@ function Callers({ task }: { task: NewNumber }) {
   return (
     <div className="space-y-4">
       <Says number={task.e164} lead="Your new number is answering. Send your callers to it." />
-      {still.length > 0 && (
+      {still.length > 0 && forwarding.error != null && (
+        <ProblemNotice error={forwarding.error} onRetry={() => void forwarding.refetch()} />
+      )}
+      {still.length > 0 && forwarding.isLoading && <Skeleton rows={1} label="Loading your existing number" />}
+      {still.length > 0 && newId && (
         <ul className="divide-y divide-line border-y border-line">
           {still.map((line) => {
             const own = forwarding.data?.lines.find((one) => one.id === line.id);
-            return own && newId ? <Forwarded key={line.id} line={own} newId={newId} /> : null;
+            return own ? <Forwarded key={line.id} line={own} newId={newId} canMove={write.allowed} /> : null;
           })}
         </ul>
       )}
@@ -288,7 +293,7 @@ function Callers({ task }: { task: NewNumber }) {
 }
 
 /** An existing number of this business that still rings the old one, or is not tested yet. */
-function Forwarded({ line, newId }: { line: ForwardedLine; newId: string }) {
+function Forwarded({ line, newId, canMove }: { line: ForwardedLine; newId: string; canMove: boolean }) {
   const { session, href } = useClientRealm();
   const change = useChangeLine(session, line.id);
   const feedback = useActionFeedback(change, { errorDisplay: "inline" });
@@ -313,6 +318,7 @@ function Forwarded({ line, newId }: { line: ForwardedLine; newId: string }) {
           variant="secondary-sm"
           status={feedback.status}
           pendingLabel="Changing…"
+          disabled={!canMove}
           onClick={() =>
             feedback.run({
               line_kind: line.line_kind,

@@ -31,6 +31,14 @@ export interface LiveState {
   detail: string;
 }
 
+/** What a switched-on agent is for. Not "answering now": its calls come through its lines and
+ *  campaigns, and it may have none live. */
+const LIVE_DETAIL: Record<Agent["direction"], string> = {
+  inbound: "Switched on to answer calls.",
+  outbound: "Switched on to make calls.",
+  both: "Switched on to answer and make calls.",
+};
+
 /**
  * The state, in the order the SERVER decides it (`agents/prompts.py::_is_live`).
  *
@@ -45,7 +53,10 @@ export interface LiveState {
  * On a free trial a ready agent is as on as it can be: the trial's switch gets it ready
  * for test calls from the shared trial number (D-853), so it reads as on, not as waiting.
  */
-export function liveState(agent: Agent, onTrial = false): LiveState {
+export function liveState(
+  agent: Pick<Agent, "status" | "published" | "direction">,
+  onTrial = false,
+): LiveState {
   if (isDeleted(agent)) {
     return {
       // "Deleted", the console's word for this state since D-527 — the badge, the section
@@ -84,7 +95,7 @@ export function liveState(agent: Agent, onTrial = false): LiveState {
     return {
       label: "Live",
       tone: "ok",
-      detail: "Taking and making calls now.",
+      detail: LIVE_DETAIL[agent.direction],
     };
   }
   /* Fails VISIBLE and claims nothing: a status this build has never seen keeps its own

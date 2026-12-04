@@ -141,7 +141,10 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           : (briefProblem(form) ?? window);
     setProblem(next);
     if (next) return;
-    const usable = campaignNumbers(numbers.data).some((n) => n.id === form.numberId);
+    // A list that has not loaded says nothing about the number, so the draft keeps its own.
+    const usable =
+      form.numberId !== "" &&
+      (numbers.data === undefined || campaignNumbers(numbers.data).some((n) => n.id === form.numberId));
     update.mutate(
       {
         name: form.name.trim(),

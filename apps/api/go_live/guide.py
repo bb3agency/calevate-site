@@ -8,7 +8,9 @@ the guide can never say something the screens it links to disagree with:
    (`compliance/outbound_pledge`, which refuses outbound only, so it never holds the step).
 2. **Get your number**: the account's numbers and the purchase gates
    (`campaigns/engine_number_purchase.purchase_readiness`), each gate its own state so the
-   screen names the real reason a number cannot be bought yet.
+   screen names the real reason a number cannot be bought yet. Where clients do not buy numbers
+   themselves, the number is asked for and its state is the new number's journey
+   (`campaigns/new_numbers.read_journey`, D-1099).
 3. **Switch it on**: whether calls are answered. With inbound lines that is a line live on a
    number whose agent is switched on (the line and the agent each have their own switch and
    gate reasons); an account with no lines answers through any agent switched on.
@@ -28,24 +30,30 @@ from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.service import INBOUND_SILENCE_TRUTHFUL_ANSWER
 from apps.api.campaigns.engine_business_details import RESUBMITTABLE
 from apps.api.campaigns.engine_number_purchase import PurchaseReadiness, purchase_readiness
+from apps.api.campaigns.new_numbers import read_journey
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.outbound_pledge import pledge_blocker
+from apps.api.compliance.trial_access import trial_blocker
+from apps.api.core.settings import get_settings
 from apps.api.go_live.moves import MoveProgress, read_move_progress
 from apps.api.legal.service import agreements_blocker
-from apps.api.tenancy.engine_workspace import read_workspace_state
+from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
 
 VerifyState = Literal["todo", "in_review", "needs_attention", "done"]
 #: Why a number cannot be bought yet, one state per purchase gate (`PurchaseStep`):
 #: `locked` the business is not verified; `add_credit` the free trial; `setting_up` the
 #: account's own calling set-up is not active; `send_details` the business details were never
 #: sent; `waiting_approval` they are being checked; `needs_attention` they were rejected, have
-#: expired or were withdrawn; `not_on_sale` no monthly price is set yet.
+#: expired or were withdrawn; `not_on_sale` no monthly price is set yet. Where the number is
+#: asked for instead of bought: `ask` nobody asked yet; `send_certificate` one more certificate is
+#: wanted; `being_got` it is ours or the phone network's to finish.
 NumberState = Literal[
     "locked",
     "add_credit",
@@ -54,6 +62,9 @@ NumberState = Literal[
     "waiting_approval",
     "needs_attention",
     "not_on_sale",
+    "ask",
+    "send_certificate",
+    "being_got",
     "todo",
     "done",
 ]
@@ -144,6 +155,22 @@ def _details_state(status: str | None) -> NumberState:
     return "waiting_approval"
 
 
+async def asked_number_state(
+    session: AsyncSession, *, tenant_id: UUID, verified: bool
+) -> NumberState:
+    """Where an account without a number stands when the number is asked for, not bought: no
+    client has a calling set-up of its own there, so the purchase gates would leave the owner
+    waiting for one that never comes."""
+    if await trial_blocker(session, tenant_id=tenant_id, locked="numbers") is not None:
+        return "add_credit"
+    if not verified:
+        return "locked"
+    journey = await read_journey(session, tenant_id=tenant_id)
+    if journey.task is None:
+        return "ask"
+    return "send_certificate" if journey.step == "certificate" else "being_got"
+
+
 async def read_marker(session: AsyncSession, *, tenant_id: UUID) -> GuideMarker | None:
     row = (
         await session.execute(
@@ -161,15 +188,32 @@ async def read_marker(session: AsyncSession, *, tenant_id: UUID) -> GuideMarker 
     )
 
 
+#: A number on a calling platform not in use answers nobody here (D-1097), so it finishes no
+#: step. One outside every platform (no provider, or the client's own) still counts.
+_USABLE_SQL: Final = "(n.provider IS NULL OR n.provider <> ALL(:elsewhere))"
+
+
+def _providers_elsewhere() -> list[str]:
+    selected = ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
+    if selected is None:
+        return []
+    return [p for p in ENGINE_NUMBER_PROVIDER.values() if p != selected]
+
+
 async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     """The guide's state, in the caller's tenant session."""
     marker = await read_marker(session, tenant_id=tenant_id)
-    workspace = await read_workspace_state(session, tenant_id)
-    move = await read_move_progress(
-        session,
-        tenant_id=tenant_id,
-        workspace=workspace.workspace_id if workspace.active else None,
-    )
+    in_workspaces = engine_has_workspaces()
+    if in_workspaces:
+        workspace = await read_workspace_state(session, tenant_id)
+        move = await read_move_progress(
+            session,
+            tenant_id=tenant_id,
+            workspace=workspace.workspace_id if workspace.active else None,
+        )
+    else:
+        # There is no account of its own to move the agents into.
+        move = MoveProgress(state="done", agents=(), total=0)
     kyc = await read_kyc(session, tenant_id=tenant_id)
     verify = _VERIFY_OF_KYC.get(kyc.status or "", "todo")
     agreements: AcceptState = (
@@ -178,19 +222,25 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     pledge: AcceptState = (
         "done" if await pledge_blocker(session, tenant_id=tenant_id) is None else "todo"
     )
+    elsewhere = _providers_elsewhere()
     numbers = int(
         (
             await session.execute(
                 text(
-                    "SELECT count(*) FROM phone_numbers WHERE tenant_id = :tid "
-                    "AND released_at IS NULL"
+                    "SELECT count(*) FROM phone_numbers n WHERE n.tenant_id = :tid "
+                    f"AND n.released_at IS NULL AND {_USABLE_SQL}"
                 ),
-                {"tid": tenant_id},
+                {"tid": tenant_id, "elsewhere": elsewhere},
             )
         ).scalar_one()
     )
-    readiness = None if numbers > 0 else await purchase_readiness(session, tenant_id=tenant_id)
-    number: NumberState = "done" if readiness is None else number_state(readiness, numbers=numbers)
+    readiness: PurchaseReadiness | None = None
+    number: NumberState = "done"
+    if numbers == 0 and in_workspaces:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+        number = number_state(readiness, numbers=numbers)
+    elif numbers == 0:
+        number = await asked_number_state(session, tenant_id=tenant_id, verified=kyc.is_verified)
     live, answering_agents = (
         await session.execute(
             text(
@@ -213,10 +263,15 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
                     "JOIN agents a ON a.id = l.agent_id AND a.deleted_at IS NULL "
                     "AND a.status = 'live' AND a.inbound_silence_reason IS DISTINCT FROM :truthful "
                     "JOIN phone_numbers n ON n.inbound_line_id = l.id AND n.released_at IS NULL "
+                    f"AND {_USABLE_SQL} "
                     "WHERE l.tenant_id = :tid AND l.archived_at IS NULL "
                     "AND l.published_at IS NOT NULL AND l.engine_agent_ref IS NOT NULL"
                 ),
-                {"tid": tenant_id, "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER},
+                {
+                    "tid": tenant_id,
+                    "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER,
+                    "elsewhere": elsewhere,
+                },
             )
         ).scalar_one()
     )
@@ -283,6 +338,7 @@ __all__ = [
     "NumberState",
     "SwitchState",
     "VerifyState",
+    "asked_number_state",
     "mark",
     "number_state",
     "read_go_live",

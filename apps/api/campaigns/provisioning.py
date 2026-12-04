@@ -78,7 +78,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.kyc import KYC_MISSING_REASON, kyc_not_verified_reason, read_kyc
+from apps.api.compliance.kyc import read_kyc
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -298,18 +298,18 @@ async def assert_holder_verified_for_activation(session: AsyncSession, *, tenant
     record = await read_kyc(session, tenant_id=tenant_id)
     if record.is_verified:
         return
-    detail = (
-        KYC_MISSING_REASON if not record.recorded else kyc_not_verified_reason(str(record.status))
+    # Not the dial gate's sentences: those say answering is unaffected, and a number nobody
+    # may be given neither answers nor calls.
+    standing = (
+        f"Your business check is {str(record.status).replace('_', ' ')}."
+        if record.recorded
+        else "Your business is not verified yet."
     )
     raise ProblemError.business_rule(
         NOT_ACTIVATED_RULE,
-        f"{detail} This number is yours and is being held; it cannot be given to an "
-        "agent until the verification clears.",
-        remediation=(
-            "Send us your business registration details so we can verify the account, "
-            "then give the number to an agent. Your operator will ask for the same "
-            "documents when you take a connection in your own name."
-        ),
+        f"{standing} This number is kept for you, but it cannot answer or make calls until "
+        "your business is verified.",
+        remediation="Open Verify your business, then give the number to an agent or a line.",
     )
 
 

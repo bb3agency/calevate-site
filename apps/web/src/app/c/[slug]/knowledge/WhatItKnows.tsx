@@ -107,7 +107,7 @@ export function WhatItKnows({
 
   const filtered = query.trim() !== "";
   const shownPinned = pinned.filter((f) => matches(query, f.text, f.question));
-  const shownOther = other.filter((f) => matches(query, f.text));
+  const shownOther = other.filter((f) => matches(query, f.text, f.question));
   const uploadMatches = (u: KbUpload) => matches(query, u.name, u.filename, u.source_url);
   const shownFiles = files.filter(uploadMatches);
   const shownLinks = links.filter(uploadMatches);

@@ -51,7 +51,9 @@ export function CallVerdict({
       <div>
         <h2
           id="call-verdict"
-          className={`flex items-center gap-2 text-heading ${warn ? "text-warn" : "text-ink"}`}
+          // Takes the keyboard when a control it describes has gone (`CallbackControls`).
+          tabIndex={-1}
+          className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center gap-2 text-heading ${warn ? "text-warn" : "text-ink"}`}
         >
           {heading === ended.words && <OutcomeDot kind={ended.kind} />}
           {heading}

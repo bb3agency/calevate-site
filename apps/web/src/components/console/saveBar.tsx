@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
+import { ActionButton, retryCanCure, type FeedbackStatus } from "@/components/arc/feedback";
 import { ProblemNotice } from "@/components/ui";
 
 /**
@@ -58,6 +58,8 @@ export function SaveBar({
           type="submit"
           variant="primary-sm"
           status={shown}
+          // A refusal the server calls final never wears "Try again".
+          retryable={retryCanCure(error)}
           pendingLabel="Saving…"
           successLabel="Saved"
           disabled={disabled}

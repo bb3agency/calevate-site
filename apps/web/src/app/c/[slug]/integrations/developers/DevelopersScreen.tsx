@@ -57,8 +57,8 @@ const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
  */
 export function DevelopersScreen() {
   const { session, href } = useClientRealm();
-  const keys = useApiKeys(session);
   const write = useWriteAccess(session, "org:manage", "make or stop API keys");
+  const keys = useApiKeys(session, write.allowed);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<CreatedApiKey | null>(null);
   const [stopping, setStopping] = useState<ApiKey | null>(null);
@@ -68,19 +68,30 @@ export function DevelopersScreen() {
   useActionFeedback(renew, { errorDisplay: "inline", successToast: "Renewed for 90 days" });
   const [keyFilter, setKeyFilter] = useState<string | null>(null);
   const [failedOnly, setFailedOnly] = useState(false);
-  const activity = useApiActivity(session, keyFilter, failedOnly);
+  const activity = useApiActivity(session, keyFilter, failedOnly, write.allowed);
   // Undefined until the keys arrive: a failed or parked read is refused below, never shown
   // as "No keys yet".
   const list = keys.data?.keys;
   const names = new Map(list?.map((k) => [k.id, k.name]));
 
+  const header = (
+    <PageHeader
+      description="Place calls, read results and keep your do-not-call list."
+      back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
+    />
+  );
+  if (!write.allowed) {
+    return (
+      <div className="max-w-4xl space-y-10 pb-12">
+        {header}
+        {write.reason ? <RestrictionNote reason={write.reason} /> : <Skeleton rows={3} label="Loading your keys…" />}
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader
-        description="Place calls, read results and keep your do-not-call list."
-        back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
-      />
-      <RestrictionNote reason={write.reason} />
+      {header}
 
       <Section
         title="API keys"

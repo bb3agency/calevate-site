@@ -3837,8 +3837,11 @@ async def publish_agent(
 
     # Before the vendor write: an engine whose fields cannot hold this agent as composed
     # refuses here rather than truncating (see `agents/engine_limits.py`). A no-op on an
-    # engine that declares no limits.
-    refuse_over_engine_limits(engine, config)
+    # engine that declares no limits. Not asked of an agent holding no engine agent: this
+    # config is sent nowhere, and its lines and campaigns are each measured on their own
+    # publish, so asking here would refuse it for an opening line it has nowhere to write.
+    if not holds_none:
+        refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
     voice_choice, model_choice = _engine_choice(agent, engine=engine)
     rate_key = await engine_rate_key_for(

@@ -440,6 +440,13 @@ describe("the launch panel for a viewer who may not launch", () => {
     expectTextCount(container, STAFF_REASON, 2);
   });
 
+  it("tells them before they prepare a list, not once it is ready to add", async () => {
+    await openLaunchPanel(check(), STAFF);
+    await openTab("People");
+    expect(await screen.findByText("Only an account owner can add people.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Paste" })).toBeNull();
+  });
+
   it("lets an impersonating operator launch, and still POSTs nothing on the way in", async () => {
     /**
      * IT USED TO ASSERT A REFUSAL — "refuses an impersonating operator the same way" —
@@ -542,6 +549,37 @@ describe("launching", () => {
     // No number of its own: it rings from the agent's, said in words.
     const from = section.getByLabelText("Number") as HTMLSelectElement;
     expect(from.selectedOptions[0].textContent).toBe("Your agent\u2019s number");
+  });
+
+  it("says the retries as they are, and a save of something else leaves them alone", async () => {
+    const { calls } = await openLaunchPanel(check(), ME, {
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: {
+        ...READY_PROGRESS,
+        concurrency: 3,
+        retry_policy: { max_attempts: 3, gaps_minutes: [30, 120], spread: true },
+      },
+      "/v1/call-lines": { call_lines: 5, in_progress: 0, max_lines: 10, on_trial: false, being_applied: false },
+      [`PATCH /v1/campaigns/${CAMPAIGN_ID}`]: new Response(null, { status: 204 }),
+      [LAUNCH_ROUTE]: LAUNCHED,
+    });
+    await screen.findByRole("button", { name: "Call 120 people" });
+    const section = within(otherSettings());
+    const retries = section.getByLabelText("Keep trying") as HTMLSelectElement;
+    expect(retries.selectedOptions[0].textContent).toBe("As now");
+    expect(section.getByText("3 tries, 30 min then 2 hours apart.")).toBeTruthy();
+
+    const sent = () =>
+      calls.filter((call) => call.method === "PATCH").map((call) => JSON.parse(call.body ?? "{}") as Record<string, unknown>);
+    fireEvent.change(section.getByLabelText("Up to"), { target: { value: "2" } });
+    fireEvent.click(section.getByRole("button", { name: "Save", hidden: true }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).not.toHaveProperty("retry_policy");
+
+    fireEvent.change(retries, { target: { value: "2" } });
+    await vi.waitFor(() => expect(section.getByRole("button", { name: /Save/, hidden: true }).getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(section.getByRole("button", { name: /Save/, hidden: true }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1].retry_policy).toEqual({ max_attempts: 2, gaps_minutes: [1440] });
   });
 
   it("names the account's call lines when they are what holds the campaign back", async () => {

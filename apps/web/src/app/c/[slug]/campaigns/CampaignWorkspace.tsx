@@ -73,6 +73,7 @@ import { openingOf } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
 import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 // The review is drawn only while Pip's draft waits or the script is being edited, so it is
 // its own chunk rather than part of every campaign page's first load.
@@ -218,6 +219,7 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
   const caps = useBusinessCapabilities();
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== space.main_task.trim();
+  useUnsavedGuard(editing && dirty);
 
   const startEdit = () => {
     setText(space.main_task);
@@ -427,6 +429,14 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     setShowing(null);
     backToScript();
   };
+  // A discarded draft leaves the page only once the holder is read again, so the view is
+  // brought back then, as it is after a save.
+  const discarded = useRef(false);
+  useEffect(() => {
+    if (!discarded.current || proposal) return;
+    discarded.current = false;
+    closeEditor();
+  });
 
   const keep = async (next: CallScript, editedFrom: CallScript) => {
     try {
@@ -454,7 +464,10 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => void keep(next, script ?? EMPTY_SCRIPT)}
-          onDiscard={() => stopFeedback.run(proposal.id)}
+          onDiscard={() => {
+            discarded.current = true;
+            stopFeedback.run(proposal.id);
+          }}
         >
           {proposal.fixes && (
             <p className="text-sm text-ink [overflow-wrap:anywhere]">Written to fix a mistake on calls: {proposal.fixes}.</p>

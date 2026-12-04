@@ -15,6 +15,7 @@ from tests.api_security_test import _make_tenant
 
 from apps.api.copilot import charts, service, tools
 from apps.api.copilot.chart_spec import ChartArgs, ChartSpec
+from apps.api.copilot.screens import CLIENT_SCREENS
 from apps.api.db.session import tenant_session
 
 
@@ -60,7 +61,7 @@ async def test_each_kind_is_built_from_the_accounts_own_rows() -> None:
 
     outcomes = await _build(tenant_id, "calls_by_outcome")
     assert outcomes.kind == "bar" and outcomes.x is not None
-    assert dict(zip(outcomes.x.labels, outcomes.series[0].values, strict=True))["needs_you"] == "2"
+    assert dict(zip(outcomes.x.labels, outcomes.series[0].values, strict=True))["Needs you"] == "2"
 
     leads = await _build(tenant_id, "leads_by_day")
     # Three people on record (`_make_tenant` files one of its own); Ravi alone is a lead.
@@ -73,7 +74,7 @@ async def test_each_kind_is_built_from_the_accounts_own_rows() -> None:
     assert labels["Goal reached"] == "1" and "hot" not in labels
 
     source = await _build(tenant_id, "leads_by_source")
-    assert source.x is not None and "inbound call" in source.x.labels
+    assert source.x is not None and "Incoming call" in source.x.labels
 
     hot = await _build(tenant_id, "hot_leads")
     assert hot.kind == "table" and [row[0] for row in hot.rows] == ["Ravi"]
@@ -180,3 +181,14 @@ def test_the_client_and_admin_surfaces_offer_their_own_chart_tool() -> None:
     assert "fleet_chart" in admin and "report_chart" not in admin
     assert "reports_find" in client and "fleet_chart" not in client
     assert "report_chart" not in {t.name for t in service.realm_read_tools("admin")}
+
+
+async def test_every_chart_of_an_account_opens_a_screen_that_exists() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    await _seed(tenant_id)
+    screens = {screen.route.removeprefix("/c/{slug}"): screen.name for screen in CLIENT_SCREENS}
+    for name, found in charts.BY_NAME.items():
+        if found.realm != "client":
+            continue
+        opens = (await _build(tenant_id, name)).open
+        assert opens is not None and screens.get(opens.path) == opens.screen, name

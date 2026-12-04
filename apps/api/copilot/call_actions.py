@@ -554,7 +554,7 @@ async def _prepare_change(
     return plans.Prepared(
         targets=targets,
         lens_text=lens_text,
-        title=f"Move {n} call-backs" if when else f"Call off {n} call-backs",
+        title=f"Move {n} call-backs" if when else f"Cancel {n} call-backs",
         why=f"Move each to {_ist_words(when)}" if when else "Nobody is rung for them",
         change={"change": parsed.change, "at": None if when is None else when.isoformat()},
     )
@@ -631,7 +631,7 @@ CALLBACKS_CHANGE_BULK: Final = plans.set_action_tool(
     audit_action="callback.bulk_changed",
     where="on the Call-backs screen",
     description=(
-        "Move (`at`, India time) or call off many waiting call-backs, by `callback_ids` or a "
+        "Move (`at`, India time) or cancel many waiting call-backs, by `callback_ids` or a "
         "leads `lens`. The person approves one plan."
     ),
     properties={

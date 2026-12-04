@@ -57,6 +57,7 @@ import type { KeyKind } from "../agents/actions/params";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
 import { wordsFor } from "@/lib/plainWords";
+import { useScrollToHash } from "@/lib/scrollToHash";
 
 const SIGN_IN: { kind: OAuthKind; label: string; what: string }[] = [
   { kind: "google_calendar", label: "Google Calendar", what: "Book callers into free times." },
@@ -99,6 +100,8 @@ export function ConnectedAccounts({
 }) {
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
+  // A campaign's "Connect WhatsApp" names the section below this list.
+  useScrollToHash(!creds.isLoading && !status.isLoading);
   const { signIn, connect, complete, error: signInError, statusFor } = useAccountSignIn(session);
   const remove = useDeleteCredential(session);
   // The dialog shows the refusal while it is open, and the notice below the list after.

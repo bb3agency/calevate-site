@@ -63,3 +63,15 @@ describe("integrations links in an operator's view-as session", () => {
     }
   });
 });
+
+describe("the API keys screen for someone who is not the owner", () => {
+  it("says who can open it once, and asks for nothing the server refuses", async () => {
+    window.history.replaceState(null, "", "/c/acme/integrations/developers");
+    const { calls } = await renderClientPage(<DevelopersPage />, {
+      "/v1/me": { ...OPERATOR, role: "staff", permissions: ["org:read"], impersonating: false },
+    });
+    expect(await screen.findByText("Only an account owner can make or stop API keys.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.filter((call) => call.path.startsWith("/v1/api-keys"))).toEqual([]);
+  });
+});

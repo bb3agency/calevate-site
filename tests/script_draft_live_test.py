@@ -302,3 +302,33 @@ async def test_a_draft_that_breaks_outside_the_writing_is_ended_not_left_writing
     assert await _job(tenant_id, campaign_id, proposal_id) == "failed"
     record = (await _row(tenant_id, campaign_id)).script_proposal
     assert (record["status"], record["reason"]) == ("failed", "crashed")
+
+
+async def test_a_draft_cut_off_by_a_restart_is_taken_up_again_on_the_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A second delivery of a draft being written is ignored; arq's own retry of the attempt
+    that was cut off writes it."""
+    tenant_id, campaign_id, _token = await _campaign()
+    proposal_id = await _request(tenant_id, campaign_id)
+    ids = {
+        "tenant_id": str(tenant_id),
+        "campaign_id": str(campaign_id),
+        "proposal_id": str(proposal_id),
+    }
+    wrote: list[UUID] = []
+
+    async def cut_off(*_: Any) -> str:
+        raise asyncio.CancelledError
+
+    async def write(holder: Any, *_: Any) -> str:
+        wrote.append(holder.holder_id)
+        return "ready"
+
+    monkeypatch.setattr(campaign_script, "_write", cut_off)
+    with pytest.raises(asyncio.CancelledError):
+        await campaign_script.draft_campaign_script({"job_try": 1}, ids)
+    monkeypatch.setattr(campaign_script, "_write", write)
+    assert await campaign_script.draft_campaign_script({"job_try": 1}, ids) == "not_pending"
+    assert await campaign_script.draft_campaign_script({"job_try": 2}, ids) == "ready"
+    assert wrote == [campaign_id]

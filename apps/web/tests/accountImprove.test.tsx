@@ -83,6 +83,12 @@ describe("Number health", () => {
     expect(screen.queryByText("No number has dropped against its own weeks before.")).toBeNull();
   });
 
+  it("counts a number's one call last week as one call", async () => {
+    const quiet = { ...FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!, recent_placed: 1, recent_rate: null, dropped: false };
+    await render(<NumberHealthCard slug="acme" />, account({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [quiet] } }));
+    expect(await screen.findByText("1 call last week")).toBeTruthy();
+  });
+
   it("flags the number that dropped and links to the phone numbers", async () => {
     const { container } = await render(<NumberHealthCard slug="acme" />, account({ numbers: FULL_ACCOUNT_IMPROVE.numbers }));
     const rows = within(await screen.findByRole("list", { name: "Your calling numbers" })).getAllByRole("listitem");

@@ -79,7 +79,8 @@ from one (hard rule 6) — version NUMBERS only.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
@@ -2077,8 +2078,21 @@ class CallerScreenResult:
     give_callers_time_settings: tuple[str, ...] = ()
 
 
+@asynccontextmanager
+async def _own_or(within: AsyncSession | None, tenant_id: UUID) -> AsyncIterator[AsyncSession]:
+    """The session an agent switch writes in: its own, or one that changes several switches as
+    one act. The second publishes once itself when all of them are written (the result's
+    `engine_synced` says whether a live agent needs it), so a switch refused half-way leaves
+    none of them behind."""
+    if within is not None:
+        yield within
+        return
+    async with tenant_session(tenant_id) as session:
+        yield session
+
+
 async def set_caller_has_screen(
-    *, tenant_id: UUID, agent_id: UUID, enabled: bool
+    *, tenant_id: UUID, agent_id: UUID, enabled: bool, within: AsyncSession | None = None
 ) -> CallerScreenResult:
     """Switch "caller follows along on a screen" for one agent (D-906).
 
@@ -2089,7 +2103,7 @@ async def set_caller_has_screen(
     Switching on also gives the agent the "Give callers time" silence settings wherever the
     owner kept Calevate's default, before the republish, so they reach the line together.
     """
-    async with tenant_session(tenant_id) as session:
+    async with _own_or(within, tenant_id) as session:
         row = (
             await session.execute(
                 text(
@@ -2116,7 +2130,7 @@ async def set_caller_has_screen(
                 give_time = await apply_where_default(
                     session, tenant_id=tenant_id, agent_id=agent_id
                 )
-            if on_engine:
+            if on_engine and within is None:
                 await publish_agent(
                     session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False
                 )
@@ -2135,7 +2149,12 @@ async def set_caller_has_screen(
 
 
 async def set_caller_memory(
-    *, tenant_id: UUID, agent_id: UUID, enabled: bool, attested_by: UUID | None
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    enabled: bool,
+    attested_by: UUID | None,
+    within: AsyncSession | None = None,
 ) -> CallerMemoryResult:
     """Switch CALLER CONTINUITY on or off for one agent (D-513). Returns the new state.
 
@@ -2167,7 +2186,7 @@ async def set_caller_memory(
     IDEMPOTENT. Re-asserting the state an agent is already in changes nothing, publishes
     nothing and reports `unchanged=True`.
     """
-    async with tenant_session(tenant_id) as session:
+    async with _own_or(within, tenant_id) as session:
         row = (
             await session.execute(
                 text(
@@ -2278,7 +2297,7 @@ async def set_caller_memory(
             )
         on_engine = is_published(row[6])
         engine_synced = (current != enabled or resumed) and on_engine
-        if engine_synced:
+        if engine_synced and within is None:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         if resumed:
             await queue_live_apply(
@@ -2317,7 +2336,11 @@ async def set_caller_memory(
 
 
 async def set_call_cap(
-    *, tenant_id: UUID, agent_id: UUID, max_call_duration_s: int | None
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    max_call_duration_s: int | None,
+    within: AsyncSession | None = None,
 ) -> CallCapResult:
     """Set (or clear) the per-agent max call length — the cost-runaway guard.
 
@@ -2338,7 +2361,7 @@ async def set_call_cap(
     """
     refuse_call_cap_out_of_range(max_call_duration_s)
 
-    async with tenant_session(tenant_id) as session:
+    async with _own_or(within, tenant_id) as session:
         result = await session.execute(
             text(
                 "UPDATE agents SET max_call_duration_s = :cap, updated_at = now() "
@@ -2350,7 +2373,7 @@ async def set_call_cap(
         if agent is None:
             raise ProblemError.not_found("Agent")
         on_engine = is_published(agent[0])
-        if on_engine:
+        if on_engine and within is None:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         rate = await worst_case_rate(session, tenant_id)
 

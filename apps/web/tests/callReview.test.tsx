@@ -999,6 +999,90 @@ describe("the call back and the details, round two", () => {
     expect(await within(dialog).findByText(/can no longer be cancelled/)).toBeTruthy();
   });
 
+  it("keeps that dialog when the page learns the call-back is ringing, then says so", async () => {
+    let status: "scheduled" | "dialing" = "scheduled";
+    await renderClientPage(
+      page,
+      routes(null, {
+        "/v1/calls/c1": () => detail({ outcome_tag: "call_back_booked", callback: { ...booked, status } }),
+        "DELETE /v1/callbacks/cb1": () => {
+          status = "dialing";
+          return problem(409, {
+            type: "https://calevate.tech/problems/callback_not_stoppable",
+            title: "This call-back can no longer be cancelled.",
+          });
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel call-back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel it" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel this call-back?" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel call-back" })).toBeNull());
+    expect(within(dialog).getByText(/can no longer be cancelled/)).toBeTruthy();
+    // The server calls it final, so the button does not offer to try again.
+    expect(within(dialog).getByRole("button", { name: "Yes, cancel it" }).textContent).not.toContain("Try again");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(document.activeElement?.id).toBe("call-verdict"));
+  });
+
+  it("says the call back they asked for was cancelled, not that nothing was asked", () => {
+    const answered = detail({ outcome_tag: "answered", callback: { ...booked, status: "cancelled" } });
+    expect(outcomeReason(answered)).toBe("They asked to talk later. That call-back was cancelled.");
+    expect(outcomeReason({ ...answered, callback: { ...booked, status: "cancelled", booked_by: "person" } })).toBe(
+      "Your team booked a call back. It was cancelled.",
+    );
+    expect(outcomeReason({ ...answered, callback: null })).toBe(
+      "The agent handled the call. Nothing more was asked of you.",
+    );
+  });
+
+  it("leaves the keyboard on the new outcome once it is cancelled", async () => {
+    let gone = false;
+    await renderClientPage(
+      page,
+      routes(null, {
+        "/v1/calls/c1": () =>
+          gone
+            ? detail({ outcome_tag: "answered", callback: { ...booked, status: "cancelled" } })
+            : detail({ outcome_tag: "call_back_booked", callback: booked }),
+        "DELETE /v1/callbacks/cb1": () => {
+          gone = true;
+          return { id: "cb1", status: "cancelled" };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel call-back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel it" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Answered" })));
+  });
+
+  it("starts Move from the day and time it is booked for", async () => {
+    // 1:33 pm India time, ten days on: the next quarter hour is the nearest one offered.
+    const day = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const { calls } = await renderClientPage(
+      page,
+      routes(detail({ outcome_tag: "call_back_booked", callback: { ...booked, due_at: `${day}T08:03:00Z` } }), {
+        "PATCH /v1/callbacks/cb1": { id: "cb1", status: "scheduled", requested_at: `${day}T08:15:00Z` },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move it" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toBe(JSON.stringify({ at: `${day}T13:45:00+05:30` })),
+    );
+  });
+
+  it("links to what stops it being called back", async () => {
+    await renderClientPage(
+      page,
+      routes(detail({ outcome_tag: "needs_you" }), {
+        "/v1/calls/c1/callback": { eligible: false, reason: "We have not yet verified this business.", rule: "kyc_missing" },
+      }),
+    );
+    const link = await screen.findByRole("link", { name: "Verify your business" });
+    expect(link.getAttribute("href")).toContain("/verify-business");
+  });
+
   it("moves it from the call too", async () => {
     const { calls } = await renderClientPage(
       page,
