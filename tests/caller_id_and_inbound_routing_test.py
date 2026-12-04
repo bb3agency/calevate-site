@@ -222,11 +222,11 @@ async def test_the_campaigns_chosen_number_is_presented_among_several() -> None:
     assert (await get_engine().get_execution(handle)).from_e164 == chosen
 
 
-async def test_a_campaign_number_the_client_no_longer_holds_refuses_the_dial() -> None:
-    """Sending another number would break the campaign gate's promise that its calls come
-    from the number it names; refused before the intent row, so nothing was seized."""
+async def test_a_campaign_whose_number_was_given_up_calls_from_another_of_the_clients() -> None:
+    """A started campaign's number cannot be changed, so refusing its dials left it running
+    and ringing nobody. With no other number the dial is refused before the intent row."""
     tenant_id, agent_id = await _tenant()
-    await _number(tenant_id, agent_id=agent_id)
+    kept_id, kept = await _number(tenant_id, agent_id=agent_id)
     unbound_id, _ = await _number(tenant_id, agent_id=None)
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -235,13 +235,19 @@ async def test_a_campaign_number_the_client_no_longer_holds_refuses_the_dial() -
         )
     await _publish(tenant_id, agent_id)
 
-    with pytest.raises(ProblemError) as excinfo:
-        await _dial(tenant_id, agent_id, "+919876500006", number_id=unbound_id)
+    handle = await _dial(tenant_id, agent_id, "+919876500006", number_id=unbound_id)
+    assert (await get_engine().get_execution(handle)).from_e164 == kept
 
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE id = :n"), {"n": kept_id}
+        )
+    with pytest.raises(ProblemError) as excinfo:
+        await _dial(tenant_id, agent_id, "+919876500007", number_id=unbound_id)
     assert excinfo.value.code == agents_service.CAMPAIGN_NUMBER_UNAVAILABLE_CODE
     assert excinfo.value.remediation
     assert agents_service.dial_was_not_placed(excinfo.value)
-    assert await _calls_placed(tenant_id) == 0
+    assert await _calls_placed(tenant_id) == 1
 
 
 async def test_an_account_with_no_number_still_dials() -> None:

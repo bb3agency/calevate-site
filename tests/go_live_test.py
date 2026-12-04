@@ -723,6 +723,7 @@ async def test_with_its_own_number_a_paid_test_call_leaves_the_trial_line(
 
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
         before = await _test_call(tenant_id, agent_id)
+        await _calls(tenant_id)  # over, so the same phone may be rung again
         await _own_number(tenant_id, agent_id)
         placed = await _test_call(tenant_id, agent_id)
     assert before.status == "queued" and placed.status == "queued", (before, placed)
@@ -749,6 +750,7 @@ async def test_paid_test_calls_stop_at_the_daily_cap(
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
         await _own_number(tenant_id, agent_id)
         first = await _test_call(tenant_id, agent_id)
+        await _calls(tenant_id)  # over, so the same phone may be rung again
         second = await _test_call(tenant_id, agent_id)
     assert first.status == "queued"
     assert (second.status, second.blocked_rule) == ("blocked", "paid_test_daily_cap")

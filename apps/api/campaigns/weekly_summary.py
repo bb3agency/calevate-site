@@ -85,6 +85,8 @@ def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
 _AT: Final = "COALESCE(c.started_at, c.created_at)"
 _REAL: Final = (
     "(c.campaign_id IS NOT NULL OR NOT (c.trial_call OR c.paid_test_call)) "
+    # Nor our own check that a forwarded number reaches the client.
+    "AND c.forwarding_test_id IS NULL "
     f"AND {_AT} >= :since AND {_AT} < :until"
 )
 

@@ -285,7 +285,11 @@ _DROPPED: Final = (
 
 def _figures_sql(kind: HolderKind) -> str:
     column = "c.campaign_id" if kind == "campaign" else "c.inbound_line_id"
-    real = "TRUE" if kind == "campaign" else "NOT (c.trial_call OR c.paid_test_call)"
+    real = (
+        "TRUE"
+        if kind == "campaign"
+        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
+    )
     return (
         f"SELECT '{kind}' AS kind, {column} AS hid, "
         "count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS placed, "

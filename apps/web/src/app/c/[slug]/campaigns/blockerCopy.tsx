@@ -109,6 +109,11 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "Get a new number and the campaign goes on by itself.",
     owner: "client",
   },
+  number_missing: {
+    text: "Get a phone number to call from.",
+    why: "You have no number that can make calls yet.",
+    owner: "client",
+  },
   number_inbound_only: {
     text: "Your chosen number only receives calls.",
     why: "Choose a number that can make calls, or none to use your agent's own.",
@@ -290,6 +295,8 @@ export function fixDestination(
   if (A2P_DECLARATION_BLOCKERS.includes(rule))
     // The fragment after the realm query, so a view-as session keeps both.
     return { href: `${at("/verify-business")}#calling-numbers`, label: "Confirm your calling numbers" };
+  if (rule === "number_missing" || rule === "number_not_on_carrier")
+    return { href: at("/phone-number"), label: "Get a number" };
   if (rule.startsWith("number_")) return { href: at("/phone-number"), label: "Open Phone number" };
   if (rule === "agent_not_live" || rule === "agent_inbound_only" || rule === "disclosure_missing")
     return { href: at("/agents"), label: "Open Agents" };

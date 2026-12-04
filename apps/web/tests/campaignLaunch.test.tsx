@@ -312,6 +312,14 @@ describe("the launch panel with blockers outstanding", () => {
     expect(text).not.toContain("spend_cap");
   });
 
+  it("sends an account with no number to get one, not to confirm one", async () => {
+    await openLaunchPanel(check({ rule: "number_missing", reason: "You have no phone number." }));
+    expect(screen.getByRole("link", { name: /Get a number/ }).getAttribute("href")).toBe(
+      "/c/acme/phone-number",
+    );
+    expect(screen.queryByRole("link", { name: /Confirm your calling numbers/ })).toBeNull();
+  });
+
   it("sends an unconfirmed calling number to the calling numbers card (D-941)", async () => {
     await openLaunchPanel(
       check({

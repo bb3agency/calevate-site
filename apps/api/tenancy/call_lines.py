@@ -20,12 +20,15 @@ Where it is enforced depends on where the client's calls run:
   workspace, which one `allottedCallLines` cannot split between clients. So its cap is ours:
   the dial gate (`compliance/service.check_dispatch`) counts this client's calls in progress
   and refuses one more with `call_lines_busy`.
+* On an engine without client workspaces (Bolna, our own loop) every client shares one
+  account, so nothing at the engine holds a paying client to its number either: each dial
+  counts the client's calls in its own intent transaction (`hold_account_line`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -40,7 +43,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine.dial_lines import engine_concurrency_cap
+from apps.api.engine import acting_engine_name
+from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON, engine_concurrency_cap
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.call_line_requests import LineRequest, ask_for_more, close_on_raise
 from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
@@ -62,9 +66,10 @@ _LIVE_STATUSES: Final = ["queued", "ringing", "in_progress"]
 
 
 #: Where the number in force is held:
-#: `ours`: our dial gate (a free trial) or nowhere yet (no workspace of its own), so it holds
-#: the moment it is saved; `applied`: the client's own workspace read it back; `applying`:
-#: sent to the workspace and not yet read back.
+#: `ours`: our dial gate (a free trial), our own count at the dial (an engine without
+#: workspaces) or nowhere yet (no workspace of its own), so it holds the moment it is saved;
+#: `applied`: the client's own workspace read it back; `applying`: sent to the workspace and
+#: not yet read back.
 EngineState = Literal["ours", "applied", "applying"]
 
 
@@ -368,10 +373,12 @@ async def raise_call_lines_self_serve(
     return SelfServeOutcome("raised", after, closed, None)
 
 
-async def calls_in_progress(session: AsyncSession, *, tenant_id: UUID) -> int:
+async def calls_in_progress(
+    session: AsyncSession, *, tenant_id: UUID, horizon: timedelta | None = None
+) -> int:
     """This client's calls holding a line now. A row whose end was never reported stops
-    counting at `trial_line_horizon()` (the longest test call plus a margin), so a lost
-    delivery cannot hold a line for good."""
+    counting at `horizon`, by default `trial_line_horizon()` (the longest test call plus a
+    margin), so a lost delivery cannot hold a line for good."""
     return int(
         (
             await session.execute(
@@ -383,7 +390,7 @@ async def calls_in_progress(session: AsyncSession, *, tenant_id: UUID) -> int:
                 {
                     "tid": tenant_id,
                     "statuses": _LIVE_STATUSES,
-                    "horizon": trial_line_horizon().total_seconds(),
+                    "horizon": (horizon or trial_line_horizon()).total_seconds(),
                 },
             )
         ).scalar_one()
@@ -395,6 +402,32 @@ def call_lines_busy_reason(lines: int) -> str:
     return (
         f"This account can have {lines} {calls} at once, and that many are in progress. "
         "Try again when a call ends."
+    )
+
+
+async def hold_account_line(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Refuse a paying client's dial past its calls at once, on an engine that does not hold
+    the client to it. In the dial's intent transaction, after `_hold_engine_line` took the
+    lock every dial takes, so two dials cannot both be the last; from commit the intent row
+    is the hold.
+
+    Its callers count as they do in a client's own workspace: the number is calls at once,
+    not calls placed."""
+    if engine_has_workspaces(acting_engine_name()):
+        return
+    lines = (await read_call_lines(session, tenant_id=tenant_id)).lines
+    in_progress = await calls_in_progress(session, tenant_id=tenant_id, horizon=ENGINE_LINE_HORIZON)
+    if in_progress < lines:
+        return
+    log.info(
+        "dial_refused_call_lines_busy",
+        extra={"tenant_id": str(tenant_id), "lines": lines, "in_progress": in_progress},
+    )
+    # A conflict, not a transient failure: it is the client's own number, so no alarm.
+    raise ProblemError.conflict(
+        CALL_LINES_BUSY_RULE,
+        call_lines_busy_reason(lines),
+        remediation="Try again when a call ends.",
     )
 
 
@@ -432,6 +465,7 @@ __all__ = [
     "call_lines_busy_reason",
     "calls_in_progress",
     "committed_call_lines",
+    "hold_account_line",
     "pool_has_room",
     "queue_call_lines_sync",
     "raise_call_lines_self_serve",

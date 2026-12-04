@@ -339,6 +339,9 @@ async def test_the_same_contact_always_lands_in_the_same_arm() -> None:
     tenant_id, agent_id, _, _ = await _running()
     for _ in range(4):
         await _dial(tenant_id, agent_id, "+919000000202")
+        async with tenant_session(tenant_id) as session:
+            # Over, so the next one may ring them.
+            await session.execute(text("UPDATE calls SET status = 'completed'"))
 
     async with tenant_session(tenant_id) as session:
         labels = (

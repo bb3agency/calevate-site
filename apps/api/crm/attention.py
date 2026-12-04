@@ -35,7 +35,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_outcomes import outcome_lead_move
-from apps.api.agents.service import NUMBER_NOT_ON_CARRIER_RULE
+from apps.api.agents.service import NEEDS_A_NUMBER_RULES
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_inr
 from apps.api.billing.plans import IST
@@ -544,16 +544,12 @@ async def stalled_campaigns(
             title=f"Campaign “{campaign.name}” is not making calls",
             detail=(
                 "It has no number that can make calls. It goes on by itself once you have one."
-                if campaign.rule == NUMBER_NOT_ON_CARRIER_RULE
+                if campaign.rule in NEEDS_A_NUMBER_RULES
                 else "Confirm the number it calls from, and it goes on by itself."
             ),
             rule=campaign.rule,
             occurred_at=campaign.since,
-            href=(
-                "/phone-number"
-                if campaign.rule == NUMBER_NOT_ON_CARRIER_RULE
-                else "/verify-business"
-            ),
+            href=("/phone-number" if campaign.rule in NEEDS_A_NUMBER_RULES else "/verify-business"),
         )
         for campaign in stopped
     ]

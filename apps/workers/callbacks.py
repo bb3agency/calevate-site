@@ -31,6 +31,7 @@ from apps.api.compliance.service import (
     CALLING_HOURS_RULE,
     NO_ASSIGNMENT_RULE,
     PERSON_LEVEL_REFUSALS,
+    PERSON_ON_A_CALL_RULE,
     DispatchDecision,
     check_dispatch,
 )
@@ -48,6 +49,7 @@ from apps.api.ingest.lead_policy import (
     new_lead_attempt,
     retry_still_wanted,
 )
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 from apps.workers.campaign_engine_agents import TEST_HOLDER_IDLE
 from apps.workers.engine_delivery import askable_handles, can_still_say
 
@@ -76,11 +78,19 @@ DIAL_FAILED_REASON = "The phone system would not place this call."
 #: ...and when every line the calling account allows was in use.
 LINES_BUSY_REASON = "All our phone lines were busy; we will try again shortly."
 
+#: ...and when the account itself had as many calls on as it may have at once.
+ACCOUNT_LINES_BUSY_REASON = (
+    "As many calls were on as your account can have at once; we will try again shortly."
+)
+
 #: ...and when the phone system has this person marked as not to be called.
 OPTED_OUT_REASON = "This number is marked as not to be called, so the call-back was not placed."
 
 #: ...and when the phone system was not answering, so nothing was placed.
 ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shortly."
+
+#: ...and when a call with them was still on the line when it fell due.
+ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly."
 
 #: The refusals that waiting lifts rather than that the phone system refused, each with the
 #: sentence the client reads on the deferred call-back: no line was free, the dial reached
@@ -89,15 +99,14 @@ ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shor
 #: phone system could not be reached or was held for not answering (`engine/outage.py`).
 _WAIT_REFUSALS = {
     LINES_BUSY_RULE: LINES_BUSY_REASON,
+    PERSON_ON_A_CALL_RULE: ON_A_CALL_REASON,
+    CALL_LINES_BUSY_RULE: ACCOUNT_LINES_BUSY_REASON,
     CALLING_HOURS_RULE: CALLING_HOURS_REASON,
     **dict.fromkeys(ENGINE_DOWN_CODES, ENGINE_DOWN_REASON),
 }
 
 #: ...and when a new lead's retry stood down because they answered (or rang in) since.
 RETRY_NOT_NEEDED_REASON = "They answered an earlier call, so this retry was not needed."
-
-#: ...and when a call with them was still on the line when the retry fell due.
-ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly."
 
 #: What the caller hears about, in the ledger sense, when they call their own callback off.
 CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."

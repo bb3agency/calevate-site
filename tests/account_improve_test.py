@@ -22,6 +22,7 @@ from apps.workers import weekly_summary as worker
 from apps.workers.background_leg import background_leg
 from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
+from tests.forwarding_fixtures import add_line, give_calevate_number, make_client
 from tests.holder_diagnosis_test import _line, _mistake
 from tests.step_outcomes_test import _campaign
 
@@ -244,6 +245,33 @@ async def test_a_mistake_on_two_holders_is_a_pattern_and_on_one_is_not() -> None
     (pattern,) = (await _read(tenant_id)).patterns.patterns
     assert pattern.kind == "said_again" and pattern.holders == 2 and pattern.calls == 2
     assert [a.id for a in pattern.agents] == [agent_id]
+
+
+async def test_our_own_forwarding_checks_are_nobodys_calls() -> None:
+    """The check that a client's own number forwards to its agent rings its live line."""
+    tenant_id, agent_id, *_ = await make_client("fwd-count")
+    await give_calevate_number(tenant_id, agent_id)
+    forwarded = await add_line(tenant_id)
+    line_id = await _line(tenant_id, agent_id)
+    since = weekly_summary.closed_week(datetime.now(UTC))[1] + timedelta(days=1)
+    made = await _calls(tenant_id, agent_id, 5, line_id=line_id, started=since)
+    async with tenant_session(tenant_id) as session:
+        check = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO forwarding_tests (id, tenant_id, line_id, status, settled_at) "
+                "VALUES (:i, :t, :l, 'settled', now())"
+            ),
+            {"i": check, "t": tenant_id, "l": forwarded.id},
+        )
+        await session.execute(
+            text("UPDATE calls SET forwarding_test_id = :f WHERE id = ANY(:ids)"),
+            {"f": check, "ids": made[:2]},
+        )
+        week = await weekly_summary.week_figures(session, datetime.now(UTC))
+    assert (week.calls, week.answered) == (3, 3)
+    (line,) = (await _read(tenant_id)).compare.holders
+    assert (line.placed, line.answered) == (3, 3)
 
 
 # --- 6, 7, 9. Follow-ups, contact list, Pip's fixes ----------------------------------------

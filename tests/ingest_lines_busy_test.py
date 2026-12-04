@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents.service import CLIENT_NUMBER_UNAVAILABLE_RULE
+from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import lines_busy
@@ -19,6 +20,7 @@ from apps.api.engine.vendor_http import number_daily_limit_error
 from apps.api.follow_ups.runner import CALLBACK_PREFIX
 from apps.api.ingest import service as ingest_service
 from apps.api.ingest.routes import SECRET_HEADER
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 from sqlalchemy import text
 from tests.lead_ingest_test import SECRET, _client, _tenant_with_ingest
 
@@ -45,6 +47,8 @@ def _number_not_lent() -> ProblemError:
         (lines_busy, "9876507701"),
         (number_daily_limit_error, "9876507702"),
         (_number_not_lent, "9876507706"),
+        (lambda: ProblemError.conflict(CALL_LINES_BUSY_RULE, "Busy."), "9876507707"),
+        (lambda: ProblemError.conflict(PERSON_ON_A_CALL_RULE, "On a call."), "9876507708"),
     ],
 )
 async def test_a_busy_account_books_the_call_back_and_keeps_the_lead(

@@ -823,6 +823,94 @@ async def test_a_call_step_is_dialled_by_the_tick_and_retried_when_not_answered(
     assert (done["status"], done["end_reason"]) == ("done", "finished")
 
 
+@pytest.mark.parametrize("retries", [0, 1])
+async def test_a_call_nobody_was_rung_for_does_not_use_up_the_step(retries: int) -> None:
+    """The phone company took the call and refused it for our account (an empty balance): the
+    step was left as "no answer" and the person was never called."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id, retries=retries, retry_minutes=30)
+    lead_id, _phone = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    await _tick(tenant_id)
+    call_id = (await _run(tenant_id, follow_up_id))["waiting_call_id"]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'failed', not_placed_reason = 'refused' WHERE id = :c"),
+            {"c": call_id},
+        )
+        assert await runner.on_call_ended(session, call_id=call_id) == []
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"], run["attempt"]) == ("waiting", "s1", 0)
+
+    await _tick(tenant_id)
+    first = (runner.callback_key(run_id, "s1", 0), "scheduled")
+    assert first in await _callbacks_of(tenant_id, run_id), "the same try is made again"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE scheduled_callbacks SET next_attempt_at = now() "
+                "WHERE source_execution_id = :k"
+            ),
+            {"k": first[0]},
+        )
+    assert (await _tick(tenant_id))["dialled"] == 1
+
+
+async def test_a_run_with_no_call_back_takes_its_step_again_when_nobody_was_rung() -> None:
+    """A new lead's first call is placed straight away, so no call-back stands behind it."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    async with tenant_session(tenant_id) as session:
+        call_id = await _call(
+            tenant_id,
+            agent_id,
+            lead_id=lead_id,
+            phone=phone,
+            status="failed",
+            direction="outbound",
+        )
+        await session.execute(
+            text("UPDATE calls SET not_placed_reason = 'refused' WHERE id = :c"), {"c": call_id}
+        )
+        await runner.wait_on_call(session, run_id, call_id=call_id)
+        assert await runner.on_call_ended(session, call_id=call_id) == []
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"], run["waiting_call_id"]) == ("waiting", "s1", None)
+    wait = run["wake_at"] - datetime.now(UTC)
+    assert timedelta(minutes=25) < wait <= runner.NOT_RUNG_RETRY
+
+
+async def test_a_call_nobody_was_rung_for_starts_no_follow_up() -> None:
+    tenant_id, agent_id = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    await publish(
+        tenant_id,
+        trigger={"kind": "call_ended", "calls": "both"},
+        steps=[{"id": "s1", "kind": "wait", "minutes": 5}],
+    )
+    async with tenant_session(tenant_id) as session:
+        call_id = await _call(
+            tenant_id,
+            agent_id,
+            lead_id=lead_id,
+            phone=phone,
+            status="failed",
+            direction="outbound",
+        )
+        await session.execute(
+            text("UPDATE calls SET not_placed_reason = 'refused' WHERE id = :c"), {"c": call_id}
+        )
+        assert await runner.start_for_call(session, tenant_id=tenant_id, call_id=call_id) == []
+        await session.execute(
+            text("UPDATE calls SET not_placed_reason = NULL WHERE id = :c"), {"c": call_id}
+        )
+        started = await runner.start_for_call(session, tenant_id=tenant_id, call_id=call_id)
+    assert len(started) == 1
+
+
 async def test_a_booked_call_names_the_follow_up_that_booked_it() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await _call_follow_up(tenant_id, agent_id)

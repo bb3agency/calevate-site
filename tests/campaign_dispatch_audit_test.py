@@ -1185,6 +1185,8 @@ async def test_every_blocked_dial_records_the_rule_the_runbook_sends_operators_t
                 ),
                 {"c": campaign_id},
             )
+            # Their first calls are over, so the second tick may ring them.
+            await session.execute(text("UPDATE calls SET status = 'no_answer'"))
         original = FakeEngine.start_outbound_call
         dialled: list[str] = []
 
@@ -1529,6 +1531,14 @@ async def _age_dialing(tenant_id: uuid.UUID, campaign_id: uuid.UUID, elapsed: ti
                 "make_interval(secs => :secs) WHERE campaign_id = :c"
             ),
             {"c": campaign_id, "secs": elapsed.total_seconds()},
+        )
+        # The call is as old as its claim.
+        await session.execute(
+            text(
+                "UPDATE calls SET created_at = cc.last_attempt_at FROM campaign_contacts cc "
+                "WHERE cc.campaign_id = :c AND calls.id = cc.last_call_id"
+            ),
+            {"c": campaign_id},
         )
 
 

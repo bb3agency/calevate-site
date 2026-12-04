@@ -259,6 +259,7 @@ from apps.api.compliance.dnc_recall import (
     enqueue_dnc_recall,
     enqueue_erasure_recall,
 )
+from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE, hold_person
 from apps.api.compliance.platform_dnc import PLATFORM_DNC_BLOCK_CODE, platform_dnc_refusal
 from apps.api.compliance.trial_access import (
     TRIAL_MIN_CALL_SECONDS,
@@ -340,6 +341,7 @@ from apps.api.reliability.engine_actions import (
 from apps.api.reliability.engine_lookups import ensure_call_start_quietly
 from apps.api.reliability.engine_webhooks import ensure_agent_webhook
 from apps.api.tenancy.business_profile import assert_ready_to_go_live
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE, hold_account_line
 from apps.api.tenancy.engine_workspace import (
     WORKSPACE_ENGINES,
     engine_has_workspaces,
@@ -412,6 +414,11 @@ DIAL_NOT_PLACED_CODES = frozenset(
         # The engine account's call ceiling (`engine/dial_lines.py`): every outbound line is
         # in use, raised by `dispatch_call` before the intent row is written.
         LINES_BUSY_RULE,
+        # The same for the lines this account may hold at once (`call_lines.hold_account_line`),
+        # raised inside the intent transaction, which rolls back.
+        CALL_LINES_BUSY_RULE,
+        # Another dial to this person is on (`pacing.hold_person`), raised there too.
+        PERSON_ON_A_CALL_RULE,
         # The calling number used its daily allowance at the voice platform (a 429 the
         # vendor documents as nothing placed, `engine/vendor_http.number_daily_limit_error`).
         NUMBER_DAILY_LIMIT_CODE,
@@ -6366,6 +6373,10 @@ _AGENT_CALLER_ID_SQL = (
 #: The rules the dial gate refuses a header under when the engine presents only its numbers.
 NUMBER_NOT_ON_CARRIER_RULE: Final = "number_not_on_carrier"
 NUMBER_INBOUND_ONLY_RULE: Final = "number_inbound_only"
+#: No number was chosen and the client has none that can make calls.
+NUMBER_MISSING_RULE: Final = "number_missing"
+#: The refusals a new number lifts by itself, and confirming one does not.
+NEEDS_A_NUMBER_RULES: Final = frozenset({NUMBER_NOT_ON_CARRIER_RULE, NUMBER_MISSING_RULE})
 
 #: How an operator may have typed a number provider's name into `phone_numbers.provider`,
 #: mapped to the name (`calevate_shared.carrier.NumberProvider`). Any other name records NULL.
@@ -6414,6 +6425,9 @@ def outbound_number_provider() -> str | None:
 NUMBER_NOT_ON_CARRIER_REASON = (
     "This campaign's calling number cannot make its calls any more, and you have no other "
     "number that can. Get a new number for outgoing calls, and the campaign goes on by itself."
+)
+NUMBER_MISSING_REASON = (
+    "You have no phone number this campaign can call from. Get a number for outgoing calls."
 )
 NUMBER_INBOUND_ONLY_REASON = (
     "This agent's calling number is set up for incoming calls only, so it cannot place "
@@ -6476,13 +6490,24 @@ async def caller_lines(
 
 
 async def number_stayed_behind(session: AsyncSession, number_id: UUID) -> bool:
-    """Is this number on another engine's account than the one the call is made on? It did not
-    move with its campaign (D-1097), so another of the client's numbers stands in for it."""
+    """Can this number never again make the calls it was chosen for: on another engine's
+    account than the one the call is made on (it did not move with its campaign, D-1097), or
+    given up (a client's old number, once its new one answers, D-1099)? Another of the
+    client's numbers then stands in for it. A started campaign's number cannot be changed, so
+    refusing every dial instead would leave it running and ringing nobody for good."""
     carrier = outbound_number_provider()
-    provider = await session.scalar(
-        text("SELECT provider FROM phone_numbers WHERE id = :id"), {"id": number_id}
+    row = (
+        await session.execute(
+            text("SELECT provider, released_at IS NOT NULL FROM phone_numbers WHERE id = :id"),
+            {"id": number_id},
+        )
+    ).first()
+    if row is None:
+        return False
+    provider, given_up = row
+    return bool(given_up) or (
+        carrier is not None and provider != carrier and engine_holding(provider) is not None
     )
-    return carrier is not None and provider != carrier and engine_holding(provider) is not None
 
 
 async def _chosen_line(
@@ -6493,9 +6518,9 @@ async def _chosen_line(
     number_id: UUID,
     remediation: str,
 ) -> CallerLine | None:
-    """The number a campaign chose, or None when it stayed behind on another engine and one of
-    `lines` stands in for it. Refused when it was given up or changed: the campaign gate
-    promises the calls come from the number it names."""
+    """The number a campaign chose, or None when it stayed behind or was given up and one of
+    `lines` stands in for it (`number_stayed_behind`). Refused when it still is the client's
+    and was changed: the campaign gate promises the calls come from the number it names."""
     chosen = next((line for line in lines if line.number_id == number_id), None)
     if chosen is not None:
         return chosen
@@ -7530,6 +7555,9 @@ async def dispatch_call(
     call_id = uuid7()
     intent_engine_call_id = unconfirmed_engine_call_id(call_id)
     async with tenant_session(tenant_id) as intent:
+        if not rings_at_any_hour:
+            # Every dial but the owner's own-number test call, as the gate asks it.
+            await hold_person(intent, tenant_id=tenant_id, phone_e164=phone_e164)
         if trial is not None:
             await _hold_trial_line(intent)
             studio_left = await refuse_trial_studio_over_cap(
@@ -7547,6 +7575,8 @@ async def dispatch_call(
                 )
         if engine_capped:
             await _hold_engine_line(intent)
+            if trial is None:
+                await hold_account_line(intent, tenant_id=tenant_id)
         if borrowed is not None:
             await _hold_client_number(intent, number=borrowed, engine_agent_ref=dial_ref)
         await intent.execute(
@@ -7590,42 +7620,52 @@ async def dispatch_call(
     from apps.api.campaigns.contact_details import known_name, lead_details
     from apps.api.crm.caller_lookup import earlier_calls
 
-    # A dial for a known lead that brings no list row of its own (a new lead's first call,
-    # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
-    # details instead, through the same call variables and details line (D-940). A campaign
-    # row, when there is one, is what the client chose to say on that campaign's calls, so
-    # it is not mixed with the lead's.
-    details = dict(contact_details or {})
-    if not details and lead_id is not None:
-        details = await lead_details(session, lead_id=lead_id)
+    try:
+        # A dial for a known lead that brings no list row of its own (a new lead's first call,
+        # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
+        # details instead, through the same call variables and details line (D-940). A campaign
+        # row, when there is one, is what the client chose to say on that campaign's calls, so
+        # it is not mixed with the lead's.
+        details = dict(contact_details or {})
+        if not details and lead_id is not None:
+            details = await lead_details(session, lead_id=lead_id)
 
-    engine = get_engine()
-    # Who the person is, by the owner's own records first: the name the dial brought (the
-    # list's), else the account's lead for this number. A campaign dial brings no lead, and
-    # without this read a list row with no name fell straight to the lookup below.
-    person = lead_name.strip() if lead_name and lead_name.strip() else None
-    if person is None and trial is None and owner_test is None:
-        person = await known_name(
-            session, phone_e164=phone_e164, agent_id=agent_id, lead_id=lead_id
+        engine = get_engine()
+        # Who the person is, by the owner's own records first: the name the dial brought (the
+        # list's), else the account's lead for this number. A campaign dial brings no lead, and
+        # without this read a list row with no name fell straight to the lookup below.
+        person = lead_name.strip() if lead_name and lead_name.strip() else None
+        if person is None and trial is None and owner_test is None:
+            person = await known_name(
+                session, phone_e164=phone_e164, agent_id=agent_id, lead_id=lead_id
+            )
+        # The client's caller lookup, BEFORE the dial on an engine that takes a name and call
+        # variables (D-700): the person is greeted by name with no wait on the line. It names
+        # the person only when the owner's records do not, and what it found about somebody
+        # else of another name is not used (`for_person`).
+        prefill = for_person(
+            await pre_dial_lookup(
+                session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=phone_e164
+            )
+            if engine.name in ACTION_ENGINES and trial is None
+            else CallerPrefill(),
+            person,
         )
-    # The client's caller lookup, BEFORE the dial on an engine that takes a name and call
-    # variables (D-700): the person is greeted by name with no wait on the line. It names
-    # the person only when the owner's records do not, and what it found about somebody
-    # else of another name is not used (`for_person`).
-    prefill = for_person(
-        await pre_dial_lookup(
-            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=phone_e164
+        person = person or prefill.name
+        recalled = (
+            await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
+            if hosted_agent_limits(engine).recalls_our_calls
+            else ""
         )
-        if engine.name in ACTION_ENGINES and trial is None
-        else CallerPrefill(),
-        person,
-    )
-    person = person or prefill.name
-    recalled = (
-        await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
-        if hosted_agent_limits(engine).recalls_our_calls
-        else ""
-    )
+    except Exception as exc:
+        # Nothing has been asked of the engine yet, so nobody was rung: closed, rather than
+        # left `queued` to hold a line and read as a call with this person that is still on.
+        await _close_unplaced_dial(
+            tenant_id,
+            call_id=call_id,
+            code=exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
+        )
+        raise
     try:
         handle = await engine.start_outbound_call(
             dial_ref,
@@ -8620,8 +8660,11 @@ __all__ = [
     "INBOUND_SILENCE_TRUTHFUL_ANSWER",
     "KNOWLEDGE_PUBLISH_IN_PROGRESS",
     "LINE_HOLDER_IDLE_WHERE",
+    "NEEDS_A_NUMBER_RULES",
     "NUMBER_INBOUND_ONLY_REASON",
     "NUMBER_INBOUND_ONLY_RULE",
+    "NUMBER_MISSING_REASON",
+    "NUMBER_MISSING_RULE",
     "NUMBER_NOT_ON_CARRIER_REASON",
     "NUMBER_NOT_ON_CARRIER_RULE",
     "NUMBER_ON_INBOUND_LINE_CODE",
