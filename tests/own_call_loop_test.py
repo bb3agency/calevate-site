@@ -683,6 +683,8 @@ async def test_only_our_loop_is_listened_to(
     for path, sent in (
         ("open", {"carrier": "plivo", "carrier_call_id": "x"}),
         (f"{handle}/end", body),
+        (f"{handle}/so-far", body),
+        (f"{handle}/leaving", None),
         (f"{handle}/hand-over", None),
     ):
         answer = await loop.post(
