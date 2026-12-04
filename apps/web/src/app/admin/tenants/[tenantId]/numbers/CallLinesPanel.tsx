@@ -4,8 +4,9 @@
  * CALLS AT ONCE (F7): how many calls this client may have in progress together.
  *
  * Calevate's default is two for a paying client and one on a free trial; an operator may set
- * another. A paying client's own voice workspace is capped at the value (sent on save and
- * repaired by the daily sweep); a free trial's calls are counted by our dial gate. A failed
+ * another. Where a paying client has its own voice workspace, that is capped at the value (sent
+ * on save and repaired by the daily sweep); everywhere else our dial gate counts, and holds only
+ * the calls the client places. A failed
  * read offers no control, so an operator never saves over a value they could not see.
  *
  * When the client has asked for more, the request sits beside the control: who asked, how
@@ -117,7 +118,9 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                   <p>
                     How many calls this client can have in progress together. The default is{" "}
                     {data.paid_default} for a paying client and {data.trial_default} on a free trial.
-                    A call over the limit is refused until one ends.
+                    {data.engine_state === "ours"
+                      ? "While that many are on, calls this client places wait. People who ring in are still answered."
+                      : "A call over the limit is refused until one ends."}
                   </p>
                 }
                 value={

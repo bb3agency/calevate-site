@@ -1211,10 +1211,11 @@ async def tenant_overview(
                         "  (SELECT count(*) FROM agents WHERE status = 'live' "
                         "     AND deleted_at IS NULL), "
                         "  (SELECT count(*) FROM calls "
-                        "     WHERE started_at > now() - interval '7 days'), "
+                        "     WHERE started_at > now() - interval '7 days' "
+                        "     AND forwarding_test_id IS NULL), "
                         # Leads, not everyone called (`crm/lead_definition`).
                         f"  (SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl), "
-                        "  (SELECT max(started_at) FROM calls)"
+                        "  (SELECT max(started_at) FROM calls WHERE forwarding_test_id IS NULL)"
                     )
                 )
             ).first()

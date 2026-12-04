@@ -28,6 +28,7 @@ import uuid
 from collections.abc import AsyncIterator
 from unittest import mock
 
+import httpx
 import pytest
 from apps.api.core import platform_config as pc
 from apps.api.core.context import Principal
@@ -1146,6 +1147,32 @@ async def test_a_sending_only_resend_key_is_never_reported_as_wrong(
     assert "NOT been checked" in result.detail
 
 
+async def test_a_wrong_google_key_is_refused_before_it_is_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Google answers a key it does not know with 400, and calls are answered through this one."""
+    from apps.api.ops import secret_probes
+
+    asked: list[httpx.Request] = []
+    status = 400
+
+    def google(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(status)
+
+    real = AsyncClient
+    monkeypatch.setattr(
+        secret_probes.httpx,
+        "AsyncClient",
+        lambda **kwargs: real(transport=httpx.MockTransport(google), **kwargs),
+    )
+    assert (await secret_probes.probe_credential("gemini_api_key", "wrong")).outcome == "rejected"
+    status = 200
+    assert (await secret_probes.probe_credential("gemini_api_key", "right")).outcome == "accepted"
+    assert asked[0].url.path.endswith("/openai/models")
+    assert asked[0].headers["Authorization"] == "Bearer wrong"
+
+
 def test_the_split_is_scoped_to_resend_and_not_a_new_default() -> None:
     """Widening `refusal_statuses` for everybody would make every probe silently stop
     reporting a 401 as a bad key — the opposite of what this file is for."""
@@ -1153,5 +1180,5 @@ def test_the_split_is_scoped_to_resend_and_not_a_new_default() -> None:
 
     assert PROBES["resend_api_key"].refusal_statuses == (403,)
     for key, probe in PROBES.items():
-        if key != "resend_api_key":
+        if key not in ("resend_api_key", "gemini_api_key"):
             assert probe.refusal_statuses == (401, 403), key

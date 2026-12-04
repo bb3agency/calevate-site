@@ -24,8 +24,9 @@ which would move it again behind the operator's back.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Final
 from uuid import UUID
 
 import httpx
@@ -62,6 +63,7 @@ from apps.api.ops import engine_switch as switch
 from apps.api.ops.config_service import propagate
 from apps.api.ops.engine_gone import ask_again, close_records, stop_asking, what_is_left
 from apps.api.ops.engine_switch_routes import operator_id
+from apps.api.ops.secret_probes import ProbeOutcome, probe_credential
 
 log = get_logger(__name__)
 
@@ -413,9 +415,17 @@ async def _loop_health(cfg: Settings) -> SetupProbeOut:
         said = "It is running with another secret than the one saved here, so it can take no call."
     elif health.api == "unreachable":
         said = "It is running, but cannot reach our service."
+    elif health.max_calls == 0:
+        # It tells its counts only to whoever sends its own secret.
+        said = "It is running, but did not accept the secret saved here."
     else:
         ok = True
         said = f"It is running: {health.calls} of {health.max_calls} calls in use."
+        if cfg.pipecat_max_concurrent_calls > health.max_calls:
+            said += (
+                f" Our setting is {cfg.pipecat_max_concurrent_calls}, so more than one copy has "
+                "to run."
+            )
     return SetupProbeOut(label="Our call loop", ok=ok, said=said)
 
 
@@ -450,6 +460,33 @@ async def _bolna_account(cfg: Settings) -> list[SetupProbeOut]:
     return results
 
 
+#: The accounts every call on our own keys runs on, by the key that opens each.
+_OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
+    ("sarvam_voice_api_key", "Sarvam, hearing and Clear voices"),
+    ("gemini_api_key", "Google, the answers"),
+    ("cartesia_api_key", "Cartesia, Studio voices"),
+)
+_KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {
+    "accepted": "It answered.",
+    "rejected": "It refused our key. Save a new one above.",
+}
+
+
+async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
+    async def ask(key: str, label: str) -> SetupProbeOut:
+        held = str(getattr(cfg, key) or "").strip()
+        if not held:
+            return SetupProbeOut(label=label, ok=False, said="Its key is not saved.")
+        found = await probe_credential(key, held)
+        return SetupProbeOut(
+            label=label,
+            ok=found.outcome == "accepted",
+            said=_KEY_ANSWERS.get(found.outcome, "It did not answer, so the key was not checked."),
+        )
+
+    return list(await asyncio.gather(*(ask(key, label) for key, label in _OWN_ACCOUNTS)))
+
+
 @router.post(
     "/{engine}/check",
     response_model=SetupCheckOut,
@@ -479,15 +516,15 @@ async def check_engine_setup(
             if missing
             else await _answers("Phone carrier", carrier(cfg.carrier).ping)
         )
-        return SetupCheckOut(results=[line, await _loop_health(cfg)])
+        return SetupCheckOut(results=[line, await _loop_health(cfg), *await _own_accounts(cfg)])
     label = f"{switch.ENGINE_LABELS[engine]} account"
+    ours = await _own_accounts(cfg) if engine in OWN_KEY_ENGINES else []
     if missing := unset.get("engine_key"):
-        return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing)])
+        return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing), *ours])
     with on_engine(engine):
         answered = await _answers(label, engine_named(engine).list_engine_numbers)
-    if engine != "bolna" or not answered.ok:
-        return SetupCheckOut(results=[answered])
-    return SetupCheckOut(results=[answered, *await _bolna_account(cfg)])
+    account = await _bolna_account(cfg) if engine == "bolna" and answered.ok else []
+    return SetupCheckOut(results=[answered, *account, *ours])
 
 
 # --- trying one agent -------------------------------------------------------------------
@@ -500,9 +537,8 @@ async def check_engine_setup(
     summary="The agents working on one engine now",
 )
 async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
-    return SetupAgentsOut(
-        agents=[SetupAgentOut.model_validate(agent) for agent in await switch.agents_on(engine)]
-    )
+    found = await switch.agents_on(engine)
+    return SetupAgentsOut(agents=[SetupAgentOut.model_validate(agent) for agent in found])
 
 
 async def _its_voices_read(_: Operator, engine: EngineId) -> None:

@@ -22,6 +22,8 @@ import {
   type RefundResult,
 } from "@/lib/api/refunds";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -93,6 +95,8 @@ export function RefundPanel({
   const [amountInr, setAmountInr] = useState("");
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
+
+  useUnsavedGuard(`${amountInr}${reason}${confirm}`.trim() !== "");
 
   const payment = wallet.payments.find((row) => row.payment_ref === paymentRef) ?? null;
 

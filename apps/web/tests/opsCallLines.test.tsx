@@ -89,6 +89,15 @@ describe("Ops > Call lines", () => {
     expect(calls.find((c) => c.method === "PUT")?.path).toBe(QUIET_HINDI);
   });
 
+  it("keeps a half-written line when the next one is opened", async () => {
+    renderAdminPage(<CallLinesPage />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: "Write: The answer did not come, Hindi" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Hindi line/ }), { target: { value: "Half a li" } });
+    fireEvent.click(screen.getByRole("button", { name: "Edit: The call cannot go on, Telugu" }));
+    expect(screen.getByRole("textbox", { name: /Telugu line/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /Hindi line/ })).toHaveProperty("value", "Half a li");
+  });
+
   it("puts the shipped line back only where he wrote one", async () => {
     const { calls } = renderAdminPage(<CallLinesPage />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Edit: The call cannot go on, Telugu" }));

@@ -2132,6 +2132,7 @@ const FEATURE_FLAGS = {
  */
 const LLM_DEFAULTS = {
   default_llm_model: "gpt-4.1-mini",
+  chosen_on: "account",
   effective_default: "gpt-4.1-mini",
   available: [
     {

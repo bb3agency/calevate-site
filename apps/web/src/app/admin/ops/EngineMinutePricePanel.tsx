@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelFrame } from "@/app/admin/ops/PanelFrame";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Lock } from "lucide-react";
 
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
@@ -50,7 +50,7 @@ const KEY_LABELS: Record<string, string> = {
 const OWN_KEY_LABELS: Record<string, string> = {
   studio: "Clear minute, Sarvam's voice included",
   byok_llm_voice: "Studio minute, without Cartesia's characters",
-  carrier: "Phone line only (a call that ended before the agent spoke)",
+  carrier: "Phone line only (while a person has taken the call over)",
 };
 
 function rateLabel(row: EngineMinutePrice): string {
@@ -140,6 +140,8 @@ export function EngineMinutePricePanel({
   const [editing, setEditing] = useState<EngineMinutePrice | null>(null);
   const [amount, setAmount] = useState("");
   const [source, setSource] = useState("");
+  const amountBox = useRef<HTMLInputElement>(null);
+  useEffect(() => amountBox.current?.focus(), [editing]);
 
   if (isForbidden(prices.error)) {
     return (
@@ -164,104 +166,10 @@ export function EngineMinutePricePanel({
     rows?.some((row) => row.rate_key === "platform" && row.engine === inUse && !row.billable),
   );
 
-  return (
-    <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
-        {engine === undefined && (
-        <p className="text-body text-ink-muted">
-          What a minute costs us on each engine. Type the figure from a price page or your
-          invoice. On ThinnestAI that is its posted rate per billed minute, before its wallet
-          top-up fee — we add the fee{fees ? ` (${fees})` : ""}. On the others, add up the parts
-          listed under each rate. Record an engine&apos;s rates before you switch to it.
-        </p>
-        )}
-
-        {prices.isLoading ? (
-          <Skeleton rows={3} />
-        ) : prices.error || !rows ? (
-          <ProblemNotice
-            error={prices.error ?? new Error("The per-minute rates did not load.")}
-            onRetry={() => prices.refetch()}
-          />
-        ) : null}
-
-        {platformUnpriced && (
-          <NoticeBox
-            tone="warn"
-            title="No platform rate recorded. No minute on it can be sold"
-          >
-            <p className="mt-1">
-              Until the platform minute is recorded, no agent on that platform is offered and
-              any call that runs is metered with no cost and raises an alarm.
-            </p>
-          </NoticeBox>
-        )}
-
-        {groups.map((group) => (
-          <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
-            {engine === undefined && (
-              <h3 className="text-body font-semibold text-ink">
-                {providerLabel(group.engine)}
-                {group.engine === inUse ? " · in use" : ""}
-              </h3>
-            )}
-            <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
-            <ul className="divide-y divide-line border-y border-line">
-            {group.rows.map((row) => (
-              <li key={rowId(row)} className="flex flex-col items-start gap-3 px-3 py-2.5 text-body sm:flex-row">
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-ink">{rateLabel(row)}</p>
-                  <p className="text-meta text-ink-muted">{saleNote(row)}</p>
-                  {row.inr_per_min ? (
-                    <p className="text-meta text-ink-muted">
-                      {formatRupeeRateExact(withoutPadding(row.inr_per_min))} per minute posted
-                      {allInNote(row) ? ` · ${allInNote(row)}` : ""} ·{" "}
-                      {row.source_note ?? "—"}
-                      {row.attested_at ? ` · recorded ${formatIST(row.attested_at)}` : ""}
-                    </p>
-                  ) : (
-                    <p className="text-meta font-medium text-warn">
-                      {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
-                    </p>
-                  )}
-                  <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
-                </div>
-                <ActionButton
-                  variant="secondary-sm"
-                  disabled={!access.allowed || attest.isPending}
-                  title={access.reason ?? undefined}
-                  onClick={() => {
-                    setEditing(row);
-                    setAmount("");
-                    setSource("");
-                    valid.reset();
-                  }}
-                >
-                  {row.inr_per_min ? "Record a new rate" : "Record a rate"}
-                </ActionButton>
-              </li>
-            ))}
-          </ul>
-          </section>
-        ))}
-
-        {attest.error && <WriteFailure error={attest.error} actionLabel="Record the rate" />}
-        {attest.isSuccess && !editing && (
-          <p className="flex items-start gap-2 text-body text-ink-muted">
-            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-            <span>Recorded. Minutes from now on are metered at this rate.</span>
-          </p>
-        )}
-
-        {!access.allowed && access.reason && (
-          <p className="flex items-start gap-2 text-meta text-ink-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {access.reason}
-          </p>
-        )}
-
-        {editing && (
+  // Opened under the rate it is for.
+  const form = editing && (
           <form
-            className="space-y-3 border-t border-line pt-4"
+            className="mt-3 space-y-3 border-t border-line pt-3"
             noValidate
             onSubmit={valid.onSubmit(() => {
               if (attest.isPending) return;
@@ -287,6 +195,7 @@ export function EngineMinutePricePanel({
                   required
                   inputMode="decimal"
                   pattern={RUPEES_PER_MIN}
+                  ref={amountBox}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   disabled={!access.allowed}
@@ -342,6 +251,104 @@ export function EngineMinutePricePanel({
               </ActionButton>
             </div>
           </form>
+  );
+
+  return (
+    <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
+        {engine === undefined && (
+        <p className="text-body text-ink-muted">
+          What a minute costs us on each engine. Type the figure from a price page or your
+          invoice. On ThinnestAI that is its posted rate per billed minute, before its wallet
+          top-up fee — we add the fee{fees ? ` (${fees})` : ""}. On the others, add up the parts
+          listed under each rate. Record an engine&apos;s rates before you switch to it.
+        </p>
+        )}
+
+        {prices.isLoading ? (
+          <Skeleton rows={3} />
+        ) : prices.error || !rows ? (
+          <ProblemNotice
+            error={prices.error ?? new Error("The per-minute rates did not load.")}
+            onRetry={() => prices.refetch()}
+          />
+        ) : null}
+
+        {platformUnpriced && (
+          <NoticeBox
+            tone="warn"
+            title="No platform rate recorded. No minute on it can be sold"
+          >
+            <p className="mt-1">
+              Until the platform minute is recorded, no agent on that platform is offered and
+              any call that runs is metered with no cost and raises an alarm.
+            </p>
+          </NoticeBox>
+        )}
+
+        {groups.map((group) => (
+          <section key={group.engine} aria-label={providerLabel(group.engine)} className="space-y-2">
+            {engine === undefined && (
+              <h3 className="text-body font-semibold text-ink">
+                {providerLabel(group.engine)}
+                {group.engine === inUse ? " · in use" : ""}
+              </h3>
+            )}
+            <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
+            <ul className="divide-y divide-line border-y border-line">
+            {group.rows.map((row) => (
+              <li key={rowId(row)} className="px-3 py-2.5 text-body">
+                <div className="flex flex-col items-start gap-3 sm:flex-row">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-ink">{rateLabel(row)}</p>
+                  <p className="text-meta text-ink-muted">{saleNote(row)}</p>
+                  {row.inr_per_min ? (
+                    <p className="text-meta text-ink-muted">
+                      {formatRupeeRateExact(withoutPadding(row.inr_per_min))} per minute posted
+                      {allInNote(row) ? ` · ${allInNote(row)}` : ""} ·{" "}
+                      {row.source_note ?? "—"}
+                      {row.attested_at ? ` · recorded ${formatIST(row.attested_at)}` : ""}
+                    </p>
+                  ) : (
+                    <p className="text-meta font-medium text-warn">
+                      {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
+                    </p>
+                  )}
+                  <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
+                </div>
+                <ActionButton
+                  variant="secondary-sm"
+                  disabled={!access.allowed || attest.isPending}
+                  title={access.reason ?? undefined}
+                  onClick={() => {
+                    setEditing(row);
+                    setAmount("");
+                    setSource("");
+                    valid.reset();
+                  }}
+                >
+                  {row.inr_per_min ? "Record a new rate" : "Record a rate"}
+                </ActionButton>
+                </div>
+                {editing && rowId(editing) === rowId(row) && form}
+              </li>
+            ))}
+          </ul>
+          </section>
+        ))}
+
+        {attest.error && <WriteFailure error={attest.error} actionLabel="Record the rate" />}
+        {attest.isSuccess && !editing && (
+          <p className="flex items-start gap-2 text-body text-ink-muted">
+            <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+            <span>Recorded. Minutes from now on are metered at this rate.</span>
+          </p>
+        )}
+
+        {!access.allowed && access.reason && (
+          <p className="flex items-start gap-2 text-meta text-ink-muted">
+            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {access.reason}
+          </p>
         )}
 
         {prices.data && engine === undefined && <CostInputs costs={prices.data.costs} access={access} />}

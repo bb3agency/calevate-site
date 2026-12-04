@@ -91,6 +91,19 @@ export function useSendPapers(tenantId: string) {
   });
 }
 
+/** Before anything was filed: plan this client's number on `engine` instead. */
+export function useChangeNumberEngine() {
+  const reread = useReread();
+  return useMutation({
+    mutationFn: ({ tenantId, engine }: { tenantId: string; engine: NumberEngine }) =>
+      apiRequest<ClientJourney>(adminSession(), `${NEW_NUMBERS_PATH}/${tenantId}/engine`, {
+        method: "PUT",
+        body: { engine },
+      }),
+    onSuccess: reread,
+  });
+}
+
 export function useCheckPapers() {
   const reread = useReread();
   return useMutation({

@@ -824,6 +824,54 @@ async def test_one_press_writes_only_to_the_clients_named_and_whose_turn_it_is(
     assert queued == 0
 
 
+async def test_writing_to_the_whole_list_leaves_a_client_on_the_platform_chosen_for_it(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _old_only(account)
+    monkeypatch.setattr(
+        new_numbers, "next_engine", lambda *wanted: next(filter(None, wanted), None)
+    )
+    async with tenant_session(account.tenant_id) as session:
+        await new_numbers.start(session, tenant_id=account.tenant_id, engine="pipecat")
+    async with _http(await _headers()) as ops:
+        told = await ops.post(
+            f"{BOARD}/tell", json={"tenant_ids": [str(account.tenant_id)], "engine": "bolna"}
+        )
+        assert told.status_code == 200, told.text
+    async with tenant_session(account.tenant_id) as session:
+        task = await new_numbers.read_task(session, tenant_id=account.tenant_id)
+    assert task is not None and task.engine == "pipecat"
+
+
+async def test_a_client_is_planned_elsewhere_only_while_nothing_is_filed(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _old_only(account)
+    await _verify(account)
+    monkeypatch.setattr(
+        new_numbers, "next_engine", lambda *wanted: next(filter(None, wanted), None)
+    )
+    monkeypatch.setattr(new_numbers, "engine_choice", lambda name: name)
+    address = f"{BOARD}/{account.tenant_id}/engine"
+    async with _http(await _headers()) as ops:
+        # Nothing was chosen for it yet, so there is nothing to change.
+        early = await ops.put(address, json={"engine": "pipecat"})
+        assert early.json()["type"].endswith("new_number_already_under_way")
+        async with tenant_session(account.tenant_id) as session:
+            await new_numbers.start(session, tenant_id=account.tenant_id, engine="bolna")
+            # Its old number is on Bolna, which would read as the new one there.
+            await session.execute(text("DELETE FROM phone_numbers"))
+        moved = await ops.put(address, json={"engine": "pipecat"})
+        assert moved.status_code == 200, moved.text
+        assert (moved.json()["engine"], moved.json()["can_change_engine"]) == ("pipecat", True)
+        assert (await _send(ops, account)).status_code == 200
+        late = await ops.put(address, json={"engine": "bolna"})
+        assert late.json()["type"].endswith("new_number_already_under_way")
+
+
 async def test_another_clients_session_sees_none_of_it(
     account: Account, engines: dict[str, NamedEngine], plivo: PlivoAccount
 ) -> None:

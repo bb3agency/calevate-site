@@ -30,6 +30,7 @@ import {
 import { lookup } from "@/lib/lookup";
 import { useMakePaid, usePaidStatus, type MakePaidResult, type PaidStatus } from "@/lib/api/paidStatus";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -74,7 +75,8 @@ export function PaidStatusPanel({
       </Section>
     );
   }
-  if (status.isError || !status.data) {
+  // While the form is open it stays, with its receipt, whatever a later read says.
+  if (!status.data || (status.isError && !open)) {
     return (
       <Section title="Paid account">
         <ProblemNotice error={status.error} onRetry={() => status.refetch()} />
@@ -137,6 +139,8 @@ function MakePaidForm({
   // One reference per opened form: a second click converges on it, so a retried request
   // cannot give the credit twice.
   const [grantRef] = useState(mintGrantRef);
+
+  useUnsavedGuard(!make.data && `${reason}${amountInr}${confirm}`.trim() !== "");
 
   const amount = amountInr.trim();
   const amountProblem =

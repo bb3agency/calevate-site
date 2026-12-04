@@ -64,6 +64,14 @@ describe("Ops > Call words", () => {
     expect(screen.getByText("Do not call me again")).toBeTruthy();
   });
 
+  it("keeps a list being written while another is looked for", async () => {
+    renderAdminPage(<CallWordsPage />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: "Edit: stalls" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^Words/ }), { target: { value: "half a wo" } });
+    fireEvent.change(screen.getByLabelText("Find a list"), { target: { value: "not now" } });
+    expect(screen.getByRole("textbox", { name: /^Words/ })).toHaveProperty("value", "half a wo");
+  });
+
   it("stops asking for words on a list the founder has already written", async () => {
     // `asked_for` is the shipped file's request, which a save never changes. The pricing
     // list was edited, so it is not waiting: no pill, not in the count, not in the default

@@ -1728,6 +1728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/new-numbers/{tenant_id}/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Plan this client's number on another platform, before anything was filed (audited)
+         * @description Refused with `new_number_already_under_way` once its documents were sent or it has a number. The client is told nothing: no message to it names a platform.
+         */
+        put: operations["change_number_engine_v1_admin_new_numbers__tenant_id__engine_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
         parameters: {
             query?: never;
@@ -17302,7 +17322,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Is the phone service answering? Backs the 'calls are paused' banner */
+        /**
+         * Is the phone service answering? Backs the 'calls are paused' banner
+         * @description Of the engines this account's own agents work on: another one's trouble is not its.
+         */
         get: operations["phone_service_v1_phone_service_get"];
         put?: never;
         post?: never;
@@ -23579,6 +23602,14 @@ export interface components {
             ok: boolean;
             /** Oldest Checked At */
             oldest_checked_at: string | null;
+        };
+        /** ChangeEngineIn */
+        ChangeEngineIn: {
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "bolna" | "pipecat";
         };
         /** ChargeOut */
         ChargeOut: {
@@ -31579,6 +31610,8 @@ export interface components {
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
+            /** Can Change Engine */
+            can_change_engine: boolean;
             /** Can Send */
             can_send: boolean;
             /** Certificate Came */
@@ -33589,6 +33622,11 @@ export interface components {
             agents: components["schemas"]["AgentLlmModelOut"][];
             /** Available */
             available: components["schemas"]["LlmModelOptionOut"][];
+            /**
+             * Chosen On
+             * @enum {string}
+             */
+            chosen_on: "engine" | "agent" | "account";
             /** Default Llm Model */
             default_llm_model: string | null;
             /** Effective Default */
@@ -50196,6 +50234,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_number_engine_v1_admin_new_numbers__tenant_id__engine_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEngineIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -42,6 +42,7 @@ from pathlib import Path
 
 import pytest
 from calevate_shared.config import (
+    DROPPED_SETTINGS,
     RETIRED_ENV_KEY_ERROR,
     RETIRED_ENV_KEYS,
     SDK_OWNED_ENV_KEYS,
@@ -202,6 +203,22 @@ def test_a_retired_key_in_the_process_environment_is_refused(tmp_path: Path) -> 
     [(key, message)] = _retired_errors(caught.value)
     assert key == "BOLNA_CALLER_DATA_TOKEN"
     assert "process environment" in message
+
+
+@pytest.mark.parametrize("name", sorted(DROPPED_SETTINGS))
+def test_a_server_that_still_names_a_dropped_setting_starts_with_a_warning(
+    name: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert name.lower() not in Settings.model_fields
+    with _dotenv_only({**_DEPLOY_ENV, name: "2"}, tmp_path):
+        assert Settings().app_env == "prod"
+    assert name in caplog.text and "dotenv file" in caplog.text
+    caplog.clear()
+    # A container gets the same line as process environment.
+    with _dotenv_only(_DEPLOY_ENV, tmp_path):
+        os.environ[name] = "2"
+        assert Settings().app_env == "prod"
+    assert name in caplog.text
 
 
 def test_an_unknown_key_that_is_not_retired_keeps_the_forbid_refusal(tmp_path: Path) -> None:

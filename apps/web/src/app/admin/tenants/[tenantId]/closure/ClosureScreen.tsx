@@ -157,7 +157,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
 
       {/* Outside the closed branch on purpose: the successful reopen re-reads the closure,
           which swaps the branch, and the confirmation must survive that swap. */}
-      {restore.data != null && restore.data.closed_at == null && (
+      {restore.data != null && restore.data.closed_at == null && record.closed_at == null && (
         <NoticeBox tone="ok">
           <p>
             This account is active again and the scheduled erasure is cancelled. The client

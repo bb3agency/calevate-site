@@ -25,6 +25,8 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -82,6 +84,7 @@ export function RecordForm({
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  useUnsavedGuard(draft !== EMPTY);
   const set = (key: keyof Draft, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     // The last result described a request that is no longer the one in the form.

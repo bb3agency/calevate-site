@@ -29,6 +29,7 @@ import {
   formatPhone,
 } from "@/components/ui";
 import {
+  useChangeNumberEngine,
   useCheckPapers,
   useJourneys,
   useReleaseOldNumber,
@@ -38,6 +39,7 @@ import {
   type NumberEngine,
 } from "@/lib/api/newNumbers";
 import { useNumberAccounts } from "@/lib/api/numbers";
+import { providerLabel } from "@/lib/api/llmModels";
 import { engineInSentence } from "@/lib/engineLabel";
 
 import { PapersDrawer } from "./PapersDrawer";
@@ -248,9 +250,46 @@ function Row({
           {client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
         </p>
         <Numbers client={client} />
+        {client.can_change_engine && client.engine && engine && client.engine !== engine && (
+          <PlannedElsewhere client={client} on={client.engine} engine={engine} write={write} />
+        )}
       </div>
       <Next client={client} engine={engine} write={write} onOpen={onOpen} />
     </li>
+  );
+}
+
+/** Chosen for the other platform while that one was picked above; nothing is filed there yet. */
+function PlannedElsewhere({
+  client,
+  on,
+  engine,
+  write,
+}: {
+  client: ClientJourney;
+  on: NumberEngine;
+  engine: NumberEngine;
+  write: AdminAccess;
+}) {
+  const change = useChangeNumberEngine();
+  const feedback = useActionFeedback(change, {
+    errorDisplay: "toast",
+    successToast: `${client.client} gets its number on ${providerLabel(engine)}`,
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+      Planned for {providerLabel(on)}.
+      <ActionButton
+        variant="secondary-sm"
+        status={feedback.status}
+        pendingLabel="Moving…"
+        disabled={!write.allowed}
+        aria-label={`Plan it here instead: ${client.client}`}
+        onClick={() => feedback.run({ tenantId: client.tenant_id, engine })}
+      >
+        Plan it here instead
+      </ActionButton>
+    </div>
   );
 }
 

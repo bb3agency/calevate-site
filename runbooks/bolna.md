@@ -17,8 +17,8 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 
 1. Make an account at platform.bolna.ai. Add money: **+** beside the wallet, INR, from $10. An unpaid
    account can call only verified numbers, two at a time.
-2. Settings, Developers: make an API key. In our ops console, Keys and secrets, save it as
-   `bolna_api_key` and press Test.
+2. Settings, Developers: make an API key. In our ops console, Credentials and keys, save it as
+   `bolna_api_key`, after **Test with the vendor**.
 3. Save `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key` in our console. We put them into
    Bolna. **Check** Settings, Integrations in Bolna: Sarvam, Google and Cartesia must all be listed. With
    one missing, Bolna uses and bills its own.
@@ -50,8 +50,8 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 
 ## Changing the key
 
-Make the new key in Bolna, save it in our console, press Test, then delete the old one in Bolna. The next
-request uses the new one. Nothing is restarted.
+Make the new key in Bolna, put it in our console, press **Test with the vendor**, save it, then delete the old
+one in Bolna. The next request uses the new one. Nothing is restarted.
 
 ## Someone asks to be erased
 

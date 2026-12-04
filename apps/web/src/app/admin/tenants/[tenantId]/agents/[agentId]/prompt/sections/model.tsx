@@ -19,7 +19,7 @@ import { ModelBandControl } from "./modelBand";
  * voice key. A model nobody has checked yet carries the control that records it. The client
  * never sees this list, and chooses no model at all on this platform.
  *
- * On an engine that runs our own models the account's tier decides, so this points there.
+ * On an engine that runs our own models it is not chosen here; the account's page says where.
  */
 export function ModelPanel({
   tenantId,
@@ -41,13 +41,13 @@ export function ModelPanel({
       </p>
       {ownModels ? (
         <p className="text-body text-ink-muted">
-          This voice platform runs Calevate&apos;s own models, chosen by the account&apos;s
-          tier.{" "}
+          This voice platform runs Calevate&apos;s own models, which are not chosen for one
+          agent.{" "}
           <Link
             href={`/admin/tenants/${tenantId}/llm-model`}
             className="font-medium underline underline-offset-2 hover:text-ink"
           >
-            Open the account&apos;s AI model
+            See what it answers with
           </Link>
         </p>
       ) : (

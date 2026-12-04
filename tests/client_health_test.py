@@ -65,6 +65,7 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, create_org_with_receptionist, fund_wallet
+from tests.forwarding_fixtures import add_line, give_calevate_number
 
 pytestmark = [pytest.mark.rls]
 
@@ -344,6 +345,34 @@ async def test_a_real_collapse_on_a_real_baseline_is_a_stop() -> None:
     assert row is not None and row.volume.basis == "measured"
     assert row.volume.calls_7d == 0
     assert row.volume.calls_prev_7d == TREND_BASELINE_MIN + 5
+
+
+async def test_our_own_forwarding_checks_do_not_make_a_quiet_account_look_busy() -> None:
+    account = await _account()
+    await _calls(account, count=30, days_ago=10)
+    await _calls(account, count=30, days_ago=2)
+    await give_calevate_number(account.tenant_id, await _agent_id(account))
+    line = await add_line(account.tenant_id)
+    async with tenant_session(account.tenant_id) as session:
+        check = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO forwarding_tests (id, tenant_id, line_id, status, settled_at) "
+                "VALUES (:i, :t, :l, 'settled', now())"
+            ),
+            {"i": check, "t": account.tenant_id, "l": line.id},
+        )
+        # Every call of the last week was one of ours.
+        await session.execute(
+            text(
+                "UPDATE calls SET forwarding_test_id = :c "
+                "WHERE started_at > now() - interval '7 days'"
+            ),
+            {"c": check},
+        )
+    row = await _judge(account)
+    assert _signal(row, "calls_stopped") is not None
+    assert row is not None and row.volume.calls_7d == 0
 
 
 async def test_a_steady_account_carries_no_trend_signal() -> None:

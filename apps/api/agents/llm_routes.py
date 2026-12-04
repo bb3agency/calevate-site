@@ -54,7 +54,10 @@ from apps.api.agents.llm_tiers import (
     LLM_TIER_DESCRIPTIONS,
     LLM_TIER_LABELS,
     TIER_INCLUDED_NOTE,
+    ModelChosenOn,
     available_tiers,
+    model_chosen_on,
+    refuse_unused_account_model,
     resolve_tier_choice,
     tier_label,
     tier_of_model,
@@ -147,6 +150,9 @@ class LlmDefaultsOut(BaseModel):
 
     #: The account's own choice. `null` means it follows the platform — NOT "no model".
     default_llm_model: str | None
+    #: `account`: this choice is the one calls follow. `engine` and `agent`: the model is chosen
+    #: there on the engine in use, and only clearing an old choice is taken here.
+    chosen_on: ModelChosenOn
     #: What agents that name no model of their own will actually run. Never null.
     effective_default: str
     available: list[LlmModelOptionOut]
@@ -283,6 +289,7 @@ async def _read_defaults(session: AsyncSession) -> LlmDefaultsOut:
         )
     return LlmDefaultsOut(
         default_llm_model=chosen,
+        chosen_on=model_chosen_on(),
         effective_default=resolved.model,
         available=[
             LlmModelOptionOut(
@@ -563,6 +570,7 @@ async def admin_set_llm_default(
     model = validate_llm_model(
         payload.default_llm_model, field="default_llm_model", audience="operator"
     )
+    refuse_unused_account_model(model)
     async with tenant_session(org_id) as scoped:
         changed = await _write_default(scoped, tenant_id=org_id, model=model)
         # In the SAME transaction as the write, so the entry cannot be missing for a change

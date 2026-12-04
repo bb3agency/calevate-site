@@ -235,3 +235,9 @@ def test_no_tier_is_chosen_where_our_keys_run_the_call() -> None:
     for name in ("bolna", "pipecat"):
         with selected(FakeEngine(name=name)):
             assert not llm_tiers.tiers_choosable()
+            assert llm_tiers.model_chosen_on() == "engine"
+            # An operator's choice for a client changed no call either, and said it would.
+            with pytest.raises(ProblemError) as refused:
+                llm_tiers.refuse_unused_account_model("gpt-4o-mini")
+            assert refused.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
+            llm_tiers.refuse_unused_account_model(None)

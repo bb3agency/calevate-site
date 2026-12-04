@@ -60,6 +60,13 @@ describe("announcement draft rules", () => {
     );
   });
 
+  it("refuses an end that has passed, whether or not a start is set", () => {
+    const over = { ...EMPTY_DRAFT, message: "ok", endsAt: "2020-01-02T10:00" };
+    for (const startsAt of ["", "2020-01-01T10:00"]) {
+      expect(validateDraft({ ...over, startsAt }).endsAt).toBe("Pick an end that is still to come.");
+    }
+  });
+
   it("sends IST times with the instant they mean, and an unchosen start as now", () => {
     const body = createInput({ ...EMPTY_DRAFT, message: "Hi", startsAt: "2026-10-25T09:00", endsAt: "" });
     expect(body.starts_at).toBe("2026-10-25T03:30:00.000Z");

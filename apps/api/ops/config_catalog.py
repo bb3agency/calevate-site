@@ -1185,14 +1185,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Assistant: quick answers model",
         "The Gemini model the in-app assistant answers and looks things up with.",
     ),
-    "script_edit_repair_rounds": _m(
-        "language-models",
-        "assistant",
-        "Assistant: repairs on a script change",
-        "Times Pip may fix its own change to a script before keeping only the parts that pass.",
-        details="Each round uses the client's AI allowance. A part still broken after the last "
-        "round is put back as the owner had it and listed for them.",
-    ),
     "campaign_script_repair_rounds": _m(
         "language-models",
         "assistant",
@@ -1931,14 +1923,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Calls read for an agent's habits",
         "The agent's newest calls read for the words it keeps using.",
     ),
-    "script_mistake_repair_passes": _m(
-        "healer",
-        "script-fixes",
-        "Repairs Pip spends on lines that cause mistakes",
-        "Rounds Pip may spend rewriting lines the mistake checks find in a script it wrote.",
-        details="Each round uses the client's AI allowance. 0 checks the lines and shows the owner "
-        "what is left, with no extra round.",
-    ),
     "call_mistakes_shown": _m(
         "healer",
         "script-fixes",
@@ -2495,9 +2479,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
-    "script_mistake_repair_passes": ControlHint(unit="rounds"),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
-    "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
     "copilot_number_check_retries": ControlHint(unit="times", help="0 to 3."),

@@ -178,6 +178,7 @@ function healthy(): Routes {
     // The operator's per-agent model column reads the admin model view (D-680).
     [`/v1/admin/organizations/${TENANT}/llm-defaults`]: {
       default_llm_model: null,
+      chosen_on: "account",
       effective_default: "gpt-4o-mini",
       available: [],
       agents: [],

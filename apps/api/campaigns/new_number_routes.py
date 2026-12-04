@@ -251,6 +251,8 @@ class JourneyOut(Strict):
     note: str | None
     #: When the client was last written to about the step it is on now.
     told_at: datetime | None
+    #: Nothing of it is with a phone company yet, so its number can be planned on another platform.
+    can_change_engine: bool
 
 
 class JourneysOut(Strict):
@@ -329,6 +331,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         certificate_came=journey.certificate_came,
         note=task.ask_note if task else None,
         told_at=task.told_at if task and task.told_step == journey.step else None,
+        can_change_engine=journey.can_change_engine,
     )
 
 
@@ -485,6 +488,42 @@ async def read_one_new_number(
         ],
         wanted=_wanted_out(wanted, rows),
     )
+
+
+class ChangeEngineIn(Strict):
+    engine: OwnKeyEngineName
+
+
+@admin_router.put(
+    "/{tenant_id}/engine",
+    response_model=JourneyOut,
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="Plan this client's number on another platform, before anything was filed (audited)",
+    description=(
+        "Refused with `new_number_already_under_way` once its documents were sent or it has a "
+        "number. The client is told nothing: no message to it names a platform."
+    ),
+)
+async def change_number_engine(
+    tenant_id: UUID, payload: ChangeEngineIn, request: Request, principal: Operator
+) -> JourneyOut:
+    engine = new_numbers.engine_choice(payload.engine)
+    assert engine is not None
+    async with tenant_session(tenant_id) as scoped:
+        if not await tenant_exists(scoped, tenant_id):
+            raise ProblemError.not_found("Client")
+        journey = await new_numbers.change_engine(scoped, tenant_id=tenant_id, engine=engine)
+        await write_audit(
+            scoped,
+            action="new_number.engine_changed",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"engine": engine},
+        )
+        return _journey_out(journey)
 
 
 class SendPapersIn(Strict):

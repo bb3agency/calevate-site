@@ -61,7 +61,8 @@ export function SetupStep({
 
 function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
   const config = useOpsConfig();
-  if (config.error !== null) {
+  // Once read, a later failed read keeps the rows: one of them may be open and half typed.
+  if (config.error !== null && !config.data) {
     return <ProblemNotice error={config.error} onRetry={() => void config.refetch()} />;
   }
   if (!config.data) return <Skeleton rows={keys.length} label="Reading the settings" />;
@@ -87,7 +88,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   if (access.refused) {
     return <p className="max-w-prose text-body text-ink-muted">{access.reason}</p>;
   }
-  if (held.error !== null) {
+  if (held.error !== null && !held.data) {
     return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
   }
   if (!held.data) return <Skeleton rows={keys.length} label="Reading which keys are saved" />;

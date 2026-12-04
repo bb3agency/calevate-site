@@ -17,8 +17,8 @@ request.
    choice means a new account.
 2. Add money and complete the account's own checks.
 3. On the console's home page: copy the Auth ID into **Plivo Auth ID** (Platform configuration, Our own call
-   loop) and save the Auth Token as `plivo_auth_token` in Keys and secrets. Save the ID first, because Test
-   needs both. Press Test.
+   loop) and save it. Then put the Auth Token in as `plivo_auth_token` in Credentials and keys, press **Test
+   with the vendor**, which needs the ID, and save.
 4. **Our own business first.** Plivo reads the first application of an account for our billing address, and
    it must be **signed and carry the company seal**. File it for our own account from **New numbers** (next
    section) with such a copy of the certificate. The clients' follow.
@@ -31,9 +31,10 @@ request.
 1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and
    the server for the account's region (Mumbai is `api.in.exotel.com`).
 2. In our console set **Exotel account SID** and **Exotel API address**, and save `exotel_api_key` and
-   `exotel_api_token`. Each is tested together with the other, so save both and then press Test.
+   `exotel_api_token`. They are checked as a pair, so save the first and press **Test with the vendor** on the
+   second before saving it.
 3. **Make the flow by hand.** Its API cannot. On Switch engine, open **Our own call loop**, then Phone
-   carrier, and press **Show our addresses**. They hold a secret, so paste them into Exotel and nowhere
+   carrier, choose Exotel there, and press **Show our addresses**. They hold a secret, so paste them into Exotel and nowhere
    else.
 
    In Exotel's App Bazaar make a flow with one **Voicebot** step and give that step the address. Put the
@@ -110,7 +111,7 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 |---|---|---|
 | A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call loop** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
 | The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel) |
-| Nothing is dialled; "not set up" names a key | A credential is missing for the chosen carrier | Keys and secrets, then `/healthz/ready` |
+| Nothing is dialled; "not set up" names a key | A credential is missing for the chosen carrier | Credentials and keys, then `/healthz/ready` |
 | Plivo refuses a call with hang-up code 4590 | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
 | Calls are refused when busy | The account's limit on calls at once or calls a second | Lower **Simultaneous calls on our call loop**, or ask the carrier to raise it |
@@ -118,8 +119,8 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 
 ## Changing a carrier key
 
-Make the new one at the carrier, save it in our console, press Test, then delete the old one. The next
-request uses it. Calls in progress are not touched: the loop holds no carrier key.
+Make the new one at the carrier, put it in our console, press **Test with the vendor**, save it, then delete
+the old one. The next request uses it. Calls in progress are not touched: the loop holds no carrier key.
 
 ## Changing the intake key
 

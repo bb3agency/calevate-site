@@ -316,13 +316,9 @@ mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,
 longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
 its habits' words. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
-fix the healer put live itself. D-989 (13 Nov 2026) adds `script_mistake_repair_passes` (2,
-live), the repair rounds Pip may spend on the lines the mistake checks still find in a script
-it wrote (`apps/workers/script_proposal.py`, 0 checks and reports only); its sweep settings
-`script_check_sweep_*` were retired by D-1005 with the sweep. Under Assistant, `script_edit_repair_rounds`
-(2, 1 to 5, live) is how many times Pip may repair its own change to a script, when a part
-breaks a rule or the answer comes back in the wrong shape, before the parts still broken are
-put back as the owner had them (`apps/workers/script_assist.ask_json`).
+fix the healer put live itself. D-989's `script_check_sweep_*` were retired by D-1005 with the
+sweep, and its `script_mistake_repair_passes`, with `script_edit_repair_rounds`, on 3 Dec 2026:
+nothing read either since the script rebuild.
 `campaign_delete_started` (on, live, high risk) lets a client delete an archived campaign that
 already called people, for the build phase only (founder, 16 Nov 2026); its calls, recordings,
 charges and ledgers stay, its list of people and materials go (`campaigns/archive.delete_campaign`).

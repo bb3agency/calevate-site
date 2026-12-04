@@ -20,6 +20,7 @@ import {
   type CreditLot,
   type OverridePack,
 } from "@/lib/api/creditLots";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /**
  * SELL THIS LOT AT ANOTHER PACK'S RATES — the founding-client promotion, and every
@@ -77,6 +78,7 @@ export function OverrideForm({
     ...NO_OVERRIDE,
     lotId: initialLotId ?? "",
   }));
+  useUnsavedGuard(`${draft.reason}${draft.confirm}`.trim() !== "");
   const apply = useApplyLotOverride(tenantId);
   // `WriteFailure` above the form owns the refusal, which may be a step-up answer.
   const applyFeedback = useActionFeedback(apply, { errorDisplay: "inline" });

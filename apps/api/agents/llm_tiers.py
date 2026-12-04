@@ -27,7 +27,7 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, get_args
+from typing import Final, Literal, get_args
 from uuid import UUID
 
 from calevate_shared.config import OWN_KEY_ENGINES
@@ -194,8 +194,35 @@ def tiers_choosable() -> bool:
     operator (founder, 11 Oct 2026, D-750). Refusing a choice, rather than storing one that
     changes nothing, keeps the screen from claiming a control it does not have. Clearing a
     choice (`None`) stays allowed so an old one can be removed."""
+    return model_chosen_on() == "account"
+
+
+#: Where the model a call answers with is chosen on the engine in use: for every agent at once on
+#: the engine's own page, agent by agent, or by the account's default.
+ModelChosenOn = Literal["engine", "agent", "account"]
+
+
+def model_chosen_on() -> ModelChosenOn:
     engine = get_engine()
-    return engine.name not in OWN_KEY_ENGINES and not isinstance(engine, HoldsCatalogue)
+    if engine.name in OWN_KEY_ENGINES:
+        return "engine"
+    return "agent" if isinstance(engine, HoldsCatalogue) else "account"
+
+
+def refuse_unused_account_model(model: str | None) -> None:
+    """An operator's account default changes no call where the model is chosen elsewhere, so it is
+    refused rather than stored. Clearing an old one stays allowed."""
+    if model is None or tiers_choosable():
+        return
+    raise ProblemError(
+        kind="business_rule",
+        code=TIER_NOT_CHOSEN_HERE,
+        title="The language model is not chosen for a client here",
+        detail="On the engine in use, a client's own model changes none of its calls.",
+        remediation="Choose the model on the engine's page."
+        if model_chosen_on() == "engine"
+        else "Choose the model on each agent's page.",
+    )
 
 
 def resolve_tier_choice(
@@ -314,6 +341,7 @@ __all__ = [
     "TIER_INCLUDED_NOTE",
     "TIER_NOT_CHOSEN_HERE",
     "UNTIERED_LABEL",
+    "ModelChosenOn",
     "TierOption",
     "available_tiers",
     "client_model_label",
@@ -322,6 +350,8 @@ __all__ = [
     "engine_model_for_token",
     "engine_model_from_client",
     "engine_model_token",
+    "model_chosen_on",
+    "refuse_unused_account_model",
     "resolve_agent_tier",
     "resolve_tier_choice",
     "tier_label",

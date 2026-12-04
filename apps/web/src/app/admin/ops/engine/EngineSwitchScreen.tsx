@@ -134,7 +134,7 @@ function Board({ state }: { state: EngineSwitch }) {
 
 /** What a switch leaves to a person: a number cannot move. Who, and what next, is New numbers'. */
 function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
-  const left = useClientsToMove();
+  const left = useClientsToMove(inUse.engine);
   if (left.error !== null) {
     return <ProblemNotice error={left.error} onRetry={() => void left.refetch()} />;
   }
@@ -146,7 +146,12 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
       </h2>
       <p className="max-w-prose text-body text-ink-muted">
         {inUse.label} cannot use their old numbers
-        {left.data.without > 0 ? `, and ${left.data.without} of them have no other yet` : ""}.
+        {left.data.without === 0
+          ? ""
+          : left.data.without === left.data.clients
+            ? ", and nobody has another yet"
+            : `, and ${left.data.without} of them have no other yet`}
+        .
       </p>
       <Link href="/admin/new-numbers" className={SECONDARY_BUTTON}>
         Open New numbers

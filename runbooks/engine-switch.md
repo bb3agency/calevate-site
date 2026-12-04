@@ -17,7 +17,8 @@ beside the engine. Each thing it needs is a step on that page, with the keys and
 `bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from. The call loop's shared
 secret is ours: **Make one** on its row, copy it, and put it on the loop's server too.
 
-1. **Account key or phone carrier, and where our call loop runs.** Press Test before saving a key.
+1. **Account key or phone carrier, and where our call loop runs.** Press **Test with the vendor**
+   before saving a key.
 2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
 3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
 4. **Language model.** The model calls answer with needs its price. Publishing refuses one without, so
@@ -26,12 +27,13 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
    `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
 6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
-   published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
-   speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
+   published, `Studio minute` before a Studio one. `Phone line only` is the phone company's own minute: without it
+   a call put through to a person has no cost, so the step waits for it too. The number rent is on Platform configuration, Per-minute rates.
 7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
    speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
-Then press **Check now**: it asks each account whether it answers.
+Then press **Check now**: it asks the phone company or Bolna, our call loop, Sarvam, Google and Cartesia
+whether each answers with the key saved here. A tick on a step says only that something is saved.
 
 **The rate card** (Billing and pricing) is judged at the engine in use, so look again after the switch.
 Published parts put Clear on Bolna near ₹3.85 a minute before our model. **How many calls at once** is the
