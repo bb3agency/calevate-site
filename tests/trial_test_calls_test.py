@@ -907,6 +907,29 @@ async def test_a_clear_test_call_is_not_counted_against_studio_by_another_route_
         )
 
 
+async def test_the_studio_limit_holds_for_an_agent_on_the_engine_not_in_use(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Agents move one at a time (D-1097), and each dials on the engine it is on."""
+    monkeypatch.setattr(get_settings(), "trial_studio_minutes", 1)
+    tenant_id, agent_id = await _trial_tenant()
+    await _on_studio(tenant_id, agent_id, key="byok_llm_voice")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE engine_agent_routes SET engine = 'pipecat' WHERE agent_id = :a"),
+            {"a": agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
+                "trial_call, status, duration_s, created_at, updated_at) VALUES (:id, :t, :a, :e, "
+                "'outbound', '+919876543210', true, 'completed', 60, now(), now())"
+            ),
+            {"id": uuid7(), "t": tenant_id, "a": agent_id, "e": uuid.uuid4().hex},
+        )
+    assert await _refusal(tenant_id, agent_id) == "trial_studio_minutes_used"
+
+
 @pytest.mark.parametrize("key", ["byok_voice", "byok_llm_voice"])
 async def test_studio_test_calls_stop_at_the_trials_studio_minutes(
     monkeypatch: pytest.MonkeyPatch, key: str
