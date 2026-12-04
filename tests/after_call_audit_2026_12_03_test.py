@@ -10,10 +10,13 @@ from uuid import UUID
 import pytest
 from apps.api.actions import in_call
 from apps.api.actions.execution import CallFacts, ExecutionResult, caller_of_call
+from apps.api.analytics import service as analytics
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.crm import service as crm_service
+from apps.api.crm.performance import performance
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.main import app
@@ -30,7 +33,14 @@ from tests.journey_audit_2026_11_10_e2_test import _BUSINESS, _GIVEN, _publish
 from tests.lead_ingest_test import SECRET as INGEST_SECRET
 from tests.lead_ingest_test import _tenant_with_ingest
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _stub_storage
-from tests.postcall_crm_events_test import reads_as, subscribe
+from tests.postcall_crm_events_test import (
+    BROWSING,
+    READY,
+    give_agent_outcomes,
+    on_a_line,
+    reads_as,
+    subscribe,
+)
 
 _stub_storage = _stub_storage
 
@@ -188,7 +198,21 @@ async def test_the_feed_names_a_finished_call_once_and_says_when_its_result_chan
     calls = [r[0] for r in await _rows(tenant_id, _FEED, c=call_id) if r[0].startswith("call.c")]
     assert calls == ["call.completed"]
 
-    await _set(tenant_id, "UPDATE calls SET outcome_tag = 'hung_up_early' WHERE id = :c", c=call_id)
+    await _set(tenant_id, "DELETE FROM call_extractions WHERE call_id = :c", c=call_id)
+    await on_a_line(tenant_id, call_id)
+    await give_agent_outcomes(tenant_id, [READY, BROWSING])
+    reads_as(monkeypatch, "ready_to_buy")
+    tell = integrations.enqueue_call_update
+
+    async def _dies(*_a: Any, **_kw: Any) -> int:
+        raise RuntimeError("the worker went away")
+
+    monkeypatch.setattr(integrations, "enqueue_call_update", _dies)
+    with pytest.raises(Retry):
+        await _run_pipeline(tenant_id, call_id, execution_id)
+    monkeypatch.setattr(integrations, "enqueue_call_update", tell)
+    # The new result was stored by the run that died, and is still told by the next one.
+    await _run_pipeline(tenant_id, call_id, execution_id)
     await _run_pipeline(tenant_id, call_id, execution_id)
     told = [r[0] for r in await _rows(tenant_id, _FEED, c=call_id)]
     assert told.count("call.completed") == 1
@@ -434,3 +458,70 @@ async def test_a_form_filled_again_is_a_change_to_the_lead_not_a_new_one() -> No
         "WHERE event_type LIKE 'lead.%' ORDER BY created_at, id",
     )
     assert [tuple(r) for r in told] == [("lead.created", "new"), ("lead.updated", "hot")]
+
+
+async def test_a_reread_that_died_part_way_is_finished_by_its_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, call_id = await _failed_call(
+        "rereaddies", monkeypatch, events=["call.completed", "call.updated"]
+    )
+    reads_as(monkeypatch, "ready_to_buy")
+    tell = integrations.enqueue_call_update
+
+    async def _dies(*_a: Any, **_kw: Any) -> int:
+        raise RuntimeError("the worker went away")
+
+    monkeypatch.setattr(integrations, "enqueue_call_update", _dies)
+    with pytest.raises(Retry):
+        await extraction_reread.reread_call_extraction({"job_try": 1}, _payload(tenant_id, call_id))
+    monkeypatch.setattr(integrations, "enqueue_call_update", tell)
+    assert (
+        await extraction_reread.reread_call_extraction({"job_try": 2}, _payload(tenant_id, call_id))
+        == "reread"
+    )
+    told = [r[0] for r in await _rows(tenant_id, _FEED, c=call_id)]
+    assert told.count("call.updated") == 1
+    assert await _outbox_rows("run_after_call_actions", {"call_id": str(call_id), "read": True})
+
+
+# --- our own forwarding check is nobody's call --------------------------------------------
+
+
+async def test_a_forwarding_check_is_in_no_list_or_count_and_nobody_is_told_of_it() -> None:
+    tenant_id, execution_id, call_id = await _completed_call("checkhidden", caller=_BUSINESS)
+    await _publish(tenant_id)
+    await subscribe(tenant_id, ["call.completed"])
+    line = (await _rows(tenant_id, "SELECT id FROM forwarded_lines"))[0][0]
+    await _set(
+        tenant_id,
+        "INSERT INTO forwarding_tests (id, tenant_id, line_id, status, placed_at, "
+        "window_ends_at) SELECT :i, :t, :l, 'ringing', COALESCE(started_at, now()) "
+        "- interval '1 minute', now() + interval '5 minutes' FROM calls WHERE id = :c",
+        i=uuid7(),
+        t=tenant_id,
+        l=line,
+        c=call_id,
+    )
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    await _set(
+        tenant_id,
+        "UPDATE calls SET ended_at = now() - interval '20 minutes' WHERE id = :c",
+        c=call_id,
+    )
+    marked = await _rows(
+        tenant_id, "SELECT forwarding_test_id IS NOT NULL, crm_notified_at FROM calls"
+    )
+    assert [tuple(r) for r in marked] == [(True, None)]
+    assert await _rows(tenant_id, _FEED, c=call_id) == []
+    snapshot = await get_engine().get_execution(execution_id)
+    assert await pipeline._pipeline_settled("fake", snapshot) == "settled", (
+        "a check that was never to be sent is not a pipeline that did not finish"
+    )
+    async with tenant_session(tenant_id) as session:
+        assert await crm_service.list_calls(session) == []
+        assert (await crm_service.dashboard(session)).calls_7d == 0
+        assert (await performance(session))["funnel"]["calls"] == 0
+        window = analytics.resolve_window(days=7, to=None)
+        line_out = await analytics.timeline(session, window=window, agent_id=None, test_calls=True)
+        assert line_out.calls == 0

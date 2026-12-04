@@ -492,16 +492,30 @@ def call_completed_event_id(call_id: UUID | str) -> UUID:
     return feed.once_event_id(f"{CALL_COMPLETED_EVENT}:{call_id}")
 
 
-async def call_completed_told(session: AsyncSession, call_id: UUID) -> bool:
-    """Has this call's `call.completed` been written, for an endpoint or for the feed alone?"""
-    return bool(
-        (
-            await session.execute(
-                text("SELECT EXISTS (SELECT 1 FROM integration_events WHERE id = :id)"),
-                {"id": call_completed_event_id(call_id)},
-            )
-        ).scalar()
-    )
+async def enqueue_call_update(
+    session: AsyncSession, *, tenant_id: UUID, data: dict[str, Any]
+) -> int:
+    """`call.updated` when the call's result is not the one last told, and nothing when it is, or
+    when the call was never told at all.
+
+    Judged against the last event itself, in the transaction that writes the next: a run that
+    stored a new result and died before telling it finds the old one still told, and tells it."""
+    last = (
+        await session.execute(
+            text(
+                "SELECT data ->> 'outcome', data ->> 'business_outcome' FROM integration_events "
+                "WHERE call_id = :cid AND event_type = ANY(:events) "
+                "ORDER BY txid DESC, created_at DESC LIMIT 1"
+            ),
+            {
+                "cid": UUID(str(data["call_id"])),
+                "events": [CALL_COMPLETED_EVENT, CALL_UPDATED_EVENT],
+            },
+        )
+    ).first()
+    if last is None or (last[0], last[1]) == (data["outcome"], data["business_outcome"]):
+        return 0
+    return await enqueue_event(session, tenant_id=tenant_id, event=CALL_UPDATED_EVENT, data=data)
 
 
 async def enqueue_events(

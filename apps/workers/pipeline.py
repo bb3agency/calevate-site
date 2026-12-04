@@ -221,7 +221,11 @@ from apps.workers import (
     storage,
 )
 from apps.workers import extraction as extraction_module
-from apps.workers.after_call_callbacks import book_requested_callback, callback_number
+from apps.workers.after_call_callbacks import (
+    book_requested_callback,
+    callback_number,
+    number_to_ring,
+)
 from apps.workers.caller_evidence import brief_texts, without_borrowed
 from apps.workers.caller_name import self_names, without_self_names
 from apps.workers.engine_charges import reconcile_call_charge
@@ -1332,12 +1336,13 @@ async def _copy_recording_once(
             await session.execute(
                 text(
                     f"UPDATE calls SET {column} = :key, updated_at = now() "
-                    f"WHERE id = :id AND tenant_id = :tid AND {column} IS NULL RETURNING id"
+                    f"WHERE id = :id AND tenant_id = :tid AND {column} IS NULL "
+                    "RETURNING forwarding_test_id IS NULL"
                 ),
                 {"key": key, "id": call_id, "tid": tenant_id},
             )
         ).first()
-        if stored is not None and leg == "call":
+        if stored is not None and stored[0] and leg == "call":
             # Only the run that set the pointer tells the client's CRM, in the same
             # transaction, so a retried copy never announces the recording twice (D-670).
             await integrations.enqueue_event(
@@ -1692,7 +1697,27 @@ async def _run_post_call_stages(
                 outcome=await _archive_engine_document(tenant_id, call_id, execution_id, snapshot),
             )
 
-    # STEP 1 — the recording copy starts first, always, and runs BESIDE the stages below
+    # STEP 1e — a forwarded number (D-746): is this inbound call our forwarding test
+    # arriving (its minutes are then ours and it files no lead), or a forwarded call that
+    # showed the client's own number instead of the caller's? Before the hand-over's call
+    # back (1d), the lead and the meter, which all read the answer off the call row, and before
+    # the recording (1), which tells the client's systems of one only for a call of theirs.
+    if snapshot.direction == "inbound":
+        with span("pipeline.forwarded_line", call_id=str(call_id)) as stage:
+            async with tenant_session(tenant_id) as session:
+                claim = await claim_inbound_call(
+                    session,
+                    call_id=call_id,
+                    from_e164=_party_e164(snapshot.from_e164),
+                    started_at=snapshot.started_at,
+                )
+            set_span_attributes(
+                stage,
+                forwarding_test=claim.test_id is not None,
+                caller_hidden=claim.caller_hidden,
+            )
+
+    # STEP 1 — the recording copy starts first, and runs BESIDE the stages below
     # rather than in front of them. It is the one stage that waits on a third party (up to
     # `storage.RECORDING_FETCH_DEADLINE_S`, or a "not ready yet" deferral of up to five
     # minutes), and nothing up to the CRM fan-out reads what it writes, so in line it held
@@ -1713,25 +1738,6 @@ async def _run_post_call_stages(
             set_span_attributes(
                 stage,
                 outcome=await _archive_engine_document(tenant_id, call_id, execution_id, snapshot),
-            )
-
-    # STEP 1e — a forwarded number (D-746): is this inbound call our forwarding test
-    # arriving (its minutes are then ours and it files no lead), or a forwarded call that
-    # showed the client's own number instead of the caller's? Before the hand-over's call
-    # back (1d), the lead and the meter, which all read the answer off the call row.
-    if snapshot.direction == "inbound":
-        with span("pipeline.forwarded_line", call_id=str(call_id)) as stage:
-            async with tenant_session(tenant_id) as session:
-                claim = await claim_inbound_call(
-                    session,
-                    call_id=call_id,
-                    from_e164=_party_e164(snapshot.from_e164),
-                    started_at=snapshot.started_at,
-                )
-            set_span_attributes(
-                stage,
-                forwarding_test=claim.test_id is not None,
-                caller_hidden=claim.caller_hidden,
             )
 
     # STEP 1d — the HUMAN LEG, if this call had one (D-533). Before the transcript because
@@ -1838,7 +1844,6 @@ async def _run_post_call_stages(
         set_span_attributes(stage, recording_notice_filed=filed)
 
     business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
-    result_before = await outcomes_now(tenant_id, call_id)
     # STEP 3a — where the call got to against its script's steps, before the extraction
     # that must agree with it.
     facts = await _step_facts(tenant_id, call_id, snapshot, spec, business_outcomes)
@@ -2016,21 +2021,16 @@ async def _run_post_call_stages(
             summary=reading.summary,
             business_outcome=business_outcome,
         )
-        result = (call_outcome, business_outcome.key if business_outcome else None)
-        if (
-            snapshot.status == "completed"
-            and result != result_before
-            and await integrations.call_completed_told(session, call_id)
-        ):
-            # The whole record came after the one this call was first settled from (a late
-            # part of a call put through to a person), and reads differently.
-            await integrations.enqueue_event(
-                session,
-                tenant_id=tenant_id,
-                event=integrations.CALL_UPDATED_EVENT,
-                data=completed,
-            )
-        if snapshot.status == "completed" and not await _crm_already_notified(session, call_id):
+        # Our own check that a forwarded number reaches the agent is nobody's call (D-746): the
+        # client's systems hear nothing of it, and `_pipeline_settled` expects nothing sent.
+        theirs = snapshot.status == "completed" and not await _our_forwarding_check(
+            session, call_id
+        )
+        if theirs:
+            # The whole record can come after the one this call was first settled from (a late
+            # part of a call put through to a person), and read differently.
+            await integrations.enqueue_call_update(session, tenant_id=tenant_id, data=completed)
+        if theirs and not await _crm_already_notified(session, call_id):
             written = await integrations.enqueue_event(
                 session,
                 tenant_id=tenant_id,
@@ -2078,7 +2078,14 @@ async def _run_post_call_stages(
             session,
             tenant_id=tenant_id,
             call_id=call_id,
-            phones=(snapshot.from_e164, snapshot.to_e164),
+            phones=(
+                snapshot.from_e164,
+                snapshot.to_e164,
+                # The number the caller gave, on a forwarded call that showed the business's.
+                await number_to_ring(
+                    session, call_id, None, extraction.data if extraction is not None else {}
+                ),
+            ),
         )
 
         # STEP 10 — the language pass, LAST (D-931, founder 29 Oct 2026): English for the
@@ -2607,6 +2614,17 @@ async def _crm_already_notified(session: AsyncSession, call_id: UUID) -> bool:
         )
     ).first()
     return row is not None and row[0] is not None
+
+
+async def _our_forwarding_check(session: AsyncSession, call_id: UUID) -> bool:
+    return bool(
+        (
+            await session.execute(
+                text("SELECT forwarding_test_id IS NOT NULL FROM calls WHERE id = :cid"),
+                {"cid": call_id},
+            )
+        ).scalar()
+    )
 
 
 async def _mark_crm_notified(session: AsyncSession, call_id: UUID) -> None:
@@ -3736,21 +3754,6 @@ async def _record_outcome(
             {"outcome": outcome, "cid": call_id, "tid": tenant_id},
         )
     return outcome
-
-
-async def outcomes_now(tenant_id: UUID, call_id: UUID) -> tuple[str | None, str | None]:
-    """The results on the call row: what a later reading of the same call is compared with."""
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT outcome_tag, business_outcome FROM calls "
-                    "WHERE id = :cid AND tenant_id = :tid"
-                ),
-                {"cid": call_id, "tid": tenant_id},
-            )
-        ).first()
-    return (row[0], row[1]) if row is not None else (None, None)
 
 
 async def _campaign_goal(tenant_id: UUID, call_id: UUID) -> str | None:
@@ -6366,7 +6369,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     # same-named method inherit this function's safety verdict. Written
                     # the other way, this line fails the injection guard.
                     "  EXISTS (SELECT 1 FROM outbound_webhooks w WHERE "
-                    f"    {subscribed_endpoint_sql('w')}) AS crm_fanout_owed, "
+                    f"    {subscribed_endpoint_sql('w')}) AND c.forwarding_test_id IS NULL "
+                    "    AS crm_fanout_owed, "
                     f"  {EXTRACTION_OWED_SQL} AS extraction_owed "
                     "FROM calls c "
                     "WHERE c.engine_call_id = :ecid AND c.tenant_id = :tid "
