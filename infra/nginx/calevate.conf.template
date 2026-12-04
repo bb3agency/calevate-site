@@ -711,6 +711,15 @@ server {
         include /etc/nginx/snippets/calevate-proxy.conf;
     }
 
+    # The caller lookup Bolna makes has the caller's number in its address, which the error log
+    # quotes whole when a request is limited or the API is restarting.
+    location = /v1/worker/engine-lookups/bolna {
+        error_log /var/log/nginx/error.log crit;
+        limit_req zone=worker burst=200 nodelay;
+        proxy_pass http://calevate_api;
+        include /etc/nginx/snippets/calevate-proxy.conf;
+    }
+
     # The voice engine's in-call actions and caller lookups (`/v1/worker/**`, authenticated
     # per agent by the app). Its own zone because every request arrives from the engine's
     # shared egress, so `client_api`'s per-person 300r/m would be a fleet-wide ceiling on

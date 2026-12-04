@@ -55,6 +55,21 @@ def test_a_credential_in_the_query_is_not_logged(uri: str) -> None:
     assert logged.startswith(uri.split("?", 1)[0] + "?")
 
 
+def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:
+    """Bolna asks who is calling with the number in the query (hard rule 6)."""
+    from apps.api.engine.bolna import LOOKUP_PATH
+
+    for uri in (
+        f"{LOOKUP_PATH}?contact_number=+919812345678&agent_id=a&execution_id=b",
+        f"{LOOKUP_PATH}?agent_id=a&contact_number=%2B919812345678",
+    ):
+        assert "9812345678" not in _logged("calevate_logged_uri", uri)
+    block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
+    quiet = re.search(r"location = " + re.escape(LOOKUP_PATH) + r" \{(.*?)\n    \}", block, re.S)
+    assert quiet and "error_log /var/log/nginx/error.log crit;" in quiet.group(1)
+    assert "limit_req zone=worker" in quiet.group(1)
+
+
 def test_an_oauth_return_page_does_not_leak_through_the_referer() -> None:
     referer = "https://app.calevate.tech/oauth/callback/hubspot?code=SECRET&state=SECRET"
     assert "SECRET" not in _logged("calevate_logged_referer", referer)
