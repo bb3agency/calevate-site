@@ -333,7 +333,12 @@ async def test_the_details_typed_for_one_call_win_over_a_field_of_the_same_name(
         )
     response = await _post(
         headers,
-        {"lead_id": str(lead_id), "agent_id": str(agent_id), "details": "Prefers mornings"},
+        {
+            "lead_id": str(lead_id),
+            "agent_id": str(agent_id),
+            "reason": "Confirm the visit",
+            "details": "Prefers mornings",
+        },
     )
     assert response.status_code == 200, response.text
     engine = get_engine()
