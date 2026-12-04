@@ -291,6 +291,23 @@ describe("one inbound line", () => {
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/actions`)).toEqual({ off: ["send_price_list"] });
   });
 
+  it("gives the way to verify when a number waits for the business check", async () => {
+    await renderClientPage(
+      linePage(),
+      lineRoutes(line(), {
+        [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: problem(422, {
+          type: "https://calevate.tech/problems/number_not_activated",
+          title: "We cannot do that",
+          detail: "We have not yet verified this business's identity.",
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add a number" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move it here" }));
+    const verify = await screen.findByRole("link", { name: "Verify your business" });
+    expect(verify.getAttribute("href")).toBe("/c/acme/verify-business");
+  });
+
   it("adds a number and says which line it moves from", async () => {
     const rendered = await renderClientPage(
       linePage(),

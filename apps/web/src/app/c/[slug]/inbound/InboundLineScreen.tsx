@@ -104,6 +104,8 @@ import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
+import { ApiProblem } from "@/lib/api/client";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -932,6 +934,11 @@ function NumbersSection({
               </ActionButton>
             </div>
             {feedback.error != null && <ProblemNotice error={feedback.error} />}
+            {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
+              <Link href={href(`/c/${session.orgSlug}/verify-business`)} className={SECONDARY_BUTTON_SM}>
+                Verify your business
+              </Link>
+            )}
           </div>
         )}
       </div>
