@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PhoneForwarded } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { useCallbackEligibility, useWriteAccess } from "@/lib/api/hooks";
 
 /** The eligibility rule for "a call back booked on this call is still to come". */
@@ -27,6 +27,7 @@ const TEST_CALL = "callback_test_call";
  * exists and someone else in the account can take it.
  */
 export function CallBackAction({
+  fix,
   eligibility,
   callHref,
   write,
@@ -35,6 +36,8 @@ export function CallBackAction({
   bookedShown = false,
   verdictSaysDone = false,
 }: {
+  /** Where the reason it cannot be called back is cleared, when a screen clears it. */
+  fix?: { href: string; label: string };
   eligibility: ReturnType<typeof useCallbackEligibility>;
   /** Make a call, pre-filled with this call. */
   callHref: string;
@@ -89,7 +92,14 @@ export function CallBackAction({
             {eligibility.data.reason}
           </p>
         )}
-        {lead}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden">
+          {fix && !repeats && (
+            <Link href={fix.href} className={SECONDARY_BUTTON_SM}>
+              {fix.label}
+            </Link>
+          )}
+          {lead}
+        </div>
       </div>
     );
   }

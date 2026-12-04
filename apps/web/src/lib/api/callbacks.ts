@@ -1,7 +1,7 @@
 /**
  * The call-backs promised to callers and leads (D-514, D-869, D-893).
  *
- * READ, MOVE AND CALL OFF, AND NO CREATE here: a call-back is booked by a caller mid-call
+ * READ, MOVE AND CANCEL, AND NO CREATE here: a call-back is booked by a caller mid-call
  * or on a lead (`swipe.ts`, "Call back later"), which keeps the person it is about. This
  * list changes when and whether one rings.
  *
@@ -95,7 +95,8 @@ export function useCancelCallback(
       apiRequest<ScheduledCallback>(session, `/v1/callbacks/${callbackId}`, {
         method: "DELETE",
       }),
-    onSuccess: () => refreshCallbacks(client, session.orgSlug),
+    // After a refusal too: it usually means the call-back rang or ended since this was read.
+    onSettled: () => refreshCallbacks(client, session.orgSlug),
   });
 }
 
@@ -117,7 +118,8 @@ export function useMoveCallback(
         method: "PATCH",
         body: { at },
       }),
-    onSuccess: () => refreshCallbacks(client, session.orgSlug),
+    // After a refusal too: it usually means the call-back rang or ended since this was read.
+    onSettled: () => refreshCallbacks(client, session.orgSlug),
   });
 }
 
