@@ -167,6 +167,14 @@ async def test_one_agent_tries_the_next_engine_and_comes_back(
     assert (await account.dial()).startswith("pipecat:"), "its calls must run where it is tried"
     trying = await engine_switch.agents_on("pipecat")
     assert account.agent_id in {agent.agent_id for agent in trying}
+    # What "Open" beside it on that list leads to: what it is told, on the engine it is tried on.
+    async with _client() as http:
+        told = await http.get(
+            f"/v1/admin/tenants/{account.tenant_id}/agents/{account.agent_id}/prompt/layers",
+            headers=headers,
+        )
+    assert told.status_code == 200, told.text
+    assert {"agent", "line", "campaign"} <= {one["kind"] for one in told.json()["holders"]}
 
     await move("bolna")
     assert _all_on(await account.refs(), "bolna")
