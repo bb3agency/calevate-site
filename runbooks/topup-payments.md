@@ -204,6 +204,10 @@ are ours: `no_payment_provider`, `provider_not_implemented:<name>`, `no_publisha
   refund id on the ledger (the guarantee).
 - No handler calls Razorpay or sends mail inline; emails and alert mails go through the
   outbox and the alert thread, so the 200 returns well inside Razorpay's 5-second timeout.
+- An event we refuse for what it says (a payment whose account or amount is not our order's, a
+  currency we do not take, a fee we cannot match) is acknowledged and alarmed
+  (`razorpay_money_unapplied`), never retried: settle it by hand. One we cannot read at all is
+  refused, so a fix inside 24 hours receives it.
 - Retries for 24 hours with backoff; then the webhook is disabled and the alert email is
   sent. Re-enable it in the dashboard after fixing the cause; reconciliation then catches up.
 
@@ -257,6 +261,10 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
   `auto_recharge_payment_unconfirmed`) is left pending, not failed: the bank may have been
   asked, so no second recharge starts until the webhook settles it or the 3 days pass. Check
   the order id from the log line in the Razorpay dashboard if the client asks.
+- An order the provider would not open (an outage, or a wrong key of ours) is nobody's failed
+  payment: nothing is counted or mailed, the next sweep tries again, and
+  `auto_recharge_sweep_crashed` is raised.
+- A suspended or closed account is never charged, nor one with a payment in dispute.
 - After `auto_recharge_max_failures` (default 3) failures in a row it switches off and the
   client is emailed (`auto_recharge_disabled`, attention).
 - A mandate the client pauses or cancels in their UPI app arrives as `token.paused` /
