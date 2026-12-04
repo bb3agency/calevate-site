@@ -305,6 +305,10 @@ NO_LADDER_NEEDED: dict[str, str] = {
         "after it, and the work it dropped — claimed contacts — is already recovered by "
         "`_reap_stuck_dialing` and by the claim CAS itself"
     ),
+    "cron:read_voice_loop": (
+        "every ten seconds, and it keeps only the loop's standing now: a retried reading "
+        "would be older than the next tick's"
+    ),
 }
 
 
