@@ -672,6 +672,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/application/check": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": _ONE_JOURNEY,
+    "PUT /v1/admin/new-numbers/{tenant_id}/engine": _ONE_JOURNEY,
     "GET /v1/forwarding": BoundedByConstruction(
         by=(
             "lines capped at `forwarding.models.MAX_LINES` per client, refused at create; "
