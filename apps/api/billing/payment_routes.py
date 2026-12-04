@@ -220,8 +220,26 @@ _SELF_ALERTING_REFUSALS: Final = frozenset({UNKNOWN_TENANT_CODE})
 #: A signed event naming no account of ours (`payments.extract_captured_payment`,
 #: `payments.extract_refund`): acknowledged with an alarm, never refused.
 UNATTRIBUTED_PAYMENT_CODE: Final = "payment_tenant_unresolved"
+#: Refusals about what the event SAYS, which every redelivery says again. A payer sets a
+#: payment's notes in their own browser, so one payment naming another account would otherwise
+#: fail for 24 hours and take the webhook, and every client's payments, down with it. An event
+#: whose SHAPE we cannot read is still refused: that is our bug, and a fix inside the 24 hours
+#: receives the retry.
+_REFUSED_FOR_GOOD: Final = frozenset(
+    {
+        "payment_order_mismatch",
+        "payment_currency_unsupported",
+        "payment_amount_conflict",
+        "refund_amount_conflict",
+        "platform_fee_unmatched",
+        "platform_fee_amount_mismatch",
+        "platform_fee_reference_used",
+    }
+)
 #: Every refusal the receiver acknowledges with 200 `unattributed` after its alarm.
-_ACKNOWLEDGED_REFUSALS: Final = frozenset({UNATTRIBUTED_PAYMENT_CODE, UNKNOWN_TENANT_CODE})
+_ACKNOWLEDGED_REFUSALS: Final = (
+    frozenset({UNATTRIBUTED_PAYMENT_CODE, UNKNOWN_TENANT_CODE}) | _REFUSED_FOR_GOOD
+)
 
 # The route this intent claims its idempotency key under. A literal, matching the
 # `crm/routes.py` convention of naming the templated path rather than the resolved one.

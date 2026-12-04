@@ -717,8 +717,8 @@ async def test_a_non_inr_payment_is_refused() -> None:
     async with _client() as http:
         response = await http.post("/hooks/v1/razorpay", content=raw, headers=headers)
 
-    assert response.status_code == 422, response.text
-    assert response.json()["type"].endswith("/payment_currency_unsupported")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "unattributed"
     assert await _ledger(tenant_id) == []
 
 

@@ -236,8 +236,10 @@ async def test_a_payment_that_disagrees_with_our_order_amount_credits_nothing(
     with caplog.at_level("ERROR"):
         async with _client() as http:
             response = await http.post("/hooks/v1/razorpay", content=raw, headers=headers)
-    assert response.status_code == 409, response.text
-    assert response.json()["type"].endswith("payment_order_mismatch")
+    # Acknowledged, or the retries of one payment whose notes a payer wrote would get the
+    # webhook disabled for everybody.
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "unattributed"
     assert await _ledger(tenant_id) == []
     assert any(r.__dict__.get("code") == "razorpay_money_unapplied" for r in caplog.records)
 
