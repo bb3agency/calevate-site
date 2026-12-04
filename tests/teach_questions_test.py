@@ -8,6 +8,7 @@ reaches the agents or leaves the gaps open, and a neighbour's rows.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from dataclasses import dataclass
@@ -601,3 +602,28 @@ async def test_a_type_fact_with_no_caller_topic_is_asked_under_its_own_key() -> 
     assert batches.question == "When do batches run?"
     # Another type's facts are never asked of it.
     assert "delivery" not in listed and "availability" not in listed
+
+
+async def test_two_people_answering_one_question_at_once_leave_one_answer() -> None:
+    tenant_id, agent_id, _ = await _tenant()
+    await _gap(tenant_id, agent_id, "Do you deliver to Kukatpally?")
+
+    async def answers(words: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await questions.answer_question(
+                session,
+                tenant_id=tenant_id,
+                key="delivery",
+                answer=words,
+                saved_by=None,
+                client_user_id=None,
+                auto_approve=True,
+            )
+
+    ended = await asyncio.gather(
+        answers("We deliver in two days."), answers("Only in the city."), return_exceptions=True
+    )
+    refused = [one for one in ended if isinstance(one, ProblemError)]
+    assert ended.count(None) == 1 and [r.code for r in refused] == ["question_not_open"]
+    async with tenant_session(tenant_id) as session:
+        assert len(await fact_store.list_facts(session)) == 1

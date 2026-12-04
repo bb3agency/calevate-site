@@ -57,7 +57,7 @@ from apps.api.agents.models import (
     FILLER_LINES_MAX,
     NUDGE_PHRASE_MAX_CHARS,
 )
-from apps.api.agents.service import call_cap_default_s
+from apps.api.agents.service import call_cap_default_s, publish_agent
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION_VERSION
 from apps.api.copilot.actions import (
     DOES_IT,
@@ -78,6 +78,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.db.ownership import assert_visible
+from apps.api.kb.service import lock_tenant_knowledge
 
 _ID: Final[dict[str, Any]] = {"type": "string", "description": "The agent's id, never invented."}
 
@@ -652,9 +653,9 @@ async def _plan_settings(session: AsyncSession, actor: ToolActor, args: Mapping[
 async def _execute_settings(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """Each group through its own control's writer. The two that open their own transaction
-    (`set_call_cap`, `set_caller_memory`) go first, before this session locks the row
-    (COPILOT-CONTRACT §3)."""
+    """Each group through its own control's writer, all in the confirm's one transaction: a
+    setting refused, or a calling platform that does not answer, leaves every one as it was.
+    The agent is put live once, last, when nothing of ours can still refuse."""
     parsed = parse_args(_SettingsArgs, args)
     agent_id = parsed.agent_id
     values: dict[str, Any] = {
@@ -665,33 +666,44 @@ async def _execute_settings(
     # The route's own audit action for each switch that moved: the direction is in the
     # action because `audit_log` keeps no summary (`agents/routes.py`).
     flips: list[str] = []
+    republish = False
+    # Before any row lock, the order every agent edit takes them in (`lifecycle.update_agent`).
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     if "longest_call_minutes" in values:
         before = (
             await session.execute(
                 text("SELECT max_call_duration_s FROM agents WHERE id = :aid"), {"aid": agent_id}
             )
         ).scalar()
-        await publishing.set_call_cap(
+        cap = await publishing.set_call_cap(
             tenant_id=actor.tenant_id,
             agent_id=agent_id,
             max_call_duration_s=values["longest_call_minutes"],
+            within=session,
         )
         if before != values["longest_call_minutes"]:
             moved.append("longest_call_minutes")
+            republish = cap.engine_synced
     if "caller_memory" in values:
         memory = await publishing.set_caller_memory(
             tenant_id=actor.tenant_id,
             agent_id=agent_id,
             enabled=bool(values["caller_memory"]),
             attested_by=None,
+            within=session,
         )
+        republish = republish or memory.engine_synced
         if not memory.unchanged:
             moved.append("caller_memory")
             flips.append(f"agent.caller_memory_{'enabled' if memory.enabled else 'disabled'}")
     if "caller_has_screen" in values:
         screen = await publishing.set_caller_has_screen(
-            tenant_id=actor.tenant_id, agent_id=agent_id, enabled=bool(values["caller_has_screen"])
+            tenant_id=actor.tenant_id,
+            agent_id=agent_id,
+            enabled=bool(values["caller_has_screen"]),
+            within=session,
         )
+        republish = republish or screen.engine_synced
         if not screen.unchanged:
             moved.append("caller_has_screen")
             flips.append(f"agent.caller_has_screen_{'enabled' if screen.enabled else 'disabled'}")
@@ -720,6 +732,17 @@ async def _execute_settings(
             session, tenant_id=actor.tenant_id, agent_id=agent_id, changes=handling
         )
         moved.extend(handling_moved)
+    if "purpose" in values:
+        before_purpose = (
+            await session.execute(
+                text("SELECT purpose FROM agents WHERE id = :aid"), {"aid": agent_id}
+            )
+        ).scalar()
+        if before_purpose != values["purpose"]:
+            await lifecycle.update_agent(
+                session, tenant_id=actor.tenant_id, agent_id=agent_id, purpose=values["purpose"]
+            )
+            moved.append("purpose")
     if "ai_model" in values:
         before_model = (
             await session.execute(
@@ -736,17 +759,9 @@ async def _execute_settings(
         )
         if before_model != model:
             moved.append("ai_model")
-    if "purpose" in values:
-        before_purpose = (
-            await session.execute(
-                text("SELECT purpose FROM agents WHERE id = :aid"), {"aid": agent_id}
-            )
-        ).scalar()
-        if before_purpose != values["purpose"]:
-            await lifecycle.update_agent(
-                session, tenant_id=actor.tenant_id, agent_id=agent_id, purpose=values["purpose"]
-            )
-            moved.append("purpose")
+    elif republish:
+        # `update_agent` above publishes a live agent itself, with everything written here.
+        await publish_agent(session, tenant_id=actor.tenant_id, agent_id=agent_id, take_calls=False)
     return Executed(
         applied=bool(moved),
         detail=(

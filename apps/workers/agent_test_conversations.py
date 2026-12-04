@@ -101,6 +101,7 @@ from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_for, get_engine
@@ -672,22 +673,26 @@ async def _first_try_set(
     return scenarios
 
 
-async def _claim_try(tenant_id: UUID, run_id: UUID, trial: int) -> Any:
+async def _claim_try(tenant_id: UUID, run_id: UUID, trial: int, *, retry: bool = False) -> Any:
     """Take try `trial` of the run, or None when it is not this try's turn: the run is not
     waiting for it (another worker has it, a try failed, or the run was given up as
-    stalled). Compare-and-swap on `trial_started`, so a redelivered job runs nothing twice."""
+    stalled). Compare-and-swap on `trial_started`, so a redelivered job runs nothing twice.
+    `retry`: arq is running the job again because its last attempt was cut off, so the try that
+    attempt had started and not finished is taken back rather than left to go stale."""
     async with tenant_session(tenant_id) as session:
         return (
             await session.execute(
                 text(
                     "UPDATE agent_test_runs r SET status = 'running', trial_started = :t, "
                     "updated_at = now() FROM agents a WHERE r.id = :id AND a.id = r.agent_id "
-                    "AND r.trial_started = :t - 1 AND r.trials_done = :t - 1 AND r.trials >= :t "
-                    "AND r.status = CASE WHEN :t = 1 THEN 'queued' ELSE 'running' END "
+                    "AND r.trials_done = :t - 1 AND r.trials >= :t AND ((r.trial_started = :t - 1 "
+                    "AND r.status = CASE WHEN :t = 1 THEN 'queued' ELSE 'running' END) "
+                    "OR (CAST(:retry AS boolean) AND r.trial_started = :t "
+                    "AND r.status = 'running')) "
                     "RETURNING r.agent_id, a.engine_agent_ref, r.improve_round, r.retest_of, "
                     "r.prompt_version, r.trials, r.practice_callers, r.scenarios, a.status"
                 ),
-                {"id": run_id, "t": trial},
+                {"id": run_id, "t": trial, "retry": retry},
             )
         ).first()
 
@@ -723,11 +728,10 @@ async def run_agent_test_conversations(
 ) -> str:
     """One try of a run (`payload["trial"]`, 1 when absent). The first try makes or copies
     the run's test set; the last aggregates every try into the results."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     run_id = UUID(str(payload["run_id"]))
     trial = int(payload.get("trial") or 1)
-    claimed = await _claim_try(tenant_id, run_id, trial)
+    claimed = await _claim_try(tenant_id, run_id, trial, retry=job_try(ctx) > 1)
     if claimed is None:
         return "not_queued"
     (agent_id, own_ref, round_no, retest_of, version, trials, practice, stored, agent_status) = (

@@ -608,13 +608,15 @@ async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_t
     async def _no_pause() -> None:
         return None
 
-    async def _every_try(run_id: uuid.UUID) -> list[str]:
+    async def _every_try(run_id: uuid.UUID, *, job_try: int = 1) -> list[str]:
         """The first try, then each try the one before queued. The request's own job is
         the first try, run here directly."""
         outbox.clear()
         outcomes = [
             await worker.run_agent_test_conversations(
-                {}, {"tenant_id": str(tenant_id), "run_id": str(run_id)}, pause=_no_pause
+                {"job_try": job_try},
+                {"tenant_id": str(tenant_id), "run_id": str(run_id)},
+                pause=_no_pause,
             )
         ]
         while outbox and outbox[-1][0] == test_conversations.RUN_JOB:
@@ -633,7 +635,10 @@ async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_t
         )
     assert (run.set_version, run.trials) == (1, trial_results.TRIALS)
     failing_key.append(f"r{run.id.hex[-6:]}_1")
-    assert await _every_try(run.id) == ["try_done", "try_done", "done"]
+    # The first try was cut off by a restart: a second delivery leaves it, arq's retry takes it.
+    assert await worker._claim_try(tenant_id, run.id, 1) is not None
+    assert await worker._claim_try(tenant_id, run.id, 1) is None
+    assert await _every_try(run.id, job_try=2) == ["try_done", "try_done", "done"]
     # A redelivered try runs nothing twice.
     redelivered = {"tenant_id": str(tenant_id), "run_id": str(run.id), "trial": 2}
     assert await worker.run_agent_test_conversations({}, redelivered) == "not_queued"
