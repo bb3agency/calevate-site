@@ -77,7 +77,8 @@ class OneCallIn(Strict):
     #: A lead already on file (a lead's Call button).
     lead_id: UUID | None = None
     #: Follow up this earlier call: the same person and agent, the agent told what that
-    #: call was about (a call's Call button). `agent_id` and `reason` are not used.
+    #: call was about (a call's Call button). `reason` is not used, and `agent_id` only for a
+    #: call at a time.
     call_id: UUID | None = None
     #: The person's name, kept on a new lead; an existing lead's name is not replaced.
     name: str | None = Field(default=None, max_length=NAME_MAX)
@@ -329,9 +330,10 @@ async def _book(session: AsyncSession, *, tenant_id: UUID, request: OneCallIn) -
     note = _later_note(_clean(request.reason), _clean(request.details))
     agent_id: UUID | None
     if request.call_id is not None:
-        # The agent is `swipe.contact_agent`'s choice: the call's own agent may only answer.
+        # The agent named, else `swipe.contact_agent`'s choice: the call's own may only answer.
+        # A key limited to certain agents always names one, and it must not ring from another.
         lead_id, _call_agent = await _lead_of_call(session, request.call_id)
-        agent_id = None
+        agent_id = request.agent_id
         note = note or "A follow-up to their last call."
     elif request.lead_id is not None:
         lead_id = request.lead_id

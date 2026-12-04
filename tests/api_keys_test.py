@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -188,6 +189,65 @@ async def test_a_bound_key_sees_only_its_agents_numbers_and_calls_only_their_lea
                 text("SELECT count(*) FROM calls WHERE lead_id = :l"), {"l": their_lead}
             )
         ).scalar_one() == 0
+
+
+async def test_a_bound_keys_booked_follow_up_rings_from_its_own_agent() -> None:
+    """The earlier call is this key's agent's, but the person is another agent's lead: a
+    follow-up booked for later was placed by that other agent."""
+    from apps.api.db.base import uuid7
+    from calevate_shared.calling_window import IST
+    from tests.lead_dial_routes_test import _lead
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="retail"
+    )
+    lead_id, phone = await _lead(tenant_id, other)
+    earlier = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'both', status = 'live' WHERE id = :a"),
+            {"a": other},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
+                "status, lead_id, created_at, updated_at) VALUES (:id, :t, :a, :e, 'outbound', "
+                ":p, 'completed', :l, now() - interval '1 day', now())"
+            ),
+            {
+                "id": earlier,
+                "t": tenant_id,
+                "a": agent_id,
+                "e": f"exec_{earlier}",
+                "p": phone,
+                "l": lead_id,
+            },
+        )
+    tomorrow = (datetime.now(IST) + timedelta(days=1)).replace(
+        hour=11, minute=0, second=0, microsecond=0
+    )
+    async with _client() as http:
+        booked = await http.post(
+            "/api/v1/calls",
+            json={
+                "follow_up_of": str(earlier),
+                "agent_id": str(agent_id),
+                "at": tomorrow.isoformat(),
+            },
+            headers={
+                **bearer(await make_key(headers, slug, agent_ids=[str(agent_id)])),
+                "Idempotency-Key": f"k-{uuid.uuid4()}",
+            },
+        )
+    assert booked.status_code == 200, booked.text
+    assert booked.json()["status"] == "scheduled", booked.text
+    async with tenant_session(tenant_id) as session:
+        rings_from = await session.scalar(
+            text("SELECT agent_id FROM scheduled_callbacks WHERE id = :id"),
+            {"id": booked.json()["callback_id"]},
+        )
+    assert rings_from == agent_id
 
 
 async def test_a_revoked_or_expired_key_is_refused_on_its_next_request() -> None:
