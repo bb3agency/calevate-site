@@ -94,7 +94,7 @@ _DRAW_SQL = f"""
 WITH frame AS (
     SELECT id, md5(:seed || id::text) AS k
     FROM calls
-    WHERE status = 'completed' AND {_IST_WEEK_SQL} = :week_start
+    WHERE status = 'completed' AND forwarding_test_id IS NULL AND {_IST_WEEK_SQL} = :week_start
 ), ranked AS (
     SELECT id, k,
            row_number() OVER (ORDER BY k, id) AS rank,

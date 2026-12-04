@@ -34,6 +34,7 @@ _TODAY_CALLS_SQL: Final = (
     "SELECT agent_id, count(*) AS calls, "
     f"count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered FROM calls "
     "WHERE started_at >= :start AND started_at < :end AND NOT (trial_call OR paid_test_call) "
+    "AND forwarding_test_id IS NULL "
     "GROUP BY agent_id ORDER BY calls DESC, agent_id LIMIT :limit"
 )
 _TODAY_LEADS_SQL: Final = (
@@ -85,7 +86,7 @@ _NARROW_SQL: Final = (
     "AND (CAST(:cid AS uuid) IS NULL OR campaign_id = CAST(:cid AS uuid)) "
     "AND (CAST(:lid AS uuid) IS NULL OR inbound_line_id = CAST(:lid AS uuid)) "
     "AND (CAST(:dir AS text) IS NULL OR direction = CAST(:dir AS text)) "
-    "AND NOT (trial_call OR paid_test_call)"
+    "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL"
 )
 _LAST_HOUR_SQL: Final = (
     "SELECT floor(EXTRACT(EPOCH FROM started_at - CAST(:start AS timestamptz)) / :slot)::int "

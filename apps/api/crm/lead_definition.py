@@ -67,7 +67,8 @@ _BAND_SQL: Final = "(" + ", ".join(f"'{status}'" for status in LEAD_BAND) + ")"
 #: status moves, joined by hash rather than probed per lead.
 #: A call that is not a test call: not a free-trial call and not a paid test call (D-697,
 #: D-859), the same predicate `analytics/service._CALLS_IN_RANGE` leaves test calls out by.
-REAL_CALL_SQL: Final = "NOT (c.trial_call OR c.paid_test_call)"
+#: Nor our own check that a forwarded number reaches the agent (D-746), which nobody made.
+REAL_CALL_SQL: Final = "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
 
 #: Each lead's first real call, by when it was made.
 _FIRST_REAL_CALL = (

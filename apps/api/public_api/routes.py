@@ -334,7 +334,8 @@ async def _list_calls(
                 "AND (CAST(:direction AS text) IS NULL OR direction = CAST(:direction AS text)) "
                 "AND (CAST(:agent AS uuid) IS NULL OR agent_id = CAST(:agent AS uuid)) "
                 "AND (CAST(:campaign AS uuid) IS NULL OR campaign_id = CAST(:campaign AS uuid)) "
-                "AND NOT trial_call AND NOT paid_test_call ORDER BY id DESC LIMIT :n"
+                "AND NOT trial_call AND NOT paid_test_call AND forwarding_test_id IS NULL "
+                "ORDER BY id DESC LIMIT :n"
             ),
             {
                 "after": after,

@@ -137,7 +137,7 @@ _OUTCOMES_SQL = (
     "(e.scrubbed_at IS NOT NULL) AS extraction_scrubbed FROM calls c "
     "LEFT JOIN call_extractions e ON e.call_id = c.id "
     "WHERE c.agent_id = :aid AND c.ended_at >= :since AND c.ended_at < :until "
-    "AND c.erased_subject_ref IS NULL "
+    "AND c.erased_subject_ref IS NULL AND c.forwarding_test_id IS NULL "
     "ORDER BY c.ended_at"
 )
 

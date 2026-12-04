@@ -43,7 +43,7 @@ from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
 from apps.api.core.logging import get_logger
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
@@ -839,7 +839,7 @@ async def calls_needing_you(
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE (c.outcome_tag = 'needs_you' OR c.follow_up_state = 'needs_you') "
                 "  AND c.follow_up_state IS DISTINCT FROM 'resolved' "
-                "  AND NOT (c.trial_call OR c.paid_test_call) "
+                f"  AND {REAL_CALL_SQL} "
                 "  AND c.created_at > now() - make_interval(days => :window) "
                 "ORDER BY c.created_at DESC, c.id LIMIT :limit"
             ),
@@ -873,7 +873,7 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
                 "SELECT c.id, c.direction, l.name, c.created_at, "
                 "(c.trial_call OR c.paid_test_call), count(*) OVER () AS matching "
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
-                "WHERE c.status = 'failed' "
+                "WHERE c.status = 'failed' AND c.forwarding_test_id IS NULL "
                 # A dial refused because every line was in use never rang anybody; it is
                 # retried within a minute, so it is not a failed call to report.
                 "  AND c.not_placed_reason IS DISTINCT FROM 'lines_full' "

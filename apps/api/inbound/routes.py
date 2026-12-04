@@ -967,6 +967,7 @@ async def line_calls(line_id: UUID, session: Session, _: Reader) -> LineCallsOut
                 # The owner's own test calls are listed under Test call, not as calls taken.
                 "SELECT id, started_at, duration_s, status, outcome_tag FROM calls "
                 "WHERE inbound_line_id = :lid AND NOT trial_call AND NOT paid_test_call "
+                "AND forwarding_test_id IS NULL "
                 "ORDER BY started_at DESC NULLS LAST, id DESC LIMIT :n"
             ),
             {"lid": line_id, "n": CALLS_SHOWN},

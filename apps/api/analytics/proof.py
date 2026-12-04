@@ -47,7 +47,7 @@ from apps.api.billing.rates import CLIENT_PULSE_SECONDS
 from apps.api.billing.service import to_paise
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL, DIAL_ONLY_STATUSES
 from apps.api.ops.reply_times import P90_MIN_CALLS, median_or_none, p90_or_none
 
@@ -204,7 +204,7 @@ _CLIENT_SQL: Final = text(
     "(c.engine_quality ->> 'answer_ms_p90')::float8 "
     "FROM calls c LEFT JOIN agents a ON a.id = c.agent_id "
     "WHERE c.started_at >= :since AND c.started_at < :until "
-    "AND NOT (c.trial_call OR c.paid_test_call) "
+    f"AND {REAL_CALL_SQL} "
     "ORDER BY c.started_at DESC LIMIT :cap"
 )
 
@@ -341,7 +341,7 @@ class ResultCounts:
 
 #: The owner ringing their own agent (D-697, D-859) is neither an answered call nor a
 #: goal reached, as on every other result count (`crm/performance`, the daily summary).
-_NOT_TEST_CALL: Final = "NOT (c.trial_call OR c.paid_test_call)"
+_NOT_TEST_CALL: Final = REAL_CALL_SQL
 _ANSWERED_SQL: Final = text(
     "SELECT count(*) FROM calls c WHERE c.started_at >= :start AND c.started_at < :end "
     f"AND {CONNECTED_SQL} AND {_NOT_TEST_CALL}"
