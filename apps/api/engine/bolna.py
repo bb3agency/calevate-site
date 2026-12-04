@@ -145,6 +145,7 @@ from apps.api.engine.own_stack import (
     in_call_model,
     nudge_line,
     own_key_state,
+    ran_on,
     spoken_voice,
     with_call_frame,
 )
@@ -1705,6 +1706,13 @@ class BolnaEngine:
                 "of the console, then Bolna's Providers page",
                 episode="bolna:own-key-not-used",
             )
+        backups = parse_backup_usage(usage)
+        # One voice for the whole call, or we cannot say which of the two this names.
+        spoken_by = (
+            None
+            if any(used.component == "voice" for used in backups)
+            else _text(usage.get("synthesizer_provider"))
+        )
         return ExecutionSnapshot(
             engine_call_id=call_id,
             engine_agent_ref=named_handle("bolna", agent) if agent else None,
@@ -1730,7 +1738,8 @@ class BolnaEngine:
             ),
             problem=_PROVIDER_REASONS.get(reason or ""),
             llm_usage=parse_llm_usage(usage),
-            backup_usage=parse_backup_usage(usage),
+            backup_usage=backups,
+            billing=ran_on((spoken_by or "").lower()) if raw_status in _TERMINAL_RAW else None,
             tts_characters=_int(usage.get("synthesizer_characters")),
             not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
             handoff=handoff,
