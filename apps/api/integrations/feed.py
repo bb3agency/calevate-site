@@ -55,6 +55,17 @@ FEED_PAGE_DEFAULT: Final = 50
 
 #: Rows whose writing transaction can no longer have anything commit before it.
 VISIBLE_SQL: Final = "e.txid < (pg_snapshot_xmin(pg_current_snapshot())::text)::bigint"
+#: The events of the given agents: an event about a call is the call's agent's, one about a
+#: campaign the campaign's, and any other the agent of the lead it names. An event naming
+#: none of the three belongs to no agent.
+OF_AGENTS_SQL: Final = (
+    "CASE WHEN e.call_id IS NOT NULL THEN EXISTS (SELECT 1 FROM calls c "
+    "WHERE c.id = e.call_id AND c.agent_id = ANY(CAST(:agents AS uuid[]))) "
+    "WHEN e.data->>'campaign_id' IS NOT NULL THEN EXISTS (SELECT 1 FROM campaigns g "
+    "WHERE g.id::text = e.data->>'campaign_id' AND g.agent_id = ANY(CAST(:agents AS uuid[]))) "
+    "ELSE EXISTS (SELECT 1 FROM leads l "
+    "WHERE l.id = e.lead_id AND l.agent_id = ANY(CAST(:agents AS uuid[]))) END"
+)
 #: Still inside the retention window (the sweep may not have run yet).
 IN_WINDOW_SQL: Final = "e.created_at > now() - CAST(:retention AS interval)"
 
@@ -189,10 +200,11 @@ async def list_events(
     *,
     after: UUID | None = None,
     event_type: str | None = None,
+    agents: Sequence[UUID] | None = None,
     limit: int = FEED_PAGE_DEFAULT,
 ) -> list[FeedEvent]:
-    """Events after `after` (exclusive), oldest first, optionally of one type. Runs inside
-    the reader's `tenant_session`: RLS is the tenant scoping."""
+    """Events after `after` (exclusive), oldest first, optionally of one type and of some
+    agents only. Runs inside the reader's `tenant_session`: RLS is the tenant scoping."""
     params: dict[str, Any] = {"limit": _bounded(limit), "retention": FEED_RETENTION}
     clauses = [VISIBLE_SQL, IN_WINDOW_SQL]
     if after is not None:
@@ -202,6 +214,9 @@ async def list_events(
     if event_type is not None:
         clauses.append("e.event_type = :event_type")
         params["event_type"] = event_type
+    if agents is not None:
+        clauses.append(OF_AGENTS_SQL)
+        params["agents"] = list(agents)
     result = (
         await session.execute(
             text(
@@ -244,6 +259,7 @@ async def next_events(
     *,
     consumer_id: UUID,
     event_type: str | None = None,
+    agents: Sequence[UUID] | None = None,
     limit: int = FEED_PAGE_DEFAULT,
 ) -> list[FeedEvent]:
     """The events after this consumer's cursor. Reading moves nothing: the cursor moves
@@ -264,6 +280,9 @@ async def next_events(
     if event_type is not None:
         clauses.append("e.event_type = :event_type")
         params["event_type"] = event_type
+    if agents is not None:
+        clauses.append(OF_AGENTS_SQL)
+        params["agents"] = list(agents)
     result = (
         await session.execute(
             text(

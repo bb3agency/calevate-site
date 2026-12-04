@@ -32,9 +32,10 @@ from datetime import timedelta
 from typing import Final
 from uuid import UUID
 
+from apps.api.core.platform_config import refresh as refresh_platform_config
 from apps.api.core.queue import close_queue, enqueue, job_id_for
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for
 from apps.workers.pipeline import PIPELINE_STALL_AFTER, callable_tenants
 from sqlalchemy import text
 
@@ -90,10 +91,11 @@ async def candidates(*, window: timedelta, cap: int, only_tenant: UUID | None) -
 
 async def run(*, window: timedelta, cap: int, apply: bool, only_tenant: UUID | None) -> int:
     """Returns how many calls were queued (or, read only, would be)."""
-    engine_name = get_engine().name
     found = await candidates(window=window, cap=cap, only_tenant=only_tenant)
     queued = 0
     for candidate in found:
+        # The engine the call ran on, which need not be the one in use now.
+        engine_name = engine_for(candidate.execution_id).name
         verdict = "candidate"
         if apply:
             job = await enqueue(
@@ -135,6 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def _main(args: argparse.Namespace) -> None:
+    await refresh_platform_config(force=True)
     try:
         await run(
             window=timedelta(hours=args.hours),

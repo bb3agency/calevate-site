@@ -28,13 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import prompt_anatomy, prompts
 from apps.api.agents.prompt_anatomy import CallerMemory, LayerOwner
 from apps.api.agents.reconciliation import HolderKind
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, on_engine
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt", tags=["admin"])
 
@@ -417,9 +418,12 @@ async def prompt_layers(
     tenant_id: UUID, agent_id: UUID, request: Request, principal: Operator
 ) -> AgentPromptLayersOut:
     async with tenant_session(tenant_id) as scoped:
-        anatomy = await prompt_anatomy.read_anatomy(
-            scoped, tenant_id=tenant_id, agent_id=agent_id, engine=get_engine()
-        )
+        # Where it works: one being tried on another engine, or not moved yet, has nothing on
+        # the engine in use.
+        with on_engine(await engine_of_agent(scoped, agent_id=agent_id)):
+            anatomy = await prompt_anatomy.read_anatomy(
+                scoped, tenant_id=tenant_id, agent_id=agent_id, engine=get_engine()
+            )
         # The client's script is their record, read here without impersonation (D-482 L-1).
         await record_admin_tenant_read(
             scoped, request=request, principal=principal, tenant_id=tenant_id

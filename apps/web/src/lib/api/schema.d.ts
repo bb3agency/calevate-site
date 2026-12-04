@@ -28163,8 +28163,6 @@ export interface components {
         EngineSwitchOut: {
             /** Engines */
             engines: components["schemas"]["SwitchEngineOut"][];
-            /** Locked By Environment */
-            locked_by_environment: boolean;
             run: components["schemas"]["SwitchRunOut"] | null;
             /**
              * Selected
@@ -45472,7 +45470,7 @@ export interface components {
              * Processor
              * @enum {string}
              */
-            processor: "voice_engine_manual" | "telephony" | "speech" | "llm";
+            processor: "voice_engine" | "voice_engine_manual" | "telephony" | "speech" | "llm";
             /** Requested At */
             requested_at: string | null;
             /**

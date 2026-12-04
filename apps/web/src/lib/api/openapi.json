@@ -29552,10 +29552,6 @@
             "title": "Engines",
             "type": "array"
           },
-          "locked_by_environment": {
-            "title": "Locked By Environment",
-            "type": "boolean"
-          },
           "run": {
             "anyOf": [
               {
@@ -29579,7 +29575,6 @@
         },
         "required": [
           "selected",
-          "locked_by_environment",
           "engines",
           "run"
         ],
@@ -77034,6 +77029,7 @@
           },
           "processor": {
             "enum": [
+              "voice_engine",
               "voice_engine_manual",
               "telephony",
               "speech",

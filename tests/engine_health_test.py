@@ -37,9 +37,11 @@ from sqlalchemy import text
 class _Alerts:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, str]] = []
+        self.episodes: list[str | None] = []
 
     def __call__(self, stage: str, code: str, *, detail: str = "", **kw: Any) -> None:
         self.calls.append((stage, code, detail))
+        self.episodes.append(kw.get("episode"))
 
     def codes(self) -> list[str]:
         return [code for _, code, _ in self.calls]
@@ -95,6 +97,8 @@ async def test_a_run_of_5xx_raises_the_spike_alarm(alerts: _Alerts) -> None:
     stage, _, detail = next(call for call in alerts.calls if call[1] == "engine_error_spike")
     assert stage == "CORE_LOGIC"
     assert f"{health.SPIKE_THRESHOLD} failed engine requests" in detail
+    # Its own page: one engine left dead must not be why another's outage is never mailed.
+    assert alerts.episodes == [name]
     await _clear(name)
 
 

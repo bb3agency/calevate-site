@@ -84,6 +84,7 @@ from apps.api.ops.secret_service import (
     remove_secret,
     rewrap_all,
     rewrap_tenant_credentials,
+    rewrap_voice_consents,
     set_secret,
 )
 from apps.api.reliability.service import enqueue_outbox_once
@@ -555,9 +556,10 @@ class KekOut(BaseModel):
     #: Versions still wrapped under something else. Zero means the rotation is complete
     #: and the retired key can be removed from the environment.
     pending: int
-    #: Clients' saved integration credentials (`integration_credentials`), the second
-    #: store sealed under the same KEK. The retired key may be removed only when BOTH
-    #: `pending` and this pending are zero AND `tenant_credentials_complete` is true.
+    #: What clients' accounts hold under the same KEK: saved credentials, KYC files, lead-source
+    #: secrets, the secrets their agents' calls to us carry, and calls on our loop now. The
+    #: retired key may be removed only when BOTH `pending` and this pending are zero AND
+    #: `tenant_credentials_complete` is true.
     tenant_credentials: int
     tenant_credentials_pending: int
     #: False when the per-tenant walk ran out of time, so the pending figure is a floor.
@@ -573,9 +575,8 @@ class RewrapOut(BaseModel):
     #: the retired key is removed, so they are reported rather than counted away.
     unreadable: list[str]
     active_kek_id: int
-    #: The same three figures for clients' saved integration credentials, which are
-    #: re-wrapped in the same run. `tenant_credentials_unreadable` entries are
-    #: `<tenant_id>:<credential_id>`.
+    #: The same three figures for what clients' accounts hold, re-wrapped in the same run.
+    #: `tenant_credentials_unreadable` entries are `<tenant_id>:<id>`.
     tenant_credentials_examined: int
     tenant_credentials_rewrapped: int
     tenant_credentials_unreadable: list[str]
@@ -649,8 +650,9 @@ async def rewrap_keks(
     """
     step_up.require(x_confirm_action, REWRAP_CONFIRMATION)
     result = await rewrap_all(session)
-    # Its own per-tenant transactions, not this session: `integration_credentials` is
-    # FORCE-RLS'd and this global session sees none of it (hard rule 1).
+    consents, consents_left = await rewrap_voice_consents(session)
+    # Its own per-tenant transactions, not this session: clients' tables are FORCE-RLS'd and
+    # this global session sees none of them (hard rule 1).
     tenant = await rewrap_tenant_credentials()
     await write_audit(
         session,
@@ -659,9 +661,9 @@ async def rewrap_keks(
         object_type="platform_secrets",
         ip=client_request_ip(request),
         summary={
-            "examined": result.examined,
-            "rewrapped": result.rewrapped,
-            "unreadable": list(result.unreadable),
+            "examined": result.examined + consents + len(consents_left),
+            "rewrapped": result.rewrapped + consents,
+            "unreadable": [*result.unreadable, *consents_left],
             "kek_id": result.kek_id,
             "tenant_credentials_examined": tenant.examined,
             "tenant_credentials_rewrapped": tenant.rewrapped,
@@ -670,9 +672,9 @@ async def rewrap_keks(
         },
     )
     return RewrapOut(
-        examined=result.examined,
-        rewrapped=result.rewrapped,
-        unreadable=list(result.unreadable),
+        examined=result.examined + consents + len(consents_left),
+        rewrapped=result.rewrapped + consents,
+        unreadable=[*result.unreadable, *consents_left],
         active_kek_id=result.kek_id,
         tenant_credentials_examined=tenant.examined,
         tenant_credentials_rewrapped=tenant.rewrapped,

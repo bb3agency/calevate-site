@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents.trial_calls import trial_calling_ready
-from apps.api.campaigns import number_accounts
+from apps.api.campaigns import new_number_papers, number_accounts
 from apps.api.campaigns.engine_numbers import lend_trial_line
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
 from apps.api.core.settings import get_settings
@@ -27,6 +27,7 @@ from calevate_shared.engine import AvailableNumber, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.conftest import create_org_with_receptionist
 from tests.engine_switch_test import Account, NamedEngine, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
@@ -156,6 +157,43 @@ async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_th
         assert back.status_code == 204, back.text
     assert (await _row(account, given.json()["id"])).released_at is not None
     assert [n.e164 for n in await number_accounts.free_numbers("bolna")] == [number]
+
+
+async def test_another_clients_number_is_not_put_under_this_ones_documents(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two operators with the same list open. The second press is refused, and the phone company
+    is not asked to move the first client's number into the second one's name."""
+    headers, number = await _headers(), _e164()
+    _hold(monkeypatch, engines["bolna"], number)
+    assert (await _give(account, "bolna", number, headers)).status_code == 201
+    asked: list[str] = []
+
+    async def moved(*_args: Any, e164: str, **_more: Any) -> None:
+        asked.append(e164)
+
+    monkeypatch.setattr(new_number_papers, "put_in_own_name", moved)
+    other = await create_org_with_receptionist(
+        name="Second Co",
+        slug=f"second-{uuid.uuid4().hex[:8]}",
+        vertical_template="clinic",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    async with _http() as http:
+        refused = await http.post(
+            f"/v1/admin/tenants/{other['id']}/numbers",
+            json={
+                "e164": number,
+                "series": "standard",
+                "provider": "bolna",
+                "direction": "both",
+            },
+            headers={**headers, "X-Confirm-Action": f"provision_number:{other['id']}"},
+        )
+    assert refused.status_code == 409 and refused.json()["type"].endswith("number_taken")
+    assert asked == []
 
 
 async def test_a_number_on_an_engine_not_in_use_waits_on_the_line_without_being_bound(

@@ -42,7 +42,7 @@ describe("the leads, calls and call-backs screens speak in short lines", () => {
   it("reads the screens at all", () => {
     // A walk that found nothing would pass the rule below on an empty list.
     expect(strings.length).toBeGreaterThan(100);
-    expect(strings.some((found) => found.text === "Call off")).toBe(true);
+    expect(strings.some((found) => found.text === "Cancel them")).toBe(true);
   });
 
   it(`keeps every visible line to about ${MAX} characters`, () => {

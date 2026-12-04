@@ -66,7 +66,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ops.model_pricing import (
     PLAN_BILLED_TTS_PROVIDERS,
@@ -941,9 +940,7 @@ async def tenant_spend(
         ai = all_in.ai
         rental = await rental_revenue_inr(scoped, tenant_id=tenant_id, month=period.month)
         unpriced = await unpriced_usage_rows(scoped, tenant_id=tenant_id, month=period.month)
-        variance = await month_charge_variance(
-            scoped, tenant_id=tenant_id, month=period.month, engine=get_settings().engine
-        )
+        variance = await month_charge_variance(scoped, tenant_id=tenant_id, month=period.month)
         window_start, window_next = ist_month_window(period.month)
         trial_in_month = await trial_overlaps(
             scoped, tenant_id=tenant_id, start=window_start, end=window_next
@@ -1225,9 +1222,7 @@ async def fleet_spend(
                 trial_in_month = await trial_overlaps(
                     scoped, tenant_id=tenant_id, start=window_start, end=window_next
                 )
-                variance = await month_charge_variance(
-                    scoped, tenant_id=tenant_id, month=period, engine=get_settings().engine
-                )
+                variance = await month_charge_variance(scoped, tenant_id=tenant_id, month=period)
         except ValueError as exc:
             # ONE CLIENT'S REFUSAL IS ONE ROW, NOT THE WHOLE BOARD (19 Sep 2026). This walk
             # had no isolation, so a single tenant `voice_tier_usage` could not price took

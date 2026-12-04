@@ -56,6 +56,7 @@ from apps.api.agents import (
     test_titles,
     trial_results,
 )
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns.contact_details import list_columns
 from apps.api.campaigns.notes import account_fields
@@ -67,8 +68,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import KNOWLEDGE_TOOLS, hosted_agent_limits
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, CALLBACK_CANCEL, OPT_OUT
 from apps.api.tenancy.business_copy import Capabilities, Capability, capabilities_for
 
@@ -295,13 +295,13 @@ async def _context(session: AsyncSession, agent_id: UUID) -> ScriptContextOut:
         register_name=style.register_name if style is not None else None,
         register_needs_review=style is not None and style.review == "needs_native_review",
         business_type=str(row[4] or "custom"),
-        limits=_limits(),
+        limits=_limits(await engine_of_agent(session, agent_id=agent_id)),
         policies_applicable=policies_applicable(await capabilities_for(session, row[3])),
     )
 
 
-def _limits() -> ScriptLimitsOut:
-    limits = hosted_agent_limits(get_engine())
+def _limits(engine: str) -> ScriptLimitsOut:
+    limits = hosted_agent_limits(engine)
     return ScriptLimitsOut(
         max_sections=MAX_SCRIPT_STAGES,
         section_title_max=STAGE_TITLE_MAX,
@@ -725,13 +725,10 @@ _ACTION_KINDS: dict[str, TestAction] = {
 def _actions(tools: Any) -> list[TestAction]:
     """A turn's tool names in the owner's vocabulary, each kind once. The tool names are
     the engine's and ours; the screen never shows them."""
-    knowledge = hosted_agent_limits(get_engine()).knowledge_tool
     out: list[TestAction] = []
     for name in tools if isinstance(tools, list) else []:
         kind: TestAction = (
-            "knowledge"
-            if knowledge is not None and name == knowledge
-            else _ACTION_KINDS.get(str(name), "other")
+            "knowledge" if name in KNOWLEDGE_TOOLS else _ACTION_KINDS.get(str(name), "other")
         )
         if kind not in out:
             out.append(kind)

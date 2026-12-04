@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { CallbackControls } from "@/components/calls/callbackDialogs";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
 import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { LiveCallPanel } from "@/components/console/liveCallPanel";
@@ -442,6 +443,11 @@ export function CallDetailScreen({
         <div className="min-w-0 space-y-8 page-lg:col-start-2 page-lg:row-start-1">
           <CallVerdict
             detail={detail}
+            callbackControls={
+              detail.callback?.status === "scheduled" && write.allowed ? (
+                <CallbackControls session={session} callback={detail.callback} />
+              ) : null
+            }
             action={
               <CallBackAction
                 eligibility={eligibility}

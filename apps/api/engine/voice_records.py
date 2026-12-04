@@ -258,6 +258,8 @@ class CallFacts(BaseModel):
     opening: str = ""
     #: Every value the prompt and the opening are filled with.
     values: dict[str, str] = Field(default_factory=dict)
+    #: The company whose voice spoke when the call opened (`own_stack.ran_on`).
+    spoken_by: str = ""
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
     #: The phone company can put this call through. False for one placed straight into a stream

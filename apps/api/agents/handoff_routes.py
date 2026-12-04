@@ -54,6 +54,7 @@ from apps.api.agents import handoff as handoff_service
 from apps.api.agents.business_hours import DAYS
 from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import transfer_blocked_reason, transfer_platform_note
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -62,7 +63,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.db.ownership import assert_visible
-from apps.api.engine import get_engine
+from apps.api.engine import engine_named
 
 router = APIRouter(prefix="/v1/agents/{agent_id}/handoff", tags=["agents"])
 
@@ -256,7 +257,8 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).
     # A screen that named somebody as on duty while the publish sends no destination would
     # be telling a client their next caller reaches a person when nothing will dial.
-    blocked = transfer_blocked_reason(get_engine())
+    engine = await engine_of_agent(session, agent_id=agent_id)
+    blocked = transfer_blocked_reason(engine_named(engine))
     duty = (
         handoff_service.OnDuty(member=None, reason=blocked)
         if blocked is not None
@@ -292,7 +294,7 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
         unavailable_reason=duty.reason,
         remediation=duty.remediation,
         published=is_published(row[5]),
-        platform_note=transfer_platform_note(get_engine()),
+        platform_note=transfer_platform_note(engine_named(engine)),
     )
 
 

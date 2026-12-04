@@ -21,13 +21,14 @@ token cannot be confirmed on the client door. The `jti` burn is the same Redis m
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
 import jwt
+from calevate_shared.config import EngineName
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1052,6 +1053,17 @@ class _AttestArgs(BaseModel):
     source_note: str = Field(min_length=3, max_length=500)
     operator_typed_it: bool
     resolve: list[str] = Field(default_factory=list, max_length=10)
+    #: Written by the plan and never read from a proposal (`_attested_engine`).
+    engine: str | None = Field(default=None, max_length=32)
+
+
+def _attested_engine(resolve: Sequence[str]) -> EngineName:
+    """Whose rate this is: the engine whose charges raised the problems it closes, which after a
+    switch is not the one in use (D-1097), and otherwise the one in use."""
+    from apps.api.core.settings import get_settings
+    from apps.api.healer.money import charging_engine
+
+    return charging_engine() if resolve else get_settings().engine
 
 
 async def _plan_healer_attest(
@@ -1064,13 +1076,14 @@ async def _plan_healer_attest(
         priced_rate_keys,
         required_wallet_fee,
     )
-    from apps.api.core.settings import get_settings
+    from apps.api.engine import engine_named
+    from apps.api.engine.hosted_platform import engine_platform_label
     from apps.api.healer.money import ist
     from apps.api.healer.playbooks import MONEY_REVIEW
     from apps.api.ops.engine_minute_routes import parse_minute_rate
 
     parsed = parse_args(_AttestArgs, args)
-    engine = get_settings().engine
+    engine = _attested_engine(parsed.resolve)
     if engine not in ATTESTED_MINUTE_ENGINES:
         raise WriteRefusedError("this deployment's voice platform is not priced by the minute")
     if parsed.rate_key not in priced_rate_keys(engine):
@@ -1107,11 +1120,12 @@ async def _plan_healer_attest(
     )
     fee = (await required_wallet_fee(session, engine=engine, at=effective)).fee
     titles = "; ".join(f"“{_incident_words(i)}”" for i in closing)
+    platform = engine_platform_label(engine_named(engine))
     return Plan(
         object_id=f"{engine}:{parsed.rate_key}",
         title=f"Attest the {parsed.rate_key} rate you read",
         summary=(
-            f"Record ₹{rate} per billed minute as the voice platform's posted {parsed.rate_key} "
+            f"Record ₹{rate} per billed minute as {platform}'s posted {parsed.rate_key} "
             f"rate from {ist(effective)}, as you read it at: “{source}”. Calls are then "
             f"metered at ₹{cost_with_fee(rate, fee=fee)} with the "
             f"{format((fee * 100).normalize(), 'f')}% top-up fee. "
@@ -1130,6 +1144,7 @@ async def _plan_healer_attest(
             "source_note": source,
             "operator_typed_it": True,
             "resolve": [str(i.id) for i in closing],
+            "engine": engine,
         },
     )
 
@@ -1140,12 +1155,11 @@ async def _execute_healer_attest(
     """`attest_engine_minute_price` — the price screen's Attest — then each named money
     problem closed in the same transaction, so neither lands without the other."""
     from apps.api.billing.engine_minutes import attest_engine_minute_price
-    from apps.api.core.settings import get_settings
     from apps.api.healer import decisions, incidents
     from apps.api.ops.engine_minute_routes import parse_minute_rate
 
     parsed = parse_args(_AttestArgs, args)
-    engine = get_settings().engine
+    engine = parsed.engine or _attested_engine(parsed.resolve)
     attested = await attest_engine_minute_price(
         session,
         engine=engine,
@@ -1193,10 +1207,10 @@ async def _execute_healer_attest(
 
 
 def _attest_confirmation(args: Mapping[str, Any], _tenant: UUID | None) -> str:
-    from apps.api.core.settings import get_settings
     from apps.api.ops.engine_minute_routes import engine_minute_confirmation
 
-    return engine_minute_confirmation(get_settings().engine, str(args["rate_key"]))
+    engine = args.get("engine") or _attested_engine(args.get("resolve") or ())
+    return engine_minute_confirmation(str(engine), str(args["rate_key"]))
 
 
 HEALER_ATTEST_RATE: Final = AdminActionTool(

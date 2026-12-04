@@ -67,6 +67,7 @@ FREE_TEXT: Final[dict[str, str]] = {
     "thinnest_in_call_default_model": (
         "a model id or console name from ThinnestAI's live list, checked when it is saved"
     ),
+    "closed_engines": "written by This engine is gone; a list, which no control here takes",
     "bolna_webhook_source_ips": "a list of network addresses the voice platform publishes",
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
     "plivo_auth_id": "an id issued in the phone company's console",

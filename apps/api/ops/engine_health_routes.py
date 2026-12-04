@@ -21,11 +21,13 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.where_it_works import engines_of_account
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import global_db
+from apps.api.core.deps import db, global_db
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
+from apps.api.engine import on_engine
 from apps.api.engine.answering import OUTAGE_MIN_FAILURES, engine_outage
 from apps.api.engine.health import SPIKE_THRESHOLD, SPIKE_WINDOW_MINUTES
 from apps.api.engine.outage import TRIP_AFTER_FAILURES, hold_is_on, hold_started_at
@@ -34,6 +36,7 @@ router = APIRouter(prefix="/v1/ops/engine-health", tags=["ops"])
 client_router = APIRouter(prefix="/v1/phone-service", tags=["phone-service"])
 
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+ClientSession = Annotated[AsyncSession, Depends(db)]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 #: Every client role holds `org:read`: knowing calls are paused is not a privilege.
 AnyClient = Annotated[Principal, Depends(requires("org:read"))]
@@ -94,10 +97,19 @@ class EngineHealthOut(BaseModel):
     openapi_extra=permission_meta("org:read"),
     summary="Is the phone service answering? Backs the 'calls are paused' banner",
 )
-async def phone_service(_: AnyClient) -> PhoneServiceOut:
-    if not await hold_is_on():
+async def phone_service(session: ClientSession, _: AnyClient) -> PhoneServiceOut:
+    """Of the engines this account's own agents work on: another one's trouble is not its."""
+    held, since = False, []
+    for engine in await engines_of_account(session):
+        with on_engine(engine):
+            if await hold_is_on():
+                held = True
+                since.append(await hold_started_at())
+    if not held:
         return PhoneServiceOut(state="answering")
-    return PhoneServiceOut(state="not_answering", since=await hold_started_at())
+    return PhoneServiceOut(
+        state="not_answering", since=min((at for at in since if at is not None), default=None)
+    )
 
 
 @router.get(
@@ -123,9 +135,9 @@ async def engine_health(session: GlobalSession, _: Operator) -> EngineHealthOut:
         await session.execute(
             text(
                 "SELECT min(first_seen_at) FROM platform_alerts "
-                "WHERE code = :code AND cleared_at IS NULL"
+                "WHERE code = :code AND cleared_at IS NULL AND ids->>'engine' = :engine"
             ),
-            {"code": HOLD_ALARM},
+            {"code": HOLD_ALARM, "engine": run.engine},
         )
     ).scalar()
     return EngineHealthOut(

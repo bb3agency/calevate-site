@@ -51,6 +51,9 @@ after. The text is in `docs/legal/DRAFT-engine-switch.md`, with what has to be d
 
 ## 4. Switch
 
+Nothing has to be edited on the server: an engine chosen here wins over `ENGINE` in `.env` (D-1103).
+After the switch, change that line to the new engine all the same: a release from before 0.11.0 goes by it.
+
 Use **Ops, Switch engine**. It shows what each engine still lacks, what will move, and which numbers
 will not answer on the new engine. Start it, and watch the list: agents move one at a time, each made
 and checked on the new engine before the old one is retired. A failure leaves that agent where it
@@ -93,7 +96,16 @@ cleared up by asking it. Move every agent first, then open that engine's **Set u
 under **New numbers** first. If the engine is dead already and nothing can be saved, **Give it up anyway**
 goes on, with a confirmation of its own. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
-own console first. Removing its key alone also stops the number charges, but leaves the records.
+own console first.
+Recordings we have not copied yet go with it, and are no longer asked for: clear any missing-copy alarm first.
+
+Our checks stop asking it from then on, whatever key is still saved: its name is on **Engines that are gone**
+(`closed_engines`, Platform configuration). Trying it with an agent or switching to it takes it off again. Its
+key can go when convenient: ThinnestAI's is `THINNEST_API_KEY` in the server's `.env`, Bolna's is on Platform
+configuration. Removing a key alone also stops the number charges, but leaves the records.
+
+After ThinnestAI, take `ENGINE=thinnest` and `THINNEST_API_KEY` out of the server's `.env` together: the
+deploy refuses the one without the other.
 
 ## 8. If the engine in use goes down
 

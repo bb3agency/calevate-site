@@ -85,7 +85,6 @@ from apps.api.billing.service import (
 )
 from apps.api.billing.trials import TrialState, read_trial
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
 
@@ -705,14 +704,18 @@ async def read_wallet(
 #: The most live calls one rate read prices: the live pill's own page (`liveCalls.tsx`).
 LIVE_RATE_CALLS_LIMIT: Final = 20
 
-#: Each live, billed call of this account and the rate key of the engine agent it is on:
-#: the rung its minutes bill at (`engine_minutes.client_voice_tier`). A trial test call is
-#: on us, so it is not counted.
+#: Each live, billed call of this account, and the engine and rate key of the engine agent it is
+#: on: the rung its minutes bill at (`engine_minutes.client_voice_tier`). The call's own engine,
+#: not the one in use, because calls finish where they began (D-1097). A trial test call is on
+#: us, so it is not counted.
 _LIVE_CALL_RATE_KEYS_SQL: Final = (
-    "SELECT (SELECT r.engine_rate_key FROM engine_agent_routes r WHERE r.agent_id = c.agent_id "
-    "AND r.engine = :engine AND (r.engine_agent_ref = c.engine_agent_ref "
-    "OR (c.engine_agent_ref IS NULL AND r.active)) ORDER BY r.active DESC LIMIT 1) "
-    "FROM calls c WHERE c.status = 'in_progress' AND NOT c.trial_call "
+    "SELECT route.engine, route.engine_rate_key FROM calls c LEFT JOIN LATERAL ("
+    "SELECT r.engine, r.engine_rate_key FROM engine_agent_routes r "
+    "WHERE r.tenant_id = c.tenant_id AND r.agent_id = c.agent_id "
+    "AND (r.engine_agent_ref = c.engine_agent_ref "
+    "OR (c.engine_agent_ref IS NULL AND r.active)) "
+    "ORDER BY r.active DESC, r.updated_at DESC LIMIT 1) route ON true "
+    "WHERE c.status = 'in_progress' AND NOT c.trial_call "
     "ORDER BY c.created_at DESC LIMIT :limit"
 )
 
@@ -732,17 +735,10 @@ async def live_rate(
     session: AsyncSession, *, tenant_id: UUID, now: datetime | None = None
 ) -> LiveRate:
     """The live calls' cost a minute, from the server's own rates (hard rule 7)."""
-    keys = (
-        (
-            await session.execute(
-                text(_LIVE_CALL_RATE_KEYS_SQL),
-                {"engine": get_settings().engine, "limit": LIVE_RATE_CALLS_LIMIT},
-            )
-        )
-        .scalars()
-        .all()
-    )
-    calls = len(keys)
+    live = (
+        await session.execute(text(_LIVE_CALL_RATE_KEYS_SQL), {"limit": LIVE_RATE_CALLS_LIMIT})
+    ).all()
+    calls = len(live)
     if calls == 0:
         return LiveRate(calls=0, inr_per_min=None)
     trial = await read_trial(session, tenant_id=tenant_id)
@@ -751,9 +747,8 @@ async def live_rate(
     lots = await read_open_lots(session, tenant_id=tenant_id)
     if not lots:
         return LiveRate(calls=calls, inr_per_min=None)
-    engine = get_settings().engine
     total = Decimal("0")
-    for key in keys:
+    for engine, key in live:
         tier = client_voice_tier(engine, key) if key is not None else None
         if tier is None:
             return LiveRate(calls=calls, inr_per_min=None)

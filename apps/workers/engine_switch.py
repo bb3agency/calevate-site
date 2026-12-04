@@ -23,12 +23,14 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import EngineName
 from sqlalchemy import text
 
 from apps.api.agents.live_apply import (
@@ -44,7 +46,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import acting_on, known_engine
+from apps.api.engine import acting_on, engines_holding_credentials, in_reach, known_engine
 from apps.api.ops.engine_switch import move_one, queue_walk
 from apps.workers.engine_outage import engine_unavailable
 from apps.workers.live_apply import read_what_was_saved
@@ -58,7 +60,6 @@ BATCH_SIZE: Final = 5
 LEASE_S: Final = 300
 #: Agents in a row the new engine did not answer for before the walk pauses itself.
 STOP_AFTER_UNAVAILABLE: Final = 3
-MAX_FAILURES_KEPT: Final = 200
 STALE_AFTER_S: Final = 120
 RESUME_INTERVAL_S: Final = 300
 MAINTENANCE_DEFER_S: Final = 600
@@ -95,9 +96,8 @@ _FORGET_FAILURE: Final = text(
     "AND failures @> jsonb_build_array(jsonb_build_object('agent_id', CAST(:agent AS text)))"
 )
 _ADD_FAILURE: Final = text(
-    "UPDATE engine_switch_runs SET failures = CASE WHEN jsonb_array_length(failures) < :keep "
-    "THEN failures || CAST(:failure AS jsonb) ELSE failures END, updated_at = now() "
-    "WHERE id = :id"
+    "UPDATE engine_switch_runs SET failures = failures || CAST(:failure AS jsonb), "
+    "updated_at = now() WHERE id = :id"
 )
 
 
@@ -129,7 +129,7 @@ async def _record_failure(
         await session.execute(_FORGET_FAILURE, {"id": run_id, "agent": str(agent_id), "moved": 0})
         await session.execute(
             _ADD_FAILURE,
-            {"id": run_id, "keep": MAX_FAILURES_KEPT, "failure": json.dumps([failure])},
+            {"id": run_id, "failure": json.dumps([failure])},
         )
     log.warning(
         "engine_switch_agent_not_moved",
@@ -305,27 +305,38 @@ async def resume_engine_switch(ctx: dict[str, Any]) -> str:
     return "resumed=1"
 
 
+def _this_hours[T](waiting: Sequence[T], hour: int) -> Sequence[T]:
+    if len(waiting) <= LEFT_SWEEP_BUDGET:
+        return waiting
+    turns = -(-len(waiting) // LEFT_SWEEP_BUDGET)
+    start = hour % turns * LEFT_SWEEP_BUDGET
+    return waiting[start : start + LEFT_SWEEP_BUDGET]
+
+
 async def settle_left_engine_agents(ctx: dict[str, Any]) -> str:
     """Ask again, every hour, whether what moved holders left on another engine can go: its
-    call has ended, its number was given up, or the engine answers again."""
+    call has ended, its number was given up, or the engine answers again.
+
+    Each hour takes the next `LEFT_SWEEP_BUDGET` of them and starts over at the end. The oldest
+    are often the ones that cannot go, because an engine closed or a number is kept for months,
+    and asked first every time they would keep the rest from ever being asked."""
     del ctx
+    reachable = [engine.name for engine in engines_holding_credentials()]
     async with untenanted_session() as session:
-        left = (
+        waiting = (
             await session.execute(
                 text(
-                    "SELECT tenant_id, agent_id, engine_agent_ref, engine "
-                    "FROM engine_agent_routes WHERE active AND left_at < now() - interval "
-                    "'1 hour' ORDER BY left_at LIMIT :n"
+                    "SELECT tenant_id, agent_id, engine_agent_ref FROM engine_agent_routes "
+                    "WHERE active AND left_at < now() - interval '1 hour' "
+                    "AND engine = ANY(:reachable) ORDER BY left_at, engine_agent_ref"
                 ),
-                {"n": LEFT_SWEEP_BUDGET},
+                {"reachable": reachable},
             )
         ).all()
     hour = int(time.time()) // 3600
+    left = _this_hours(waiting, hour)
     queued = 0
-    for tenant_id, agent_id, ref, engine in left:
-        adapter = known_engine(str(engine))
-        if adapter is None or not adapter.holds_credentials():
-            continue
+    for tenant_id, agent_id, ref in left:
         # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
         await enqueue(
             "retire_moved_engine_agent",
@@ -349,7 +360,7 @@ async def refresh_left_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     ref = str(payload["engine_agent_ref"])
     raw_line = payload.get("line_id")
     adapter = known_engine(str(payload["engine"]))
-    if adapter is None or not adapter.holds_credentials():
+    if adapter is None or not in_reach(cast("EngineName", adapter.name)):
         return "engine_out_of_reach"
     try:
         with acting_on(str(payload["engine"])):

@@ -19,6 +19,8 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
+from arq import Retry
+from calevate_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
 from apps.api.billing.credit_routes import record_grant
@@ -31,15 +33,29 @@ from apps.api.billing.referrals import (
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
 
 JOB_NAME: Final = REFERRAL_REWARD_JOB
+_RETRY_S: Final = (60.0, 300.0)
 
 
 async def credit_referral_reward(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
+    """Retried: arq drops a job that raises anything but `Retry`, and the promise of this
+    reward is already spent from the outbox. A second run credits nothing twice."""
+    try:
+        return await _credit(payload)
+    except Exception as exc:
+        attempt = job_try(ctx)
+        if attempt >= WORKER_MAX_TRIES:
+            raise
+        log.warning("partner_reward_retry", extra={"error": type(exc).__name__})
+        raise Retry(defer=ladder_delay_s(_RETRY_S, attempt)) from exc
+
+
+async def _credit(payload: dict[str, Any]) -> str:
     referred = UUID(str(payload["referred_tenant_id"]))
     partner = UUID(str(payload["partner_tenant_id"]))
     reference = reward_reference(referred)

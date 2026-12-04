@@ -539,6 +539,72 @@ async def test_a_recharge_whose_approver_left_fails_and_counts(
     assert await _notices(tenant_id, "recharge_failed") == 1
 
 
+class _NoOrders:
+    """A provider that opens no order, as in an outage or with a wrong key of ours."""
+
+    async def create_charge_order(self, **_: Any) -> str:
+        raise ProblemError(
+            kind="dependency", code="payment_provider_unreachable", title="t", detail="d"
+        )
+
+
+async def test_an_outage_at_the_provider_is_not_counted_against_the_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three five-minute sweeps of it switched auto-recharge off for every low wallet, and told
+    each owner their payment method had failed."""
+    tenant_id = await _tenant()
+    await _mandate(tenant_id, enabled=True, payer=await _member(tenant_id))
+    monkeypatch.setattr(auto_recharge, "razorpay_api", _NoOrders)
+    for _ in range(get_settings().auto_recharge_max_failures + 1):
+        with pytest.raises(auto_recharge.RechargeNotOpenedError):
+            await auto_recharge.maybe_start_recharge(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        state = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
+    assert (state.enabled, state.consecutive_failures) == (True, 0)
+    assert state.pending_charge_inr is None, "the next sweep can try again"
+    assert await _notices(tenant_id, "recharge_started") == 0
+    assert await _notices(tenant_id, "recharge_failed") == 0
+
+
+@pytest.mark.parametrize(
+    ("change", "outcome"),
+    [
+        (
+            "UPDATE organizations SET status = 'churned', closed_at = now(), "
+            "erase_after = now() + interval '30 days', closure_reason = 'left' WHERE id = :t",
+            "account_stopped",
+        ),
+        ("UPDATE organizations SET status = 'suspended' WHERE id = :t", "account_stopped"),
+        (
+            "INSERT INTO payment_disputes (id, tenant_id, dispute_id, payment_id, amount_inr, "
+            "status, hold_inr, action_required, last_event) VALUES (gen_random_uuid(), :t, "
+            "'disp_' || :t, 'pay_x', 2000, 'open', 2000, false, 'payment.dispute.created')",
+            "disputed",
+        ),
+    ],
+)
+async def test_nobody_is_charged_for_a_stopped_account_or_while_disputing_a_payment(
+    monkeypatch: pytest.MonkeyPatch, change: str, outcome: str
+) -> None:
+    """A closed account's owner cannot sign in to switch it off, and the monthly limit starts
+    again every month."""
+    tenant_id = await _tenant()
+    await _mandate(tenant_id, enabled=True, payer=await _member(tenant_id))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text(change.replace("|| :t", f"|| '{tenant_id}'")), {"t": tenant_id})
+
+    def _no_provider() -> Any:
+        raise AssertionError("the provider is never asked")
+
+    monkeypatch.setattr(auto_recharge, "razorpay_api", _no_provider)
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == outcome
+    assert (
+        await _scalar(tenant_id, "SELECT count(*) FROM auto_recharge_charges WHERE tenant_id = :t")
+        == 0
+    )
+
+
 async def _pending_charge(tenant_id: UUID, *, age: timedelta = timedelta()) -> tuple[UUID, str]:
     charge_id, order_id = uuid.uuid4(), _id("order")
     async with tenant_session(tenant_id) as session:

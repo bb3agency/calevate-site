@@ -121,6 +121,11 @@ from apps.api.agents.service import (
 )
 from apps.api.agents.verification import EngineDrift, PublishVerification, verify_publish
 from apps.api.agents.voices import Voice, get_voice
+from apps.api.agents.where_it_works import (
+    AGENT_REF_COLUMN,
+    acting_where_it_works,
+    engine_of_ref,
+)
 from apps.api.billing.engine_minutes import client_voice_tier
 from apps.api.billing.lots import voice_tier_rates
 from apps.api.billing.plans import NOW_SQL, OVERAGE_RATE_SECOND_SQL, plan_in_effect_sql
@@ -141,7 +146,7 @@ from apps.api.core.errors import ProblemError, ProblemExtension, problem_respons
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
-from apps.api.engine import acting_for, engine_capabilities, get_engine
+from apps.api.engine import acting_for, engine_capabilities, engine_named, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.tenancy.business_copy import capabilities_for
 
@@ -806,7 +811,7 @@ def _engine_voice_state(row: _AgentRow) -> VoiceState:
         provider=None,
         catalog=None,
         label=row.engine_voice_label,
-        tier=client_voice_tier(get_engine().name, rate_key) if rate_key else None,
+        tier=client_voice_tier(engine_of_ref(row.engine_agent_ref), rate_key) if rate_key else None,
     )
     reading = _reading(chosen)
     return VoiceState(
@@ -1584,6 +1589,7 @@ _NOTICE_ADDED: Final[dict[str, str]] = {
 
 
 def _refuse_notices_without_room(
+    engine: VoiceEngine,
     *,
     agent_id: UUID,
     direction: str,
@@ -1597,7 +1603,6 @@ def _refuse_notices_without_room(
     makes room."""
     if not turned_on:
         return
-    engine = get_engine()
     cause = (
         _NOTICE_ADDED[turned_on[0]]
         if len(turned_on) == 1
@@ -1693,7 +1698,7 @@ _ACCOUNT_AGENTS_SQL: Final = (
     "SELECT a.id, a.name, a.status, a.ai_disclosure_line, a.recording_notice_line, "
     "a.caller_memory_notice_line, a.caller_memory_enabled, a.direction, "
     f"{_APPLIED_BODY_SQL}, a.language_primary, "
-    "(SELECT o.name FROM organizations o WHERE o.id = a.tenant_id) "
+    f"(SELECT o.name FROM organizations o WHERE o.id = a.tenant_id), {AGENT_REF_COLUMN} "
     "FROM agents a WHERE a.deleted_at IS NULL AND a.archived_at IS NULL "
     "AND a.status <> 'archived' ORDER BY a.created_at, a.id"
 )
@@ -1713,6 +1718,7 @@ def _refuse_for_agent(row: Any, *, ai: bool, recording: bool, turned_on: tuple[s
     )
     try:
         _refuse_notices_without_room(
+            engine_named(engine_of_ref(row[11])),
             agent_id=agent_id,
             direction=str(row[7]),
             posture=posture,
@@ -1820,7 +1826,6 @@ async def _refuse_where_first_words_have_no_room(
         line_config,
     )
 
-    engine = get_engine()
     cause = (
         _NOTICE_ADDED[turned_on[0]]
         if len(turned_on) == 1
@@ -1840,9 +1845,11 @@ async def _refuse_where_first_words_have_no_room(
         if row[8] is None or str(row[7]) != "both":
             continue
         agent_id, name = UUID(str(row[0])), str(row[1] or "")
-        over = first_words_over_limit(
-            engine, _to_config(tenant_id, await voice(agent_id), engine=engine)
-        )
+        with await acting_where_it_works(session, agent_id=agent_id):
+            engine = get_engine()
+            over = first_words_over_limit(
+                engine, _to_config(tenant_id, await voice(agent_id), engine=engine)
+            )
         if over is not None and over.placed:
             raise _room_refusal(
                 over,
@@ -1850,78 +1857,89 @@ async def _refuse_where_first_words_have_no_room(
                 cause=cause,
                 extension=NoticeNeedsRoomOnAgent(agent_id=agent_id, agent_name=name),
             )
-    dial_cap = hosted_agent_limits(engine).call_opening_chars
     for kind, holder_id, holder_name, agent_id, opening_b in (
         await session.execute(text(_ACCOUNT_HOLDERS_FOR_ROOM_SQL))
     ).all():
-        agent = await voice(UUID(str(agent_id)))
-        name = str(holder_name or "")
-        try:
-            cfg = (
-                await line_config(session, tenant_id=tenant_id, line_id=holder_id, agent=agent)
-                if kind == "line"
-                else await campaign_config(
-                    session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
+        with await acting_where_it_works(
+            session,
+            line_id=holder_id if kind == "line" else None,
+            campaign_id=holder_id if kind == "campaign" else None,
+        ):
+            engine = get_engine()
+            dial_cap = hosted_agent_limits(engine).call_opening_chars
+            agent = await voice(UUID(str(agent_id)))
+            name = str(holder_name or "")
+            try:
+                cfg = (
+                    await line_config(session, tenant_id=tenant_id, line_id=holder_id, agent=agent)
+                    if kind == "line"
+                    else await campaign_config(
+                        session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
+                    )
                 )
-            )
-        except ProblemError:
-            # Nothing to speak yet (a campaign in the voice of an agent with no script): its
-            # own publish refuses it until there is, so it has no first words to measure.
-            cfg = None
-        if kind == "line":
-            if cfg is None:
+            except ProblemError:
+                # Nothing to speak yet (a campaign in the voice of an agent with no script): its
+                # own publish refuses it until there is, so it has no first words to measure.
+                cfg = None
+            if kind == "line":
+                if cfg is None:
+                    continue
+                extension = NoticeNeedsRoomOnAgent(
+                    agent_id=agent_id,
+                    agent_name=str(agent["name"]),
+                    line_id=holder_id,
+                    line_name=name,
+                )
+                # A line answers in its voice's direction and may place call-backs with its own
+                # placed-call opening (D-1019 D2), measured as a "both" agent's.
+                placed = first_words_over_limit(
+                    engine, cfg.model_copy(update={"direction": "both"})
+                )
+                over = first_words_over_limit(engine, cfg) or (
+                    placed if placed is not None and placed.placed else None
+                )
+                if over is not None:
+                    raise _room_refusal(
+                        over, where=name or "One of your lines", cause=cause, extension=extension
+                    )
                 continue
-            extension = NoticeNeedsRoomOnAgent(
-                agent_id=agent_id, agent_name=str(agent["name"]), line_id=holder_id, line_name=name
-            )
-            # A line answers in its voice's direction and may place call-backs with its own
-            # placed-call opening (D-1019 D2), measured as a "both" agent's.
-            placed = first_words_over_limit(engine, cfg.model_copy(update={"direction": "both"}))
-            over = first_words_over_limit(engine, cfg) or (
-                placed if placed is not None and placed.placed else None
-            )
+            over = first_words_over_limit(engine, cfg) if cfg is not None else None
             if over is not None:
                 raise _room_refusal(
-                    over, where=name or "One of your lines", cause=cause, extension=extension
+                    over,
+                    where=name or "One of your campaigns",
+                    cause=cause,
+                    extension=NoticeNeedsRoomOnAgent(
+                        agent_id=agent_id,
+                        agent_name=str(agent["name"]),
+                        campaign_id=holder_id,
+                        campaign_name=name,
+                        campaign_opening="a",
+                    ),
                 )
-            continue
-        over = first_words_over_limit(engine, cfg) if cfg is not None else None
-        if over is not None:
-            raise _room_refusal(
-                over,
-                where=name or "One of your campaigns",
-                cause=cause,
-                extension=NoticeNeedsRoomOnAgent(
-                    agent_id=agent_id,
-                    agent_name=str(agent["name"]),
-                    campaign_id=holder_id,
-                    campaign_name=name,
-                    campaign_opening="a",
-                ),
+            if not (opening_b and str(opening_b).strip()) or dial_cap is None:
+                continue
+            speaker = await campaign_agent_row(
+                session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
             )
-        if not (opening_b and str(opening_b).strip()) or dial_cap is None:
-            continue
-        speaker = await campaign_agent_row(
-            session, tenant_id=tenant_id, campaign_id=holder_id, agent=agent
-        )
-        length = len(
-            campaign_first_words(
-                speaker, str(opening_b), call_is_recorded=engine.capabilities.records_audio
+            length = len(
+                campaign_first_words(
+                    speaker, str(opening_b), call_is_recorded=engine.capabilities.records_audio
+                )
             )
-        )
-        if length > dial_cap:
-            raise _room_refusal(
-                FirstWordsOver(length=length, cap=dial_cap, placed=True),
-                where=f"{name or 'One of your campaigns'} (its second opening)",
-                cause=cause,
-                extension=NoticeNeedsRoomOnAgent(
-                    agent_id=agent_id,
-                    agent_name=str(agent["name"]),
-                    campaign_id=holder_id,
-                    campaign_name=name,
-                    campaign_opening="b",
-                ),
-            )
+            if length > dial_cap:
+                raise _room_refusal(
+                    FirstWordsOver(length=length, cap=dial_cap, placed=True),
+                    where=f"{name or 'One of your campaigns'} (its second opening)",
+                    cause=cause,
+                    extension=NoticeNeedsRoomOnAgent(
+                        agent_id=agent_id,
+                        agent_name=str(agent["name"]),
+                        campaign_id=holder_id,
+                        campaign_name=name,
+                        campaign_opening="b",
+                    ),
+                )
 
 
 async def queue_notices_reach_calls(

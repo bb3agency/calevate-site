@@ -403,11 +403,18 @@ _LOOP_PLAN = _functions(
 
 
 def _loop_deploy(
-    tmp_path: Path, mode: str, named: str, *changed: str, here: bool
+    tmp_path: Path,
+    mode: str,
+    named: str,
+    *changed: str,
+    here: bool,
+    release_has_it: bool = True,
 ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
     """Resolve a plan and record it. `here` is a server that runs the loop itself."""
     root = tmp_path / "srv"
     root.mkdir(exist_ok=True)
+    if release_has_it:
+        (root / "compose.voice.yml").write_text("name: calevate-voice\n", encoding="utf-8")
     if here:
         (root / ".env.voice").write_text("WORKER_API_TOKEN=x\n", encoding="utf-8")
     (root / "deployed-sha").write_text("old\n", encoding="utf-8")
@@ -419,6 +426,7 @@ git() {{ case "$*" in *cat-file*) return 0 ;; *diff*) printf '%s\\n' {" ".join(c
 rm -rf "$STATE_DIR"
 ROOT='{root.as_posix()}'
 STATE_DIR="$ROOT"
+VOICE_COMPOSE_FILE=compose.voice.yml
 MODE={mode}
 SELECTED=({named})
 PLAN=()
@@ -497,6 +505,25 @@ def test_a_server_with_the_call_loop_deploys_it_when_it_changed(
 def test_the_usual_command_leaves_a_call_loop_that_did_not_change(tmp_path: Path) -> None:
     _, plan, _ = _loop_deploy(tmp_path, "explicit", _USUAL, "apps/api/crm/x.py", here=True)
     assert "voice-worker" not in plan and "api" in plan
+
+
+@pytest.mark.parametrize("mode,named", [("explicit", _USUAL), ("all", "")])
+def test_a_server_with_the_call_loop_can_go_back_to_a_release_from_before_it(
+    tmp_path: Path, mode: str, named: str
+) -> None:
+    """Everything of the loop reads as changed, because the older release has none of it."""
+    changed = ("apps/voice-worker/serve.py", "compose.voice.yml", "apps/api/crm/x.py")
+    result, plan, _ = _loop_deploy(tmp_path, mode, named, *changed, here=True, release_has_it=False)
+    assert result.returncode == 0, result.stderr
+    assert "api" in plan and "voice-worker" not in plan
+    assert "left as it is" in result.stderr and _ELSEWHERE not in result.stderr
+
+
+def test_the_call_loop_is_not_deployed_from_a_release_without_it(tmp_path: Path) -> None:
+    result, _, _ = _loop_deploy(
+        tmp_path, "explicit", "voice-worker", "x", here=True, release_has_it=False
+    )
+    assert result.returncode == 1 and "has no call loop" in result.stderr
 
 
 def _loop_swap(running: str, *, comes_up: bool = True) -> subprocess.CompletedProcess[str]:

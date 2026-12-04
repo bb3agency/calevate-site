@@ -649,7 +649,7 @@ async def test_the_ops_summary_counts_drift_undetermined_and_unswept_separately(
         )
 
     async with untenanted_session() as session:
-        summary = await read_engine_drift(session, engine="fake")
+        summary = await read_engine_drift(session, engines=["fake"])
 
     assert summary.live_agents == 4
     assert summary.out_of_sync == 1, "the one provably wrong agent is the alarm"

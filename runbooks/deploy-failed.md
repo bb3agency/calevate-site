@@ -377,6 +377,25 @@ docker compose -p calevate -f compose.prod.yml exec redis redis-cli ZRANGE arq:b
 
 Each entry is `<job>:<key>`; the job name is the part before the first colon.
 
+### 4b. The voice engine, when you go back past 0.11.0
+
+From 0.11.0 an engine chosen on Switch engine wins over `ENGINE` in `.env`. **An older release does the
+opposite**, so before you roll back make the line name the engine in use:
+
+```
+grep ^ENGINE= /var/www/calevate/.env
+sudo -u calevate nano /var/www/calevate/.env      # ENGINE=pipecat, bolna or thinnest
+```
+
+A release before 0.10.0 knows ThinnestAI and nothing else:
+
+- The line must say `ENGINE=thinnest`. Without it every call is placed on the test double, which rings
+  nobody.
+- Agents already moved to Bolna or our own loop stop being answered, and so do the numbers those hold.
+  Switch back first (`engine-switch.md`, section 6), or go back only as far as 0.10.1.
+- It has no file for the call loop, so the deploy leaves the one that is running alone and says so.
+  Nothing has to be stopped.
+
 ## 5. Failed at `deploy web` or the nginx steps
 
 Containers are already swapped and healthy; this is the tail of the deploy.

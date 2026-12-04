@@ -608,8 +608,9 @@ async def _detect_outage(
             detail=(
                 f"{len(broken_tenants)} client(s) with broken lines and {failures} failed "
                 f"voice-platform requests in {OUTAGE_WINDOW_MIN} minutes. "
-                f"{_status_words(status)} There is no second platform to move calls to: "
-                "every line is being protected and the status page is posted."
+                f"{_status_words(status)} Calls are never moved by "
+                "themselves: if it will be hours, Switch engine shows whether another is ready. "
+                "Every line is being protected and the status page is posted."
             ),
             engine=get_settings().engine,
         )

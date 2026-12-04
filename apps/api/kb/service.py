@@ -65,7 +65,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_for, engine_for, engine_named, get_engine
+from apps.api.engine import acting_for, engine_for, engine_named, get_engine, in_reach
 from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.pdf_render import (
@@ -3100,7 +3100,7 @@ async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | N
         engine = engine_named(cast(EngineName, name))
         if (
             engine.capabilities.has("knowledge_base")
-            and engine.holds_credentials()
+            and in_reach(cast(EngineName, name))
             and (kept := await kept_ref(session, engine=name, like=ref))
         ):
             return kept

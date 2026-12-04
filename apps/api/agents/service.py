@@ -219,6 +219,12 @@ from apps.api.agents.verification import verify_publish
 from apps.api.agents.voice_stamp import stamp_of
 from apps.api.agents.voice_tuning import TUNING_COLUMNS, config_speaking_speed, config_tuning
 from apps.api.agents.voices import get_voice, speech_for_voice_id, voice_id_of
+from apps.api.agents.where_it_works import (
+    acting_where_it_works,
+    engine_in_reach,
+    engine_of_agent,
+    engine_of_holder,
+)
 from apps.api.agents.workspace_slots import (
     CAMPAIGN_HOLDING_STATUSES,
     ENGINE_AGENT_ALLOWANCE_FULL_RULE,
@@ -2145,7 +2151,7 @@ async def answering_refs(session: AsyncSession, *, row: Any) -> list[str]:
 async def _left_answering(session: AsyncSession, *, agent_id: UUID) -> list[str]:
     """What this agent's moved holders left answering numbers on another engine (D-1097), on
     the engines we can still reach: one we hold no key to can be told nothing."""
-    return [ref for ref in await kept_refs(session, agent_id=agent_id) if _engine_in_reach(ref)]
+    return [ref for ref in await kept_refs(session, agent_id=agent_id) if engine_in_reach(ref)]
 
 
 async def _tell_answering(
@@ -2189,73 +2195,6 @@ async def _override_answering(
             )
 
     await _tell_answering(session, row=row, tell=say)
-
-
-_AGENT_REF_SQL: Final = text(
-    "SELECT COALESCE(a.engine_agent_ref, (SELECT l.engine_agent_ref FROM inbound_lines l "
-    "WHERE l.agent_id = a.id AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
-    "AND l.engine_agent_ref IS NOT NULL ORDER BY l.created_at, l.id LIMIT 1), "
-    "(SELECT c.engine_agent_ref FROM campaigns c WHERE c.agent_id = a.id "
-    "AND c.archived_at IS NULL AND c.engine_agent_ref IS NOT NULL "
-    "ORDER BY c.status IN ('running', 'paused') DESC, c.created_at DESC, c.id LIMIT 1)) "
-    "FROM agents a WHERE a.id = :aid"
-)
-
-
-def _engine_in_reach(ref: object) -> EngineName | None:
-    """The engine that issued `ref`, or None for no handle and for an engine we hold no key to,
-    where nothing can be published any more."""
-    if not ref:
-        return None
-    selected = get_settings().engine
-    issuer = engine_of_handle(str(ref), selected=selected)
-    return issuer if issuer == selected or engine_named(issuer).holds_credentials() else None
-
-
-async def engine_of_agent(session: AsyncSession, *, agent_id: UUID) -> EngineName:
-    """The engine this agent is on now: the issuer of the engine agent it, or else one of its
-    lines or campaigns, holds. The selected engine for one that holds none yet, or whose engine
-    we can no longer reach.
-
-    An agent stays where it is whoever publishes it, so one being tried on another engine, or
-    not moved yet, is moved only by the switch or the trial (`acting.moving_to`, D-1097)."""
-    ref = (await session.execute(_AGENT_REF_SQL, {"aid": agent_id})).scalar_one_or_none()
-    return _engine_in_reach(ref) or get_settings().engine
-
-
-_LINE_ENGINE_SQL: Final = text(
-    "SELECT agent_id, CASE WHEN published_at IS NOT NULL THEN engine_agent_ref END "
-    "FROM inbound_lines WHERE id = :id"
-)
-_CAMPAIGN_ENGINE_SQL: Final = text(
-    "SELECT agent_id, CASE WHEN status IN ('running', 'paused') THEN engine_agent_ref END "
-    "FROM campaigns WHERE id = :id"
-)
-
-
-async def engine_of_holder(
-    session: AsyncSession,
-    *,
-    agent_id: UUID | None = None,
-    line_id: UUID | None = None,
-    campaign_id: UUID | None = None,
-) -> EngineName:
-    """Where this agent, line or campaign works: a live line and a going campaign have an engine
-    of their own, which after a half-finished move may not be their agent's."""
-    if line_id is not None or campaign_id is not None:
-        found = (
-            await session.execute(
-                _LINE_ENGINE_SQL if line_id is not None else _CAMPAIGN_ENGINE_SQL,
-                {"id": line_id or campaign_id},
-            )
-        ).first()
-        if found is not None:
-            if (own := _engine_in_reach(found[1])) is not None:
-                return own
-            agent_id = UUID(str(found[0]))
-    if agent_id is None:
-        return get_settings().engine
-    return await engine_of_agent(session, agent_id=agent_id)
 
 
 def publishes_where_it_works[**P, R](
@@ -5869,8 +5808,13 @@ async def publish_campaign_agent(
                 text("DELETE FROM engine_kb_routes WHERE campaign_id = :cid AND tenant_id = :tid"),
                 {"cid": campaign_id, "tid": tenant_id},
             )
-            await retire_engine_agent(
-                session, tenant_id=tenant_id, agent_id=holder.agent_id, ref=moved_from
+            # Owed every time: going back and leaving again makes it under the same handle.
+            await _owe_holder_deletion(
+                session,
+                tenant_id=tenant_id,
+                agent_id=holder.agent_id,
+                ref=moved_from,
+                campaign_id=campaign_id,
             )
         await _ensure_results_webhook(
             engine,
@@ -6645,7 +6589,7 @@ async def presented_caller_ids(
     number can be named, which the declaration refuses. Asked of the engine the dial goes out
     on, as `dispatch_call` asks it."""
     through = campaign_ref or (through_line.ref if through_line is not None else None)
-    engine = _engine_in_reach(through) or await engine_of_agent(session, agent_id=agent_id)
+    engine = engine_in_reach(through) or await engine_of_agent(session, agent_id=agent_id)
     with on_engine(engine):
         return await _presented_here(
             session,
@@ -7037,11 +6981,12 @@ async def refuse_campaign_opening_over_limit(
     ceiling. Over it, the adapter speaks the agent's own greeting instead
     (`ThinnestEngine.start_outbound_call`), so half a test would hear an opening it does not
     record; refused at save time instead."""
-    engine = get_engine()
-    limit = hosted_agent_limits(engine).call_opening_chars
-    if limit is None:
-        return
-    speaker = await campaign_agent_row(session, tenant_id=tenant_id, campaign_id=campaign_id)
+    with await acting_where_it_works(session, campaign_id=campaign_id):
+        engine = get_engine()
+        limit = hosted_agent_limits(engine).call_opening_chars
+        if limit is None:
+            return
+        speaker = await campaign_agent_row(session, tenant_id=tenant_id, campaign_id=campaign_id)
     length = len(
         campaign_first_words(
             speaker, opening_line, call_is_recorded=engine.capabilities.records_audio
@@ -8266,14 +8211,7 @@ async def provision_number(
             },
         )
     except IntegrityError as exc:
-        raise ProblemError.conflict(
-            "number_taken",
-            "This number is already recorded against an account.",
-            remediation=(
-                "Numbers are unique across the platform. Check which account already "
-                "holds this connection before recording it again."
-            ),
-        ) from exc
+        raise number_taken() from exc
     # AND TELL THE ENGINE, if there is anything to tell it (D-420). A number assigned to an
     # agent that is already published must start being answered NOW — waiting for the next
     # publish would mean an assignment that works only if somebody happens to edit the
@@ -8311,6 +8249,17 @@ async def provision_number(
                 answers=_is_agent_direction(direction) and agent_answers_inbound(direction),
             )
     return number_id
+
+
+def number_taken() -> ProblemError:
+    return ProblemError.conflict(
+        "number_taken",
+        "This number is already recorded against an account.",
+        remediation=(
+            "Numbers are unique across the platform. Check which account already "
+            "holds this connection before recording it again."
+        ),
+    )
 
 
 async def set_number_dlt_status(session: AsyncSession, *, number_id: UUID, dlt_status: str) -> None:

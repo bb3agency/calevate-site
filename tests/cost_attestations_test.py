@@ -23,6 +23,7 @@ from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.number_rental import record_engine_number_rental
 from apps.api.billing.plans import ist_billing_month
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -289,7 +290,9 @@ async def test_the_variance_compares_the_charge_with_its_fee_against_the_metered
             text(
                 "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
                 "unit_cost_paid, occurred_at, meta, created_at) VALUES (:i, :t, :c, "
-                "'platform_min', 1, 3.0708, now(), '{}'::jsonb, now())"
+                "'platform_min', 1, 3.0708, now(), "
+                "jsonb_build_object('engine', 'thinnest'), "
+                "now())"
             ),
             {"i": uuid7(), "t": tenant_id, "c": call_id},
         )
@@ -298,7 +301,6 @@ async def test_the_variance_compares_the_charge_with_its_fee_against_the_metered
             session,
             tenant_id=tenant_id,
             month=ist_billing_month(datetime.now(UTC)),
-            engine="thinnest",
         )
     assert found is not None
     assert found.calls == 1
@@ -306,6 +308,23 @@ async def test_the_variance_compares_the_charge_with_its_fee_against_the_metered
     assert found.metered_inr == Decimal("3.0708")
     assert found.variance_inr == Decimal("0.5118")
     assert [c.call_id for c in found.largest] == [call_id]
+
+
+async def test_a_call_keeps_its_own_engines_fee_after_we_moved_to_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fee is ThinnestAI's and the call ran there. Read from the engine in use, every call of
+    the month we switched in showed a 2.36% difference nobody was charged."""
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    tenant_id, agent_id = await _tenant(monthly_fee=None)
+    await _charged_call(tenant_id, agent_id, cost="2.5590")
+    token = await _make_admin()
+    async with _client() as http:
+        response = await http.get(
+            f"/v1/admin/tenants/{tenant_id}/spend", headers={"Authorization": f"Bearer {token}"}
+        )
+    variance = response.json()["charge_variance"]
+    assert (variance["calls"], variance["variance_inr"]) == (1, "0.00")
 
 
 async def test_a_call_placed_last_month_and_metered_this_month_is_this_months_variance() -> None:
@@ -322,12 +341,8 @@ async def test_a_call_placed_last_month_and_metered_this_month_is_this_months_va
     this_month = ist_billing_month(datetime.now(UTC))
     last_month = ist_billing_month(datetime.now(UTC) - timedelta(days=40))
     async with tenant_session(tenant_id) as session:
-        now_found = await month_charge_variance(
-            session, tenant_id=tenant_id, month=this_month, engine="thinnest"
-        )
-        then_found = await month_charge_variance(
-            session, tenant_id=tenant_id, month=last_month, engine="thinnest"
-        )
+        now_found = await month_charge_variance(session, tenant_id=tenant_id, month=this_month)
+        then_found = await month_charge_variance(session, tenant_id=tenant_id, month=last_month)
     assert now_found is not None and [c.call_id for c in now_found.largest] == [call_id]
     assert then_found is None
 
@@ -339,7 +354,6 @@ async def test_a_month_with_no_charged_call_has_no_variance() -> None:
             session,
             tenant_id=tenant_id,
             month=ist_billing_month(datetime.now(UTC)),
-            engine="thinnest",
         )
     assert found is None
 
@@ -400,7 +414,9 @@ async def _charged_call(
             text(
                 "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
                 "unit_cost_paid, occurred_at, meta, created_at) VALUES (:i, :t, :c, "
-                "'platform_min', 1, CAST(:cost AS numeric), now(), '{}'::jsonb, now())"
+                "'platform_min', 1, CAST(:cost AS numeric), now(), "
+                "jsonb_build_object('engine', 'thinnest'), "
+                "now())"
             ),
             {"i": uuid7(), "t": tenant_id, "c": call_id, "cost": cost},
         )
@@ -416,7 +432,6 @@ async def test_an_unpriced_call_is_left_out_of_the_variance_rather_than_counted_
             session,
             tenant_id=tenant_id,
             month=ist_billing_month(datetime.now(UTC)),
-            engine="thinnest",
         )
     assert found is not None
     assert found.calls == 1

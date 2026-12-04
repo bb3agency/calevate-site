@@ -3698,8 +3698,8 @@ _NOT_NEEDED_REASON: dict[str, str] = {
 async def _refuse_when_call_back_booked(session: AsyncSession, call_id: UUID) -> bool:
     """Refuse a second follow-up while a call back booked on this call is still to come or
     was placed, naming its time in IST. True when one was booked and did NOT go out
-    (refused, missed, failed): the caller is still owed a call, so a follow-up is offered
-    whatever the outcome says."""
+    (refused, missed, failed, or called off): a follow-up is offered whatever the outcome
+    says, because a person who called the booking off may be about to ring instead."""
     booked = (
         await session.execute(
             text(
@@ -3717,14 +3717,14 @@ async def _refuse_when_call_back_booked(session: AsyncSession, call_id: UUID) ->
         raise ProblemError.business_rule(
             "callback_already_booked",
             f"A call back is already booked for {when} (IST). It will be placed then.",
-            remediation="Cancel it on the Call backs page first if you want to call now.",
+            remediation="Cancel it first if you want to call now.",
         )
     if cb_status == "completed":
         raise ProblemError.business_rule(
             "callback_already_placed",
             f"The call back booked for {when} (IST) has been placed.",
         )
-    return cb_status in ("refused", "missed", "failed")
+    return cb_status in ("refused", "missed", "failed", "cancelled")
 
 
 async def link_callback(session: AsyncSession, *, handle: str, parent_call_id: UUID) -> None:

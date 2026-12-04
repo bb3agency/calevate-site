@@ -28,7 +28,16 @@ import { OutcomeDot, isLive } from "../callColumns";
  * whichever line here says the same words as the call's row, so a colour seen in the list
  * is found again on the call.
  */
-export function CallVerdict({ detail, action }: { detail: CallDetail; action: ReactNode }) {
+export function CallVerdict({
+  detail,
+  action,
+  callbackControls,
+}: {
+  detail: CallDetail;
+  action: ReactNode;
+  /** Move and Cancel for a call back that is still waiting, when this person may use them. */
+  callbackControls?: ReactNode;
+}) {
   const lead = verdictLead(detail);
   const aside = outcomeAside(detail, lead.heading);
   const warn = needsAttention(detail);
@@ -66,7 +75,7 @@ export function CallVerdict({ detail, action }: { detail: CallDetail; action: Re
       </div>
 
       <div className="empty:hidden">
-        <NextSteps detail={detail} goalLed={lead.goalLed} />
+        <NextSteps detail={detail} goalLed={lead.goalLed} callbackControls={callbackControls} />
       </div>
     </section>
   );
@@ -160,7 +169,15 @@ function EnglishOnItsWay({ state }: { state: CallDetail["translation_state"] }) 
  * are not said twice, and the call log's call-back mark moves to the call back's row, the
  * one line here that still says what the list files the call under.
  */
-function NextSteps({ detail, goalLed }: { detail: CallDetail; goalLed: boolean }) {
+function NextSteps({
+  detail,
+  goalLed,
+  callbackControls,
+}: {
+  detail: CallDetail;
+  goalLed: boolean;
+  callbackControls?: ReactNode;
+}) {
   const goal = goalLine(detail.goal);
   const step = nextStepLine(detail);
   const callback = detail.callback ? callbackLine(detail.callback) : null;
@@ -204,6 +221,7 @@ function NextSteps({ detail, goalLed }: { detail: CallDetail; goalLed: boolean }
           {callback.why && <Aside>{callback.why}</Aside>}
           {callback.reason && <Aside>{callback.reason}</Aside>}
           {callback.nextTry && <Aside>{callback.nextTry}</Aside>}
+          {callbackControls}
         </Row>
       )}
     </dl>

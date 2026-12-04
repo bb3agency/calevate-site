@@ -24,7 +24,7 @@ import json
 from typing import Final
 from uuid import UUID
 
-from apps.api.core.envelope import Envelope, seal, unseal
+from apps.api.core.envelope import Envelope, KekRing, rewrap, seal, unseal
 
 SEALED_PREFIX: Final = "sealed:v1:"
 
@@ -41,7 +41,10 @@ def is_sealed(stored: str | None) -> bool:
 
 def seal_source_secret(secret: str, *, tenant_id: UUID | str, webhook_id: UUID | str) -> str:
     """The stored form of one lead-source secret."""
-    envelope = seal(secret, context=source_secret_context(tenant_id, webhook_id))
+    return _packed(seal(secret, context=source_secret_context(tenant_id, webhook_id)))
+
+
+def _packed(envelope: Envelope) -> str:
     body: dict[str, str | int] = {
         name: base64.b64encode(getattr(envelope, name)).decode() for name in _FIELDS
     }
@@ -58,21 +61,39 @@ def open_source_secret(
         return None
     if not stored.startswith(SEALED_PREFIX):
         return stored
+    return unseal(_unpacked(stored), context=source_secret_context(tenant_id, webhook_id))
+
+
+def source_secret_kek(stored: str | None) -> int | None:
+    """Which key a stored value says it is wrapped under; None for one that is not sealed."""
+    return _unpacked(str(stored)).kek_id if is_sealed(stored) else None
+
+
+def rewrap_source_secret(
+    stored: str, *, tenant_id: UUID | str, webhook_id: UUID | str, ring: KekRing
+) -> str:
+    """A sealed value under the active key, the secret itself never opened (`envelope.rewrap`)."""
+    return _packed(
+        rewrap(_unpacked(stored), context=source_secret_context(tenant_id, webhook_id), ring=ring)
+    )
+
+
+def _unpacked(stored: str) -> Envelope:
     body = json.loads(base64.urlsafe_b64decode(stored[len(SEALED_PREFIX) :]))
-    envelope = Envelope(
+    return Envelope(
         ciphertext=base64.b64decode(body["ciphertext"]),
         nonce=base64.b64decode(body["nonce"]),
         dek_wrapped=base64.b64decode(body["dek_wrapped"]),
         dek_nonce=base64.b64decode(body["dek_nonce"]),
         kek_id=int(body["kek_id"]),
     )
-    return unseal(envelope, context=source_secret_context(tenant_id, webhook_id))
 
 
 __all__ = [
     "SEALED_PREFIX",
     "is_sealed",
     "open_source_secret",
+    "rewrap_source_secret",
     "seal_source_secret",
     "source_secret_context",
 ]

@@ -348,7 +348,7 @@ def _second_factor_required() -> ProblemError:
         code="second_factor_required",
         title="Two-factor authentication required",
         detail="This session has not completed two-factor authentication.",
-        remediation="Enter the code from your authenticator app to finish signing in.",
+        remediation="Enter the code we emailed you to finish signing in.",
     )
 
 

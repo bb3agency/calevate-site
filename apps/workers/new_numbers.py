@@ -5,7 +5,7 @@
   and named in the console, one WhatsApp message, about the step the operator
   pressed for. The step is read again when it is sent, so a client that has done it meanwhile is
   not written to.
-- `check_number_applications` (every quarter of an hour): reads each application still being
+- `check_number_applications` (four times an hour): reads each application still being
   decided where it was filed, and once a day each one already decided, because an accepted one can
   be suspended later and its number then stops calling. Nothing is sent to a client from here.
 """
@@ -41,7 +41,7 @@ from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resol
 log = get_logger(__name__)
 
 #: Minutes past each IST hour, free of every other walk over all clients.
-CHECK_MINUTES: Final = frozenset({10, 25, 40, 55})
+CHECK_MINUTES: Final = frozenset({3, 14, 30, 52})
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
 #: Each client's applications due a reading: one being decided on every tick, one decided daily.
