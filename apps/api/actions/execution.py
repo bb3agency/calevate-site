@@ -459,7 +459,11 @@ async def _access_token(
 
 
 async def access_token_for(
-    cred: ResolvedCredential, *, credential_id: UUID, client: httpx.AsyncClient
+    cred: ResolvedCredential,
+    *,
+    credential_id: UUID,
+    client: httpx.AsyncClient,
+    raise_unavailable: bool = False,
 ) -> str | None:
     """A live access token for a stored OAuth connection, or None when there is none.
 
@@ -469,6 +473,8 @@ async def access_token_for(
     try:
         access = await _access_token(cred, credential_id=credential_id, client=client)
     except TokenRefreshUnavailableError:
+        if raise_unavailable:
+            raise
         return None
     return access[0] if access is not None else None
 
