@@ -357,6 +357,23 @@ describe("the credits screen", () => {
     expect(document.body.textContent).toContain("₹5,000.10");
   });
 
+  it("keeps the receipt of a recorded payment when the wallet cannot be read again", async () => {
+    let recorded = false;
+    await render({
+      [CREDITS_READ]: () => (recorded ? problem(503, { title: "Upstream unavailable" }) : credits()),
+      [`POST ${CREDITS_PATH}`]: () => {
+        recorded = true;
+        return result();
+      },
+    });
+
+    await fillTopUp("UTR-900042", "2500.10");
+    submit();
+
+    await screen.findByText("Upstream unavailable");
+    expect(screen.getByText("Recorded: ₹2,500.10 credited")).toBeTruthy();
+  });
+
   it("reads a repeated reference as ALREADY RECORDED, not as a second credit", async () => {
     // The same 200 the route answers on a replay: the existing entry, `recorded: false`,
     // and a balance that did not move. The only thing separating this from a fresh

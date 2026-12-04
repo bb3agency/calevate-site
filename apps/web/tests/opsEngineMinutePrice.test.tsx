@@ -121,7 +121,10 @@ describe("EngineMinutePricePanel", () => {
     });
     const buttons = await screen.findAllByRole("button", { name: "Record a rate" });
     fireEvent.click(buttons[0]);
-    fireEvent.change(screen.getByLabelText(/Rupees per billed minute/), {
+    const amount = screen.getByLabelText(/Rupees per billed minute/);
+    expect(buttons[0].closest("li")?.contains(amount)).toBe(true);
+    expect(document.activeElement).toBe(amount);
+    fireEvent.change(amount, {
       target: { value: "1.00" },
     });
     fireEvent.change(screen.getByLabelText(/Read from/), {
