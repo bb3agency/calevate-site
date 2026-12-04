@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -26,7 +27,7 @@ from apps.api.campaigns import engine_agent
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import dial_lines, get_engine, on_engine, outage
 from apps.api.engine.dial_lines import DialOrigin
 from apps.api.engine.vendor_http import EngineRejectedError, ThrottleScope
@@ -70,6 +71,58 @@ async def _route(mine: Account, number_id: UUID) -> InboundRouting:
 async def _exec(mine: Account, sql: str, **params: Any) -> None:
     async with tenant_session(mine.tenant_id) as session:
         await session.execute(text(sql), params)
+
+
+async def test_what_cannot_go_never_keeps_the_rest_from_being_asked(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The oldest are the ones most likely to stay: their engine closed, or their number is kept.
+    Asked first every hour, they used the whole allowance and a newer one was never asked."""
+    asked: set[str] = set()
+
+    async def queued(_job: str, payload: dict[str, Any], **_more: Any) -> None:
+        asked.add(str(payload["old_ref"]))
+
+    _select(monkeypatch, "pipecat")
+    monkeypatch.setattr(walk, "enqueue", queued)
+    monkeypatch.setattr(walk, "LEFT_SWEEP_BUDGET", 3)
+    monkeypatch.setattr(walk, "engines_holding_credentials", lambda: list(engines.values()))
+    mark = uuid.uuid4().hex[:8]
+    kept = [f"bolna:kept{mark}{n}" for n in range(4)]
+    closed = [f"gone{mark}{n}" for n in range(4)]
+    newest = f"bolna:newest{mark}"
+    for days, (engine, ref) in enumerate(
+        [*(("thinnest", r) for r in closed), *(("bolna", r) for r in kept), ("bolna", newest)]
+    ):
+        await _exec(
+            account,
+            "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+            "active, left_at) VALUES (:e, :r, :t, :a, true, now() - make_interval(days => :d))",
+            e=engine,
+            r=ref,
+            t=account.tenant_id,
+            a=account.agent_id,
+            d=60 - days,
+        )
+    try:
+        # Enough hours to come round whatever other tests left waiting.
+        async with untenanted_session() as session:
+            waiting = await session.scalar(
+                text(
+                    "SELECT count(*) FROM engine_agent_routes WHERE active AND left_at IS NOT NULL"
+                )
+            )
+        for hour in range(int(waiting or 0) // 3 + 1):
+            monkeypatch.setattr(walk, "time", SimpleNamespace(time=lambda at=hour: at * 3600.0))
+            await walk.settle_left_engine_agents({})
+    finally:
+        await _exec(
+            account, "DELETE FROM engine_agent_routes WHERE engine_agent_ref LIKE :m", m=f"%{mark}%"
+        )
+    assert {newest, *kept} <= asked
+    assert not asked & set(closed)
 
 
 # --- 1. who answers a number ---------------------------------------------------------------
