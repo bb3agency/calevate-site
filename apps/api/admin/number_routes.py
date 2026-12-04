@@ -46,8 +46,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin import service
 from apps.api.admin.engine_workspace_routes import (
     buy_number_confirmation,
+    release_confirmation,
     release_number_confirmation,
-    step_up_for_release,
 )
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import number_on_hold_sql, series_for_e164
@@ -636,9 +636,10 @@ async def release_number(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> None:
     # Step-up first (D-731): a released number can be taken by someone else at once.
-    knowingly = step_up_for_release(
-        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    knowingly, confirmation = release_confirmation(
+        x_confirm_action, tenant_id, number_id, release_number_confirmation
     )
+    step_up.require(x_confirm_action, confirmation)
     # One transaction for the release and its audit row. Unlike a purchase this may be
     # rolled back safely: both vendor steps treat an absent number as success, so the
     # retry an operator makes after a failed audit completes rather than compounds.
