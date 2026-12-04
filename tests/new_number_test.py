@@ -6,6 +6,7 @@ The phone companies are stand-ins that answer what their pages describe and noth
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -17,7 +18,7 @@ from uuid import UUID
 import pytest
 from apps.api.billing.number_rental import covered_by_old_number
 from apps.api.campaigns import new_number_papers, new_numbers, number_accounts
-from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without
+from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without, refuse_last_number
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
 from apps.api.compliance.autodialer import (
     DECLARATION_TEXT_SHA256,
@@ -355,6 +356,61 @@ async def test_a_lost_answer_is_finished_and_never_filed_twice(
     assert len(plivo.applications) == 1
 
 
+async def test_a_reading_begun_before_the_answer_never_replaces_it(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The quarter-hourly reading meets a filing on its way: what it did not find yet is not an
+    application that is gone, and what it read is older than the answer that came meanwhile."""
+    await _old_only(account)
+    await _verify(account)
+    async with _http(await _headers()) as ops:
+        await _send(ops, account)
+        filed = (await _journey(account)).application
+        assert filed is not None and filed.ref is not None
+
+        async def as_sent(minutes: int) -> None:
+            async with tenant_session(account.tenant_id) as session:
+                await session.execute(
+                    text(
+                        "UPDATE number_applications SET status = 'sending', vendor_ref = NULL, "
+                        "sent_at = now() - make_interval(mins => :m)"
+                    ),
+                    {"m": minutes},
+                )
+
+        async def answer_lands_first(*_a: Any, **_kw: Any) -> None:
+            async with tenant_session(account.tenant_id) as session:
+                await session.execute(
+                    text("UPDATE number_applications SET status = 'submitted', vendor_ref = :r"),
+                    {"r": filed.ref},
+                )
+
+        async def not_there(*_a: Any, **_kw: Any) -> None:
+            return None
+
+        with monkeypatch.context() as patched:
+            patched.setattr(PlivoPapers, "find", not_there)
+            await as_sent(0)
+            assert await new_number_papers.check_papers(account.tenant_id, account="plivo") is None
+            now = (await _journey(account)).application
+            assert now is not None and now.status == "sending"
+
+            patched.setattr(PlivoPapers, "find", answer_lands_first)
+            await as_sent(30)
+            assert await new_number_papers.check_papers(account.tenant_id, account="plivo") is None
+            now = (await _journey(account)).application
+            assert now is not None and (now.status, now.ref) == ("submitted", filed.ref)
+
+            # It never arrived: it may be sent again.
+            patched.setattr(PlivoPapers, "find", not_there)
+            await as_sent(30)
+            gone = await new_number_papers.check_papers(account.tenant_id, account="plivo")
+            assert gone is not None and gone.status == "expired"
+
+
 async def test_a_rejection_asks_the_client_for_the_paper_and_corrects_the_same_application(
     account: Account,
     engines: dict[str, NamedEngine],
@@ -647,6 +703,35 @@ async def test_no_way_of_giving_a_number_up_leaves_callers_with_nobody(
             await session.execute(text("DELETE FROM phone_numbers WHERE id <> :old"), {"old": old})
         knowing = {"X-Confirm-Action": f"give_up_last_number:{account.tenant_id}:{old}"}
         assert (await ops.post(path, headers=knowing)).status_code == 204
+
+
+async def test_two_numbers_given_up_at_once_do_not_leave_callers_with_nobody(
+    account: Account, engines: dict[str, NamedEngine]
+) -> None:
+    """Each is refused while it is the last: asked side by side, neither is, so the second waits
+    for what the first did."""
+    old = await _old_only(account)
+    await _number_on(account, "bolna", line=True)
+    async with tenant_session(account.tenant_id) as first:
+        other = await first.scalar(
+            text("SELECT id FROM phone_numbers WHERE id <> :old"), {"old": old}
+        )
+        await refuse_last_number(first, tenant_id=account.tenant_id, number_id=old, knowingly=False)
+
+        async def second() -> None:
+            async with tenant_session(account.tenant_id) as session:
+                await refuse_last_number(
+                    session, tenant_id=account.tenant_id, number_id=other, knowingly=False
+                )
+
+        waiting = asyncio.create_task(second())
+        await asyncio.sleep(0.5)
+        await first.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE id = :old"), {"old": old}
+        )
+    with pytest.raises(ProblemError) as refused:
+        await waiting
+    assert refused.value.code == LAST_NUMBER_CODE
 
 
 async def test_a_clients_word_is_about_the_number_it_had_then(

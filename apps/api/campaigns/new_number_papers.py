@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
 
@@ -53,6 +54,10 @@ log = get_logger(__name__)
 #: (`own-loop-findings/2026-12-03/plivo/numbers_rent-india-numbers.md`, "Application Status"),
 #: never by filing again.
 SENDABLE: Final = frozenset({"none", "rejected", "expired"})
+
+
+#: A filing's files go up in this long. Until then one that is not found there is on its way.
+FILING_WITHIN: Final = timedelta(minutes=2)
 
 
 def _marker(tenant_id: UUID, attempt: int) -> str:
@@ -285,7 +290,8 @@ async def record_by_hand(
 
 async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersState | None:
     """Read this client's application where it was filed, and record it. None when nothing is
-    filed there or that account answers no request."""
+    filed there, that account answers no request, or a filing under way says more than this
+    reading could."""
     async with tenant_session(tenant_id) as session:
         application = await read_application(session, tenant_id=tenant_id, account=account)
     desk = number_papers(account)
@@ -301,9 +307,30 @@ async def check_papers(tenant_id: UUID, *, account: PapersAccount) -> PapersStat
                 await _papers(tenant_id), marker=_marker(tenant_id, application.attempt)
             )
     if state is None:
+        if (
+            application.status == "sending"
+            and datetime.now(UTC) - application.sent_at < FILING_WITHIN
+        ):
+            return None
         # Deleted there, or it never arrived: it has to be sent again.
         state = PapersState(status="expired", note="The account holds no such application.")
     async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "SELECT 1 FROM number_applications WHERE tenant_id = :tid AND account = :acc "
+                "FOR UPDATE"
+            ),
+            {"tid": tenant_id, "acc": account},
+        )
+        now = await read_application(session, tenant_id=tenant_id, account=account)
+        if now is None or (now.status, now.ref, now.attempt, now.sent_at) != (
+            application.status,
+            application.ref,
+            application.attempt,
+            application.sent_at,
+        ):
+            # Filed or recorded while this was being read, so this answer is the older one.
+            return None
         if application.status != "accepted":
             await _link_held(session, account=account, state=state)
         await _store(
