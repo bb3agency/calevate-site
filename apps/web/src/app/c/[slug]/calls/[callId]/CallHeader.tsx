@@ -87,7 +87,7 @@ export function CallHeader({
           account's, so it must not say which of the two pays for it. */}
       {detail.test_call && !detail.forwarding_test && (
         <p className="mt-1 text-meta text-ink-muted">
-          A test call you made. On a free trial it uses your trial minutes.
+          Your own test call. On a free trial it uses trial minutes.
         </p>
       )}
       {/* D-835: a whole-line forward put the caller through to a phone. */}

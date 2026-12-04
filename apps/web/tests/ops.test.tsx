@@ -3625,7 +3625,7 @@ describe("removing a credential", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(
-      "Pip and anything using Google models will stop using Google until a new key is added.",
+      "Pip, calls our own model answers and anything else on Google stop using it until a new key is added.",
     );
     const confirm = within(dialog).getByRole("button", { name: "Remove key" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
