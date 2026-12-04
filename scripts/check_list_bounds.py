@@ -279,8 +279,9 @@ _API_KEY = BoundedByConstruction(
     )
 )
 _ENGINE_SWITCH = BoundedByConstruction(
-    by="the engines this build has, a fixed set of checks for each, and one run's failures, at "
-    "most `workers/engine_switch.MAX_FAILURES_KEPT` (200)."
+    by="the engines this build has, a fixed set of checks for each, and one short entry for each "
+    "published agent that one press could not move: all of them, since each is still on the "
+    "engine being left and is tried again from this list."
 )
 
 _SETUP_VOICES = BoundedByConstruction(
@@ -294,7 +295,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
     "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
     "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
-        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) agents, with the exact total."
+        by="one short row per published agent still to move, which an operator chooses from."
     ),
     "GET /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
     "PUT /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
@@ -303,7 +304,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one answer per account the engine runs on, written out in the route."
     ),
     "GET /v1/ops/engine-setup/{engine}/agents": BoundedByConstruction(
-        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200), in the query."
+        by="one short row per published agent on that engine, each with its Move back."
     ),
     "GET /v1/admin/numbers/accounts": BoundedByConstruction(
         by="one row per voice platform this deployment holds a key for (`number_accounts`)."

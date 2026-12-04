@@ -281,11 +281,12 @@ TRIAL_STUDIO_MINUTES_USED_RULE: Final = "trial_studio_minutes_used"
 
 #: Is the vendor agent this test call dials on a Studio voice (our own voice key)? Asked of
 #: that one route: the agent's other routes (its test copy, a line's, a campaign's, an
-#: experiment arm's) can still carry the voice it had before a switch.
+#: experiment arm's) can still carry the voice it had before a switch. Whichever engine it is on:
+#: while agents move between two, some dial on the one not in use (D-1097).
 _AGENT_ON_STUDIO_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM engine_agent_routes WHERE agent_id = :aid "
     "AND (engine_agent_ref = CAST(:ref AS text) OR (CAST(:ref AS text) IS NULL AND active)) "
-    "AND engine = :engine AND engine_rate_key = ANY(:studio_keys))"
+    "AND engine_rate_key = ANY(:studio_keys))"
 )
 
 #: The trial's Studio seconds: metered test-call minutes on the Studio rung, plus the
@@ -301,7 +302,7 @@ _TRIAL_STUDIO_SECONDS_SQL: Final = (
     "WHERE u.tenant_id = c.tenant_id AND u.call_id = c.id AND u.unit_type = 'platform_min') "
     "AND EXISTS (SELECT 1 FROM engine_agent_routes r WHERE r.agent_id = c.agent_id "
     "AND (r.engine_agent_ref = c.engine_agent_ref OR (c.engine_agent_ref IS NULL AND r.active)) "
-    "AND r.engine = :engine AND r.engine_rate_key = ANY(:studio_keys))), 0)"
+    "AND r.engine_rate_key = ANY(:studio_keys))), 0)"
 )
 
 
@@ -316,7 +317,6 @@ async def trial_studio_seconds_used(
                 "tid": tenant_id,
                 "since": trial.started_at,
                 "studio_tier": PREMIUM_VOICE_TIER,
-                "engine": get_settings().engine,
                 "studio_keys": sorted(OWN_VOICE_RATE_KEYS),
             },
         )
@@ -351,7 +351,6 @@ async def refuse_trial_studio_over_cap(
             {
                 "aid": agent_id,
                 "ref": engine_agent_ref,
-                "engine": settings.engine,
                 "studio_keys": sorted(OWN_VOICE_RATE_KEYS),
             },
         )

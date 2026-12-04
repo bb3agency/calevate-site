@@ -7,9 +7,9 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-import pytest
 from apps.api.billing import wallet
 from apps.api.billing.trials import start_trial
+from apps.api.campaigns.estimate import _voice_tier
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
@@ -18,23 +18,19 @@ from tests.credit_lots_helpers import add_lot, make_tenant
 RATES = (Decimal("4.50"), Decimal("6.00"))
 
 
-@pytest.fixture(autouse=True)
-def _on_thinnest(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings = get_settings().model_copy(update={"engine": "thinnest"})
-    monkeypatch.setattr(wallet, "get_settings", lambda: settings)
-
-
-async def _live_call(tenant_id: uuid.UUID, *, rate_key: str, trial: bool = False) -> None:
-    ref = f"ag_{uuid.uuid4().hex[:12]}"
+async def _live_call(
+    tenant_id: uuid.UUID, *, rate_key: str, trial: bool = False, engine: str = "thinnest"
+) -> None:
+    ref = f"{engine}_{uuid.uuid4().hex[:12]}"
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
         await session.execute(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "active, engine_rate_key, created_at, updated_at) VALUES ('thinnest', :ref, :t, "
+                "active, engine_rate_key, created_at, updated_at) VALUES (:e, :ref, :t, "
                 ":a, false, :k, now(), now())"
             ),
-            {"ref": ref, "t": tenant_id, "a": agent_id, "k": rate_key},
+            {"e": engine, "ref": ref, "t": tenant_id, "a": agent_id, "k": rate_key},
         )
         call_id = uuid.uuid4()
         await session.execute(
@@ -71,6 +67,33 @@ async def test_each_live_call_is_priced_at_its_own_rung() -> None:
     rate = await _rate(tenant_id)
     assert rate.calls == 2
     assert rate.inr_per_min == Decimal("10.50")
+
+
+async def test_calls_on_two_engines_at_once_are_each_priced_on_their_own() -> None:
+    """Calls finish on the engine they began on, so during a switch both are live together."""
+    tenant_id = await make_tenant("live")
+    await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
+    await _live_call(tenant_id, rate_key="byok_voice")
+    await _live_call(tenant_id, rate_key="studio", engine="pipecat")
+    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="bolna")
+    assert await _rate(tenant_id) == wallet.LiveRate(calls=3, inr_per_min=Decimal("16.50"))
+
+
+async def test_a_campaigns_estimate_is_at_the_rung_of_the_engine_it_calls_on() -> None:
+    tenant_id = await make_tenant("estimate")
+    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="bolna")
+    async with tenant_session(tenant_id) as session:
+        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+        await session.execute(
+            text("UPDATE engine_agent_routes SET active = (engine = 'bolna') WHERE agent_id = :a"),
+            {"a": agent_id},
+        )
+        assert (
+            await _voice_tier(
+                session, tenant_id=tenant_id, campaign_id=uuid.uuid4(), agent_id=agent_id
+            )
+            == "studio"
+        )
 
 
 async def test_nothing_is_quoted_without_credit_or_with_nothing_live() -> None:

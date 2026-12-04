@@ -80,6 +80,9 @@ map $request_uri $calevate_logged_uri {
     default                                                   $request_uri;
     "~^(?<calevate_log_path>[^?]*)\?(?:.*&)?token="           "$calevate_log_path?token=[redacted]";
     "~^(?<calevate_log_cbpath>[^?]*)\?(?:.*&)?callback_key="  "$calevate_log_cbpath?callback_key=[redacted]";
+    # Bolna asks who is calling with the caller's number in the query
+    # (`apps/api/worker/engine_lookups.bolna_caller_lookup`), so every caller would be logged.
+    "~^(?<calevate_log_cnpath>[^?]*)\?(?:.*&)?contact_number="  "$calevate_log_cnpath?[number-redacted]";
     # An OAuth return (`/oauth/callback/<provider>`, `/auth/google/callback`) carries the
     # authorization `code` and a `state` naming the tenant and user; Meta's subscription
     # check carries the endpoint's `hub.verify_token` on `api.`. Each is a credential.

@@ -53,6 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.display import display_inr
+from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.payment_objects import AUTO_RECHARGE, MANDATE, record_route
 from apps.api.billing.payments import (
     NOTES_TENANT_KEY,
@@ -743,14 +744,51 @@ async def due_tenants() -> list[UUID]:
     return [UUID(str(r[0])) for r in rows]
 
 
+class RechargeNotOpenedError(RuntimeError):
+    """The provider opened no order for a recharge, so no bank was asked. Ours to fix."""
+
+
+async def _account_stopped(session: AsyncSession, tenant_id: UUID) -> bool:
+    """Suspended, closed or erased (`tenancy/closure`): none of them is charged unattended."""
+    running = await session.scalar(
+        text(
+            "SELECT 1 FROM organizations WHERE id = :tid AND closed_at IS NULL "
+            "AND deleted_at IS NULL AND status NOT IN ('suspended', 'churned')"
+        ),
+        {"tid": tenant_id},
+    )
+    return running is None
+
+
+async def _drop_claim(tenant_id: UUID, claim_id: UUID) -> None:
+    """Forget a claim that never got an order. It records nothing that happened, and kept it
+    would hold the one pending slot for three days."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "DELETE FROM auto_recharge_charges WHERE id = :id AND status = 'pending' "
+                "AND order_id = :placeholder"
+            ),
+            {"id": claim_id, "placeholder": f"{_CLAIM_ORDER_PREFIX}{claim_id}"},
+        )
+
+
 async def maybe_start_recharge(tenant_id: UUID) -> str:
     """Start one recharge if this wallet is below its threshold. Returns the outcome.
 
-    Claim first (one transaction: the pending row, the notice, the audit), then the
-    provider calls with no session held, then the order and payment ids. A provider
-    failure fails the claim and counts against the switch, except a payment request that
-    may have reached the bank (`CHARGE_MAY_HAVE_MOVED_CODES`): that claim stays pending and
-    the outcome is `unconfirmed`.
+    Claim first, then the provider calls with no session held. The client is told, and the
+    charge audited, once there is an order to pay and before the bank is asked. A refused
+    payment fails the claim and counts against the switch, except one that may have reached
+    the bank (`CHARGE_MAY_HAVE_MOVED_CODES`): that claim stays pending and the outcome is
+    `unconfirmed`.
+
+    AN ORDER WE COULD NOT OPEN IS NOT THE CLIENT'S FAILURE. No bank was asked, so nothing is
+    counted or mailed and the claim is dropped for the next tick. Counted, a short outage at
+    the provider, or a wrong key of ours, switched every low wallet's auto-recharge off with a
+    message blaming the client's payment method. It raises, and the sweep alarms it.
+
+    Never for a stopped or closed account, whose owner can no longer sign in to switch it off,
+    and not while a payment is disputed: the dispute's own hold is what emptied the wallet.
     """
     claim_id = uuid7()
     now = datetime.now(UTC)
@@ -758,9 +796,13 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         row = await _settings_row(session, tenant_id, lock=True)
         if row is None or not row.enabled or row.token_id is None:
             return "off"
+        if await _account_stopped(session, tenant_id):
+            return "account_stopped"
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
         if balance >= Decimal(str(row.threshold_inr)):
             return "above_threshold"
+        if await dispute_hold_active(session, tenant_id=tenant_id):
+            return "disputed"
         amount = Decimal(str(row.amount_inr))
         if await _month_spent(session, tenant_id, at=now) + amount > Decimal(
             str(row.monthly_cap_inr)
@@ -783,20 +825,6 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         ).first()
         if claimed is None:
             return "in_flight"
-        await _notice(session, tenant_id, "recharge_started", amount_inr=amount)
-        await write_audit(
-            session,
-            action="auto_recharge.charge_started",
-            actor_type="system",
-            tenant_id=tenant_id,
-            object_type="auto_recharge_charges",
-            object_id=str(claim_id),
-            summary={
-                "amount_inr": str(to_paise(amount)),
-                "balance_inr": str(to_paise(balance)),
-                "threshold_inr": str(to_paise(Decimal(str(row.threshold_inr)))),
-            },
-        )
         customer_id, token_id, payer = row.customer_id, row.token_id, row.authorised_by
 
     try:
@@ -807,11 +835,15 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                 remediation="Approve the payment method again.",
             )
         _, email, phone = await _payer_contact(UUID(str(payer)))
-        api = razorpay_api()
         notes = {NOTES_TENANT_KEY: str(tenant_id), "calevate_purpose": AUTO_RECHARGE}
-        order_id = await api.create_charge_order(
-            amount_inr=amount, receipt=f"clva_{claim_id.hex[:30]}", notes=notes
-        )
+        try:
+            api = razorpay_api()
+            order_id = await api.create_charge_order(
+                amount_inr=amount, receipt=f"clva_{claim_id.hex[:30]}", notes=notes
+            )
+        except ProblemError as exc:
+            await _drop_claim(tenant_id, claim_id)
+            raise RechargeNotOpenedError(exc.code) from exc
         async with tenant_session(tenant_id) as session:
             await record_route(
                 session,
@@ -827,6 +859,20 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                     "WHERE id = :id"
                 ),
                 {"oid": order_id, "id": claim_id},
+            )
+            await _notice(session, tenant_id, "recharge_started", amount_inr=amount)
+            await write_audit(
+                session,
+                action="auto_recharge.charge_started",
+                actor_type="system",
+                tenant_id=tenant_id,
+                object_type="auto_recharge_charges",
+                object_id=str(claim_id),
+                summary={
+                    "amount_inr": str(to_paise(amount)),
+                    "balance_inr": str(to_paise(balance)),
+                    "threshold_inr": str(to_paise(Decimal(str(row.threshold_inr)))),
+                },
             )
         try:
             payment_id = await api.create_recurring_payment(
@@ -1159,6 +1205,7 @@ __all__ = [
     "ChargeVerdict",
     "MandateCheckout",
     "NoticeKind",
+    "RechargeNotOpenedError",
     "apply_token_status",
     "begin_mandate",
     "cancel_mandate",

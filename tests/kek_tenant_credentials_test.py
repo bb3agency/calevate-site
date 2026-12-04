@@ -13,15 +13,30 @@ Needs a migrated database.
 from __future__ import annotations
 
 import base64
+import json
 import uuid
 from uuid import UUID
 
 import pytest
 from apps.api.actions import credentials as creds
 from apps.api.actions.credentials import credential_context
-from apps.api.core.envelope import Envelope, KekRing, build_ring, seal, unseal
+from apps.api.agents import voice_consent
+from apps.api.core.envelope import (
+    Envelope,
+    KekRing,
+    build_ring,
+    seal,
+    seal_bytes,
+    unseal,
+    unseal_bytes,
+)
 from apps.api.db.session import tenant_session
+from apps.api.ingest import sealed_secret
+from apps.api.ingest.sealed_secret import source_secret_context
 from apps.api.ops.secret_service import count_tenant_credential_keks, rewrap_tenant_credentials
+from apps.api.reliability.engine_actions import action_secret_context
+from apps.api.reliability.engine_lookups import call_start_secret_context
+from apps.workers import storage
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -170,3 +185,146 @@ async def test_an_exhausted_walk_says_so_instead_of_reporting_a_subset() -> None
 
     assert counted.complete is False
     assert rewrapped.complete is False and rewrapped.examined == 0
+
+
+@pytest.mark.asyncio
+async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live_calls() -> None:
+    """Each of these is sealed under the same key. While the walk left them out the console said
+    the rotation was finished, and removing the old key then cut off every lead source and every
+    agent's own actions."""
+    tenant = await _tenant()
+    old, rotating, only_new = _ring(b"\x71"), _ring(b"\x72", retired=b"\x71"), _ring(b"\x72")
+    ref, source, call = f"kek-{uuid.uuid4().hex}", uuid.uuid4(), uuid.uuid4()
+    action = seal("action", context=action_secret_context("thinnest", ref), ring=old)
+    start = seal("start", context=call_start_secret_context("thinnest", ref), ring=old)
+    held = [
+        sealed_secret._packed(seal(value, context=source_secret_context(tenant, source), ring=old))
+        for value in ("now", "before")
+    ]
+    async with tenant_session(tenant) as session:
+        agent = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, action_secret_ciphertext, action_secret_nonce, action_secret_dek_wrapped, "
+                "action_secret_dek_nonce, action_secret_kek_version, call_start_secret_ciphertext, "
+                "call_start_secret_nonce, call_start_secret_dek_wrapped, "
+                "call_start_secret_dek_nonce, call_start_secret_kek_version, created_at, "
+                "updated_at) VALUES ('thinnest', :ref, :tid, :aid, true, :ac, :an, :aw, :adn, :k, "
+                ":sc, :sn, :sw, :sdn, :k, now(), now())"
+            ),
+            {
+                "ref": ref,
+                "tid": tenant,
+                "aid": agent,
+                "ac": action.ciphertext,
+                "an": action.nonce,
+                "aw": action.dek_wrapped,
+                "adn": action.dek_nonce,
+                "sc": start.ciphertext,
+                "sn": start.nonce,
+                "sw": start.dek_wrapped,
+                "sdn": start.dek_nonce,
+                "k": old.active.kek_id,
+            },
+        )
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref, "
+                "previous_secret_ref, previous_secret_expires_at, mapping, active, created_at, "
+                "updated_at) VALUES (:id, :tid, 'website_form', :now, :before, "
+                "now() + interval '1 day', '{}'::jsonb, true, now(), now())"
+            ),
+            {"id": source, "tid": tenant, "now": held[0], "before": held[1]},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO voice_calls (id, tenant_id, engine_agent_ref, direction, carrier, "
+                "status, time_limit_s, dial_sealed) VALUES (:id, :tid, :ref, 'inbound', 'plivo', "
+                "'in_progress', 60, jsonb_build_object('kek_id', CAST(:kek AS bigint)))"
+            ),
+            {"id": call, "tid": tenant, "ref": ref, "kek": old.active.kek_id},
+        )
+
+    counted = await count_tenant_credential_keks(ring=rotating, tenant_ids=[tenant])
+    assert (counted.total, counted.pending) == (5, 5)
+    result = await rewrap_tenant_credentials(ring=rotating, tenant_ids=[tenant])
+    assert (result.examined, result.rewrapped, result.unreadable) == (4, 4, ())
+
+    async with tenant_session(tenant) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT action_secret_ciphertext, action_secret_nonce, "
+                    "action_secret_dek_wrapped, action_secret_dek_nonce, "
+                    "action_secret_kek_version, call_start_secret_ciphertext, "
+                    "call_start_secret_nonce, call_start_secret_dek_wrapped, "
+                    "call_start_secret_dek_nonce, call_start_secret_kek_version "
+                    "FROM engine_agent_routes WHERE engine_agent_ref = :ref"
+                ),
+                {"ref": ref},
+            )
+        ).one()
+        sources = (
+            await session.execute(
+                text("SELECT secret_ref, previous_secret_ref FROM inbound_webhooks WHERE id = :id"),
+                {"id": source},
+            )
+        ).one()
+    opened = [
+        unseal(Envelope(*row[:5]), context=action_secret_context("thinnest", ref), ring=only_new),
+        unseal(
+            Envelope(*row[5:]), context=call_start_secret_context("thinnest", ref), ring=only_new
+        ),
+        *(
+            unseal(
+                sealed_secret._unpacked(value),
+                context=source_secret_context(tenant, source),
+                ring=only_new,
+            )
+            for value in sources
+        ),
+    ]
+    assert opened == ["action", "start", "now", "before"]
+
+    # Only the call on the line still needs the old key, and only until it ends.
+    assert (await count_tenant_credential_keks(ring=only_new, tenant_ids=[tenant])).pending == 1
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text("UPDATE voice_calls SET status = 'completed', settled_at = now() WHERE id = :id"),
+            {"id": call},
+        )
+    assert (await count_tenant_credential_keks(ring=only_new, tenant_ids=[tenant])).pending == 0
+
+
+@pytest.mark.asyncio
+async def test_a_rotation_moves_the_signed_consent_of_a_cloned_voice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kept: dict[str, bytes] = {}
+
+    async def store(*, key: str, data: bytes) -> str:
+        kept[key] = data
+        return key
+
+    async def read(key: str) -> bytes | None:
+        return kept.get(key)
+
+    monkeypatch.setattr(storage, "store_voice_consent", store)
+    monkeypatch.setattr(storage, "read_voice_consent", read)
+    paper = voice_consent.ConsentDocument("c.pdf", "application/pdf", b"%PDF-signed")
+    old, new = _ring(b"\x73"), _ring(b"\x74")
+    kept["k"] = voice_consent._packed(
+        seal_bytes(paper.data, context="voice_consent:v1", ring=old),
+        {"filename": paper.filename, "content_type": paper.content_type},
+    )
+
+    moved = await voice_consent.rewrap_consent_document(
+        voice_id="v1", key="k", ring=_ring(b"\x74", retired=b"\x73")
+    )
+
+    doc = json.loads(kept["k"])
+    assert moved and doc["filename"] == "c.pdf" and doc["kek_id"] == new.active.kek_id
+    opened = unseal_bytes(voice_consent._unpacked(doc), context="voice_consent:v1", ring=new)
+    assert opened == paper.data
+    assert not await voice_consent.rewrap_consent_document(voice_id="v1", key="gone", ring=new)

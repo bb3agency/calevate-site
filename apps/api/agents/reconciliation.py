@@ -390,7 +390,7 @@ class EngineDriftSummary:
     oldest_checked_at: datetime | None
 
 
-async def read_engine_drift(session: AsyncSession, *, engine: str) -> EngineDriftSummary:
+async def read_engine_drift(session: AsyncSession, *, engines: Sequence[str]) -> EngineDriftSummary:
     """THE definition of "how far has the platform drifted" — one query, one instant.
 
     ONE aggregate rather than several counts, for `read_dead_letter_queue`'s reason: the
@@ -416,9 +416,9 @@ async def read_engine_drift(session: AsyncSession, *, engine: str) -> EngineDrif
                 "min(drift_detected_at) FILTER (WHERE drift_state = ANY(:out_of_sync)) "
                 "AS oldest_drift, "
                 "min(drift_checked_at) AS oldest_checked "
-                "FROM engine_agent_routes WHERE active AND engine = :engine"
+                "FROM engine_agent_routes WHERE active AND engine = ANY(:engines)"
             ),
-            {"engine": engine, "out_of_sync": sorted(DRIFT_STATES_OUT_OF_SYNC)},
+            {"engines": list(engines), "out_of_sync": sorted(DRIFT_STATES_OUT_OF_SYNC)},
         )
     ).one()
     # `.one()` rather than `.first()` plus an unreachable `row is None`: a bare aggregate

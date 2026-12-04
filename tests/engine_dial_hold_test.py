@@ -34,7 +34,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import outage
-from apps.api.engine.acting import handle_pattern
+from apps.api.engine.acting import handle_pattern, on_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import (
     EngineRejectedError,
@@ -248,6 +248,26 @@ async def test_a_held_dial_is_refused_and_the_engine_is_probed_at_most_once_an_i
     assert await outage.resume_budget(5) == 3
     assert await outage.resume_budget(1) == 1
     assert await outage.resume_budget(0) == 0
+
+
+async def test_two_engines_each_have_a_page_of_their_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """While a switch is under way, or after one from an engine that stays dead: an alarm already
+    open for the one left must not be why nobody is told that the one in use has stopped."""
+    seen: list[tuple[str, str | None]] = []
+    for name in ("alert", "resolve_alert"):
+        monkeypatch.setattr(
+            outage, name, lambda _s, _code, name=name, **kw: seen.append((name, kw["episode"]))
+        )
+    for engine in ("thinnest", "bolna"):
+        with on_engine(engine):  # type: ignore[arg-type]
+            await outage.note_dial_failure()
+            await outage.note_dial_failure()
+            assert await outage.hold_is_on()
+    with on_engine("bolna"):
+        await outage._lift()
+    assert seen == [("alert", "thinnest"), ("alert", "bolna"), ("resolve_alert", "bolna")]
 
 
 async def test_an_engine_that_cannot_be_probed_is_not_held_on_a_guess(

@@ -128,7 +128,18 @@ hatch, and it is load-bearing three times over:
 - it makes an emergency override possible without a database write, which is what you
   want at 3am when the console itself is what is broken.
 
-Resolution order for every key: **`os.environ` → `platform_settings` / `platform_secrets`
+**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1103): `ENGINE`.** The engine is
+chosen on the Switch engine screen, which checks the new one and moves every agent, so a choice
+saved there wins and `ENGINE` in `.env` is only where a server without one starts. The other way
+round, the line had to be taken out of `.env` before the first switch, and from that restart until
+somebody pressed the button every process ran the code default, the test double. A rolled-back
+release that does not know the chosen engine falls back to the same line.
+
+**Production never runs on the test double.** Where neither a saved choice nor `.env` names a real
+engine (or the database did not answer at start and `.env` has none), calls are refused with
+`engine_not_chosen` and readiness names `ENGINE`.
+
+Resolution order for every other key: **`os.environ` → `platform_settings` / `platform_secrets`
 → code default → refuse.** The refusal is fail-closed and names the key.
 
 **The bootstrap set can never move to the database**, and the guardrail enforces it:
@@ -169,7 +180,7 @@ ThinnestAI's other console-managed settings are `thinnest_byok_enabled` (applies
 step-up confirmation; the operator's statement that the developer workspace runs on all three
 of its own keys, which moves every minute to the ₹1 BYOK rate and locks per-agent voice and
 model choices; not Studio),
-`engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
+`closed_engines` (live; the engines an operator has said are gone, by name, which nothing of ours asks again; written by This engine is gone, D-1097) and `engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
 and `thinnest_clear_voice_band` (added by D-688, 8 Oct 2026, applies to live agents, default
 `studio` since D-792: the ThinnestAI voice band sold as Clear, `studio` or `premium`; Studio voices and
 clones need ThinnestAI Pro). D-764 (13 Oct 2026) adds `thinnest_own_model` (applies to live

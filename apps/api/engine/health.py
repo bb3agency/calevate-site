@@ -177,6 +177,8 @@ async def record_engine_failure(
         # or a vendor error string — hard rule 6, and the same reason `_request` refuses
         # to echo a vendor body to a client.
         engine=engine,
+        # An engine that was left and stays dead must not keep the one in use from paging.
+        episode=engine,
     )
 
 

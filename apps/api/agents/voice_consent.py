@@ -11,9 +11,9 @@ import base64
 import json
 import re
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 
-from apps.api.core.envelope import Envelope, seal_bytes, unseal_bytes
+from apps.api.core.envelope import Envelope, KekRing, rewrap, seal_bytes, unseal_bytes
 from apps.api.core.errors import ProblemError
 
 #: The kinds a signed document arrives as, by their leading bytes. A browser downloads it
@@ -59,11 +59,18 @@ async def keep_consent_document(*, voice_id: str, document: ConsentDocument) -> 
     from apps.workers.storage import store_voice_consent, voice_consent_key
 
     envelope = seal_bytes(document.data, context=_context(voice_id))
-    sealed = json.dumps(
+    sealed = _packed(
+        envelope, {"filename": document.filename, "content_type": document.content_type}
+    )
+    return await store_voice_consent(key=voice_consent_key(voice_id), data=sealed)
+
+
+def _packed(envelope: Envelope, about: dict[str, Any]) -> bytes:
+    return json.dumps(
         {
             "v": 1,
-            "filename": document.filename,
-            "content_type": document.content_type,
+            "filename": about.get("filename"),
+            "content_type": about.get("content_type"),
             "kek_id": envelope.kek_id,
             "nonce": base64.b64encode(envelope.nonce).decode(),
             "dek_wrapped": base64.b64encode(envelope.dek_wrapped).decode(),
@@ -71,7 +78,30 @@ async def keep_consent_document(*, voice_id: str, document: ConsentDocument) -> 
             "ciphertext": base64.b64encode(envelope.ciphertext).decode(),
         }
     ).encode()
-    return await store_voice_consent(key=voice_consent_key(voice_id), data=sealed)
+
+
+def _unpacked(doc: dict[str, Any]) -> Envelope:
+    return Envelope(
+        ciphertext=base64.b64decode(doc["ciphertext"]),
+        nonce=base64.b64decode(doc["nonce"]),
+        dek_wrapped=base64.b64decode(doc["dek_wrapped"]),
+        dek_nonce=base64.b64decode(doc["dek_nonce"]),
+        kek_id=int(doc["kek_id"]),
+    )
+
+
+async def rewrap_consent_document(*, voice_id: str, key: str, ring: KekRing) -> bool:
+    """Put one stored document under the active key without opening it (`envelope.rewrap`). False
+    when the object is gone. Raises when no key opens it or the store does not answer."""
+    from apps.workers.storage import read_voice_consent, store_voice_consent
+
+    raw = await read_voice_consent(key)
+    if raw is None:
+        return False
+    doc = json.loads(raw)
+    fresh = rewrap(_unpacked(doc), context=_context(voice_id), ring=ring)
+    await store_voice_consent(key=key, data=_packed(fresh, doc))
+    return True
 
 
 async def open_consent_document(*, voice_id: str, key: str) -> ConsentDocument | None:
@@ -82,17 +112,10 @@ async def open_consent_document(*, voice_id: str, key: str) -> ConsentDocument |
     if raw is None:
         return None
     doc = json.loads(raw)
-    envelope = Envelope(
-        ciphertext=base64.b64decode(doc["ciphertext"]),
-        nonce=base64.b64decode(doc["nonce"]),
-        dek_wrapped=base64.b64decode(doc["dek_wrapped"]),
-        dek_nonce=base64.b64decode(doc["dek_nonce"]),
-        kek_id=int(doc["kek_id"]),
-    )
     return ConsentDocument(
         filename=str(doc.get("filename") or "consent"),
         content_type=str(doc.get("content_type") or "application/pdf"),
-        data=unseal_bytes(envelope, context=_context(voice_id)),
+        data=unseal_bytes(_unpacked(doc), context=_context(voice_id)),
     )
 
 
@@ -101,4 +124,5 @@ __all__ = [
     "accept_document",
     "keep_consent_document",
     "open_consent_document",
+    "rewrap_consent_document",
 ]

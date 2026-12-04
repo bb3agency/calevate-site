@@ -7,7 +7,6 @@ const AGENT = "22222222-2222-4222-8222-222222222222";
 /** The engine in use down, a paused switch with one agent not moved, one engine ready. */
 export const ENGINE_SWITCH: EngineSwitch = {
   selected: "bolna",
-  locked_by_environment: false,
   engines: [
     {
       engine: "bolna",
@@ -147,8 +146,7 @@ export const SETUP_VOICES: SetupVoices = {
   samples: true,
 };
 
-export const SETUP_AGENTS: { agents: SetupAgent[]; more: boolean } = {
-  more: false,
+export const SETUP_AGENTS: { agents: SetupAgent[] } = {
   agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };
 

@@ -23,9 +23,10 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Final
+from typing import Final, cast
 from uuid import UUID
 
+from calevate_shared.config import EngineName
 from sqlalchemy import text
 
 from apps.api.billing.engine_minutes import (
@@ -39,6 +40,9 @@ from apps.api.billing.rates import MONEY_Q, ROUNDING
 from apps.api.core.logging import MAX_FREE_TEXT, get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import engines_holding_credentials
+from apps.api.engine.acting import handle_pattern
+from apps.api.engine.charges import ReportsCharges
 from apps.api.healer.playbooks import MONEY_REVIEW, PLAYBOOK_BY_KEY
 from apps.workers.engine_charges import (
     CHARGE_LOOKBACK_DAYS,
@@ -72,11 +76,13 @@ _CHARGED_CALLS = text(
     "max(u.meta->>'billed_minutes') FILTER (WHERE u.unit_type = 'platform_min'), "
     "max(u.meta->>'inr_per_min') FILTER (WHERE u.unit_type = 'platform_min') "
     "FROM calls c LEFT JOIN usage_events u ON u.call_id = c.id AND u.tenant_id = c.tenant_id "
-    "WHERE c.engine_charged_inr IS NOT NULL AND coalesce(c.ended_at, c.created_at) >= :since "
+    "WHERE c.engine_charged_inr IS NOT NULL AND c.engine_call_id ~ :mine "
+    "AND coalesce(c.ended_at, c.created_at) >= :since "
     "GROUP BY c.id ORDER BY 2 DESC LIMIT :cap"
 )
 _UNCHARGED_CALLS = text(
     "SELECT count(*) FROM calls WHERE status = 'completed' AND engine_charged_inr IS NULL "
+    "AND engine_call_id ~ :mine "
     "AND coalesce(ended_at, created_at) >= :since "
     "AND coalesce(ended_at, created_at) < now() - make_interval(secs => :grace)"
 )
@@ -293,7 +299,7 @@ def _percent(fee: Decimal) -> str:
 
 
 async def _client_calls(
-    tenant_id: UUID, *, since: datetime, fee: Decimal
+    tenant_id: UUID, *, engine: EngineName, since: datetime, fee: Decimal
 ) -> tuple[list[ChargedCall], int]:
     async with tenant_session(tenant_id) as session:
         client = (
@@ -302,11 +308,19 @@ async def _client_calls(
             )
         ).scalar_one_or_none()
         rows = (
-            await session.execute(_CHARGED_CALLS, {"since": since, "cap": CALLS_PER_TENANT})
+            await session.execute(
+                _CHARGED_CALLS,
+                {"since": since, "cap": CALLS_PER_TENANT, "mine": handle_pattern(engine)},
+            )
         ).all()
         uncharged = (
             await session.execute(
-                _UNCHARGED_CALLS, {"since": since, "grace": int(SETTLE_GRACE.total_seconds())}
+                _UNCHARGED_CALLS,
+                {
+                    "since": since,
+                    "grace": int(SETTLE_GRACE.total_seconds()),
+                    "mine": handle_pattern(engine),
+                },
             )
         ).scalar_one()
     calls = []
@@ -331,14 +345,23 @@ async def _client_calls(
     return calls, int(uncharged)
 
 
+def charging_engine() -> EngineName:
+    """The engine the charge alarms are about: one that says what it charged for a call, in use or
+    being left (D-1097). With none in reach, the one in use."""
+    for engine in engines_holding_credentials():
+        if isinstance(engine, ReportsCharges):
+            return cast("EngineName", engine.name)
+    return get_settings().engine
+
+
 async def gather(
     *, since: datetime, tenant_ids: Iterable[UUID] | None = None, now: datetime | None = None
 ) -> MoneyEvidence:
-    """Every charged call since `since` on the engine in force, with what we metered, the
+    """Every charged call since `since` on `charging_engine`, with what we metered, the
     rates in force now, and which charge alarms are open. One client's failure is counted
     in `unreadable` rather than failing the whole reading. `tenant_ids` narrows the walk
     (tests); production reads every client with an agent on the engine."""
-    engine = get_settings().engine
+    engine = charging_engine()
     at = now or datetime.now(UTC)
     async with untenanted_session() as session:
         fee = (await required_wallet_fee(session, engine=engine, at=at)).fee
@@ -346,7 +369,7 @@ async def gather(
     uncharged = unreadable = 0
     for tenant_id in tenant_ids if tenant_ids is not None else await engine_tenants(engine):
         try:
-            found, missing = await _client_calls(tenant_id, since=since, fee=fee)
+            found, missing = await _client_calls(tenant_id, engine=engine, since=since, fee=fee)
         except Exception as exc:
             unreadable += 1
             log.warning(
@@ -387,6 +410,7 @@ __all__ = [
     "ChargedCall",
     "MoneyEvidence",
     "RateFinding",
+    "charging_engine",
     "gather",
     "ist",
 ]

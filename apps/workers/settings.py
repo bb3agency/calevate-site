@@ -1973,7 +1973,7 @@ CRON_JOBS = [
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1099. What the phone companies decided about clients' documents. A landline application is
-    # typically answered within minutes, so every quarter of an hour.
+    # typically answered within minutes, so four times an hour.
     _cron(
         traced_job(check_number_applications),
         walk=fleet_wide("one directory read, then one tenant_session per organization"),

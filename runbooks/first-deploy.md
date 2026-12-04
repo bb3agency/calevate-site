@@ -247,8 +247,9 @@ AWS_REGION=auto
 AUDIT_CHAIN_SECRET=<32 random bytes>
 IDEMPOTENCY_SCOPE_SECRET=<32 random bytes>
 IMPERSONATION_GRANT_SECRET=<32 random bytes>
-# The engine (DEPLOYMENT §12). ENGINE is console-managed, but the pre-swap check cannot
-# read the console, so .env declares it too. The key and the intake key are env-only.
+# The engine (DEPLOYMENT §12). ENGINE is where this server starts; one chosen in the console
+# wins over it, and the pre-swap check cannot read the console, so .env declares it too.
+# The key and the intake key are env-only.
 ENGINE=thinnest
 THINNEST_API_KEY=<ta_live_… from §0>
 ENGINE_INTAKE_KEK=<32 random bytes, base64; back it up with PLATFORM_KEK>
@@ -550,7 +551,7 @@ The same deploy a push to `production` runs, by hand, for when that cannot.
    sudo -u postgres pg_dump -Fc -d calevate -f /var/backups/calevate/pre-<sha>-$(date +%F-%H%M).dump
    ```
 
-2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=thinnest` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks; the console then shows the key as set in the environment.
+2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=thinnest` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1103).
 
 3. **Switch to the service account, export the four nginx variables** (§4, never in `.env`), and update the checkout:
 

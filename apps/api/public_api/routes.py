@@ -58,6 +58,7 @@ from apps.api.public_api.deps import (
     paged,
     refund_daily_call,
     require_agent,
+    require_every_agent,
     spend_daily_call,
 )
 from apps.api.reliability.service import (
@@ -1024,6 +1025,7 @@ async def create_webhook(
     session: KeyDb,
     principal: Principal = Depends(requires_key("org:manage")),
 ) -> s.PublicWebhookOut:
+    require_every_agent(call)
     created = await machine.create_machine_endpoint(
         session,
         actor=principal,
@@ -1050,6 +1052,7 @@ async def delete_webhook(
     session: KeyDb,
     principal: Principal = Depends(requires_key("org:manage")),
 ) -> Response:
+    require_every_agent(call)
     await machine.deactivate_machine_endpoint(
         session,
         actor=principal,
@@ -1075,7 +1078,9 @@ async def list_events(
     limit: int = Query(feed.FEED_PAGE_DEFAULT, ge=1, le=feed.FEED_PAGE_MAX),
     _: Principal = Depends(requires_key("org:read")),
 ) -> machine.FeedPageOut:
-    rows = await feed.list_events(session, after=after, event_type=type, limit=limit)
+    rows = await feed.list_events(
+        session, after=after, event_type=type, agents=bound_agents(call), limit=limit
+    )
     return machine.feed_page(rows, tenant_id=call.key.tenant_id, raw_phone=False)
 
 
@@ -1092,7 +1097,13 @@ async def next_events(
     limit: int = Query(feed.FEED_PAGE_DEFAULT, ge=1, le=feed.FEED_PAGE_MAX),
     _: Principal = Depends(requires_key("org:read")),
 ) -> machine.FeedPageOut:
-    rows = await feed.next_events(session, consumer_id=call.key.id, event_type=type, limit=limit)
+    rows = await feed.next_events(
+        session,
+        consumer_id=call.key.id,
+        event_type=type,
+        agents=bound_agents(call),
+        limit=limit,
+    )
     return machine.feed_page(rows, tenant_id=call.key.tenant_id, raw_phone=False)
 
 

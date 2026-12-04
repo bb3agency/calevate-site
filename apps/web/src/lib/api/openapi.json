@@ -29563,10 +29563,6 @@
             "title": "Engines",
             "type": "array"
           },
-          "locked_by_environment": {
-            "title": "Locked By Environment",
-            "type": "boolean"
-          },
           "run": {
             "anyOf": [
               {
@@ -29590,7 +29586,6 @@
         },
         "required": [
           "selected",
-          "locked_by_environment",
           "engines",
           "run"
         ],
@@ -64503,15 +64498,10 @@
             },
             "title": "Agents",
             "type": "array"
-          },
-          "more": {
-            "title": "More",
-            "type": "boolean"
           }
         },
         "required": [
-          "agents",
-          "more"
+          "agents"
         ],
         "title": "SetupAgentsOut",
         "type": "object"
@@ -77065,6 +77055,7 @@
           },
           "processor": {
             "enum": [
+              "voice_engine",
               "voice_engine_manual",
               "telephony",
               "speech",
@@ -128851,6 +128842,7 @@
     },
     "/v1/phone-service": {
       "get": {
+        "description": "Of the engines this account's own agents work on: another one's trouble is not its.",
         "operationId": "phone_service_v1_phone_service_get",
         "responses": {
           "200": {

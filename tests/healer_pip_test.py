@@ -25,6 +25,8 @@ from apps.api.core.logging import MAX_FREE_TEXT
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.bolna import BolnaEngine
+from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.healer import decisions, incidents, ledger, money, wording
 from apps.api.healer.incidents import Incident
 from apps.api.main import app
@@ -395,6 +397,49 @@ async def test_the_evidence_reads_our_own_rows() -> None:
     assert first.implied_rate == Decimal("2.75")
     # The fake engine is not paid from a wallet, so its fee is zero.
     assert evidence.fee == 0 and first.matches is False and by_id[ids[1]].matches is False
+
+
+async def test_after_a_switch_the_evidence_and_the_rate_are_the_charging_engines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only ThinnestAI says what it charged. With another engine in use its calls were compared
+    without its fee, calls that are never charged counted as missing one, and the rate an
+    operator read in ThinnestAI's console was attested for the new engine."""
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    in_reach = [BolnaEngine(api_key="x"), ThinnestEngine(api_key="x")]
+    monkeypatch.setattr(money, "engines_holding_credentials", lambda: in_reach)
+    tenant_id, agent_id = await _seed_tenant(f"pip_{uuid.uuid4().hex[:10]}")
+    async with tenant_session(tenant_id) as session:
+        for handle in (f"out_{uuid.uuid4().hex}", f"bolna:{uuid.uuid4()}"):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, created_at, updated_at) VALUES (:id, :t, :a, :e, 'outbound', "
+                    "'completed', now() - interval '3 hours', now())"
+                ),
+                {"id": uuid7(), "t": tenant_id, "a": agent_id, "e": handle},
+            )
+    evidence = await money.gather(
+        since=datetime.now(UTC) - timedelta(hours=5), tenant_ids=[tenant_id]
+    )
+    assert evidence.engine == "thinnest" and evidence.fee > 0
+    assert evidence.uncharged == 1
+
+    problem = await _open(state="escalated")
+    proposal = await _plan(
+        "healer_attest_rate",
+        await _make_admin(),
+        {
+            "rate_key": "premium",
+            "inr_per_min": "2.75",
+            "effective_from": None,
+            "source_note": "Pricing page in the console",
+            "operator_typed_it": True,
+            "resolve": [str(problem.id)],
+        },
+    )
+    assert proposal.confirm_action == "attest_engine_minute_price:thinnest:premium"
+    assert "ThinnestAI's posted premium" in proposal.summary
 
 
 # --- the screen's two buttons, through `decisions` -----------------------------------------

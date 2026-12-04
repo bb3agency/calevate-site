@@ -19,6 +19,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from apps.api.agents.hot_facts import RECOMPUTE_JOB, recompute_agent, request_daily
+from apps.api.agents.where_it_works import acting_where_it_works
 from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -51,7 +52,6 @@ _DIRECTORY: Final = (
 async def recompute_hot_facts(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
-    engine = get_engine()
     async with tenant_session(tenant_id) as session:
         agent_ids = [UUID(str(r[0])) for r in (await session.execute(text(_AGENTS))).all()]
     counts = {"unchanged": 0, "changed": 0, "republished": 0, "not_applicable": 0, "refused": 0}
@@ -59,9 +59,10 @@ async def recompute_hot_facts(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         try:
             async with tenant_session(tenant_id) as session:
                 await lock_tenant_knowledge(session, tenant_id=tenant_id)
-                outcome = await recompute_agent(
-                    session, tenant_id=tenant_id, agent_id=agent_id, engine=engine
-                )
+                with await acting_where_it_works(session, agent_id=agent_id):
+                    outcome = await recompute_agent(
+                        session, tenant_id=tenant_id, agent_id=agent_id, engine=get_engine()
+                    )
             counts[outcome] += 1
         except ProblemError as exc:
             counts["refused"] += 1

@@ -27,11 +27,12 @@ from functools import wraps
 from typing import Any, Final, cast, get_args
 
 from calevate_shared.carrier import engine_holding
-from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
+from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
 from calevate_shared.engine_scope import engine_of_handle
 
-from apps.api.core.settings import get_settings
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import engine_not_chosen, env_var_for, get_settings
 from apps.api.engine.acting import acting_engine_name, named_acting_engine, on_engine
 from apps.api.engine.capabilities import (
     EngineCapabilityAbsentError,
@@ -89,6 +90,16 @@ def build_engine(cfg: Settings) -> VoiceEngine:
         from apps.api.engine.pipecat import PipecatEngine
 
         return PipecatEngine()
+    if engine_not_chosen(cfg):
+        # Nobody chose it: no engine is saved, or the saved one is unknown to this release or could
+        # not be read, and `.env` names none. The test double would report calls nobody received.
+        raise ProblemError(
+            kind="dependency",
+            code="engine_not_chosen",
+            title="No voice engine is in use",
+            detail="Calls are stopped because this server does not know which voice engine to use.",
+            remediation="Choose one on Switch engine, or name it as ENGINE in the server's .env.",
+        )
     from apps.api.engine.fake import FakeEngine
 
     return FakeEngine()
@@ -144,12 +155,21 @@ def known_engine(name: str) -> VoiceEngine | None:
     return engine_named(cast("EngineName", name)) if name in SELECTABLE_ENGINES else None
 
 
+def in_reach(name: EngineName) -> bool:
+    """Can anything of ours still ask this engine: the selected one, or another we hold a key to
+    and nobody has said is gone?"""
+    cfg = get_settings()
+    return name == cfg.engine or (
+        not engine_is_closed(cfg, name) and engine_named(name).holds_credentials()
+    )
+
+
 def engines_holding_credentials() -> list[VoiceEngine]:
     """The selected engine first, then every other real engine this deployment can reach: the
     ones whose calls may still be running or still settling. Never `fake` unless selected."""
     cfg = get_settings()
     others = (name for name in get_args(EngineName) if name not in (cfg.engine, "fake"))
-    return [get_engine(cfg), *(e for e in map(engine_named, others) if e.holds_credentials())]
+    return [get_engine(cfg), *(engine_named(name) for name in others if in_reach(name))]
 
 
 def number_holder_in_reach(provider: str | None) -> bool:
@@ -259,6 +279,8 @@ def missing_engine_credential_keys(cfg: Settings) -> tuple[str, ...]:
 
     Built uncached from `cfg`, never `get_engine` — see `build_engine`.
     """
+    if engine_not_chosen(cfg):
+        return (env_var_for("engine"),)
     adapter = build_engine(cfg)
     return () if adapter.holds_credentials() else adapter.credential_env_keys
 
@@ -347,6 +369,7 @@ __all__ = [
     "engine_not_configured",
     "engines_holding_credentials",
     "get_engine",
+    "in_reach",
     "known_engine",
     "missing_engine_credential_keys",
     "number_holder_in_reach",

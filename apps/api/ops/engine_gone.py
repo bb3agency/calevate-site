@@ -8,8 +8,9 @@ every silence tries to reach.
 
 So an operator says the engine is gone, and everything of it is closed in OUR records: the
 routes, the knowledge claims, the test holders and the numbers, which stops their monthly
-charge. No vendor call is made. Refused while any agent works there, because its callers would
-reach nobody: it is moved first.
+charge. No vendor call is made, then or later: the engine goes on the `closed_engines` setting,
+so a key still saved does not keep our checks asking it (`engine.in_reach`). Refused while any
+agent works there, because its callers would reach nobody: it is moved first.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.acting import handle_pattern
+from apps.api.ops.config_service import current_revision, set_value
+from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -143,6 +146,39 @@ async def clients_left(engine: EngineName) -> int:
     return count
 
 
+async def _store_closed(
+    session: AsyncSession, names: set[str], *, actor_id: UUID, note: str
+) -> None:
+    """Write which engines are gone, in the request's transaction."""
+    await set_value(
+        session,
+        key="closed_engines",
+        value=",".join(sorted(names - {""})),
+        note=note,
+        actor_id=actor_id,
+        expected_revision=await current_revision(session, "closed_engines"),
+    )
+
+
+async def stop_asking(session: AsyncSession, engine: EngineName, *, actor_id: UUID) -> None:
+    """Nothing of ours asks this engine again, though a key to it may still be saved: the vendor
+    would never answer, and each check would raise its alarm for ever."""
+    names = set(get_settings().closed_engines.split(",")) | {engine}
+    await _store_closed(session, names, actor_id=actor_id, note="This engine is gone")
+
+
+async def ask_again(session: AsyncSession, engine: EngineName, *, actor_id: UUID) -> bool:
+    """An engine said to be gone is used again. False when nobody had said so. Bolna runs our
+    calls on the keys it holds for us, and was sent none saved meanwhile."""
+    names = set(get_settings().closed_engines.split(","))
+    if engine not in names:
+        return False
+    if engine == "bolna":
+        await enqueue_outbox(session, job="push_bolna_keys", payload={"key": ""})
+    await _store_closed(session, names - {engine}, actor_id=actor_id, note="Used again")
+    return True
+
+
 async def close_records(
     engine: EngineName, *, label: str, actor: Principal, ip: str | None, knowingly: bool = False
 ) -> Left:
@@ -193,4 +229,4 @@ async def close_records(
     return closed
 
 
-__all__ = ["Left", "clients_left", "close_records", "what_is_left"]
+__all__ = ["Left", "ask_again", "clients_left", "close_records", "stop_asking", "what_is_left"]

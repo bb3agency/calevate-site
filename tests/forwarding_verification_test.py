@@ -293,6 +293,24 @@ async def test_every_minute_of_a_test_is_absorbed(rig: Rig) -> None:
     assert sorted(bool(on_call) for _, on_call in units) == [False, False, True]
 
 
+async def test_a_test_call_with_no_attested_price_is_unpriced_and_not_free(rig: Rig) -> None:
+    tenant_id, agent_id, line_id, _ = await _client_with_line()
+    test = await _start(tenant_id, line_id)
+    call_id = await _inbound_call(tenant_id, agent_id, TRIAL_NUMBER)
+    await _claim(tenant_id, call_id, TRIAL_NUMBER)
+    async with tenant_session(tenant_id) as session:
+        assert await testing.meter_test_arrival(
+            session, tenant_id=tenant_id, call_id=call_id, minutes=Decimal("0.5"), cost=None
+        )
+        paid = await session.scalar(
+            text("SELECT unit_cost_paid FROM usage_events WHERE call_id = :c"), {"c": call_id}
+        )
+        known = await session.scalar(
+            text("SELECT cost_inr FROM forwarding_tests WHERE id = :id"), {"id": test.id}
+        )
+    assert paid is None and known is None
+
+
 async def test_a_real_caller_inside_the_window_is_not_claimed(rig: Rig) -> None:
     tenant_id, agent_id, line_id, _ = await _client_with_line()
     test = await _start(tenant_id, line_id)

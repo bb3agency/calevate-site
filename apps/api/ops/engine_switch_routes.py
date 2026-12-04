@@ -24,13 +24,14 @@ from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
-from apps.api.core.settings import env_declares, get_settings
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import admin_session
 from apps.api.engine import on_engine
 from apps.api.engine.outage import hold_is_on, hold_started_at
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.config_service import current_revision, propagate, set_value
+from apps.api.ops.engine_gone import ask_again
 
 router = APIRouter(prefix="/v1/ops/engine-switch", tags=["ops"])
 
@@ -112,8 +113,6 @@ class SwitchRunOut(_Out):
 
 class EngineSwitchOut(_Out):
     selected: EngineName
-    #: The server's environment names the engine, so nothing here can change it.
-    locked_by_environment: bool
     engines: list[SwitchEngineOut]
     run: SwitchRunOut | None
 
@@ -218,7 +217,6 @@ async def _state(
         )
     return EngineSwitchOut(
         selected=selected,
-        locked_by_environment=env_declares("engine"),
         engines=engines,
         run=_run_out(run or await switch.latest_run(session)),
     )
@@ -267,7 +265,7 @@ async def read_clients_to_move(_: Operator) -> ClientsToMoveOut:
     return ClientsToMoveOut.model_validate(found)
 
 
-def _actor(principal: Principal) -> UUID:
+def operator_id(principal: Principal) -> UUID:
     if principal.user_id is None:
         raise ProblemError(
             kind="auth",
@@ -299,7 +297,7 @@ async def start_engine_switch(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> EngineSwitchOut:
     step_up.require(x_confirm_action, switch_confirmation(payload.to))
-    actor = _actor(principal)
+    actor = operator_id(principal)
     selected = get_settings().engine
     if payload.to == selected:
         raise ProblemError.conflict(
@@ -317,6 +315,7 @@ async def start_engine_switch(
         expected_revision=await current_revision(session, "engine"),
         through_switch=True,
     )
+    await ask_again(session, payload.to, actor_id=actor)
     run = await switch.open_run(session, from_engine=selected, to=payload.to, requested_by=actor)
     await write_audit(
         session,

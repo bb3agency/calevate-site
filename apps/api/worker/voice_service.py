@@ -564,6 +564,10 @@ async def _take(
             raise _RefusedError("not_set_up", **ids) from None
         if not _keys_held(built):
             raise _RefusedError("not_set_up", **ids)
+        if not facts.spoken_by:
+            # The agent can be moved to another voice before this call is charged.
+            facts = facts.model_copy(update={"spoken_by": built.speaking.provider})
+            await records.save_facts(session, facts, row.id)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
     if (

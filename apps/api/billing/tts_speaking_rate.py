@@ -106,10 +106,12 @@ _RATE_Q: Final[Decimal] = Decimal("0.0001")
 _SECONDS_PER_MINUTE: Final[Decimal] = Decimal(60)
 
 #: One row per call with an engine character count or a transcript, under the CALLER's RLS
-#: scope; the engine's count wins (module docstring). `FILTER` on the agent
-#: speaker rather than a join predicate so a call whose transcript holds only caller turns
-#: still appears (as a zero) rather than vanishing from the sample size — it IS a call with
-#: a transcript, and its agent spoke nothing, which is a rate too.
+#: scope; the engine's count wins (module docstring). A call a person took on our own line
+#: (`line_minutes`) is left out: `duration_s` holds their talk, in which the agent said
+#: nothing. `FILTER` on the agent speaker rather than a join predicate so a call whose
+#: transcript holds only caller turns still appears (as a zero) rather than vanishing from the
+#: sample size — it IS a call with a transcript, and its agent spoke nothing, which is a rate
+#: too.
 #:
 #: `COALESCE(text_redacted, text)`: the aggregate returns a LENGTH and never a character,
 #: so hard rule 5 is not engaged — but reading the default-redacted column first keeps the
@@ -130,13 +132,15 @@ _SECONDS_PER_MINUTE: Final[Decimal] = Decimal(60)
 _AGENT_CHARS_PER_CALL: Final[str] = (
     "SELECT c.id AS call_id, c.duration_s, COALESCE(e.chars, t.agent_chars) AS agent_chars "
     "FROM calls c "
-    f"LEFT JOIN LATERAL (SELECT max((u.meta->>'{TTS_CHARACTERS_META_KEY}')::bigint) AS chars "
+    f"LEFT JOIN LATERAL (SELECT max((u.meta->>'{TTS_CHARACTERS_META_KEY}')::bigint) AS chars, "
+    "bool_or(u.meta ? 'line_minutes') AS person_took_it "
     "FROM usage_events u WHERE u.call_id = c.id) e ON true "
     "LEFT JOIN LATERAL (SELECT count(*) AS turns, "
     "COALESCE(SUM(length(COALESCE(tt.text_redacted, tt.text))) "
     "FILTER (WHERE tt.speaker = :agent), 0) AS agent_chars "
     "FROM transcript_turns tt WHERE tt.call_id = c.id) t ON true "
-    "WHERE c.duration_s > 0 AND (e.chars IS NOT NULL OR t.turns > 0)"
+    "WHERE c.duration_s > 0 AND (e.chars IS NOT NULL OR t.turns > 0) "
+    "AND NOT COALESCE(e.person_took_it, false)"
 )
 
 

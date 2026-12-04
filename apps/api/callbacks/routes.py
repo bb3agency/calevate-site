@@ -77,7 +77,7 @@ _ENDINGS: dict[str, str] = {
     "scheduled": "Waiting for the time they asked for.",
     "dialing": "Calling them now.",
     "completed": "We called them at the time they asked for.",
-    "cancelled": "Called off before it went out.",
+    "cancelled": "Cancelled before it went out.",
     "failed": "The phone system could not place this call.",
     "refused": "We were not allowed to make this call.",
     "missed": "We ran out of time to make this call.",
@@ -276,7 +276,7 @@ async def cancel_callback(
     out = await swipe.change_callback(
         session, tenant_id=principal.tenant_id, callback_id=callback_id, change="cancel"
     )
-    _refuse(out, verb="called off")
+    _refuse(out, verb="cancelled")
     await _audit_change(session, request, principal, out)
     return await _read_back(session, callback_id)
 

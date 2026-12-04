@@ -47,7 +47,7 @@ from apps.api.billing.engine_minutes import (
 from apps.api.campaigns.new_numbers import ToMove, clients_to_move
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings, is_public_callback_base
+from apps.api.core.settings import engine_not_chosen, get_settings, is_public_callback_base
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.acting import handle_pattern
@@ -70,9 +70,6 @@ ENGINE_LABELS: Final[dict[str, str]] = (
     | {"pipecat": "Our own call loop"}
     | {"fake": "Test engine"}
 )
-#: Agents listed in the preview, which one to try is chosen from, and on one engine. Counts are
-#: exact, and the screen says when there are more.
-PREVIEW_LIST_MAX: Final = 2_000
 #: The longest a preview or a one-agent trial waits for the engine's own voice list.
 VOICE_READ_S: Final = 10
 
@@ -125,9 +122,10 @@ class EngineReadiness:
 
 def switchable_engines() -> tuple[EngineName, ...]:
     """Every real engine; the fake too only where it is the one running, so a local stack can
-    show the screen."""
-    selected = get_settings().engine
-    return tuple(n for n in get_args(EngineName) if n != "fake" or selected == "fake")
+    show the screen. Never in production, where it means that none was chosen."""
+    cfg = get_settings()
+    fake_runs = cfg.engine == "fake" and not engine_not_chosen(cfg)
+    return tuple(n for n in get_args(EngineName) if n != "fake" or fake_runs)
 
 
 _CARRIER_FIELDS: Final[dict[str, tuple[str, ...]]] = {
@@ -371,7 +369,7 @@ _TO_MOVE_SQL: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
     "WHERE active AND left_at IS NULL AND engine <> :to ORDER BY tenant_id, agent_id"
 )
-_AGENTS_SQL: Final = text(
+_AGENTS_SELECT: Final = (
     "SELECT a.id, a.name, a.language_primary, a.engine_voice_id, "
     "(SELECT count(*) FROM inbound_lines l WHERE l.agent_id = a.id AND l.archived_at IS NULL "
     "AND l.published_at IS NOT NULL), "
@@ -379,7 +377,16 @@ _AGENTS_SQL: Final = text(
     "AND c.status IN ('running', 'paused')), o.name FROM agents a "
     "JOIN organizations o ON o.id = a.tenant_id WHERE a.id = ANY(:ids) "
     "AND a.status IN ('live', 'paused') AND a.deleted_at IS NULL AND a.archived_at IS NULL "
-    "ORDER BY a.created_at, a.id"
+)
+_AGENTS_SQL: Final = text(f"{_AGENTS_SELECT} ORDER BY a.created_at, a.id")
+#: Those of them that answer or call from one engine: themselves, on a live line, or for a
+#: campaign under way. Binds `:mine`, the pattern of that engine's handles.
+_AGENTS_HERE_SQL: Final = text(
+    f"{_AGENTS_SELECT} AND (a.engine_agent_ref ~ :mine OR EXISTS (SELECT 1 FROM inbound_lines l "
+    "WHERE l.agent_id = a.id AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
+    "AND l.engine_agent_ref ~ :mine) OR EXISTS (SELECT 1 FROM campaigns c "
+    "WHERE c.agent_id = a.id AND c.archived_at IS NULL AND c.status IN ('running', 'paused') "
+    "AND c.engine_agent_ref ~ :mine)) ORDER BY a.created_at, a.id"
 )
 
 
@@ -550,7 +557,7 @@ async def preview(to: EngineName) -> SwitchPreview:
     return SwitchPreview(
         to=to,
         # What needs a person first.
-        agents=tuple(sorted(agents, key=lambda a: a.blocked is None)[:PREVIEW_LIST_MAX]),
+        agents=tuple(sorted(agents, key=lambda a: a.blocked is None)),
         agents_total=len(agents),
         to_move=to_move,
         calls_running=running,
@@ -661,15 +668,21 @@ class Standing:
     left_behind: int
 
 
+#: A campaign's old engine agent is kept, unmarked, until its calls have settled, so an agent
+#: that works through campaigns alone is counted where the last one of them was published.
+_STANDING_SQL: Final = text(
+    "SELECT r.engine, count(DISTINCT r.agent_id) FILTER (WHERE r.left_at IS NULL "
+    "AND (r.campaign_id IS NULL OR NOT EXISTS (SELECT 1 FROM engine_agent_routes o "
+    "WHERE o.agent_id = r.agent_id AND o.active AND o.left_at IS NULL "
+    "AND (o.campaign_id IS NULL OR COALESCE(o.published_at, o.created_at) "
+    "> COALESCE(r.published_at, r.created_at))))), "
+    "count(DISTINCT r.agent_id) FILTER (WHERE r.left_at IS NOT NULL) "
+    "FROM engine_agent_routes r WHERE r.active GROUP BY r.engine ORDER BY r.engine"
+)
+
+
 async def standing(session: AsyncSession) -> list[Standing]:
-    rows = await session.execute(
-        text(
-            "SELECT engine, "
-            "count(DISTINCT agent_id) FILTER (WHERE left_at IS NULL AND campaign_id IS NULL), "
-            "count(DISTINCT agent_id) FILTER (WHERE left_at IS NOT NULL) FROM engine_agent_routes "
-            "WHERE active GROUP BY engine ORDER BY engine"
-        )
-    )
+    rows = await session.execute(_STANDING_SQL)
     return [
         Standing(engine=cast("EngineName", row[0]), agents=int(row[1]), left_behind=int(row[2]))
         for row in rows.all()
@@ -719,11 +732,16 @@ async def move_one(*, tenant_id: UUID, agent_id: UUID, to: EngineName) -> bool:
     """Move one agent and everything that answers or calls for it, made and checked on `to`
     before its handle is swapped. False when there was nothing to move: a draft, archived or
     deleted agent's first publish goes to the selected engine anyway."""
+    from apps.api.agents.engine_moves import leave_if_deleted
     from apps.api.agents.live_apply import converge_agent
     from apps.api.agents.service import give_back_test_holders_elsewhere
 
     outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id, onto=to)
     async with tenant_session(tenant_id) as session:
+        if outcome == "not_live":
+            await leave_if_deleted(
+                session, tenant_id=tenant_id, agent_id=agent_id, now_on=engine_named(to)
+            )
         await give_back_test_holders_elsewhere(
             session, tenant_id=tenant_id, agent_id=agent_id, engine=to
         )
@@ -738,28 +756,30 @@ class AgentHere:
     agent: str
 
 
-async def agents_on(engine: EngineName) -> tuple[list[AgentHere], bool]:
-    """The agents working on `engine` now, and whether there are more than are listed: while it is
-    not selected, the ones trying it. Read
-    from the agent and its lines: a campaign's old engine agent is kept, unmarked, until its
-    calls have settled."""
+async def agents_on(engine: EngineName) -> list[AgentHere]:
+    """The agents working on `engine` now: while it is not selected, the ones trying it. The
+    routes say whom to ask about, the agents themselves where they work: a route outlives the
+    campaign that has moved until its calls have settled."""
     async with untenanted_session() as session:
         rows = (
             await session.execute(
                 text(
                     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-                    "WHERE active AND left_at IS NULL AND campaign_id IS NULL AND engine = :engine "
-                    "ORDER BY tenant_id, agent_id LIMIT :n"
+                    "WHERE active AND left_at IS NULL AND engine = :engine "
+                    "ORDER BY tenant_id, agent_id"
                 ),
-                {"engine": engine, "n": PREVIEW_LIST_MAX + 1},
+                {"engine": engine},
             )
         ).all()
     by_tenant: dict[UUID, list[UUID]] = {}
-    for tenant_id, agent_id in rows[:PREVIEW_LIST_MAX]:
+    for tenant_id, agent_id in rows:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
     found: list[AgentHere] = []
     for tenant_id, ids in by_tenant.items():
         async with tenant_session(tenant_id) as session:
+            here = await session.execute(
+                _AGENTS_HERE_SQL, {"ids": ids, "mine": handle_pattern(engine)}
+            )
             found.extend(
                 AgentHere(
                     tenant_id=tenant_id,
@@ -767,9 +787,9 @@ async def agents_on(engine: EngineName) -> tuple[list[AgentHere], bool]:
                     agent_id=UUID(str(row[0])),
                     agent=str(row[1]),
                 )
-                for row in (await session.execute(_AGENTS_SQL, {"ids": ids})).all()
+                for row in here.all()
             )
-    return found, len(rows) > PREVIEW_LIST_MAX
+    return found
 
 
 async def queue_walk(session: AsyncSession, run_id: UUID) -> None:
@@ -841,7 +861,6 @@ __all__ = [
     "ENGINE_LABELS",
     "MOVE_AGENTS_JOB",
     "MOVE_AGENT_JOB",
-    "PREVIEW_LIST_MAX",
     "AgentHere",
     "AgentToMove",
     "Check",

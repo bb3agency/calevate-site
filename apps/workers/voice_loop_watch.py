@@ -58,8 +58,8 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
             "WORKER_STALL",
             "voice_loop_down",
             detail="our call loop does not answer at its address, or answers and takes no calls. "
-            "Callers hear nothing. On its server run scripts/voice-loop-check.sh, which says what "
-            "is wrong.",
+            "Callers get the business's backup phone or a busy line. On its server run "
+            "scripts/voice-loop-check.sh, which says what is wrong.",
         )
     elif found == "secret":
         alert(
@@ -73,7 +73,7 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
             "WORKER_STALL",
             "voice_loop_full",
             detail=f"our call loop has {health.calls} calls on and takes {health.max_calls}. The "
-            "next caller hears nothing until one ends.",
+            "next caller gets the business's backup phone or a busy line until one ends.",
         )
 
 

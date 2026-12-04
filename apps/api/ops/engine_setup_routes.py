@@ -32,7 +32,7 @@ from uuid import UUID
 import httpx
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
 from calevate_shared.languages import find_language, offered_language_tags
-from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,7 +60,9 @@ from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.own_stack import read_bolna_account
 from apps.api.ops import engine_switch as switch
-from apps.api.ops.engine_gone import close_records, what_is_left
+from apps.api.ops.config_service import propagate
+from apps.api.ops.engine_gone import ask_again, close_records, stop_asking, what_is_left
+from apps.api.ops.engine_switch_routes import operator_id
 from apps.api.ops.secret_probes import ProbeOutcome, probe_credential
 
 log = get_logger(__name__)
@@ -154,8 +156,6 @@ class SetupAgentOut(_Out):
 
 class SetupAgentsOut(_Out):
     agents: list[SetupAgentOut]
-    #: There are more than are listed.
-    more: bool
 
 
 class MoveOneIn(_In):
@@ -537,8 +537,8 @@ async def check_engine_setup(
     summary="The agents working on one engine now",
 )
 async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
-    found, more = await switch.agents_on(engine)
-    return SetupAgentsOut(agents=[SetupAgentOut.model_validate(a) for a in found], more=more)
+    found = await switch.agents_on(engine)
+    return SetupAgentsOut(agents=[SetupAgentOut.model_validate(agent) for agent in found])
 
 
 async def _its_voices_read(_: Operator, engine: EngineId) -> None:
@@ -564,6 +564,7 @@ async def move_one_agent(
     _voices: Annotated[None, Depends(_its_voices_read)],
     session: GlobalSession,
     request: Request,
+    tasks: BackgroundTasks,
     step_up: StepUpGate,
     engine: EngineId,
     x_confirm_action: Annotated[str | None, Header()] = None,
@@ -578,6 +579,8 @@ async def move_one_agent(
         )
     if engine != get_settings().engine:
         switch.require_ready(await switch.readiness(session, engine))
+    if await ask_again(session, engine, actor_id=operator_id(principal)):
+        tasks.add_task(propagate)
     moved = await switch.move_one(tenant_id=payload.tenant_id, agent_id=payload.agent_id, to=engine)
     await _audit(
         session,
@@ -622,6 +625,7 @@ async def left_on_engine(_: Operator, engine: EngineId) -> EngineLeftOut:
 async def engine_is_gone(
     session: GlobalSession,
     request: Request,
+    tasks: BackgroundTasks,
     principal: Operator,
     step_up: StepUpGate,
     engine: EngineId,
@@ -646,6 +650,8 @@ async def engine_is_gone(
         ip=client_request_ip(request),
         knowingly=knowingly,
     )
+    await stop_asking(session, engine, actor_id=operator_id(principal))
+    tasks.add_task(propagate)
     await _audit(
         session,
         request,

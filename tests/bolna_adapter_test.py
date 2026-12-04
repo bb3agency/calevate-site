@@ -528,6 +528,34 @@ def test_what_a_call_came_to_is_read_from_its_reason(changes: dict[str, Any], st
     assert _read(**changes).status == status
 
 
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        ("insufficient_balance", "refused"),
+        ("rate_limited", "refused"),
+        ("concurrency_limit_reached", "refused"),
+        # These may come after the phone rang, so the person counts as tried.
+        ("number_unreachable", None),
+        ("provider_error", None),
+        ("no_answer", None),
+    ],
+)
+def test_a_call_refused_before_it_rang_is_not_a_try(
+    monkeypatch: pytest.MonkeyPatch, reason: str, said: str | None
+) -> None:
+    monkeypatch.setattr("apps.api.engine.bolna.alert", lambda *_a, **_k: None)
+    call = _read(termination_reason=reason, conversation_duration=0)
+    assert call.not_placed_reason == said
+
+
+def test_a_call_bolna_had_no_balance_for_is_not_a_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    told: list[str] = []
+    monkeypatch.setattr("apps.api.engine.bolna.alert", lambda _area, code, **_k: told.append(code))
+    call = _read(status="balance-low", termination_reason=None, conversation_duration=0)
+    assert (call.status, call.not_placed_reason) == ("failed", "refused")
+    assert told == ["engine_dial_setup_refused"]
+
+
 @pytest.mark.parametrize(("said", "billed"), [(60, 60), (60.0, 60), (60.4, 61), (0.4, 0)])
 def test_a_fraction_of_a_second_is_not_dropped_from_the_length_billed(
     said: float, billed: int
@@ -708,6 +736,18 @@ def test_what_each_backup_served_is_read_in_our_words() -> None:
     assert (served[0].input_tokens, served[0].output_tokens) == (4210, 188)
     assert served[0].cached_input_tokens == 10
     assert (str(served[1].audio_seconds), served[2].characters) == ("61.5", 900)
+
+
+def test_a_call_says_which_voice_spoke_it_unless_two_did() -> None:
+    def spoken(provider: str, *backups: dict[str, Any]) -> Any:
+        usage = {"synthesizer_provider": provider, "fallback_usage": list(backups)}
+        return _read(usage_breakdown=usage).billing
+
+    assert (spoken("sarvam").keys, spoken("sarvam").voice_plan) == ("llm", "studio")
+    assert spoken("Cartesia").keys == "llm_voice"
+    assert spoken("elevenlabs") is None
+    stood_in = {"component": "synthesizer", "provider": "cartesia", "usage": {"characters": 9}}
+    assert spoken("sarvam", stood_in) is None
 
 
 # --- keys, numbers, settings ----------------------------------------------------------------

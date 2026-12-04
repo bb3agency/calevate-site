@@ -559,6 +559,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_not_configured": "page",
     "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
+    # D-1103. Production with no engine chosen: every call is refused until one is.
+    "engine_not_chosen": "page",
     # D-1098. Asked of the loop itself, before a caller finds out.
     "voice_loop_down": "page",
     "voice_loop_secret_refused": "page",

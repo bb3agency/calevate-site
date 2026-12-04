@@ -39,13 +39,13 @@ from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.platform_dnc import ENGINE_PERSON_REFUSALS
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import normalise
 from apps.api.db.base import uuid7
-from apps.api.db.result import rowcount_of
 from apps.api.follow_ups import definition as d
 from apps.api.ingest import lead_policy
 from apps.api.reliability.service import enqueue_outbox_once
@@ -632,11 +632,15 @@ async def cancel_callbacks(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "last_refusal_reason = :reason, next_attempt_at = NULL, updated_at = now() "
             "WHERE status = 'scheduled' AND left(source_execution_id, 10) = 'follow-up:' "
-            "AND split_part(source_execution_id, ':', 2) = ANY(:runs) " + step_clause
+            "AND split_part(source_execution_id, ':', 2) = ANY(:runs) "
+            + step_clause
+            + "RETURNING id"
         ),
         {"reason": reason, "runs": [str(r) for r in run_ids], "step": step_id},
     )
-    return rowcount_of(result)
+    cancelled = result.scalars().all()
+    await on_call.restate(session, cancelled)
+    return len(cancelled)
 
 
 async def stop_runs(

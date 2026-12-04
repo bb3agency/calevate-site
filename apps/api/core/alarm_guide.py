@@ -196,9 +196,14 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop has no address",
         "Every client whose calls run on our own call loop. A call connects to nothing.",
     ),
+    "engine_not_chosen": _s(
+        "No voice engine is in use",
+        "Every client. No call is placed and no agent is published until one is chosen.",
+    ),
     "voice_loop_down": _s(
         "Our call loop is not answering",
-        "Every client whose calls run on it. Callers hear nothing and no call can be placed.",
+        "Every client whose calls run on it. Callers get its backup phone or a busy line, and no "
+        "call can be placed.",
     ),
     "voice_loop_secret_refused": _s(
         "Our call loop holds the wrong secret",

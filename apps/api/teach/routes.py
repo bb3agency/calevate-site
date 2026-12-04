@@ -162,12 +162,16 @@ async def known_facts(
     agent_id: UUID, session: Session, principal: Principal = Depends(requires("agents:read"))
 ) -> KnownFactsOut:
     from apps.api.agents import hot_facts
-    from apps.api.engine import get_engine
+    from apps.api.agents.where_it_works import engine_of_agent
+    from apps.api.engine import engine_named
 
     assert principal.tenant_id is not None
     await assert_agent_visible(session, agent_id)
     found = await hot_facts.view(
-        session, tenant_id=principal.tenant_id, agent_id=agent_id, engine=get_engine()
+        session,
+        tenant_id=principal.tenant_id,
+        agent_id=agent_id,
+        engine=engine_named(await engine_of_agent(session, agent_id=agent_id)),
     )
     return KnownFactsOut(
         enabled=found.enabled,

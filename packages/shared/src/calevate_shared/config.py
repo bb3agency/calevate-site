@@ -229,7 +229,8 @@ EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
 
 #: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
 #: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
-OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset({"bolna", "pipecat"})
+OwnKeyEngineName = Literal["bolna", "pipecat"]
+OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset(get_args(OwnKeyEngineName))
 
 #: The same set as a value, for the callers that need to CHECK membership rather than
 #: annotate a field — `get_args` on the Literal, never a second tuple beside it.
@@ -467,6 +468,10 @@ class Settings(BaseSettings):
     # Engine selection is per-environment; `fake` is the default for local work so
     # the whole pipeline runs offline (DEV-SETUP.md §3).
     engine: EngineName = "fake"
+    #: Engines that will never answer again, by name, separated by commas. Written when an operator
+    #: confirms that an engine is gone, and cleared of one that is used again. Nothing of ours
+    #: asks an engine named here, key or no key, unless it is the one selected.
+    closed_engines: str = Field(default="", max_length=128, pattern=r"^([a-z]+(,[a-z]+)*)?$")
     #: Our Cartesia key: the Studio rung speaks on it through ThinnestAI's own-key voice
     #: (`scope: voice`, D-717/D-727), installed into each Studio workspace by
     #: `agents/studio_voices`.
@@ -2507,6 +2512,11 @@ def email_sender(settings: Settings, purpose: EmailPurpose) -> str:
     return own or (settings.notifications_from or "").strip()
 
 
+def engine_is_closed(settings: Settings, engine: str) -> bool:
+    """Has an operator said this engine is gone? Never true of the one selected."""
+    return engine != settings.engine and engine in settings.closed_engines.split(",")
+
+
 def source_addresses(settings: Settings, engine: str) -> frozenset[str]:
     """The addresses an engine that signs nothing sends from; empty when it publishes none."""
     if engine != "bolna":
@@ -2532,9 +2542,11 @@ __all__ = [
     "EmailPurpose",
     "EngineName",
     "Environment",
+    "OwnKeyEngineName",
     "Settings",
     "email_sender",
     "email_transport_reason",
+    "engine_is_closed",
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",

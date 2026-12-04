@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.actions import whatsapp as wa
 from apps.api.actions.schema import WhatsAppConfig
 from apps.api.billing.plans import IST
+from apps.api.callbacks import on_call
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.service import (
     PERSON_LEVEL_REFUSALS,
@@ -374,7 +375,7 @@ CallbackChange = Literal["cancel", "move"]
 
 #: What the row records when a client called a promise off themselves. Their own words are
 #: not asked for: a free-text reason would be shown back to whoever reads the screen next.
-CANCELLED_BY_CLIENT: Final = "You called this off."
+CANCELLED_BY_CLIENT: Final = "You cancelled this."
 
 _NOT_WAITING: Final = "It is no longer waiting: it is being placed now or has already ended."
 
@@ -443,6 +444,7 @@ async def change_callback(
         )
     ).first()
     assert moved is not None  # the row is locked and was waiting
+    await on_call.restate(session, [callback_id])
     return CallbackChangeOut(callback_id=callback_id, status="moved", requested_at=moved[0])
 
 

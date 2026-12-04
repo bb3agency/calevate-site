@@ -1040,6 +1040,23 @@ async def test_the_report_settles_the_call_once_and_hands_it_to_the_pipeline(
     )
 
 
+async def test_a_call_keeps_the_voice_it_opened_on_when_the_agent_is_moved_to_another(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """What it is charged as (`billing/engine_minutes`): the agent can be given a backup voice
+    while the call is talking, or before its report is in."""
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    await PipecatEngine().update_agent(
+        place.ref,
+        config(place.tenant, place.agent, engine_voice_id=None, engine_byok_voice_id="some-voice"),
+    )
+    assert (await report(loop, handle)).status_code < 300
+    billed = (await PipecatEngine().get_execution(handle)).billing
+    assert billed is not None
+    assert (billed.keys, billed.voice_plan) == ("llm", "studio")
+
+
 async def test_a_call_run_on_other_instructions_and_a_lost_recording_are_alarmed(
     place: Place, loop: httpx.AsyncClient
 ) -> None:

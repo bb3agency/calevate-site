@@ -16,7 +16,6 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
-  formatCount,
   formatCountOf,
   formatPhone,
 } from "@/components/ui";
@@ -230,11 +229,6 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
         <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
           Show every agent
         </button>
-      )}
-      {preview.agents.length < preview.agents_total && (
-        <p className="text-meta text-ink-muted">
-          Only the first {formatCount(preview.agents.length)} agents are looked at here. All of them move.
-        </p>
       )}
     </div>
   );

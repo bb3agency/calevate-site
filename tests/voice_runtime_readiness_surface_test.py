@@ -172,7 +172,7 @@ def test_the_receiver_probe_does_not_demand_the_kek() -> None:
     intake key, which opens the sealed secret every delivery is verified against.
     """
     assert webhook_receiver_missing_keys(_prod()) == ["ENGINE_INTAKE_KEK"]
-    assert webhook_receiver_missing_keys(_prod(engine="fake")) == []
+    assert webhook_receiver_missing_keys(_prod(engine="fake", app_env="staging")) == []
 
 
 def test_the_receiver_probe_does_not_demand_another_deployables_credentials() -> None:

@@ -422,6 +422,8 @@ by pulling them with an API key holding `events:read`, under `/api/v1`:
 - `GET /api/v1/events?after=<event_id>&type=<event>&limit=` — events after a known one,
   oldest first, up to 100 per page; `next_after` in the answer is the `after` for the next
   page. Without `after`, from the oldest event still kept.
+  A key limited to certain agents reads only those agents' events, and cannot add or
+  remove destinations.
 - `GET /api/v1/events/next?type=&limit=` — the events after this key's own cursor.
   Reading does not move the cursor; `POST /api/v1/events/next/ack` with
   `{"event_id": …}` moves it to that event, forward only (an older ack changes nothing).

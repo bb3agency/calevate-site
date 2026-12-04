@@ -17322,7 +17322,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Is the phone service answering? Backs the 'calls are paused' banner */
+        /**
+         * Is the phone service answering? Backs the 'calls are paused' banner
+         * @description Of the engines this account's own agents work on: another one's trouble is not its.
+         */
         get: operations["phone_service_v1_phone_service_get"];
         put?: never;
         post?: never;
@@ -28191,8 +28194,6 @@ export interface components {
         EngineSwitchOut: {
             /** Engines */
             engines: components["schemas"]["SwitchEngineOut"][];
-            /** Locked By Environment */
-            locked_by_environment: boolean;
             run: components["schemas"]["SwitchRunOut"] | null;
             /**
              * Selected
@@ -40786,8 +40787,6 @@ export interface components {
         SetupAgentsOut: {
             /** Agents */
             agents: components["schemas"]["SetupAgentOut"][];
-            /** More */
-            more: boolean;
         };
         /** SetupCheckOut */
         SetupCheckOut: {
@@ -45509,7 +45508,7 @@ export interface components {
              * Processor
              * @enum {string}
              */
-            processor: "voice_engine_manual" | "telephony" | "speech" | "llm";
+            processor: "voice_engine" | "voice_engine_manual" | "telephony" | "speech" | "llm";
             /** Requested At */
             requested_at: string | null;
             /**

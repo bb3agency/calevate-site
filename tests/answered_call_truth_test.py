@@ -399,7 +399,7 @@ async def test_the_repair_script_lists_then_re_drives_a_call_settled_without_tur
         return "job"
 
     monkeypatch.setattr(redrive_empty_calls, "enqueue", _enqueue)
-    monkeypatch.setattr(redrive_empty_calls, "get_engine", pipeline.get_engine)
+    monkeypatch.setattr(redrive_empty_calls, "engine_for", lambda _handle: pipeline.get_engine())
     window = timedelta(hours=2)
     found = await redrive_empty_calls.candidates(window=window, cap=10, only_tenant=tenant_id)
     assert [c.call_id for c in found] == [call_id]
