@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from apps.api.callbacks import on_call
@@ -13,6 +14,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.crm import service as crm
 from apps.api.crm import swipe
 from apps.api.db.session import tenant_session
+from apps.api.integrations import service as integrations
 from apps.workers import pipeline, reading_truth
 from apps.workers.after_call_callbacks import book_requested_callback
 from apps.workers.reading_truth import BookedFacts, callback_words, checked_next_step
@@ -227,3 +229,62 @@ def test_a_time_said_as_a_clause_is_not_what_the_call_back_is_for(step: str, pur
 
 def test_the_outcome_facts_name_the_call_off() -> None:
     assert reading_truth.CALLED_OFF_SQL in pipeline._OUTCOME_FACTS_SQL
+
+
+async def _told(tenant_id: uuid.UUID, call_id: uuid.UUID) -> list[tuple[str, dict[str, Any]]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT event_type, data FROM integration_events WHERE call_id = :c "
+                "AND event_type IN ('call.completed', 'call.updated') ORDER BY txid, created_at"
+            ),
+            {"c": call_id},
+        )
+        return [(str(r[0]), dict(r[1])) for r in rows.all()]
+
+
+async def test_a_system_told_of_the_booking_hears_when_it_is_called_off() -> None:
+    tenant_id, _, call_id, callback_id = await _booked_call("cb_crm")
+    first = {
+        "call_id": str(call_id),
+        "outcome": "call_back_booked",
+        "business_outcome": "interested",
+        "summary": "Asked for a call back.",
+    }
+    async with tenant_session(tenant_id) as session:
+        await integrations.enqueue_event(
+            session, tenant_id=tenant_id, event="call.completed", data=first
+        )
+    async with tenant_session(tenant_id) as session:
+        # The outcome is unchanged, so there is nothing to tell.
+        await on_call.restate(session, [callback_id])
+    assert len(await _told(tenant_id, call_id)) == 1
+    await _change(tenant_id, callback_id, "cancel")
+    assert await _told(tenant_id, call_id) == [
+        ("call.completed", first),
+        ("call.updated", {**first, "outcome": "answered"}),
+    ]
+
+
+async def test_a_system_never_told_of_the_call_hears_nothing_of_its_call_back() -> None:
+    tenant_id, _, call_id, callback_id = await _booked_call("cb_untold")
+    await _change(tenant_id, callback_id, "cancel")
+    assert await _told(tenant_id, call_id) == []
+
+
+async def test_one_called_off_while_the_call_is_being_read_is_not_told_as_booked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, execution_id, call_id, callback_id = await _booked_call("cb_midway")
+    later_stage = pipeline._record_business_outcome
+
+    async def called_off_first(*args: Any, **kw: Any) -> Any:
+        assert (await _says(tenant_id, call_id))[0] == "call_back_booked"
+        await _change(tenant_id, callback_id, "cancel")
+        return await later_stage(*args, **kw)
+
+    monkeypatch.setattr(pipeline, "_record_business_outcome", called_off_first)
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    stored = (await _says(tenant_id, call_id))[0]
+    assert stored != "call_back_booked"
+    assert [data["outcome"] for _, data in await _told(tenant_id, call_id)] == [stored]

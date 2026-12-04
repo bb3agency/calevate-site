@@ -61,6 +61,7 @@ from apps.workers.pipeline import (
     callable_tenants,
     extractor_transcript,
     lock_call_writes,
+    outcome_to_tell,
     queue_language_pass,
     queue_what_waited,
 )
@@ -369,7 +370,7 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
                 lead_id=lead_id,
                 direction=direction,
                 duration_s=snapshot.duration_s,
-                outcome=call_outcome,
+                outcome=await outcome_to_tell(session, call_id, call_outcome),
                 extraction=extraction,
                 summary=reading.summary,
                 business_outcome=business_outcome,

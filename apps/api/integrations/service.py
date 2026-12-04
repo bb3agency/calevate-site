@@ -518,6 +518,34 @@ async def enqueue_call_update(
     return await enqueue_event(session, tenant_id=tenant_id, event=CALL_UPDATED_EVENT, data=data)
 
 
+async def enqueue_outcome_updates(session: AsyncSession, call_ids: Sequence[UUID]) -> int:
+    """`call.updated` for each of these calls whose outcome is no longer the one last told, for a
+    change made after the call was read: everything else is as that event told it. The caller
+    has written the outcome and holds the calls' row locks."""
+    changed = (
+        await session.execute(
+            text(
+                "SELECT c.tenant_id, c.outcome_tag, told.data FROM calls c CROSS JOIN LATERAL ("
+                "  SELECT e.data FROM integration_events e "
+                "  WHERE e.call_id = c.id AND e.event_type = ANY(:events) "
+                "  ORDER BY e.txid DESC, e.created_at DESC LIMIT 1) told "
+                "WHERE c.id = ANY(:ids) AND c.erased_subject_ref IS NULL "
+                "AND told.data ->> 'outcome' IS DISTINCT FROM c.outcome_tag ORDER BY c.id"
+            ),
+            {"ids": list(call_ids), "events": [CALL_COMPLETED_EVENT, CALL_UPDATED_EVENT]},
+        )
+    ).all()
+    written = 0
+    for tenant_id, outcome, data in changed:
+        written += await enqueue_event(
+            session,
+            tenant_id=UUID(str(tenant_id)),
+            event=CALL_UPDATED_EVENT,
+            data={**data, "outcome": outcome},
+        )
+    return written
+
+
 async def enqueue_events(
     session: AsyncSession,
     *,

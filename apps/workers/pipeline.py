@@ -2017,7 +2017,7 @@ async def _run_post_call_stages(
             lead_id=lead_id,
             direction=direction,
             duration_s=snapshot.duration_s,
-            outcome=call_outcome,
+            outcome=await outcome_to_tell(session, call_id, call_outcome),
             extraction=extraction,
             summary=reading.summary,
             business_outcome=business_outcome,
@@ -2546,6 +2546,20 @@ def call_event_data(
         "business_outcome_label": business_outcome.label if business_outcome else None,
         integrations.FIELDS_KEY: event_fields(extraction.data if extraction else None),
     }
+
+
+async def outcome_to_tell(
+    session: AsyncSession, call_id: UUID, derived: OutcomeTag | None
+) -> OutcomeTag | None:
+    """The outcome on the call now. One derived earlier in this run may be out of date: a person
+    can call off the call back it names before the run tells anybody. The lock is the one
+    `callbacks/on_call` takes, so whichever comes second tells the change."""
+    row = (
+        await session.execute(
+            text("SELECT outcome_tag FROM calls WHERE id = :cid FOR UPDATE"), {"cid": call_id}
+        )
+    ).first()
+    return derived if row is None else cast("OutcomeTag | None", row[0])
 
 
 def event_fields(data: dict[str, Any] | None) -> dict[str, Any]:
