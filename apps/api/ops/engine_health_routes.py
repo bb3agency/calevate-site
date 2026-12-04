@@ -123,9 +123,9 @@ async def engine_health(session: GlobalSession, _: Operator) -> EngineHealthOut:
         await session.execute(
             text(
                 "SELECT min(first_seen_at) FROM platform_alerts "
-                "WHERE code = :code AND cleared_at IS NULL"
+                "WHERE code = :code AND cleared_at IS NULL AND ids->>'engine' = :engine"
             ),
-            {"code": HOLD_ALARM},
+            {"code": HOLD_ALARM, "engine": run.engine},
         )
     ).scalar()
     return EngineHealthOut(

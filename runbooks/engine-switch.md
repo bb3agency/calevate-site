@@ -93,7 +93,12 @@ cleared up by asking it. Move every agent first, then open that engine's **Set u
 under **New numbers** first. If the engine is dead already and nothing can be saved, **Give it up anyway**
 goes on, with a confirmation of its own. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
-own console first. Removing its key alone also stops the number charges, but leaves the records.
+own console first.
+
+Then **take its key away**: while we hold one, every check goes on asking an engine that is not there, and
+raises its alarms. ThinnestAI's is `THINNEST_API_KEY` in the server's `.env` (remove the line, then restart
+api, voice-runtime and workers); Bolna's is on Platform configuration. Removing the key alone also stops the
+number charges, but leaves the records.
 
 ## 8. If the engine in use goes down
 
