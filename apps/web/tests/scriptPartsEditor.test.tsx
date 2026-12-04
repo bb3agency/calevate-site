@@ -63,7 +63,9 @@ describe("a saved script, edited one part at a time", () => {
 
   it("opens one part at a time and saves the whole script with only that part changed", () => {
     const onSave = vi.fn();
-    render(<ScriptPartsEditor script={SCRIPT} leaveOut={CANVAS} steps={false} onSave={onSave} onClose={() => {}} />);
+    const { rerender } = render(
+      <ScriptPartsEditor script={SCRIPT} leaveOut={CANVAS} steps={false} onSave={onSave} onClose={() => {}} />,
+    );
     fireEvent.click(toggle("Its role"));
     fireEvent.click(toggle("The goal"));
     expect(toggle("Its role").getAttribute("aria-expanded")).toBe("false");
@@ -72,8 +74,12 @@ describe("a saved script, edited one part at a time", () => {
     const save = screen.getByRole("button", { name: "Save The goal" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "The goal" }), { target: { value: "Book a visit." } });
+    // Pip or a colleague saves meanwhile: the save still says which script it was edited from,
+    // so the server keeps theirs.
+    const theirs = { ...SCRIPT, ending: "Thank them." };
+    rerender(<ScriptPartsEditor script={theirs} leaveOut={CANVAS} steps={false} onSave={onSave} onClose={() => {}} />);
     fireEvent.click(save);
-    expect(onSave).toHaveBeenCalledWith({ ...SCRIPT, goal: "Book a visit." });
+    expect(onSave).toHaveBeenCalledWith({ ...SCRIPT, goal: "Book a visit." }, SCRIPT);
   });
 
   it("asks for Save or Cancel before another part opens over unsaved words, and Cancel drops them", () => {

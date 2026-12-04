@@ -37571,6 +37571,16 @@
       "InboundLineScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "edited_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallScript"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -62877,6 +62887,16 @@
       "ScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "edited_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallScript"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "proposal_id": {
             "anyOf": [
               {

@@ -41,6 +41,7 @@ from apps.api.campaigns import (
     notes_live,
     script_draft,
     script_history,
+    script_merge,
     step_outcomes,
     workspace,
 )
@@ -322,6 +323,10 @@ class ScriptIn(BaseModel):
     #: The Pip draft this save keeps, settled in the same transaction, so a save whose
     #: put-live is refused does not leave the draft standing over the kept script.
     proposal_id: UUID | None = None
+    #: The script this one was edited from. Anything saved since (Pip's passes, a colleague) is
+    #: kept, and the save is refused only where a person changed the same words
+    #: (`campaigns/script_merge`).
+    edited_from: CallScript | None = None
 
 
 @router.post(
@@ -403,6 +408,7 @@ async def save_script(
         campaign_id,
         script=payload.script,
         proposal_id=payload.proposal_id,
+        edited_from=payload.edited_from,
     )
 
 
@@ -414,6 +420,7 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    edited_from: CallScript | None = None,
 ) -> WorkspaceOut:
     """Save, settle the draft it came from, then put it live: the one way the page's Save and
     Keep on a streamed draft both take. `script` None keeps the draft exactly as Pip wrote
@@ -423,6 +430,15 @@ async def _save_then_put_live(
         if script is None:
             assert proposal_id is not None
             script = await script_draft.ready_script(own, "campaign", campaign_id, proposal_id)
+        else:
+            script = await script_merge.onto_current(
+                own,
+                "campaign",
+                campaign_id,
+                script,
+                edited_from=edited_from,
+                saved_by=principal.user_id,
+            )
         author: script_history.Author = "owner"
         if proposal_id is not None:
             copied = await workspace.offered_copy(own, campaign_id, proposal_id)
