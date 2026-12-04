@@ -385,6 +385,8 @@ async def test_a_full_workspace_rings_the_draft_from_the_shared_line_and_says_so
     # never "not available yet", which the owner can do nothing about.
     monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: False)
     async with tenant_session(tenant_id) as session:
+        # The first test call is over, so this number may be rung again.
+        await session.execute(text("UPDATE calls SET status = 'completed'"))
         before = await paid_test_calls.rings_from(
             session, tenant_id=tenant_id, agent_id=agent_id, campaign_id=fresh
         )
