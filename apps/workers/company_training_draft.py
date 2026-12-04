@@ -63,7 +63,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_JOB_TIMEOUT_S, enqueue, job_id_for
+from apps.api.core.queue import WORKER_JOB_TIMEOUT_S, enqueue, job_id_for, job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.first_run.documents import document_words
@@ -646,18 +646,23 @@ class _Claim:
     reasons: list[str]
 
 
-async def _claim(tenant_id: UUID, proposal_id: UUID) -> _Claim | datetime | None:
+async def _claim(
+    tenant_id: UUID, proposal_id: UUID, *, retry: bool = False
+) -> _Claim | datetime | None:
     """Take the queued write once (the outbox delivers at least once): its inputs, or the
-    instant it is due when that is still ahead, or None when it is no longer pending."""
+    instant it is due when that is still ahead, or None when it is no longer pending.
+    `retry`: arq is running the job again because its last attempt was cut off, so a write that
+    attempt had taken is taken back; what changed meanwhile (`again`) is kept on it."""
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
                 text(
                     "SELECT proposal, version, training, pip_training, owner_edits, overview "
                     "FROM company_trainings WHERE tenant_id = :t AND proposal->>'id' = :pid "
-                    "AND proposal->>'status' = 'queued' FOR UPDATE"
+                    "AND (proposal->>'status' = 'queued' "
+                    "OR (CAST(:retry AS boolean) AND proposal->>'status' = 'drafting')) FOR UPDATE"
                 ),
-                {"t": tenant_id, "pid": str(proposal_id)},
+                {"t": tenant_id, "pid": str(proposal_id), "retry": retry},
             )
         ).first()
         if row is None:
@@ -837,10 +842,9 @@ async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] 
 
 
 async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     proposal_id = UUID(str(payload["proposal_id"]))
-    claim = await _claim(tenant_id, proposal_id)
+    claim = await _claim(tenant_id, proposal_id, retry=job_try(ctx) > 1)
     if claim is None:
         return "not_pending"
     if isinstance(claim, datetime):

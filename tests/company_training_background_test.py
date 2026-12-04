@@ -622,3 +622,11 @@ def test_what_the_owner_took_out_or_a_hidden_detail_fails_the_check() -> None:
     assert (
         worker.checked({"claims": []}, training="x", sources="", edits=worker.OwnerEdits()) is None
     )
+
+
+async def test_a_write_cut_off_by_a_restart_is_taken_up_again_on_the_retry() -> None:
+    tenant, _ = await _org()
+    proposal_id = await _rewrite_now(tenant)
+    assert isinstance(await worker._claim(tenant, proposal_id), worker._Claim)
+    assert await worker._claim(tenant, proposal_id) is None, "a second delivery"
+    assert isinstance(await worker._claim(tenant, proposal_id, retry=True), worker._Claim)

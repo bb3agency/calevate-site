@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
@@ -45,6 +46,7 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.campaigns import script_history, workspace
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.db.session import tenant_session
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import FLOW_PART, TOO_LONG_RULE, task_steps_note
@@ -96,8 +98,10 @@ def _line(tenant_id: UUID, line_id: UUID, proposal_id: UUID) -> _Holder:
     return _Holder("inbound_lines", line_id, tenant_id, proposal_id, "line_id")
 
 
-async def _claim(holder: _Holder) -> bool:
-    """Take the request once: the outbox delivers at least once."""
+async def _claim(holder: _Holder, ctx: Mapping[str, Any]) -> bool:
+    """Take the request once: the outbox delivers at least once. arq's own retry takes back a
+    draft the last attempt held: it runs one attempt of a job at a time, so that attempt was
+    cut off (a deploy, a timeout) and nobody else will finish it."""
     async with tenant_session(holder.tenant_id) as session:
         claimed = (
             await session.execute(
@@ -106,9 +110,14 @@ async def _claim(holder: _Holder) -> bool:
                     "jsonb_build_object('claimed', true, 'phase', 'reading') WHERE id = :hid "
                     "AND script_proposal->>'id' = :pid "
                     "AND script_proposal->>'status' = 'drafting' "
-                    "AND script_proposal->>'claimed' IS NULL RETURNING id"
+                    "AND (script_proposal->>'claimed' IS NULL OR CAST(:retry AS boolean)) "
+                    "RETURNING id"
                 ),
-                {"hid": holder.holder_id, "pid": str(holder.proposal_id)},
+                {
+                    "hid": holder.holder_id,
+                    "pid": str(holder.proposal_id),
+                    "retry": job_try(ctx) > 1,
+                },
             )
         ).first()
     return claimed is not None
@@ -344,22 +353,20 @@ async def _fail(
 
 async def draft_campaign_script(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """A campaign's script, from its main task and the sources it picked."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     holder = _campaign(
         tenant_id, UUID(str(payload["campaign_id"])), UUID(str(payload["proposal_id"]))
     )
-    if not await _claim(holder):
+    if not await _claim(holder, ctx):
         return "not_pending"
     return await _write(holder, "campaign", time.monotonic())
 
 
 async def draft_line_script(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """An inbound line's script (D-997), from its main task and the sources it picked."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     holder = _line(tenant_id, UUID(str(payload["line_id"])), UUID(str(payload["proposal_id"])))
-    if not await _claim(holder):
+    if not await _claim(holder, ctx):
         return "not_pending"
     return await _write(holder, "line", time.monotonic())
 
