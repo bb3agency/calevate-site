@@ -28,6 +28,7 @@ from apps.api.agents.hosted_voices import (
     sync_hosted_voices,
 )
 from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON
+from apps.api.billing.engine_minutes import ENGINE_RATE_KEYS
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -38,6 +39,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ops import engine_switch
 from apps.api.ops.config_service import set_value
 from apps.workers.chat import ChatOutcome, ToolCall
+from calevate_shared.config import EngineName
 from calevate_shared.engine import AgentConfig, ModelConfig
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
@@ -456,6 +458,33 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     assert all(
         check.credentials or check.settings or check.panel for check in ready.checks if not check.ok
     )
+
+
+@pytest.mark.parametrize("engine", ["pipecat", "bolna"])
+async def test_the_price_step_waits_for_the_phone_lines_own_price(
+    monkeypatch: pytest.MonkeyPatch, engine: EngineName
+) -> None:
+    """A call put through to a person is metered without a cost when it is missing."""
+    held: dict[str, object] = {"studio": object(), "byok_llm_voice": object()}
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, object]:
+        return held
+
+    async def every_key(*_a: object, **_kw: object) -> frozenset[str]:
+        return frozenset(ENGINE_RATE_KEYS)
+
+    monkeypatch.setattr(engine_switch, "attested_minute_prices", prices)
+    monkeypatch.setattr(engine_switch, "attested_rate_keys", every_key)
+
+    async def step() -> engine_switch.Check:
+        async with untenanted_session() as session:
+            ready = await engine_switch.readiness(session, engine)
+        return next(check for check in ready.checks if check.code == "price")
+
+    asked = await step()
+    assert not asked.ok and "phone line" in (asked.missing or "")
+    held["carrier"] = object()
+    assert (await step()).ok
 
 
 async def test_the_model_calls_answer_with_is_a_step_of_its_own(

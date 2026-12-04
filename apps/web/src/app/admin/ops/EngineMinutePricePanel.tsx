@@ -50,7 +50,7 @@ const KEY_LABELS: Record<string, string> = {
 const OWN_KEY_LABELS: Record<string, string> = {
   studio: "Clear minute, Sarvam's voice included",
   byok_llm_voice: "Studio minute, without Cartesia's characters",
-  carrier: "Phone line only (a call that ended before the agent spoke)",
+  carrier: "Phone line only (while a person has taken the call over)",
 };
 
 function rateLabel(row: EngineMinutePrice): string {

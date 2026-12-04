@@ -27,8 +27,8 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
    `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
 6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
-   published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
-   speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
+   published, `Studio minute` before a Studio one. `Phone line only` is the phone company's own minute: without it
+   a call put through to a person has no cost, so the step waits for it too. The number rent is on Platform configuration, Per-minute rates.
 7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
    speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 

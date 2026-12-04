@@ -35,6 +35,8 @@ from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, unofferable_rea
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_label
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
+    CARRIER_RATE_KEY,
+    attested_minute_prices,
     attested_rate_keys,
     clear_rate_key,
 )
@@ -322,13 +324,23 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             if engine in ATTESTED_MINUTE_ENGINES
             else frozenset()
         )
-        priced = wanted <= set(attested)
+        # On our own keys a call put through to a person holds our phone line after the agent
+        # left, and one without the line's price has no cost at all.
+        line_priced = engine not in OWN_KEY_ENGINES or CARRIER_RATE_KEY in (
+            await attested_minute_prices(session, engine=engine, at=datetime.now(UTC))
+        )
+        minute_priced = wanted <= set(attested)
+        priced = minute_priced and line_priced
         checks.append(
             Check(
                 "price",
                 "Price per minute",
                 ok=priced,
-                missing=None if priced else "The price we pay per minute is not recorded yet.",
+                missing=None
+                if priced
+                else "The price we pay per minute is not recorded yet."
+                if not minute_priced
+                else "The phone line's own price per minute is not recorded yet.",
                 panel="price",
             )
         )
