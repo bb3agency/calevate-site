@@ -351,6 +351,24 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     action: null,
     path: null,
   },
+  ask: {
+    title: "Get your number",
+    hint: "Ask for one. We get it in your business's name.",
+    action: "Ask for a number",
+    path: "/phone-number",
+  },
+  send_certificate: {
+    title: "We need one more certificate",
+    hint: "Send it, and we go on getting your number.",
+    action: "Send the certificate",
+    path: "/phone-number",
+  },
+  being_got: {
+    title: "We're getting your number",
+    hint: "Nothing to do. This page moves on by itself.",
+    action: null,
+    path: null,
+  },
   todo: {
     title: "Choose your number",
     hint: "Callers ring it. Your agent calls from it.",

@@ -34599,6 +34599,9 @@
               "waiting_approval",
               "needs_attention",
               "not_on_sale",
+              "ask",
+              "send_certificate",
+              "being_got",
               "todo",
               "done"
             ],

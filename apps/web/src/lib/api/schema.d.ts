@@ -29890,7 +29890,7 @@ export interface components {
              * Number
              * @enum {string}
              */
-            number: "locked" | "add_credit" | "setting_up" | "send_details" | "waiting_approval" | "needs_attention" | "not_on_sale" | "todo" | "done";
+            number: "locked" | "add_credit" | "setting_up" | "send_details" | "waiting_approval" | "needs_attention" | "not_on_sale" | "ask" | "send_certificate" | "being_got" | "todo" | "done";
             /** Numbers */
             numbers: number;
             /** Owed At */

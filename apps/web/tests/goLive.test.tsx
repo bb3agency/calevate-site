@@ -85,6 +85,7 @@ describe("what the guide derives", () => {
     expect(pollMs(guide())).toBe(3_000);
     expect(pollMs(guide({ move: MOVED, verify: "in_review" }))).toBe(20_000);
     expect(pollMs(guide({ move: MOVED, verify: "done", number: "setting_up" }))).toBe(20_000);
+    expect(pollMs(guide({ move: MOVED, verify: "done", number: "being_got" }))).toBe(20_000);
     expect(pollMs(guide({ move: MOVED, verify: "done" }))).toBe(false);
   });
 
@@ -131,6 +132,8 @@ describe("the guide", () => {
   it.each([
     ["add_credit", "Opens once you add credit.", "Add credit", "/c/acme/billing?tab=credits"],
     ["send_details", "Needed once, to buy a number in your name.", "Send my details", "/c/acme/phone-number"],
+    ["ask", "Ask for one. We get it in your business's name.", "Ask for a number", "/c/acme/phone-number"],
+    ["send_certificate", "Send it, and we go on getting your number.", "Send the certificate", "/c/acme/phone-number"],
   ] as const)("a verified business held by %s is told its real reason", async (number, hint, action, to) => {
     await renderClientPage(
       page,
