@@ -7,6 +7,7 @@ import { configHref } from "@/app/admin/ops/config/configSections";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_HINT,
@@ -15,6 +16,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
+  formatCount,
   formatCountOf,
   formatPhone,
 } from "@/components/ui";
@@ -26,6 +28,9 @@ import {
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
+
+/** Agents named under each heading before "Show all". */
+const FIRST_SHOWN = 20;
 
 /** "Kavitha", or "Kavitha, a Telugu voice speaking Hindi" when it is not the agent's own. */
 export function newVoice(
@@ -107,11 +112,13 @@ export function SwitchDrawer({ engine, onClose }: { engine: SwitchEngine; onClos
 
 function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => void }) {
   const to = engineInSentence(preview.to_label);
+  const [all, setAll] = useState(false);
   const blocked = preview.agents.filter((agent) => agent.blocked !== null);
   const voices = preview.agents.filter((agent) => agent.new_voice !== null);
   const accents = [
     ...new Set(voices.flatMap((agent) => (agent.new_voice_language ? [agent.language ?? ""] : []))),
   ];
+  const folded = Math.max(blocked.length, voices.length) > FIRST_SHOWN;
   return (
     <div className="space-y-6">
       <p className="text-body text-ink">
@@ -160,10 +167,16 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
             {formatCountOf(blocked.length, "agent")} cannot move yet
           </h3>
           <ul className={HAIRLINE_LIST}>
-            {blocked.map((agent) => (
+            {(all ? blocked : blocked.slice(0, FIRST_SHOWN)).map((agent) => (
               <li key={agent.agent_id} className="space-y-1 py-3">
                 <p className="text-body text-ink [overflow-wrap:anywhere]">
-                  {agent.agent}, {agent.client}
+                  <Link
+                    href={`/admin/tenants/${agent.tenant_id}/agents/${agent.agent_id}/prompt`}
+                    className={TEXT_ACTION}
+                  >
+                    {agent.agent}
+                  </Link>
+                  , {agent.client}
                 </p>
                 <p className="text-meta text-ink-muted">{agent.blocked}</p>
               </li>
@@ -179,7 +192,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
             {formatCountOf(voices.length, "agent")} will sound different
           </h3>
           <ul className={HAIRLINE_LIST}>
-            {voices.map((agent) => (
+            {(all ? voices : voices.slice(0, FIRST_SHOWN)).map((agent) => (
               <li
                 key={agent.agent_id}
                 className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
@@ -212,6 +225,16 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
             </NoticeBox>
           )}
         </section>
+      )}
+      {folded && !all && (
+        <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
+          Show every agent
+        </button>
+      )}
+      {preview.agents.length < preview.agents_total && (
+        <p className="text-meta text-ink-muted">
+          Only the first {formatCount(preview.agents.length)} agents are looked at here. All of them move.
+        </p>
       )}
     </div>
   );

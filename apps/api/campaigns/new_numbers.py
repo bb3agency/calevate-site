@@ -154,6 +154,8 @@ class Journey:
     new_numbers: tuple[HeldNumber, ...]
     old_numbers: tuple[HeldNumber, ...]
     forwarded: tuple[ForwardedHere, ...]
+    #: Its documents were sent to a phone company, whichever and whatever came of it.
+    filed: bool
 
     @property
     def turn(self) -> Turn:
@@ -165,6 +167,12 @@ class Journey:
         return any(line.to_number_id == n.id for n in self.new_numbers) and (
             line.working or not forwarding_calls_ready()
         )
+
+    @property
+    def can_change_engine(self) -> bool:
+        """A platform was chosen for it, and no phone company holds anything of it yet."""
+        chosen = self.task is not None and self.task.engine is not None
+        return chosen and not self.filed and not self.new_numbers
 
     @property
     def certificate_came(self) -> bool:
@@ -344,6 +352,10 @@ async def read_journey(
         if account is not None
         else None
     )
+    filed = await session.scalar(
+        text("SELECT EXISTS (SELECT 1 FROM number_applications WHERE tenant_id = :tid)"),
+        {"tid": tenant_id},
+    )
     kyc = await read_kyc(session, tenant_id=tenant_id)
     held = await held_numbers(session)
     new = tuple(n for n in held if engine is not None and n.engine == engine)
@@ -380,6 +392,7 @@ async def read_journey(
             )
             for line in await forwarding.list_lines(session)
         ),
+        filed=bool(filed),
     )
 
 
@@ -407,6 +420,23 @@ async def start(
         ),
         {"id": uuid7(), "tid": tenant_id, "engine": engine},
     )
+
+
+async def change_engine(session: AsyncSession, *, tenant_id: UUID, engine: EngineName) -> Journey:
+    """Plan this client's number on another platform, while no phone company has its documents or
+    a number for it. What it was told stands: no message to a client names a platform."""
+    await session.execute(
+        text("SELECT 1 FROM new_number_tasks WHERE tenant_id = :tid FOR UPDATE"),
+        {"tid": tenant_id},
+    )
+    if not (await read_journey(session, tenant_id=tenant_id)).can_change_engine:
+        raise ProblemError.conflict(
+            "new_number_already_under_way",
+            "This client's documents were sent already, or it has its number.",
+            remediation="Finish it there, or give that number up on its Numbers page first.",
+        )
+    await start(session, tenant_id=tenant_id, engine=engine)
+    return await read_journey(session, tenant_id=tenant_id)
 
 
 async def tell_client(
@@ -622,6 +652,7 @@ __all__ = [
     "assert_replaced",
     "callers_told",
     "certificates",
+    "change_engine",
     "clients_to_move",
     "engine_choice",
     "given",

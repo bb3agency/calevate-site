@@ -717,6 +717,35 @@ async def test_writing_to_the_whole_list_leaves_a_client_on_the_platform_chosen_
     assert task is not None and task.engine == "pipecat"
 
 
+async def test_a_client_is_planned_elsewhere_only_while_nothing_is_filed(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _old_only(account)
+    await _verify(account)
+    monkeypatch.setattr(
+        new_numbers, "next_engine", lambda *wanted: next(filter(None, wanted), None)
+    )
+    monkeypatch.setattr(new_numbers, "engine_choice", lambda name: name)
+    address = f"{BOARD}/{account.tenant_id}/engine"
+    async with _http(await _headers()) as ops:
+        # Nothing was chosen for it yet, so there is nothing to change.
+        early = await ops.put(address, json={"engine": "pipecat"})
+        assert early.json()["type"].endswith("new_number_already_under_way")
+        async with tenant_session(account.tenant_id) as session:
+            await new_numbers.start(session, tenant_id=account.tenant_id, engine="bolna")
+            # Its old number is on Bolna, which would read as the new one there.
+            await session.execute(text("DELETE FROM phone_numbers"))
+        moved = await ops.put(address, json={"engine": "pipecat"})
+        assert moved.status_code == 200, moved.text
+        assert (moved.json()["engine"], moved.json()["can_change_engine"]) == ("pipecat", True)
+        assert (await _send(ops, account)).status_code == 200
+        late = await ops.put(address, json={"engine": "bolna"})
+        assert late.json()["type"].endswith("new_number_already_under_way")
+
+
 async def test_another_clients_session_sees_none_of_it(
     account: Account, engines: dict[str, NamedEngine], plivo: PlivoAccount
 ) -> None:

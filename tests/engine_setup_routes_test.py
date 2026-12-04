@@ -201,12 +201,15 @@ async def test_one_agent_tries_the_next_engine_and_comes_back(
     assert get_settings().engine == "bolna"
     assert _all_on(await account.refs(), "pipecat")
     assert (await account.dial()).startswith("pipecat:"), "its calls must run where it is tried"
-    trying = await engine_switch.agents_on("pipecat")
+    trying, more = await engine_switch.agents_on("pipecat")
+    assert not more
     assert account.agent_id in {agent.agent_id for agent in trying}
 
     await move("bolna")
     assert _all_on(await account.refs(), "bolna")
-    assert account.agent_id not in {a.agent_id for a in await engine_switch.agents_on("pipecat")}
+    assert account.agent_id not in {
+        a.agent_id for a in (await engine_switch.agents_on("pipecat"))[0]
+    }
 
 
 async def test_no_agent_is_tried_while_a_switch_is_moving_agents(

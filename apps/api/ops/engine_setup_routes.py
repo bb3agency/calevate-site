@@ -154,6 +154,8 @@ class SetupAgentOut(_Out):
 
 class SetupAgentsOut(_Out):
     agents: list[SetupAgentOut]
+    #: There are more than are listed.
+    more: bool
 
 
 class MoveOneIn(_In):
@@ -535,9 +537,8 @@ async def check_engine_setup(
     summary="The agents working on one engine now",
 )
 async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
-    return SetupAgentsOut(
-        agents=[SetupAgentOut.model_validate(agent) for agent in await switch.agents_on(engine)]
-    )
+    found, more = await switch.agents_on(engine)
+    return SetupAgentsOut(agents=[SetupAgentOut.model_validate(a) for a in found], more=more)
 
 
 async def _its_voices_read(_: Operator, engine: EngineId) -> None:

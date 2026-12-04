@@ -17385,6 +17385,24 @@
         "title": "ChainVerifyOut",
         "type": "object"
       },
+      "ChangeEngineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "engine": {
+            "enum": [
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine"
+        ],
+        "title": "ChangeEngineIn",
+        "type": "object"
+      },
       "ChargeOut": {
         "additionalProperties": false,
         "properties": {
@@ -39362,6 +39380,10 @@
               }
             ]
           },
+          "can_change_engine": {
+            "title": "Can Change Engine",
+            "type": "boolean"
+          },
           "can_send": {
             "title": "Can Send",
             "type": "boolean"
@@ -39513,7 +39535,8 @@
           "certificate_wanted",
           "certificate_came",
           "note",
-          "told_at"
+          "told_at",
+          "can_change_engine"
         ],
         "title": "JourneyOut",
         "type": "object"
@@ -64480,10 +64503,15 @@
             },
             "title": "Agents",
             "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
           }
         },
         "required": [
-          "agents"
+          "agents",
+          "more"
         ],
         "title": "SetupAgentsOut",
         "type": "object"
@@ -86377,6 +86405,57 @@
           }
         },
         "summary": "Ask the phone company now where this client's application stands",
+        "tags": [
+          "admin"
+        ],
+        "x-calevate-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/new-numbers/{tenant_id}/engine": {
+      "put": {
+        "description": "Refused with `new_number_already_under_way` once its documents were sent or it has a number. The client is told nothing: no message to it names a platform.",
+        "operationId": "change_number_engine_v1_admin_new_numbers__tenant_id__engine_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEngineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Plan this client's number on another platform, before anything was filed (audited)",
         "tags": [
           "admin"
         ],

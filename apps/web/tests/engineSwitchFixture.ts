@@ -147,7 +147,8 @@ export const SETUP_VOICES: SetupVoices = {
   samples: true,
 };
 
-export const SETUP_AGENTS: { agents: SetupAgent[] } = {
+export const SETUP_AGENTS: { agents: SetupAgent[]; more: boolean } = {
+  more: false,
   agents: [{ tenant_id: TENANT, client: "Asha Stores", agent_id: AGENT, agent: "Front desk" }],
 };
 

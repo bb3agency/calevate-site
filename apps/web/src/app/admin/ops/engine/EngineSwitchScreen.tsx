@@ -154,7 +154,12 @@ function NumbersToReplace({ inUse }: { inUse: SwitchEngine }) {
       </h2>
       <p className="max-w-prose text-body text-ink-muted">
         {inUse.label} cannot use their old numbers
-        {left.data.without > 0 ? `, and ${left.data.without} of them have no other yet` : ""}.
+        {left.data.without === 0
+          ? ""
+          : left.data.without === left.data.clients
+            ? ", and nobody has another yet"
+            : `, and ${left.data.without} of them have no other yet`}
+        .
       </p>
       <Link href="/admin/new-numbers" className={SECONDARY_BUTTON}>
         Open New numbers

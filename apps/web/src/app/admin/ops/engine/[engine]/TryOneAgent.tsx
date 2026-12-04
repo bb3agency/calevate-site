@@ -49,7 +49,7 @@ export function TryOneAgent({
         <ProblemNotice error={here.error} onRetry={() => void here.refetch()} />
       )}
       {here.data && here.data.agents.length > 0 && (
-        <Trying agents={here.data.agents} engine={engine} inUse={inUse} disabled={moving} />
+        <Trying agents={here.data.agents} more={here.data.more} engine={engine} inUse={inUse} disabled={moving} />
       )}
       {engine.ready && !moving && <ChooseAgent engine={engine} />}
     </section>
@@ -58,11 +58,14 @@ export function TryOneAgent({
 
 function Trying({
   agents,
+  more,
   engine,
   inUse,
   disabled,
 }: {
   agents: readonly SetupAgent[];
+  /** There are more than are listed. */
+  more: boolean;
   engine: SwitchEngine;
   inUse: SwitchEngine;
   disabled: boolean;
@@ -116,6 +119,9 @@ function Trying({
         <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
           Show all {formatCount(agents.length)}
         </button>
+      )}
+      {more && all && (
+        <p className="text-meta text-ink-muted">The first {formatCount(agents.length)} are listed.</p>
       )}
       <p className="max-w-prose text-meta text-ink-muted">
         Saving or publishing one of these agents keeps it here. Only Move back returns it.
@@ -171,6 +177,12 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
           Move this agent
         </ActionButton>
       </div>
+      {preview.data.agents.length < preview.data.agents_total && (
+        <p className="text-meta text-ink-muted">
+          The first {formatCount(preview.data.agents.length)} of{" "}
+          {formatCount(preview.data.agents_total)} agents can be chosen.
+        </p>
+      )}
       {agent && <WhatChanges agent={agent} />}
       {move.error !== null && <ProblemNotice error={move.error} />}
     </div>
@@ -178,7 +190,19 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
 }
 
 function WhatChanges({ agent }: { agent: SwitchPreview["agents"][number] }) {
-  if (agent.blocked !== null) return <p className="text-body text-warn">{agent.blocked}</p>;
+  if (agent.blocked !== null) {
+    return (
+      <p className="text-body text-warn">
+        {agent.blocked}{" "}
+        <Link
+          href={`/admin/tenants/${agent.tenant_id}/agents/${agent.agent_id}/prompt`}
+          className={TEXT_ACTION}
+        >
+          Open {agent.agent}
+        </Link>
+      </p>
+    );
+  }
   if (agent.new_voice === null) return null;
   return (
     <p className="text-body text-ink-muted">

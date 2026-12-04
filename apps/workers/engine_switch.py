@@ -58,7 +58,7 @@ BATCH_SIZE: Final = 5
 LEASE_S: Final = 300
 #: Agents in a row the new engine did not answer for before the walk pauses itself.
 STOP_AFTER_UNAVAILABLE: Final = 3
-MAX_FAILURES_KEPT: Final = 200
+MAX_FAILURES_KEPT: Final = 2_000
 STALE_AFTER_S: Final = 120
 RESUME_INTERVAL_S: Final = 300
 MAINTENANCE_DEFER_S: Final = 600

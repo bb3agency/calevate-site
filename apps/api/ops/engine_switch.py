@@ -70,8 +70,9 @@ ENGINE_LABELS: Final[dict[str, str]] = (
     | {"pipecat": "Our own call loop"}
     | {"fake": "Test engine"}
 )
-#: Rows listed in the preview and in a run's failures. Counts are exact.
-PREVIEW_LIST_MAX: Final = 200
+#: Agents listed in the preview, which one to try is chosen from, and on one engine. Counts are
+#: exact, and the screen says when there are more.
+PREVIEW_LIST_MAX: Final = 2_000
 #: The longest a preview or a one-agent trial waits for the engine's own voice list.
 VOICE_READ_S: Final = 10
 
@@ -737,8 +738,9 @@ class AgentHere:
     agent: str
 
 
-async def agents_on(engine: EngineName) -> list[AgentHere]:
-    """The agents working on `engine` now: while it is not selected, the ones trying it. Read
+async def agents_on(engine: EngineName) -> tuple[list[AgentHere], bool]:
+    """The agents working on `engine` now, and whether there are more than are listed: while it is
+    not selected, the ones trying it. Read
     from the agent and its lines: a campaign's old engine agent is kept, unmarked, until its
     calls have settled."""
     async with untenanted_session() as session:
@@ -749,11 +751,11 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
                     "WHERE active AND left_at IS NULL AND campaign_id IS NULL AND engine = :engine "
                     "ORDER BY tenant_id, agent_id LIMIT :n"
                 ),
-                {"engine": engine, "n": PREVIEW_LIST_MAX},
+                {"engine": engine, "n": PREVIEW_LIST_MAX + 1},
             )
         ).all()
     by_tenant: dict[UUID, list[UUID]] = {}
-    for tenant_id, agent_id in rows:
+    for tenant_id, agent_id in rows[:PREVIEW_LIST_MAX]:
         by_tenant.setdefault(UUID(str(tenant_id)), []).append(UUID(str(agent_id)))
     found: list[AgentHere] = []
     for tenant_id, ids in by_tenant.items():
@@ -767,7 +769,7 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
                 )
                 for row in (await session.execute(_AGENTS_SQL, {"ids": ids})).all()
             )
-    return found
+    return found, len(rows) > PREVIEW_LIST_MAX
 
 
 async def queue_walk(session: AsyncSession, run_id: UUID) -> None:
