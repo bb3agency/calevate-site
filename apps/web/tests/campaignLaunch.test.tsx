@@ -440,6 +440,13 @@ describe("the launch panel for a viewer who may not launch", () => {
     expectTextCount(container, STAFF_REASON, 2);
   });
 
+  it("tells them before they prepare a list, not once it is ready to add", async () => {
+    await openLaunchPanel(check(), STAFF);
+    await openTab("People");
+    expect(await screen.findByText("Only an account owner can add people.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Paste" })).toBeNull();
+  });
+
   it("lets an impersonating operator launch, and still POSTs nothing on the way in", async () => {
     /**
      * IT USED TO ASSERT A REFUSAL — "refuses an impersonating operator the same way" —

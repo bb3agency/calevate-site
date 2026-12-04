@@ -4,9 +4,10 @@ import { ListPlus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, formatCount } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, formatCount } from "@/components/ui";
 import { useAddContacts } from "@/lib/api/campaigns";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { ContactEditor } from "./ContactEditor";
@@ -47,13 +48,20 @@ export function DraftPeople({
   /** Running or paused: each person's row follows the calls as they happen. */
   live?: boolean;
 }) {
+  const { session } = useClientRealm();
+  const add = useWriteAccess(session, "leads:dispatch", "add people");
   return (
     <>
     <FoldSection title="Add people" tone="add" id={peopleSectionId(campaignId)}>
         {/* The same panel in every state (founder, 16 Nov 2026), saving people to a stopped
             campaign too; it never dials again, which the note says. */}
         {stopped && <p className="mb-3 text-meta text-ink-muted">{STOPPED}</p>}
-        <AddPeoplePanel campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
+        {/* Someone who may not add people is told before they prepare a list, not at its end. */}
+        {!add.unknown && add.reason ? (
+          <RestrictionNote reason={add.reason} />
+        ) : (
+          <AddPeoplePanel campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
+        )}
         {/* The people already added, under the ways to add more: one section, not two
             (founder, 16 Nov 2026: "I don't see the point of having both"). */}
         {total > 0 && (
