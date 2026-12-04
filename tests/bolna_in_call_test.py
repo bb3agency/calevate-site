@@ -15,6 +15,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.core.alerting import alert_scope
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.bolna_actions import BolnaActions, set_bolna_actions
@@ -170,6 +171,21 @@ async def test_the_drift_check_restores_a_removed_tool_and_a_changed_secret(
     assert set(params) == PLATFORM_ACTIONS
     checked = await check_agent_actions(tenant_id=tenant_id, engine="bolna", engine_agent_ref=ref)
     assert checked == "in_sync"
+
+
+async def test_our_own_hourly_check_is_not_taken_for_a_stranger_with_the_secret(
+    vendor: BolnaDouble,
+) -> None:
+    """Bolna has no test of a tool, so the check asks our door itself, from our own server."""
+    tenant_id, _agent, ref, secret = await _published(vendor)
+    with alert_scope() as raised:
+        checked = await check_agent_actions(
+            tenant_id=tenant_id, engine="bolna", engine_agent_ref=ref
+        )
+    assert checked == "in_sync" and "engine_action_source_unexpected" not in raised
+    with alert_scope() as raised:
+        await _post("knowledge", ref, secret, {"question": "Where are you?"})
+    assert "engine_action_source_unexpected" in raised
 
 
 async def test_retiring_takes_our_tools_off_both_versions(vendor: BolnaDouble) -> None:

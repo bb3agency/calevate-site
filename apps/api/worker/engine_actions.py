@@ -342,6 +342,15 @@ def note_action_source(request: Request, engine: str, route: ActionRoute) -> Non
     )
 
 
+def _note_source_of_work(
+    request: Request, engine: str, route: ActionRoute, args: dict[str, str]
+) -> None:
+    """Not of an empty request, which does nothing: our own probe of an engine that has no test of
+    a tool is one, and comes from our own server (`bolna_actions.test`)."""
+    if args or request.headers.get(CALL_ID_HEADER):
+        note_action_source(request, engine, route)
+
+
 def workspace_matches(engine_agent_ref: str, header: str | None) -> bool:
     """False only when the agent lives in a client's own workspace (D-693) and the platform
     named a different one. The header is sent "when known", so its absence is not a
@@ -564,7 +573,6 @@ async def _admitted(request: Request, engine: str, agent: str) -> ActionRoute | 
             agent_id=str(route.agent_id),
         )
         return JSONResponse(_UNAUTHORISED, status_code=401)
-    note_action_source(request, engine, route)
     return route
 
 
@@ -617,6 +625,7 @@ async def engine_action(
             title="The action's body could not be read",
             detail="The action body must be a JSON object of short text values.",
         )
+    _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": tool}
     call_id = named_call_id(
         request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD), engine=engine
@@ -765,6 +774,7 @@ async def client_action(
             title="The action's body could not be read",
             detail="The action body must be a JSON object of short text values.",
         )
+    _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": "client"}
     call_id = named_call_id(
         request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None), engine=engine
