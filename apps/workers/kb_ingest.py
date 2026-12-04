@@ -1329,11 +1329,18 @@ async def _recheck_link(
         # a removal either finished before this (no row) or waits for this to commit.
         still_linked = (
             await session.execute(
-                text("SELECT 1 FROM kb_uploads WHERE id = :id FOR UPDATE"), {"id": upload_id}
+                text(
+                    "SELECT s.name FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
+                    "WHERE u.id = :id FOR UPDATE OF u"
+                ),
+                {"id": upload_id},
             )
         ).first()
         if still_linked is None:
             return False
+        # It may have been renamed while the page was read, and a version under the old name
+        # would stand beside it instead of replacing it.
+        name = str(still_linked[0])
         if fetched is None:
             # A page we could not read proves nothing about whether it changed. The clock
             # still moves so one unreachable host cannot monopolise every tick.

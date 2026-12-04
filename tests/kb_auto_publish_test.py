@@ -753,3 +753,72 @@ async def test_a_link_removed_while_its_page_is_being_read_does_not_come_back(
         assert (
             await session.execute(text("SELECT count(*) FROM kb_uploads WHERE source_kind = 'url'"))
         ).scalar() == 0
+
+
+async def _changed_page(tenant_id: uuid.UUID, row: dict[str, Any], name: str) -> bool:
+    return await kb_ingest._recheck_link(
+        upload_id=uuid.UUID(str(row["id"])),
+        tenant_id=tenant_id,
+        url="https://example.com/hours",
+        known_digest="a-digest-from-the-last-reading",
+        name=name,
+    )
+
+
+@pytest.mark.parametrize("published", [False, True])
+async def test_removing_a_link_takes_the_changed_page_filed_for_it(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch, published: bool
+) -> None:
+    """The new version waited for its publish and then put the removed page back. Once it is
+    live the one removed is only its history, and the page in use stays."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    row = await _linked_page(tenant_id, agent_id, await _member(tenant_id))
+
+    async def _page(_url: str) -> bytes:
+        return b"<html><body>Open 9 to 9 now</body></html>"
+
+    monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
+    assert await _changed_page(tenant_id, row, "Opening hours") is True
+    async with tenant_session(tenant_id) as session:
+        waiting = (
+            await session.execute(text("SELECT id FROM kb_sources WHERE version = 2"))
+        ).scalar_one()
+    job = {"tenant_id": str(tenant_id), "source_id": str(waiting), "may_self_approve": False}
+    if published:
+        assert (await kb_ingest.ingest_kb_source({"job_try": 1}, job)).startswith("published")
+    async with tenant_session(tenant_id) as session:
+        await uploads.remove_upload(
+            session, tenant_id=tenant_id, upload_id=uuid.UUID(str(row["id"]))
+        )
+    if published:
+        assert [v[:3] for v in await _versions(tenant_id, agent_id)] == [(2, "approved", True)]
+        return
+    assert await _versions(tenant_id, agent_id) == []
+    assert await kb_ingest.ingest_kb_source({"job_try": 1}, job) == "gone"
+
+
+async def test_a_link_renamed_while_its_page_is_read_stays_one_item(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    row = await _linked_page(tenant_id, agent_id, await _member(tenant_id))
+
+    async def _page_while_owner_renames(_url: str) -> bytes:
+        async with tenant_session(tenant_id) as session:
+            await store.rename_source(
+                session,
+                tenant_id=tenant_id,
+                source_id=uuid.UUID(str(row["source_id"])),
+                name="Shop hours",
+            )
+        return b"<html><body>Open 9 to 9 now</body></html>"
+
+    monkeypatch.setattr(kb_ingest, "_fetch_page", _page_while_owner_renames)
+    assert await _changed_page(tenant_id, row, "Opening hours") is True
+    async with tenant_session(tenant_id) as session:
+        named = (
+            await session.execute(text("SELECT name, version FROM kb_sources ORDER BY version"))
+        ).all()
+    assert [tuple(r) for r in named] == [("Shop hours", 1), ("Shop hours", 2)]

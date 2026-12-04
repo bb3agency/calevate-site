@@ -74,6 +74,7 @@ from apps.api.kb.service import (
     approve_source,
     enqueue_publish,
     insert_source_version,
+    lock_tenant_knowledge,
     refuse_reserved_name,
     upload_reaches_agents,
     withdraw_source,
@@ -894,6 +895,18 @@ async def confirm_upload(
     return await get_upload(session, upload_id)
 
 
+#: The later versions of a link that `kb_ingest._recheck_link` filed. One a person added under
+#: the same name carries `submitted_by` and stays.
+_FILED_FOR_LINK_SQL: Final = (
+    "SELECT n.id, nu.id FROM kb_sources s JOIN kb_uploads u ON u.source_id = s.id "
+    "JOIN kb_sources n ON n.tenant_id = s.tenant_id AND n.name = s.name AND n.version > s.version "
+    "JOIN kb_uploads nu ON nu.source_id = n.id "
+    "WHERE s.id = :sid AND s.tenant_id = :tid AND u.source_kind = 'url' "
+    "AND nu.source_kind = 'url' AND nu.source_url = u.source_url AND n.submitted_by IS NULL "
+    "ORDER BY n.version"
+)
+
+
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
     """Take an upload off the agent and delete it, both sides, in that order.
 
@@ -936,13 +949,32 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
         raise ProblemError.not_found("Knowledge upload")
     source_id = UUID(str(row[0]))
 
+    # Under the lock a publish takes, so a later version is either live by now, and this one is
+    # its history, or cannot go live until this has committed.
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
+    superseded = (
+        await session.execute(
+            text("SELECT status = 'archived' FROM kb_sources WHERE id = :sid"), {"sid": source_id}
+        )
+    ).scalar()
     await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
-    await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": source_id})
-    await enqueue_outbox(
-        session,
-        job=DELETE_KB_UPLOAD_OBJECTS_JOB,
-        payload={"tenant_id": str(tenant_id), "upload_id": str(upload_id)},
+    # A changed page we read for this link is the same link, waiting for its publish.
+    filed = (
+        []
+        if superseded
+        else (
+            await session.execute(text(_FILED_FOR_LINK_SQL), {"sid": source_id, "tid": tenant_id})
+        ).all()
     )
+    for later_source, _later_upload in filed:
+        await withdraw_source(session, tenant_id=tenant_id, source_id=UUID(str(later_source)))
+    for gone, its_upload in [(source_id, upload_id), *filed]:
+        await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": gone})
+        await enqueue_outbox(
+            session,
+            job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+            payload={"tenant_id": str(tenant_id), "upload_id": str(its_upload)},
+        )
     log.info("kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)})
 
 
