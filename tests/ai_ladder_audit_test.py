@@ -468,3 +468,32 @@ async def test_the_ocr_reading_carries_the_cached_count_to_its_meter(
     image = document_ocr.OcrImage(data=b"\xff\xd8\xff", mime_type="image/jpeg", position=1)
     extracted = await document_ocr.ocr_images([image])
     assert extracted.cached_prompt_tokens == 1000
+
+
+async def test_the_standby_is_sent_no_phone_number_and_its_masks_are_never_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What the owner teaches goes to the paid model as said and to the standby masked; an
+    answer that copied the mask leaves the owner's own lines, not a fact reading "[phone ..]"."""
+    words = "Parking is free. For delivery call 9876543210."
+    sent: list[tuple[str, str]] = []
+
+    async def _complete(leg: chat.ChatLeg, messages: Sequence[Any], **kw: Any) -> Any:
+        asked = json.dumps([dict(m) for m in messages], ensure_ascii=False)
+        sent.append((leg.dialect, asked))
+        if leg.dialect != "sarvam":
+            raise _status(503)
+        items = [{"kind": "fact", "text": "For delivery call [phone ••10]."}]
+        return _outcome(json.dumps({"items": items}, ensure_ascii=False))
+
+    monkeypatch.setattr(chat, "complete", _complete)
+    result = await kb_teach.sort_words(
+        words,
+        capability=extraction.assist_capability(tenant_leg=GOOGLE_LEG),
+        tenant_leg=GOOGLE_LEG,
+        quota_exhausted=False,
+    )
+    to_standby = [asked for dialect, asked in sent if dialect == "sarvam"]
+    assert to_standby and all("9876543210" not in asked for asked in to_standby)
+    assert any("9876543210" in asked for dialect, asked in sent if dialect != "sarvam")
+    assert [item["text"] for item in result.items] == [words]

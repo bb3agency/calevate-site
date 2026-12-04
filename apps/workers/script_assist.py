@@ -23,6 +23,7 @@ stores a script meters every request it spent (`script_writer.meter`).
 from __future__ import annotations
 
 import json
+import re
 import traceback
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -110,6 +111,7 @@ from apps.workers.generation import (
     temperature_label,
 )
 from apps.workers.model_tiers import FlexAllowance
+from apps.workers.redaction import MASK, PHONE_MASK, redact
 
 if TYPE_CHECKING:
     from apps.api.agents.starter_plans import Plan
@@ -714,6 +716,11 @@ async def _json_via_leg(
     )
 
 
+_MASKED: Final = re.compile(
+    re.escape(MASK) + "|" + re.escape(PHONE_MASK.split("{", 1)[0]) + r"[^\]]*\]"
+)
+
+
 async def _json_via_sarvam(
     description: str,
     instruction: str,
@@ -732,11 +739,17 @@ async def _json_via_sarvam(
     `max_tokens` at `_DRAFT_MAX_TOKENS`. Failures count on the `standby` health leg, as Pip's
     standby does. Its usage travels with the answer so `meter_assist`'s standby branch
     records it at the attested Sarvam price (absorbed).
+
+    What it is sent is masked here, whoever asked and whatever the account agreed to: its terms
+    permit training (SECURITY-COMPLIANCE §4), and the paid leg's caller may hold the owner's own
+    phone numbers. An answer that copied a mask out is no answer: it would be said or saved as
+    one.
     """
     settings = get_settings()
     if not settings.sarvam_api_key:  # pragma: no cover - unreachable via the selector
         return None
-    return await _json_via_leg(
+    masked = redact(description)
+    answer = await _json_via_leg(
         chat.ChatLeg(
             url=SARVAM_CHAT_URL,
             api_key=settings.sarvam_api_key,
@@ -744,7 +757,7 @@ async def _json_via_sarvam(
             dialect="sarvam",
         ),
         SARVAM_PROVIDER,
-        description,
+        masked.text,
         instruction,
         response_format,
         max_tokens=min(ask.max_tokens, _DRAFT_MAX_TOKENS),
@@ -754,6 +767,14 @@ async def _json_via_sarvam(
         health_leg="standby",
         reasoning_effort=STANDBY_THINKING,
     )
+    if (
+        masked.changed
+        and answer is not None
+        and answer.data is not None
+        and _MASKED.search(json.dumps(answer.data, ensure_ascii=False))
+    ):
+        return replace(answer, data=None)
+    return answer
 
 
 @dataclass(frozen=True, slots=True)
