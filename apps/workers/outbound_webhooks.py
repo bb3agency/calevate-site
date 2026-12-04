@@ -62,7 +62,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for, job_try
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.integrations import service
+from apps.api.integrations import leadsquared, service
 from apps.api.integrations.breaker import HELD
 from apps.api.reliability.service import outbox_message_id
 from apps.workers import leadsquared_sync, sheets_sync, storage
@@ -430,8 +430,11 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         next_attempt_at = (
             datetime.now(UTC) + timedelta(seconds=retry_delay_s) + service.RETRY_CLAIM_LEASE
         )
+    skipped = result.error in leadsquared.SKIPPED_REASONS
     if result.delivered:
         status = "delivered"
+    elif skipped:
+        status = "skipped"
     elif scheduled or arq_retry:
         status = service.RETRYING
     else:
@@ -470,6 +473,9 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
             if result.status_code is not None
             else f"delivered via {result.channel}"
         )
+
+    if skipped:
+        return f"skipped {result.error}"
 
     log.warning(
         "outbound_delivery_failed",
