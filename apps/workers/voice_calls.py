@@ -9,6 +9,8 @@ jobs settle everything else:
 * `sweep_voice_calls`: calls whose ending never came. Each is asked of the phone company, and
   an answered one whose loop never reported is closed on the phone company's account of it: the
   minutes are real, only the words are lost.
+  One whose loop was lost in the middle has what the loop had said so far
+  (`voice_service.keep_so_far`).
 * `prune_voice_calls`: the sealed half of a call is cleared three days after it settled, and the
   row a month after. By then the client's own call, transcript and recording are the record.
 
@@ -36,7 +38,6 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import CarrierEvent, carrier, read_event
-from apps.api.engine.voice_parts import earlier_report
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
@@ -55,6 +56,9 @@ REPORT_GRACE: Final = timedelta(minutes=10)
 _UNHEARD_RINGS: Final = 4
 #: How long past its own limit a call is left before the phone company is asked.
 OVERRUN: Final = timedelta(minutes=5)
+#: How long a call the loop has reported, and may have lost rather than finished, waits for the
+#: phone company to say it is over. They say so within a second; this is for one that did not.
+OVER_WAIT: Final = timedelta(minutes=2)
 #: The longest a call the phone company has no record of stays open.
 GIVE_UP_AFTER: Final = timedelta(minutes=15)
 SWEEP_CAP: Final = 1000
@@ -105,6 +109,8 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     ref = str(payload.get("ref") or "")
     if payload["kind"] == "person":
         return await _apply_person(ref, fields)
+    if payload["kind"] == "phoned":
+        return await _apply_phoned(ref, fields)
     event = read_event(name, fields)
     if event is None:
         return "unreadable"
@@ -191,7 +197,7 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
     talked = int(stated) if stated.isdigit() and status not in records.PERSON_UNREACHED else None
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id, lock=True)
-        if row is None or str(fields.get("transfer") or "1") != str(len(row.facts().parts) + 1):
+        if row is None or str(fields.get("transfer") or "1") != str(row.facts().transfers + 1):
             # Word of a transfer the caller has since come back from.
             return "person:earlier"
         await _note_person(session, call_id, status, talked)
@@ -205,6 +211,24 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
             )
         await close_if_whole(session, call_id)
     return f"person:{status or 'heard'}"
+
+
+async def _apply_phoned(ref: str, fields: Mapping[str, Any]) -> str:
+    """Our loop lost a caller and the business's own phone was rung for them. From here on no agent
+    is on the call, though the phone company still has it."""
+    stated = str(fields.get("phoned_at") or "")
+    if not ref or not stated.isdigit():
+        return "unknown"
+    tenant_id, call_id = records.parse_call_ref(ref)
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or row.settled_at is not None:
+            return "unknown"
+        facts = row.facts()
+        if facts.phoned_at is None:
+            at = datetime.fromtimestamp(int(stated), UTC)
+            await records.save_facts(session, facts.model_copy(update={"phoned_at": at}), row.id)
+    return "phoned"
 
 
 async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> str:
@@ -290,12 +314,6 @@ async def _close(
     ended_at: datetime | None = None,
     recorded: bool = False,
 ) -> None:
-    if row.report_sealed is None and (before := earlier_report(row.facts().parts)) is not None:
-        # The caller came back and that part was never reported: the words before it are kept.
-        await session.execute(
-            text("UPDATE voice_calls SET report_sealed = CAST(:report AS jsonb) WHERE id = :id"),
-            {"id": row.id, "report": records.seal_report(before, row.id)},
-        )
     done = await session.execute(
         text(
             "UPDATE voice_calls SET status = :status, cause = :cause, "
@@ -392,6 +410,11 @@ def _due(row: CallRow, now: datetime) -> bool:
         return now - row.handed_over_at >= OVERRUN
     if row.carrier_over_at is not None:
         return now - row.carrier_over_at >= REPORT_GRACE
+    if (phoned := row.facts().phoned_at) is not None:
+        talk = timedelta(minutes=get_settings().hand_over_max_minutes)
+        return now - phoned >= talk + OVERRUN
+    if row.reported_at is not None:
+        return now - row.reported_at >= OVER_WAIT
     return now - row.opened_at >= timedelta(seconds=row.time_limit_s) + OVERRUN
 
 
@@ -424,8 +447,8 @@ async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
             "WORKER_TERMINAL",
             "voice_report_lost",
             detail=f"{unreported} answered call(s) were never reported by our call service, so "
-            "their minutes are recorded and their transcripts are lost. Check whether it "
-            "restarted or ran out of memory while calls were live.",
+            "their minutes are recorded and the end of their transcripts is lost. Check whether "
+            "it restarted or ran out of memory while calls were live.",
             episode="voice_report_lost",
         )
     if unreached:
@@ -472,12 +495,17 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
         ended = ended or held.carrier_over_at
         if not seconds and ended is not None and held.answered_at is not None:
             seconds = max(0, round((ended - held.answered_at).total_seconds()))
+        seconds = seconds or held.carrier_s or 0
+        phoned = held.facts().phoned_at
+        if phoned is not None and held.answered_at is not None:
+            # The rest was talked with a person of theirs, for want of our agent.
+            seconds = min(seconds, max(0, round((phoned - held.answered_at).total_seconds())))
         await _close(
             session,
             held,
             status="completed",
             cause="report_lost",
-            seconds=seconds or held.carrier_s or 0,
+            seconds=seconds,
             ended_at=ended,
             recorded=uploaded,
         )

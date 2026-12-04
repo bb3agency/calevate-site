@@ -57,9 +57,11 @@ LAST_LINE_S: Final = 15.0
 #: How long before the limit the last line begins.
 TIME_UP_S: Final = 6.0
 #: After our API agreed to a hand-over, how long the carrier has to take the call.
-HAND_OVER_S: Final = 30.0
+HAND_OVER_S: Final = 35.0
 #: How long a call whose stream has closed waits for that agreement: both tries of the request.
-PUT_THROUGH_ANSWER_S: Final = 25.0
+PUT_THROUGH_ANSWER_S: Final = 30.0
+#: The longest a stopping process lets the agent finish what it is saying.
+LEAVE_WITHIN_S: Final = 8.0
 #: Replies lost one after another before the call is given up.
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
@@ -94,6 +96,7 @@ class Conductor:
         *,
         say_over_http: Callable[[str], Awaitable[bytes | None]],
         hang_up: Callable[[], Awaitable[None]],
+        leaving: Callable[[], Coroutine[Any, Any, None]],
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._session = session
@@ -101,6 +104,8 @@ class Conductor:
         self._ledger = ledger
         self._say_over_http = say_over_http
         self._hang_up = hang_up
+        self._say_leaving = leaving
+        self._leaving: asyncio.Task[None] | None = None
         self._now = now
         self._voice: _Queue | None = None
         self._model: _Queue | None = None
@@ -136,12 +141,13 @@ class Conductor:
         self._asked_again = False
         self._filler_at: float | None = None
         self._owed = True
+        #: The agent has answered this turn, if only to say it will look.
+        self._spoke = False
         self._fillers = 0
         self._replies_lost = 0
         self._speech_lost = 0
         self._speech_sent_at = began
         self._tools = 0
-        self._tools_from = began
         self._tasks: set[asyncio.Task[None]] = set()
         self._written = asyncio.Event()
         self._written.set()
@@ -239,7 +245,7 @@ class Conductor:
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = self._goodbye = False
+        self._asked_again = self._goodbye = self._spoke = False
         self._filler_at, self._owed = None, True
         self._ledger.turn_began(caller_stopped_ms)
 
@@ -255,7 +261,7 @@ class Conductor:
     def reply_speaks(self, reply: int) -> None:
         self._speech_sent_at = self._now()
         if reply == self._turn:
-            self._awaiting = None
+            self._awaiting, self._spoke = None, True
 
     async def reply_written(self) -> None:
         """Until the reply that called a tool has been written to its end. A tool starts while
@@ -271,7 +277,7 @@ class Conductor:
             self._replies_lost = 0
         elif called:
             # The answer comes after the tool's, so the wait starts again.
-            self._awaiting = self._now()
+            self._awaiting, self._spoke = self._now(), False
         else:
             await self._reply_lost()
 
@@ -283,11 +289,12 @@ class Conductor:
         logger.bind(part=part, usable=usable, error=kind).warning("provider_failed")
         self._spawn(self._after_failure(part, usable))
 
-    def _spawn(self, work: Coroutine[Any, Any, None]) -> None:
+    def _spawn(self, work: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
         # Held until it is done: the event loop keeps only a weak reference to a task.
         task = asyncio.get_running_loop().create_task(work)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        return task
 
     async def _after_failure(self, part: ProviderPart, usable: bool) -> None:
         if part == "speaking":
@@ -301,9 +308,12 @@ class Conductor:
     # -- what the tools ask for --------------------------------------------------
 
     def tool_started(self) -> None:
-        if not self._tools:
-            self._tools_from = self._now()
+        """The caller is owed what it finds, also when the agent has said it will look: an "okay"
+        to that is listening, and taken for a turn it would call the tool off."""
         self._tools += 1
+        self._owed = True
+        if self._awaiting is None:
+            self._awaiting = self._now()
 
     def tool_ended(self) -> None:
         self._tools -= 1
@@ -312,7 +322,12 @@ class Conductor:
 
     @property
     def spoke_this_turn(self) -> bool:
-        return self._awaiting is None
+        return self._spoke
+
+    @property
+    def cut_off(self) -> bool:
+        """The stream ended, or is ending, without this side having ended the call."""
+        return self._leaving is None
 
     def after_goodbye_hang_up(self) -> None:
         self._goodbye = True
@@ -329,7 +344,7 @@ class Conductor:
         self._owed = owed
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = False
+        self._asked_again = self._spoke = False
         await self._model.queue_frame(LLMContextFrame(self._ledger.context))
 
     def handing_over(self, under_way: bool) -> None:
@@ -388,7 +403,8 @@ class Conductor:
         self._silent_from = self._now()
         back = self._session.came_back
         first = self._session.first_words.strip()
-        if first and back is None:
+        if first:
+            # Also of a call whose line broke before it was said.
             await self.say(first)
             return
         self._opening_heard = True
@@ -405,6 +421,8 @@ class Conductor:
         self._closing_at = self._now()
         self._turn += 1
         self._awaiting = None
+        # While the last line is said, so that the line closes as soon as it has been.
+        self._leaving = self._spawn(self._say_leaving())
         if line is None:
             await self._close()
             return
@@ -413,6 +431,23 @@ class Conductor:
             await self._last_words()
         else:
             await self.say(self._last_line, interruptible=False)
+
+    async def leave_to_the_next(self, tell: Callable[[], Awaitable[object]]) -> None:
+        """This process must stop and the caller is connected to another: close the stream between
+        two sentences, without the word that would end the call. `tell` has our API hold all that
+        was said first, because the report waits for the recording and the caller does not."""
+        if self._put_through:
+            # The carrier takes them off this stream itself.
+            return
+        if self._handing_over is not None:
+            await self.finish("shut_down", "trouble")
+            return
+        await self.quiet(LEAVE_WITHIN_S)
+        if self._closing_at is None:
+            self.end_reason = self.end_reason or "shut_down"
+            self._closing_at = self._now()
+            await tell()
+            await self._close()
 
     async def _last_words(self) -> None:
         """The last line without the voice socket."""
@@ -440,6 +475,8 @@ class Conductor:
     async def _close(self) -> None:
         if not self._hung_up:
             self._hung_up = True
+            if self._leaving is not None:
+                await asyncio.wait({self._leaving})
             await self._hang_up()
 
     async def caller_gone(self) -> None:
@@ -518,24 +555,32 @@ class Conductor:
             self._warned = True
             self.note(_WRAP_UP_NOTE.format(seconds=wrap_up))
         if self._handing_over is not None:
-            if now - self._handing_over >= HAND_OVER_S:
+            # Not while our API is asked: it may still say that nobody can take them.
+            if self._asked_over.is_set() and now - self._handing_over >= HAND_OVER_S:
                 await self.finish("handed_over")
             return
         if not self._opened:
             await self._tick_opening(now)
+        elif self._speech_lost_by(now):
+            self._speech_sent_at = now
+            self._ledger.give_up_unfinished()
+            await self._voice_failed(usable=True)
         elif self._awaiting is not None:
             await self._tick_awaiting(now)
-        elif not self._agent_speaking and self._ledger.speech_open():
-            if now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S:
-                self._speech_sent_at = now
-                await self._voice_failed(usable=True)
-        elif self._agent_speaking or self._caller_talks(now):
-            return
-        elif self._tools:
-            # It said it would look, and is still looking.
-            await self._fill(now, self._tools_from)
-        else:
+        elif not (
+            self._agent_speaking
+            or self._ledger.speech_open()
+            or self._caller_talks(now)
+            or self._tools
+        ):
             await self._tick_quiet(now)
+
+    def _speech_lost_by(self, now: float) -> bool:
+        return (
+            not self._agent_speaking
+            and self._ledger.speech_open()
+            and now - max(self._speech_sent_at, self._last_sound) >= SPEECH_LOST_S
+        )
 
     async def _tick_closing(self, now: float) -> None:
         assert self._closing_at is not None
@@ -558,9 +603,14 @@ class Conductor:
 
     async def _tick_awaiting(self, now: float) -> None:
         assert self._awaiting is not None
-        if not self._agent_speaking:
+        if not (self._agent_speaking or self._caller_talks(now)):
             await self._fill(now, self._awaiting)
-        if not self._tools and now - self._awaiting >= REPLY_LOST_S:
+        if self._tools:
+            return
+        if self._ledger.answer_open():
+            # What a tool found is asked about once the words before it have been said.
+            self._awaiting = now
+        elif now - self._awaiting >= REPLY_LOST_S:
             self._turn += 1
             await self._reply_lost()
 

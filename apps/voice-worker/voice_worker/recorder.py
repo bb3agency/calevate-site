@@ -24,6 +24,9 @@ from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 
 #: A gap shorter than this is the network's jitter, and filling it would stretch the audio.
 _JITTER_BYTES: Final = BYTES_PER_SECOND * 300 // 1000
+#: How long a gap may still turn out to be sound that was held back. What a network or a starting
+#: call kept comes all at once.
+_LATE_S: Final = 1.0
 _COPY_FRAMES: Final = SAMPLE_RATE * 20
 _PREFIX: Final = "calevate-call-"
 
@@ -44,6 +47,49 @@ def start_recording() -> Recorder | None:
         return None
 
 
+class _Side:
+    """One side of the call, held to the call's clock."""
+
+    def __init__(self, spool: IO[bytes]) -> None:
+        self._spool = spool
+        self._written = 0
+        #: A gap not yet written, since when, and the sound that came after it.
+        self._gap = 0
+        self._gap_at = 0.0
+        self._after = bytearray()
+
+    @property
+    def length(self) -> int:
+        return self._written + self._gap + len(self._after)
+
+    def add(self, audio: bytes, now_s: float) -> None:
+        """`audio` has just finished arriving, `now_s` into the call."""
+        early = self.length - (int(now_s * BYTES_PER_SECOND) - len(audio))
+        if early < -_JITTER_BYTES:
+            self._put_away()
+            self._gap, self._gap_at = -early - early % 2, now_s
+        elif early > 0:
+            # More than there has been time for since the gap: part of it was this, coming late.
+            self._gap -= min(self._gap, early + early % 2)
+        self._after += audio
+        if not self._gap or now_s - self._gap_at >= _LATE_S:
+            self._put_away()
+
+    def _put_away(self) -> None:
+        size = self._gap + len(self._after)
+        self._spool.write(bytes(self._gap))
+        self._spool.write(self._after)
+        self._written += size
+        self._gap = 0
+        self._after.clear()
+
+    def close(self) -> None:
+        try:
+            self._put_away()
+        finally:
+            self._spool.close()
+
+
 class Recorder:
     """Writes nothing at all once `discard` or `finish` has run, or once the disk has failed: the
     call goes on, and is reported without a recording."""
@@ -51,38 +97,28 @@ class Recorder:
     def __init__(self) -> None:
         self._folder = tempfile.TemporaryDirectory(prefix=_PREFIX, ignore_cleanup_errors=True)
         root = Path(self._folder.name)
-        self._files: dict[str, IO[bytes]] = {
-            side: (root / f"{side}.pcm").open("wb", buffering=1 << 16)
+        self._sides = {
+            side: _Side((root / f"{side}.pcm").open("wb", buffering=1 << 16))
             for side in ("caller", "agent")
         }
-        self._written = {"caller": 0, "agent": 0}
         self._began = time.monotonic()
         self._open = True
 
     def add(self, side: Literal["caller", "agent"], audio: bytes) -> None:
         if not self._open:
             return
-        # Where this audio starts on the call's clock: it has just finished arriving.
-        due = int((time.monotonic() - self._began) * BYTES_PER_SECOND) - len(audio)
-        gap = due - self._written[side]
         try:
-            if gap > _JITTER_BYTES:
-                gap -= gap % 2
-                self._files[side].write(bytes(gap))
-                self._written[side] += gap
-            self._files[side].write(audio)
+            self._sides[side].add(audio, time.monotonic() - self._began)
         except OSError as exc:
             logger.bind(error=type(exc).__name__).error("recording_stopped")
             self._close()
-            return
-        self._written[side] += len(audio)
 
     async def finish(self) -> Path | None:
         """The whole call as one stereo WAV file; None when nothing was heard or said."""
         if not self._open:
             return None
         self._close()
-        if not any(self._written.values()):
+        if not any(side.length for side in self._sides.values()):
             return None
         return await asyncio.to_thread(self._interleave)
 
@@ -93,10 +129,10 @@ class Recorder:
     def _close(self) -> None:
         if self._open:
             self._open = False
-            for spool in self._files.values():
+            for side in self._sides.values():
                 # Closing writes what is left, which a full disk refuses again.
                 with suppress(OSError):
-                    spool.close()
+                    side.close()
 
     def _interleave(self) -> Path:
         root = Path(self._folder.name)

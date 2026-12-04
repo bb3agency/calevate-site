@@ -24,6 +24,7 @@ from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     hand_over_address,
+    plus,
     read_claim,
     waiting_transfer_key,
 )
@@ -146,6 +147,31 @@ async def test_plivo_moves_the_caller_to_a_document_only_we_can_write() -> None:
     await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
     asked = json.loads(sent[0].content)
     assert asked["legs"] == "aleg" and STAFF[3:] not in asked["aleg_url"]
+
+
+@pytest.mark.parametrize(
+    ("streams", "live", "left"),
+    [
+        ([{"end_time": "2026-12-04 10:00:00+05:30"}], True, True),
+        ([{"end_time": "2026-12-04 10:00:00+05:30"}], False, False),
+        ([{"end_time": "2026-12-04 10:00:00+05:30"}, {"end_time": None}], True, False),
+        ([{"stream_id": "s"}], True, False),
+        ([], True, False),
+    ],
+)
+async def test_a_caller_off_every_stream_and_still_live_was_moved(
+    streams: list[dict[str, Any]], live: bool, left: bool
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Call/c1/Stream/"):
+            return httpx.Response(200, json={"objects": streams})
+        if live and request.url.params.get("status") == "live":
+            return httpx.Response(200, json={"call_uuid": "c1", "call_status": "in-progress"})
+        if live:
+            return httpx.Response(404, json={})
+        return httpx.Response(200, json={"call_uuid": "c1", "call_duration": 5})
+
+    assert await PlivoCarrier(_client(answer, [])).left_our_stream("c1") is left
 
 
 async def test_plivo_says_how_a_finished_call_went_and_whether_one_is_live() -> None:
@@ -330,6 +356,18 @@ async def test_the_answer_to_plivo_says_which_call_this_is(hooks: httpx.AsyncCli
     assert CALLER[3:] not in answer.text and 'bidirectional="true"' in answer.text
 
 
+async def test_a_caller_from_abroad_keeps_their_own_number(hooks: httpx.AsyncClient) -> None:
+    """A Singapore number is ten digits with its country, as an Indian one is without."""
+    abroad = "+6581234567"
+    form = {"CallUUID": f"c-{uuid.uuid4()}", "From": abroad, "To": OURS[1:]}
+    came_in = _stream((await hooks.post(_at("plivo/answer"), data=form)).text)
+    assert plus(came_in.from_number) == abroad
+    event = read_event("plivo", {**form, "CallStatus": "completed", "Duration": "9"})
+    assert event is not None and event.from_number == abroad
+    for indian in ("9876543210", "09876543210", "919876543210", "+91 98765 43210"):
+        assert plus(indian) == "+919876543210"
+
+
 async def test_a_call_with_nowhere_to_go_hears_busy_and_we_hear_about_it(
     hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -454,7 +492,8 @@ async def test_the_caller_goes_back_even_when_nothing_can_be_written_down(
 
     monkeypatch.setattr(carrier_routes, "settle", full)
     back = await hooks.post(
-        _at("plivo/hand-over-after", ref=REF), data={"DialALegUUID": "c", "DialStatus": "busy"}
+        _at("plivo/hand-over-after", ref=REF),
+        data={"DialALegUUID": f"c-{uuid.uuid4()}", "DialStatus": "busy"},
     )
     assert _stream(back.text).came_back
 
@@ -502,7 +541,8 @@ async def test_a_caller_who_cannot_come_back_to_the_agent_is_hung_up_and_we_hear
     monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
     monkeypatch.setattr(get_settings(), "voice_worker_stream_url", "")
     back = await hooks.post(
-        _at("plivo/hand-over-after", ref=REF), data={"DialALegUUID": "c", "DialStatus": "busy"}
+        _at("plivo/hand-over-after", ref=REF),
+        data={"DialALegUUID": f"c-{uuid.uuid4()}", "DialStatus": "busy"},
     )
     assert back.status_code == 200 and "<Hangup/>" in back.text and "<Stream" not in back.text
     assert raised == ["voice_call_not_answerable"] and queued[-1]["kind"] == "person"

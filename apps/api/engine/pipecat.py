@@ -248,16 +248,19 @@ def _agent_seconds(row: CallRow, facts: CallFacts, report: CallReport | None) ->
 def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
     """The transfer as it ended. One the caller came back from reached nobody, and what was
     agreed with the agent afterwards stands in place of the call-back we would book."""
-    if row.handed_over_at is not None or not facts.parts:
+    tried = next((i for i, part in enumerate(facts.parts) if not part.dropped), None)
+    if row.handed_over_at is not None or tried is None:
         return {
             "handedOverAt": _iso(row.handed_over_at),
             "handOverStatus": row.hand_over_status,
             "handOverSeconds": row.hand_over_s,
         }
-    back_at = facts.parts[0].began_ms + round(facts.parts[0].seconds * 1000)
+    back_at = facts.parts[tried].began_ms + round(facts.parts[tried].seconds * 1000)
+    last = max(i for i, part in enumerate(facts.parts) if not part.dropped)
+    again = facts.parts[last + 1].began_ms if last + 1 < len(facts.parts) else facts.began_ms
     report = row.report()
     spoke = report is not None and any(
-        turn.speaker == "caller" and turn.start_ms >= facts.began_ms for turn in report.turns
+        turn.speaker == "caller" and turn.start_ms >= again for turn in report.turns
     )
     return {
         "handedOverAt": _iso((row.answered_at or row.created_at) + timedelta(milliseconds=back_at)),
@@ -271,7 +274,9 @@ def call_document(row: CallRow) -> dict[str, Any]:
     """Everything we hold about a call, as the archive keeps it. `snapshot_of` reads nothing
     else, so a call whose row has been pruned is still read from its archived copy."""
     facts = row.facts()
-    report = row.report()
+    # What a loop has said so far of a call it still has is for nobody else yet.
+    told = row.reported_at is not None or row.settled_at is not None
+    report = row.report() if told else None
     return {
         "call": {
             "id": row.ref,

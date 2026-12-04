@@ -15,8 +15,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from calevate_shared.voice_session import CallReport, CameBack, RefusedSession, VoiceSession
-from fastapi import WebSocket
+from calevate_shared.voice_session import (
+    CallReport,
+    CameBack,
+    EndReason,
+    RefusedSession,
+    ReportedTurn,
+    VoiceSession,
+)
+from fastapi import WebSocket, WebSocketDisconnect
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -54,6 +61,8 @@ from voice_worker.turn_taking import CallerWords, FinishedTurn
 _PIECES_S: Final = 0.2
 #: A turn that began on a sound and never became words is given up after this.
 _WORDLESS_TURN_S: Final = 3.0
+#: Between two keepings of what has been said so far.
+_SO_FAR_EVERY_S: Final = 10.0
 #: A provider that cannot be reached holds the pipeline back this long and no longer.
 _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
@@ -87,6 +96,7 @@ class Call:
             self.ledger,
             say_over_http=lambda text: last_words(cfg, session, text),
             hang_up=self._hang_up,
+            leaving=lambda: api.leaving(session.engine_call_id, session.part),
         )
         self._worker: PipelineWorker | None = None
         self._prompt = ""
@@ -96,6 +106,16 @@ class Call:
     def engine_call_id(self) -> str:
         return self._session.engine_call_id
 
+    async def leave(self) -> None:
+        """This process must stop: leave the caller to the next one, or say goodbye to one the phone
+        company cannot connect again."""
+        if self._session.comes_back:
+            await self.conductor.leave_to_the_next(
+                lambda: self._api.so_far(self._account(self.ledger.turns(), recorded=False))
+            )
+        else:
+            await self.conductor.finish("shut_down", "trouble")
+
     async def _hang_up(self) -> None:
         """End the pipeline, which closes the carrier's stream, which ends the call."""
         if self._worker is not None:
@@ -103,24 +123,30 @@ class Call:
 
     async def run(self) -> None:
         """Talk until the line closes. Returns whatever happened; never raises."""
-        clock: asyncio.Task[None] | None = None
+        tasks: list[asyncio.Task[None]] = []
         tools = CallTools(self._session, self._api, self.conductor)
         try:
             self._worker = self._build(tools)
             runner = WorkerRunner(handle_sigint=False, check_dangling_tasks=False)
             await runner.add_workers(self._worker)
-            clock = asyncio.create_task(self.conductor.run(), name="call-clock")
+            tasks = [
+                asyncio.create_task(self.conductor.run(), name="call-clock"),
+                asyncio.create_task(self._keep_so_far(), name="call-so-far"),
+            ]
             await runner.run()
         except Exception as exc:
             logger.opt(exception=exc).error("call_failed")
             self.conductor.end_reason = self.conductor.end_reason or "provider_failed"
         finally:
-            if clock is not None:
-                clock.cancel()
+            for task in tasks:
+                task.cancel()
             tools.stop()
             self.ledger.close()
             # Uploading the audio is not part of the call.
             self._ended_at = datetime.now(UTC)
+            # The pipeline closes it, unless it broke before it ran. Left open, the caller hears
+            # nothing for as long as the audio and the report take to deliver.
+            await _close(self._websocket)
 
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
@@ -259,6 +285,23 @@ class Call:
 
             provider.add_event_handler("on_error", failed)
 
+    async def _keep_so_far(self) -> None:
+        """Have our API hold what has been said, so a process that dies does not take it along: the
+        caller is connected to another, which goes on from there."""
+        kept, wait = 0, 1.0
+        while True:
+            await asyncio.sleep(wait)
+            try:
+                turns = self.ledger.turns()
+                heard = sum(len(turn.text) for turn in turns)
+                if heard == kept:
+                    continue
+                if not await self._api.so_far(self._account(turns, recorded=False)):
+                    return
+                kept, wait = heard, _SO_FAR_EVERY_S
+            except Exception as exc:
+                logger.opt(exception=exc).warning("so_far_failed")
+
     async def report(self) -> CallReport:
         """Upload the audio and write the call's one report."""
         recorded = False
@@ -274,21 +317,31 @@ class Call:
                 logger.opt(exception=exc).error("recording_lost")
             finally:
                 await asyncio.to_thread(self._recorder.discard)
+        # Without a reason only when the task running the call was cancelled from outside, which is
+        # how Pipecat Cloud stops a session.
+        return self._account(self.ledger.turns(), recorded=recorded, if_none="shut_down")
+
+    def _account(
+        self,
+        turns: list[ReportedTurn],
+        *,
+        recorded: bool,
+        if_none: EndReason = "caller_hung_up",
+    ) -> CallReport:
         return CallReport(
             engine_call_id=self._session.engine_call_id,
             carrier_call_id=self._stream.call_id,
-            # None only when the task running the call was cancelled from outside, which is
-            # how Pipecat Cloud stops a session.
-            end_reason=self.conductor.end_reason or "shut_down",
+            end_reason=self.conductor.end_reason or if_none,
             answered_at=self.ledger.answered_at,
             ended_at=self._ended_at or datetime.now(UTC),
             prompt_sha256=hashlib.sha256(self._prompt.encode("utf-8")).hexdigest(),
-            turns=self.ledger.turns(),
+            turns=turns,
             timings=self.ledger.timings[:2000],
             spend=self.ledger.spend,
             interruptions=self.ledger.interruptions,
             failed_provider=self.conductor.failed,
             recorded=recorded,
+            cut_off=self.conductor.cut_off,
             part=self._session.part,
         )
 
@@ -312,10 +365,14 @@ async def talk(
     cfg: WorkerSettings,
     api: ApiClient,
     *,
+    on_arrived: Callable[[], bool] = lambda: True,
     on_connected: Callable[[Call], None] = lambda call: None,
 ) -> Call | None:
     """Answer one accepted carrier socket and stay until the line closes. None when there was
-    no call to take; otherwise the caller of this owes it a `settle`."""
+    no call to take; otherwise the caller of this owes it a `settle`.
+
+    `on_arrived` is asked for a place once a carrier has said which call this is, and before our API
+    is: calls that ring together must not all find the last place free."""
     try:
         stream = await shake_hands(websocket)
         request = open_request(stream, body, websocket.query_params)
@@ -324,6 +381,10 @@ async def talk(
         await _close(websocket)
         return None
     log = logger.bind(carrier=stream.carrier, carrier_call_id=stream.call_id)
+    if not on_arrived():
+        log.warning("call_refused_full")
+        await _close(websocket)
+        return None
     try:
         session = await api.open(request)
     except (ApiUnavailableError, ValueError) as exc:
@@ -361,7 +422,7 @@ async def settle(call: Call, api: ApiClient) -> None:
 async def _close(websocket: WebSocket) -> None:
     try:
         await websocket.close()
-    except RuntimeError:
+    except (RuntimeError, WebSocketDisconnect):
         logger.debug("socket_already_closed")
 
 

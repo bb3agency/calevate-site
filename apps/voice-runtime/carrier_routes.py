@@ -46,6 +46,7 @@ from apps.api.core.settings import get_settings
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     CallClaim,
+    again_claim,
     callback_address,
     came_back_claim,
     inbound_claim,
@@ -61,6 +62,7 @@ from apps.api.reliability.engine_intake_keys import (
     intake_ring,
     seal_delivery,
 )
+from apps.api.reliability.held_callers import HeldCaller, held
 from apps.api.reliability.loop_reading import ANSWER_READING_S, LoopStanding, kept_reading
 from apps.api.reliability.service import body_hash, inbox_fast_path_key
 from apps.api.reliability.untaken_callers import (
@@ -120,6 +122,9 @@ _PERSON_OVER: Final = frozenset({"completed", "busy", "no-answer", "failed", "ca
 #: Exotel's most for one conversation (`exotel/connect-applet-for-agent-handover.md`).
 _EXOTEL_TALK_MAX_S: Final = 4500
 
+#: `CallStatus` of a call with nobody left on it: Plivo ends every call so (`engine/carriers`).
+_GONE: Final = "completed"
+
 _XML: Final = "application/xml"
 _BUSY: Final = '<Hangup reason="busy"/>'
 _HANG_UP: Final = f'<?xml version="1.0" encoding="UTF-8"?><Response>{_BUSY}</Response>'
@@ -142,16 +147,17 @@ _TransferParam = Annotated[str, Query(pattern=r"^\d$")]
 # --- the two documents ----------------------------------------------------------------------
 
 
-def plivo_stream_document(address: str, *, then: str = "") -> str:
+def plivo_stream_document(address: str, *, then: str, after_a_moment: bool = False) -> str:
     """Plivo's answer: the whole call is one two-way stream, and what follows it is done "only after
     stream disconnects" ("Keep Call Alive"). `then` is asked at that moment: a stream that closed
-    because our loop did not take the caller must not leave them with nothing. Without it the call
-    ends there."""
-    after = f"<Redirect>{escape(then)}</Redirect>" if then else ""
+    because our loop did not take the caller, or lost them, must not leave them with nothing.
+    `after_a_moment`: a loop that died is there again in two seconds (`docs/VOICE-WORKER.md`)."""
+    wait = '<Wait length="2" silence="true"/>' if after_a_moment else ""
     return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
+        f'<?xml version="1.0" encoding="UTF-8"?><Response>{wait}'
         '<Stream bidirectional="true" keepCallAlive="true" '
-        f'contentType="audio/x-mulaw;rate=8000">{escape(address)}</Stream>{after}</Response>'
+        f'contentType="audio/x-mulaw;rate=8000">{escape(address)}</Stream>'
+        f"<Redirect>{escape(then)}</Redirect></Response>"
     )
 
 
@@ -348,17 +354,16 @@ async def _was_ours(call_id: str) -> bool:
 
 
 async def _plivo_instead(
-    fields: dict[str, Any], call_id: str, *, picked_up: bool, why: Untaken | None = None
+    fields: dict[str, Any], call_id: str, *, why: Untaken | None = None
 ) -> str:
+    """For a line that is still ringing."""
     if why is not None:
         await note_untaken(call_id, why)
     found = await _phone_instead(fields)
-    log.info(
-        "caller_not_taken", extra={"reason": why or "stream_closed", "rung": found is not None}
-    )
+    log.info("caller_not_taken", extra={"reason": why or "no_address", "rung": found is not None})
     if found is not None:
-        return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=picked_up)
-    return _SORRY if picked_up else _HANG_UP
+        return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=False)
+    return _HANG_UP
 
 
 _WHY: Final[dict[LoopStanding, Untaken]] = {"down": "loop_down", "full": "loop_full"}
@@ -378,41 +383,88 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
     if call_id and (standing := await _loop_stands()) != "takes_calls":
         # Somebody we rang is let go at once. Every dial asked the loop first (`engine/pipecat`),
         # so it has gone since.
-        document = (
-            _OVER
-            if ours
-            else await _plivo_instead(fields, call_id, picked_up=False, why=_WHY[standing])
-        )
+        document = _OVER if ours else await _plivo_instead(fields, call_id, why=_WHY[standing])
     elif call_id:
         try:
             document = plivo_stream_document(
                 stream_address(get_settings(), "plivo", claim=_claim(fields, ours, call_id)),
-                then="" if ours else _stream_over_address(),
+                then=_stream_over_address(ours),
             )
         except ProblemError as exc:
             _not_answerable("plivo", exc)
             if not ours:
-                document = await _plivo_instead(fields, call_id, picked_up=False)
+                document = await _plivo_instead(fields, call_id)
     return _measure(Response(document, media_type=_XML), started)
 
 
-def _stream_over_address() -> str:
-    return callback_address(get_settings().webhook_base_url, "plivo", "stream-over")
+def _stream_over_address(ref: str = "", *, again: bool = False) -> str:
+    """`ref` for a call we placed, whose person is nobody's caller. `again`: the stream before it is
+    the second chance, and there is no third."""
+    more = {"again": "1"} if again else {}
+    return callback_address(
+        get_settings().webhook_base_url, "plivo", "stream-over", ref=ref, **more
+    )
 
 
 @router.api_route("/plivo/stream-over", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_stream_over(request: Request) -> Response:
-    """The stream of a call that came in has closed and the caller is still there. Our loop had
-    them: it closed because the call is finished. It never did: it was gone, had no room, or our API
-    would not open the call."""
+async def plivo_stream_over(request: Request, ref: _RefParam = "", again: str = "") -> Response:
+    """A stream has closed and the person is still there. Our loop said it was leaving them: the
+    call is finished. It lost them: they are connected again, once. It never had them: it was gone,
+    had no room, or our API would not open the call."""
     started = time.perf_counter()
     _admit(request, "plivo")
     fields = await carrier_fields(request)
     call_id = _word(fields, "CallUUID")
-    if not call_id or await _was_ours(call_id):
-        return _measure(Response(_OVER, media_type=_XML), started)
-    document = await _plivo_instead(fields, call_id, picked_up=True)
+    document = _OVER
+    if call_id and _word(fields, "CallStatus").lower() != _GONE:
+        document = await _after_stream(fields, call_id, _known_ref(ref), again=bool(again))
     return _measure(Response(document, media_type=_XML), started)
+
+
+async def _after_stream(fields: dict[str, Any], call_id: str, ours: str, *, again: bool) -> str:
+    lost = await held(call_id)
+    if lost is None and (ours or await _was_ours(call_id)):
+        return _OVER
+    if lost is not None and lost.again and not again and await _loop_stands() == "takes_calls":
+        try:
+            claim = again_claim(lost.ref, carrier_call_id=call_id)
+            document = plivo_stream_document(
+                stream_address(get_settings(), "plivo", claim=claim),
+                then=_stream_over_address(ours, again=True),
+                after_a_moment=True,
+            )
+        except (ProblemError, ValueError) as exc:
+            log.warning("caller_not_connected_again", extra={"error": type(exc).__name__})
+        else:
+            log.info("caller_connected_again")
+            return document
+    if ours:
+        # Somebody we rang: the business's own phone is for its callers.
+        return _OVER
+    found = await _phone_instead(fields)
+    log.info("caller_not_taken", extra={"reason": "stream_closed", "rung": found is not None})
+    if found is None:
+        return _SORRY
+    if lost is not None:
+        await _note_phoned("plivo", call_id, lost)
+    return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True)
+
+
+async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> None:
+    """From now on no agent is on this call, though the phone company still has it."""
+    told = {
+        "CallUUID" if carrier == "plivo" else "CallSid": call_id,
+        "CallStatus": "in-progress",
+        "phoned_at": str(int(time.time())),
+    }
+    try:
+        await _take_in(
+            told, Response(), carrier, lost.ref, kind="phoned", started=time.perf_counter()
+        )
+    except Exception as exc:
+        # The caller is waiting. The call is then charged for longer than the agent was on it, so
+        # it is said.
+        alert("ROUTE_HANDLER", "voice_phoned_unnoted", detail=type(exc).__name__, carrier=carrier)
 
 
 @router.api_route("/plivo/hand-over", methods=["GET", "POST"], include_in_schema=False)
@@ -554,13 +606,16 @@ async def exotel_hand_over(request: Request) -> Response:
     to, shown, ref = "", "", ""
     if (who := await _waiting_transfer(call_id)) is not None:
         to, shown, ref = who.to_number, who.from_number, who.engine_call_id or ""
-    elif (
-        call_id
-        and not _word(fields, "Direction").lower().startswith("outbound")
-        and not await _was_ours(call_id)
-        and (found := await _phone_instead(fields)) is not None
-    ):
-        to, shown = found
+    elif call_id and not _word(fields, "Direction").lower().startswith("outbound"):
+        # Its flow cannot open a second stream for a caller our loop lost, so their business's phone
+        # is rung for them as for one it never had.
+        lost = await held(call_id)
+        if (lost is not None or not await _was_ours(call_id)) and (
+            found := await _phone_instead(fields)
+        ) is not None:
+            to, shown = found
+            if lost is not None:
+                await _note_phoned("exotel", call_id, lost)
     if not to:
         return _measure(JSONResponse({"destination": {"numbers": []}}), started)
     cfg = get_settings()

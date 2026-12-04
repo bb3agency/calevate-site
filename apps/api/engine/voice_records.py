@@ -46,7 +46,12 @@ from apps.api.db.session import (
     voice_call_session,
 )
 from apps.api.engine.vendor_http import EngineRejectedError
-from apps.api.engine.voice_parts import CallPart
+from apps.api.engine.voice_parts import (
+    CallPart,
+    earlier_report,
+    on_the_calls_clock,
+    one_report,
+)
 
 ENGINE: Final = "pipecat"
 #: Namespace of the ids derived from a holder, so one holder is always one record.
@@ -266,9 +271,22 @@ class CallFacts(BaseModel):
     #: where only a call in a flow can be moved.
     movable: bool = True
     #: The caller's earlier times on the line with our loop, each ended by a transfer nobody
-    #: picked up, and when the present one began on the call's clock.
+    #: picked up or a stream that broke, and when the present one began on the call's clock.
     parts: list[CallPart] = Field(default_factory=list)
     began_ms: int = 0
+    #: A stream that closes without our loop's word is connected again, so its closing is not the
+    #: call's end until the phone company says so.
+    may_return: bool = False
+    #: When the address that connected them again was written; 0 until one was.
+    again_at: int = 0
+    #: When the business's own phone was rung, because our loop lost them and could not have them
+    #: back. Nothing after it is an agent's time.
+    phoned_at: datetime | None = None
+
+    @property
+    def transfers(self) -> int:
+        """How many times they were put through and came back."""
+        return sum(not part.dropped for part in self.parts)
 
 
 def call_ref(tenant_id: UUID, call_id: UUID) -> str:
@@ -342,12 +360,23 @@ class CallRow:
             open_fields(self.dial_sealed, context=_context("dial", self.id))
         )
 
-    def report(self) -> CallReport | None:
+    def own_report(self) -> CallReport | None:
+        """What the loop said of the present time on the line, on its own clock. Not its last word
+        while `reported_at` is empty."""
         if self.report_sealed is None:
             return None
         return CallReport.model_validate_json(
             open_fields(self.report_sealed, context=_context("report", self.id))
         )
+
+    def report(self) -> CallReport | None:
+        """The whole call as one report, every time on the line in it."""
+        facts, own = self.facts(), self.own_report()
+        told = [earlier_report(facts.parts)]
+        if own is not None:
+            told.append(on_the_calls_clock(own, facts.began_ms))
+        reports = [report for report in told if report is not None]
+        return one_report(reports) if reports else None
 
 
 _COLUMNS: Final = (
@@ -424,28 +453,40 @@ async def save_facts(session: AsyncSession, facts: CallFacts, call_id: UUID) -> 
     )
 
 
-async def take_back(session: AsyncSession, row: CallRow) -> CallRow:
-    """The caller is back from a transfer nobody picked up. What our loop's part of the call was
-    is put with the call's facts, and the row is once more a call the loop has."""
-    assert row.handed_over_at is not None and row.answered_at is not None
-    facts, told = row.facts(), row.report()
-    left = told.ended_at if told is not None else row.handed_over_at
+async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -> CallRow:
+    """The caller is back from a transfer nobody picked up, or on the stream that replaces one that
+    broke, whose address was written at `again_at`. What our loop's part of the call was is put with
+    the call's facts, and the row is once more a call the loop has."""
+    assert row.answered_at is not None
+    facts, told = row.facts(), row.own_report()
+    if again_at:
+        left = facts.phoned_at or datetime.fromtimestamp(again_at, UTC)
+    else:
+        assert row.handed_over_at is not None
+        left = told.ended_at if told is not None and row.reported_at else row.handed_over_at
     began = row.answered_at + timedelta(milliseconds=facts.began_ms)
     part = CallPart(
-        began_ms=facts.began_ms, seconds=max(0.0, (left - began).total_seconds()), report=told
+        began_ms=facts.began_ms,
+        seconds=max(0.0, (left - began).total_seconds()),
+        report=told,
+        dropped=bool(again_at),
+        reported=row.reported_at is not None,
     )
     now = datetime.now(UTC)
     facts = facts.model_copy(
         update={
             "parts": [*facts.parts, part],
             "began_ms": max(0, round((now - row.answered_at).total_seconds() * 1000)),
+            "again_at": again_at or facts.again_at,
+            "phoned_at": None,
         }
     )
     await session.execute(
         text(
             "UPDATE voice_calls SET dial_sealed = CAST(:facts AS jsonb), handed_over_at = NULL, "
             "hand_over_status = NULL, hand_over_s = NULL, reported_at = NULL, "
-            "report_sealed = NULL, updated_at = now() WHERE id = :id"
+            "report_sealed = NULL, ended_at = NULL, duration_s = NULL, updated_at = now() "
+            "WHERE id = :id"
         ),
         {"id": row.id, "facts": seal_facts(facts, row.id)},
     )

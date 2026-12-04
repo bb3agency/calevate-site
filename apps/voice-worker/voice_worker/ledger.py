@@ -241,6 +241,10 @@ class CallLedger:
         """Anything sent to the voice that has not been played to its end or cut."""
         return any(not said.over for said in self._speech.values())
 
+    def answer_open(self) -> bool:
+        """The same of words that answer, and not only fill a wait."""
+        return any(not said.over and said.kind != "filler" for said in self._speech.values())
+
     def cut(self) -> None:
         """The caller took the turn: keep only what they had heard of everything unfinished."""
         self._answer_owed = False
@@ -258,6 +262,14 @@ class CallLedger:
         interrupted it."""
         for said in self._speech.values():
             if not said.over:
+                said.over = True
+                self._trim(said)
+
+    def give_up_unfinished(self) -> None:
+        """Speech whose sound came and whose end never did: left open, the agent would be taken
+        to be about to speak for the rest of the call."""
+        for said in self._speech.values():
+            if not said.over and said.received:
                 said.over = True
                 self._trim(said)
 
@@ -316,11 +328,11 @@ class CallLedger:
         rows: list[tuple[Speaker, str, int, int]] = [
             ("caller", h.text, h.start_ms, h.end_ms) for h in self._heard
         ]
-        rows += [
-            ("agent", s.text, s.started_ms, s.ended_ms or s.started_ms)
-            for s in self._speech.values()
-            if s.text and s.started_ms is not None
-        ]
+        for said in self._speech.values():
+            # Of what is being said now, only what has been heard.
+            text = said.text if said.over else self._heard_part(said)
+            if text and said.started_ms is not None:
+                rows.append(("agent", text, said.started_ms, said.ended_ms or said.started_ms))
         rows.sort(key=lambda row: row[2])
         turns: list[ReportedTurn] = []
         for speaker, text, start, end in rows:

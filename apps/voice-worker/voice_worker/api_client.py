@@ -43,10 +43,15 @@ OPEN_PATIENCE_S: Final = 8.0
 #: call and six for the business's own system, `apps/api/actions/in_call.py`): given up sooner,
 #: a booking that was made is reported to the caller as one that was not.
 TOOL_TIMEOUT_S: Final = 8.5
-#: Longer than our API waits for the phone company (`vendor_http.REQUEST_TIMEOUT_S`). Asked again
-#: sooner, it answers "connecting" for a transfer that then fails, and the caller is left in
-#: silence until the line closes.
-HAND_OVER_TIMEOUT_S: Final = 12.0
+#: Longer than our API waits for the phone company (`vendor_http.REQUEST_TIMEOUT_S`) and then asks
+#: it what became of a transfer it did not answer for (`voice_service.MOVED_LOOK_S`). Asked again
+#: sooner, it answers "connecting" for one that then fails, and the caller is left in silence until
+#: the line closes.
+HAND_OVER_TIMEOUT_S: Final = 14.0
+#: Before a stream is closed, with the caller still on it and nothing more to say to them.
+LEAVING_TIMEOUT_S: Final = 1.0
+_LEAVING_TRIES: Final = 2
+SO_FAR_TIMEOUT_S: Final = 5.0
 REPORT_TIMEOUT_S: Final = 15.0
 #: The waits between tries of the report: about five minutes in all, longer than a deploy.
 REPORT_WAITS_S: Final = (0.5, 1, 2, 5, 10, 20, 40, 60, 60, 60)
@@ -70,6 +75,11 @@ ApiStanding = Literal["unknown", "ok", "refused", "unreachable"]
 
 class ApiUnavailableError(Exception):
     """Our API did not answer, so the call has no configuration to run on."""
+
+
+def _later(status: int) -> bool:
+    """Asking again can change this answer: no 4xx but the two that say so."""
+    return status >= 500 or status in (408, 429)
 
 
 async def _tried[T](
@@ -130,9 +140,9 @@ class ApiClient:
             except httpx.HTTPError as exc:
                 logger.bind(error=type(exc).__name__).warning("open_failed")
                 continue
-            if answered.status_code < 500:
+            if not _later(answered.status_code):
                 break
-        if answered is None or answered.status_code >= 500:
+        if answered is None or _later(answered.status_code):
             raise ApiUnavailableError
         if answered.status_code >= 400:
             # A claim our API did not sign, or one already used: there is no call here.
@@ -195,6 +205,39 @@ class ApiClient:
             return HandOverAnswer(connecting=False, say=say)
         return HandOverAnswer(connecting=False)
 
+    async def leaving(self, engine_call_id: str, part: int) -> None:
+        """Say that this stream is about to be closed on purpose. Unsaid, the phone company connects
+        the caller again after a goodbye, so it is tried twice; an API that has no such question
+        never does that."""
+        address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/leaving"
+        for _ in range(_LEAVING_TRIES):
+            try:
+                answered = await self._http.post(
+                    address, params={"part": part}, headers=self._auth, timeout=LEAVING_TIMEOUT_S
+                )
+            except httpx.HTTPError as exc:
+                logger.bind(error=type(exc).__name__).warning("leaving_unsaid")
+                continue
+            if not _later(answered.status_code):
+                return
+            logger.bind(status=answered.status_code).warning("leaving_unsaid")
+
+    async def so_far(self, report: CallReport) -> bool:
+        """Keep what has been said until now. Tried once: the next one says it again. False from an
+        API that takes none."""
+        address = f"{self._base}{SESSIONS_PATH}/{quote(report.engine_call_id, safe='')}/so-far"
+        try:
+            answered = await self._http.post(
+                address,
+                headers={**self._auth, "Content-Type": "application/json"},
+                content=report.model_dump_json(),
+                timeout=SO_FAR_TIMEOUT_S,
+            )
+        except httpx.HTTPError as exc:
+            logger.bind(error=type(exc).__name__).warning("so_far_unsaid")
+            return True
+        return answered.status_code not in (404, 405)
+
     async def report(self, report: CallReport) -> bool:
         """Deliver the call's one report. `end` is idempotent, so a try whose answer was lost
         is safe to repeat."""
@@ -214,8 +257,7 @@ class ApiClient:
                 return None
             if answered.is_success:
                 return "taken"
-            # Asking again cannot change a 4xx, save the two that mean "later".
-            if answered.status_code < 500 and answered.status_code not in (408, 429):
+            if not _later(answered.status_code):
                 logger.bind(status=answered.status_code).error("report_refused")
                 return "refused"
             logger.bind(status=answered.status_code).warning("report_failed")

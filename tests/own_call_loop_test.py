@@ -4,6 +4,7 @@ the session a call is given, the report it files, and what settles a call nobody
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import re
 import time
@@ -14,11 +15,13 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 from xml.etree import ElementTree
 
 import httpx
 import pytest
+import webhook_routes
 from apps.api.agents.engine_moves import leave_engine_agent
 from apps.api.agents.handoff import HANDOFF_CAME_BACK_SAY, HANDOFF_DEGRADED_SAY
 from apps.api.agents.service import (
@@ -961,6 +964,310 @@ async def test_exotels_connect_step_rings_the_phone_only_for_a_caller_we_never_h
     assert (await hooks.get(_asks("exotel/hand-over", CallSid=had, **who))).json() == nobody
 
 
+# --- callers our loop lost --------------------------------------------------------------------
+
+
+async def _has(
+    loop: httpx.AsyncClient, place: Place, call: str = "", *, carrier: str = "plivo"
+) -> dict[str, Any]:
+    """Somebody rings, and a loop that says when it leaves has them."""
+    call = call or f"in-{uuid.uuid4()}"
+    claim = inbound_claim(call, from_number=CALLER, to_number=place.e164)
+    body = {**_signed(claim, call), "carrier": carrier, "announces": True}
+    return {
+        **(await loop.post(f"{SESSIONS_PATH}/open", json=body)).json(),
+        "_carrier_call_id": call,
+    }
+
+
+def _document(answer: httpx.Response) -> Any:
+    return ElementTree.fromstring(answer.text)
+
+
+def _path(address: str | None) -> str:
+    return str(address).split("example.test")[-1]
+
+
+async def _reopened(loop: httpx.AsyncClient, document: Any, call: str) -> httpx.Response:
+    query = parse_qs(urlsplit(str(document.findtext("Stream"))).query)
+    said = json.loads(base64.urlsafe_b64decode(query["body"][0]))
+    body = {"carrier": "plivo", "carrier_call_id": call, "claim": said["c"], "signature": said["s"]}
+    return await loop.post(f"{SESSIONS_PATH}/open", json={**body, "announces": True})
+
+
+async def _so_far(loop: httpx.AsyncClient, handle: str, **more: Any) -> None:
+    body = a_report(await records.read_call(handle), **{"recorded": False, **more})
+    told = await loop.post(f"{SESSIONS_PATH}/{handle}/so-far", json=body.model_dump(mode="json"))
+    assert told.status_code == 200
+
+
+_ENDED = {"CallStatus": "completed", "Duration": "140", "AnswerTime": "x"}
+
+
+async def test_a_caller_whose_loop_died_goes_on_with_another_once(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    assert opened["comes_back"] is True
+    await _so_far(loop, handle)
+    assert (await PipecatEngine().get_execution(handle)).transcript == [], "the call goes on"
+
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    given = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    assert [part.tag for part in given] == ["Wait", "Stream", "Redirect"]
+    # The phone company may ask twice, and is told the same.
+    assert len(_document(await hooks.post(_asks("plivo/stream-over"), data=live))) == 3
+    early = await _reopened(loop, given, call)
+    assert early.status_code == 503, "the loop may be alive, and know more"
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    with alert_scope() as raised:
+        back = (await _reopened(loop, given, call)).json()
+        same = (await _reopened(loop, given, call)).json()
+    assert raised == ["voice_loop_lost_call"]
+    assert back["engine_call_id"] == handle and back["part"] == same["part"] == 1
+    assert back["came_back"]["note"] == service.LINE_BROKE_SAY and back["first_words"] == ""
+    assert [t["text"] for t in back["came_back"]["turns"]] == ["Namaskaram.", "Appointment kavali."]
+    assert back["comes_back"] is False
+
+    # It breaks again: never a third time.
+    then = _path(given.findtext("Redirect"))
+    sorry = await hooks.post(then, data=live)
+    assert NOT_TAKEN_MESSAGE in sorry.text and "<Stream" not in sorry.text
+    await report(
+        loop,
+        handle,
+        part=1,
+        cut_off=True,
+        turns=[ReportedTurn(speaker="caller", text="Thank you.", start_ms=2000)],
+    )
+    await callback(handle, {"CallUUID": call, **_ENDED})
+    assert await ingests(handle) == 1
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert [turn.text for turn in snapshot.transcript] == [
+        "Namaskaram.",
+        "Appointment kavali.",
+        "Thank you.",
+    ]
+    assert snapshot.handoff is None, "nobody was put through"
+    assert snapshot.llm_usage is not None and snapshot.llm_usage.input_tokens == 1800
+    assert await _calls_of(place) == [("completed", "caller_hung_up", snapshot.duration_s)]
+
+
+async def test_a_line_that_broke_is_not_the_calls_end_until_the_phone_company_says_so(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """The loop is alive and reports at once, as it does of a caller who hung up."""
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    await report(loop, handle, cut_off=True)
+    assert await ingests(handle) == 0
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    given = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    with alert_scope() as raised:
+        back = (await _reopened(loop, given, call)).json()
+    assert raised == [] and back["part"] == 1 and len(back["came_back"]["turns"]) == 2
+    await report(loop, handle, part=1, cut_off=False, end_reason="agent_finished")
+    assert await ingests(handle) == 1
+
+    # Somebody who hung up, and then one whose hang-up was never told.
+    gone = await _has(loop, place)
+    await report(loop, gone["engine_call_id"], cut_off=True)
+    over = {"CallUUID": gone["_carrier_call_id"], **_ENDED}
+    await callback(gone["engine_call_id"], over)
+    assert (await PipecatEngine().get_execution(gone["engine_call_id"])).duration_s == 42
+    assert await ingests(gone["engine_call_id"]) == 1
+
+
+async def test_a_process_told_to_stop_is_no_fault_and_its_last_word_replaces_what_it_had_said(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    await _so_far(loop, handle, end_reason="shut_down", cut_off=True)
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    given = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    with alert_scope() as raised:
+        assert (await _reopened(loop, given, call)).json()["part"] == 1
+        # Its recording took longer to put away than the caller was made to wait.
+        await _so_far(loop, handle, turns=[])
+        last = [ReportedTurn(speaker="agent", text="One last word.", start_ms=1500)]
+        await report(loop, handle, end_reason="shut_down", cut_off=True, turns=last)
+        await report(loop, handle, part=1, end_reason="agent_finished")
+    assert raised == []
+    said = [turn.text for turn in (await PipecatEngine().get_execution(handle)).transcript]
+    assert "One last word." in said and len(said) == 3 and await ingests(handle) == 1
+
+
+async def test_a_hang_up_nobody_told_us_of_is_asked_about(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    await report(loop, handle, cut_off=True)
+    await voice_calls.sweep_voice_calls({})
+    assert await ingests(handle) == 0
+    await set_call(handle, "reported_at = now() - make_interval(mins => 3)")
+    carrier.said[call] = CarrierEvent(
+        carrier="plivo", carrier_call_id=call, status="completed", terminal=True, duration_s=50
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert await ingests(handle) == 1 and carrier.hung_up == []
+    assert (await PipecatEngine().get_execution(handle)).duration_s == 42
+
+
+async def test_a_call_the_loop_ended_is_never_connected_again(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    late = await loop.post(f"{SESSIONS_PATH}/{handle}/leaving", params={"part": 1})
+    assert late.status_code == 200
+    assert "<Stream" in (await hooks.post(_asks("plivo/stream-over"), data=live)).text
+    # Nor is anybody whose call is over.
+    done = {**live, "CallStatus": "completed"}
+    assert len(_document(await hooks.post(_asks("plivo/stream-over"), data=done))) == 1
+    await loop.post(f"{SESSIONS_PATH}/{handle}/leaving", params={"part": 0})
+    over = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    assert [part.tag for part in over] == ["Hangup"]
+
+
+async def test_a_loop_from_before_is_left_as_it_was(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """It never says it is leaving, so a goodbye and a crash look the same."""
+    opened = await rings(loop, place.e164)
+    call = opened["_carrier_call_id"]
+    assert opened["comes_back"] is False
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    over = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    assert [part.tag for part in over] == ["Hangup"]
+    await report(loop, opened["engine_call_id"])
+    assert await ingests(opened["engine_call_id"]) == 1
+
+
+async def test_somebody_we_rang_is_connected_again_and_never_sent_to_the_business(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _give_a_phone(place)
+    handle = await dial(place)
+    call = str((await records.read_call(handle)).carrier_call_id)
+    answered = {"CallUUID": call, "CallStatus": "in-progress"}
+    first = _document(await hooks.post(_asks("plivo/answer", ref=handle), data=answered))
+    assert (await _reopened(loop, first, call)).json()["comes_back"] is True
+    then = _path(first.findtext("Redirect"))
+    given = _document(await hooks.post(then, data=answered))
+    assert "Stream" in [part.tag for part in given]
+    # Nothing had been said, so the opening is still owed, with the notices in it.
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    back = (await _reopened(loop, given, call)).json()
+    assert back["part"] == 1 and "AI assistant" in back["first_words"]
+    last = _document(await hooks.post(_path(given.findtext("Redirect")), data=answered))
+    assert [part.tag for part in last] == ["Hangup"]
+
+
+async def test_when_they_cannot_have_the_agent_back_their_business_is_rung_and_not_charged(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _give_a_phone(place)
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    await _so_far(loop, handle)
+    await _loop_is("down")
+    noted: list[dict[str, Any]] = []
+
+    async def enqueue(job: str, payload: dict[str, Any], *args: Any, **kwargs: Any) -> str:
+        noted.append(payload)
+        return "job"
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(webhook_routes, "enqueue", enqueue)
+        live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+        phoned = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    assert [part.tag for part in phoned] == ["Dial", "Speak", "Hangup"]
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phoned"
+    # They talk for longer than the agent may, and are left to.
+    carrier.said[call] = CarrierEvent(
+        carrier="plivo", carrier_call_id=call, status="in_progress", terminal=False
+    )
+    await set_call(handle, "opened_at = now() - make_interval(hours => 1)")
+    await voice_calls.sweep_voice_calls({})
+    assert carrier.hung_up == []
+    await callback(handle, {"CallUUID": call, **_ENDED, "Duration": "1900"})
+    await set_call(
+        handle,
+        "carrier_over_at = now() - make_interval(mins => 11), "
+        "created_at = now() - make_interval(mins => 20)",
+    )
+    carrier.said[call] = replace(
+        carrier.said[call], status="completed", terminal=True, duration_s=1900
+    )
+    await voice_calls.sweep_voice_calls({})
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert snapshot.duration_s is not None and snapshot.duration_s < 60
+    assert len(snapshot.transcript) == 2, "what had been said is not lost with the process"
+
+
+async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _give_a_phone(place)
+    call = uuid.uuid4().hex
+    opened = await _has(loop, place, call, carrier="exotel")
+    handle = opened["engine_call_id"]
+    assert opened["comes_back"] is False, "its flow cannot open another stream"
+    await _so_far(loop, handle)
+    noted: list[dict[str, Any]] = []
+
+    async def enqueue(job: str, payload: dict[str, Any], *args: Any, **kwargs: Any) -> str:
+        noted.append(payload)
+        return "job"
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(webhook_routes, "enqueue", enqueue)
+        who = {"CallFrom": f"0{CALLER[3:]}", "CallTo": f"0{place.e164[3:]}"}
+        said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
+    assert said["destination"] == {"numbers": [STAFF]}
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phoned"
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    back = await _has(loop, place, call, carrier="exotel")
+    assert (back["engine_call_id"], back["part"], back["first_words"]) == (handle, 1, "")
+    assert back["came_back"]["note"] == service.LINE_BROKE_SAY
+    await loop.post(f"{SESSIONS_PATH}/{handle}/leaving", params={"part": 1})
+    ended = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
+    assert ended == {"destination": {"numbers": []}}
+
+
+async def test_a_line_that_breaks_around_a_transfer_is_one_call_and_one_transfer(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _somebody_on_duty(place)
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    await report(loop, handle, cut_off=True)
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    given = _document(await hooks.post(_asks("plivo/stream-over"), data=live))
+    again = (await _reopened(loop, given, call)).json()
+    assert again["hand_over"] is not None, "a broken line is not a try"
+    moved = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
+    assert moved.json()["status"] == "connecting"
+    await report(loop, handle, part=1, end_reason="handed_over", cut_off=True)
+    busy = {"DialALegUUID": call, "DialStatus": "busy", "transfer": "1"}
+    claim = came_back_claim(handle, carrier_call_id=call)
+    back = await loop.post(
+        f"{SESSIONS_PATH}/open", json={**_signed(claim, call), "announces": True}
+    )
+    assert back.json()["part"] == 2 and back.json()["came_back"]["note"] == HANDOFF_CAME_BACK_SAY
+    assert len(back.json()["came_back"]["turns"]) == 4, "each part's words once"
+    assert await callback(handle, busy, kind="person") == "person:earlier"
+    await report(loop, handle, part=2, end_reason="agent_finished")
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert len(snapshot.transcript) == 6 and await ingests(handle) == 1
+    assert snapshot.handoff is not None and snapshot.handoff.outcome == "unreached"
+
+
 async def test_one_business_never_has_every_place_and_its_callers_come_before_its_campaigns(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1439,6 +1746,19 @@ async def test_a_hand_over_nobody_can_take_says_so(
         ).scalar_one() == 0
 
 
+@pytest.mark.parametrize("moved", [True, False])
+async def test_a_transfer_the_phone_company_did_not_answer_for_is_asked_about(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, moved: bool
+) -> None:
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    carrier.refuse = EngineRejectedError(status=502)
+    carrier.off_stream = moved
+    answer = await loop.post(f"{SESSIONS_PATH}/{opened['engine_call_id']}/hand-over")
+    row = await records.read_call(opened["engine_call_id"])
+    assert (answer.status_code == 200) is moved is (row.handed_over_at is not None)
+
+
 async def test_a_broken_agents_callers_ring_the_clients_own_phone_at_once(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
 ) -> None:
@@ -1762,8 +2082,9 @@ def test_the_loop_waits_longer_than_we_take_to_give_an_honest_answer() -> None:
             r"^(\w+_S): Final = ([\d.]+)$", (loop / part).read_text(encoding="utf-8"), re.M
         )
     }
-    assert IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S < waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
-    assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S
+    assert waits["TOOL_TIMEOUT_S"] > IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S
+    assert waits["REPLY_WRITTEN_S"] + waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
+    assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S + service.MOVED_LOOK_S
     # It asks twice, and a stream that closes meanwhile waits for both.
     assert waits["HAND_OVER_TIMEOUT_S"] * 2 < waits["PUT_THROUGH_ANSWER_S"] < waits["HAND_OVER_S"]
 

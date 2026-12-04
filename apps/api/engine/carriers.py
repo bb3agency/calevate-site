@@ -11,8 +11,8 @@ Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/voice-v1_api-reference_
 `exotel/exophones_api-reference_*.md`.
 
 WHO HANGS UP. Both carriers end a call when its audio stream closes: Plivo because
-`keepCallAlive` holds the call for the stream and what follows it in the document is nothing, or on
-a call that came in our own address, which ends every call our loop has had
+`keepCallAlive` holds the call for the stream and what follows it in the document is our own
+address, which ends every call our loop said it was leaving (`reliability/held_callers`)
 (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), Exotel because the
 stream is the whole call. So the loop needs no carrier credential: it closes its socket.
 """
@@ -227,6 +227,8 @@ class Carrier(Protocol):
     most_transfers: int
     #: The caller is moved by our loop closing its stream, and not by a request.
     moves_on_close: bool
+    #: A caller whose stream broke can be given another.
+    returns_callers: bool
 
     @property
     def hands_over(self) -> bool:
@@ -247,6 +249,10 @@ class Carrier(Protocol):
     async def hand_over(
         self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
     ) -> None: ...
+
+    async def left_our_stream(self, carrier_call_id: str) -> bool:
+        """Is this call live and off our loop's stream? Asked when a transfer had no answer."""
+        ...
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         """The carrier's own record of a call, live or over; None when it holds none."""
@@ -308,6 +314,7 @@ class PlivoCarrier:
     hands_over = True
     most_transfers = 3
     moves_on_close = False
+    returns_callers = True
 
     _BASE: Final = "https://api.plivo.com"
     #: The one voice application our numbers point at; made on first use, found by name.
@@ -396,6 +403,23 @@ class PlivoCarrier:
             route="/Call/{id}/",
             json={"legs": "aleg", "aleg_url": address, "aleg_method": "POST"},
         )
+
+    async def left_our_stream(self, carrier_call_id: str) -> bool:
+        """ "List All Audio Streams" (`plivo/voice-agents_audio-streaming_api_audio-streams.md`): a
+        stream that is over has an `end_time`. One still running, or a list that says nothing, is a
+        caller we still have. A caller who hung up has left it too, so the call must be live."""
+        safe = quote(carrier_call_id, safe="")
+        listed = await self.request(
+            "GET",
+            f"/Call/{safe}/Stream/",
+            route="/Call/{id}/Stream/",
+            absent_is_success=True,
+        )
+        streams = [row for row in listed.get("objects") or () if isinstance(row, dict)]
+        if not streams or any(not row.get("end_time") for row in streams):
+            return False
+        stated = await self.call(carrier_call_id)
+        return stated is not None and not stated.terminal
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         """The call record of one that is over, else the live call ("Retrieve a Call" and
@@ -572,6 +596,9 @@ class ExotelCarrier:
     #: (`runbooks/carriers.md`).
     most_transfers = 1
     moves_on_close = True
+    #: Every ordinary call ends through the step after our Voicebot, which can ring somebody and
+    #: cannot open a stream. The business's own phone is rung instead.
+    returns_callers = False
 
     @property
     def hands_over(self) -> bool:
@@ -673,6 +700,10 @@ class ExotelCarrier:
                 title="The caller could not be put through",
                 detail="The transfer could not be left for the phone company to collect.",
             ) from exc
+
+    async def left_our_stream(self, carrier_call_id: str) -> bool:
+        """The caller is moved only by our own closing of the stream."""
+        return False
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         """`GET /v1/Accounts/{sid}/Calls/{CallSid}.json?details=true`

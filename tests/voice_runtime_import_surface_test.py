@@ -268,6 +268,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # every ringing phone, and three short queries on none of those our loop takes.
         "apps.api.reliability.loop_reading",
         "apps.api.reliability.untaken_callers",
+        # D-1104. Whether our loop still has the caller whose stream has closed: one Redis read,
+        # asked only once a stream is over.
+        "apps.api.reliability.held_callers",
         "apps.api.reliability.service",
         # D-678: the engine intake key ring and the two seal/open pairs over it. No ORM,
         # no I/O — envelope calls and context strings.

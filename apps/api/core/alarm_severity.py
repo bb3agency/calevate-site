@@ -379,6 +379,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_session_slow": "page",
     "voice_call_refused": "attention",
     "voice_report_lost": "attention",
+    "voice_loop_lost_call": "attention",
+    "voice_phoned_unnoted": "attention",
     "voice_recording_lost": "attention",
     "voice_calls_not_settled": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.

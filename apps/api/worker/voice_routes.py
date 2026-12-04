@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Final
 
 from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession
-from fastapi import APIRouter, Body, Depends, Header, Path
+from fastapi import APIRouter, Body, Depends, Header, Path, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr, ValidationError
@@ -95,6 +95,28 @@ async def end_call(
     _require_loop(authorization)
     await service.record_report(engine_call_id, body)
     return JSONResponse({"status": "recorded"})
+
+
+@router.post("/{engine_call_id}/so-far", include_in_schema=False)
+async def so_far(
+    engine_call_id: _Ref, body: _Reported, authorization: _Bearer = None
+) -> JSONResponse:
+    """The report as it would be if the call ended now."""
+    _require_loop(authorization)
+    await service.keep_so_far(engine_call_id, body)
+    return JSONResponse({"status": "kept"})
+
+
+@router.post("/{engine_call_id}/leaving", include_in_schema=False)
+async def leaving(
+    engine_call_id: _Ref,
+    part: Annotated[int, Query(ge=0, le=20)] = 0,
+    authorization: _Bearer = None,
+) -> JSONResponse:
+    """Asked before the loop closes a caller's stream of its own accord."""
+    _require_loop(authorization)
+    await service.leaving(engine_call_id, part)
+    return JSONResponse({"status": "ok"})
 
 
 @router.post("/{engine_call_id}/hand-over", include_in_schema=False)

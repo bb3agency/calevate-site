@@ -1,9 +1,10 @@
 """One call our loop had more than once (D-1098).
 
 A caller put through to a person who does not pick up comes back to the agent, on a new audio
-stream and perhaps on another process of the loop. Each time on the line is a PART, reported on
-its own clock. Here the parts are one call again: one transcript on the call's clock, one count of
-what was spent. Nothing downstream knows there was a break.
+stream and perhaps on another process of the loop. So does one whose stream broke (D-1104). Each
+time on the line is a PART, reported on its own clock. Here the parts are one call again: one
+transcript on the call's clock, one count of what was spent. Nothing downstream knows there was a
+break.
 """
 
 from __future__ import annotations
@@ -26,6 +27,10 @@ class CallPart(BaseModel):
     began_ms: int
     seconds: float
     report: CallReport | None = None
+    #: The stream broke. Otherwise the part ended with a transfer nobody picked up.
+    dropped: bool = False
+    #: `report` is the loop's last word on the part, and not only what it had said when it was lost.
+    reported: bool = True
 
 
 def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
