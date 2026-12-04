@@ -31,11 +31,12 @@ export interface LiveState {
   detail: string;
 }
 
-/** What a switched-on agent is doing, by which way its calls go. */
+/** What a switched-on agent is for. Not "answering now": its calls come through its lines and
+ *  campaigns, and it may have none live. */
 const LIVE_DETAIL: Record<Agent["direction"], string> = {
-  inbound: "Answering calls now.",
-  outbound: "Making calls now.",
-  both: "Answering and making calls now.",
+  inbound: "Switched on to answer calls.",
+  outbound: "Switched on to make calls.",
+  both: "Switched on to answer and make calls.",
 };
 
 /**
