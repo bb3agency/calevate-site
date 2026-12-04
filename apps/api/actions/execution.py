@@ -96,6 +96,9 @@ ACTION_AUDIT_JOB = "record_action_invocation"
 REQUEST_TIMEOUT_S: Final = 4.0
 #: The most of an external response we read before parsing it.
 MAX_RESPONSE_BYTES: Final = 64 * 1024
+#: The most of a Google Sheet. `MAX_RESPONSE_BYTES` cut a sheet of a few hundred rows in half,
+#: and half a JSON answer reads as an empty sheet.
+MAX_SHEET_BYTES: Final = 4 * 1024 * 1024
 #: Wall-clock ceiling on ONE request, connect to last byte. `REQUEST_TIMEOUT_S` is httpx's
 #: per-phase timeout, which a server dripping one byte every few seconds never trips; the
 #: Test button and the background/after-call runs pass no `budget_s`, so without this a
@@ -226,9 +229,11 @@ def _bounded(payload: dict[str, Any]) -> dict[str, Any]:
     return {"truncated": True, "text": encoded[:MAX_ANSWER_CHARS]}
 
 
-async def _send(request: PreparedRequest, *, client: httpx.AsyncClient) -> httpx.Response:
+async def _send(
+    request: PreparedRequest, *, client: httpx.AsyncClient, max_bytes: int = MAX_RESPONSE_BYTES
+) -> httpx.Response:
     """Put one `PreparedRequest` on the wire after vetting its host, reading at most
-    `MAX_RESPONSE_BYTES` of the answer. Never follows a redirect."""
+    `max_bytes` of the answer. Never follows a redirect."""
     vetted = await assert_public_http_url(request.url, field="url")
     req = client.build_request(
         request.method,
@@ -238,9 +243,7 @@ async def _send(request: PreparedRequest, *, client: httpx.AsyncClient) -> httpx
         data=request.form_body,
         timeout=REQUEST_TIMEOUT_S,
     )
-    capped = await read_capped(
-        client, req, max_bytes=MAX_RESPONSE_BYTES, deadline_s=SEND_DEADLINE_S
-    )
+    capped = await read_capped(client, req, max_bytes=max_bytes, deadline_s=SEND_DEADLINE_S)
     return capped.response
 
 
@@ -1045,6 +1048,7 @@ async def _sheet_record(
             spreadsheet_id=sheet_id, a1=f"{gsheets.a1_sheet(ws)}!{letter}:{letter}", token=token
         ),
         client=client,
+        max_bytes=MAX_SHEET_BYTES,
     )
     if response.status_code != 200:
         return _sheet_failure(response)
@@ -1099,10 +1103,14 @@ async def _sheet_lookup(
             token=token,
         ),
         client=client,
+        max_bytes=MAX_SHEET_BYTES,
     )
     if response.status_code != 200:
         return _sheet_failure(response)
-    rows = gsheets.rows_of(_json(response))
+    body = _json(response)
+    if body is None:
+        return _refused("sheet_too_large")
+    rows = gsheets.rows_of(body)
     headers = rows[0] if rows else []
     column = _header_index(headers, match_header)
     if column is None:
