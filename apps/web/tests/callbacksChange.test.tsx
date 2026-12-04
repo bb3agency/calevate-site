@@ -110,11 +110,11 @@ describe("changing the ticked call-backs", () => {
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select every call-back listed" }));
     const bar = await screen.findByRole("region", { name: "2 call-backs selected" });
-    fireEvent.click(within(bar).getByRole("button", { name: "Call off" }));
-    const dialog = await screen.findByRole("dialog", { name: "Call off 2 call-backs?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Do not ring them" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Cancel them" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel 2 call-backs?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, cancel them" }));
 
-    expect(await screen.findByText("Called off 1 call-back.")).toBeTruthy();
+    expect(await screen.findByText("Cancelled 1 call-back.")).toBeTruthy();
     expect(screen.getByText(/1 left as it was: It is no longer waiting/)).toBeTruthy();
     expect(sent(calls, "POST", "/v1/callbacks/bulk")).toEqual({
       action: "cancel",

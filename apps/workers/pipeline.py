@@ -153,6 +153,7 @@ from apps.api.billing.tts_volume import (
     PLAN_BILLED_VOICE_TIER,
     bump_cartesia_volume,
 )
+from apps.api.callbacks.on_call import restate_calls
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.consent import record_recording_notice
@@ -3587,7 +3588,8 @@ _OUTCOME_FACTS_SQL = (
     "  (SELECT h.outcome FROM handoff_attempts h WHERE h.source_call_id = c.id "
     "     ORDER BY h.started_at DESC LIMIT 1), "
     "  ce.outcome_hint, ce.out_of_scope, c.callback_requested, c.status, "
-    "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by "
+    "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, "
+    f"  {reading_truth.CALLED_OFF_SQL} "
     "FROM calls c "
     "LEFT JOIN call_extractions ce ON ce.call_id = c.id AND ce.tenant_id = c.tenant_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
@@ -3603,6 +3605,11 @@ async def _record_outcome(
         1 for turn in snapshot.transcript or [] if turn.speaker == "caller" and turn.text.strip()
     )
     async with tenant_session(tenant_id) as session:
+        # A call back can be moved or called off while the call is being read: the lock
+        # `callbacks/on_call` also takes makes the later of the two see the earlier.
+        await session.execute(
+            text("SELECT 1 FROM calls WHERE id = :cid FOR UPDATE"), {"cid": call_id}
+        )
         row = (
             await session.execute(text(_OUTCOME_FACTS_SQL), {"cid": call_id, "tid": tenant_id})
         ).first()
@@ -3617,7 +3624,12 @@ async def _record_outcome(
             row_status,
             next_step_due,
             next_step_by,
+            called_off,
         ) = row
+        # Called off after the call: the request is settled, so it is not what the call
+        # still needs, and neither is a reading that only said "call them back".
+        called_off = bool(called_off) and not booked
+        owner = next_step_owner(next_step_by)
         outcome = derive_outcome(
             CallFacts(
                 # The row's `completed` wins: the upsert writes it only from a reading
@@ -3629,11 +3641,11 @@ async def _record_outcome(
                 callback_booked=bool(booked),
                 handoff_outcome=str(handoff_outcome) if handoff_outcome else None,
                 hint=hint_of(hint),
-                callback_requested=bool(callback_requested),
+                callback_requested=bool(callback_requested) and not called_off,
                 out_of_scope=bool(out_of_scope),
                 # Written by STEP 3d (`_record_reading`), which runs first on every path.
                 next_step_due=bool(next_step_due),
-                next_step_by=next_step_owner(next_step_by),
+                next_step_by="nobody" if called_off and not next_step_due else owner,
             )
         )
         await session.execute(
@@ -3643,6 +3655,7 @@ async def _record_outcome(
             ),
             {"outcome": outcome, "cid": call_id, "tid": tenant_id},
         )
+        await restate_calls(session, [call_id])
     return outcome
 
 
