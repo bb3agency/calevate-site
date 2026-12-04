@@ -31,3 +31,17 @@ describe("isIndianMobile", () => {
     }
   });
 });
+
+/** The server's own cases (`tests/dial_once_test.py`), so the two cannot drift apart. */
+describe("an Indian number has an Indian number's length", () => {
+  it.each([
+    ["+91 98765 4321", null],
+    ["+91 98765 432100", null],
+    ["0091 98765 43210", "+919876543210"],
+    ["+91 40 2345 6789", "+914023456789"],
+    ["+91 1800 123 4567", "+9118001234567"],
+    ["+1 415 555 2671", "+14155552671"],
+  ])("reads %s", (typed, stored) => {
+    expect(normalizePhone(typed)).toBe(stored);
+  });
+});

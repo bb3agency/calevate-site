@@ -1365,7 +1365,7 @@ async def _dispatch_for_campaign(
                         prior=prior,
                         wait_s=held[1] if held is not None else None,
                     )
-                    lines_full = lines_full or rule == LINES_BUSY_CODE
+                    lines_full = lines_full or rule in _LINE_LIMIT_RULES
                     blocked += 1
                     log.warning(
                         "campaign_dial_refused",
@@ -2079,6 +2079,43 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
     return settled
 
 
+#: How long after its claim a contact nobody dialled is given back: past the longest a tick
+#: can run, so the tick that claimed it is gone.
+_CLAIM_ABANDONED_AFTER: Final = timedelta(seconds=TICK_LEASE_TTL_S)
+
+#: Contacts a tick claimed and then died before dialling (a deploy, the job timeout, an error
+#: on the contact before them). The link to its call is committed before any phone can ring
+#: (`_link_contact_to_call`), so a claim with no call made since it rang nobody; so did one
+#: whose call the platform refused, when the tick died before writing that on the contact.
+#: The claim is undone: without this the ladder below spent one of the person's tries, or
+#: their last, with a "we tried to reach you" message, on a call nobody made.
+_GIVE_BACK_UNDIALLED_SQL = text(
+    "UPDATE campaign_contacts cc SET status = 'pending', "
+    "attempts = greatest(cc.attempts - 1, 0), next_attempt_at = now(), updated_at = now(), "
+    "last_attempt_at = (SELECT c.created_at FROM calls c WHERE c.id = cc.last_call_id) "
+    "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
+    "AND cc.last_attempt_at < now() - make_interval(secs => :abandoned) "
+    "AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = cc.last_call_id "
+    "  AND c.created_at >= cc.last_attempt_at AND NOT (c.status = 'failed' "
+    "    AND COALESCE(c.not_placed_reason, '') IN ('lines_full', 'refused')))"
+)
+
+
+async def _give_back_undialled(session: AsyncSession, campaign_id: UUID) -> int:
+    given = rowcount_of(
+        await session.execute(
+            _GIVE_BACK_UNDIALLED_SQL,
+            {"cid": campaign_id, "abandoned": _CLAIM_ABANDONED_AFTER.total_seconds()},
+        )
+    )
+    if given:
+        log.warning(
+            "campaign_contacts_undialled_given_back",
+            extra={"campaign_id": str(campaign_id), "contacts": given},
+        )
+    return given
+
+
 async def _exhaust_contact(
     session: Any, contact_id: UUID, *, tenant_id: UUID | None, campaign_id: UUID | None
 ) -> bool:
@@ -2146,6 +2183,8 @@ async def _reap_stuck_dialing(
     `STUCK_DIALING_AFTER` (seventy minutes) before its next rung. `_settle_unanswered_dials`
     puts it on the ladder minutes after the hang-up instead.
     """
+    # Before the ladder, which would read the contact's previous call as this try's.
+    await _give_back_undialled(session, campaign_id)
     await _settle_unanswered_dials(
         session,
         campaign_id,

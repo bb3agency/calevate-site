@@ -116,7 +116,7 @@ from apps.api.compliance.models import (
     DNC_REMOVABLE_SOURCES,
 )
 from apps.api.compliance.outbound_pledge import pledge_blocker
-from apps.api.compliance.pacing import pacing_reason, person_pacing_opens_at
+from apps.api.compliance.pacing import pacing_reason, person_on_a_call, person_pacing_opens_at
 from apps.api.compliance.trial_access import (
     NOT_ON_TRIAL_REASON,
     NOT_ON_TRIAL_RULE,
@@ -323,6 +323,12 @@ DESTINATION_NOT_INDIA_REASON = (
 #: The account has rung this person `person_daily_call_cap` times in 24 hours (D-1046,
 #: `compliance/pacing`). Transient: it lifts at `DispatchDecision.opens_at`.
 PERSON_CONTACT_PACING_RULE = "person_contact_pacing"
+#: This account is on a call with the person now (`pacing.person_on_a_call`). Transient: it
+#: lifts when that call ends.
+PERSON_ON_A_CALL_RULE = "person_on_a_call"
+PERSON_ON_A_CALL_REASON = (
+    "You are already on a call with this person. They can be called once it ends."
+)
 DESTINATION_ERASED_RULE = "destination_erased"
 DESTINATION_ERASED_REASON = (
     "This person's number was deleted from this account, under a deletion request or at "
@@ -1038,9 +1044,17 @@ async def person_contact_pacing_refusal(
     Not part of `person_level_refusal`: a call-back booked for later asks that function at
     booking, and three calls today say nothing about tomorrow. A test call to the owner's own
     attested number is bounded by the trial's daily cap instead, so an owner rehearsing their
-    agent is not stopped after three tries; a test call to any other number is counted."""
+    agent is not stopped after three tries; a test call to any other number is counted.
+
+    Before the count, whether a call with them is on now: two doors can find one person at the
+    same time (a campaign and a call-back, two people pressing Call), and the second call
+    reaches a busy line or interrupts the first."""
     if trial_call and own_number_attested:
         return None
+    if await person_on_a_call(session, tenant_id=tenant_id, phone_e164=phone_e164):
+        return DispatchDecision(
+            allowed=False, rule=PERSON_ON_A_CALL_RULE, reason=PERSON_ON_A_CALL_REASON
+        )
     cap = get_settings().person_daily_call_cap
     opens_at = await person_pacing_opens_at(
         session, tenant_id=tenant_id, phone_e164=phone_e164, cap=cap
@@ -1371,13 +1385,19 @@ async def check_dispatch(
         return person
 
     # After the permanent facts about the person, so a number on the do-not-call list reads
-    # as that rather than as "called too often".
-    pacing = await person_contact_pacing_refusal(
-        session,
-        tenant_id=tenant_id,
-        phone_e164=phone_e164,
-        trial_call=trial_call,
-        own_number_attested=own_number_attested,
+    # as that rather than as "called too often". How often a phone RINGS, so a message is not
+    # asked: the missed-call message goes out after a campaign's last try, which with the
+    # standard three tries is the call that reaches the cap.
+    pacing = (
+        await person_contact_pacing_refusal(
+            session,
+            tenant_id=tenant_id,
+            phone_e164=phone_e164,
+            trial_call=trial_call,
+            own_number_attested=own_number_attested,
+        )
+        if places_call
+        else None
     )
     if pacing is not None:
         return pacing
@@ -1554,6 +1574,8 @@ __all__ = [
     "NO_CREDITS_REASON",
     "PERSON_CONTACT_PACING_RULE",
     "PERSON_LEVEL_REFUSALS",
+    "PERSON_ON_A_CALL_REASON",
+    "PERSON_ON_A_CALL_RULE",
     "SELF_SERVE_TIERS",
     "SPEND_CAP_REASON",
     "TRUTHFUL_ANSWER_DRIFT_REASON",

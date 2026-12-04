@@ -100,6 +100,14 @@ RETRY_AFTER: Final[timedelta] = timedelta(minutes=5)
 #: two numbers for it would mean one of the two reapers was wrong.
 STUCK_DIALING_AFTER: Final[timedelta] = timedelta(seconds=CALL_CAP_MAX_S) + timedelta(minutes=10)
 
+#: How long after its claim a call-back nobody dialled is put back: past the longest a
+#: dispatch tick can run (`campaign_dispatch.TICK_LEASE_TTL_S`), so the one that claimed it
+#: is gone.
+CLAIM_ABANDONED_AFTER: Final[timedelta] = timedelta(minutes=6)
+
+#: What the client reads on a call-back the caller gave a new time for on a later call.
+REPLACED_BY_CALLER_REASON: Final = "They asked for another time on a later call."
+
 #: What the client reads on a call-back whose dial never reached the phone system.
 DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was rung; trying again."
 #: And on one the phone system took and then would not place.
@@ -352,6 +360,66 @@ async def book(
     return (UUID(str(row[0])), row[1]) if row is not None else None
 
 
+#: A waiting promise made on a call (in it, by its after-call reading, or after a hand-over
+#: that reached nobody) to this person in this agent's name. Never one a person in the account
+#: scheduled or a Follow-up's: the caller did not ask for those.
+_PROMISED_ON_A_CALL: Final = (
+    "status = 'scheduled' AND phone_e164 = :phone AND agent_id = :aid "
+    "AND source_call_id IS NOT NULL"
+)
+
+
+#: The call a promise was made on, against the call `:call`. By when the calls were, not when
+#: they were booked: an old call read again must not undo what was asked on a newer one.
+_CALL_OF = "(SELECT COALESCE(k.started_at, k.created_at) FROM calls k WHERE k.id = {id})"
+_AGAINST_THIS_CALL: Final = (
+    f"{_CALL_OF.format(id='source_call_id')} {{order}} {_CALL_OF.format(id=':call')}"
+)
+
+
+async def has_waiting_promise(
+    session: AsyncSession, *, agent_id: UUID, phone_e164: str, after_call: UUID | None = None
+) -> bool:
+    """Is a call back this person was promised on another call still to come? With
+    `after_call`, only one promised on a call later than that one."""
+    later = "" if after_call is None else f" AND {_AGAINST_THIS_CALL.format(order='>')}"
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM scheduled_callbacks "
+                f"WHERE {_PROMISED_ON_A_CALL}{later})"
+            ),
+            {"phone": phone_e164, "aid": agent_id, "call": after_call}
+            if after_call is not None
+            else {"phone": phone_e164, "aid": agent_id},
+        )
+    )
+
+
+async def replace_earlier_promises(
+    session: AsyncSession, *, callback_id: UUID, call_id: UUID, agent_id: UUID, phone_e164: str
+) -> int:
+    """The caller named a time on a later call: the times they named before are called off, as
+    a second booking inside one conversation moves the first (`_UPSERT`). One promise per
+    conversation is the key, so without this both rang them. Returns how many."""
+    result = await session.execute(
+        text(
+            "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
+            "  last_refusal_reason = :reason, updated_at = now() "
+            f"WHERE {_PROMISED_ON_A_CALL} AND id <> :id "
+            f"AND {_AGAINST_THIS_CALL.format(order='<')}"
+        ),
+        {
+            "phone": phone_e164,
+            "aid": agent_id,
+            "id": callback_id,
+            "call": call_id,
+            "reason": REPLACED_BY_CALLER_REASON,
+        },
+    )
+    return rowcount_of(result)
+
+
 async def expire_stale(session: AsyncSession, *, now: datetime | None = None) -> int:
     """Settle every promise that has gone past saving. Returns how many.
 
@@ -546,7 +614,8 @@ async def settle_dialled(
             "    THEN :refused_reason ELSE :reason END, updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
-            "  AND c.status = 'failed' AND c.not_placed_reason IN ('dial_lost', 'refused')"
+            "  AND c.status = 'failed' "
+            "  AND c.not_placed_reason IN ('dial_lost', 'refused', 'lines_full')"
         ),
         {
             "rule": ENGINE_UNREACHABLE_CODE,
@@ -555,6 +624,16 @@ async def settle_dialled(
             "refused_reason": DIAL_REFUSED_REASON,
             "next_try": moment + RETRY_AFTER,
         },
+    )
+    # Claimed by a tick that died before dialling it: the claim clears the pointer and the
+    # link writes it before any phone can ring, so none means nobody was rung.
+    given_back = await session.execute(
+        text(
+            "UPDATE scheduled_callbacks SET status = 'scheduled', "
+            "  attempts = greatest(attempts - 1, 0), next_attempt_at = now(), updated_at = now() "
+            "WHERE status = 'dialing' AND last_call_id IS NULL AND updated_at < :cutoff"
+        ),
+        {"cutoff": moment - CLAIM_ABANDONED_AFTER},
     )
     settled = await session.execute(
         text(
@@ -583,7 +662,7 @@ async def settle_dialled(
             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
         },
     )
-    return rowcount_of(retried) + rowcount_of(settled) + rowcount_of(stuck)
+    return sum(rowcount_of(done) for done in (retried, given_back, settled, stuck))
 
 
 async def claim_due(
@@ -621,7 +700,7 @@ async def claim_due(
                 # client's screen explains a row with, and from here the row is either
                 # dialled or refused afresh (`defer`/`settle` write the new reason).
                 "UPDATE scheduled_callbacks s SET status = 'dialing', "
-                "  attempts = s.attempts + 1, last_refusal_rule = NULL, "
+                "  attempts = s.attempts + 1, last_call_id = NULL, last_refusal_rule = NULL, "
                 "  last_refusal_reason = NULL, updated_at = now() "
                 "FROM picked WHERE s.id = picked.id "
                 "RETURNING s.id, s.agent_id, s.lead_id, s.phone_e164, s.requested_at, s.note, "
@@ -855,7 +934,13 @@ def link_callback_to_call(
     return link
 
 
-async def cancel_for_phones(session: AsyncSession, *, phones: Sequence[str], reason: str) -> int:
+async def cancel_for_phones(
+    session: AsyncSession,
+    *,
+    phones: Sequence[str],
+    reason: str,
+    runs_end_as: str = "do_not_call",
+) -> int:
     """Call off every live promise to any of these numbers. Returns how many.
 
     Both fast doors land here — the in-call "actually, do not call me" tool and a
@@ -876,8 +961,9 @@ async def cancel_for_phones(session: AsyncSession, *, phones: Sequence[str], rea
     it runs on the dial itself, so a suppression added while a call-back was being placed
     is enforced there rather than here.
 
-    Every door here is a person who may not be called any more, so their Follow-up runs
-    end too (`do_not_call`, D-940), in the same transaction and before the next tick.
+    Their Follow-up runs end too (D-940), in the same transaction and before the next tick.
+    Every door but one is a person who may not be called any more; the in-call "don't ring me
+    back" is not, and passes its own `runs_end_as` so the client does not read it as that.
     """
     from apps.api.follow_ups.runner import stop_for_phones
 
@@ -891,7 +977,7 @@ async def cancel_for_phones(session: AsyncSession, *, phones: Sequence[str], rea
         ),
         {"phones": list(phones), "reason": reason},
     )
-    await stop_for_phones(session, phones=phones, reason="do_not_call")
+    await stop_for_phones(session, phones=phones, reason=runs_end_as)
     return rowcount_of(result)
 
 
@@ -1066,6 +1152,7 @@ __all__ = [
     "GRACE",
     "LIVE_STATUSES",
     "MAX_NOTE",
+    "REPLACED_BY_CALLER_REASON",
     "RETRY_AFTER",
     "STUCK_DIALING_AFTER",
     "TERMINAL_STATUSES",
@@ -1087,11 +1174,13 @@ __all__ = [
     "defer_to_window",
     "expire_stale",
     "get_callback",
+    "has_waiting_promise",
     "hold_for_paused_campaigns",
     "hold_if_campaign_paused",
     "link_callback_to_call",
     "list_callbacks",
     "release_resumed",
+    "replace_earlier_promises",
     "settle",
     "settle_dialled",
     "time_from",

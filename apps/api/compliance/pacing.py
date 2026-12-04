@@ -28,6 +28,9 @@ campaign would wait a week to call anyone, and unanswered rings are bounded by t
 cap already. Test calls are not counted for the skip either: an owner who rang their own
 number to hear the agent is not then skipped by their own campaign.
 
+Not a limit but asked beside them: whether a call with the person is on now
+(`person_on_a_call`), on every path, because one person can be due from two at once.
+
 A race this does not close: two dials to one number gated in the same instant by two
 processes both see the same count, because the gate's read and the dial's intent row are
 separate transactions. The dispatcher claims a campaign's contacts under one lease, so the
@@ -44,6 +47,8 @@ from uuid import UUID
 from calevate_shared.calling_window import DEFAULT_WINDOW, IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 
 #: The rolling window the per-person cap counts over.
 PERSON_PACING_WINDOW: Final = timedelta(hours=24)
@@ -79,6 +84,11 @@ _LAST_REACHED_SQL: Final = text(
     f"AND {_REACHED}"
 )
 
+_LIVE: Final = (
+    "status IN ('queued', 'ringing', 'in_progress') AND not_placed_reason IS NULL "
+    "AND created_at > now() - make_interval(secs => :horizon)"
+)
+
 #: Contacts of one campaign still to be called whom the skip would hold now.
 _WAITING_SQL: Final = text(
     "SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = :cid "
@@ -110,6 +120,33 @@ async def person_pacing_opens_at(
         return None
     oldest: datetime = rows[-1][0]
     return oldest + PERSON_PACING_WINDOW
+
+
+#: A call with this person that has not ended: one we placed, or one they rang in. The two
+#: arms are separate so each is answered from its own number's index.
+_ON_A_CALL_SQL: Final = text(
+    "SELECT EXISTS (SELECT 1 FROM calls WHERE tenant_id = :tid AND to_e164 = :phone "
+    f"AND direction = 'outbound' AND {_LIVE}) "
+    "OR EXISTS (SELECT 1 FROM calls WHERE tenant_id = :tid AND from_e164 = :phone "
+    f"AND direction = 'inbound' AND {_LIVE})"
+)
+
+
+async def person_on_a_call(session: AsyncSession, *, tenant_id: UUID, phone_e164: str) -> bool:
+    """Is this account on a call with the person now? A call whose end was never reported
+    stops counting when it stops holding a line (`ENGINE_LINE_HORIZON`)."""
+    return bool(
+        (
+            await session.execute(
+                _ON_A_CALL_SQL,
+                {
+                    "tid": tenant_id,
+                    "phone": phone_e164,
+                    "horizon": ENGINE_LINE_HORIZON.total_seconds(),
+                },
+            )
+        ).scalar_one()
+    )
 
 
 async def recently_called_opens_at(
@@ -180,6 +217,7 @@ __all__ = [
     "RECENT_SKIP_MIN_DAYS",
     "next_callable_instant",
     "pacing_reason",
+    "person_on_a_call",
     "person_pacing_opens_at",
     "recently_called_opens_at",
     "recently_called_waiting",

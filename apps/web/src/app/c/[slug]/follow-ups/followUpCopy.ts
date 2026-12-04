@@ -99,6 +99,7 @@ const RESULT_WORDS: Record<string, string> = {
   "blocked:closed": "No calling hours open",
   // Why a run stopped (`follow_up_runs.end_reason`, also the stop event's result).
   do_not_call: "On do-not-call",
+  called_off_by_caller: "They said not to call back",
   replied: "They replied on WhatsApp",
   lead_won: "Lead marked won",
   lead_lost: "Lead marked lost",

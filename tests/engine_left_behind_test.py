@@ -23,6 +23,7 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.service import InboundRouting
 from apps.api.agents.verification import PublishVerification
 from apps.api.campaigns import engine_agent
+from apps.api.campaigns import service as campaigns
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
@@ -412,6 +413,41 @@ async def test_another_of_the_clients_numbers_stands_in_for_one_that_stayed_behi
     with pytest.raises(ProblemError) as refused:
         await rings_from("pipecat")
     assert refused.value.code == agents_service.CAMPAIGN_NUMBER_UNAVAILABLE_CODE
+
+
+async def test_a_running_campaign_whose_number_was_given_up_says_so_until_there_is_another(
+    account: Account,  # noqa: F811
+) -> None:
+    """Nothing can change a running campaign's number: with none left it says so, rather than
+    claiming and refunding its people for good, and with another it goes on by itself."""
+    number_id = await _number_id(account, await _number_on(account, "bolna", line=False))
+    await _exec(
+        account,
+        "UPDATE campaigns SET number_id = :n WHERE id = :c",
+        n=number_id,
+        c=account.campaign_id,
+    )
+
+    async def number_rules() -> set[str]:
+        async with tenant_session(account.tenant_id) as session:
+            found = await campaigns.dispatch_blockers(
+                session, tenant_id=account.tenant_id, campaign_id=account.campaign_id
+            )
+        return {blocker.rule for blocker in found if blocker.rule.startswith("number")}
+
+    assert await number_rules() == set()
+    # The account's other numbers too, so nothing is left to call from.
+    await _exec(account, "UPDATE phone_numbers SET released_at = now()")
+    assert await number_rules() == {agents_service.NUMBER_NOT_ON_CARRIER_RULE}
+
+    another = await _number_on(account, "bolna", line=False)
+    assert await number_rules() == set()
+    async with tenant_session(account.tenant_id) as session:
+        with on_engine("bolna"):
+            rings_from = await agents_service.resolve_caller_id(
+                session, agent_id=account.agent_id, number_id=number_id
+            )
+    assert rings_from == await _e164(account, another)
 
 
 async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(

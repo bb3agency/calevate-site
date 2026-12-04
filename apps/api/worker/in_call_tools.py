@@ -389,6 +389,13 @@ async def book_callback_for(
         # The request is the caller's consent to that call, in the same transaction as the
         # promise, so a gate that would otherwise refuse it on the day cannot.
         if booked is not None:
+            await callbacks.replace_earlier_promises(
+                session,
+                callback_id=booked[0],
+                call_id=call.id,
+                agent_id=call.agent_id,
+                phone_e164=phone,
+            )
             await record_callback_request_consent(
                 session,
                 tenant_id=tenant_id,
@@ -424,6 +431,11 @@ async def book_callback_for(
 # --- call-back: cancel -------------------------------------------------------------------
 
 
+#: How a Follow-up ends when the caller calls our call back off without asking never to be
+#: called (`follow_up_runs.end_reason`; the owner's words are in the web's `followUpCopy`).
+CALLED_OFF_BY_CALLER: Final = "called_off_by_caller"
+
+
 async def cancel_callback_for(
     tenant_id: UUID, request: CallbackCancelIn, *, locate: CallLocator
 ) -> CallbackCancelOut:
@@ -452,7 +464,10 @@ async def cancel_callback_for(
                 ),
             )
         cancelled = await callbacks.cancel_for_phones(
-            session, phones=[phone], reason=CANCELLED_BY_CALLER_REASON
+            session,
+            phones=[phone],
+            reason=CANCELLED_BY_CALLER_REASON,
+            runs_end_as=CALLED_OFF_BY_CALLER,
         )
     log.info(
         "worker_tool_callback_cancelled",

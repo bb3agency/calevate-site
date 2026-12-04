@@ -350,8 +350,8 @@ class _CampaignFacts:
     #: The client's own workspace, where the campaign's engine agent is made, for an agent
     #: that holds no engine agent of its own (D-1019); None otherwise.
     client_workspace: str | None = None
-    #: The number is on another engine's account than the campaign is on, and another of the
-    #: client's numbers makes its calls instead (`agents.service._chosen_line`).
+    #: The number is on another engine's account than the campaign is on, or was given up, and
+    #: another of the client's numbers makes its calls instead (`agents.service._chosen_line`).
     another_number_calls: bool = False
 
     @property
@@ -368,7 +368,9 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 "SELECT c.status, c.classification, "
                 "  n.id AS number_id, "
                 "  c.agent_id, "
-                "  n.provider AS number_provider, n.direction AS number_direction, "
+                # A number given up makes no calls on any engine.
+                "  CASE WHEN n.released_at IS NULL THEN n.provider END AS number_provider, "
+                "  n.direction AS number_direction, "
                 # The AI sentence, not the legacy bundle (D-163) — the launch gate asks
                 # whether the agent HAS one on file, which is still mandatory. Whether it
                 # is volunteered at the top of the call is the account's AI notice (D-1021),

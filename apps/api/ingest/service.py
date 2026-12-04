@@ -68,6 +68,7 @@ from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
     MAINTENANCE_DRAIN_RULE,
+    PERSON_ON_A_CALL_RULE,
     check_dispatch,
 )
 from apps.api.core.alerting import alert, record_speed_to_lead
@@ -105,11 +106,12 @@ LINE_REFUSALS: frozenset[str] = frozenset(
 )
 
 #: Gate refusals about the CLOCK or the whole PLATFORM, never about this person: outside
-#: 09:00-21:00 IST, a maintenance drain, the platform halt. The call is booked as a
-#: call-back for the next moment it may be placed (D-666), and `check_dispatch` runs again
-#: when it fires, so DNC, consent and the halt are all re-asked then (hard rule 5).
+#: 09:00-21:00 IST, a maintenance drain, the platform halt; and a call with them that is on
+#: right now. The call is booked as a call-back for the next moment it may be placed (D-666),
+#: and `check_dispatch` runs again when it fires, so DNC, consent and the halt are all
+#: re-asked then (hard rule 5).
 WINDOW_REFUSALS: frozenset[str] = frozenset(
-    {CALLING_HOURS_RULE, MAINTENANCE_DRAIN_RULE, BIG_RED_SWITCH_RULE}
+    {CALLING_HOURS_RULE, MAINTENANCE_DRAIN_RULE, BIG_RED_SWITCH_RULE, PERSON_ON_A_CALL_RULE}
 )
 
 #: No live new-lead Follow-up takes this lead's source ("Call new leads" was turned off):
@@ -166,14 +168,21 @@ SUBMITTED_AT_KEY = "submitted_at"
 STALE_SUBMISSION_RULE = "outside_transactional_window"
 
 
+def _indian_length(national: str) -> bool:
+    """Ten digits, mobile or landline; toll-free and shared-cost numbers (1800, 1860) have
+    eleven, and no other Indian number opens with 1 past ten."""
+    return len(national) == 10 or (len(national) == 11 and national.startswith("1"))
+
+
 def normalize_phone(raw: str) -> str | None:
     """Best-effort E.164. Returns None rather than guessing a country: dialling a
     wrong-country number because we assumed a prefix is worse than dropping the lead
     into the needs-attention queue.
 
     WHAT IT ACCEPTS: an explicit `+` (the sender named a country, we take their word for
-    it but not their typos); a bare ten-digit Indian mobile; the same ten digits behind
-    India's `0` trunk prefix; and `91` + ten. Everything else is None.
+    it but not their typos, so an Indian number must have an Indian number's length); a bare
+    ten-digit Indian mobile; the same ten digits behind India's `0` trunk prefix; `91` + ten,
+    and the same behind the `00` a phone dials for `+`. Everything else is None.
 
     The other half of that promise is that what we DO return is dialable. Keeping every
     `+` in the string and then length-checking the result accepted `++91…` and
@@ -201,6 +210,10 @@ def normalize_phone(raw: str) -> str | None:
     elif text.startswith("+"):
         # The sender named a country; we take their word for it but not their typos.
         candidate = "+" + digits if 10 <= len(digits) <= 15 else None
+        if digits.startswith("91") and not _indian_length(digits[2:]):
+            # One digit short or long rings nobody, and as a do-not-call entry it protects
+            # nobody: counted with the numbers that could not be read, so it gets corrected.
+            candidate = None
     elif len(digits) == 10 and digits[0] in MOBILE_LEADING_DIGITS:
         candidate = _INDIA_PREFIX + digits
     elif len(digits) == 11 and digits[0] == "0" and digits[1] in MOBILE_LEADING_DIGITS:
@@ -226,6 +239,8 @@ def normalize_phone(raw: str) -> str | None:
         candidate = _INDIA_PREFIX + digits[1:]
     elif len(digits) == 12 and digits.startswith("91"):
         candidate = "+" + digits
+    elif len(digits) == 14 and digits.startswith("0091"):
+        candidate = "+" + digits[2:]
     else:
         candidate = None
     return candidate if candidate and _E164.match(candidate) else None
@@ -1060,7 +1075,8 @@ async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:
     * outside calling hours: the window's next opening in IST;
     * a maintenance drain: the window's announced end, or one `callbacks.service.RETRY_AFTER`
       re-check when no future end is known;
-    * the halt: one `RETRY_AFTER` re-check, because a halt announces no end. The call-back
+    * a call with them now, and the halt: one `RETRY_AFTER` re-check, because neither
+      announces an end. The call-back
       tick then re-defers by `RETRY_AFTER` while the halt holds, and settles it `missed`
       after `callbacks.service.GRACE`, so a long halt cannot ring somebody the next day.
 
@@ -1071,7 +1087,7 @@ async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:
     if rule == MAINTENANCE_DRAIN_RULE:
         ends_at = (await get_platform_status()).maintenance_ends_at
         earliest = ends_at if ends_at is not None and ends_at > now else now + RETRY_AFTER
-    elif rule == BIG_RED_SWITCH_RULE:
+    elif rule in (BIG_RED_SWITCH_RULE, PERSON_ON_A_CALL_RULE):
         earliest = now + RETRY_AFTER
     return next_window_opening(ist_wall_clock(earliest)).astimezone(UTC)
 

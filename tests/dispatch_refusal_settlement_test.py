@@ -53,6 +53,7 @@ from apps.api.compliance.service import (
     NO_ASSIGNMENT_RULE,
     PERSON_CONTACT_PACING_RULE,
     PERSON_LEVEL_REFUSALS,
+    PERSON_ON_A_CALL_RULE,
     TRUTHFUL_ANSWER_DRIFT_RULE,
     dial_refusal_for_agent_status,
 )
@@ -150,6 +151,7 @@ TRANSIENT_REFUSALS: dict[str, str] = {
     CAMPAIGN_WINDOW_CLOSED_RULE: "the clock reaches the campaign's own narrowed window",
     # D-1046: both lift at a known instant, and the contact waits exactly until it.
     PERSON_CONTACT_PACING_RULE: "the oldest of the person's calls today is 24 hours old",
+    PERSON_ON_A_CALL_RULE: "the call with the person ends",
     RECENTLY_CALLED_RULE: "the last call that reached the person is older than the skip",
 }
 

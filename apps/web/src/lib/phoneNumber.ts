@@ -49,6 +49,11 @@ export function asciiDigits(text: string): string {
   return out;
 }
 
+/** Ten digits; toll-free and shared-cost numbers (1800, 1860) have eleven. */
+function indianLength(national: string): boolean {
+  return national.length === 10 || (national.length === 11 && national.startsWith("1"));
+}
+
 /** E.164 from what was typed, or null when it cannot be read as a phone number. */
 export function normalizePhone(raw: string): string | null {
   const text = raw.trim();
@@ -61,6 +66,8 @@ export function normalizePhone(raw: string): string | null {
     candidate = INDIA + digits.slice(3);
   } else if (text.startsWith("+")) {
     candidate = digits.length >= 10 && digits.length <= 15 ? `+${digits}` : null;
+    // One digit short or long rings nobody.
+    if (digits.startsWith("91") && !indianLength(digits.slice(2))) candidate = null;
   } else if (digits.length === 10 && MOBILE_LEADING_DIGITS.includes(digits[0])) {
     candidate = INDIA + digits;
   } else if (digits.length === 11 && digits[0] === "0" && MOBILE_LEADING_DIGITS.includes(digits[1])) {
@@ -68,6 +75,8 @@ export function normalizePhone(raw: string): string | null {
     candidate = INDIA + digits.slice(1);
   } else if (digits.length === 12 && digits.startsWith("91")) {
     candidate = `+${digits}`;
+  } else if (digits.length === 14 && digits.startsWith("0091")) {
+    candidate = `+${digits.slice(2)}`;
   }
   return candidate !== null && E164.test(candidate) ? candidate : null;
 }

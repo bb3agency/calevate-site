@@ -235,6 +235,10 @@ async def account(engines: dict[str, NamedEngine]) -> AsyncIterator[Account]:
         await session.execute(
             text("UPDATE agents SET direction = 'both' WHERE id = :a"), {"a": agent_id}
         )
+        # More calls at once than any test here places: the account's own cap is not its subject.
+        await session.execute(
+            text("UPDATE organizations SET call_lines = 20 WHERE id = :t"), {"t": tenant_id}
+        )
     # An engine of ours speaks an opening line on every call it places.
     await _write_script(tenant_id, agent_id, opening=SCRIPT.opening_line)
     code, body = await _move(token, agent_id, "activate")

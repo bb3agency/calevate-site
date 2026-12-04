@@ -278,6 +278,15 @@ async def book_requested_callback(
     plan = await load_plan(session)
     policy = await load_callback_policy(session)
     named = caller_slot(extraction, call_at, now=moment, plan=plan, policy=policy)
+    if await callbacks.has_waiting_promise(
+        session,
+        agent_id=agent_id,
+        phone_e164=phone_e164,
+        after_call=call_id if named is not None else None,
+    ):
+        # They gave no new time, so the one they already have stands; or this is an old call
+        # read again and they have asked since. Booking too would ring them twice.
+        return None
     at = named if named is not None else default_slot(call_at, now=moment, plan=plan, policy=policy)
     # A campaign's own hours may be narrower than the platform's window.
     at = first_dial_not_before(at, await _campaign_hours(session, call_id))
@@ -301,6 +310,14 @@ async def book_requested_callback(
     )
     if booked is None:
         return None
+    if named is not None:
+        await callbacks.replace_earlier_promises(
+            session,
+            callback_id=booked[0],
+            call_id=call_id,
+            agent_id=agent_id,
+            phone_e164=phone_e164,
+        )
     log.info(
         "after_call_callback_booked",
         extra={

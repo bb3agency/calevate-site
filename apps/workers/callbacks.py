@@ -48,6 +48,7 @@ from apps.api.ingest.lead_policy import (
     new_lead_attempt,
     retry_still_wanted,
 )
+from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 from apps.workers.campaign_engine_agents import TEST_HOLDER_IDLE
 from apps.workers.engine_delivery import askable_handles, can_still_say
 
@@ -76,6 +77,11 @@ DIAL_FAILED_REASON = "The phone system would not place this call."
 #: ...and when every line the calling account allows was in use.
 LINES_BUSY_REASON = "All our phone lines were busy; we will try again shortly."
 
+#: ...and when the account itself had as many calls on as it may have at once.
+ACCOUNT_LINES_BUSY_REASON = (
+    "As many calls were on as your account can have at once; we will try again shortly."
+)
+
 #: ...and when the phone system has this person marked as not to be called.
 OPTED_OUT_REASON = "This number is marked as not to be called, so the call-back was not placed."
 
@@ -89,6 +95,7 @@ ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shor
 #: phone system could not be reached or was held for not answering (`engine/outage.py`).
 _WAIT_REFUSALS = {
     LINES_BUSY_RULE: LINES_BUSY_REASON,
+    CALL_LINES_BUSY_RULE: ACCOUNT_LINES_BUSY_REASON,
     CALLING_HOURS_RULE: CALLING_HOURS_REASON,
     **dict.fromkeys(ENGINE_DOWN_CODES, ENGINE_DOWN_REASON),
 }
