@@ -44,6 +44,12 @@ Nine audits went through every part of the product, and what they found was fixe
 - **One call at a time.** Nobody is rung while you are already on a call with them, and a new time
   given later replaces the earlier call-back. People not yet rung keep their turn when an update lands
   while a campaign is calling. A +91 number with a digit missing is shown as unreadable.
+- **Calls at once** holds for every call you place on the new engines; people who ring you are still
+  answered.
+- **Follow-ups.** A call that could not be placed no longer uses up a step. The message after a missed
+  call goes out after a campaign's last try again.
+- **Campaigns** whose number was given up go on from another of your numbers, and with none the check
+  says to get one.
 - **After a call.** A late or missing recording no longer holds up the campaign, your CRM, follow-ups
   or messages. When your phone company hides the caller, nothing is saved or sent under your own
   number. Connected systems hear every change of a call's result. Key moments show on every engine.
@@ -63,7 +69,7 @@ Nine audits went through every part of the product, and what they found was fixe
 - **Privacy.** Erasing a person also removes forwarded calls that hid their number. The notice for
   callers lists each detail by its name. The backup AI is never sent phone numbers.
 - **Security.** Resetting a password ends every session. API keys limited to certain agents see only
-  those agents' events. Links and secrets in addresses stay out of the server's logs.
+  those agents' events and call only from them. Links and secrets in addresses stay out of the server's logs.
 - **Switch engine (admin).** The engine chosen in the console is the one in use; nothing is edited on
   the server first. An engine is ready only once the phone line's price is recorded too. Every agent
   that could not be moved is kept and tried again. "This engine is gone" stops our checks asking it.
