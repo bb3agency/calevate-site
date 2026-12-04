@@ -276,28 +276,22 @@ def interrupted_problem(failure: BaseException, *, changed: bool = False) -> Pro
     (they can ask a shorter question), anything else that it stopped. `changed`: the run had
     already changed something or started a background task."""
     timed_out = isinstance(failure, TimeoutError | httpx.TimeoutException)
-    if changed:
-        return ProblemError(
-            kind="dependency",
-            code="copilot_timed_out" if timed_out else "copilot_interrupted",
-            title=TIMED_OUT_TITLE if timed_out else f"{ASSISTANT_NAME} stopped part-way",
-            detail=PART_DONE_DETAIL,
-            remediation=PART_DONE_REMEDIATION,
-        )
-    if isinstance(failure, TimeoutError | httpx.TimeoutException):
+    if timed_out:
         return ProblemError(
             kind="dependency",
             code="copilot_timed_out",
             title=TIMED_OUT_TITLE,
-            detail=TIMED_OUT_DETAIL,
-            remediation=TIMED_OUT_REMEDIATION,
+            detail=PART_DONE_DETAIL if changed else TIMED_OUT_DETAIL,
+            remediation=PART_DONE_REMEDIATION if changed else TIMED_OUT_REMEDIATION,
         )
     return ProblemError(
         kind="dependency",
         code="copilot_interrupted",
         title=f"{ASSISTANT_NAME} stopped part-way",
-        detail=f"{ASSISTANT_NAME} did not finish answering.",
-        remediation="Ask again — nothing on your screen was changed.",
+        detail=PART_DONE_DETAIL if changed else f"{ASSISTANT_NAME} did not finish answering.",
+        remediation=PART_DONE_REMEDIATION
+        if changed
+        else "Ask again — nothing on your screen was changed.",
     )
 
 
