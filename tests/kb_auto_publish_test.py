@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.kb import service, uploads
+from apps.api.kb import service, store, uploads
 from apps.api.main import app
 from apps.workers import kb_gloss, kb_ingest
 from calevate_shared.document_ingest import ExtractedText
@@ -142,6 +142,24 @@ async def test_an_older_version_never_overwrites_a_newer_one_out_of_queue_order(
 
     assert (await _source(tenant_id, v2["id"])).is_active is True
     assert (await _source(tenant_id, v1["id"])).is_active is False
+
+
+async def test_a_note_removed_before_its_publish_ran_stays_removed() -> None:
+    """The job may run late, or again: it must not put back what the owner took off."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
+    owner = await _member(tenant_id)
+    note = await _member_submission(tenant_id, agent_id, owner)
+    async with tenant_session(tenant_id) as session:
+        assert await store.remove_note(session, tenant_id=tenant_id, source_id=note["id"]) == 1
+
+    assert await _publish(tenant_id, note["id"]) == "superseded"
+    row = await _source(tenant_id, note["id"])
+    assert (row.status, row.is_active) == ("archived", False)
+
+    async with tenant_session(tenant_id) as session:
+        await store.restore_note(session, tenant_id=tenant_id, source_id=note["id"])
+    assert (await _source(tenant_id, note["id"])).is_active is True
 
 
 async def test_knowledge_added_before_the_agent_is_published_reaches_it_on_the_sweep(
