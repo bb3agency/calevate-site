@@ -360,3 +360,24 @@ def test_without_text_a_pdf_has_no_text_only_form() -> None:
     text_only = _attached().as_text_only()
     assert text_only is not None and text_only.pdfs == ()
     assert [item.name for item in text_only.texts] == ["menu.pdf (text only)"]
+
+
+async def test_a_pdf_question_stopped_midway_still_owes_what_it_cost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stop, or a closed panel, ends the run before its spend is handed over: the route reads
+    what was paid from `PaidTurns`, on the native leg and on the text one."""
+    for native, expected in (("ok", "native"), ("fail", "usual")):
+        legs = Legs(monkeypatch, native=native, usual="ok")
+        paid = service.PaidTurns()
+        run = service.run_copilot(
+            _payload(), tenant_leg=LEG, attached=_attached(), allow_azure=True, paid=paid
+        )
+        async for event in run:
+            if event.text and expected in event.text:
+                break
+        await run.aclose()  # type: ignore[attr-defined]
+        assert legs.calls[-1][0] == expected
+        owed = paid.outstanding()
+        assert owed is not None and owed.usage is not None and owed.model == MODEL
+        assert owed.usage.prompt_tokens == 600
