@@ -877,12 +877,41 @@ async def call_refused(session: AsyncSession, ref: CallbackRef, *, rule: str) ->
     await cancel_callbacks(session, [run.id], reason=STOPPED_SENTENCE)
 
 
+#: How long a run whose call nobody was rung for waits before its step is taken again, as a
+#: campaign's contact waits when the account was refused (`campaign_dispatch._SETTLE_REFUNDED`).
+NOT_RUNG_RETRY: Final = timedelta(minutes=30)
+
+
+async def _keep_step(session: AsyncSession, *, call_id: UUID) -> None:
+    """The phone company took this call and then would not place it for a reason of ours
+    (`not_placed_reason` `refused`): nobody was rung, so the run stays at its call step with
+    its tries. A try already on the books makes the call (`callbacks.settle_dialled` puts the
+    refused one back there); a run with none takes the step again."""
+    await session.execute(
+        text(
+            "UPDATE follow_up_runs r SET waiting_call_id = NULL, updated_at = now(), "
+            "wake_at = CASE WHEN EXISTS (SELECT 1 FROM scheduled_callbacks c "
+            "  WHERE c.status IN ('scheduled', 'dialing') "
+            "  AND left(c.source_execution_id, 10) = 'follow-up:' "
+            "  AND split_part(c.source_execution_id, ':', 2) = r.id::text) "
+            "  THEN NULL ELSE now() + make_interval(secs => :wait) END "
+            "WHERE r.waiting_call_id = :cid AND r.status = 'waiting'"
+        ),
+        {"cid": call_id, "wait": NOT_RUNG_RETRY.total_seconds()},
+    )
+
+
 async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
     """The runs this finished call moves on. Returns the ids to drive."""
     call = (
-        await session.execute(text("SELECT status FROM calls WHERE id = :cid"), {"cid": call_id})
+        await session.execute(
+            text("SELECT status, not_placed_reason FROM calls WHERE id = :cid"), {"cid": call_id}
+        )
     ).first()
     if call is None:
+        return []
+    if call[1] == "refused":
+        await _keep_step(session, call_id=call_id)
         return []
     answered = str(call[0]) == "completed"
     rows = (
@@ -1480,7 +1509,9 @@ async def start_for_call(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
                 "business_outcome, trial_call OR paid_test_call OR forwarding_test_id IS NOT NULL, "
                 "caller_id_hidden, (SELECT l.phone_e164 FROM leads l WHERE l.id = c.lead_id), "
                 "campaign_id, inbound_line_id "
-                "FROM calls c WHERE id = :cid AND NOT EXISTS (SELECT 1 FROM follow_up_runs r "
+                # A call nobody was rung for is not a call that ended.
+                "FROM calls c WHERE id = :cid AND c.not_placed_reason IS NULL "
+                "AND NOT EXISTS (SELECT 1 FROM follow_up_runs r "
                 "WHERE r.last_call_id = c.id OR r.waiting_call_id = c.id) AND NOT EXISTS ("
                 "SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = c.id AND "
                 "left(s.source_execution_id, 10) = 'follow-up:')"
