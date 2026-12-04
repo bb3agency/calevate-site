@@ -42,11 +42,11 @@ export function CallTalkShare({
             <span className="bg-brand" style={{ width: `${share.agent}%` }} />
             <span className="bg-ink-faint" style={{ width: `${share.caller}%` }} />
           </div>
-          <p aria-hidden className="mt-2 flex justify-between text-meta text-ink-muted">
-            <span>
+          <p aria-hidden className="mt-2 flex justify-between gap-3 text-meta text-ink-muted">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {agent} {share.agent}%
             </span>
-            <span>Caller {share.caller}%</span>
+            <span className="shrink-0">Caller {share.caller}%</span>
           </p>
         </Section>
       ) : null}

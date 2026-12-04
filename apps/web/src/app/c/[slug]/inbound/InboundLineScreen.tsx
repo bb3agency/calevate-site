@@ -103,6 +103,9 @@ import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
+import { ApiProblem } from "@/lib/api/client";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -304,6 +307,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const save = useUpdateInboundLine(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline" });
   const dirty = text.trim() !== line.main_task.trim();
+  useUnsavedGuard(editing && dirty);
   const cancel = () => {
     setText(line.main_task);
     save.reset();
@@ -455,6 +459,14 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       editButton.current?.focus({ preventScroll: true });
     });
   };
+  // A discarded draft leaves the page only once the holder is read again, so the view is
+  // brought back then, as it is after a save.
+  const discarded = useRef(false);
+  useEffect(() => {
+    if (!discarded.current || proposal) return;
+    discarded.current = false;
+    closeEditor();
+  });
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
   const keep = (next: CallScript, editedFrom: CallScript, proposalId?: string) =>
     save.mutate({ script: next, editedFrom, proposalId }, { onSuccess: closeEditor });
@@ -481,7 +493,10 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
-          onDiscard={() => stopFeedback.run(proposal.id)}
+          onDiscard={() => {
+            discarded.current = true;
+            stopFeedback.run(proposal.id);
+          }}
         >
           {proposal.fixes && (
             <p className="text-sm text-ink [overflow-wrap:anywhere]">Written to fix a mistake on calls: {proposal.fixes}.</p>
@@ -666,7 +681,7 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
         <ProblemNotice error={actions.error ?? new Error("The agent's actions did not load.")} onRetry={() => actions.refetch()} />
       ) : tools.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-body text-ink-muted">{line.agent_name} has no actions yet.</p>
+          <p className="min-w-0 [overflow-wrap:anywhere] text-body text-ink-muted">{line.agent_name} has no actions yet.</p>
           <Link href={setUp} className={SECONDARY_BUTTON_SM}>
             Set up actions
           </Link>
@@ -686,8 +701,8 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
               </li>
             ))}
           </ul>
-          <Link href={setUp} className={TEXT_ACTION_SM} title={refusal}>
-            Change {line.agent_name}&apos;s actions
+          <Link href={setUp} className={`${TEXT_ACTION_SM} max-w-full`} title={refusal}>
+            <span className="min-w-0 [overflow-wrap:anywhere]">Change {line.agent_name}&apos;s actions</span>
           </Link>
         </div>
       )}
@@ -823,8 +838,8 @@ function NumbersSection({
             <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
               {voice.name} is not taking calls, so callers hear nothing.
             </p>
-            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={SECONDARY_BUTTON_SM}>
-              Open {voice.name}
+            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">Open {voice.name}</span>
             </Link>
           </div>
         )}
@@ -930,6 +945,11 @@ function NumbersSection({
               </ActionButton>
             </div>
             {feedback.error != null && <ProblemNotice error={feedback.error} />}
+            {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
+              <Link href={href(`/c/${session.orgSlug}/verify-business`)} className={SECONDARY_BUTTON_SM}>
+                Verify your business
+              </Link>
+            )}
           </div>
         )}
       </div>

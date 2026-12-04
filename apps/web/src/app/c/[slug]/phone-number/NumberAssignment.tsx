@@ -67,7 +67,9 @@ export function NumberAssignment({
   const assign = useAssignNumber(session);
   const assignFeedback = useActionFeedback(assign, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "choose which agent uses a number");
-  const [agentId, setAgentId] = useState<string | null>(currentAgentId);
+  /** The choice not saved yet; undefined shows whichever agent the number is on now. */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const agentId = chosen === undefined ? currentAgentId : chosen;
 
   if (line !== null) {
     return (
@@ -89,6 +91,9 @@ export function NumberAssignment({
   const offered = agents.data.filter((agent) => agent.status !== "archived");
   const unlisted = agentId !== null && !offered.some((agent) => agent.id === agentId) ? agentId : null;
   const result = assign.data;
+  // The choice is kept even when the voice platform refused it, so the number already reads as
+  // this agent's and the way to connect it is to save the same choice again.
+  const notConnected = (result?.failed ?? 0) > 0 && result?.agent_id === agentId;
 
   return (
     <div className="space-y-3">
@@ -102,7 +107,7 @@ export function NumberAssignment({
             className={`${FIELD} sm:max-w-md`}
             value={agentId ?? NOBODY}
             disabled={!write.allowed}
-            onChange={(event) => setAgentId(event.target.value === NOBODY ? null : event.target.value)}
+            onChange={(event) => setChosen(event.target.value === NOBODY ? null : event.target.value)}
           >
             <option value={NOBODY}>No agent</option>
             {unlisted !== null && <option value={unlisted}>Deleted agent</option>}
@@ -115,8 +120,8 @@ export function NumberAssignment({
           <ActionButton
             variant="primary-sm"
             // A 200 whose binding the voice platform refused is a failure to the owner.
-            status={assignFeedback.status === "success" && (result?.failed ?? 0) > 0 ? "error" : assignFeedback.status}
-            disabled={!write.allowed || agentId === currentAgentId}
+            status={assignFeedback.status === "success" && notConnected ? "error" : assignFeedback.status}
+            disabled={!write.allowed || (agentId === currentAgentId && !notConnected)}
             title={write.reason ?? undefined}
             onClick={() => assignFeedback.run({ numberId, agentId, direction: null })}
             pendingLabel="Saving…"
@@ -146,7 +151,7 @@ export function NumberAssignment({
         </div>
       )}
 
-      {result && result.failed > 0 && (
+      {notConnected && (
         <NoticeBox tone="stop">
           <p>Could not connect it to that agent. Try again.</p>
         </NoticeBox>

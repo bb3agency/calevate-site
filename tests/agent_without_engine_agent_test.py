@@ -17,16 +17,18 @@ SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import lifecycle, publishing
+from apps.api.agents import engine_limits, lifecycle, publishing
 from apps.api.agents import service as agents_service
 from apps.api.campaigns import engine_numbers
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.inbound.publish import put_line_live
 from apps.api.main import app
 from apps.workers import healer
@@ -131,6 +133,46 @@ async def test_an_agent_already_holding_one_is_updated_in_place_with_the_setting
 
     assert await _publish(tenant_id, agent_id) == ref
     assert set(engine._agents) == {ref}
+
+
+async def test_an_agent_holding_none_can_be_set_to_make_calls_without_an_opening_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its openings are written on its campaigns and lines, so an engine that needs one to
+    place a call has nothing to refuse here, whatever `agents_hold_engine_agent` says."""
+    _fresh_engine()
+    tenant_id, agent_id, token = await _live_agent()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET engine_agent_ref = NULL, system_prompt_id = NULL, "
+                "live_prompt_id = NULL WHERE id = :a"
+            ),
+            {"a": agent_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE organizations SET notice_ai_enabled = false, "
+                "notice_recording_enabled = false WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+    monkeypatch.setattr(
+        engine_limits,
+        "hosted_agent_limits",
+        lambda engine: replace(hosted_agent_limits(engine), call_opening_required=True),
+    )
+
+    async with _client(_app()) as http:
+        saved = await http.patch(
+            f"/v1/agents/{agent_id}",
+            json={"direction": "both"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["direction"] == "both"
+    assert (await _agent_row(tenant_id, agent_id)).engine_agent_ref is None
 
 
 async def test_a_ref_less_publish_racing_a_delete_refuses(

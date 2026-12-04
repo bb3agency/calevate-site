@@ -28,6 +28,7 @@ import { momentsByTurn, shownMoments } from "@/lib/callMoments";
 import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
+import { fixDestination } from "../../campaigns/blockerCopy";
 import { isLive } from "../callColumns";
 
 import { AssistCard } from "./AssistCard";
@@ -444,12 +445,17 @@ export function CallDetailScreen({
           <CallVerdict
             detail={detail}
             callbackControls={
-              detail.callback?.status === "scheduled" && write.allowed ? (
-                <CallbackControls session={session} callback={detail.callback} />
+              detail.callback && write.allowed ? (
+                <CallbackControls
+                  session={session}
+                  callback={detail.callback}
+                  onGone={() => document.getElementById("call-verdict")?.focus({ preventScroll: true })}
+                />
               ) : null
             }
             action={
               <CallBackAction
+                fix={fixDestination(eligibility.data?.rule ?? "", (path) => href(`/c/${slug}${path}`), detail.agent_id)}
                 eligibility={eligibility}
                 callHref={href(makeCallHref(session.orgSlug, { call: callId }))}
                 write={write}

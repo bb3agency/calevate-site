@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { ModalDialog } from "./modalDialog";
-import { ActionButton, type FeedbackStatus } from "./arc/feedback";
+import { ActionButton, retryCanCure, type FeedbackStatus } from "./arc/feedback";
 import { ProblemNotice } from "./ui";
 
 /**
@@ -102,6 +102,8 @@ export function ConfirmDialog({
           <ActionButton
             variant="danger"
             status={shown}
+            // A refusal the server calls final never wears "Try again".
+            retryable={retryCanCure(error)}
             pendingLabel={pendingLabel}
             successLabel={successLabel}
             onClick={onConfirm}

@@ -144,15 +144,26 @@ export function defaultCallbackSlot(today: ISODate = todayIST(), nowMin: number 
   return { day: addDays(today, 1), minutes: 10 * 60 };
 }
 
+/** The slot a booked call-back is moved from: its own day, at its time or the next one offered.
+ *  One whose time has passed starts from the first sensible choice instead. */
+function slotOf(at: string, today: ISODate): { day: ISODate; minutes: number } {
+  const ist = new Date(Date.parse(at) + 330 * 60_000);
+  const day = ist.toISOString().slice(0, 10);
+  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  if (day < today) return defaultCallbackSlot(today);
+  const slot = callbackSlots(day, today).find((m) => m >= minutes);
+  return slot === undefined ? defaultCallbackSlot(today) : { day, minutes: slot };
+}
+
 /**
  * The day and time of a call-back, offering only the slots the server accepts. `check()`
  * shows what is missing and returns the instant (`…+05:30`) or null; `fields` is the pair
  * of controls, side by side from `sm`. Shared by "Call back later" and the Call-backs
- * screen's Move, so both offer the same times.
+ * screen's Move, so both offer the same times. `from` is the booked time being moved.
  */
-export function useCallbackWhen(): { fields: ReactNode; check: () => string | null } {
+export function useCallbackWhen(from?: string): { fields: ReactNode; check: () => string | null } {
   const today = todayIST();
-  const [initial] = useState(() => defaultCallbackSlot(today));
+  const [initial] = useState(() => (from ? slotOf(from, today) : defaultCallbackSlot(today)));
   const [day, setDay] = useState<ISODate | null>(initial.day);
   const [minutes, setMinutes] = useState<number>(initial.minutes);
   const [tried, setTried] = useState(false);

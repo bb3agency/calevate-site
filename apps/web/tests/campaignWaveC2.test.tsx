@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { AddCallLine } from "@/app/c/[slug]/phone-number/AddCallLine";
 import { phonesIn } from "@/app/c/[slug]/campaigns/LeaveOut";
+import { looksLikeIndianNumber } from "@/components/forwarding/ExistingNumberGuide";
 import { estimateWords, holidaysWords, receiptLines } from "@/app/c/[slug]/campaigns/campaignSummary";
 import type { MyCallLines, SelfServeLines } from "@/lib/api/callLines";
 import type { CostEstimate } from "@/lib/api/campaigns";
@@ -86,6 +87,16 @@ describe("leaving people out", () => {
       "+91 90000 00001",
     ]);
     expect(phonesIn("9876543210\t9123456789")).toEqual(["9876543210", "9123456789"]);
+  });
+
+  it("reads numbers typed in another script's digits", () => {
+    const telugu = (digits: string) => digits.replace(/\d/g, (d) => String.fromCodePoint(0x0c66 + Number(d)));
+    expect(phonesIn(`${telugu("98765 43210")}
+${telugu("9123456789")}`)).toEqual([
+      telugu("98765 43210"),
+      telugu("9123456789"),
+    ]);
+    expect(looksLikeIndianNumber(telugu("98765 43210"))).toBe(true);
   });
 
   it("splits numbers a space alone separates", () => {

@@ -301,7 +301,11 @@ export function TopUp({ session }: { session: Session }) {
             choice={choice}
             onChoose={choose}
             amount={amount}
-            onAmount={setAmount}
+            onAmount={(next) => {
+              setAmount(next);
+              // A new figure is a changed choice too: it withdraws the order for the old one.
+              if (next !== amount) choose(CUSTOM);
+            }}
             band={band}
             disabled={!write.allowed || busy}
             selected={selected}

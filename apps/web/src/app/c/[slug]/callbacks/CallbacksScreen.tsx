@@ -528,6 +528,7 @@ export function CallbacksScreen() {
         <MoveCallbackDialog
           title={moving.one ? undefined : `Move ${plural(moving.ids.length, "call-back", "call-backs")}`}
           confirmLabel={moving.one ? undefined : "Move them"}
+          from={moving.one?.requested_at}
           description={
             moving.one ? (
               <>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarClock, PhoneOff } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
 import { useCallbackWhen } from "@/components/calls/followUpActions";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ModalDialog } from "@/components/modalDialog";
@@ -60,6 +60,7 @@ export function MoveCallbackDialog({
   title = "Move this call-back",
   description,
   confirmLabel = "Move it",
+  from,
   status,
   error,
   onClose,
@@ -68,12 +69,14 @@ export function MoveCallbackDialog({
   title?: string;
   description: ReactNode;
   confirmLabel?: string;
+  /** The time it is booked for now, which the picker starts from. */
+  from?: string;
   status: ReturnType<typeof useActionFeedback>["status"];
   error: unknown;
   onClose: () => void;
   onMove: (at: string) => void;
 }) {
-  const when = useCallbackWhen();
+  const when = useCallbackWhen(from);
   const submit = () => {
     const at = when.check();
     if (at) onMove(at);
@@ -82,13 +85,16 @@ export function MoveCallbackDialog({
     <ModalDialog
       title={title}
       description={description}
-      onClose={onClose}
+      // As `ConfirmDialog`: closing mid-write would hide what came of it.
+      onClose={() => {
+        if (status !== "pending") onClose();
+      }}
       actions={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={status === "pending"}>
             Keep the time
           </ActionButton>
-          <ActionButton status={status} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
+          <ActionButton status={status} retryable={retryCanCure(error)} successLabel="Moved" pendingLabel="Moving…" onClick={submit}>
             {confirmLabel}
           </ActionButton>
         </>
@@ -109,13 +115,20 @@ export function MoveCallbackDialog({
   );
 }
 
-/** Move and Cancel, beside the time of a call-back that is still waiting. */
+/**
+ * Move and Cancel, beside the time of a call-back that is still waiting. Kept mounted once it
+ * is not: a page that learns meanwhile that it is ringing must not take away an open dialog
+ * with the reason in it.
+ */
 export function CallbackControls({
   session,
   callback,
+  onGone,
 }: {
   session: Session;
-  callback: { id: string; due_at: string };
+  callback: { id: string; due_at: string; status: string };
+  /** The buttons left after being used: put the keyboard somewhere that says what happened. */
+  onGone?: () => void;
 }) {
   const [open, setOpen] = useState<"cancel" | "move" | null>(null);
   const cancel = useCancelCallback(session);
@@ -129,7 +142,20 @@ export function CallbackControls({
     errorDisplay: "inline",
     successToast: (row) => `Moved to ${formatIST(row.requested_at)}`,
   });
+  const waiting = callback.status === "scheduled";
+  const used = useRef(false);
+  useEffect(() => {
+    if (waiting || open !== null || !used.current) return;
+    used.current = false;
+    onGone?.();
+  }, [waiting, open, onGone]);
+  const show = (dialog: "cancel" | "move") => {
+    used.current = true;
+    setOpen(dialog);
+  };
   const close = () => {
+    // Closed without a try, so nothing changed; after a refusal the buttons may be gone.
+    used.current = cancel.isError || move.isError;
     cancel.reset();
     move.reset();
     setOpen(null);
@@ -137,24 +163,26 @@ export function CallbackControls({
   const due = formatIST(callback.due_at);
   return (
     <>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <ActionButton
-          variant="secondary-sm"
-          onClick={() => setOpen("move")}
-          className="whitespace-nowrap max-sm:min-h-11"
-        >
-          <CalendarClock aria-hidden className="h-3.5 w-3.5" />
-          Move
-        </ActionButton>
-        <ActionButton
-          variant="secondary-sm"
-          onClick={() => setOpen("cancel")}
-          className="whitespace-nowrap max-sm:min-h-11"
-        >
-          <PhoneOff aria-hidden className="h-3.5 w-3.5" />
-          Cancel call-back
-        </ActionButton>
-      </div>
+      {waiting && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ActionButton
+            variant="secondary-sm"
+            onClick={() => show("move")}
+            className="whitespace-nowrap max-sm:min-h-11"
+          >
+            <CalendarClock aria-hidden className="h-3.5 w-3.5" />
+            Move
+          </ActionButton>
+          <ActionButton
+            variant="secondary-sm"
+            onClick={() => show("cancel")}
+            className="whitespace-nowrap max-sm:min-h-11"
+          >
+            <PhoneOff aria-hidden className="h-3.5 w-3.5" />
+            Cancel call-back
+          </ActionButton>
+        </div>
+      )}
       {open === "cancel" && (
         <CancelCallbackDialog
           status={cancelFeedback.status}
@@ -169,11 +197,19 @@ export function CallbackControls({
       )}
       {open === "move" && (
         <MoveCallbackDialog
+          from={callback.due_at}
           description={`Now due ${due}. Pick a time, ${windowWords()}.`}
           status={moveFeedback.status}
           error={move.error}
           onClose={close}
-          onMove={(at) => move.mutate({ callbackId: callback.id, at }, { onSuccess: () => setOpen(null) })}
+          onMove={(at) =>
+            move.mutate({ callbackId: callback.id, at }, {
+              onSuccess: () => {
+                used.current = false;
+                setOpen(null);
+              },
+            })
+          }
         />
       )}
     </>

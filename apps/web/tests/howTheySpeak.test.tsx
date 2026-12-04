@@ -300,6 +300,29 @@ describe("Company training", () => {
     expect(screen.queryByRole("link", { name: "Open Campaigns" })).toBeNull();
   });
 
+  it("asks before a reload throws away what is typed, in either box", async () => {
+    const asksToStay = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await renderClientPage(<HowTheySpeak />, {
+      "/v1/me": OWNER,
+      [PATH]: training({ training: "Address people as sir or madam.", version: 3 }),
+    });
+    const overview = await screen.findByRole("textbox", { name: "About the business" });
+    expect(asksToStay()).toBe(false);
+    fireEvent.change(overview, { target: { value: "We build flats." } });
+    expect(asksToStay()).toBe(true);
+    fireEvent.change(overview, { target: { value: "" } });
+    expect(asksToStay()).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit training" }));
+    expect(asksToStay()).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Training" }), { target: { value: "Be warm." } });
+    expect(asksToStay()).toBe(true);
+  });
+
   it("offers no way out for a refusal that is not about a script's length", async () => {
     await renderClientPage(<HowTheySpeak />, {
       "/v1/me": OWNER,

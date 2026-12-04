@@ -146,6 +146,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "calling-numbers",
     // Our filing of the numbers clients authorise (D-941 amended), `a2p_number_filings`.
     "admin/calling-number-filings",
+    // Confirming a new number writes the same declaration, and the journey moves on from it.
+    "new-number",
+    "admin/new-numbers",
     "outbound-consent-policy",
     // The agreements screen lists the pledge among what stops outgoing calls.
     "legal-readiness",
@@ -260,6 +263,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "agents-archived",
     // Inbound lines, the sources each is written from (D-997) and what each notes (D-1028).
     "inbound-lines",
+    // A new number's journey waits for a live line or agent to answer it (D-1099).
+    "new-number",
+    "admin/new-numbers",
     "line-notes",
     // The saved versions of a line's script, written with the line row (D-1039).
     "script-versions",
@@ -380,6 +386,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "campaign-check",
     "admin/campaign-check",
     "own-numbers",
+    // A new number's journey starts with the verified business and its certificate (D-1099).
+    "new-number",
+    "admin/new-numbers",
     "deletion-request",
     "deletion-requests",
     "rights-desk",

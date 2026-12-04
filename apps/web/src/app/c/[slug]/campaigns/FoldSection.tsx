@@ -85,7 +85,7 @@ const TONE: Record<FoldTone, { edge: string; title: string; chip: string; icon: 
   agent: { edge: "border-l-series-3", title: "text-series-3", chip: "bg-series-3/10 text-series-3", icon: Bot },
   test: { edge: "border-l-series-6", title: "text-series-6", chip: "bg-series-6/10 text-series-6", icon: PhoneCall },
   compliance: { edge: "border-l-warn", title: "text-warn", chip: "bg-warn-soft text-warn", icon: ShieldCheck },
-  add: { edge: "border-l-series-1", title: "text-series-1", chip: "bg-series-1/10 text-series-1", icon: UserPlus },
+  add: { edge: "border-l-series-1", title: "text-brand-strong", chip: "bg-series-1/10 text-series-1", icon: UserPlus },
   people: { edge: "border-l-series-4", title: "text-series-4", chip: "bg-series-4/10 text-series-4", icon: Users },
   settings: { edge: "border-l-ink", title: "text-ink", chip: "bg-ink/[0.07] text-ink", icon: SlidersHorizontal },
   // A running campaign's page.

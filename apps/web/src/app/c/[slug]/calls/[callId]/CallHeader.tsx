@@ -58,7 +58,7 @@ export function CallHeader({
           them without parsing separators. */}
       <ul aria-label="About this call" className="mt-1.5 flex flex-wrap items-center gap-1.5">
         {facts.map((fact) => (
-          <li key={fact} className="rounded-md bg-surface-muted px-2 py-0.5 text-meta tabular-nums text-ink-muted">
+          <li key={fact} className="min-w-0 rounded-md bg-surface-muted px-2 py-0.5 text-meta tabular-nums text-ink-muted [overflow-wrap:anywhere]">
             {fact}
           </li>
         ))}

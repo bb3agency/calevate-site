@@ -9,6 +9,7 @@ import { useShellWallet } from "@/lib/api/wallet";
 import { useKycRecord, type KycRecord } from "@/lib/api/kyc";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
+import { useScrollToHash } from "@/lib/scrollToHash";
 
 import { AboutVerification } from "./About";
 import { CallingNumbers } from "./CallingNumbers";
@@ -84,6 +85,9 @@ export default function VerifyBusinessPage() {
 
   const declaration = useCallingNumbers(session);
   const pageFacts = useVerifyBusinessCopilot(kyc, pledge, dlt, outgoingOpen, declaration);
+
+  // "Confirm it" and "Accept the pledge" elsewhere name a section further down this page.
+  useScrollToHash(!kyc.isLoading && !pledge.isLoading && !declaration.isLoading);
 
   if (kyc.isLoading || pledge.isLoading) return <Skeleton rows={8} />;
 

@@ -142,6 +142,14 @@ describe("live topics → query families", () => {
     expect(Object.keys(STATIC_FAMILIES).filter((family) => ALL_LIVE_FAMILIES.has(family))).toEqual([]);
   });
 
+  it("moves a new number's journey with each row its step is read from", () => {
+    // `new_numbers.read_journey`: the verified business, the confirmed caller ID, the live line,
+    // and the number itself.
+    for (const topic of ["account", "campaigns", "agents", "numbers"] as const) {
+      expect(TOPIC_FAMILIES[topic], topic).toEqual(expect.arrayContaining(["new-number", "admin/new-numbers"]));
+    }
+  });
+
   it("speaks exactly the server's topics", () => {
     const source = readFileSync(API_TOPICS, "utf8");
     const block = /Topic = Literal\[([^\]]*)\]/.exec(source);

@@ -72,8 +72,8 @@ export function CreatedPanel({ agent, slug }: { agent: { id: string; name: strin
       <p className="mt-1 max-w-prose text-body text-ink-muted">{NEW_AGENT.createdHint}</p>
       <div className="mt-6 space-y-4">
         <GiveItAJob agentId={agent.id} slug={slug} />
-        <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={TEXT_ACTION}>
-          Open {agent.name}
+        <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
+          <span className="min-w-0 [overflow-wrap:anywhere]">Open {agent.name}</span>
         </Link>
       </div>
     </section>

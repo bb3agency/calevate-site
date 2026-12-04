@@ -198,10 +198,12 @@ function NumberCard({
     ? null
     : agent === undefined
       ? "Pick an agent to use this number."
-      : agent.direction === "inbound"
+      : agent.direction === "inbound" || (receivesOnly && answers)
         ? `${agent.name} answers calls to this number.`
         : agent.direction === "outbound"
-          ? `${agent.name} calls out from this number.`
+          ? receivesOnly
+            ? `${agent.name} can no longer call out from this number.`
+            : `${agent.name} calls out from this number.`
           : `${agent.name} answers calls to this number and calls out from it.`;
   return (
     <div className="space-y-3 border-b border-line py-5 last:border-b-0">

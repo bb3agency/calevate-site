@@ -249,6 +249,36 @@ describe("one inbound line", () => {
     expect(await screen.findByText("Give the line a short name.")).toBeTruthy();
   });
 
+  it("puts the keyboard back on the script once Pip's draft is discarded", async () => {
+    const proposal = {
+      id: "prop-1",
+      status: "ready" as const,
+      script: { ...SCRIPT, opening_line: "Namaskaram, thanks for calling Sri Clinic." },
+      base_script: EMPTY_SCRIPT,
+      left_out: [],
+      disclosure: null,
+      note: null,
+      reason: null,
+      why: {},
+      fixes: null,
+      requested_at: "2026-11-16T04:05:00Z",
+    };
+    let gone = false;
+    await renderClientPage(
+      <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
+      lineRoutes(line({ main_task: "Book visits." }), {
+        [`/v1/inbound-lines/${LINE_ID}`]: () =>
+          line({ main_task: "Book visits.", script: proposal.script, proposal: gone ? null : proposal }),
+        [`DELETE /v1/inbound-lines/${LINE_ID}/proposal/prop-1`]: () => {
+          gone = true;
+          return null;
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit script" })));
+  });
+
   it("keeps Pip's draft by its proposal id, which saves and puts it live", async () => {
     const proposal = {
       id: "prop-1",
@@ -290,6 +320,23 @@ describe("one inbound line", () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/actions`)).toEqual({ off: ["send_price_list"] });
+  });
+
+  it("gives the way to verify when a number waits for the business check", async () => {
+    await renderClientPage(
+      linePage(),
+      lineRoutes(line(), {
+        [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: problem(422, {
+          type: "https://calevate.tech/problems/number_not_activated",
+          title: "We cannot do that",
+          detail: "We have not yet verified this business's identity.",
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add a number" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move it here" }));
+    const verify = await screen.findByRole("link", { name: "Verify your business" });
+    expect(verify.getAttribute("href")).toBe("/c/acme/verify-business");
   });
 
   it("adds a number and says which line it moves from", async () => {

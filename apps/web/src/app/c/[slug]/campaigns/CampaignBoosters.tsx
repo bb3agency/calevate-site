@@ -64,6 +64,7 @@ import { SlotsFullProblem, isSlotsFull } from "./SlotHolders";
 import { agentSectionId } from "./campaignSections";
 import { AgentChoice } from "./NewCampaignSteps";
 import { TestCallList } from "./TestCallList";
+import { asciiDigits } from "@/lib/phoneNumber";
 
 type Common = {
   slug: string;
@@ -192,7 +193,7 @@ export function TestCallForm({
     setMine(false);
   };
   const result = call.data;
-  const digits = number.replace(/\D/g, "");
+  const digits = asciiDigits(number);
   const typed = digits.length >= 10;
   const isSaved = numbers.some(
     (n) => n.replace(/\D/g, "").endsWith(digits.slice(-10)) && typed,

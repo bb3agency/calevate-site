@@ -27,10 +27,12 @@ export const apiKeyKeys = {
     ["api-keys", org, "activity", keyId ?? "all", failed] as const,
 };
 
-export function useApiKeys(session: Session): UseQueryResult<ApiKeys> {
+/** `enabled`: the keys and their log are the owner's to read, so nobody else asks. */
+export function useApiKeys(session: Session, enabled: boolean): UseQueryResult<ApiKeys> {
   return useQuery({
     queryKey: apiKeyKeys.all(session.orgSlug),
     queryFn: () => apiRequest<ApiKeys>(session, PATH),
+    enabled,
   });
 }
 
@@ -38,6 +40,7 @@ export function useApiActivity(
   session: Session,
   keyId: string | null,
   failed: boolean,
+  enabled: boolean,
 ): UseQueryResult<{ requests: ApiActivity[] }> {
   const query = new URLSearchParams();
   if (keyId) query.set("key_id", keyId);
@@ -47,6 +50,7 @@ export function useApiActivity(
     queryKey: apiKeyKeys.activity(session.orgSlug, keyId, failed),
     queryFn: () => apiRequest<{ requests: ApiActivity[] }>(session, `${PATH}/activity${suffix}`),
     refetchInterval: untilRefused(30_000),
+    enabled,
   });
 }
 

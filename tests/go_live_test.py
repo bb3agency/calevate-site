@@ -37,7 +37,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.thinnest import AGENT_ALLOWANCE_USED
-from apps.api.go_live import moves
+from apps.api.go_live import guide, moves
 from apps.api.main import app
 from apps.api.tenancy.engine_workspace import WorkspaceRow, active_workspaces
 from apps.workers import agent_moves, workspace_walk
@@ -77,8 +77,9 @@ def alarms(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, str]]]:
 
 @pytest.fixture
 def workspaces_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The settings name the fake engine; the move's own guard asks for workspaces."""
+    """The settings name the fake engine; the move's own guard and the guide ask for workspaces."""
     monkeypatch.setattr(agent_moves, "engine_has_workspaces", lambda *a: True)
+    monkeypatch.setattr(guide, "engine_has_workspaces", lambda *a: True)
 
 
 async def _new_agent(tenant_id: UUID, name: str, voice: str) -> UUID:
@@ -857,7 +858,7 @@ async def _owner_headers(tenant_id: UUID) -> dict[str, str]:
 
 
 async def test_the_first_payment_owes_the_guide_until_it_is_put_aside(
-    hosted_rows: CatalogueRows,
+    hosted_rows: CatalogueRows, workspaces_on: None
 ) -> None:
     tenant_id, agent_id = await _agent()
     tenant = UUID(str(tenant_id))
