@@ -58,8 +58,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable, hold_agent_for_campaign_start
 from apps.api.agents.service import (
+    NEEDS_A_NUMBER_RULES,
     NUMBER_INBOUND_ONLY_REASON,
     NUMBER_INBOUND_ONLY_RULE,
+    NUMBER_MISSING_REASON,
+    NUMBER_MISSING_RULE,
     NUMBER_NOT_ON_CARRIER_REASON,
     NUMBER_NOT_ON_CARRIER_RULE,
     caller_lines,
@@ -353,6 +356,8 @@ class _CampaignFacts:
     #: The number is on another engine's account than the campaign is on, or was given up, and
     #: another of the client's numbers makes its calls instead (`agents.service._chosen_line`).
     another_number_calls: bool = False
+    #: It chose no number, and the client has none its calls could be made from.
+    no_number: bool = False
 
     @property
     def dialler_scope(self) -> str | None:
@@ -392,6 +397,11 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
     # Only asked when the agent holds no engine agent of its own (D-1019): the campaign's own
     # engine agent is then made in the client's workspace.
     client_workspace = None if row[13] else await resolve_workspace(session, UUID(str(row[14])))
+    callable_lines = (
+        await caller_lines(session, agent_id=row[3], workspace=client_workspace)
+        if outbound_number_provider() is not None
+        else None
+    )
     stood_in = row[2] is not None and await number_stayed_behind(session, row[2])
     return _CampaignFacts(
         status=str(row[0]),
@@ -410,7 +420,12 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         agent_engine_ref=row[13],
         client_workspace=client_workspace,
         another_number_calls=stood_in
-        and bool(await caller_lines(session, agent_id=row[3], workspace=client_workspace)),
+        and bool(
+            await caller_lines(session, agent_id=row[3], workspace=client_workspace)
+            if callable_lines is None
+            else callable_lines
+        ),
+        no_number=row[2] is None and callable_lines == [],
     )
 
 
@@ -515,6 +530,8 @@ def _channel_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     if misclassified is not None:
         blockers.append(misclassified)
 
+    if facts.no_number:
+        return [*blockers, LaunchBlocker(NUMBER_MISSING_RULE, NUMBER_MISSING_REASON)]
     if facts.number_id is None or facts.another_number_calls:
         return blockers
     # Any of the client's numbers may carry any of its agents' calls (founder, 4 Nov 2026):
@@ -776,7 +793,7 @@ async def _number_stops_it(
     """Why the number this campaign rings from stops every one of its calls, or None."""
     facts = await _campaign_facts(session, campaign_id)
     for blocker in _channel_blockers(facts):
-        if blocker.rule == NUMBER_NOT_ON_CARRIER_RULE:
+        if blocker.rule in NEEDS_A_NUMBER_RULES:
             return blocker
     return await _unconfirmed_number(session, tenant_id=tenant_id, campaign_id=campaign_id)
 
@@ -829,7 +846,7 @@ async def not_calling_reasons(
     if refused_agent is not None:
         found.append(LaunchBlocker(*refused_agent))
     found.extend(await dispatch_blockers(session, tenant_id=tenant_id, campaign_id=campaign_id))
-    if not any(blocker.rule == NUMBER_NOT_ON_CARRIER_RULE for blocker in found):
+    if not any(blocker.rule in NEEDS_A_NUMBER_RULES for blocker in found):
         unconfirmed = await _asked_where_it_calls(
             session, tenant_id=tenant_id, campaign_id=campaign_id
         )
@@ -1686,7 +1703,8 @@ async def launch_blockers(
         own_number_attested=False,
         number_id=facts.number_id,
     )
-    if undeclared is not None:
+    # With no number to call from there is none to confirm: the one fix is to get one.
+    if undeclared is not None and not any(b.rule in NEEDS_A_NUMBER_RULES for b in blockers):
         blockers.append(LaunchBlocker(*undeclared))
 
     # SEC-COMP §3, third bullet, NATIONAL half. Refused rather than warned about,

@@ -6373,6 +6373,10 @@ _AGENT_CALLER_ID_SQL = (
 #: The rules the dial gate refuses a header under when the engine presents only its numbers.
 NUMBER_NOT_ON_CARRIER_RULE: Final = "number_not_on_carrier"
 NUMBER_INBOUND_ONLY_RULE: Final = "number_inbound_only"
+#: No number was chosen and the client has none that can make calls.
+NUMBER_MISSING_RULE: Final = "number_missing"
+#: The refusals a new number lifts by itself, and confirming one does not.
+NEEDS_A_NUMBER_RULES: Final = frozenset({NUMBER_NOT_ON_CARRIER_RULE, NUMBER_MISSING_RULE})
 
 #: How an operator may have typed a number provider's name into `phone_numbers.provider`,
 #: mapped to the name (`calevate_shared.carrier.NumberProvider`). Any other name records NULL.
@@ -6421,6 +6425,9 @@ def outbound_number_provider() -> str | None:
 NUMBER_NOT_ON_CARRIER_REASON = (
     "This campaign's calling number cannot make its calls any more, and you have no other "
     "number that can. Get a new number for outgoing calls, and the campaign goes on by itself."
+)
+NUMBER_MISSING_REASON = (
+    "You have no phone number this campaign can call from. Get a number for outgoing calls."
 )
 NUMBER_INBOUND_ONLY_REASON = (
     "This agent's calling number is set up for incoming calls only, so it cannot place "
@@ -8653,8 +8660,11 @@ __all__ = [
     "INBOUND_SILENCE_TRUTHFUL_ANSWER",
     "KNOWLEDGE_PUBLISH_IN_PROGRESS",
     "LINE_HOLDER_IDLE_WHERE",
+    "NEEDS_A_NUMBER_RULES",
     "NUMBER_INBOUND_ONLY_REASON",
     "NUMBER_INBOUND_ONLY_RULE",
+    "NUMBER_MISSING_REASON",
+    "NUMBER_MISSING_RULE",
     "NUMBER_NOT_ON_CARRIER_REASON",
     "NUMBER_NOT_ON_CARRIER_RULE",
     "NUMBER_ON_INBOUND_LINE_CODE",

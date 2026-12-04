@@ -507,6 +507,50 @@ async def test_a_running_campaign_whose_number_was_given_up_says_so_until_there_
     assert rings_from == await _e164(account, another)
 
 
+async def test_a_campaign_with_no_number_at_all_is_told_to_get_one(
+    account: Account,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check said to confirm the calling numbers of a client that has none to confirm."""
+    monkeypatch.setattr("apps.api.compliance.autodialer.enforcement_active", lambda: True)
+    await _exec(
+        account, "UPDATE campaigns SET number_id = NULL WHERE id = :c", c=account.campaign_id
+    )
+    await _exec(account, "UPDATE phone_numbers SET released_at = now()")
+
+    async def about_numbers() -> tuple[list[str], list[str], list[str]]:
+        async with tenant_session(account.tenant_id) as session:
+            asked = {"tenant_id": account.tenant_id, "campaign_id": account.campaign_id}
+            before = await campaigns.launch_blockers(session, **asked)
+            while_running = await campaigns.not_calling_reasons(
+                session, **asked, agent_status="live"
+            )
+            listed = await campaigns.campaigns_stopped_by_their_number(
+                session, tenant_id=account.tenant_id
+            )
+        return (
+            [b.rule for b in before if b.rule.startswith(("number_", "a2p_"))],
+            [b.rule for b in while_running if b.rule.startswith(("number_", "a2p_"))],
+            [c.rule for c in listed],
+        )
+
+    await _exec(
+        account,
+        "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status) "
+        "VALUES (:i, :t, :c, '+919000000123', 'pending')",
+        i=uuid7(),
+        t=account.tenant_id,
+        c=account.campaign_id,
+    )
+    missing = [agents_service.NUMBER_MISSING_RULE]
+    assert await about_numbers() == (missing, missing, missing)
+
+    await _number_on(account, "bolna", line=False)
+    before, running, listed = await about_numbers()
+    assert before == running == listed
+    assert before and before[0].startswith("a2p_"), "now there is one to confirm"
+
+
 async def test_a_campaign_waits_on_the_holds_of_the_engine_it_would_dial_on(
     account: Account,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
