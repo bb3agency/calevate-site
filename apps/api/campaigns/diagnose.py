@@ -51,8 +51,12 @@ def _id_column(kind: HolderKind) -> str:
 
 
 def _real_calls(kind: HolderKind) -> str:
-    """The holder kind's calls that are not the owner's test calls."""
-    return "TRUE" if kind == "campaign" else "NOT (c.trial_call OR c.paid_test_call)"
+    """The holder kind's calls that are not the owner's test calls or our forwarding checks."""
+    return (
+        "TRUE"
+        if kind == "campaign"
+        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
+    )
 
 
 def _holder_calls(kind: HolderKind) -> str:
