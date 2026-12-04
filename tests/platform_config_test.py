@@ -110,6 +110,29 @@ async def test_the_environment_beats_the_store() -> None:
     assert stored == {}
 
 
+async def test_the_engine_chosen_in_the_console_beats_the_one_in_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Production's `.env` names its engine. With nothing saved that is the one in use, so there is
+    no moment on the test double, and a switch needs no edit on the server (D-1103)."""
+    monkeypatch.setenv("ENGINE", "thinnest")
+
+    def reported() -> tuple[str, str]:
+        return get_settings().engine, next(
+            f.source for f in pc.describe(get_settings()) if f.key == "engine"
+        )
+
+    await _drop_row("engine")
+    await pc.refresh(force=True)
+    assert reported() == ("thinnest", "env")
+    await _write_row("engine", '"bolna"')
+    try:
+        await pc.refresh(force=True)
+        assert reported() == ("bolna", "db")
+    finally:
+        await _drop_row("engine")
+
+
 async def test_a_key_absent_from_the_environment_resolves_from_the_store() -> None:
     assert pc._resolve({DEMO_KEY: "9.50"}, {}) == {DEMO_KEY: Decimal("9.50")}
 

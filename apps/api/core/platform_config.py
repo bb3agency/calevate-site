@@ -88,6 +88,7 @@ from apps.api.core.settings import (
     apply_platform_overrides,
     effective_env,
     env_declares,
+    env_fixes,
     env_var_for,
 )
 from apps.api.db.session import untenanted_session
@@ -1490,7 +1491,7 @@ def _resolve(rows: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, A
             # that the model has never had. Loud, and skipped.
             log.warning("platform_config_row_unmanaged", extra={"config_key": key})
             continue
-        if env_declares(key, environ):
+        if env_fixes(key, environ):
             # The escape hatch doing its job (§4): the environment wins, and the console
             # renders this key read-only with that as the reason.
             continue
@@ -1757,8 +1758,12 @@ def describe(
     for key in managed_fields():
         info = Settings.model_fields[key]
         adapter = _adapter(key)
-        from_env = env_declares(key, environ)
-        source = "env" if from_env else "db" if key in current.overrides else "default"
+        from_env = env_fixes(key, environ)
+        if not from_env and key in current.overrides:
+            source = "db"
+        else:
+            # `env_declares` and not `from_env`: a `CONSOLE_FIRST_KEYS` value nobody has saved.
+            source = "env" if env_declares(key, environ) else "default"
         # A REQUIRED field has no code default to fall back to, and `PydanticUndefined`
         # is not a value that can be serialized or shown. It reports `None`, and
         # `has_default` is what the console and the revert route read instead of
