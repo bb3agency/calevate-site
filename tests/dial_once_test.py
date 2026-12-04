@@ -27,11 +27,17 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import WINDOW_REFUSALS, next_allowed_dial, normalize_phone
 from apps.api.tenancy import call_lines
+from apps.api.worker.in_call_tools import (
+    CALLED_OFF_BY_CALLER,
+    ToolCall,
+    cancel_callback_for,
+)
 from apps.workers import callbacks as callback_worker
 from apps.workers import campaign_dispatch
 from apps.workers.after_call_callbacks import Booked, book_requested_callback
 from apps.workers.callbacks import dispatch_due_callbacks
 from calevate_shared.extraction import ExtractionOutput
+from calevate_shared.worker_api import CallbackCancelIn
 from sqlalchemy import text
 from tests.callback_dispatch_test import _book, _dialable_tenant, _row
 from tests.campaign_dispatch_audit_test import _contacts, _launched, _tick_one_campaign
@@ -310,6 +316,28 @@ async def test_an_old_call_read_again_does_not_undo_a_newer_promise() -> None:
     _, newer = await _promise(tenant_id, agent_id, phone, called=timedelta(hours=1))
     assert await _read_again(tenant_id, agent_id, phone, old_call, time_named="17:00") is None
     assert (await _row(tenant_id, newer))["status"] == "scheduled"
+
+
+async def test_dont_ring_me_back_is_not_read_as_never_call_me(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The caller called a call back off: the owner was told they are on do-not-call."""
+    tenant_id, agent_id = await _dialable_tenant()
+    phone = _fresh_phone()
+    call_id, promised = await _promise(tenant_id, agent_id, phone, called=timedelta(minutes=1))
+    ended: list[str] = []
+
+    async def stop(_session: object, *, phones: object, reason: str) -> int:
+        ended.append(reason)
+        return 0
+
+    async def locate(_session: object) -> ToolCall:
+        return ToolCall(call_id, agent_id, "outbound", None, phone)
+
+    monkeypatch.setattr("apps.api.follow_ups.runner.stop_for_phones", stop)
+    said = await cancel_callback_for(tenant_id, CallbackCancelIn(), locate=locate)
+    assert said.status == "cancelled" and ended == [CALLED_OFF_BY_CALLER]
+    assert (await _row(tenant_id, promised))["status"] == "cancelled"
 
 
 # --- a dial that failed before the engine was asked ----------------------------------
