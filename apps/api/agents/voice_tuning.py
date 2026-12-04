@@ -59,6 +59,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final, Literal
 from uuid import UUID
 
+from calevate_shared.config import EngineName
 from calevate_shared.engine import ByokVoiceTuning
 from calevate_shared.spoken_style import opening_in
 from sqlalchemy import text
@@ -81,6 +82,7 @@ from apps.api.agents.models import (
     STUDIO_VOICE_VOLUME_MIN,
     is_published,
 )
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -150,6 +152,8 @@ class VoiceTuningState:
     studio: bool
     #: Our catalogue id of the configured voice, for a preview.
     voice_id: str | None
+    #: The engine its calls run on, which decides what of this a call follows.
+    engine: EngineName
 
 
 def tuning_from_row(row: Sequence[object]) -> ByokVoiceTuning:
@@ -322,6 +326,7 @@ async def read_voice_tuning(session: AsyncSession, agent_id: UUID) -> VoiceTunin
         tuning=tuning_from_row(tuple(row)),
         studio=is_studio_voice(voice_id),
         voice_id=str(voice_id) if voice_id else None,
+        engine=await engine_of_agent(session, agent_id=agent_id),
     )
 
 
@@ -376,6 +381,7 @@ async def set_voice_tuning(
         tuning=current,
         studio=is_studio_voice(row[5]),
         voice_id=str(row[5]) if row[5] else None,
+        engine=await engine_of_agent(session, agent_id=agent_id),
     )
     moved = tuple(f for f in FIELDS if getattr(wanted, f) != getattr(current, f))
     # A Clear agent may still hold Studio settings from an earlier voice: they are kept and

@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import engine_is_closed
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -72,6 +73,9 @@ def _alarm_missing(done: KeysInstalled) -> None:
 
 async def push_bolna_keys(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Install the key that was just saved. Retried with backoff; alarmed when it gives up."""
+    if engine_is_closed(get_settings(), "bolna"):
+        # Sent when it is used again (`ops/engine_gone.ask_again`).
+        return "engine_gone"
     rotated = str(payload.get("key") or "")
     attempt = job_try(ctx)
     try:
@@ -121,6 +125,8 @@ async def _check_account(stored: dict[str, str]) -> None:
 async def check_bolna_keys(ctx: dict[str, Any]) -> str:
     """Hourly: the keys Bolna holds are ours, or are made so, and the account can carry calls."""
     del ctx
+    if engine_is_closed(get_settings(), "bolna"):
+        return "engine_gone"
     try:
         stored = await _stored()
         await _check_account(stored)

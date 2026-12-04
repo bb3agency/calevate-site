@@ -528,6 +528,34 @@ def test_what_a_call_came_to_is_read_from_its_reason(changes: dict[str, Any], st
     assert _read(**changes).status == status
 
 
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        ("insufficient_balance", "refused"),
+        ("rate_limited", "refused"),
+        ("concurrency_limit_reached", "refused"),
+        # These may come after the phone rang, so the person counts as tried.
+        ("number_unreachable", None),
+        ("provider_error", None),
+        ("no_answer", None),
+    ],
+)
+def test_a_call_refused_before_it_rang_is_not_a_try(
+    monkeypatch: pytest.MonkeyPatch, reason: str, said: str | None
+) -> None:
+    monkeypatch.setattr("apps.api.engine.bolna.alert", lambda *_a, **_k: None)
+    call = _read(termination_reason=reason, conversation_duration=0)
+    assert call.not_placed_reason == said
+
+
+def test_a_call_bolna_had_no_balance_for_is_not_a_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    told: list[str] = []
+    monkeypatch.setattr("apps.api.engine.bolna.alert", lambda _area, code, **_k: told.append(code))
+    call = _read(status="balance-low", termination_reason=None, conversation_duration=0)
+    assert (call.status, call.not_placed_reason) == ("failed", "refused")
+    assert told == ["engine_dial_setup_refused"]
+
+
 @pytest.mark.parametrize(("said", "billed"), [(60, 60), (60.0, 60), (60.4, 61), (0.4, 0)])
 def test_a_fraction_of_a_second_is_not_dropped_from_the_length_billed(
     said: float, billed: int

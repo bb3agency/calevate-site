@@ -31,6 +31,7 @@ from apps.api.engine import on_engine
 from apps.api.engine.outage import hold_is_on, hold_started_at
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.config_service import current_revision, propagate, set_value
+from apps.api.ops.engine_gone import ask_again
 
 router = APIRouter(prefix="/v1/ops/engine-switch", tags=["ops"])
 
@@ -267,7 +268,7 @@ async def read_clients_to_move(_: Operator) -> ClientsToMoveOut:
     return ClientsToMoveOut.model_validate(found)
 
 
-def _actor(principal: Principal) -> UUID:
+def operator_id(principal: Principal) -> UUID:
     if principal.user_id is None:
         raise ProblemError(
             kind="auth",
@@ -299,7 +300,7 @@ async def start_engine_switch(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> EngineSwitchOut:
     step_up.require(x_confirm_action, switch_confirmation(payload.to))
-    actor = _actor(principal)
+    actor = operator_id(principal)
     selected = get_settings().engine
     if payload.to == selected:
         raise ProblemError.conflict(
@@ -317,6 +318,7 @@ async def start_engine_switch(
         expected_revision=await current_revision(session, "engine"),
         through_switch=True,
     )
+    await ask_again(session, payload.to, actor_id=actor)
     run = await switch.open_run(session, from_engine=selected, to=payload.to, requested_by=actor)
     await write_audit(
         session,

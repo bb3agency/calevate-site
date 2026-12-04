@@ -461,7 +461,7 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
     from apps.api.agents.live_apply import queue_live_apply
     from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
     from apps.api.agents.t0 import recompile_t0
-    from apps.api.engine import get_engine
+    from apps.api.engine import acting_for, engine_for
     from apps.api.engine.hosted_platform import hosted_agent_limits
     from apps.api.kb.service import active_knowledge, knowledge_agents
     from apps.api.tenancy.business_profile import profile_fact_lines
@@ -470,7 +470,6 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
     config_changed = bool(changed & CONFIG_STEPS)
     knowledge = await active_knowledge(session, tenant_id=tenant_id)
     has_facts = bool(await profile_fact_lines(session, tenant_id=tenant_id)) or bool(knowledge)
-    engine = get_engine()
     touched = 0
     config_reaches_live = False
     for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
@@ -494,7 +493,7 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
             config_reaches_live = True
             if version is None:
                 touched += 1
-        elif version is not None and hosted_agent_limits(engine).facts_in_knowledge:
+        elif version is not None:
             block = (await session.execute(text(_AGENT_STATE), {"aid": agent_id})).first()
             holders = (
                 await session.execute(
@@ -503,15 +502,19 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
                 )
             ).all()
             for ref, line_id, campaign_id in holders:
-                await sync_business_facts(
-                    session,
-                    engine,
-                    agent_id=agent_id,
-                    ref=str(ref),
-                    facts=block[3] if block else None,
-                    inbound_line_id=line_id,
-                    campaign_id=campaign_id,
-                )
+                engine = engine_for(str(ref))
+                if not hosted_agent_limits(engine).facts_in_knowledge:
+                    continue
+                with acting_for(str(ref)):
+                    await sync_business_facts(
+                        session,
+                        engine,
+                        agent_id=agent_id,
+                        ref=str(ref),
+                        facts=block[3] if block else None,
+                        inbound_line_id=line_id,
+                        campaign_id=campaign_id,
+                    )
     if facts_changed:
         # The profile's lines are facts an agent may know by heart (D-896).
         from apps.api.agents.hot_facts import request_recompute

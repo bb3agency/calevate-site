@@ -287,6 +287,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Active voice engine",
         "The platform every new call and agent publish goes through.",
     ),
+    "closed_engines": _m(
+        "voice-engine",
+        "engine",
+        "Engines that are gone",
+        "Our checks no longer ask these, even where a key is still saved.",
+        details="Filled in by This engine is gone, on an engine's page. Names separated by "
+        "commas: thinnest, bolna, pipecat. Trying or switching to an engine takes it off the list.",
+    ),
     "webhook_base_url": _m(
         "voice-engine",
         "engine",
@@ -1835,8 +1843,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "whatsapp",
         "New number step template name",
-        "The approved template that tells an owner the next step for its new number. Empty: "
-        "not sent on WhatsApp.",
+        "Approved template telling an owner the next step for a new number. Empty: not sent.",
     ),
     "whatsapp_template_line_restored": _m(
         "notifications",
@@ -2651,6 +2658,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
+    "closed_engines": ControlHint(help="Comma separated. Empty: none."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),

@@ -63,11 +63,12 @@ from apps.api.agents.field_suggestions import queue_agent as queue_lead_suggesti
 from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version, write_prompt_version
 from apps.api.agents.t0_block import block_of, splice_t0_block
+from apps.api.agents.where_it_works import acting_where_it_works, engine_of_agent
 from apps.api.agents.write_guard import archived_refusal
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
-from apps.api.engine import engine_capabilities, get_engine
+from apps.api.engine import engine_capabilities, engine_named, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.teach import pinned as pinned_facts
 from apps.api.tenancy.core_labels import core_labels
@@ -536,7 +537,13 @@ async def compiled_preview(session: AsyncSession, agent_id: UUID, script: CallSc
     with this unsaved script standing in for the applied one, so the length meter and the
     publish refusal count the same text (D-752). A minimal config built from the agent row
     serves only an agent a publish would refuse anyway, such as one with no script yet.
-    """
+
+    Asked of the engine the agent works on, whose limits are the ones that count."""
+    with await acting_where_it_works(session, agent_id=agent_id):
+        return await _compiled_preview(session, agent_id, script)
+
+
+async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallScript) -> Preview:
     row = await _agent_or_404(session, agent_id)
     body = compile_call_script(script.model_copy(update={"faqs": []}))
     # The business's pinned facts, plus any quick facts this unsaved script still carries,
@@ -641,18 +648,25 @@ async def job_size(
     the save keeps. None when the job has nothing to measure."""
     from apps.api.agents.service import campaign_config, line_config
 
-    try:
-        if kind == "campaign":
-            config = await campaign_config(
-                session, tenant_id=tenant_id, campaign_id=job_id, script=script
-            )
-        else:
-            config = await line_config(session, tenant_id=tenant_id, line_id=job_id, script=script)
-    except ProblemError as exc:
-        if exc.code in _NOTHING_TO_MEASURE:
-            return None
-        raise
-    return prompt_size.measure_config(config, get_engine())
+    with await acting_where_it_works(
+        session,
+        campaign_id=job_id if kind == "campaign" else None,
+        line_id=job_id if kind == "line" else None,
+    ):
+        try:
+            if kind == "campaign":
+                config = await campaign_config(
+                    session, tenant_id=tenant_id, campaign_id=job_id, script=script
+                )
+            else:
+                config = await line_config(
+                    session, tenant_id=tenant_id, line_id=job_id, script=script
+                )
+        except ProblemError as exc:
+            if exc.code in _NOTHING_TO_MEASURE:
+                return None
+            raise
+        return prompt_size.measure_config(config, get_engine())
 
 
 async def refuse_job_if_too_long(
@@ -1027,9 +1041,8 @@ async def replace_opening_line(
             "Only an agent that answers calls and also calls people has a second opening line.",
             remediation="Change the opening line it has, or give the agent both jobs first.",
         )
-    engine = get_engine()
     refuse_opening_over_limit(
-        engine,
+        engine_named(await engine_of_agent(session, agent_id=agent_id)),
         agent_id=str(agent_id),
         direction=str(row.direction),
         posture=_posture(row),

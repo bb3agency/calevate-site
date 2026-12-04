@@ -7170,6 +7170,8 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
                 if isinstance(exc, EngineNotAnsweringError) or engine_unavailable(exc)
                 else type(exc).__name__
             ),
+            engine=engine.name,
+            episode=engine.name,
         )
         return "engine_unavailable"
     if walk_state.unreadable == 0:

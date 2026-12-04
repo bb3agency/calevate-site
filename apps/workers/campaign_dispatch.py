@@ -103,9 +103,9 @@ from apps.api.agents.service import (
     campaign_dial_backoff_s,
     dial_was_not_placed,
     dispatch_call,
-    engine_of_holder,
     unconfirmed_engine_call_id,
 )
+from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql

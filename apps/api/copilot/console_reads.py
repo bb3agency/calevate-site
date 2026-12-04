@@ -1321,7 +1321,8 @@ async def _agent_known_facts(
 ) -> str:
     """`agents/hot_facts.view` — `GET /v1/agents/{id}/known-facts`'s reader (D-896)."""
     from apps.api.agents import hot_facts
-    from apps.api.engine import get_engine
+    from apps.api.agents.where_it_works import engine_of_agent
+    from apps.api.engine import engine_named
 
     agent_id = _uuid_arg(args, "agent_id")
     if agent_id is None:
@@ -1329,7 +1330,10 @@ async def _agent_known_facts(
     if context.tenant_id is None or await roster.agent_by_id(session, agent_id) is None:
         return await unread_id(session, "agent_id", agent_id)
     found = await hot_facts.view(
-        session, tenant_id=context.tenant_id, agent_id=agent_id, engine=get_engine()
+        session,
+        tenant_id=context.tenant_id,
+        agent_id=agent_id,
+        engine=engine_named(await engine_of_agent(session, agent_id=agent_id)),
     )
     if not found.applies:
         return "This agent carries every fact in its instructions, so it never looks one up."

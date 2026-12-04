@@ -536,7 +536,7 @@ async def test_a_linkage_blind_vendor_is_undetermined_and_never_an_alarm() -> No
     # which is the number that says "go and look at the vendor", not "go and look at the
     # clients".
     async with untenanted_session() as session:
-        summary = await read_kb_drift(session, engine=engine.name)
+        summary = await read_kb_drift(session, engines=[engine.name])
     assert summary.undetermined == 2 and summary.out_of_sync == 0
 
 
@@ -974,7 +974,7 @@ async def test_the_ops_summary_counts_drift_undetermined_and_unswept_separately(
     assert (await _route(engine, never_ref))[0] is None, "premise: one agent was never swept"
 
     async with untenanted_session() as session:
-        summary = await read_kb_drift(session, engine=engine.name)
+        summary = await read_kb_drift(session, engines=[engine.name])
 
     assert summary.live_agents == 4
     assert summary.out_of_sync == 1, "the one provably wrong agent is the alarm"
