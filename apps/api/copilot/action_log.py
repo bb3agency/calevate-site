@@ -394,6 +394,7 @@ _DECIDE_CLIENT = (
     "refusal_reason = COALESCE(CAST(:reason AS text), refusal_reason), "
     "args_redacted = CASE WHEN CAST(:status AS varchar) = 'refused' THEN NULL "
     "ELSE args_redacted END, "
+    "object_id = COALESCE(CAST(:object_id AS varchar), object_id), "
     "updated_at = now() WHERE id = :id AND status = 'pending_approval'"
 )
 
@@ -406,8 +407,12 @@ async def decide_approval(
     by: UUID | None,
     summary: str | None = None,
     reason: str | None = None,
+    object_id: str | None = None,
 ) -> bool:
-    """`pending_approval` → its outcome, as a CAS. Clears `pending_args` in the same write."""
+    """`pending_approval` → its outcome, as a CAS. Clears `pending_args` in the same write.
+
+    `object_id` is what the change made, known only once it ran: the Undo of a created agent
+    or test removes the row by it."""
     result = await session.execute(
         text(_DECIDE_CLIENT),
         {
@@ -416,9 +421,38 @@ async def decide_approval(
             "by": by,
             "summary": _bounded(summary),
             "reason": _bounded(reason),
+            "object_id": object_id,
         },
     )
     return bool(getattr(result, "rowcount", 0))
+
+
+_SAME_PENDING = (
+    "SELECT id FROM copilot_actions WHERE job_id = :job AND tool = :tool "
+    "AND status = 'pending_approval' AND (pending_args = CAST(:args AS jsonb) "
+    "OR pending_args ->> 'plan_hash' = CAST(:plan_hash AS text)) "
+    "ORDER BY created_at LIMIT 1"
+)
+
+
+async def same_pending(
+    session: AsyncSession, *, job_id: UUID, tool: str, pending_args: Mapping[str, Any]
+) -> UUID | None:
+    """The approval this task already left for the same change. A task restarted by a deploy
+    runs its goal again from the start, and two cards for one change are two changes. A plan
+    over many people is the same one by its hash: each planning makes a new plan id."""
+    row = (
+        await session.execute(
+            text(_SAME_PENDING),
+            {
+                "job": job_id,
+                "tool": tool,
+                "args": _json(pending_args),
+                "plan_hash": pending_args.get("plan_hash"),
+            },
+        )
+    ).first()
+    return None if row is None else UUID(str(row[0]))
 
 
 _UNDO_STATES = (
@@ -481,5 +515,6 @@ __all__ = [
     "record_refusal",
     "record_undo_states",
     "redact_args",
+    "same_pending",
     "undoable_until",
 ]

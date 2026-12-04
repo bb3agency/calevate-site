@@ -43,8 +43,10 @@ deadlock the inner one. The compare-and-swap is then the service's own lock.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Final, Literal
@@ -442,6 +444,7 @@ async def _execute_dnc_remove(
 
 
 DNC_REMOVE: Final = ActionTool(
+    replans_as_asked=True,
     name="dnc_remove",
     tier="confirm",
     undo=None,
@@ -588,6 +591,7 @@ async def _execute_call_place(
 
 
 CALL_PLACE: Final = ActionTool(
+    replans_as_asked=True,
     name="call_place",
     tier="confirm",
     undo=None,
@@ -2326,6 +2330,7 @@ _CAPTURE_FIELDS_PROPERTIES: Final[dict[str, Any]] = {
 }
 
 NOTES_SET: Final = ActionTool(
+    replans_as_asked=True,
     name="notes_set",
     tier="confirm",
     undo=None,
@@ -2430,6 +2435,7 @@ async def _execute_agent_changes_apply(
 
 
 AGENT_CHANGES_APPLY: Final = ActionTool(
+    replans_as_asked=True,
     name="agent_changes_apply",
     tier="confirm",
     undo=None,
@@ -2750,6 +2756,43 @@ _PROFILE_SECTIONS: Final = (
 )
 
 
+#: The word each entry of a replaced section is known by on its card.
+_ENTRY_NAME: Final[dict[str, str]] = {
+    "branches": "label",
+    "services": "name",
+    "faqs": "question",
+    "staff": "name",
+    "facts": "label",
+}
+
+
+def _profile_digest(profile: Any, sections: Iterable[str]) -> str:
+    """What the named sections held, so a replacement never lands on a list that has moved."""
+    held = {
+        name: [entry.model_dump(mode="json") for entry in getattr(profile, name)]
+        if name in _ENTRY_NAME
+        else getattr(profile, name)
+        for name in sorted(sections)
+    }
+    return hashlib.sha256(json.dumps(held, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _taken_out(profile: Any, patch: Any, sections: Iterable[str]) -> list[str]:
+    """The entries a replacement drops, by name: "5 items" beside "4 items" hides which."""
+    gone: list[str] = []
+    for section in sections:
+        key = _ENTRY_NAME.get(section)
+        if key is None:
+            continue
+        kept = {str(getattr(e, key)).strip().casefold() for e in getattr(patch, section) or ()}
+        gone += [
+            strip_invisible(str(getattr(e, key)))
+            for e in getattr(profile, section)
+            if str(getattr(e, key)).strip().casefold() not in kept
+        ]
+    return gone
+
+
 async def _plan_business_profile(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
@@ -2761,6 +2804,8 @@ async def _plan_business_profile(
     from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_service import ProfilePatch
 
+    # An approval's own arguments come back with what the sections held when it was staged.
+    args = {key: value for key, value in args.items() if key != "was"}
     unknown = set(args) - set(_PROFILE_SECTIONS)
     if unknown:
         raise WriteRefusedError(
@@ -2792,18 +2837,26 @@ async def _plan_business_profile(
     names = sorted(sent)
     current = "; ".join(f"{name} {_size(name, getattr(profile, name))}" for name in names)
     proposed = "; ".join(f"{name} {_size(name, getattr(patch, name))}" for name in names)
+    gone = _taken_out(profile, patch, names)
+    dropped = ""
+    if gone:
+        more = f" and {len(gone) - 5} more" if len(gone) > 5 else ""
+        dropped = f" This takes out: {', '.join(gone[:5])}{more}."
     return Plan(
         object_id=str(actor.tenant_id),
         title="Change your business profile",
         summary=(
             "Replace " + ", ".join(names) + " in your business profile. Every agent answers "
-            "from it, and live agents are updated straight away."
+            "from it, and live agents are updated straight away." + dropped
         ),
         current=current,
         proposed=proposed,
         cost=None,
         reversal="Change them again on the Business profile screen; the old entries are not kept.",
-        args=patch.model_dump(mode="json", exclude_unset=True),
+        args={
+            **patch.model_dump(mode="json", exclude_unset=True),
+            "was": _profile_digest(profile, names),
+        },
     )
 
 
@@ -2813,9 +2866,17 @@ async def _execute_business_profile(
     """`profile_service.save_profile` — `PATCH /v1/business-profile`'s call (D-695). It
     takes the knowledge lock and brings every agent's facts up to date itself; nothing here
     writes an agent's facts directly."""
+    from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
-    patch = ProfilePatch.model_validate(dict(args))
+    sections = {key: value for key, value in args.items() if key != "was"}
+    now = await load_profile(session, tenant_id=actor.tenant_id)
+    if args.get("was") != _profile_digest(now, sections):
+        raise WriteRefusedError(
+            "that part of the business profile changed since this was proposed",
+            plain="Your business profile was changed since this was shown.",
+        )
+    patch = ProfilePatch.model_validate(sections)
     steps, updated = await save_profile(
         session, tenant_id=actor.tenant_id, patch=patch, user_id=actor.user_id
     )
@@ -3137,6 +3198,7 @@ async def _execute_number_buy(
 
 
 NUMBER_BUY: Final = ActionTool(
+    replans_as_asked=True,
     name="number_buy",
     tier="confirm",
     undo=None,
@@ -3352,6 +3414,7 @@ async def _execute_test_call(
 
 
 AGENT_TEST_CALL: Final = ActionTool(
+    replans_as_asked=True,
     name="agent_test_call",
     tier="confirm",
     undo=None,

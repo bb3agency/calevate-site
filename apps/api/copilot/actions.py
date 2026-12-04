@@ -524,6 +524,11 @@ class ActionTool:
     #: code (D-893 F4); `None` when the button asks for none, and the template returns
     #: `None` for a call its button would not gate (inviting staff rather than an owner).
     action_code: Callable[[Mapping[str, Any]], str | None] | None = None
+    #: The planner's canonical `args` hold what only the executor takes (a row id it found, a
+    #: version it read, another shape), so the planner cannot read them back. A background
+    #: task's approval then keeps the call AS ASKED and plans it again from that; without this
+    #: the approval refuses its own arguments (`write_tools._pending_args`).
+    replans_as_asked: bool = False
 
     def __post_init__(self) -> None:
         # A CONFIRM action may declare an Undo too (D-893 F4): it needed a click because it

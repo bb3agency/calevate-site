@@ -500,7 +500,10 @@ async def answer_question(
     client_user_id: UUID | None,
     auto_approve: bool,
 ) -> Settled:
-    """Save the owner's answer as a fact every agent searches, and close the question."""
+    """Save the owner's answer as a fact every agent searches, and close the question. The
+    facts lock is taken before the question is read, so of two people answering at once the
+    second is told it was answered instead of adding a second answer."""
+    await fact_store.lock_facts(session, tenant_id)
     question = await find_question(session, tenant_id=tenant_id, key=key)
     added = await fact_store.add_facts(
         session,

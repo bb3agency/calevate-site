@@ -106,7 +106,7 @@ async def facts_state(session: AsyncSession) -> FactsState:
     return "in_review" if row[0] == "pending_approval" else "publishing"
 
 
-async def _lock_facts(session: AsyncSession, tenant_id: UUID) -> None:
+async def lock_facts(session: AsyncSession, tenant_id: UUID) -> None:
     # Two saves at once would each compile the list they read, and the later version would
     # drop the other's fact. One transaction-scoped lock per tenant serialises them.
     await session.execute(
@@ -153,7 +153,7 @@ async def add_facts(
     cleaned = [clean_fact(t) for t in texts]
     if not cleaned:
         return []
-    await _lock_facts(session, tenant_id)
+    await lock_facts(session, tenant_id)
     existing = {fact.text.casefold() for fact in await list_facts(session)}
     if len(existing) + len(cleaned) > MAX_FACTS:
         raise ProblemError.business_rule(
@@ -249,7 +249,7 @@ async def update_fact(
     moves it back. A pinned fact keeps a question and may run to the old quick-fact length;
     a searched fact is one short line.
     """
-    await _lock_facts(session, tenant_id)
+    await lock_facts(session, tenant_id)
     current = await _fact(session, fact_id)
     to_pinned = current.pinned if pinned is None else pinned
     answer = current.text if text_value is None else text_value
@@ -293,7 +293,7 @@ async def remove_fact(
     removed_by: UUID | None,
     auto_approve: bool,
 ) -> None:
-    await _lock_facts(session, tenant_id)
+    await lock_facts(session, tenant_id)
     current = await _fact(session, fact_id)
     await session.execute(
         text("UPDATE kb_facts SET removed_at = now(), updated_at = now() WHERE id = :id"),

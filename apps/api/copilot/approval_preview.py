@@ -28,8 +28,8 @@ from apps.api.copilot.actions import (
     actor_for,
     assistant_closed_to,
     may_act,
-    staged_approver,
 )
+from apps.api.copilot.id_kinds import problem_plain
 from apps.api.copilot.routine_schemas import CopilotApprovalPreviewOut
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.context import Principal
@@ -80,9 +80,15 @@ async def preview_approval(
             "Your role does not allow this change. Ask an owner or manager.",
         )
     try:
-        plan = await tool.plan(session, staged_approver(actor, row.pending_args), row.pending_args)
+        plan = await write_tools.replan_staged(session, actor, tool, row.pending_args)
     except WriteRefusedError as refusal:
         return refused("This no longer applies", _said(refusal.plain))
+    except ProblemError as problem:
+        # What it was about is gone, or its state refuses it: the card says so and can still
+        # be declined, where an error would leave nothing to press.
+        if problem.kind not in ("not_found", "validation", "conflict", "business_rule"):
+            raise
+        return refused("This no longer applies", _said(problem_plain(problem)))
     return CopilotApprovalPreviewOut(
         action_id=str(action_id),
         tool=row.tool,

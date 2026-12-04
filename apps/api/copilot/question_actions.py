@@ -205,6 +205,8 @@ class _FactArgs(BaseModel):
     change: FactChange
     text: Annotated[str, Field(max_length=MAX_PINNED_ANSWER_CHARS + 1)] | None
     position: Annotated[int, Field(ge=1, le=300)] | None
+    #: Ours, never the model's: the fact's words as the card showed them.
+    was: str | None = None
 
     @field_validator("fact_id", mode="before")
     @classmethod
@@ -237,6 +239,7 @@ async def _plan_fact(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         "change": parsed.change,
         "text": None,
         "position": None,
+        "was": fact.text,
     }
     proposed: str
     if parsed.change == "edit":
@@ -287,6 +290,13 @@ async def _execute_fact(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     parsed = parse_args(_FactArgs, args)
+    if parsed.change in ("edit", "remove") and (await _fact(session, parsed.fact_id)).text != (
+        parsed.was
+    ):
+        raise WriteRefusedError(
+            "that fact was changed since this was proposed",
+            plain="That fact was changed since this was shown.",
+        )
     common = {"tenant_id": actor.tenant_id, "fact_id": parsed.fact_id}
     if parsed.change == "remove":
         await fact_store.remove_fact(
@@ -408,6 +418,7 @@ async def _execute_run(
 
 
 AGENT_TESTS_RUN: Final = ActionTool(
+    replans_as_asked=True,
     name="agent_tests_run",
     tier="confirm",
     undo=None,

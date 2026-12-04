@@ -1825,6 +1825,24 @@ async def _record_undo(
     return result_state, action_log.undoable_until()
 
 
+async def _execute(
+    tool: WriteTool, session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
+) -> Executed:
+    """Run one confirmed or approved change. An executor that finds the thing changed since
+    the card was shown refuses in the planner's words; nobody's model is listening now, so the
+    person gets its plain sentence instead of a server error."""
+    try:
+        return await tool.execute(session, actor, args)
+    except WriteRefusedError as refused:
+        raise ProblemError(
+            kind="conflict",
+            code="copilot_change_outdated",
+            title="That no longer applies",
+            detail=strip_invisible(refused.plain),
+            remediation="Nothing was changed. Ask again to see how it is now.",
+        ) from refused
+
+
 async def confirm(
     session: AsyncSession,
     token: str,
@@ -1917,7 +1935,7 @@ async def confirm(
             if proposal.tool.undo is None
             else await proposal.tool.undo.capture(session, actor, proposal.args)
         )
-        executed = await proposal.tool.execute(session, actor, proposal.args)
+        executed = await _execute(proposal.tool, session, actor, proposal.args)
         paid = proposal.tool.external_spend
         result_state, until = await _record_undo(
             session, proposal.tool, actor, proposal.args, executed, prior_state
@@ -1968,6 +1986,12 @@ async def confirm(
         # lead that was deleted) and can act on the SAME token.
         # Unless the executor already paid an outside provider: that money did not roll back,
         # so the same card must not be able to pay it again (`ActionTool.external_spend`).
+        #
+        # ROLLED BACK HERE, NOT BY THE CALLER, because the refusal below is written on a
+        # second connection: an executor that refused while holding the account's row locked
+        # (a line over the limit, an account setting) would make that insert wait for the
+        # very transaction that is waiting for it.
+        await session.rollback()
         if not paid:
             await _unburn(proposal.jti)
         if isinstance(failure, ProblemError):
@@ -2009,6 +2033,32 @@ def _draft_out(executed: Executed) -> CopilotDraftEvent | None:
 
 
 # --- the Approvals inbox (background jobs) ------------------------------------------------
+
+
+#: The once-only key a planner mints for an act that rings, sends or buys.
+_ATTEMPT: Final = "attempt"
+
+
+def _pending_args(tool: WriteTool, plan: Plan, asked: Mapping[str, Any]) -> Mapping[str, Any]:
+    """What an approval keeps and plans again: the canonical arguments, or the call as asked
+    for a tool whose planner cannot read those back."""
+    if not tool.replans_as_asked:
+        return plan.args
+    attempt = plan.args.get(_ATTEMPT)
+    return dict(asked) if attempt is None else {**asked, _ATTEMPT: attempt}
+
+
+async def replan_staged(
+    session: AsyncSession, actor: ToolActor, tool: WriteTool, pending: Mapping[str, Any]
+) -> Plan:
+    """A waiting approval planned against the world as it is now: what its preview shows and
+    what Approve runs. The attempt stays the staged one, so pressing Approve again after a
+    failure cannot ring, send or buy twice."""
+    asked = {k: v for k, v in pending.items() if not (tool.replans_as_asked and k == _ATTEMPT)}
+    plan = await tool.plan(session, staged_approver(actor, pending), asked)
+    if tool.replans_as_asked and _ATTEMPT in pending:
+        plan = replace(plan, args={**plan.args, _ATTEMPT: pending[_ATTEMPT]})
+    return plan
 
 
 @dataclass(frozen=True, slots=True)
@@ -2077,7 +2127,10 @@ async def stage_for_approval(
             actor if said is None else replace(actor, said=tuple(said)),
             parsed_arguments,
         )
-        action_id = await action_log.insert(
+        pending = _pending_args(tool, plan, parsed_arguments)
+        action_id = await action_log.same_pending(
+            session, job_id=job_id, tool=tool.name, pending_args=pending
+        ) or await action_log.insert(
             session,
             action_log.NewAction(
                 realm="client",
@@ -2090,7 +2143,7 @@ async def stage_for_approval(
                 tenant_id=actor.tenant_id,
                 object_id=plan.object_id or None,
                 args=plan.args,
-                pending_args=plan.args,
+                pending_args=pending,
                 summary=plan.summary,
                 job_id=job_id,
             ),
@@ -2176,7 +2229,7 @@ async def approve(
     assert row.pending_args is not None
     try:
         await _refuse_a_deleted_agent(session, tool, row.pending_args)
-        plan = await tool.plan(session, staged_approver(actor, row.pending_args), row.pending_args)
+        plan = await replan_staged(session, actor, tool, row.pending_args)
     except WriteRefusedError as refused:
         await action_log.decide_approval(
             session, action_id=action_id, status="refused", by=actor.user_id, reason=refused.reason
@@ -2190,7 +2243,7 @@ async def approve(
         )
     await _require_action_code(tool, plan.args, code_check)
     prior_state = None if tool.undo is None else await tool.undo.capture(session, actor, plan.args)
-    executed = await tool.execute(session, actor, plan.args)
+    executed = await _execute(tool, session, actor, plan.args)
     result_state, until = await _record_undo(session, tool, actor, plan.args, executed, prior_state)
     await write_audit(
         session,
@@ -2209,6 +2262,7 @@ async def approve(
         status="done",
         by=actor.user_id,
         summary=executed.recorded or executed.detail,
+        object_id=executed.object_id,
     )
     if result_state is not None and prior_state is not None:
         await action_log.record_undo_states(
@@ -2221,7 +2275,7 @@ async def approve(
     return CopilotConfirmOut(
         tool=tool.name,
         object_type=tool.object_type,
-        object_id=plan.object_id,
+        object_id=executed.object_id or plan.object_id,
         applied=executed.applied,
         detail=strip_invisible(executed.detail),
         plan_id=plans.plan_id_of(plan.args),
@@ -2284,6 +2338,7 @@ __all__ = [
     "parse_args",
     "plan_write",
     "reject",
+    "replan_staged",
     "run_immediate",
     "signing_key",
     "stage_for_approval",
