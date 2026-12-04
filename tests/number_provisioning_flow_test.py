@@ -414,6 +414,10 @@ async def test_an_unverified_holders_number_cannot_be_given_to_an_agent(
                 session, tenant_id=tenant_id, number_id=bought.number_id, agent_id=agent_id
             )
     assert raised.value.code == provisioning.NOT_ACTIVATED_RULE
+    # An unattached number answers nobody, so the refusal may not promise that it does.
+    assert "cannot answer or make calls" in raised.value.detail
+    assert "unaffected" not in raised.value.detail
+    assert "Verify your business" in (raised.value.remediation or "")
 
     async with tenant_session(tenant_id) as session:
         bound = (
