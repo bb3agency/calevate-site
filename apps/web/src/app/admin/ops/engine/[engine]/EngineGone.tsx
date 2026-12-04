@@ -74,7 +74,7 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
             {engine.label} is not told. If it still rents us a number, give that up in its own
             console.
           </p>
-          <p>Then remove its key here too, or our checks go on asking it and raising alarms.</p>
+          <p>Our checks stop asking it.</p>
         </GiveUpDialog>
       )}
     </section>

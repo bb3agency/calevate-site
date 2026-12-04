@@ -169,7 +169,7 @@ ThinnestAI's other console-managed settings are `thinnest_byok_enabled` (applies
 step-up confirmation; the operator's statement that the developer workspace runs on all three
 of its own keys, which moves every minute to the ₹1 BYOK rate and locks per-agent voice and
 model choices; not Studio),
-`engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
+`closed_engines` (live; the engines an operator has said are gone, by name, which nothing of ours asks again; written by This engine is gone, D-1097) and `engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
 and `thinnest_clear_voice_band` (added by D-688, 8 Oct 2026, applies to live agents, default
 `studio` since D-792: the ThinnestAI voice band sold as Clear, `studio` or `premium`; Studio voices and
 clones need ThinnestAI Pro). D-764 (13 Oct 2026) adds `thinnest_own_model` (applies to live

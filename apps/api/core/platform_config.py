@@ -310,6 +310,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "each live agent stays on the engine that made it. Move them, and their numbers, from "
         "the Switch engine screen.",
     ),
+    # Asked wherever an engine other than the selected one would be reached (`engine.in_reach`).
+    "closed_engines": AppliesRule(LIVE),
     # --- Bolna and our own call loop (D-1097) ---
     # Written into each agent's telephony block at publish.
     "bolna_telephony_provider": AppliesRule(

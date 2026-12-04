@@ -64,8 +64,6 @@ ENGINE_LABELS: Final[dict[str, str]] = (
     | {"pipecat": "Our own call loop"}
     | {"fake": "Test engine"}
 )
-#: Rows listed in the preview and in a run's failures. Counts are exact.
-PREVIEW_LIST_MAX: Final = 200
 #: The longest a preview or a one-agent trial waits for the engine's own voice list.
 VOICE_READ_S: Final = 10
 
@@ -539,7 +537,7 @@ async def preview(to: EngineName) -> SwitchPreview:
     return SwitchPreview(
         to=to,
         # What needs a person first.
-        agents=tuple(sorted(agents, key=lambda a: a.blocked is None)[:PREVIEW_LIST_MAX]),
+        agents=tuple(sorted(agents, key=lambda a: a.blocked is None)),
         agents_total=len(agents),
         to_move=to_move,
         calls_running=running,
@@ -748,9 +746,9 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
                 text(
                     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
                     "WHERE active AND left_at IS NULL AND engine = :engine "
-                    "ORDER BY tenant_id, agent_id LIMIT :n"
+                    "ORDER BY tenant_id, agent_id"
                 ),
-                {"engine": engine, "n": PREVIEW_LIST_MAX},
+                {"engine": engine},
             )
         ).all()
     by_tenant: dict[UUID, list[UUID]] = {}
@@ -843,7 +841,6 @@ __all__ = [
     "ENGINE_LABELS",
     "MOVE_AGENTS_JOB",
     "MOVE_AGENT_JOB",
-    "PREVIEW_LIST_MAX",
     "AgentHere",
     "AgentToMove",
     "Check",

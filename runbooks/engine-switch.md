@@ -95,10 +95,10 @@ goes on, with a confirmation of its own. It closes what is left in our records (
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
 own console first.
 
-Then **take its key away**: while we hold one, every check goes on asking an engine that is not there, and
-raises its alarms. ThinnestAI's is `THINNEST_API_KEY` in the server's `.env` (remove the line, then restart
-api, voice-runtime and workers); Bolna's is on Platform configuration. Removing the key alone also stops the
-number charges, but leaves the records.
+Our checks stop asking it from then on, whatever key is still saved: its name is on **Engines that are gone**
+(`closed_engines`, Platform configuration). Trying it with an agent or switching to it takes it off again. Its
+key can go when convenient: ThinnestAI's is `THINNEST_API_KEY` in the server's `.env`, Bolna's is on Platform
+configuration. Removing a key alone also stops the number charges, but leaves the records.
 
 ## 8. If the engine in use goes down
 
