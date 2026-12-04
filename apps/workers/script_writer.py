@@ -2053,6 +2053,8 @@ _EDIT_MAP_FORMAT: Final[dict[str, object]] = {
 }
 #: One change sentence, at most; the step writer reads it as a note.
 _CHANGE_CHARS: Final = 400
+#: How much of it a warning quotes back.
+_CHANGE_SHOWN: Final = 120
 
 
 @dataclass(frozen=True, slots=True)
@@ -2065,6 +2067,8 @@ class EditMap:
     parts: dict[str, str] = field(default_factory=dict)
     #: The steps of which only the lines the agent says change (a rule on every step).
     lines_only: frozenset[str] = frozenset()
+    #: The steps named by the request itself, not only by its rule for every step.
+    asked: frozenset[str] = frozenset()
 
 
 def edit_places(script: CallScript) -> list[tuple[str, str]]:
@@ -2111,10 +2115,15 @@ def parsed_edit_map(raw: dict[str, Any], script: CallScript) -> EditMap:
         )
         if where not in known or not change:
             continue
-        if where.startswith("stages."):
-            steps[where.removeprefix("stages.")] = change
-        else:
-            parts[where] = change
+        # One place named twice carries both changes: the second would otherwise replace the
+        # first and the owner's other request would be lost unseen.
+        into, key = (
+            (steps, where.removeprefix("stages."))
+            if where.startswith("stages.")
+            else (parts, where)
+        )
+        into[key] = f"{into[key]} {change}" if key in into else change
+    asked = frozenset(steps)
     given = raw.get("every_step")
     every: dict[str, Any] = given if isinstance(given, dict) else {}
     rule = " ".join(str(every.get("change") or "").split())[:_CHANGE_CHARS]
@@ -2128,7 +2137,7 @@ def parsed_edit_map(raw: dict[str, Any], script: CallScript) -> EditMap:
         raise UnusableAnswerError(
             "changes: name at least one place by its key, or set whole to true"
         )
-    return EditMap(steps=steps, parts=parts, lines_only=frozenset(lines_only))
+    return EditMap(steps=steps, parts=parts, lines_only=frozenset(lines_only), asked=asked)
 
 
 async def edit_map(
@@ -2170,6 +2179,34 @@ def _only_where_mapped(base: CallScript, script: CallScript, mapped: EditMap) ->
         data[key] = edited[key]
     data["stages"] = [s.model_dump(mode="json") for s in stages]
     return CallScript.model_validate(data)
+
+
+#: A change the owner asked for that is not in the draft: its step could not be written, or
+#: came back as it was.
+EDIT_LEFT_RULE: Final = 'Not changed: Pip could not do this part of your request ("{change}").'
+
+
+def _not_done(base: CallScript, script: CallScript, mapped: EditMap) -> list[LeftOut]:
+    """The places the owner's request named that the draft leaves as they were. A rule for
+    every step is not one of them: a step with nothing to change under it is right as it is."""
+    before = {s.id: s for s in base.stages}
+    left = [
+        LeftOut(
+            f"stages.{stage.id}",
+            stage.name,
+            EDIT_LEFT_RULE.format(change=mapped.steps[stage.id][:_CHANGE_SHOWN]),
+            unfixed=True,
+        )
+        for stage in script.stages
+        if stage.id in mapped.asked and stage == before.get(stage.id)
+    ]
+    return left + [
+        LeftOut(
+            _part_key(path), "", EDIT_LEFT_RULE.format(change=change[:_CHANGE_SHOWN]), unfixed=True
+        )
+        for path, change in mapped.parts.items()
+        if _string_at(script, path) == _string_at(base, path)
+    ]
 
 
 async def _edit(request: WriteRequest) -> WriteResult:
@@ -2228,13 +2265,20 @@ async def _edit(request: WriteRequest) -> WriteResult:
     script = _only_where_mapped(base, done.script, mapped)
     if script == base:
         raise WriteRefusedError(_nothing_written(), [*spends, *done.spends])
+    not_done = _not_done(base, script, mapped)
+    kept_as_was = {left.part for left in not_done}
     changed = {
         **{f"stages.{k}": change for k, change in mapped.steps.items() if k in keys},
         **{_part_key(path): change for path, change in mapped.parts.items()},
     }
+    changed = {part: change for part, change in changed.items() if part not in kept_as_was}
     left = [p for p in check(script) if _touched(p, script, mapped)]
     return WriteResult(
-        script, [*spends, *done.spends], _warnings(left, script), plan, changed=changed
+        script,
+        [*spends, *done.spends],
+        [*not_done, *_warnings(left, script)],
+        plan,
+        changed=changed,
     )
 
 

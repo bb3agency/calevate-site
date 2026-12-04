@@ -188,3 +188,46 @@ def test_a_global_rule_writes_only_each_steps_lines() -> None:
     laid = script_writer.stage_with(stage, words, only=script_writer._LINES_ONLY)
     assert laid.instruction == stage.instruction
     assert laid.procedure == stage.procedure
+
+
+def test_one_place_named_twice_keeps_both_changes() -> None:
+    mapped = script_writer.parsed_edit_map(
+        {
+            "whole": False,
+            "changes": [
+                {"where": "stages.close", "change": "Drop the WhatsApp line."},
+                {"where": "stages.close", "change": "Thank them by name."},
+                {"where": "faqs.0.answer", "change": "Say it is free."},
+                {"where": "faqs.0.answer", "change": "Say for how long."},
+            ],
+            "every_step": {"change": "", "lines_only": False},
+        },
+        _saved(),
+    )
+    assert mapped.steps == {"close": "Drop the WhatsApp line. Thank them by name."}
+    assert mapped.parts == {"faqs.0.answer": "Say it is free. Say for how long."}
+
+
+async def test_a_change_asked_for_that_is_not_in_the_draft_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The writer answers the FAQ and leaves the goal as it was: the owner reads that the goal
+    was not changed, and the review rows list only what was."""
+    base = _saved()
+    model = _EditModel(
+        {
+            "whole": False,
+            "changes": [
+                {"where": "faqs.0.answer", "change": "Say it is free for all."},
+                {"where": "goal", "change": "Add the first login."},
+            ],
+            "every_step": {"change": "", "lines_only": False},
+        }
+    )
+    _install(monkeypatch, model)
+    context = _context(asked_from=base, saved=base, instruction="Change the FAQ and the goal.")
+    result = await write_script(WriteRequest("edit", context, base=base))
+    assert result.script.goal == base.goal
+    assert result.changed == {"faqs": "Say it is free for all."}
+    [told] = [w for w in result.left_out if "Add the first login." in w.rule]
+    assert told.part == "goal" and told.unfixed is True
