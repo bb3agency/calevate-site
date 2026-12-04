@@ -228,6 +228,10 @@ _STATUS_OF_REASON: Final[dict[str, CallStatus]] = {
 _ACCOUNT_REASONS: Final = frozenset(
     {"insufficient_balance", "provider_account_balance", "account_suspended", "caller_id_rejected"}
 )
+#: Calls refused before anyone was rung (`post-call/termination-reasons.md`, "Never dialed"), so
+#: the person has not been tried. `provider_error` and `platform_error` are left out: their own
+#: words also cover a call that was placed.
+_NEVER_DIALLED_REASONS: Final = _ACCOUNT_REASONS | {"rate_limited", "concurrency_limit_reached"}
 #: Ends that say a person (or a machine) picked up, whatever the length.
 _REACHED_REASONS: Final = frozenset(
     {
@@ -1662,6 +1666,9 @@ class BolnaEngine:
         call_id = named_handle("bolna", raw_id)
         raw_status = (_text(payload.get("status")) or "unknown").lower()
         reason = _text(payload.get("termination_reason"))
+        if reason is None and raw_status == "balance-low":
+            # The status alone says the same (`api-reference/limits.md`, "Wallet & balance").
+            reason = "insufficient_balance"
         telephony = _mapping(payload.get("telephony_data"))
         usage = _mapping(payload.get("usage_breakdown"))
         turns, unparsed = parse_transcript(payload.get("transcript"), call_id)
@@ -1732,7 +1739,7 @@ class BolnaEngine:
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
-            not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
+            not_placed_reason="refused" if reason in _NEVER_DIALLED_REASONS else None,
             handoff=handoff,
             engine=self.name,
         )
