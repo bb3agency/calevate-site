@@ -4,6 +4,7 @@ Any new environment variable is added here AND to `.env.example` (DEV-SETUP.md �
 Secrets are never defaulted — a missing secret must raise at startup.
 """
 
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -40,6 +41,8 @@ from calevate_shared.engine import (
     TurnDetection,
 )
 
+log = logging.getLogger(__name__)
+
 #: Environment variables the deployment's `.env` legitimately carries FOR SOMEONE ELSE.
 #:
 #: botocore resolves these three itself — nothing in this repository passes credentials to
@@ -67,8 +70,16 @@ SDK_OWNED_ENV_KEYS: frozenset[str] = frozenset(
 )
 
 
+#: Tuning settings that no longer exist. A server that still names one starts, with a warning:
+#: the line does nothing, as a saved console row of the same name does nothing. A credential or an
+#: address that was retired is refused instead (`RETIRED_ENV_KEYS`).
+DROPPED_SETTINGS: frozenset[str] = frozenset(
+    {"SCRIPT_EDIT_REPAIR_ROUNDS", "SCRIPT_MISTAKE_REPAIR_PASSES"}
+)
+
+
 class _AppDotEnvSource(DotEnvSettingsSource):
-    """`.env` minus the keys that belong to another library.
+    """`.env` minus the keys that belong to another library and the settings that are gone.
 
     Subclassed rather than filtered at the `settings_customise_sources` call site so the
     exclusion travels with the source: any future source reordering keeps it.
@@ -79,7 +90,8 @@ class _AppDotEnvSource(DotEnvSettingsSource):
         # Case-insensitively, because pydantic-settings lower-cases dotenv keys before
         # matching them to fields (which is how `AWS_REGION` arrived as `aws_region` in
         # the error this exists to stop).
-        return {k: v for k, v in values.items() if k.upper() not in SDK_OWNED_ENV_KEYS}
+        not_ours = SDK_OWNED_ENV_KEYS | DROPPED_SETTINGS
+        return {k: v for k, v in values.items() if k.upper() not in not_ours}
 
 
 #: Environment variables whose `Settings` field a decision deleted, mapped to that
@@ -159,7 +171,8 @@ def retired_env_key_message(key: str, where: str) -> str:
 
 
 class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
-    """Contributes no values; refuses construction if any source holds a retired key.
+    """Contributes no values; refuses construction if any source holds a retired key, and warns
+    of a dropped setting.
 
     A source rather than a `model_validator` because a validator sees only the merged
     field values, and the env source never forwards a key that is not a field.
@@ -180,6 +193,8 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
         errors: list[InitErrorDetails] = []
         for where, source in self._watched:
             env_vars: Mapping[str, object] = getattr(source, "env_vars", {})
+            for name in sorted({name.upper() for name in env_vars} & DROPPED_SETTINGS):
+                log.warning("%s in %s does nothing any more. Delete the line.", name, where)
             for key in retired_env_keys_in(env_vars):
                 message = retired_env_key_message(key, where)
                 errors.append(
