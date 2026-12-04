@@ -39,7 +39,12 @@ from apps.api.actions.calendar import (
     calendar_unavailable,
 )
 from apps.api.actions.crm import zoho_api_domain
-from apps.api.actions.execution import CallFacts, access_token_for, execute_action
+from apps.api.actions.execution import (
+    CallFacts,
+    TokenRefreshUnavailableError,
+    access_token_for,
+    execute_action,
+)
 from apps.api.authn.subjects import load_subject
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
@@ -345,6 +350,12 @@ def vendor_unreachable(label: str) -> ProblemError:
     )
 
 
+def _vendor_busy(response: httpx.Response) -> bool:
+    """An answer about the provider, not about the key: telling an owner to disconnect a
+    connection that works would be wrong (`execution._access_token` reads it the same way)."""
+    return response.status_code == 429 or response.status_code >= 500
+
+
 async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTestOut:
     async with egress_client(timeout=8.0) as http:
         if resolved.kind == "razorpay":
@@ -352,6 +363,8 @@ async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTes
                 key_id=str(resolved.non_secret.get("key_id") or ""), key_secret=resolved.secret
             )
             response = await http.request(req.method, req.url, headers=req.headers)
+            if _vendor_busy(response):
+                return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
             ok = response.status_code == 200
             message = (
                 "Razorpay accepted these keys."
@@ -369,6 +382,8 @@ async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTes
             response = await http.request(
                 req.method, req.url, data=req.form_body, headers=req.headers
             )
+            if _vendor_busy(response):
+                return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
             ok = response.status_code == 200
             label = oauth.label(resolved.kind)
             message = (
@@ -644,8 +659,10 @@ async def sheets_picker(
     if resolved is not None:
         try:
             async with egress_client(timeout=10.0) as http:
-                token = await access_token_for(resolved, credential_id=credential_id, client=http)
-        except (httpx.HTTPError, TimeoutError) as exc:
+                token = await access_token_for(
+                    resolved, credential_id=credential_id, client=http, raise_unavailable=True
+                )
+        except (httpx.HTTPError, TimeoutError, TokenRefreshUnavailableError) as exc:
             # Not a lapsed connection: the token endpoint did not answer, so "reconnect"
             # below would be the wrong instruction.
             log.warning("sheets_picker_token_unreachable", extra={"error": type(exc).__name__})

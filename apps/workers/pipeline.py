@@ -222,7 +222,11 @@ from apps.workers import (
     storage,
 )
 from apps.workers import extraction as extraction_module
-from apps.workers.after_call_callbacks import book_requested_callback, callback_number
+from apps.workers.after_call_callbacks import (
+    book_requested_callback,
+    callback_number,
+    number_to_ring,
+)
 from apps.workers.caller_evidence import brief_texts, without_borrowed
 from apps.workers.caller_name import self_names, without_self_names
 from apps.workers.engine_charges import reconcile_call_charge
@@ -259,6 +263,7 @@ from apps.workers.moments import (
     model_moments,
     prompt_line_turns,
 )
+from apps.workers.reading_truth import CALLED_OFF_SQL
 from apps.workers.redaction import redact
 from apps.workers.set_aside import set_aside, set_aside_ids
 from apps.workers.storage import (
@@ -325,6 +330,10 @@ def _party_e164(raw: str | None) -> str | None:
 
 
 POSTCALL_JOB = "run_post_call_pipeline"
+#: `ingest_engine_event`'s answer when a run of the call's pipeline is already queued or going.
+PIPELINE_DEDUPED: Final = "pipeline_deduped"
+#: `payload["source"]` of the ingest jobs `worker/voice_service.queue_ingest` writes.
+VOICE_CALL_SOURCE: Final = "voice_call"
 INGEST_JOB = "ingest_engine_event"
 # A name this module ENQUEUES rather than defines, as a constant so
 # `tests/job_registration_test.py` can check it against `settings.FUNCTIONS`. Declared beside
@@ -611,7 +620,17 @@ async def ingest_engine_event(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     execution_hint = str(payload.get("execution_id") or "unknown")
     try:
         engine_name, execution_id, inbox_row_id = _ingest_target(payload)
-        return await _ingest_stages(engine_name, execution_id, inbox_row_id, payload)
+        outcome = await _ingest_stages(engine_name, execution_id, inbox_row_id, payload)
+        # Our own loop says this once for each change to a call's record, so the run that
+        # answered for it may have read the record before the change (a late part of a call
+        # put through to a person), and nothing else asks again.
+        if (
+            outcome == PIPELINE_DEDUPED
+            and payload.get("source") == VOICE_CALL_SOURCE
+            and attempt < WORKER_MAX_TRIES
+        ):
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+        return outcome
     except Retry:
         # A stage that already chose its own ladder. Re-deciding it here would overwrite
         # the delay it picked and hide which stage asked.
@@ -730,7 +749,7 @@ async def _ingest_stages(
             # whole record and waits for the transcript of an answered call.
             job_id=job_id_for(POSTCALL_JOB, str(call_id)),
         )
-        outcome = "pipeline_enqueued" if queued else "pipeline_deduped"
+        outcome = "pipeline_enqueued" if queued else PIPELINE_DEDUPED
     else:
         outcome = f"awaiting_completion:{snapshot.raw_status}"
 
@@ -1319,12 +1338,13 @@ async def _copy_recording_once(
             await session.execute(
                 text(
                     f"UPDATE calls SET {column} = :key, updated_at = now() "
-                    f"WHERE id = :id AND tenant_id = :tid AND {column} IS NULL RETURNING id"
+                    f"WHERE id = :id AND tenant_id = :tid AND {column} IS NULL "
+                    "RETURNING forwarding_test_id IS NULL"
                 ),
                 {"key": key, "id": call_id, "tid": tenant_id},
             )
         ).first()
-        if stored is not None and leg == "call":
+        if stored is not None and stored[0] and leg == "call":
             # Only the run that set the pointer tells the client's CRM, in the same
             # transaction, so a retried copy never announces the recording twice (D-670).
             await integrations.enqueue_event(
@@ -1679,7 +1699,27 @@ async def _run_post_call_stages(
                 outcome=await _archive_engine_document(tenant_id, call_id, execution_id, snapshot),
             )
 
-    # STEP 1 — the recording copy starts first, always, and runs BESIDE the stages below
+    # STEP 1e — a forwarded number (D-746): is this inbound call our forwarding test
+    # arriving (its minutes are then ours and it files no lead), or a forwarded call that
+    # showed the client's own number instead of the caller's? Before the hand-over's call
+    # back (1d), the lead and the meter, which all read the answer off the call row, and before
+    # the recording (1), which tells the client's systems of one only for a call of theirs.
+    if snapshot.direction == "inbound":
+        with span("pipeline.forwarded_line", call_id=str(call_id)) as stage:
+            async with tenant_session(tenant_id) as session:
+                claim = await claim_inbound_call(
+                    session,
+                    call_id=call_id,
+                    from_e164=_party_e164(snapshot.from_e164),
+                    started_at=snapshot.started_at,
+                )
+            set_span_attributes(
+                stage,
+                forwarding_test=claim.test_id is not None,
+                caller_hidden=claim.caller_hidden,
+            )
+
+    # STEP 1 — the recording copy starts first, and runs BESIDE the stages below
     # rather than in front of them. It is the one stage that waits on a third party (up to
     # `storage.RECORDING_FETCH_DEADLINE_S`, or a "not ready yet" deferral of up to five
     # minutes), and nothing up to the CRM fan-out reads what it writes, so in line it held
@@ -1700,25 +1740,6 @@ async def _run_post_call_stages(
             set_span_attributes(
                 stage,
                 outcome=await _archive_engine_document(tenant_id, call_id, execution_id, snapshot),
-            )
-
-    # STEP 1e — a forwarded number (D-746): is this inbound call our forwarding test
-    # arriving (its minutes are then ours and it files no lead), or a forwarded call that
-    # showed the client's own number instead of the caller's? Before the hand-over's call
-    # back (1d), the lead and the meter, which all read the answer off the call row.
-    if snapshot.direction == "inbound":
-        with span("pipeline.forwarded_line", call_id=str(call_id)) as stage:
-            async with tenant_session(tenant_id) as session:
-                claim = await claim_inbound_call(
-                    session,
-                    call_id=call_id,
-                    from_e164=_party_e164(snapshot.from_e164),
-                    started_at=snapshot.started_at,
-                )
-            set_span_attributes(
-                stage,
-                forwarding_test=claim.test_id is not None,
-                caller_hidden=claim.caller_hidden,
             )
 
     # STEP 1d — the HUMAN LEG, if this call had one (D-533). Before the transcript because
@@ -1926,8 +1947,19 @@ async def _run_post_call_stages(
             set_span_attributes(stage, outcome=outcome)
 
     # The recording copy started at STEP 1 settles here: a copy that failed raises its
-    # `Retry` now, after the lead and the meter are in, and the re-run finds both done.
-    await recording
+    # `Retry` now, after the lead and the meter are in, and the re-run finds both done. On
+    # the last try the call goes on without it: the campaign contact, the CRM event and the
+    # after-call actions below would otherwise never happen for a call whose audio is late,
+    # and `workers/recording_watch` goes on fetching a missing copy for as long as it exists.
+    try:
+        await recording
+    except StorageUnavailableError as exc:
+        if attempt is None or attempt < WORKER_MAX_TRIES:
+            raise
+        log.warning(
+            "post_call_without_recording",
+            extra={"call_id": str(call_id), "error": type(exc).__name__},
+        )
 
     # STEP 7 — if this call was a campaign dial, the outcome closes the contact or puts
     # it back on the retry ladder (FLOWS §5). Local import: the dispatcher is a worker
@@ -1981,21 +2013,31 @@ async def _run_post_call_stages(
         # and it is stamped in this transaction so the flag and the outbox rows share one
         # fate. Not `enqueue_outbox_once`: the fan-out writes one row PER SUBSCRIBED
         # ENDPOINT and those are not duplicates of each other.
-        if snapshot.status == "completed" and not await _crm_already_notified(session, call_id):
+        completed = call_event_data(
+            call_id,
+            lead_id=lead_id,
+            direction=direction,
+            duration_s=snapshot.duration_s,
+            outcome=await outcome_to_tell(session, call_id, call_outcome),
+            extraction=extraction,
+            summary=reading.summary,
+            business_outcome=business_outcome,
+        )
+        # Our own check that a forwarded number reaches the agent is nobody's call (D-746): the
+        # client's systems hear nothing of it, and `_pipeline_settled` expects nothing sent.
+        theirs = snapshot.status == "completed" and not await _our_forwarding_check(
+            session, call_id
+        )
+        if theirs:
+            # The whole record can come after the one this call was first settled from (a late
+            # part of a call put through to a person), and read differently.
+            await integrations.enqueue_call_update(session, tenant_id=tenant_id, data=completed)
+        if theirs and not await _crm_already_notified(session, call_id):
             written = await integrations.enqueue_event(
                 session,
                 tenant_id=tenant_id,
                 event=integrations.CALL_COMPLETED_EVENT,
-                data=call_event_data(
-                    call_id,
-                    lead_id=lead_id,
-                    direction=direction,
-                    duration_s=snapshot.duration_s,
-                    outcome=call_outcome,
-                    extraction=extraction,
-                    summary=reading.summary,
-                    business_outcome=business_outcome,
-                ),
+                data=completed,
             )
             # Only when a row was actually written. A tenant with no subscribed endpoint
             # gets zero rows from a perfectly healthy pipeline, and stamping anyway would
@@ -2038,7 +2080,14 @@ async def _run_post_call_stages(
             session,
             tenant_id=tenant_id,
             call_id=call_id,
-            phones=(snapshot.from_e164, snapshot.to_e164),
+            phones=(
+                snapshot.from_e164,
+                snapshot.to_e164,
+                # The number the caller gave, on a forwarded call that showed the business's.
+                await number_to_ring(
+                    session, call_id, None, extraction.data if extraction is not None else {}
+                ),
+            ),
         )
 
         # STEP 10 — the language pass, LAST (D-931, founder 29 Oct 2026): English for the
@@ -2060,6 +2109,25 @@ async def _run_post_call_stages(
     set_span_attributes(_job_span(), pipeline_lag_ms=round(lag * 1000, 1), call_id=str(call_id))
     log.info("pipeline_complete", extra={"call_id": str(call_id), "duration_s": round(lag, 2)})
     return "ok"
+
+
+async def queue_what_waited(session: AsyncSession, *, tenant_id: UUID, call_id: UUID) -> None:
+    """What the pipeline does once from a call's reading, for a call read only now or never:
+    its after-call actions, the Follow-ups its result starts and the "save our number" message
+    of a booking. Each is kept to once by its own record."""
+    await enqueue_outbox_once(
+        session,
+        job=AFTER_CALL_ACTIONS_JOB,
+        payload={"tenant_id": str(tenant_id), "call_id": str(call_id), "read": True},
+        dedupe_key=f"after_call_actions:{call_id}:read",
+    )
+    await enqueue_outbox_once(
+        session,
+        job=FOLLOW_UP_CALL_ENDED_JOB,
+        payload={"tenant_id": str(tenant_id), "call_id": str(call_id)},
+        dedupe_key=f"follow-up-call-ended:{call_id}:read",
+    )
+    await queue_if_booked(session, tenant_id=tenant_id, call_id=call_id)
 
 
 async def _extract_stage(
@@ -2481,6 +2549,20 @@ def call_event_data(
     }
 
 
+async def outcome_to_tell(
+    session: AsyncSession, call_id: UUID, derived: OutcomeTag | None
+) -> OutcomeTag | None:
+    """The outcome on the call now. One derived earlier in this run may be out of date: a person
+    can call off the call back it names before the run tells anybody. The lock is the one
+    `callbacks/on_call` takes, so whichever comes second tells the change."""
+    row = (
+        await session.execute(
+            text("SELECT outcome_tag FROM calls WHERE id = :cid FOR UPDATE"), {"cid": call_id}
+        )
+    ).first()
+    return derived if row is None else cast("OutcomeTag | None", row[0])
+
+
 def event_fields(data: dict[str, Any] | None) -> dict[str, Any]:
     """The details a call captured, as a call event carries them: keyed by the agent's own
     schema, empty answers left out, and every text answer redacted like the summary, since
@@ -2548,6 +2630,17 @@ async def _crm_already_notified(session: AsyncSession, call_id: UUID) -> bool:
         )
     ).first()
     return row is not None and row[0] is not None
+
+
+async def _our_forwarding_check(session: AsyncSession, call_id: UUID) -> bool:
+    return bool(
+        (
+            await session.execute(
+                text("SELECT forwarding_test_id IS NOT NULL FROM calls WHERE id = :cid"),
+                {"cid": call_id},
+            )
+        ).scalar()
+    )
 
 
 async def _mark_crm_notified(session: AsyncSession, call_id: UUID) -> None:
@@ -2619,12 +2712,30 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
     either reading. An EMPTY new transcript still returns early and deletes nothing: one
     read coming back with no turns is not evidence that the turns we hold are wrong, and
     `_expected_artifacts` already treats an absent transcript as "nothing implied".
+
+    What was WRITTEN FROM the old words goes with them: a line's English belongs to its
+    words, not to its place, and the call-language summary told a shorter call. Both are
+    owed again, so the language pass writes them from what is held now.
     """
     if not snapshot.transcript:
         return ""
     async with tenant_session(tenant_id) as session:
+        held = {
+            int(row[0]): row[1]
+            for row in (
+                await session.execute(
+                    text(
+                        "SELECT idx, text_redacted FROM transcript_turns "
+                        "WHERE call_id = :cid AND tenant_id = :tid"
+                    ),
+                    {"cid": call_id, "tid": tenant_id},
+                )
+            ).all()
+        }
+        now_held: dict[int, str] = {}
         for turn in snapshot.transcript:
             redacted = redact(turn.text)
+            now_held[turn.idx] = redacted.text
             await session.execute(
                 text(
                     "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
@@ -2638,6 +2749,9 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                     "text_redacted = EXCLUDED.text_redacted, lang = EXCLUDED.lang, "
                     "start_ms = EXCLUDED.start_ms, end_ms = EXCLUDED.end_ms, "
                     "start_approximate = EXCLUDED.start_approximate, "
+                    "text_en = CASE WHEN transcript_turns.text_redacted "
+                    "  IS NOT DISTINCT FROM EXCLUDED.text_redacted "
+                    "  THEN transcript_turns.text_en END, "
                     "updated_at = now()"
                 ),
                 {
@@ -2675,6 +2789,15 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
                 "kept": [turn.idx for turn in snapshot.transcript],
             },
         )
+        if held and held != now_held:
+            await session.execute(
+                text(
+                    "UPDATE calls SET translation_state = 'pending', summary_local = NULL, "
+                    "summary_language = NULL, updated_at = now() "
+                    "WHERE id = :cid AND tenant_id = :tid"
+                ),
+                {"cid": call_id, "tid": tenant_id},
+            )
     return extractor_transcript(snapshot.transcript)
 
 
@@ -3464,7 +3587,9 @@ async def _record_reading(
     if pending_turns or summaries_due:
         # What the pass owes, as a key: a re-drive owing the same work queues nothing new,
         # and one owing more (turns that arrived later) queues its own job.
-        owed = ",".join(str(idx) for idx, _ in pending_turns)
+        # The words as well as the places: a transcript replaced line for line owes a pass
+        # that the one already queued for the old words did not do.
+        owed = ",".join(f"{idx}:{body}" for idx, body in pending_turns)
         pass_key = sha256(
             f"{owed}|{bool(english)}|{bool(local)}|{local[:64]}".encode()
         ).hexdigest()[:16]
@@ -3589,7 +3714,7 @@ _OUTCOME_FACTS_SQL = (
     "     ORDER BY h.started_at DESC LIMIT 1), "
     "  ce.outcome_hint, ce.out_of_scope, c.callback_requested, c.status, "
     "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, "
-    f"  {reading_truth.CALLED_OFF_SQL} "
+    f"  {CALLED_OFF_SQL} "
     "FROM calls c "
     "LEFT JOIN call_extractions ce ON ce.call_id = c.id AND ce.tenant_id = c.tenant_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
@@ -6272,7 +6397,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     # same-named method inherit this function's safety verdict. Written
                     # the other way, this line fails the injection guard.
                     "  EXISTS (SELECT 1 FROM outbound_webhooks w WHERE "
-                    f"    {subscribed_endpoint_sql('w')}) AS crm_fanout_owed, "
+                    f"    {subscribed_endpoint_sql('w')}) AND c.forwarding_test_id IS NULL "
+                    "    AS crm_fanout_owed, "
                     f"  {EXTRACTION_OWED_SQL} AS extraction_owed "
                     "FROM calls c "
                     "WHERE c.engine_call_id = :ecid AND c.tenant_id = :tid "

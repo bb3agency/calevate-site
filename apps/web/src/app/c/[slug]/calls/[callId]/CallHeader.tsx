@@ -83,10 +83,11 @@ export function CallHeader({
       {detail.forwarding_test && (
         <p className="mt-1 text-meta text-ink-muted">Forwarding test. Not charged.</p>
       )}
-      {/* D-855: a free-trial test call, rung to a number the owner typed. */}
+      {/* D-855, D-859: a test call to a number the owner typed, a free trial's or a paying
+          account's, so it must not say which of the two pays for it. */}
       {detail.test_call && !detail.forwarding_test && (
         <p className="mt-1 text-meta text-ink-muted">
-          Trial test call. Uses your trial minutes.
+          A test call you made. On a free trial it uses your trial minutes.
         </p>
       )}
       {/* D-835: a whole-line forward put the caller through to a phone. */}

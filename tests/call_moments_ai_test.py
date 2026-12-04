@@ -290,9 +290,10 @@ def test_a_model_label_is_stored_redacted_as_well_as_raw() -> None:
     assert "9876543210" not in placed[0]["label_redacted"]
 
 
-def test_a_suggestion_with_no_line_or_no_time_is_dropped() -> None:
+def test_a_suggestion_with_no_line_is_dropped_and_one_with_no_time_keeps_its_line() -> None:
     assert _place([MomentCandidate(line=99, kind="complaint")]) == []
-    assert _place([MomentCandidate(line=5, kind="complaint")]) == [], "turn 4 has no time"
+    [placed] = _place([MomentCandidate(line=5, kind="complaint")])
+    assert (placed["turn_idx"], placed["at_ms"]) == (4, None)
 
 
 def test_an_empty_model_label_falls_back_to_the_plain_one() -> None:

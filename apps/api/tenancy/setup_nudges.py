@@ -64,7 +64,7 @@ _GAP_CALLS_SQL: Final = (
 #: (`crm/attention.calls_needing_you` leaves them out for the same reason).
 _NEEDS_YOU_SQL: Final = (
     "SELECT count(*) FROM calls WHERE tenant_id = :tid AND outcome_tag = 'needs_you' "
-    "AND NOT (trial_call OR paid_test_call) "
+    "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL "
     "AND COALESCE(ended_at, created_at) > :since"
 )
 

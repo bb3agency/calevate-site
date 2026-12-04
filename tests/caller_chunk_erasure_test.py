@@ -431,3 +431,35 @@ async def test_a_number_in_the_summary_is_neither_indexed_nor_shown_on_a_hit() -
     assert indexed == 0, "the dictated number is searchable in the summary's projection"
     assert len(lines) == 1 and "[phone" in lines[0]
     assert "98480" not in lines[0] and "22334" not in lines[0]
+
+
+# --- the sweep keeps moving ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("scope", ["turns", "summaries"])
+async def test_calls_that_owe_nothing_do_not_hold_up_the_newer_ones(scope: str) -> None:
+    """`calls.updated_at` moves whenever anybody marks or re-reads a call, and a call may have
+    no summary at all. Either matched the sweep for ever, oldest first, so once there were as
+    many as its budget no newer call was ever searchable."""
+    discover = call_chunks.discover_turns if scope == "turns" else call_chunks.discover_summaries
+    tenant_id, agent_id = await _tenant()
+    now = datetime.now(UTC)
+    touched = await _seed_call(tenant_id, agent_id, ended_at=now - timedelta(days=3))
+    await _project(tenant_id)
+    bare = await _seed_call(tenant_id, agent_id, ended_at=now - timedelta(days=2))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET updated_at = clock_timestamp() WHERE id = :c"), {"c": touched}
+        )
+        await session.execute(text("UPDATE calls SET summary = NULL WHERE id = :c"), {"c": bare})
+        if scope == "turns":
+            await session.execute(
+                text("DELETE FROM transcript_turns WHERE call_id = :c"), {"c": bare}
+            )
+    newest = await _seed_call(tenant_id, agent_id, ended_at=now - timedelta(days=1))
+
+    found: set[uuid.UUID | None] = set()
+    for _tick in range(2):
+        async with tenant_session(tenant_id) as session:
+            found |= {chunk.call_id for chunk in await discover(session, 1)}
+    assert found == {newest}

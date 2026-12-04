@@ -348,6 +348,7 @@ async def agent_stats(
                 # put the same call two minutes apart on one screen.
                 "max(coalesce(c.started_at, c.created_at)) "
                 "FROM agents a LEFT JOIN calls c ON c.agent_id = a.id "
+                "AND c.forwarding_test_id IS NULL "
                 "WHERE a.deleted_at IS NULL "
                 "GROUP BY a.id, a.status, a.created_at "
                 "ORDER BY a.created_at LIMIT :limit"
@@ -359,7 +360,8 @@ async def agent_stats(
         await session.execute(
             text(
                 "SELECT c.agent_id, c.outcome_tag, count(*) FROM calls c "
-                "WHERE c.outcome_tag IS NOT NULL GROUP BY c.agent_id, c.outcome_tag"
+                "WHERE c.outcome_tag IS NOT NULL AND c.forwarding_test_id IS NULL "
+                "GROUP BY c.agent_id, c.outcome_tag"
             )
         )
     ).all()

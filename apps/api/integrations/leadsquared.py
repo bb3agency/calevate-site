@@ -61,6 +61,11 @@ REJECTED_REASON: Final = "leadsquared_rejected"
 NO_CREDENTIAL_REASON: Final = "leadsquared_not_connected"
 NO_PHONE_REASON: Final = "leadsquared_no_phone"
 NOTHING_TO_WRITE_REASON: Final = "leadsquared_nothing_to_write"
+NOT_IN_THIS_CALL_REASON: Final = "leadsquared_not_in_this_call"
+#: Facts about one call, not about the connection: it had no number to match, or none of the
+#: details the client chose. Counted as failures they told the owner their connection was
+#: broken, and three days of them paused it.
+SKIPPED_REASONS: Final = frozenset({NO_PHONE_REASON, NOT_IN_THIS_CALL_REASON})
 
 #: A LeadSquared schema name: `FirstName`, `mx_Call_Outcome`.
 _ATTRIBUTE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
@@ -148,9 +153,11 @@ __all__ = [
     "EVENTS",
     "KIND",
     "NOTHING_TO_WRITE_REASON",
+    "NOT_IN_THIS_CALL_REASON",
     "NO_CREDENTIAL_REASON",
     "NO_PHONE_REASON",
     "REJECTED_REASON",
+    "SKIPPED_REASONS",
     "Keys",
     "capture_body",
     "capture_ok",

@@ -611,3 +611,63 @@ async def test_a_dripping_answer_is_cut_off_without_a_caller_budget(
         )
     assert result.ok is False
     assert result.status == "timeout"
+
+
+def _sheet(*rows: list[str]) -> list[list[str]]:
+    """`rows` at the bottom of a sheet far larger than `MAX_RESPONSE_BYTES`."""
+    return [["Phone", "Plan"], *[[f"+9190000{n:05d}", "x" * 80] for n in range(1500)], *rows]
+
+
+async def test_a_caller_is_found_in_a_sheet_of_many_rows(
+    public_dns: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sheet = _sheet([CALLER, "Gold"])
+
+    async def look(client: httpx.AsyncClient) -> execution.ExecutionResult:
+        return await execution._sheet_lookup(
+            spreadsheet_id="a" * 44,
+            worksheet="Customers",
+            match_header="Phone",
+            return_headers=["Plan"],
+            token="t",
+            client=client,
+            call=execution.CallFacts(call_ref="c1", caller_e164=CALLER),
+        )
+
+    transport = httpx.MockTransport(lambda _r: httpx.Response(200, json={"values": sheet}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        result = await look(client)
+        assert result.payload == {"found": True, "details": {"Plan": "Gold"}}
+        # Past the sheet's own cap the answer says so, not that a column is missing.
+        monkeypatch.setattr(execution, "MAX_SHEET_BYTES", 1024)
+        assert (await look(client)).status == "sheet_too_large"
+
+
+async def test_a_second_save_on_a_call_updates_its_row_in_a_long_sheet(public_dns: None) -> None:
+    refs = [[f"call-{uuid.uuid4()}"] for _ in range(2500)]
+    wrote: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            wrote.append(request.url.path)
+            return httpx.Response(200, json={})
+        if request.url.path.endswith("1:1"):
+            return httpx.Response(200, json={"values": [["Calevate call", "Plan"]]})
+        return httpx.Response(200, json={"values": [["Calevate call"], *refs]})
+
+    config = SheetsConfig(
+        operation="record",
+        spreadsheet_id="a" * 44,
+        worksheet="Calls",
+        columns=[{"header": "Plan", "param": "plan"}],
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await execution._sheet_record(
+            config,
+            values={"plan": "Gold"},
+            token="t",
+            client=client,
+            call=execution.CallFacts(call_ref=refs[-1][0], caller_e164=CALLER),
+        )
+    assert result.status == "row_updated"
+    assert len(wrote) == 1 and wrote[0].endswith("values:batchUpdate")

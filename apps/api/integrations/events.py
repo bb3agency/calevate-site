@@ -55,9 +55,13 @@ CONTACT_CONSENT_PURPOSES: Final = frozenset({"marketing", "callback", "messaging
 CampaignChange = Literal["started", "paused", "resumed", "stopped", "completed", "run_finished"]
 
 _CALL_SQL: Final = (
-    "SELECT c.direction, c.status, c.from_e164, c.to_e164, c.lead_id, c.campaign_id, "
-    "c.inbound_line_id, (c.trial_call OR c.paid_test_call), c.ended_at, c.created_at "
-    "FROM calls c WHERE c.id = :cid"
+    "SELECT c.direction, c.status, "
+    # The business's own number on a forwarded call is not the caller's (D-746).
+    "CASE WHEN c.caller_id_hidden THEN l.phone_e164 ELSE c.from_e164 END, "
+    "c.to_e164, c.lead_id, c.campaign_id, c.inbound_line_id, "
+    "(c.trial_call OR c.paid_test_call OR c.forwarding_test_id IS NOT NULL), "
+    "c.ended_at, c.created_at "
+    "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id WHERE c.id = :cid"
 )
 
 

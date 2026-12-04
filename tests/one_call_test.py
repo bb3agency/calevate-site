@@ -321,3 +321,29 @@ async def test_a_neighbours_agent_is_not_found_even_while_outbound_is_halted(
             )
         ).scalar_one()
     assert foreign == 0
+
+
+async def test_the_details_typed_for_one_call_win_over_a_field_of_the_same_name() -> None:
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, _phone = await _lead(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("""UPDATE leads SET data = '{"Note": "from the form"}'::jsonb WHERE id = :l"""),
+            {"l": lead_id},
+        )
+    response = await _post(
+        headers,
+        {
+            "lead_id": str(lead_id),
+            "agent_id": str(agent_id),
+            "reason": "Confirm the visit",
+            "details": "Prefers mornings",
+        },
+    )
+    assert response.status_code == 200, response.text
+    engine = get_engine()
+    assert isinstance(engine, FakeEngine)
+    [context] = [
+        c["context"] for c in engine._calls.values() if c["context"]["lead_id"] == str(lead_id)
+    ]
+    assert context["contact_details"].get("Note") == "Prefers mornings"

@@ -136,6 +136,7 @@ from apps.api.compliance.processor_erasure import (
     quotable_ref,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
+from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -3011,18 +3012,14 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             .scalars()
             .all()
         )
-        # `lead_id` as well as the number columns: a forwarded call that showed the
-        # business's own number (`caller_id_hidden`, D-746) carries that number in
-        # `from_e164` and reaches this person only through the lead the pipeline filed
-        # under the call-back number they gave.
         calls = (
             (
                 await session.execute(
                     text(
-                        "SELECT id FROM calls WHERE from_e164 = :phone OR to_e164 = :phone "
-                        "OR erased_subject_ref = :ref OR lead_id = ANY(:leads)"
+                        f"SELECT c.id FROM calls c WHERE {SUBJECT_CALLS_SQL} "
+                        "OR c.erased_subject_ref = :ref"
                     ),
-                    {"phone": phone, "ref": subject_handle, "leads": list(leads)},
+                    {"phone": phone, "ref": subject_handle},
                 )
             )
             .scalars()

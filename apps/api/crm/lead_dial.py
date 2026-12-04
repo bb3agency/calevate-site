@@ -178,7 +178,10 @@ async def place_lead_call(
     try:
         # With no note, `dispatch_call` reads the lead's stored details itself.
         contact = (
-            {CALL_NOTE_LABEL: details, **await lead_details(session, lead_id=lead_id)}
+            # First, and kept when the person's own record has a detail of the same name.
+            {CALL_NOTE_LABEL: details}
+            | await lead_details(session, lead_id=lead_id)
+            | {CALL_NOTE_LABEL: details}
             if details
             else None
         )

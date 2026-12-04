@@ -483,3 +483,65 @@ async def test_quiet_hours_hold_a_hot_lead_and_the_release_sends_one_message(
     message = browser.read(service.requests[0].content)
     assert message["title"] == "2 alerts waited for you"
     assert message["body"] == "Ravi reached your goal, and 1 more."
+
+
+async def test_past_the_cap_every_account_is_reached_in_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cap once took the same first accounts every minute, and the rest heard nothing."""
+    _configure(monkeypatch)
+    made = []
+    for _ in range(2):
+        tenant_id, _slug, _token = await _make_tenant()
+        await _subscribe(tenant_id, _Browser())
+        made.append(tenant_id)
+    reached: list[uuid.UUID] = []
+
+    async def record(tenant_id: uuid.UUID, **_kw: Any) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(push_alerts, "sweep_one", record)
+    monkeypatch.setattr(push_alerts, "PUSH_TENANTS_PER_TICK", 1)
+    first = await push_alerts.sweep_phone_alerts({})
+    accounts = int(first.split()[0].removeprefix("accounts="))
+    for _ in range(accounts - 1):
+        await push_alerts.sweep_phone_alerts({})
+    assert len(reached) == accounts
+    assert set(made) <= set(reached)
+
+
+async def test_held_alerts_are_released_account_by_account_past_the_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An account still in quiet hours stays due, so a fixed order would wait behind it."""
+    made = []
+    for _ in range(2):
+        tenant_id, _slug, _token = await _make_tenant()
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO notification_deliveries (id, tenant_id, kind, channel, "
+                    "dedupe_key, state, title, due_at, created_at, updated_at) VALUES (:id, :t, "
+                    "'hot_lead', 'email', 'k', 'held', 'A call', now() - interval '1 hour', "
+                    "now(), now())"
+                ),
+                {"id": uuid.uuid4(), "t": tenant_id},
+            )
+        made.append(tenant_id)
+    reached: list[uuid.UUID] = []
+
+    async def quiet(tenant_id: uuid.UUID, *, now: datetime) -> str:
+        reached.append(tenant_id)
+        return "still_quiet"
+
+    monkeypatch.setattr(notifications, "release_one", quiet)
+    monkeypatch.setattr(notifications, "RELEASE_TENANTS_PER_TICK", 1)
+    async with admin_session() as directory:
+        due = len(
+            (await directory.execute(notifications._DUE_TENANTS, {"now": datetime.now(UTC)})).all()
+        )
+    for _ in range(due):
+        await notifications.release_held_alerts({})
+    assert len(reached) == due
+    assert set(made) <= set(reached)

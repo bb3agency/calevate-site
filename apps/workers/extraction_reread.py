@@ -30,6 +30,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
+from arq import Retry
+from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
 from sqlalchemy import text
@@ -38,13 +40,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import enqueue, job_id_for
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
 from apps.api.integrations import service as integrations
 from apps.workers.extraction import MODEL_FAILURE, ExtractionTruncatedError, model_answered
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
     PIPELINE_STALL_AFTER,
+    RETRY_BACKOFF_S,
     _agent_business_outcomes,
     _extract_stage,
     _load_call_context,
@@ -57,7 +60,10 @@ from apps.workers.pipeline import (
     call_event_data,
     callable_tenants,
     extractor_transcript,
+    lock_call_writes,
+    outcome_to_tell,
     queue_language_pass,
+    queue_what_waited,
 )
 
 log = get_logger(__name__)
@@ -137,6 +143,15 @@ _CLAIM_SQL: Final = (
     "AND ce.reread_attempts < :max_attempts "
     "AND (ce.reread_at IS NULL OR ce.reread_at < :spaced_before) "
     "RETURNING ce.reread_attempts"
+)
+
+#: The claim a retry of the same job finds already made; none once the call was erased.
+_CLAIMED_SQL: Final = (
+    "SELECT ce.reread_attempts FROM call_extractions ce "
+    "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
+    "WHERE ce.call_id = :cid AND ce.reread_attempts > 0 AND ce.scrubbed_at IS NULL "
+    "AND c.erased_subject_ref IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id)"
 )
 
 
@@ -247,20 +262,6 @@ async def _stored_snapshot(tenant_id: UUID, call_id: UUID) -> ExecutionSnapshot 
     )
 
 
-async def _outcomes_now(tenant_id: UUID, call_id: UUID) -> tuple[str | None, str | None]:
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT outcome_tag, business_outcome FROM calls "
-                    "WHERE id = :cid AND tenant_id = :tid"
-                ),
-                {"cid": call_id, "tid": tenant_id},
-            )
-        ).first()
-    return (row[0], row[1]) if row is not None else (None, None)
-
-
 async def _stored_failure(tenant_id: UUID, call_id: UUID) -> str | None:
     async with tenant_session(tenant_id) as session:
         return cast(
@@ -302,7 +303,6 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
     spec, schema_version, agent_id, direction, _disclosure, _notice = await _load_call_context(
         tenant_id, call_id
     )
-    before = await _outcomes_now(tenant_id, call_id)
     business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
     opt_out = detect_opt_out(snapshot.transcript) if snapshot.transcript else None
     facts = await _step_facts(tenant_id, call_id, snapshot, spec, business_outcomes)
@@ -357,43 +357,55 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         labels={f.key: f.label for f in spec.fields},
     )
 
-    after = (call_outcome, business_outcome.key if business_outcome else None)
     async with tenant_session(tenant_id) as session:
+        await lock_call_writes(session, call_id)
         # The new reading's summary may need its other language: queued last, as the
         # pipeline does (D-931).
         await queue_language_pass(session, tenant_id=tenant_id, call_id=call_id, reading=reading)
-        if after != before:
-            await integrations.enqueue_event(
-                session,
-                tenant_id=tenant_id,
-                event=integrations.CALL_UPDATED_EVENT,
-                data=call_event_data(
-                    call_id,
-                    lead_id=lead_id,
-                    direction=direction,
-                    duration_s=snapshot.duration_s,
-                    outcome=call_outcome,
-                    extraction=extraction,
-                    summary=reading.summary,
-                    business_outcome=business_outcome,
-                ),
-            )
+        await integrations.enqueue_call_update(
+            session,
+            tenant_id=tenant_id,
+            data=call_event_data(
+                call_id,
+                lead_id=lead_id,
+                direction=direction,
+                duration_s=snapshot.duration_s,
+                outcome=await outcome_to_tell(session, call_id, call_outcome),
+                extraction=extraction,
+                summary=reading.summary,
+                business_outcome=business_outcome,
+            ),
+        )
     return "reread"
 
 
 async def reread_call_extraction(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim one attempt for this call, then read it again. `not_due` when the claim finds
-    the call already read, at its cap, too soon after the last try or past the window."""
-    del ctx
+    the call already read, at its cap, too soon after the last try or past the window.
+
+    A run that died part-way has already claimed, and may have stored the reading, so nothing
+    would claim this call again: its retry takes the claim as made, reuses what was stored, and
+    does what was left (the lead, the client's systems, the actions that waited)."""
     tenant_id = UUID(str(payload["tenant_id"]))
     call_id = UUID(str(payload["call_id"]))
+    attempt = job_try(ctx)
     async with tenant_session(tenant_id) as session:
         claimed = (
             await session.execute(text(_CLAIM_SQL), {"cid": call_id, **_binds(datetime.now(UTC))})
         ).first()
+        if claimed is None and attempt > 1:
+            claimed = (await session.execute(text(_CLAIMED_SQL), {"cid": call_id})).first()
     if claimed is None:
         return "not_due"
-    outcome = await reread_extraction(tenant_id, call_id)
+    try:
+        outcome = await reread_extraction(tenant_id, call_id)
+        if outcome in ("reread", "still_truncated") or int(claimed[0]) >= REREAD_MAX_ATTEMPTS:
+            async with tenant_session(tenant_id) as session:
+                await queue_what_waited(session, tenant_id=tenant_id, call_id=call_id)
+    except Exception as exc:
+        if attempt < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt)) from exc
+        raise
     log.info(
         "extraction_reread",
         extra={

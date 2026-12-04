@@ -281,7 +281,11 @@ async def list_numbers(
 
 _CALL_COLUMNS: Final = (
     "id, direction, status, agent_id, lead_id, campaign_id, inbound_line_id, "
-    "CASE WHEN direction = 'inbound' THEN from_e164 ELSE to_e164 END, started_at, ended_at, "
+    # A forwarded call that showed the business's own number has the call-back number the
+    # caller gave, or none (D-746).
+    "CASE WHEN direction = 'outbound' THEN to_e164 WHEN caller_id_hidden THEN "
+    "(SELECT l.phone_e164 FROM leads l WHERE l.id = lead_id) ELSE from_e164 END, "
+    "started_at, ended_at, "
     "duration_s, outcome_tag, business_outcome, business_outcome_label, summary, next_step, "
     "callback_requested, not_placed_reason, created_at, summary_state"
 )
@@ -331,7 +335,8 @@ async def _list_calls(
                 "AND (CAST(:direction AS text) IS NULL OR direction = CAST(:direction AS text)) "
                 "AND (CAST(:agent AS uuid) IS NULL OR agent_id = CAST(:agent AS uuid)) "
                 "AND (CAST(:campaign AS uuid) IS NULL OR campaign_id = CAST(:campaign AS uuid)) "
-                "AND NOT trial_call AND NOT paid_test_call ORDER BY id DESC LIMIT :n"
+                "AND NOT trial_call AND NOT paid_test_call AND forwarding_test_id IS NULL "
+                "ORDER BY id DESC LIMIT :n"
             ),
             {
                 "after": after,

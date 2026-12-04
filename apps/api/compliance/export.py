@@ -73,6 +73,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.caller_ref import caller_refs
+from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
 from apps.api.core.logging import get_logger
 from apps.api.crm.schemas import insights_out
 
@@ -260,7 +261,7 @@ async def build_subject_export(
                 "c.summary, (c.recording_url IS NOT NULL), c.summary_local, c.headline, "
                 "c.next_step, c.goal_reason, c.insights, ce.data, ce.unlisted FROM calls c "
                 "LEFT JOIN call_extractions ce ON ce.call_id = c.id "
-                "WHERE c.from_e164 = :phone OR c.to_e164 = :phone "
+                f"WHERE {SUBJECT_CALLS_SQL} "
                 "ORDER BY c.started_at ASC NULLS LAST, c.id ASC"
             ),
             {"phone": phone_e164},

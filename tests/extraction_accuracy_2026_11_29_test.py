@@ -245,3 +245,17 @@ async def test_the_harness_hands_a_case_its_call_date() -> None:
     seen: Sequence[CallSetting | None] = runner.settings
     assert seen and seen[0] is not None
     assert seen[0].called_at == datetime(2026, 11, 29, 5, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("said", "asked"),
+    [("false", False), ("no", False), ("True", True), (True, True), (None, False)],
+)
+async def test_a_call_back_is_asked_for_only_by_a_yes(said: Any, asked: bool) -> None:
+    """The plain-JSON fallback may answer "false" in quotes."""
+    out = await extract_call(
+        SPEC,
+        "caller: hello",
+        extractor=_Answers({"callback_requested": said, "out_of_scope": said}),
+    )
+    assert (out.callback_requested, out.out_of_scope) == (asked, asked)

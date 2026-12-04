@@ -12401,8 +12401,15 @@
         "description": "One jump-to point in a call's recording.\n\n`label` follows the SAME redaction switch as the transcript on the model it hangs\noff: `get_call(raw=False)` fills it from the redacted text and `raw=True` from the\nraw, so a marker can never be the one field on this screen that leaks (hard rule 5).\nThere is no second `label_raw` on the wire \u2014 one field whose contents depend on the\nendpoint you called is the shape the transcript already established, and a second\nfield would be a second thing to forget to gate.\n\n`source` says how much to trust the TURN: a `derived` marker was found by matching a\ncaptured value or the opt-out detector, a `model` one is a suggestion from an unscored\nmodel (D-36). The screen does not show it: `label` is the owner's sentence for the\nmoment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).\n`precision` says how much to trust the\nTIME: `approximate` when the turn's time is the voice platform's rough position\n(ENGINE=thinnest), shown as \"~0:21\" and played from a couple of seconds earlier.",
         "properties": {
           "at_ms": {
-            "title": "At Ms",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
           },
           "category": {
             "enum": [

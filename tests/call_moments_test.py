@@ -102,11 +102,23 @@ def test_a_value_nobody_said_verbatim_produces_no_anchor_at_all() -> None:
     assert anchor_of("Wednesday 9am", CALL) is None
 
 
-def test_a_turn_with_no_offset_cannot_anchor_anything() -> None:
-    """`TranscriptTurn.start_ms` is nullable and an engine that supplies no per-turn
-    offsets is supported. Such a call simply carries no derived markers."""
-    untimed = _turns((0, "caller", "Tuesday at four", None))
-    assert anchor_of("Tuesday at four", untimed) is None
+def test_a_call_whose_lines_have_no_times_keeps_its_markers_on_their_lines() -> None:
+    """Bolna sends a transcript with no times at all, so every one of its calls had none of
+    the moments its owner must act on."""
+    untimed = [_Turn(idx=t.idx, speaker=t.speaker, text=t.text, start_ms=None) for t in CALL]
+    derived = derive_moments(
+        turns=untimed,
+        extraction={"slot": "Tuesday at four"},
+        field_labels={"slot": "Slot"},
+        opt_out_turn_idx=4,
+        claimed_not_done_turn_idx=2,
+    )
+    shown = _moments_out(derived, raw=False)
+    assert [(m.turn_idx, m.kind, m.at_ms) for m in shown] == [
+        (1, "field_captured", None),
+        (2, "claimed_not_done", None),
+        (4, "opt_out", None),
+    ]
 
 
 def test_a_value_too_short_to_be_distinctive_is_refused() -> None:

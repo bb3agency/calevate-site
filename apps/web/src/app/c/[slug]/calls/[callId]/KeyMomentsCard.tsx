@@ -49,16 +49,20 @@ export function KeyMomentsCard({
         {moments.map((moment, i) => {
           const start = momentSeekMs(moment);
           const next = moments[i + 1];
+          const nextStart = next === undefined ? null : momentSeekMs(next);
           const active =
             playhead !== null &&
+            start !== null &&
             playhead * 1000 >= start &&
-            (next === undefined || playhead * 1000 < momentSeekMs(next));
+            (nextStart === null || playhead * 1000 < nextStart);
           const clock = momentClock(moment);
           const body = (
             <>
-              <span className="w-12 shrink-0 pt-px text-meta tabular-nums text-ink-muted">
-                {clock}
-              </span>
+              {clock && (
+                <span className="w-12 shrink-0 pt-px text-meta tabular-nums text-ink-muted">
+                  {clock}
+                </span>
+              )}
               <span className="min-w-0 flex-1">
                 <span className="block text-body text-ink">{moment.label}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-meta text-ink-faint">
@@ -75,8 +79,8 @@ export function KeyMomentsCard({
             active ? "bg-brand-soft/60" : ""
           }`;
           return (
-            <li key={`${moment.at_ms}-${moment.kind}-${i}`}>
-              {canPlay ? (
+            <li key={`${moment.turn_idx}-${moment.kind}-${i}`}>
+              {canPlay && start !== null && moment.at_ms !== null ? (
                 <button
                   type="button"
                   onClick={() => onPlay(start)}

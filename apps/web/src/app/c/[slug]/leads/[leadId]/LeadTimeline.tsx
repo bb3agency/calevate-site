@@ -15,7 +15,7 @@ import {
   CATEGORY_DOT,
   CATEGORY_LABEL,
   momentClock,
-  momentLinkSeconds,
+  momentLinkQuery,
 } from "@/lib/callMoments";
 
 import { NoteBody, NoteComposer } from "../LeadNotes";
@@ -232,12 +232,16 @@ function CallMoments({
   return (
     <ul className="mt-2 space-y-0.5" aria-label="Key moments in this call">
       {event.moments.map((moment, i) => (
-        <li key={`${moment.at_ms}-${moment.kind}-${i}`}>
+        <li key={`${moment.turn_idx}-${moment.kind}-${i}`}>
           <Link
-            href={href(`/c/${slug}/calls/${callId}?t=${momentLinkSeconds(moment)}`)}
+            href={href(`/c/${slug}/calls/${callId}${momentLinkQuery(moment)}`)}
             className="-mx-1.5 flex items-baseline gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:items-center"
           >
-            <span className="w-10 shrink-0 tabular-nums text-ink-muted">{momentClock(moment)}</span>
+            {moment.at_ms !== null && (
+              <span className="w-10 shrink-0 tabular-nums text-ink-muted">
+                {momentClock(moment)}
+              </span>
+            )}
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 shrink-0 translate-y-[-1px] self-center rounded-full ${CATEGORY_DOT[moment.category]}`}
