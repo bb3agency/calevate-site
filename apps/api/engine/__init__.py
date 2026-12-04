@@ -31,7 +31,8 @@ from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from calevate_shared.engine import EngineCapabilities, VoiceEngine
 from calevate_shared.engine_scope import engine_of_handle
 
-from apps.api.core.settings import get_settings
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import engine_not_chosen, env_var_for, get_settings
 from apps.api.engine.acting import acting_engine_name, named_acting_engine, on_engine
 from apps.api.engine.capabilities import (
     EngineCapabilityAbsentError,
@@ -89,6 +90,16 @@ def build_engine(cfg: Settings) -> VoiceEngine:
         from apps.api.engine.pipecat import PipecatEngine
 
         return PipecatEngine()
+    if engine_not_chosen(cfg):
+        # Nobody chose it: no engine is saved, or the saved one is unknown to this release or could
+        # not be read, and `.env` names none. The test double would report calls nobody received.
+        raise ProblemError(
+            kind="dependency",
+            code="engine_not_chosen",
+            title="No voice engine is in use",
+            detail="Calls are stopped because this server does not know which voice engine to use.",
+            remediation="Choose one on Switch engine, or name it as ENGINE in the server's .env.",
+        )
     from apps.api.engine.fake import FakeEngine
 
     return FakeEngine()
@@ -259,6 +270,8 @@ def missing_engine_credential_keys(cfg: Settings) -> tuple[str, ...]:
 
     Built uncached from `cfg`, never `get_engine` — see `build_engine`.
     """
+    if engine_not_chosen(cfg):
+        return (env_var_for("engine"),)
     adapter = build_engine(cfg)
     return () if adapter.holds_credentials() else adapter.credential_env_keys
 

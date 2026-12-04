@@ -135,6 +135,10 @@ round, the line had to be taken out of `.env` before the first switch, and from 
 somebody pressed the button every process ran the code default, the test double. A rolled-back
 release that does not know the chosen engine falls back to the same line.
 
+**Production never runs on the test double.** Where neither a saved choice nor `.env` names a real
+engine (or the database did not answer at start and `.env` has none), calls are refused with
+`engine_not_chosen` and readiness names `ENGINE`.
+
 Resolution order for every other key: **`os.environ` → `platform_settings` / `platform_secrets`
 → code default → refuse.** The refusal is fail-closed and names the key.
 

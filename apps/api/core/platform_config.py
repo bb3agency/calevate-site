@@ -1505,7 +1505,7 @@ def _resolve(rows: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, A
                 "platform_config_row_invalid",
                 detail=(
                     f"The console setting {key} holds a value this release no longer "
-                    "accepts, so it is ignored and the built-in default is in force. "
+                    "accepts, so it is ignored and the server's own default is in force. "
                     "Open the setting in the ops console and choose a current value."
                 ),
                 episode=key,

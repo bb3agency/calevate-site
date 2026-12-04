@@ -991,6 +991,12 @@ CALLING_ENGINES: frozenset[str] = SELECTABLE_ENGINES - {"fake"}
 _LOOPBACK_HOST_NAMES: frozenset[str] = frozenset({"localhost", "0.0.0.0"})
 
 
+def engine_not_chosen(cfg: Settings) -> bool:
+    """Would production run on the test double? `engine.build_engine` refuses to, and readiness
+    names the missing choice."""
+    return cfg.app_env == "prod" and cfg.engine == "fake"
+
+
 def is_public_callback_base(url: str | None) -> bool:
     """Can a vendor on the internet call this base URL back? https, and not this machine.
 
@@ -1061,6 +1067,8 @@ def webhook_receiver_missing_keys(settings: Settings | None = None) -> list[str]
     if _engine_intake_kek_unusable(cfg):
         # Every delivery is verified with it, so without the key every call result is refused.
         missing.append(env_var_for("engine_intake_kek"))
+    if engine_not_chosen(cfg):
+        missing.append(env_var_for("engine"))
     if cfg.engine == "pipecat" and not cfg.voice_worker_stream_url:
         missing.append(env_var_for("voice_worker_stream_url"))
     return missing
@@ -1100,6 +1108,7 @@ __all__ = [
     "BootstrapError",
     "apply_platform_overrides",
     "effective_env",
+    "engine_not_chosen",
     "env_declares",
     "env_fixes",
     "env_var_for",
