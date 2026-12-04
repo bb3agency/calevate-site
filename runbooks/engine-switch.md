@@ -94,6 +94,7 @@ under **New numbers** first. If the engine is dead already and nothing can be sa
 goes on, with a confirmation of its own. It closes what is left in our records (agents, knowledge copies, numbers) and
 clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
 own console first.
+Recordings we have not copied yet go with it, and are no longer asked for: clear any missing-copy alarm first.
 
 Our checks stop asking it from then on, whatever key is still saved: its name is on **Engines that are gone**
 (`closed_engines`, Platform configuration). Trying it with an agent or switching to it takes it off again. Its

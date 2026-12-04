@@ -27,11 +27,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import EngineName, engine_is_closed
 from calevate_shared.engine import PIPECAT_REF_PREFIX
 from calevate_shared.engine_scope import SCOPE_SEPARATOR, WORKSPACE_PREFIX
 from sqlalchemy import text
@@ -40,8 +41,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_for, get_engine
+from apps.api.engine.acting import handle_pattern
 from apps.workers.engine_delivery import post_call_truth
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
@@ -114,6 +117,7 @@ PAST_DELETION_DAYS: Final = 3
 #: * A call of our own loop (a `pipecat:` ref) has a copy to point at only when its record says
 #:   one was put away (`voice_calls.recorded`); a call of the runtime removed by D-763 has no
 #:   such record, and no platform holds its audio.
+#: * A call of an engine an operator has said is gone: its audio went with it.
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because
 #:   an erasure cleared it, not because a copy is missing.
@@ -137,6 +141,7 @@ WITH missing AS (
     AND NOT c.forwarded_to_phone
     AND c.engine_content_deleted_at IS NULL
     AND c.erased_subject_ref IS NULL
+    AND NOT (COALESCE(c.engine_call_id, '') ~ ANY(CAST(:gone AS text[])))
     AND (c.engine_call_id NOT LIKE :own_runtime_refs OR EXISTS (
       SELECT 1 FROM voice_calls v WHERE v.id = c.id AND v.recorded))
     AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id)
@@ -158,6 +163,7 @@ class MissingCopy:
 
 async def missing_copies(session: AsyncSession, *, now: datetime) -> list[MissingCopy]:
     """This tenant's missing copies, soonest deletion first."""
+    settings = get_settings()
     rows = (
         await session.execute(
             text(_MISSING_SQL),
@@ -168,6 +174,11 @@ async def missing_copies(session: AsyncSession, *, now: datetime) -> list[Missin
                 "settled_before": now - COPY_GRACE,
                 "past_days": PAST_DELETION_DAYS,
                 "now": now,
+                "gone": [
+                    handle_pattern(name)
+                    for name in get_args(EngineName)
+                    if engine_is_closed(settings, name)
+                ],
             },
         )
     ).all()
