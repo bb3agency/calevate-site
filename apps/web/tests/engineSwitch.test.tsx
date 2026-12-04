@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import EngineSwitchPage from "@/app/admin/ops/engine/page";
 import {
+  ENGINE_SWITCH_QUERY_KEY,
   PAUSE_CONFIRMATION,
   RESUME_CONFIRMATION,
+  SWITCH_PREVIEW_QUERY_KEY,
   switchConfirmation,
 } from "@/lib/api/engineSwitch";
+import { ALL_LIVE_FAMILIES, familyOf } from "@/lib/live/topics";
 
 import { ENGINE_SWITCH, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
 import { renderAdminPage } from "./harness";
@@ -27,6 +30,12 @@ describe("the engine switch screen", () => {
       "pause_engine_switch",
       "resume_engine_switch",
     ]);
+  });
+
+  it("does not ask for the preview again because reading it was announced", () => {
+    // Reading it writes the engine's voice list, which the live stream announces as `platform`.
+    expect(ALL_LIVE_FAMILIES.has(familyOf([...SWITCH_PREVIEW_QUERY_KEY, "pipecat"]) ?? "")).toBe(false);
+    expect(ALL_LIVE_FAMILIES.has(familyOf([...ENGINE_SWITCH_QUERY_KEY]) ?? "")).toBe(true);
   });
 
   it("says the engine in use is down and offers the one that is ready", async () => {

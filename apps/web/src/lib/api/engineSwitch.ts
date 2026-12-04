@@ -73,10 +73,15 @@ export function useEngineSwitch({ enabled = true }: { enabled?: boolean } = {}):
   });
 }
 
+/** Apart from the switch's own key on purpose: reading the preview also reads the engine's voice
+ *  list into our catalogue, which the live stream announces. Under a key that announcement
+ *  refreshes, each answer asked for the next, and the voice company was asked every two seconds. */
+export const SWITCH_PREVIEW_QUERY_KEY = ["engine-switch-preview"] as const;
+
 /** What switching to `to` would move. Read when asked for: it looks at every client. */
 export function useSwitchPreview(to: EngineName): UseQueryResult<SwitchPreview> {
   return useQuery({
-    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "preview", to],
+    queryKey: [...SWITCH_PREVIEW_QUERY_KEY, to],
     queryFn: () => apiRequest<SwitchPreview>(adminSession(), `${ENGINE_SWITCH_PATH}/preview?to=${to}`),
     staleTime: 0,
   });
