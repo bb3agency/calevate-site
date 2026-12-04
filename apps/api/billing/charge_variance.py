@@ -7,13 +7,15 @@ variance is not one of them (`unit_cost_paid` stays the attested rate, hard rule
 variance is SHOWN, per call and per month, on the admin money board, where an operator can see
 which attested rate no longer matches the invoice.
 
-A call's vendor cost is its charge times one plus the wallet top-up fee in force when it was
-metered; our metered cost is its minute rows (`engine_minutes.minute_cost_rows`). A call with
-an unpriced minute row is left out: there is nothing metered to compare.
+A call's vendor cost is its charge times one plus the wallet top-up fee of the engine it ran on,
+as in force when it was metered; our metered cost is its minute rows
+(`engine_minutes.minute_cost_rows`). A call with an unpriced minute row is left out: there is
+nothing metered to compare.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -35,7 +37,8 @@ MAX_VARIANCE_CALLS: Final = 10
 _PER_CALL_SQL = (
     "SELECT c.id, c.engine_charged_inr, sum(u.qty * u.unit_cost_paid), "
     "bool_or(u.unit_cost_paid IS NULL), "
-    "COALESCE((SELECT a.value FROM platform_cost_attestations a WHERE a.subject = :subject "
+    "COALESCE((SELECT a.value FROM platform_cost_attestations a "
+    "WHERE a.subject = CAST(:subjects AS jsonb) ->> min(u.meta->>'engine') "
     "AND a.effective_from <= min(u.occurred_at) ORDER BY a.effective_from DESC LIMIT 1), 0), "
     # What a person recognises a call by: when, which agent, how long. Grouped by the key,
     # so the call's own columns are single-valued.
@@ -80,16 +83,16 @@ class ChargeVariance:
 
 
 async def month_charge_variance(
-    session: AsyncSession, *, tenant_id: UUID, month: str, engine: str
+    session: AsyncSession, *, tenant_id: UUID, month: str
 ) -> ChargeVariance | None:
     """The month's reconciled calls for one client; None when none has a recorded charge.
     Run inside the client's own `tenant_session`."""
     start, end = ist_month_window(month)
-    subject = WALLET_TOPUP_FEE_SUBJECTS.get(engine, "")
+    subjects = json.dumps(dict(WALLET_TOPUP_FEE_SUBJECTS))
     rows = (
         await session.execute(
             text(_PER_CALL_SQL),
-            {"tid": tenant_id, "subject": subject, "month_from": start, "month_to": end},
+            {"tid": tenant_id, "subjects": subjects, "month_from": start, "month_to": end},
         )
     ).all()
     calls: list[CallVariance] = []
