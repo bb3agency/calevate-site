@@ -92,6 +92,7 @@ from apps.api.retrieval.caller_projections import (
     register_projection,
 )
 from apps.api.retrieval.caller_search import CallerHit
+from apps.api.retrieval.models import EMBED_SUPERSEDED
 
 #: `retention.REDACTED_MARK`, spelled again rather than imported.
 #:
@@ -157,7 +158,7 @@ _DISCOVER_SQL: Final = f"""
 SELECT c.id, c.agent_id, {_CALLER_NUMBER} AS caller_number, {_CLOCK} AS occurred_at,
        c.summary
 FROM calls c
-WHERE {_CALLER_NUMBER} IS NOT NULL
+WHERE {_CALLER_NUMBER} IS NOT NULL AND c.forwarding_test_id IS NULL
   AND (CAST(:kind AS text) <> '{SUBJECT_KIND_SUMMARY}'
        OR btrim(COALESCE(c.summary, '')) NOT IN ('', :mark))
   AND EXISTS (
@@ -178,6 +179,26 @@ _STORED_SQL: Final = (
     "SELECT call_id, subject_id, idx, content_sha256, scrubbed_at IS NOT NULL "
     "FROM caller_chunks WHERE subject_kind = :kind AND call_id = ANY(:ids)"
 )
+
+#: The calls among these an erasure has not reached, held until the chunks are committed. An
+#: erasure updates the call before it empties its chunks, so it either waits here and finds them,
+#: or was first and the call is left out. Without it, words read just before an erasure would be
+#: indexed just after it and nothing would ever take them away.
+_HOLD_SQL: Final = (
+    "SELECT c.id FROM calls c WHERE c.id = ANY(:ids) AND c.erased_subject_ref IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
+    "FOR SHARE OF c"
+)
+
+#: Chunks of a transcript that has since been replaced: their window starts at a line the call
+#: no longer has a window for, so no projection names them and their text can never be read.
+_DROP_REPLACED_SQL: Final = f"""
+UPDATE caller_chunks
+   SET embedding = NULL, embed_model = NULL, embed_dim = NULL, tsv = ''::tsvector,
+       content_sha256 = '', embed_state = '{EMBED_SUPERSEDED}', updated_at = now()
+ WHERE subject_kind = :kind AND call_id = :call AND NOT (subject_id = ANY(:current))
+   AND scrubbed_at IS NULL AND embed_state <> '{EMBED_SUPERSEDED}'
+"""
 
 #: "Looked at, nothing owed." Writes no key and no text.
 _SETTLE_SQL: Final = (
@@ -285,12 +306,21 @@ async def _discover(session: AsyncSession, limit: int, kind: str) -> Sequence[Pr
     }
     settled = await _settle_unchanged(session, kind, owed)
 
+    held = {
+        UUID(str(row[0]))
+        for row in (await session.execute(text(_HOLD_SQL), {"ids": list(owed)})).all()
+    }
+
     out: list[ProjectedChunk] = []
     for call_id, chunks in owed.items():
-        if not chunks or call_id in settled:
+        if not chunks or call_id in settled or call_id not in held:
             continue
         if out and len(out) + len(chunks) > limit:
             break
+        await session.execute(
+            text(_DROP_REPLACED_SQL),
+            {"kind": kind, "call": call_id, "current": [c.subject_id for c in chunks]},
+        )
         out.extend(chunks)
     return out
 

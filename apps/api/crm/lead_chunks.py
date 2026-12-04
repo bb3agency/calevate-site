@@ -147,6 +147,12 @@ SELECT subject_id, idx, content_sha256 FROM caller_chunks
 WHERE subject_kind = '{LEAD_SUBJECT_KIND}' AND subject_id = ANY(:ids) AND scrubbed_at IS NULL
 """
 
+#: `call_chunks._HOLD_SQL`'s reason: an erasure empties the lead before it empties its chunks.
+_HOLD_SQL: Final = (
+    "SELECT l.id FROM leads l WHERE l.id = ANY(:ids) AND l.deleted_at IS NULL "
+    "AND l.data <> '{}'::jsonb FOR SHARE OF l"
+)
+
 #: "Looked at, nothing owed." See the module docstring — this is what stops a lead whose
 #: `updated_at` moved without its captured fields changing from being re-discovered for
 #: ever. It writes no retrieval key, so it cannot resurrect anything.
@@ -159,7 +165,7 @@ WHERE subject_kind = '{LEAD_SUBJECT_KIND}' AND subject_id = :sid
 #: The schema the lead was CAPTURED under, by version; the latest when it names none.
 _SCHEMA_SQL: Final = """
 SELECT fields FROM extraction_schemas
-WHERE agent_id = :aid AND (:ver IS NULL OR version = :ver)
+WHERE agent_id = :aid AND (CAST(:ver AS integer) IS NULL OR version = :ver)
 ORDER BY version DESC LIMIT 1
 """
 
@@ -266,7 +272,16 @@ async def _owed_by(
         )
         if len(chunks) >= limit:
             break
-    return chunks[:limit]
+    kept = chunks[:limit]
+    held = {
+        UUID(str(r[0]))
+        for r in (
+            await session.execute(
+                text(_HOLD_SQL), {"ids": list({chunk.subject_id for chunk in kept})}
+            )
+        ).all()
+    }
+    return [chunk for chunk in kept if chunk.subject_id in held]
 
 
 async def lead_chunk_content(
