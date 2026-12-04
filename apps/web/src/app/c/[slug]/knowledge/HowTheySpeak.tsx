@@ -427,8 +427,8 @@ function ShortenedFor({ data }: { data: CompanyTraining }) {
                   · {formatCount(s.cut_chars)} characters left out
                 </span>
               </span>
-              <Link href={href(to)} className={SECONDARY_BUTTON_SM}>
-                Open {s.name}
+              <Link href={href(to)} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+                <span className="min-w-0 [overflow-wrap:anywhere]">Open {s.name}</span>
               </Link>
             </li>
           );

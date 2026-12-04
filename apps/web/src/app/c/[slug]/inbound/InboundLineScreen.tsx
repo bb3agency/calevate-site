@@ -670,7 +670,7 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
         <ProblemNotice error={actions.error ?? new Error("The agent's actions did not load.")} onRetry={() => actions.refetch()} />
       ) : tools.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-body text-ink-muted">{line.agent_name} has no actions yet.</p>
+          <p className="min-w-0 [overflow-wrap:anywhere] text-body text-ink-muted">{line.agent_name} has no actions yet.</p>
           <Link href={setUp} className={SECONDARY_BUTTON_SM}>
             Set up actions
           </Link>
@@ -690,8 +690,8 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
               </li>
             ))}
           </ul>
-          <Link href={setUp} className={TEXT_ACTION_SM} title={refusal}>
-            Change {line.agent_name}&apos;s actions
+          <Link href={setUp} className={`${TEXT_ACTION_SM} max-w-full`} title={refusal}>
+            <span className="min-w-0 [overflow-wrap:anywhere]">Change {line.agent_name}&apos;s actions</span>
           </Link>
         </div>
       )}
@@ -827,8 +827,8 @@ function NumbersSection({
             <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
               {voice.name} is not taking calls, so callers hear nothing.
             </p>
-            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={SECONDARY_BUTTON_SM}>
-              Open {voice.name}
+            <Link href={href(`/c/${session.orgSlug}/agents/${voice.id}`)} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">Open {voice.name}</span>
             </Link>
           </div>
         )}

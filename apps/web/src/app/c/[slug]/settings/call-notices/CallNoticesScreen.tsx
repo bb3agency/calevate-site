@@ -100,8 +100,8 @@ export function CallNoticesScreen() {
             {save.error != null && holder ? (
               <div className="mt-3 space-y-2">
                 <ProblemNotice error={save.error} />
-                <Link href={href(holder.path)} className={`inline-flex ${SECONDARY_BUTTON_SM}`}>
-                  {holder.name ? `Open ${holder.name}` : holder.fallback}
+                <Link href={href(holder.path)} className={`inline-flex max-w-full ${SECONDARY_BUTTON_SM}`}>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{holder.name ? `Open ${holder.name}` : holder.fallback}</span>
                 </Link>
               </div>
             ) : save.error != null && agentId && lastOn ? (
@@ -240,8 +240,8 @@ function BlockedAgent({
       ) : (
         <IntroducedOpeningFix agent={agent.data} error={error} retry={retry} retrying={retrying} />
       )}
-      <Link href={agentHref} className={`inline-flex ${SECONDARY_BUTTON_SM}`}>
-        {agentName ? `Open ${agentName}` : "Open the agent"}
+      <Link href={agentHref} className={`inline-flex max-w-full ${SECONDARY_BUTTON_SM}`}>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{agentName ? `Open ${agentName}` : "Open the agent"}</span>
       </Link>
     </div>
   );

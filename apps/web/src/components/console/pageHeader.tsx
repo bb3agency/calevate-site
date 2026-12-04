@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
 const BACK_CLASS =
-  "press inline-flex items-center gap-1.5 rounded-sm text-[13px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+  "press inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-[13px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 /**
  * THE TOP OF A SCREEN: what this is, its state, and the action that matters.
@@ -52,13 +52,13 @@ export function PageHeader({
       {back &&
         ("href" in back ? (
           <Link href={back.href} className={BACK_CLASS}>
-            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-            {back.label}
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{back.label}</span>
           </Link>
         ) : (
           <button type="button" onClick={back.onClick} className={BACK_CLASS}>
-            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-            {back.label}
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{back.label}</span>
           </button>
         ))}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

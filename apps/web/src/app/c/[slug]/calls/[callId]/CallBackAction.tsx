@@ -47,8 +47,8 @@ export function CallBackAction({
   verdictSaysDone?: boolean;
 }) {
   const lead = leadHref ? (
-    <Link href={leadHref} className={TEXT_ACTION}>
-      {leadLabel}
+    <Link href={leadHref} className={`${TEXT_ACTION} max-w-full`}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{leadLabel}</span>
     </Link>
   ) : null;
 

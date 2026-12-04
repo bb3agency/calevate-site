@@ -159,7 +159,7 @@ export function TranscriptCard({
                 <li key={group.turns[0].idx} className={agent ? "flex items-start gap-2.5" : "flex justify-end"}>
                   {agent && <AgentMark name={detail.agent_name} />}
                   <div className={`flex min-w-0 max-w-[85%] flex-col gap-1.5 sm:max-w-[75%] ${agent ? "items-start" : "items-end"}`}>
-                    <p className="px-1 text-meta font-medium text-ink-muted">{speakerName(group.speaker, detail)}</p>
+                    <p className="max-w-full px-1 text-meta font-medium text-ink-muted [overflow-wrap:anywhere]">{speakerName(group.speaker, detail)}</p>
                     {group.turns.map((turn, i) => (
                       <Bubble
                         key={turn.idx}

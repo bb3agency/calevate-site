@@ -1437,7 +1437,7 @@ export { MAIN_CONTENT_ID };
 export const SHELL_RAIL_CLASS = "mx-auto w-full max-w-(--shell-rail)";
 
 /** The shells' `<main>`: the one scroll container and its gutters. */
-export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto bg-surface px-4 py-4 lg:px-8 lg:py-8";
+export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-surface px-4 py-4 lg:px-8 lg:py-8";
 
 /**
  * "Skip to main content" — WCAG 2.4.1 Bypass Blocks, Level A.
