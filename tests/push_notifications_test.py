@@ -483,3 +483,29 @@ async def test_quiet_hours_hold_a_hot_lead_and_the_release_sends_one_message(
     message = browser.read(service.requests[0].content)
     assert message["title"] == "2 alerts waited for you"
     assert message["body"] == "Ravi reached your goal, and 1 more."
+
+
+async def test_past_the_cap_every_account_is_reached_in_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cap once took the same first accounts every minute, and the rest heard nothing."""
+    _configure(monkeypatch)
+    made = []
+    for _ in range(2):
+        tenant_id, _slug, _token = await _make_tenant()
+        await _subscribe(tenant_id, _Browser())
+        made.append(tenant_id)
+    reached: list[uuid.UUID] = []
+
+    async def record(tenant_id: uuid.UUID, **_kw: Any) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(push_alerts, "sweep_one", record)
+    monkeypatch.setattr(push_alerts, "PUSH_TENANTS_PER_TICK", 1)
+    first = await push_alerts.sweep_phone_alerts({})
+    accounts = int(first.split()[0].removeprefix("accounts="))
+    for _ in range(accounts - 1):
+        await push_alerts.sweep_phone_alerts({})
+    assert len(reached) == accounts
+    assert set(made) <= set(reached)

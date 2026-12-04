@@ -852,3 +852,29 @@ def test_a_colliding_name_is_disambiguated_by_agent_and_then_by_counter() -> Non
     assert migration._free_name({"Prices (Desk)"}, "Prices", "Desk") == "Prices (Desk) 2"
     long = migration._free_name(set(), "P" * 200, "Desk")
     assert len(long) == 120
+
+
+async def test_past_the_cap_every_tenant_is_caught_up_in_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.workers import kb_gloss, kb_ingest
+
+    tenants = [uuid.uuid4() for _ in range(3)]
+    reached: list[uuid.UUID] = []
+
+    async def holding() -> list[uuid.UUID]:
+        return tenants
+
+    async def one_agent(_session: Any, *, tenant_id: uuid.UUID) -> list[uuid.UUID]:
+        return [tenant_id]
+
+    async def record(_session: Any, *, tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+        reached.append(tenant_id)
+
+    monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", holding)
+    monkeypatch.setattr(kb_service, "knowledge_agents", one_agent)
+    monkeypatch.setattr(kb_service, "catch_up_agent", record)
+    monkeypatch.setattr(kb_ingest, "MAX_CATCH_UP_AGENTS_PER_TICK", 1)
+    for _ in tenants:
+        await kb_ingest._catch_up_agents([])
+    assert sorted(reached) == sorted(tenants)
