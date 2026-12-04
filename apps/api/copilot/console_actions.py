@@ -890,7 +890,7 @@ async def _waiting_callback(session: AsyncSession, callback_id: UUID) -> dict[st
         raise WriteRefusedError(
             f"that call-back is {row['status']}, not waiting, so it cannot be changed; "
             "offer `callback_book` for a new one",
-            plain="That call-back already happened or was called off. Book a new one instead.",
+            plain="That call-back already happened or was cancelled. Book a new one instead.",
         )
     return row
 

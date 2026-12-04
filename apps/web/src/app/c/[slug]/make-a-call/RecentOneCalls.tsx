@@ -28,7 +28,7 @@ export function RecentOneCalls() {
               Booked for later
             </h2>
             <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={TEXT_ACTION}>
-              Move or call off
+              Move or cancel
             </Link>
           </div>
           <ul className="divide-y divide-line rounded-lg border border-line bg-surface">

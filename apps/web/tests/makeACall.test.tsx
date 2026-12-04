@@ -195,7 +195,7 @@ describe("a refusal is the gate's answer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Book it for/ }));
     expect(await screen.findByText(/Booked for/)).toBeTruthy();
     expect(sent(calls)[1].at).toBe("2026-11-06T03:30:00Z");
-    expect(screen.getByRole("button", { name: "Call it off" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel it" })).toBeTruthy();
   });
 
   it("sends a refusal for credit to the screen that fixes it, without the rule's name", async () => {

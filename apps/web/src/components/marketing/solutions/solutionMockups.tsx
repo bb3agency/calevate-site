@@ -284,15 +284,15 @@ export function QualificationMock() {
 
 /**
  * Appointments — "Call-backs" (`app/c/[slug]/callbacks/page.tsx`: the group words
- * "Waiting", "Calling now", "Called", the "Note:" line, "Call it off", "Too late to
+ * "Waiting", "Calling now", "Called", the "Note:" line, "Cancel", "Too late to
  * stop") beside a day of a coaching centre's Google Calendar: what the agent asked about (busy
  * and free, the `calendar.freebusy` scope) and the one event it added (`calendar.events`).
  */
 export function AppointmentsMock() {
   const callbacks = [
     { heading: "Calling now", tail: "731", when: "Today, 4:00 PM", note: null, action: "Too late to stop" },
-    { heading: "Waiting", tail: "417", when: "Tue, 4:00 PM", note: "Ring me Tuesday at four", action: "Call it off" },
-    { heading: "Waiting", tail: "208", when: "Wed, 11:30 AM", note: "After my shift ends", action: "Call it off" },
+    { heading: "Waiting", tail: "417", when: "Tue, 4:00 PM", note: "Ring me Tuesday at four", action: "Cancel" },
+    { heading: "Waiting", tail: "208", when: "Wed, 11:30 AM", note: "After my shift ends", action: "Cancel" },
     { heading: "Called", tail: "553", when: "Yesterday, 6:15 PM", note: null, action: null },
   ] as const;
   const day = [
@@ -321,7 +321,7 @@ export function AppointmentsMock() {
             {action && (
               <span
                 className={`shrink-0 text-[12px] font-medium text-ink-muted ${
-                  action === "Call it off" ? "underline underline-offset-2" : ""
+                  action === "Cancel" ? "underline underline-offset-2" : ""
                 }`}
               >
                 {action}

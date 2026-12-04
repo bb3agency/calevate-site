@@ -455,7 +455,7 @@ function Refusal({
   );
 }
 
-/** A call booked for later, with the way to call it off (its undo) and to the next call. */
+/** A call booked for later, with the way to cancel it (its undo) and to the next call. */
 function Booked({ result, onAnother }: { result: OneCallResult; onAnother: () => void }) {
   const { session } = useClientRealm();
   const cancel = useCancelCallback(session);
@@ -465,7 +465,7 @@ function Booked({ result, onAnother }: { result: OneCallResult; onAnother: () =>
     <div className="space-y-4" role="status">
       <NoticeBox tone={cancelled ? "neutral" : "ok"}>
         {cancelled
-          ? "Called off. Nobody will ring them for it."
+          ? "Cancelled. Nobody will ring them for it."
           : `${result.rescheduled ? "Moved to" : "Booked for"} ${formatIST(result.requested_at)}.`}
       </NoticeBox>
       <ProblemNotice error={cancel.error} />
@@ -474,10 +474,10 @@ function Booked({ result, onAnother }: { result: OneCallResult; onAnother: () =>
           <ActionButton
             variant="secondary"
             status={cancelFeedback.status}
-            pendingLabel="Calling off…"
+            pendingLabel="Cancelling…"
             onClick={() => result.callback_id && cancelFeedback.run(result.callback_id)}
           >
-            Call it off
+            Cancel it
           </ActionButton>
         ) : null}
         <button type="button" onClick={onAnother} className={SECONDARY_BUTTON}>
