@@ -22,6 +22,9 @@ New phone numbers for every client, and our own call loop made ready to be the m
 - **No silence.** When our call loop cannot take a call, the caller is put through to the business's
   backup phone or hears a busy line; the call is on the list and is not charged. Nobody on a
   campaign is rung while it could not speak to them.
+- **Call-backs.** A booked call-back can be moved or cancelled from its call's page. The call then
+  stops saying one is booked, nothing books it again, and you can ring them yourself. The next step
+  no longer ends with stray words such as "have time".
 - **Fair lines.** One client can hold only a share of our call loop's lines, and callers come before
   campaigns.
 - **Call lines (admin).** Write what agents say when they put a caller through, when a caller goes

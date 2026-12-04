@@ -59,6 +59,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.models import CALL_CAP_MAX_S
+from apps.api.callbacks import on_call
 from apps.api.callbacks.models import STATUSES
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
@@ -478,13 +479,14 @@ async def call_off_for_stopped_campaigns(
                 "FROM calls k JOIN campaigns c ON c.id = k.campaign_id "
                 "WHERE k.id = s.source_call_id AND s.status = 'scheduled' "
                 f"  AND c.status = 'cancelled' {only}"
-                "RETURNING c.id"
+                "RETURNING c.id, s.id"
             ),
             params,
         )
     ).all()
+    await on_call.restate(session, [row[1] for row in rows])
     per_campaign: dict[UUID, int] = {}
-    for (cid,) in rows:
+    for cid, _callback in rows:
         per_campaign[UUID(str(cid))] = per_campaign.get(UUID(str(cid)), 0) + 1
     for cid, count in sorted(per_campaign.items()):
         await write_audit(
@@ -769,11 +771,13 @@ async def cancel_recalled(session: AsyncSession, *, call_id: UUID, reason: str) 
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "  last_refusal_reason = :reason, updated_at = now() "
-            "WHERE last_call_id = :call AND status = 'dialing'"
+            "WHERE last_call_id = :call AND status = 'dialing' RETURNING id"
         ),
         {"call": call_id, "reason": reason},
     )
-    return rowcount_of(result)
+    cancelled = result.scalars().all()
+    await on_call.restate(session, cancelled)
+    return len(cancelled)
 
 
 async def settle(
@@ -887,12 +891,14 @@ async def cancel_for_phones(session: AsyncSession, *, phones: Sequence[str], rea
         text(
             "UPDATE scheduled_callbacks SET status = 'cancelled', settled_at = now(), "
             "  last_refusal_reason = :reason, updated_at = now() "
-            "WHERE phone_e164 = ANY(:phones) AND status = 'scheduled'"
+            "WHERE phone_e164 = ANY(:phones) AND status = 'scheduled' RETURNING id"
         ),
         {"phones": list(phones), "reason": reason},
     )
+    cancelled = result.scalars().all()
+    await on_call.restate(session, cancelled)
     await stop_for_phones(session, phones=phones, reason="do_not_call")
-    return rowcount_of(result)
+    return len(cancelled)
 
 
 #: Read and restore the transaction's tenant GUC around the walk below. `set_config(...,
@@ -993,7 +999,10 @@ async def cancel_one(session: AsyncSession, callback_id: UUID, *, reason: str) -
         ),
         {"id": callback_id, "reason": reason},
     )
-    return rowcount_of(result) > 0
+    if rowcount_of(result) == 0:
+        return False
+    await on_call.restate(session, [callback_id])
+    return True
 
 
 #: What the client's list and detail read of a call-back aliased `s`, with the Follow-up whose

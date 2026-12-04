@@ -217,6 +217,8 @@ MOVED: dict[str, str] = {
     "reading_truth._WHEN_WORDS": "apps/workers/reading_truth.py",
     "reading_truth._WHEN_TOKEN": "apps/workers/reading_truth.py",
     "reading_truth._LEADS_IN": "apps/workers/reading_truth.py",
+    "reading_truth._WHEN_CLAUSE": "apps/workers/reading_truth.py",
+    "reading_truth._PURPOSE_OPENS": "apps/workers/reading_truth.py",
     "redaction._REPEATS": "apps/workers/redaction.py",
     "script_writer._HAS_THEM_DO": "apps/workers/script_writer.py",
     "step_writer._COMMON": "apps/workers/step_writer.py",

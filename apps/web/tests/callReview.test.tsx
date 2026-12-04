@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/callReview";
 import type { CallDetail, Me } from "@/lib/api/client";
 
-import { NeverAnswers, renderClientPage } from "./harness";
+import { NeverAnswers, problem, renderClientPage } from "./harness";
 
 /**
  * THE CALL REVIEW (first-call review F-3, founder decisions 4–6): how the call ended in
@@ -966,6 +966,56 @@ describe("the call back and the details, round two", () => {
     await renderClientPage(page, routes(detail({ outcome_tag: "call_back_booked", callback: booked })));
     expect(await screen.findByText("They asked to talk again later, so a call back is booked.")).toBeTruthy();
     expect(screen.queryByText("The caller asked to be called back, and the agent booked it.")).toBeNull();
+  });
+
+  it("cancels the booked call back from the call, after asking", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes(detail({ outcome_tag: "call_back_booked", callback: booked }), {
+        "DELETE /v1/callbacks/cb1": { id: "cb1", status: "cancelled" },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel call-back" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel this call-back?" });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, cancel it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/v1/callbacks/cb1")).toBe(true);
+  });
+
+  it("keeps the dialog and says why when it can no longer be cancelled", async () => {
+    await renderClientPage(
+      page,
+      routes(detail({ outcome_tag: "call_back_booked", callback: booked }), {
+        "DELETE /v1/callbacks/cb1": problem(409, {
+          type: "https://calevate.tech/problems/callback_not_stoppable",
+          title: "This call-back can no longer be cancelled.",
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel call-back" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel this call-back?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, cancel it" }));
+    expect(await within(dialog).findByText(/can no longer be cancelled/)).toBeTruthy();
+  });
+
+  it("moves it from the call too", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes(detail({ outcome_tag: "call_back_booked", callback: booked }), {
+        "PATCH /v1/callbacks/cb1": { id: "cb1", status: "scheduled", requested_at: "2026-11-06T05:30:00Z" },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move it" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === "/v1/callbacks/cb1")).toBe(true));
+  });
+
+  it.each(["dialing", "completed", "cancelled"] as const)("offers neither once it is %s", async (status) => {
+    await renderClientPage(page, routes(detail({ outcome_tag: "answered", callback: { ...booked, status } })));
+    await screen.findByRole("heading", { name: "Conversation" });
+    expect(screen.queryByRole("button", { name: "Cancel call-back" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move" })).toBeNull();
   });
 
   it("says nothing about calling back on a test call", async () => {
