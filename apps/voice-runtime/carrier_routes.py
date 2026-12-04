@@ -615,6 +615,9 @@ async def exotel_hand_over(request: Request) -> Response:
         ) is not None:
             to, shown = found
             if lost is not None:
+                # Its flow says nothing when a call that came in is over, so what it says of this
+                # phone is how ours ends.
+                ref = lost.ref
                 await _note_phoned("exotel", call_id, lost)
     if not to:
         return _measure(JSONResponse({"destination": {"numbers": []}}), started)

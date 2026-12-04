@@ -201,11 +201,12 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
             # Word of a transfer the caller has since come back from.
             return "person:earlier"
         await _note_person(session, call_id, status, talked)
-        if row.carrier == "exotel" and status in _EXOTEL_OVER:
+        rung = row.handed_over_at is not None or row.facts().phoned_at is not None
+        if row.carrier == "exotel" and status in _EXOTEL_OVER and rung:
             await session.execute(
                 text(
                     "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()) "
-                    "WHERE id = :id AND handed_over_at IS NOT NULL"
+                    "WHERE id = :id"
                 ),
                 {"id": call_id},
             )
