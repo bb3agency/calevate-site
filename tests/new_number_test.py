@@ -15,7 +15,8 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing.number_rental import covered_by_old_number
+from apps.api.billing import number_rental
+from apps.api.billing.number_rental import covered_by_old_number, invoice_number_rental
 from apps.api.campaigns import new_number_papers, new_numbers, number_accounts
 from apps.api.campaigns.last_number import LAST_NUMBER_CODE, left_without
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
@@ -568,6 +569,46 @@ async def test_one_rent_is_paid_while_a_client_has_both_numbers(
             for day in (date(2027, 1, 5), date(2027, 1, 19), date(2027, 1, 20), date(2027, 2, 5))
         ]
     assert after == [True, True, False, False]
+
+
+async def test_rent_already_paid_for_the_old_number_still_counts_once_its_platform_is_gone(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The day ThinnestAI's key is removed every client holding both numbers is asked for rent.
+    The old number's month, 20 Nov to 20 Dec, was paid, so the new one's from 5 Dec is not owed
+    on top of it; the next one is."""
+    old = await _old_only(account)
+    _priced(monkeypatch)
+    new = _e164()
+    _hold(monkeypatch, engines["pipecat"], new)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET created_at = '2026-11-20 06:00+00' WHERE id = :id"),
+            {"id": old},
+        )
+        given = await number_accounts.record_held_number(
+            session,
+            tenant_id=account.tenant_id,
+            provider="pipecat",
+            e164=new,
+            series="standard",
+            direction="both",
+            agent_id=None,
+            purpose=None,
+        )
+        assert await invoice_number_rental(
+            session,
+            tenant_id=account.tenant_id,
+            number_id=old,
+            period_start=date(2026, 11, 20),
+            inr_per_month=Decimal("500"),
+        )
+        monkeypatch.setattr(number_rental, "number_holder_in_reach", lambda _provider: False)
+        owed_nothing = [
+            await covered_by_old_number(session, number_id=given, period_start=day)
+            for day in (date(2026, 11, 1), date(2026, 12, 5), date(2027, 1, 5))
+        ]
+    assert owed_nothing == [False, True, False]
 
 
 async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number(
