@@ -130,7 +130,7 @@ async def test_a_plan_freezes_its_targets_and_says_who_is_left_out_and_why() -> 
     )
     assert plan.status == "proposed"
     assert plan.target_count == 4 and plan.excluded_count == 1
-    assert plan.exclusions == {"Already hot.": 1}
+    assert plan.exclusions == {"Already Goal reached.": 1}
     assert plan.estimate_inr == 0 and plan.estimate_note == plans.NO_COST.note
     assert plan.lens_text == "the 4 leads you chose"
     assert len(plan.plan_hash) == 64
@@ -419,6 +419,20 @@ async def test_the_resume_sweep_requeues_a_stalled_plan() -> None:
     assert (await worker.resume_copilot_plans({})).startswith("resumed=")
     assert await _queued_runs(tenant_id, plan.id) == 2
 
+    # One that has failed for a day is ended and says so, instead of being tried for ever.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE copilot_plans SET updated_at = now() - interval '1 hour', "
+                "approved_at = now() - interval '2 days' WHERE id = :i"
+            ),
+            {"i": plan.id},
+        )
+    await worker.resume_copilot_plans({})
+    ended = await _plan(tenant_id, plan.id)
+    assert ended.status == "done" and "1 skipped" in (ended.result or "")
+    assert await _queued_runs(tenant_id, plan.id) == 2
+
 
 # --- the other set actions ------------------------------------------------------------------
 
@@ -442,6 +456,7 @@ async def test_callbacks_book_bulk_books_one_per_lead_inside_the_window() -> Non
             origin="pip",
         )
         assert plan.run_at == at.astimezone(UTC)
+        assert "11:00 IST" in plans.plan_card(plan).summary
         await plans.approve(
             session, _actor(tenant_id, user_id), plan_id=plan.id, expected_hash=plan.plan_hash
         )
@@ -533,6 +548,13 @@ async def test_a_dial_plan_whose_launch_is_refused_places_no_call_and_says_why(
     finished = await _plan(tenant_id, plan.id)
     assert finished.status == "done" and finished.campaign_id is None
     assert finished.result is not None and finished.result.endswith("No calls were placed.")
+    async with tenant_session(tenant_id) as session:
+        why = (
+            await session.execute(
+                text("SELECT reason FROM copilot_plan_targets WHERE plan_id = :p"), {"p": plan.id}
+            )
+        ).scalar()
+    assert why and "One or more launch requirements" not in why, "the gate's own reasons"
     async with tenant_session(tenant_id) as session:
         pip = (
             await session.execute(text("SELECT count(*) FROM campaigns WHERE kind = 'pip'"))

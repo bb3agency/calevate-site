@@ -123,7 +123,7 @@ async def list_struggles(
                 "SELECT c.id, c.agent_id, a.name, c.headline, "
                 "  COALESCE(c.ended_at, c.started_at, c.created_at) AS at "
                 "FROM calls c LEFT JOIN agents a ON a.id = c.agent_id "
-                "WHERE c.outcome_tag = 'needs_you' "
+                "WHERE c.outcome_tag = 'needs_you' AND c.forwarding_test_id IS NULL "
                 # Only the two ways `needs_you` means the agent could not cope: the caller
                 # asked for something it could not handle, or a hand-over reached nobody.
                 # `needs_you` also covers an answered call with a next step for the business

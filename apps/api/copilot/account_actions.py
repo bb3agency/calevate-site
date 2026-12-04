@@ -609,6 +609,7 @@ async def _execute_line_test(
 
 
 FORWARDING_LINE_TEST: Final = ActionTool(
+    replans_as_asked=True,
     name="forwarding_line_test",
     tier="confirm",
     undo=None,
@@ -782,6 +783,7 @@ async def _execute_member_role(
 
 
 TEAM_MEMBER_ROLE: Final = ActionTool(
+    replans_as_asked=True,
     name="team_member_role",
     tier="confirm",
     undo=None,
@@ -1318,6 +1320,7 @@ async def _invert_source_mapping(
 
 
 LEAD_SOURCE_MAPPING: Final = ActionTool(
+    replans_as_asked=True,
     name="lead_source_mapping",
     tier="confirm",
     undo=Undo(capture=_capture_source_mapping, invert=_invert_source_mapping),
@@ -1608,6 +1611,7 @@ async def _execute_calling_rules(
 _NULLABLE_INT: Final = {"anyOf": [{"type": "integer"}, {"type": "null"}]}
 
 LEAD_CALLING_RULES: Final = ActionTool(
+    replans_as_asked=True,
     name="lead_calling_rules",
     tier="confirm",
     undo=None,

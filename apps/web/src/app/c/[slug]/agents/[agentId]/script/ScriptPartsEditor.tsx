@@ -97,7 +97,8 @@ export function ScriptPartsEditor({
 }: {
   /** The saved script: every Save starts from it and changes one part. */
   script: CallScript;
-  onSave: (next: CallScript) => void;
+  /** `editedFrom` is the script this part was opened on: what was saved since is kept. */
+  onSave: (next: CallScript, editedFrom: CallScript) => void;
   onClose: () => void;
   saving?: boolean;
   /** Parts another surface edits, not listed here. */
@@ -120,6 +121,7 @@ export function ScriptPartsEditor({
   const rows = useMemo(() => rowsOf(script, leaveOut, steps), [script, leaveOut, steps]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CallScript>(script);
+  const [openedOn, setOpenedOn] = useState<CallScript>(script);
   const [tried, setTried] = useState(false);
   const [nudged, setNudged] = useState(false);
   const dirty = openId !== null && JSON.stringify(draft) !== JSON.stringify(script);
@@ -139,6 +141,7 @@ export function ScriptPartsEditor({
 
   const openRow = (row: Row) => {
     setDraft(script);
+    setOpenedOn(script);
     setTried(false);
     setNudged(false);
     setOpenId(row.id);
@@ -176,6 +179,7 @@ export function ScriptPartsEditor({
       rows.find((r) => warningsOn(r, warnings).length > 0);
     if (target && !dirty) {
       setDraft(script);
+      setOpenedOn(script);
       setOpenId(target.id);
     }
     scrollToFirstFinding();
@@ -194,7 +198,7 @@ export function ScriptPartsEditor({
       );
       return;
     }
-    onSave(draft);
+    onSave(draft, openedOn);
   };
 
   const editStep = (id: string, patch: Partial<Section>) =>

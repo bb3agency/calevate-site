@@ -658,7 +658,27 @@ def _disclosure(result: WriteResult) -> str | None:
 
 
 async def _write(holder: _Holder, kind: HolderKind, started: float) -> str:
-    """Write, check, store and meter one holder's draft."""
+    """Write, check, store and meter one holder's draft. Whatever stops it, before the first
+    request or after the last, ends the draft: the job is claimed once, so a draft left
+    "writing" would hold the page until it went stale and leave a first run with no script."""
+    unmetered: list[Any] = []
+    try:
+        return await _write_draft(holder, kind, started, unmetered)
+    except Exception:
+        log.exception("holder_script_crashed", extra={holder.log_key: str(holder.holder_id)})
+        if unmetered:
+            async with tenant_session(holder.tenant_id) as session:
+                await meter(session, holder.tenant_id, unmetered)
+        await _fail(holder, workspace.FAILED_NOTE, reason="crashed")
+        await _ready_made_if_asked(holder)
+        return "failed"
+
+
+async def _write_draft(
+    holder: _Holder, kind: HolderKind, started: float, unmetered: list[Any]
+) -> str:
+    """`unmetered` holds what was paid for and not yet recorded, for `_write` to record when
+    this raises."""
     tenant_id = holder.tenant_id
     log_ids = {holder.log_key: str(holder.holder_id)}
     context = await holder_context(tenant_id, kind, holder.holder_id)
@@ -677,16 +697,13 @@ async def _write(holder: _Holder, kind: HolderKind, started: float) -> str:
         await _fail(holder, _failed_note(refused.refused), reason=refused.refused.code)
         await _ready_made_if_asked(holder)
         return "refused"
-    except Exception:
-        log.exception("holder_script_crashed", extra=log_ids)
-        await _fail(holder, workspace.FAILED_NOTE, reason="crashed")
-        await _ready_made_if_asked(holder)
-        return "failed"
+    unmetered.extend(result.spends)
     try:
         await _phase(holder, "checking")
     except _DraftStoppedError:
         async with tenant_session(tenant_id) as session:
             await meter(session, tenant_id, result.spends)
+        unmetered.clear()
         log.info("holder_script_cancelled", extra={**log_ids, "spends": len(result.spends)})
         return "cancelled"
     result.script, size = await fitted_to_box(context, result.script)
@@ -720,6 +737,7 @@ async def _write(holder: _Holder, kind: HolderKind, started: float) -> str:
                 proposal_id=holder.proposal_id,
             )
         await meter(session, tenant_id, result.spends)
+    unmetered.clear()
     log.info(
         "holder_script_written",
         extra={

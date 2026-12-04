@@ -424,6 +424,7 @@ async def _execute_whatsapp(
 
 
 LEAD_WHATSAPP_SEND: Final = ActionTool(
+    replans_as_asked=True,
     name="lead_whatsapp_send",
     tier="confirm",
     undo=None,

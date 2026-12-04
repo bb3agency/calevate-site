@@ -189,6 +189,7 @@ async def _execute_dnc_restore(
 
 
 DNC_RESTORE: Final = ActionTool(
+    replans_as_asked=True,
     name="dnc_restore",
     tier="confirm",
     undo=None,

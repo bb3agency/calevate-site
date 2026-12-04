@@ -170,7 +170,9 @@ async def _run_target(
             if claimed is None:
                 return
             try:
-                outcome = await action.run_one(session, actor, change, target_id)
+                # Its own savepoint: a refusal part-way is recorded as nothing changed.
+                async with session.begin_nested():
+                    outcome = await action.run_one(session, actor, change, target_id)
             except ProblemError as problem:
                 outcome = plans.TargetOutcome("failed", problem.detail)
             await plans.record_outcome(session, plan_id, target_id, outcome)
@@ -190,6 +192,12 @@ async def _run_target(
             )
 
 
+def _why(problem: ProblemError) -> str:
+    """The launch gate answers one sentence for all its checks and names each in `fields`."""
+    said = " ".join(str(entry["message"]) for entry in problem.fields or [] if entry.get("message"))
+    return said or problem.detail
+
+
 async def _run_dial(
     tenant_id: UUID, plan: plans.PlanRow, actor: ToolActor, action: plans.SetAction
 ) -> str:
@@ -201,6 +209,11 @@ async def _run_dial(
         return "done"
     try:
         async with tenant_session(tenant_id) as session:
+            # The plan first, as `plans.cancel` locks it: a Stop pressed now either ends it
+            # before anybody is dialled or finds it done, never both at once.
+            held = await plans.read_plan(session, plan.id, for_update=True)
+            if held is None or held.status != "running":
+                return "stopped"
             batch = await plans.pending_batch(session, plan.id, size=plan.target_count)
             started = await action.dial(session, actor, plan.args, plan.title, batch)
             await plans.attach_campaign(session, plan.id, started.campaign_id)
@@ -213,7 +226,7 @@ async def _run_dial(
         await _close(
             tenant_id,
             plan.id,
-            skip_reason=problem.detail,
+            skip_reason=_why(problem),
             note="No calls were placed.",
         )
         return "refused"
@@ -244,6 +257,16 @@ async def resume_copilot_plans(ctx: dict[str, Any]) -> str:
         raise
     for plan_id, tenant_id in stalled:
         async with tenant_session(tenant_id) as session:
+            plan = await plans.read_plan(session, plan_id)
+            spent = plan is not None and (
+                plan.approved_at is None or plan.approved_at + plans.PLAN_TTL <= datetime.now(UTC)
+            )
+            if spent:
+                # It has failed every retry for a day: the rest is told, not tried for ever.
+                await plans.claim_run(session, plan_id)
+                await plans.skip_rest(session, plan_id, reason="It could not be finished.")
+                await plans.finish(session, plan_id, note="Ask again for what is left.")
+                continue
             await session.execute(
                 text("UPDATE copilot_plans SET updated_at = now() WHERE id = :id"),
                 {"id": plan_id},

@@ -299,6 +299,7 @@ async def _execute_action_set(
 
 
 AGENT_ACTION_SET: Final = ActionTool(
+    replans_as_asked=True,
     name="agent_action_set",
     tier="confirm",
     undo=None,
@@ -597,6 +598,7 @@ async def _execute_keep(
 
 
 LEAD_FIELDS_KEEP_DRAFT: Final = ActionTool(
+    replans_as_asked=True,
     name="lead_fields_keep_draft",
     tier="confirm",
     undo=None,
@@ -681,6 +683,7 @@ async def _execute_reset(
 
 
 LEAD_FIELDS_RESET: Final = ActionTool(
+    replans_as_asked=True,
     name="lead_fields_reset",
     tier="confirm",
     undo=None,

@@ -456,8 +456,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     });
   };
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
-  const keep = (next: CallScript, proposalId?: string) =>
-    save.mutate({ script: next, proposalId }, { onSuccess: closeEditor });
+  const keep = (next: CallScript, editedFrom: CallScript, proposalId?: string) =>
+    save.mutate({ script: next, editedFrom, proposalId }, { onSuccess: closeEditor });
 
   const reason = !hasTask
     ? "Save what this line is for first."
@@ -480,7 +480,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           notes={proposal.why}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
-          onApply={(next) => keep(next, proposal.id)}
+          onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
           onDiscard={() => stopFeedback.run(proposal.id)}
         >
           {proposal.fixes && (
@@ -587,7 +587,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             warnings={warnings}
             show={showing}
             saving={save.isPending}
-            onSave={(next) => keep(next)}
+            onSave={(next, from) => keep(next, from)}
             onClose={closeEditor}
           />
         </div>

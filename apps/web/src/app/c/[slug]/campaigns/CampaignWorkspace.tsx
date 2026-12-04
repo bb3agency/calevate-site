@@ -428,11 +428,11 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     backToScript();
   };
 
-  const keep = async (next: CallScript) => {
+  const keep = async (next: CallScript, editedFrom: CallScript) => {
     try {
       // The draft is settled by the save itself, so a save whose put-live is refused does not
       // leave it standing over the script it kept.
-      await save.mutateAsync(proposal ? { script: next, proposalId: proposal.id } : { script: next });
+      await save.mutateAsync({ script: next, editedFrom, ...(proposal ? { proposalId: proposal.id } : {}) });
       closeEditor();
     } catch {
       // A refused save is `save.error`, rendered above.
@@ -453,7 +453,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           languages={reviewLanguages}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
-          onApply={(next) => void keep(next)}
+          onApply={(next) => void keep(next, script ?? EMPTY_SCRIPT)}
           onDiscard={() => stopFeedback.run(proposal.id)}
         >
           {proposal.fixes && (
@@ -573,7 +573,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             generatePart={generatePart}
             languages={reviewLanguages}
             saving={save.isPending}
-            onSave={(next) => void keep(next)}
+            onSave={(next, from) => void keep(next, from)}
             onClose={closeEditor}
             warnings={warnings}
             show={showing}
@@ -621,8 +621,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                 refusal={refusal}
                 saving={save.isPending}
                 saveError={save.error}
-                onSave={async (next) => {
-                  await save.mutateAsync({ script: next });
+                onSave={async (next, editedFrom) => {
+                  await save.mutateAsync({ script: next, editedFrom });
                 }}
                 mapping={ask.isPending}
                 versions={versions.data}

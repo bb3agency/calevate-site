@@ -1090,6 +1090,27 @@ async def test_business_profile_sections_go_through_the_profile_service() -> Non
     assert row[0][0]["name"] == "Cleaning" and row[1] == "Bookings a day ahead."
     assert ("business_profile.updated", "organization", str(tenant_id)) in await _audit(tenant_id)
 
+    # A list is replaced whole: the card names what goes, and a list somebody changed since
+    # the card was shown is not replaced.
+    only_repairs = {
+        **empty,
+        "services": [{"name": "Repairs", "price_inr": None, "notes": None}],
+    }
+    replacing = await _propose(tenant_id, token, "business_profile_set", only_repairs)
+    assert "This takes out: Cleaning." in replacing.summary
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE business_profiles SET services = services || "
+                'CAST(\'[{"name": "Polishing"}]\' AS jsonb)'
+            )
+        )
+    with pytest.raises(ProblemError) as outdated:
+        await _confirm(tenant_id, _user_of(token), replacing.token)
+    assert outdated.value.code == "copilot_change_outdated"
+    kept = await _one(tenant_id, "SELECT services FROM business_profiles")
+    assert [entry["name"] for entry in kept[0]] == ["Cleaning", "Polishing"]
+
 
 async def test_pip_buys_a_number_only_at_the_price_its_card_showed(
     monkeypatch: pytest.MonkeyPatch,

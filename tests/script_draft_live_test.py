@@ -285,3 +285,20 @@ async def test_a_ready_draft_streams_its_warnings_with_the_diff() -> None:
     ]
     assert diff["left_out"][0]["label"] == "Step “S0”"
     assert diff["left_out"][1]["rule"] == "Names a price."
+
+
+async def test_a_draft_that_breaks_outside_the_writing_is_ended_not_left_writing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: reading the holder, or fitting the written script, raises and the draft stays
+    "drafting": the job is claimed once, so nothing else would ever end it."""
+
+    async def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("the store went away")
+
+    tenant_id, campaign_id, _token = await _campaign()
+    proposal_id = await _request(tenant_id, campaign_id)
+    monkeypatch.setattr(campaign_script, "holder_context", broken)
+    assert await _job(tenant_id, campaign_id, proposal_id) == "failed"
+    record = (await _row(tenant_id, campaign_id)).script_proposal
+    assert (record["status"], record["reason"]) == ("failed", "crashed")

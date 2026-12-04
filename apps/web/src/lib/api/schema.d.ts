@@ -30911,6 +30911,7 @@ export interface components {
         };
         /** InboundLineScriptIn */
         InboundLineScriptIn: {
+            edited_from?: components["schemas"]["CallScript"] | null;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];
@@ -40158,6 +40159,7 @@ export interface components {
         };
         /** ScriptIn */
         ScriptIn: {
+            edited_from?: components["schemas"]["CallScript"] | null;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];

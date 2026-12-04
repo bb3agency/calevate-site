@@ -188,15 +188,24 @@ export function useSetLineActions(session: Session, lineId: string) {
   );
 }
 
-/** Save the script and put it live; `proposalId` settles the Pip draft it came from. */
+/** Save the script and put it live; `proposalId` settles the Pip draft it came from, and
+ *  `editedFrom` is the script it was edited from: what Pip or a colleague saved since is kept. */
 export function useSaveLineScript(session: Session, lineId: string) {
   return useLineMutation(
     session,
     lineId,
-    ({ script, proposalId }: { script: CallScript; proposalId?: string }) =>
+    ({
+      script,
+      editedFrom,
+      proposalId,
+    }: {
+      script: CallScript;
+      editedFrom: CallScript;
+      proposalId?: string;
+    }) =>
       apiRequest<InboundLine>(session, `${linePath(lineId)}/script`, {
         method: "PUT",
-        body: proposalId ? { script, proposal_id: proposalId } : { script },
+        body: { script, edited_from: editedFrom, ...(proposalId ? { proposal_id: proposalId } : {}) },
       }),
     [],
     () => true,
