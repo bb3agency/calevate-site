@@ -263,9 +263,27 @@ TIMED_OUT_DETAIL: Final = f"{ASSISTANT_NAME} did not finish in time. Nothing was
 TIMED_OUT_REMEDIATION: Final = "Ask again, or ask for one thing at a time."
 
 
-def interrupted_problem(failure: BaseException) -> ProblemError:
+#: The same two endings after something was already done: what was done is on a receipt
+#: above, so the sentence never says nothing changed, and never invites the same request.
+PART_DONE_DETAIL: Final = (
+    f"{ASSISTANT_NAME} stopped before finishing its answer. What it already did is shown above."
+)
+PART_DONE_REMEDIATION: Final = "Check what is shown above, then ask for what is left."
+
+
+def interrupted_problem(failure: BaseException, *, changed: bool = False) -> ProblemError:
     """What the person is told when a run fails part-way: a timeout says it ran out of time
-    (they can ask a shorter question), anything else that it stopped."""
+    (they can ask a shorter question), anything else that it stopped. `changed`: the run had
+    already changed something or started a background task."""
+    timed_out = isinstance(failure, TimeoutError | httpx.TimeoutException)
+    if changed:
+        return ProblemError(
+            kind="dependency",
+            code="copilot_timed_out" if timed_out else "copilot_interrupted",
+            title=TIMED_OUT_TITLE if timed_out else f"{ASSISTANT_NAME} stopped part-way",
+            detail=PART_DONE_DETAIL,
+            remediation=PART_DONE_REMEDIATION,
+        )
     if isinstance(failure, TimeoutError | httpx.TimeoutException):
         return ProblemError(
             kind="dependency",
@@ -281,6 +299,12 @@ def interrupted_problem(failure: BaseException) -> ProblemError:
         detail=f"{ASSISTANT_NAME} did not finish answering.",
         remediation="Ask again — nothing on your screen was changed.",
     )
+
+
+def _acted(event: CopilotEvent) -> bool:
+    """Something happened that a second run of the question would do again or, on the standby,
+    deny: a change made, a change left for approval, a background task started."""
+    return event.action is not None or event.approval is not None or event.job is not None
 
 
 def _standby_timeout(remaining_s: float) -> float:
@@ -3278,6 +3302,7 @@ async def _answer_pdf_turn(
     limits: RunLimits,
     attached: attachments.Attached,
     deadline: float,
+    paid: PaidTurns | None = None,
 ) -> AsyncIterator[CopilotEvent]:
     """The founder's PDF chain (15 Oct 2026), and nothing else:
 
@@ -3300,6 +3325,8 @@ async def _answer_pdf_turn(
         raise attachments.pdf_unavailable()
 
     turns: list[chat.ChatOutcome] = []
+    if paid is not None:
+        paid.turns, paid.capability, paid.model = turns, capability, model
     streamed = False
     spent_emitted = False
     try:
@@ -3320,7 +3347,7 @@ async def _answer_pdf_turn(
                 limits=limits,
                 attached=attached,
             ):
-                streamed = streamed or event.text is not None
+                streamed = streamed or event.text is not None or _acted(event)
                 spent_emitted = spent_emitted or event.spend is not None
                 yield event
         await provider_health.note_success("copilot", GOOGLE_PROVIDER)
@@ -3350,7 +3377,10 @@ async def _answer_pdf_turn(
     if text_only is None or loop.time() + FALLBACK_RESERVE_S >= deadline:
         raise attachments.pdf_unavailable()
     fallback_turns: list[chat.ChatOutcome] = []
+    if paid is not None:
+        paid.turns, paid.capability, paid.model = fallback_turns, capability, model
     said_note = False
+    acted = False
     fallback_spent = False
     try:
         async with asyncio.timeout_at(deadline):
@@ -3372,6 +3402,7 @@ async def _answer_pdf_turn(
             ):
                 # The sentence goes out with the first thing the answer says, so a fallback
                 # that then fails has not told the person anything untrue.
+                acted = acted or _acted(event)
                 if not said_note and (event.text is not None or event.spend is not None):
                     said_note = True
                     yield CopilotEvent(text=attachments.PDF_TEXT_ONLY_NOTE)
@@ -3391,7 +3422,7 @@ async def _answer_pdf_turn(
                     unused=True,
                 )
             )
-        if said_note:
+        if said_note or acted:
             raise
         raise attachments.pdf_unavailable() from None
 
@@ -3515,6 +3546,7 @@ async def _answer_stream(
             limits=limits,
             attached=attached,
             deadline=deadline,
+            paid=paid,
         ):
             yield event
         return
@@ -3560,7 +3592,7 @@ async def _answer_stream(
                     limits=limits,
                     attached=attached,
                 ):
-                    streamed_anything = streamed_anything or event.text is not None
+                    streamed_anything = streamed_anything or event.text is not None or _acted(event)
                     spent_emitted = spent_emitted or event.spend is not None
                     yield event
             await provider_health.note_success("copilot", str(capability.provider))
@@ -3592,8 +3624,9 @@ async def _answer_stream(
                     )
                 )
             if streamed_anything:
-                # Part of the answer is on the screen, so no fallback; the paid turns
-                # above are still handed over first.
+                # Part of the answer is on the screen, or something was already changed, so
+                # no fallback: the standby has no tools and no record of this run, and would
+                # say nothing was changed. The paid turns above are still handed over first.
                 raise
             # **THE BUDGET IS A TOTAL, AND STARTING THE FALLBACK IS WHAT USED TO BREAK
             # THAT.** `asyncio.timeout_at` raises `TimeoutError`, this arm caught it, and
