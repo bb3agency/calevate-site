@@ -189,7 +189,7 @@ class ClientVoiceTuningIn(BaseModel):
     emotion: str | None = Field(default=None, max_length=40)
 
 
-def _options(studio: bool) -> VoiceTuningOptionsOut:
+def _options(studio: bool, engine: str) -> VoiceTuningOptionsOut:
     speed_min, speed_max, speed_step = voice_tuning.speed_range(studio=studio)
     return VoiceTuningOptionsOut(
         speed_min=speed_min,
@@ -202,7 +202,7 @@ def _options(studio: bool) -> VoiceTuningOptionsOut:
         old_model=voice_tuning.OLD_VOICE_MODEL,
         dictionary_id_pattern=voice_tuning.DICTIONARY_ID_PATTERN,
         preview_text_max_chars=_PREVIEW_TEXT_MAX_CHARS,
-        not_followed=sorted(settings_not_followed(get_engine())),
+        not_followed=sorted(settings_not_followed(engine)),
     )
 
 
@@ -216,7 +216,7 @@ def _out(state: VoiceTuningState) -> VoiceTuningOut:
         emotion=tuning.emotion,
         model=tuning.model,
         dictionary_id=tuning.dictionary_id,
-        options=_options(state.studio),
+        options=_options(state.studio, state.engine),
     )
 
 
@@ -237,7 +237,7 @@ async def _client_out(state: VoiceTuningState, tenant_id: UUID) -> ClientVoiceTu
             volume_max=voice_tuning.VOLUME_MAX,
             emotions=list(voice_tuning.EMOTIONS),
             previews_per_day=voice_tuning.CLIENT_PREVIEWS_PER_DAY,
-            not_followed=sorted(settings_not_followed(get_engine())),
+            not_followed=sorted(settings_not_followed(state.engine)),
         ),
         previews_left_today=await voice_tuning.client_previews_left(tenant_id),
     )

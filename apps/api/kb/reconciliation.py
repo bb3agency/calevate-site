@@ -53,7 +53,7 @@ a tenant-scoped surface.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Set
+from collections.abc import Collection, Sequence, Set
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
@@ -422,7 +422,7 @@ class KbDriftSummary:
     oldest_checked_at: datetime | None
 
 
-async def read_kb_drift(session: AsyncSession, *, engine: str) -> KbDriftSummary:
+async def read_kb_drift(session: AsyncSession, *, engines: Sequence[str]) -> KbDriftSummary:
     """THE definition of "how far has the published knowledge drifted" — one query.
 
     ONE aggregate rather than several counts, for `read_engine_drift`'s reason: the parts
@@ -445,10 +445,10 @@ async def read_kb_drift(session: AsyncSession, *, engine: str) -> KbDriftSummary
                 "min(kb_drift_detected_at) FILTER (WHERE kb_drift_state = ANY(:out_of_sync)) "
                 "AS oldest_drift, "
                 "min(kb_drift_checked_at) AS oldest_checked "
-                "FROM engine_agent_routes WHERE active AND engine = :engine"
+                "FROM engine_agent_routes WHERE active AND engine = ANY(:engines)"
             ),
             {
-                "engine": engine,
+                "engines": list(engines),
                 "out_of_sync": sorted(KB_DRIFT_STATES_OUT_OF_SYNC),
                 # Derived rather than listed, so a seventh verdict added to the vocabulary
                 # lands in one of the two buckets instead of silently vanishing from a

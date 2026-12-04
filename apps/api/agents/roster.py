@@ -57,11 +57,12 @@ from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.llm_tiers import engine_model_token, tier_label, tier_of_model
 from apps.api.agents.models import AgentStatus, is_published
 from apps.api.agents.schemas import AgentOut, GreetingBudgetOut
+from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.rates import llm_surcharge_applies
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION, statement_is_current
 from apps.api.compliance.disclosure import truthful_answer_promise
-from apps.api.engine import engine_capabilities, get_engine
+from apps.api.engine import engine_named
 from apps.api.engine.hosted_platform import remembers_callers
 
 #: The roster query, spelled once and reached from every reader (D-302).
@@ -82,9 +83,8 @@ from apps.api.engine.hosted_platform import remembers_callers
 #: every reader bounds at `AGENT_ROSTER_LIMIT`.
 AGENT_ROSTER_SQL = (
     "SELECT a.id, a.name, a.direction, a.status, a.language_primary, "
-    # Slot 7 is unused: `published` is the status (D-1019), and a NULL keeps every later
-    # positional index meaning what it meant.
-    "a.disclosure_line, a.engine, NULL, "
+    # What it works through, which says which engine's limits and abilities are its own.
+    f"a.disclosure_line, a.engine, {AGENT_REF_COLUMN}, "
     # What its campaigns and lines note (D-1028), each job's list newest edit first.
     "(SELECT jsonb_agg(j.f ORDER BY j.at DESC) FROM (SELECT extraction_fields AS f, "
     "updated_at AS at FROM campaigns WHERE agent_id = a.id AND archived_at IS NULL "
@@ -161,7 +161,8 @@ def agent_out(r: Any) -> AgentOut:
         raise RuntimeError("the model in force has no tier")
     # ONE READ of the engine's recording fact for both sentences that depend on it, so the
     # opening a client is shown and the answer they are promised cannot disagree.
-    recorded = engine_capabilities().records_audio
+    engine = engine_named(engine_of_ref(r[7]))
+    recorded = engine.capabilities.records_audio
     # Through the ONE composer, so the roster, the publish path and the engine cannot
     # disagree about which notices this agent says first (D-163).
     posture = DisclosurePosture(
@@ -176,7 +177,7 @@ def agent_out(r: Any) -> AgentOut:
     opening = opening_line_of(r[21])
     said = said_notices_of(r[21])
     budget = greeting_budget(
-        get_engine(),
+        engine,
         posture=posture,
         opening=opening,
         direction=str(r[2]),
@@ -209,7 +210,7 @@ def agent_out(r: Any) -> AgentOut:
         caller_memory_notice_line=str(r[17]),
         caller_memory_enabled=bool(r[18]),
         caller_memory_paused=paused,
-        caller_memory_available=remembers_callers(get_engine()),
+        caller_memory_available=remembers_callers(engine),
         caller_memory_statement=CALLER_MEMORY_ATTESTATION if paused else None,
         caller_has_screen=bool(r[25]),
         purpose=r[27],

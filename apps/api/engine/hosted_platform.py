@@ -179,6 +179,12 @@ def hosted_agent_limits(engine: VoiceEngine | str) -> HostedAgentLimits:
     return _LIMITS_BY_ENGINE.get(name, NO_HOSTED_LIMITS)
 
 
+#: What an engine's knowledge look-up is called, on whichever one a conversation ran.
+KNOWLEDGE_TOOLS: Final[frozenset[str]] = frozenset(
+    limits.knowledge_tool for limits in _LIMITS_BY_ENGINE.values() if limits.knowledge_tool
+)
+
+
 #: A setting a client or an operator can make on an agent. Named by what it does on a call, so
 #: a screen can say what happens instead.
 CallSetting = Literal[

@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import prompt_anatomy, prompts
 from apps.api.agents.prompt_anatomy import CallerMemory, LayerOwner
 from apps.api.agents.reconciliation import HolderKind
-from apps.api.agents.service import engine_of_agent
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal

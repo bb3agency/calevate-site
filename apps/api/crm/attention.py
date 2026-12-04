@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.agents.service import NUMBER_NOT_ON_CARRIER_RULE
+from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_inr
 from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
@@ -47,7 +48,6 @@ from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
-from apps.api.engine import get_engine
 from apps.api.engine.hosted_platform import remembers_callers
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -984,10 +984,10 @@ async def forwarded_line_quiet(
 CALLER_MEMORY_PAUSED_DETAIL = "Accept the updated statement to resume it on your agents."
 
 _CALLER_MEMORY_PAUSED_SQL = (
-    "SELECT a.id, COALESCE(o.caller_memory_attested_at, a.updated_at) "
+    f"SELECT a.id, COALESCE(o.caller_memory_attested_at, a.updated_at), {AGENT_REF_COLUMN} "
     "FROM agents a JOIN organizations o ON o.id = a.tenant_id "
     "WHERE a.caller_memory_enabled AND a.deleted_at IS NULL AND a.archived_at IS NULL "
-    f"AND NOT {MEMORY_ON_SQL} ORDER BY a.created_at, a.id LIMIT 1"
+    f"AND NOT {MEMORY_ON_SQL} ORDER BY a.created_at, a.id LIMIT 200"
 )
 
 
@@ -996,9 +996,8 @@ async def caller_memory_paused(session: AsyncSession) -> AttentionSource:
     an older caller-memory statement (a LIVE state, like `low_credit`). It links to the
     first such agent's settings, where the statement is accepted once for the account. None
     where calls cannot use a memory: there is nothing to resume."""
-    if not remembers_callers(get_engine()):
-        return AttentionSource(kind="caller_memory_paused", items=[], total=0)
-    row = (await session.execute(text(_CALLER_MEMORY_PAUSED_SQL))).first()
+    paused = (await session.execute(text(_CALLER_MEMORY_PAUSED_SQL))).all()
+    row = next((r for r in paused if remembers_callers(engine_of_ref(r[2]))), None)
     if row is None:
         return AttentionSource(kind="caller_memory_paused", items=[], total=0)
     item = AttentionItem(

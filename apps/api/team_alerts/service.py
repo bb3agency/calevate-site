@@ -779,13 +779,13 @@ async def _job_rule_for_call(session: AsyncSession, call_id: UUID, agent_id: UUI
 async def _assert_room_for_action(session: AsyncSession, agent_id: UUID) -> None:
     """The in-call action shares the agent's action budget with the client's own actions."""
     from apps.api.actions.service import in_call_tools
-    from apps.api.core.settings import get_settings
+    from apps.api.agents.where_it_works import engine_of_agent
     from apps.api.reliability.engine_actions import (
         client_actions_max,
         too_many_client_actions,
     )
 
-    engine = get_settings().engine
+    engine = await engine_of_agent(session, agent_id=agent_id)
     count = len(await in_call_tools(session, agent_id=agent_id)) + 1
     if count > client_actions_max(engine):
         raise too_many_client_actions(engine)

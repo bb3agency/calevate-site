@@ -117,7 +117,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials, get_engine
 from apps.api.kb.orphans import KbOrphanRow
 from apps.api.kb.reconciliation import read_kb_drift
 from apps.api.ops import halt as halt_switch
@@ -650,13 +650,14 @@ async def _platform_out(session: AsyncSession, *, load_shed_mode: str) -> Platfo
     dlq = await read_dead_letter_queue(session)
     backlog = await read_outbox_backlog(session)
     errors = await read_dead_letter_errors(session)
-    # Scoped to the CONFIGURED engine, not to every route row: a leftover route from a
-    # previous vendor is not something the sweep reads back, so counting it here would
-    # report a permanent `never_checked` nothing can ever clear.
-    drift = await read_engine_drift(session, engine=get_engine().name)
-    # Scoped to the configured engine for the same reason and read on the same session, so
-    # both drift panels describe the same instant as the halt and the dead-letter depth.
-    kb_drift = await read_kb_drift(session, engine=get_engine().name)
+    # The engines the sweeps read back (`sweeps_every_engine`), not every route row: one left
+    # on an engine nobody can ask any more would be a `never_checked` nothing can ever clear.
+    swept = engines_holding_credentials()
+    drift = await read_engine_drift(session, engines=[e.name for e in swept])
+    # Read on the same session, so both drift panels describe the same instant as the halt and
+    # the dead-letter depth. An engine with no knowledge base is never swept for it.
+    with_knowledge = [e.name for e in swept if e.capabilities.has("knowledge_base")]
+    kb_drift = await read_kb_drift(session, engines=with_knowledge)
     return PlatformStateOut(
         load_shed_mode=load_shed_mode,
         outbound_halted=halt.outbound_halted,
@@ -701,9 +702,7 @@ async def _platform_out(session: AsyncSession, *, load_shed_mode: str) -> Platfo
             undetermined=kb_drift.undetermined,
             oldest_drift_at=kb_drift.oldest_drift_at,
             oldest_checked_at=kb_drift.oldest_checked_at,
-            # Asked of the SAME engine the sweep asks (`get_engine()`), not of config, so
-            # the panel and the job cannot disagree about which engine is running.
-            engine_supports_knowledge_base=get_engine().capabilities.has("knowledge_base"),
+            engine_supports_knowledge_base=bool(with_knowledge),
         ),
     )
 

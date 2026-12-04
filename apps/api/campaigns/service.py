@@ -64,10 +64,10 @@ from apps.api.agents.service import (
     NUMBER_NOT_ON_CARRIER_RULE,
     caller_lines,
     engine_agent_allowance_blocker,
-    engine_of_holder,
     number_stayed_behind,
     outbound_number_provider,
 )
+from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.agents.workspace_slots import SlotHolder
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql

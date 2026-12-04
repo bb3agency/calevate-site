@@ -122,13 +122,15 @@ async def _assert_live_agents_fit(
     change accepted here and refused at the recompile's publish would leave that agent on
     its old script with nobody told."""
     from apps.api.agents.prompt_size import measure_config, publish_config
-    from apps.api.engine import get_engine
+    from apps.api.agents.where_it_works import engine_of_agent
+    from apps.api.engine import engine_named, on_engine
     from apps.api.engine.hosted_platform import hosted_agent_limits
 
-    engine = get_engine()
-    if hosted_agent_limits(engine).prompt_chars is None:
-        return
     for agent_id, name in (await session.execute(text(_LIVE_AGENTS))).all():
+        engine_of = await engine_of_agent(session, agent_id=agent_id)
+        engine = engine_named(engine_of)
+        if hosted_agent_limits(engine).prompt_chars is None:
+            continue
         row = (
             await session.execute(
                 text(
@@ -141,14 +143,15 @@ async def _assert_live_agents_fit(
         if row is None or not row[0]:
             continue
         try:
-            cfg = await publish_config(
-                session,
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                engine=engine,
-                body=splice_quick_facts(row[0], pairs),
-                structured_script=row[1],
-            )
+            with on_engine(engine_of):
+                cfg = await publish_config(
+                    session,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    engine=engine,
+                    body=splice_quick_facts(row[0], pairs),
+                    structured_script=row[1],
+                )
         except ProblemError:
             continue
         size = measure_config(cfg, engine)
