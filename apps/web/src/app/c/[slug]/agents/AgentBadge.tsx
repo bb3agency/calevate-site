@@ -31,6 +31,13 @@ export interface LiveState {
   detail: string;
 }
 
+/** What a switched-on agent is doing, by which way its calls go. */
+const LIVE_DETAIL: Record<Agent["direction"], string> = {
+  inbound: "Answering calls now.",
+  outbound: "Making calls now.",
+  both: "Answering and making calls now.",
+};
+
 /**
  * The state, in the order the SERVER decides it (`agents/prompts.py::_is_live`).
  *
@@ -84,7 +91,7 @@ export function liveState(agent: Agent, onTrial = false): LiveState {
     return {
       label: "Live",
       tone: "ok",
-      detail: "Taking and making calls now.",
+      detail: LIVE_DETAIL[agent.direction],
     };
   }
   /* Fails VISIBLE and claims nothing: a status this build has never seen keeps its own
