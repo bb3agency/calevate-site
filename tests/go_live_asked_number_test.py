@@ -27,9 +27,8 @@ async def test_the_go_live_guide_says_who_gets_the_number_where_clients_do_not_b
     """There is no calling account of its own to wait for there: the owner asks for the number,
     sends what is wanted, and is told when the rest is with us."""
     _select(monkeypatch, "pipecat")
+    # The number on the platform being left is still theirs, and answers nobody here.
     await _old_only(account)
-    async with tenant_session(account.tenant_id) as session:
-        await session.execute(text("UPDATE phone_numbers SET released_at = now()"))
 
     async with _http(await _owner(account)) as owner:
 

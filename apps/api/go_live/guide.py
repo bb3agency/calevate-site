@@ -30,6 +30,7 @@ from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +41,7 @@ from apps.api.campaigns.new_numbers import read_journey
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.trial_access import trial_blocker
+from apps.api.core.settings import get_settings
 from apps.api.go_live.moves import MoveProgress, read_move_progress
 from apps.api.legal.service import agreements_blocker
 from apps.api.tenancy.engine_workspace import engine_has_workspaces, read_workspace_state
@@ -186,6 +188,18 @@ async def read_marker(session: AsyncSession, *, tenant_id: UUID) -> GuideMarker 
     )
 
 
+#: A number on a calling platform not in use answers nobody here (D-1097), so it finishes no
+#: step. One outside every platform (no provider, or the client's own) still counts.
+_USABLE_SQL: Final = "(n.provider IS NULL OR n.provider <> ALL(:elsewhere))"
+
+
+def _providers_elsewhere() -> list[str]:
+    selected = ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
+    if selected is None:
+        return []
+    return [p for p in ENGINE_NUMBER_PROVIDER.values() if p != selected]
+
+
 async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     """The guide's state, in the caller's tenant session."""
     marker = await read_marker(session, tenant_id=tenant_id)
@@ -208,14 +222,15 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
     pledge: AcceptState = (
         "done" if await pledge_blocker(session, tenant_id=tenant_id) is None else "todo"
     )
+    elsewhere = _providers_elsewhere()
     numbers = int(
         (
             await session.execute(
                 text(
-                    "SELECT count(*) FROM phone_numbers WHERE tenant_id = :tid "
-                    "AND released_at IS NULL"
+                    "SELECT count(*) FROM phone_numbers n WHERE n.tenant_id = :tid "
+                    f"AND n.released_at IS NULL AND {_USABLE_SQL}"
                 ),
-                {"tid": tenant_id},
+                {"tid": tenant_id, "elsewhere": elsewhere},
             )
         ).scalar_one()
     )
@@ -248,10 +263,15 @@ async def read_go_live(session: AsyncSession, *, tenant_id: UUID) -> GoLive:
                     "JOIN agents a ON a.id = l.agent_id AND a.deleted_at IS NULL "
                     "AND a.status = 'live' AND a.inbound_silence_reason IS DISTINCT FROM :truthful "
                     "JOIN phone_numbers n ON n.inbound_line_id = l.id AND n.released_at IS NULL "
+                    f"AND {_USABLE_SQL} "
                     "WHERE l.tenant_id = :tid AND l.archived_at IS NULL "
                     "AND l.published_at IS NOT NULL AND l.engine_agent_ref IS NOT NULL"
                 ),
-                {"tid": tenant_id, "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER},
+                {
+                    "tid": tenant_id,
+                    "truthful": INBOUND_SILENCE_TRUTHFUL_ANSWER,
+                    "elsewhere": elsewhere,
+                },
             )
         ).scalar_one()
     )
