@@ -113,19 +113,18 @@ def forget_number_confirmation(tenant_id: UUID, number_id: UUID) -> str:
     return f"forget_number:{tenant_id}:{number_id}"
 
 
-def step_up_for_release(
-    step_up: StepUpGate,
+def release_confirmation(
     given: str | None,
     tenant_id: UUID,
     number_id: UUID,
     usual: Callable[[UUID, UUID], str],
-) -> bool:
-    """The confirmation of giving a number up: the usual one, or the one that says the operator
-    knows it is the client's last (True; `campaigns/last_number`)."""
+) -> tuple[bool, str]:
+    """Whether the operator says they know it is the client's last number
+    (`campaigns/last_number`), and the confirmation the route must ask for. Each route calls
+    `step_up.require` itself, so reading a handler shows that it is gated."""
     last = last_number_confirmation(tenant_id, number_id)
     knowingly = given == last
-    step_up.require(given, last if knowingly else usual(tenant_id, number_id))
-    return knowingly
+    return knowingly, last if knowingly else usual(tenant_id, number_id)
 
 
 def move_number_confirmation(tenant_id: UUID, number_id: UUID) -> str:
@@ -880,9 +879,10 @@ async def admin_release(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> AdminReleasedOut:
-    knowingly = step_up_for_release(
-        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    knowingly, confirmation = release_confirmation(
+        x_confirm_action, tenant_id, number_id, release_number_confirmation
     )
+    step_up.require(x_confirm_action, confirmation)
     if not engine_has_workspaces():
         raise _off()
     async with tenant_session(tenant_id) as scoped:
@@ -926,9 +926,10 @@ async def admin_forget(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> AdminReleasedOut:
-    knowingly = step_up_for_release(
-        step_up, x_confirm_action, tenant_id, number_id, forget_number_confirmation
+    knowingly, confirmation = release_confirmation(
+        x_confirm_action, tenant_id, number_id, forget_number_confirmation
     )
+    step_up.require(x_confirm_action, confirmation)
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
         released = await forget_engine_number(

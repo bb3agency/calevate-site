@@ -22,8 +22,8 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.engine_workspace_routes import (
+    release_confirmation,
     release_number_confirmation,
-    step_up_for_release,
 )
 from apps.api.admin.number_routes import release_where_held
 from apps.api.admin.service import tenant_exists
@@ -553,7 +553,7 @@ async def send_application(
     openapi_extra=permission_meta("admin:tenants"),
     summary="Ask the phone company now where this client's application stands",
 )
-async def check_application(tenant_id: UUID, _: Operator) -> JourneyOut:
+async def check_application(tenant_id: UUID, request: Request, principal: Operator) -> JourneyOut:
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
@@ -561,7 +561,18 @@ async def check_application(tenant_id: UUID, _: Operator) -> JourneyOut:
     if journey.account is not None:
         await new_number_papers.check_papers(tenant_id, account=journey.account)
     async with tenant_session(tenant_id) as scoped:
-        return _journey_out(await new_numbers.read_journey(scoped, tenant_id=tenant_id))
+        after = await new_numbers.read_journey(scoped, tenant_id=tenant_id)
+        await write_audit(
+            scoped,
+            action="new_number.application_checked",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"before": journey.step, "after": after.step},
+        )
+        return _journey_out(after)
 
 
 class RecordApplicationIn(Strict):
@@ -621,9 +632,10 @@ async def release_old_number(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> JourneyOut:
-    knowingly = step_up_for_release(
-        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    knowingly, confirmation = release_confirmation(
+        x_confirm_action, tenant_id, number_id, release_number_confirmation
     )
+    step_up.require(x_confirm_action, confirmation)
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")

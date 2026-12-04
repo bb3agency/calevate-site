@@ -128,7 +128,18 @@ hatch, and it is load-bearing three times over:
 - it makes an emergency override possible without a database write, which is what you
   want at 3am when the console itself is what is broken.
 
-Resolution order for every key: **`os.environ` → `platform_settings` / `platform_secrets`
+**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1103): `ENGINE`.** The engine is
+chosen on the Switch engine screen, which checks the new one and moves every agent, so a choice
+saved there wins and `ENGINE` in `.env` is only where a server without one starts. The other way
+round, the line had to be taken out of `.env` before the first switch, and from that restart until
+somebody pressed the button every process ran the code default, the test double. A rolled-back
+release that does not know the chosen engine falls back to the same line.
+
+**Production never runs on the test double.** Where neither a saved choice nor `.env` names a real
+engine (or the database did not answer at start and `.env` has none), calls are refused with
+`engine_not_chosen` and readiness names `ENGINE`.
+
+Resolution order for every other key: **`os.environ` → `platform_settings` / `platform_secrets`
 → code default → refuse.** The refusal is fail-closed and names the key.
 
 **The bootstrap set can never move to the database**, and the guardrail enforces it:

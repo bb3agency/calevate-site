@@ -60,12 +60,6 @@ function Board({ state }: { state: EngineSwitch }) {
   const ready = others.find((engine) => engine.ready && !engine.held);
   return (
     <>
-      {state.locked_by_environment && (
-        <NoticeBox tone="warn" title="The server's own settings name the engine">
-          <p className="mt-1">Remove ENGINE from the server&apos;s .env file, then switch here.</p>
-        </NoticeBox>
-      )}
-
       {inUse && (
         <section aria-labelledby="engine-in-use" className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -88,8 +82,7 @@ function Board({ state }: { state: EngineSwitch }) {
               }`}
               action={
                 ready &&
-                !open &&
-                !state.locked_by_environment && (
+                !open && (
                   <button
                     type="button"
                     className={PRIMARY_BUTTON}
@@ -128,7 +121,6 @@ function Board({ state }: { state: EngineSwitch }) {
             <EngineRow
               key={engine.engine}
               engine={engine}
-              locked={state.locked_by_environment}
               onChoose={() => setChoosing(engine)}
             />
           ))}
@@ -171,11 +163,9 @@ function agentsLine(engine: SwitchEngine): string {
 
 function EngineRow({
   engine,
-  locked,
   onChoose,
 }: {
   engine: SwitchEngine;
-  locked: boolean;
   onChoose: () => void;
 }) {
   const missing = engine.checks.filter((check) => !check.ok);
@@ -214,7 +204,6 @@ function EngineRow({
               type="button"
               className={SECONDARY_BUTTON}
               onClick={onChoose}
-              disabled={locked}
               aria-label={`Switch to this: ${engine.label}`}
             >
               Switch to this

@@ -99,7 +99,6 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
             <button
               type="button"
               className={PRIMARY_BUTTON}
-              disabled={state.locked_by_environment}
               onClick={() => setSwitching(true)}
             >
               Switch to {engineInSentence(engine.label)}

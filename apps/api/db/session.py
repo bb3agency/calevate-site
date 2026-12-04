@@ -771,6 +771,18 @@ async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
         yield session
 
 
+async def number_is_held(session: AsyncSession, e164: str) -> bool:
+    """Does any client have this number now? `dialled_number_session`'s one-row read inside a
+    transaction already open, because a second connection held beside one can exhaust the pool."""
+    await session.execute(text("SELECT set_config('app.dialled_number', :e, true)"), {"e": e164})
+    held = await session.scalar(
+        text("SELECT EXISTS (SELECT 1 FROM phone_numbers WHERE e164 = :e AND released_at IS NULL)"),
+        {"e": e164},
+    )
+    await session.execute(text("SELECT set_config('app.dialled_number', '', true)"))
+    return bool(held)
+
+
 @asynccontextmanager
 async def voice_call_session(key: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE call of our own loop that `key` names: our id for it, or the

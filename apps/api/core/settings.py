@@ -306,8 +306,8 @@ def platform_overrides() -> Mapping[str, object]:
 def apply_platform_overrides(values: Mapping[str, object]) -> None:
     """Install the store's contribution and invalidate the cached `Settings`.
 
-    ENVIRONMENT ALWAYS WINS, and it wins in two places rather than one. The caller
-    (`platform_config._resolve`) never offers a key the environment declares, so the
+    ENVIRONMENT WINS (but for `CONSOLE_FIRST_KEYS`), and it wins in two places rather than
+    one. The caller (`platform_config._resolve`) never offers a key the environment declares, so the
     normal path never reaches the filter below; the filter is here anyway because this
     is the only door into the process's effective configuration, and a door with a lock
     on the outside only is not locked. What it refuses unconditionally is §4's bootstrap
@@ -537,6 +537,18 @@ def env_declares(field: str, environ: Mapping[str, str] | None = None) -> bool:
     env = environ if environ is not None else _effective_env()
     wanted = field.lower()
     return any(name.lower() == wanted for name in env)
+
+
+#: Settings where a value saved in the console wins over the environment's, which is then only
+#: where this server starts (D-1103). The engine, because taking ENGINE out of `.env` to free the
+#: switch would leave every process on the code default, the test double, until somebody pressed
+#: it. And a release rolled back to that does not know the saved engine finds one it does.
+CONSOLE_FIRST_KEYS: frozenset[str] = frozenset({"engine"})
+
+
+def env_fixes(field: str, environ: Mapping[str, str] | None = None) -> bool:
+    """Does the environment decide this setting, whatever the console holds?"""
+    return field not in CONSOLE_FIRST_KEYS and env_declares(field, environ)
 
 
 #: The floor, in BYTES, for every HMAC key this deployment signs with.
@@ -979,6 +991,12 @@ CALLING_ENGINES: frozenset[str] = SELECTABLE_ENGINES - {"fake"}
 _LOOPBACK_HOST_NAMES: frozenset[str] = frozenset({"localhost", "0.0.0.0"})
 
 
+def engine_not_chosen(cfg: Settings) -> bool:
+    """Would production run on the test double? `engine.build_engine` refuses to, and readiness
+    names the missing choice."""
+    return cfg.app_env == "prod" and cfg.engine == "fake"
+
+
 def is_public_callback_base(url: str | None) -> bool:
     """Can a vendor on the internet call this base URL back? https, and not this machine.
 
@@ -1049,6 +1067,8 @@ def webhook_receiver_missing_keys(settings: Settings | None = None) -> list[str]
     if _engine_intake_kek_unusable(cfg):
         # Every delivery is verified with it, so without the key every call result is refused.
         missing.append(env_var_for("engine_intake_kek"))
+    if engine_not_chosen(cfg):
+        missing.append(env_var_for("engine"))
     if cfg.engine == "pipecat" and not cfg.voice_worker_stream_url:
         missing.append(env_var_for("voice_worker_stream_url"))
     return missing
@@ -1078,6 +1098,7 @@ def readiness_missing_keys(service: str, settings: Settings | None = None) -> li
 __all__ = [
     "BOOTSTRAP_REASONS",
     "BOOTSTRAP_REQUIRED",
+    "CONSOLE_FIRST_KEYS",
     "ENVIRONMENTS",
     "ENV_ONLY_DISPLAY",
     "ENV_ONLY_KEYS",
@@ -1087,7 +1108,9 @@ __all__ = [
     "BootstrapError",
     "apply_platform_overrides",
     "effective_env",
+    "engine_not_chosen",
     "env_declares",
+    "env_fixes",
     "env_var_for",
     "get_settings",
     "is_public_callback_base",

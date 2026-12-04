@@ -24,7 +24,7 @@ from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
-from apps.api.core.settings import env_declares, get_settings
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import admin_session
 from apps.api.engine import on_engine
@@ -113,8 +113,6 @@ class SwitchRunOut(_Out):
 
 class EngineSwitchOut(_Out):
     selected: EngineName
-    #: The server's environment names the engine, so nothing here can change it.
-    locked_by_environment: bool
     engines: list[SwitchEngineOut]
     run: SwitchRunOut | None
 
@@ -219,7 +217,6 @@ async def _state(
         )
     return EngineSwitchOut(
         selected=selected,
-        locked_by_environment=env_declares("engine"),
         engines=engines,
         run=_run_out(run or await switch.latest_run(session)),
     )

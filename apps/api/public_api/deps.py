@@ -63,6 +63,19 @@ def require_agent(call: ApiKeyCall, agent_id: UUID | None) -> None:
     )
 
 
+def require_every_agent(call: ApiKeyCall) -> None:
+    """Refuse a key limited to certain agents: a destination is sent every agent's events."""
+    if call.key.agent_ids is None:
+        return
+    raise ProblemError(
+        kind="permission",
+        code="api_key_agent_refused",
+        title="Not with this key",
+        detail="This key is limited to certain agents; a destination gets every agent's events.",
+        remediation="Read /api/v1/events with this key, or use a key that allows every agent.",
+    )
+
+
 def paged[T](rows: Sequence[T], limit: int) -> tuple[list[T], bool]:
     """The page and whether there is more. Queries fetch `limit + 1` rows to know."""
     return list(rows[:limit]), len(rows) > limit

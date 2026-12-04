@@ -78,7 +78,7 @@ from apps.api.core.platform_config import (
     typed_strict,
     validate_value,
 )
-from apps.api.core.settings import ENV_ONLY_KEYS, env_declares, env_var_for, get_settings
+from apps.api.core.settings import ENV_ONLY_KEYS, env_fixes, env_var_for, get_settings
 
 log = get_logger(__name__)
 
@@ -323,7 +323,7 @@ def _refuse_env_shadowed(key: str) -> None:
     is worse than one that says no. The refusal names the variable to change instead, so
     an operator who genuinely wants the new value knows exactly where it lives.
     """
-    if env_declares(key):
+    if env_fixes(key):
         raise ProblemError(
             kind="conflict",
             code="config_key_set_in_environment",

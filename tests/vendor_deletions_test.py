@@ -11,6 +11,7 @@ import uuid
 from uuid import UUID
 
 import pytest
+from apps.api.compliance import processor_erasure_routes as routes
 from apps.api.compliance.processor_erasure import open_tasks_for_request
 from apps.api.db.session import tenant_session
 from apps.api.main import app
@@ -108,7 +109,27 @@ async def test_each_one_says_whom_to_ask_for_what_and_is_closed_with_proof() -> 
     assert list(actions) == ["vendor_deletion.sent", "vendor_deletion.answered"]
 
 
-async def test_a_deletion_our_code_confirms_cannot_be_ticked_by_hand() -> None:
+async def test_once_the_platforms_key_is_gone_its_deletions_are_asked_for_in_writing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ThinnestAI closes and its key is taken out: nothing of ours can ask any more, and the task
+    raised its alarm every month with nowhere on any screen to close it."""
+    monkeypatch.setattr(routes, "deletes_call_content", lambda: False)
+    tenant_id = await _tenant()
+    task = await _open(tenant_id, "voice_engine")
+    headers = await _headers()
+    async with _http() as http:
+        waiting = (await http.get(PATH, headers=headers)).json()["waiting"]
+        row = next(row for row in waiting if row["task_id"] == task)
+        assert (row["holder"], row["vendor_refs"]) == ("ThinnestAI", ["exec_one", "exec_two"])
+        sent = await http.post(f"{PATH}/{tenant_id}/{task}/sent", json={}, headers=headers)
+        assert sent.status_code == 204, sent.text
+
+
+async def test_a_deletion_our_code_confirms_cannot_be_ticked_by_hand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(routes, "deletes_call_content", lambda: True)
     tenant_id = await _tenant()
     ours = await _open(tenant_id, "voice_engine")
     other = await _tenant()

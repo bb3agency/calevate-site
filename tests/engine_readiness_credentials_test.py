@@ -128,8 +128,9 @@ def test_a_credentialled_thinnest_deployment_is_ready() -> None:
 def test_the_fake_engine_never_holds_readiness_down() -> None:
     """`ENGINE=fake` IS its own vendor (DEV-SETUP §3). An empty `credential_env_keys` and a
     permanently-True `holds_credentials` must combine to report nothing, or local
-    development gets a red probe for a credential that does not exist."""
-    assert runtime_config_missing_keys(_settings(engine="fake")) == []
+    development gets a red probe for a credential that does not exist. Production refuses it
+    outright (`engine_not_chosen_test`)."""
+    assert runtime_config_missing_keys(_settings(engine="fake", app_env="staging")) == []
 
 
 @pytest.mark.parametrize("engine", sorted(SELECTABLE_ENGINES))
@@ -142,11 +143,12 @@ def test_every_selectable_engine_names_the_keys_it_is_missing(engine: str) -> No
     readiness forever with nothing an operator could do about it — a permanent red light
     is indistinguishable from a broken probe.
     """
-    adapter = build_engine(_settings(engine=engine))
+    settings = _settings(engine=engine, app_env="staging")
+    adapter = build_engine(settings)
     if adapter.holds_credentials():
-        assert missing_engine_credential_keys(_settings(engine=engine)) == ()
+        assert missing_engine_credential_keys(settings) == ()
         return
-    keys = missing_engine_credential_keys(_settings(engine=engine))
+    keys = missing_engine_credential_keys(settings)
     assert keys, f"{engine} refuses for want of credentials but names no key to set"
     assert all(key.isupper() for key in keys), (
         f"{engine} reports {keys!r}; readiness publishes ENVIRONMENT key names, and a "

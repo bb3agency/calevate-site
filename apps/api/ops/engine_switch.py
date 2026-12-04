@@ -41,7 +41,7 @@ from apps.api.billing.engine_minutes import (
 from apps.api.campaigns.new_numbers import ToMove, clients_to_move
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings, is_public_callback_base
+from apps.api.core.settings import engine_not_chosen, get_settings, is_public_callback_base
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_named, on_engine
 from apps.api.engine.acting import handle_pattern
@@ -116,9 +116,10 @@ class EngineReadiness:
 
 def switchable_engines() -> tuple[EngineName, ...]:
     """Every real engine; the fake too only where it is the one running, so a local stack can
-    show the screen."""
-    selected = get_settings().engine
-    return tuple(n for n in get_args(EngineName) if n != "fake" or selected == "fake")
+    show the screen. Never in production, where it means that none was chosen."""
+    cfg = get_settings()
+    fake_runs = cfg.engine == "fake" and not engine_not_chosen(cfg)
+    return tuple(n for n in get_args(EngineName) if n != "fake" or fake_runs)
 
 
 _CARRIER_FIELDS: Final[dict[str, tuple[str, ...]]] = {
