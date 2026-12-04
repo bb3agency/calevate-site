@@ -512,7 +512,8 @@ async def test_a_campaign_with_no_number_at_all_is_told_to_get_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The check said to confirm the calling numbers of a client that has none to confirm."""
-    monkeypatch.setattr("apps.api.compliance.autodialer.enforcement_active", lambda: True)
+    for module in ("compliance.autodialer", "campaigns.service"):
+        monkeypatch.setattr(f"apps.api.{module}.enforcement_active", lambda: True)
     await _exec(
         account, "UPDATE campaigns SET number_id = NULL WHERE id = :c", c=account.campaign_id
     )
