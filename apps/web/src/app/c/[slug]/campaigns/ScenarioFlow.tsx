@@ -208,7 +208,7 @@ function ExitChip({
     <li
       data-exit={target}
       title={when ? `${when}: ${end}` : end}
-      className={`flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-muted text-[11px] text-ink-muted ${onRemove ? "pl-2 pr-0.5" : "px-2"}`}
+      className={`flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-muted text-[11px] text-ink-muted ${onRemove ? "pl-2" : "px-2"}`}
     >
       {when && (
         <>
@@ -221,7 +221,7 @@ function ExitChip({
         <button
           type="button"
           aria-label={`Go to ${end}`}
-          className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="pointer-events-auto -my-0.5 flex h-6 shrink-0 items-center gap-1 rounded-full font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           onClick={onGo}
         >
           <Icon aria-hidden className="h-3 w-3 shrink-0" />
@@ -240,7 +240,7 @@ function ExitChip({
         <button
           type="button"
           aria-label={removeLabel}
-          className="pointer-events-auto relative ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-2 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
+          className="pointer-events-auto -my-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
           onClick={onRemove}
         >
           <X aria-hidden className="h-3 w-3" />
@@ -1099,7 +1099,7 @@ function Columns({
                 <>
                   <button
                     type="button"
-                    className="absolute right-1.5 top-1.5 rounded p-0.5 text-ink-faint hover:bg-ink/[0.06] hover:text-ink"
+                    className="absolute right-1 top-1 rounded p-1 text-ink-faint hover:bg-ink/[0.06] hover:text-ink"
                     aria-label={`More for reply ${p.label}`}
                     onClick={(e) => onMenu(e, p.section.id, p.step)}
                   >
@@ -1237,7 +1237,7 @@ function OpeningNode({
         onClick={() => onSelect(on ? null : OPENING_KEY)}
       >
         <span className="flex w-full items-center gap-2">
-          <span className="inline-flex h-5 items-center justify-center rounded-full bg-series-1 px-2 text-[11px] font-semibold text-white">
+          <span className="inline-flex h-5 items-center justify-center rounded-full bg-brand-strong px-2 text-[11px] font-semibold text-white">
             {opening.placed ? "First thing it says when it calls" : "First thing it says"}
           </span>
         </span>
@@ -1403,7 +1403,7 @@ function Stacked({
                             <button
                               type="button"
                               aria-label={`Remove Otherwise from ${named(p.section.id)} to ${named(p.section.otherwise)}`}
-                              className="relative ml-0.5 flex h-5 w-5 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-2 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
+                              className="relative -my-0.5 ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-1 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
                               onClick={() => onUnlink(p.section.id, p.section.otherwise, "otherwise")}
                             >
                               <X aria-hidden className="h-3 w-3" />
@@ -1435,7 +1435,7 @@ function Stacked({
                             <button
                               type="button"
                               aria-label={`Remove the link from ${named(p.section.id)} to ${named(b.target)}`}
-                              className="relative ml-0.5 flex h-5 w-5 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-2 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
+                              className="relative -my-0.5 ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-1 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
                               onClick={() => onUnlink(p.section.id, b.target)}
                             >
                               <X aria-hidden className="h-3 w-3" />
@@ -1505,7 +1505,7 @@ function OpeningEditor({
   const how = placedCall ? "Who, the business, why it calls." : "As callers should hear it.";
   return (
     <div className="space-y-4 p-4">
-      <span className="inline-flex rounded-full bg-series-1 px-2 py-0.5 text-meta font-semibold text-white">
+      <span className="inline-flex rounded-full bg-brand-strong px-2 py-0.5 text-meta font-semibold text-white">
         {placedCall ? "First thing it says when it calls" : "First thing it says"}
       </span>
       <div className={`${SECTION} border-l-series-1 bg-series-1/5`}>
@@ -1745,7 +1745,7 @@ function ScenarioEditor({
             </label>
             <input
               id={`sc-name-${id}`}
-              className={`${FIELD} mt-1 lg:max-w-[calc(50%-0.75rem)]`}
+              className={`${FIELD} mt-1 max-w-md`}
               value={s.name}
               maxLength={limits.nameMax}
               readOnly={readOnly}
