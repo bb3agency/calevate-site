@@ -217,6 +217,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "admin_kyc_queue": _l("Checking the verification queue", "Checked the verification queue"),
     "admin_held_accounts": _l("Checking held accounts", "Checked held accounts"),
     "admin_alerts": _l("Checking alerts", "Checked alerts"),
+    "admin_new_numbers": _l("Checking the new numbers", "Checked the new numbers"),
     "admin_voices": _l("Checking the voices", "Checked the voices"),
     "admin_client_standing": _l("Checking the client's standing", "Checked the client's standing"),
     "admin_diagnose": _l("Running the checks", "Ran the checks"),
