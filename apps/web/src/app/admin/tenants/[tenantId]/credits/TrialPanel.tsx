@@ -78,7 +78,8 @@ export function TrialPanel({
     );
   }
 
-  if (trial.isError) {
+  // An open form stays, with its receipt, whatever a later read says.
+  if (trial.isError && mode === null) {
     return (
       <Section title="Trial period">
         <ProblemNotice error={trial.error} onRetry={() => trial.refetch()} />

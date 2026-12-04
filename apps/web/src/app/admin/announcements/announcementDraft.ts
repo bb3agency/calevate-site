@@ -94,7 +94,7 @@ export function validateDraft(draft: AnnouncementDraft): DraftErrors {
   const end = istInputToInstant(draft.endsAt);
   if (end && !errors.endsAt) {
     if (start && end <= start) errors.endsAt = "It must end after it starts.";
-    else if (!start && Date.parse(end) <= Date.now()) errors.endsAt = "Pick an end that is still to come.";
+    else if (Date.parse(end) <= Date.now()) errors.endsAt = "Pick an end that is still to come.";
   }
   return errors;
 }

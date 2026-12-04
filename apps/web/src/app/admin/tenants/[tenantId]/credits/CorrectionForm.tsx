@@ -24,6 +24,8 @@ import {
   type useRecordAdjustment,
 } from "@/lib/api/credits";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -81,6 +83,7 @@ export function CorrectionForm({
     ...NO_CORRECTION,
     entryId: initialEntryId ?? "",
   }));
+  useUnsavedGuard(`${draft.amount}${draft.confirm}${draft.reason}`.trim() !== "");
   const set = (key: keyof Correction, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     // The last result described a correction that is no longer the one in the form.
