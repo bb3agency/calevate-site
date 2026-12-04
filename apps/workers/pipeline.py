@@ -263,6 +263,7 @@ from apps.workers.moments import (
     model_moments,
     prompt_line_turns,
 )
+from apps.workers.reading_truth import CALLED_OFF_SQL
 from apps.workers.redaction import redact
 from apps.workers.set_aside import set_aside, set_aside_ids
 from apps.workers.storage import (
@@ -3713,7 +3714,7 @@ _OUTCOME_FACTS_SQL = (
     "     ORDER BY h.started_at DESC LIMIT 1), "
     "  ce.outcome_hint, ce.out_of_scope, c.callback_requested, c.status, "
     "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, "
-    f"  {reading_truth.CALLED_OFF_SQL} "
+    f"  {CALLED_OFF_SQL} "
     "FROM calls c "
     "LEFT JOIN call_extractions ce ON ce.call_id = c.id AND ce.tenant_id = c.tenant_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
