@@ -45,10 +45,14 @@ CHECK_MINUTES: Final = frozenset({10, 25, 40, 55})
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
 #: Each client's applications due a reading: one being decided on every tick, one decided daily.
+#: One being sent is left to the press that sends it until it must be over: not arrived yet, it
+#: would be read as one the account does not hold, and offered for sending a second time.
 _DUE_SQL: Final = (
     "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
     "AND (filed_by = 'request' OR vendor_ref IS NOT NULL) "
-    "AND (status IN ('sending', 'submitted', 'unknown') OR (status IN ('accepted', 'suspended') "
+    "AND (status IN ('submitted', 'unknown') "
+    "OR (status = 'sending' AND sent_at < now() - interval '10 minutes') "
+    "OR (status IN ('accepted', 'suspended') "
     "AND (checked_at IS NULL OR checked_at < now() - interval '20 hours')))"
 )
 _TURNED_DOWN: Final[frozenset[PapersStatus]] = frozenset({"rejected", "suspended", "expired"})

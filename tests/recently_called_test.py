@@ -129,6 +129,9 @@ async def test_the_skip_switched_off_dials_and_the_campaigns_own_tries_never_hol
             text("UPDATE campaigns SET skip_recent_days = 7 WHERE id = :c"), {"c": campaign}
         )
         await session.execute(
+            text("UPDATE calls SET status = 'completed' WHERE campaign_id = :c"), {"c": campaign}
+        )
+        await session.execute(
             text(
                 "DELETE FROM calls WHERE campaign_id IS NULL AND to_e164 = '+919876610004' "
                 "AND engine_call_id LIKE 'pacing-%'"

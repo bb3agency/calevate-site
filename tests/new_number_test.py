@@ -349,6 +349,12 @@ async def test_a_lost_answer_is_finished_and_never_filed_twice(
         assert lost.status_code >= 500
         row = await _on_board(ops, account)
         assert (row["step"], row["application"]["status"]) == ("approval", "sending")
+        # The press may still be sending it, so the walk does not read it as never arrived.
+        held, plivo.applications = plivo.applications, {}
+        await jobs.check_number_applications({})
+        row = await _on_board(ops, account)
+        assert row["application"]["status"] == "sending"
+        plivo.applications = held
         found = await ops.post(f"{BOARD}/{account.tenant_id}/application/check")
         assert found.json()["application"]["status"] == "submitted"
         assert found.json()["application"]["reference"] in plivo.applications
