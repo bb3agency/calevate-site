@@ -198,6 +198,25 @@ async def test_the_hourly_sweep_refreshes_the_basis(monkeypatch: pytest.MonkeyPa
     assert result.endswith("prompt=ceiling")
 
 
+async def test_the_floors_inputs_are_still_measured_once_thinnest_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On our own keys every floor holds our model's half. With ThinnestAI's key removed nothing
+    refreshed it, so three hours later the rate card was judged at the prompt ceiling."""
+    refreshed: list[Any] = []
+
+    async def refresh(engine: Any) -> omp.PromptBasis:
+        refreshed.append(engine.name)
+        return omp.CEILING_BASIS
+
+    monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: None)
+    monkeypatch.setattr(own_model_key, "refresh_prompt_basis", refresh)
+    assert await own_model_key.sweep_own_model_workspaces({}) == "not_hosted"
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
+    result = await own_model_key.sweep_own_model_workspaces({})
+    assert refreshed == ["pipecat"] and result.endswith("prompt=ceiling")
+
+
 async def test_one_workspace_crashing_does_not_skip_the_rest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -244,7 +263,13 @@ async def test_a_tenant_yields_its_live_agents_prompts_and_its_own_model_calls()
         await session.execute(
             text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": agent_id}
         )
-        for seconds, own_model in ((300, True), (300, False), (30, True)):
+        # The last is a call a person took: 300 seconds of which the model was on only some.
+        for seconds, own_model, taken in (
+            (300, True, False),
+            (300, False, False),
+            (30, True, False),
+            (300, True, True),
+        ):
             call_id = uuid7()
             await session.execute(
                 text(
@@ -257,6 +282,8 @@ async def test_a_tenant_yields_its_live_agents_prompts_and_its_own_model_calls()
             meta = json.dumps(
                 {"own_model": MODEL, "llm_input_tokens": measured_input} if own_model else {}
             )
+            if taken:
+                meta = json.dumps({**json.loads(meta), "line_minutes": "3"})
             for unit, qty in (
                 ("telephony_s", seconds),
                 ("llm_ktok_in", Decimal(measured_input) / 1000),

@@ -11,6 +11,7 @@ the chosen engine, so each test's walk is started after this account's own place
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -23,6 +24,7 @@ import pytest
 import pytest_asyncio
 from apps.api.agents import service as agents_service
 from apps.api.agents.engine_moves import kept_ref
+from apps.api.agents.where_it_works import engine_in_reach
 from apps.api.campaigns import engine_agent, new_numbers
 from apps.api.campaigns.service import campaign_progress, dispatch_blockers, not_calling_reasons
 from apps.api.compliance import autodialer
@@ -37,7 +39,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest import ThinnestEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
-from apps.api.ops import engine_switch
+from apps.api.ops import engine_gone, engine_switch
 from apps.workers import engine_switch as walk
 from apps.workers import engine_workspaces as jobs
 from apps.workers import own_model_key, pipeline, studio_voice_key
@@ -828,7 +830,6 @@ async def test_the_preview_names_the_agents_and_the_numbers_that_stay_behind(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Every other test's agents are listed too.
-    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
     await _number_on(account, "bolna", line=True)
     found = await engine_switch.preview("pipecat")
     mine = next(a for a in found.agents if a.agent_id == account.agent_id)
@@ -856,7 +857,6 @@ async def test_a_number_left_behind_is_listed_until_the_client_has_another(
             held = await new_numbers.held_numbers(session)
         return sum(n.engine not in (None, "pipecat") and n.in_use for n in held)
 
-    monkeypatch.setattr(engine_switch, "PREVIEW_LIST_MAX", 100_000)
     ref = await _number_on(account, "bolna", line=True)
     async with tenant_session(account.tenant_id) as session:
         await session.execute(
@@ -981,3 +981,97 @@ async def test_each_recording_is_fetched_as_its_engine_says(
         ("call", "https://engine.example/call", True),
         ("transfer", "https://engine.example/transfer", True),
     ]
+
+
+async def test_every_agent_that_could_not_be_moved_is_kept_and_tried_again() -> None:
+    """One left out of the list stays on the engine being left with nobody told."""
+    run_id = uuid7()
+    many = 205
+    failures = [
+        {
+            "tenant_id": str(uuid.uuid4()),
+            "agent_id": str(uuid.uuid4()),
+            "code": "x",
+            "at": datetime.now(UTC).isoformat(),
+        }
+        for _ in range(many)
+    ]
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE engine_switch_runs SET status = 'cancelled', finished_at = now() "
+                "WHERE status IN ('running', 'paused')"
+            )
+        )
+        await session.execute(
+            text(
+                "INSERT INTO engine_switch_runs (id, from_engine, to_engine, status, failures, "
+                "finished_at, created_at) VALUES (:id, 'thinnest', 'bolna', 'done', "
+                "CAST(:f AS jsonb), now(), now() + interval '1 hour')"
+            ),
+            {"id": run_id, "f": json.dumps(failures[:-1])},
+        )
+        await session.execute(
+            walk._ADD_FAILURE, {"id": run_id, "failure": json.dumps(failures[-1:])}
+        )
+        run = await engine_switch.latest_run(session)
+        assert run is not None and run.id == run_id and len(run.failures) == many
+        assert await engine_switch.retry_failed(session, agent_id=None) == many
+        await session.rollback()
+
+
+async def test_an_engine_said_to_be_gone_is_not_asked_though_a_key_is_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "engine", "bolna")
+    monkeypatch.setattr(cfg, "thinnest_api_key", "ta_live_test")
+    engine_module.reset_engine_cache()
+    try:
+
+        def asked() -> set[str]:
+            return {engine.name for engine in engine_module.engines_holding_credentials()}
+
+        assert "thinnest" in asked()
+        assert engine_module.number_holder_in_reach("thinnest")
+        assert engine_in_reach("ag_1") == "thinnest"
+        monkeypatch.setattr(cfg, "closed_engines", "thinnest")
+        assert "thinnest" not in asked()
+        assert not engine_module.number_holder_in_reach("thinnest")
+        assert engine_in_reach("ag_1") is None
+        # The one selected is always asked, whatever the list says.
+        monkeypatch.setattr(cfg, "engine", "thinnest")
+        assert "thinnest" in asked()
+    finally:
+        engine_module.reset_engine_cache()
+
+
+async def test_gone_is_written_down_and_taken_back_when_the_engine_is_used_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    admin = uuid.uuid4()
+
+    async def stored(session: Any) -> Any:
+        return await session.scalar(
+            text("SELECT value FROM platform_settings WHERE key = 'closed_engines'")
+        )
+
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Ops', 'superadmin', now(), now())"
+            ),
+            {"id": admin},
+        )
+        await engine_gone.stop_asking(session, "thinnest", actor_id=admin)
+        assert await stored(session) == "thinnest"
+        assert not await engine_gone.ask_again(session, "bolna", actor_id=admin)
+        monkeypatch.setattr(get_settings(), "closed_engines", "bolna,thinnest")
+        assert await engine_gone.ask_again(session, "bolna", actor_id=admin)
+        assert await stored(session) == "thinnest"
+        owed = await session.scalar(
+            text("SELECT count(*) FROM outbox_messages WHERE job = 'push_bolna_keys'")
+        )
+        assert owed >= 1, "Bolna was sent no key saved meanwhile"
+        await session.rollback()

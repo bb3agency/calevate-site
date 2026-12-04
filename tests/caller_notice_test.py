@@ -176,6 +176,16 @@ async def test_the_itemised_list_is_this_tenants_own_extraction_schema() -> None
     assert "A transcript of the call" in labels
 
 
+async def test_what_the_model_is_told_about_a_detail_is_never_published_to_callers() -> None:
+    """A field's `reason` is an instruction to the model, from a template or from Pip."""
+    tenant_id, agent_id, _, _ = await _tenant()
+    told = "true ONLY if the caller agreed to a site visit"
+    await _publish(tenant_id, agent_id, fields=[dict(FIELDS[0], label="Site visit", reason=told)])
+
+    markdown = (await _draft(tenant_id)).markdown  # type: ignore[attr-defined]
+    assert "- **Site visit**\n" in markdown and "ONLY" not in markdown
+
+
 async def test_the_periods_are_the_tenants_own_retention_rows() -> None:
     """A notice that printed our defaults at a client who has negotiated their own would
     be telling that client's callers something false about their own data."""

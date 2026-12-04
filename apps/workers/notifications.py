@@ -81,6 +81,7 @@ from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, from_text, product_email
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.redaction import redact
 from apps.workers.whatsapp import (
     WhatsAppMessage,
@@ -589,7 +590,7 @@ DIGEST_ITEMS: Final = 10
 
 #: Through `alert_release_scan` (migration f3a8c6e2d417): `app.admin` widens `organizations`
 #: only, so a directory read of `notification_deliveries` itself sees no rows.
-_DUE_TENANTS = text("SELECT scanned_tenant_id FROM alert_release_scan(:now) ORDER BY 1 LIMIT :lim")
+_DUE_TENANTS = text("SELECT scanned_tenant_id FROM alert_release_scan(:now)")
 _DUE_ROWS = text(
     "SELECT id, kind, channel, title, ref, state FROM notification_deliveries "
     "WHERE state IN ('held', 'folded') AND due_at <= :now "
@@ -708,13 +709,13 @@ async def release_held_alerts(ctx: dict[str, Any]) -> str:
     now = datetime.now(UTC)
     async with admin_session() as directory:
         tenants = [
-            UUID(str(t))
-            for t in (
-                await directory.execute(_DUE_TENANTS, {"now": now, "lim": RELEASE_TENANTS_PER_TICK})
-            ).scalars()
+            UUID(str(t)) for t in (await directory.execute(_DUE_TENANTS, {"now": now})).scalars()
         ]
     counts: dict[str, int] = {}
-    for tenant_id in tenants:
+    # In turn, because an account still in its quiet hours stays due and would hold its place.
+    async for tenant_id in resumed_walk("alert_release", tenants, WalkBudget()):
+        if sum(counts.values()) >= RELEASE_TENANTS_PER_TICK:
+            break
         try:
             outcome = await release_one(tenant_id, now=now)
         except Exception as exc:

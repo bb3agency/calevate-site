@@ -85,7 +85,8 @@ _PLATFORM_OUTCOME: Final = "COALESCE(c.outcome_tag, c.status)"
 #: free-trial and paid test calls (D-697, D-859), the owner ringing their own agent.
 _CALLS_IN_WINDOW = (
     "started_at >= :since AND (CAST(:until AS timestamptz) IS NULL OR started_at < :until) "
-    "AND (CAST(:test AS boolean) OR NOT (trial_call OR paid_test_call))"
+    "AND (CAST(:test AS boolean) OR NOT (trial_call OR paid_test_call)) "
+    "AND forwarding_test_id IS NULL"
 )
 
 

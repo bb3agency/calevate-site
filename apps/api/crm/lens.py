@@ -118,7 +118,9 @@ CALL_AT: Final = "COALESCE(c.started_at, c.created_at)"
 
 def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
     """`WHERE ...` over `calls c` and its parameters; `""` when nothing narrows it."""
-    clauses: list[str] = []
+    # Our own check that a forwarded number reaches the agent is nobody's call: no list and no
+    # count has it, whatever the filters.
+    clauses: list[str] = ["c.forwarding_test_id IS NULL"]
     params: dict[str, Any] = {}
     if filters.status in CALL_STATUS_GROUPS:
         clauses.append("c.status = ANY(:status)")
@@ -161,7 +163,7 @@ def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
         clauses.append(exists if filters.callback_open else f"NOT {exists}")
     if filters.placed_by_person:
         clauses.append("c.placed_by_person")
-    return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
+    return f"WHERE {' AND '.join(clauses)}", params
 
 
 def call_filters(lens: CallLensIn) -> CallFilters:

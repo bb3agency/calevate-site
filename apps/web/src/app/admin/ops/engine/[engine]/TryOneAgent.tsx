@@ -70,7 +70,8 @@ function Trying({
   const back = useMoveOneAgent(engine.engine);
   const feedback = useActionFeedback(back, {
     errorDisplay: "inline",
-    successToast: `Back on ${engineInSentence(inUse.label)}`,
+    successToast: ({ moved }) =>
+      moved ? `Back on ${engineInSentence(inUse.label)}` : "It is not live any more, so nothing moved",
   });
   // Usually one or two; after a switch that left agents behind, it can be every one of them.
   const [all, setAll] = useState(false);
@@ -129,8 +130,9 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
   const move = useMoveOneAgent(engine.engine);
   const feedback = useActionFeedback(move, {
     errorDisplay: "inline",
-    successToast: `Moved to ${engineInSentence(engine.label)}`,
-    successDescription: "Place a test call to hear it.",
+    successToast: ({ moved }) =>
+      moved ? `Moved to ${engineInSentence(engine.label)}` : "It is not live any more, so nothing moved",
+    successDescription: ({ moved }) => (moved ? "Place a test call to hear it." : undefined),
   });
   const [chosen, setChosen] = useState<string | null>(null);
   if (preview.error !== null) {
@@ -176,7 +178,19 @@ function ChooseAgent({ engine }: { engine: SwitchEngine }) {
 }
 
 function WhatChanges({ agent }: { agent: SwitchPreview["agents"][number] }) {
-  if (agent.blocked !== null) return <p className="text-body text-warn">{agent.blocked}</p>;
+  if (agent.blocked !== null) {
+    return (
+      <p className="text-body text-warn">
+        {agent.blocked}{" "}
+        <Link
+          href={`/admin/tenants/${agent.tenant_id}/agents/${agent.agent_id}/prompt`}
+          className={TEXT_ACTION}
+        >
+          Open {agent.agent}
+        </Link>
+      </p>
+    );
+  }
   if (agent.new_voice === null) return null;
   return (
     <p className="text-body text-ink-muted">

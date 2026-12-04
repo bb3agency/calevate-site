@@ -2506,6 +2506,12 @@ def _caller_lines(transcript: str) -> list[str]:
     ]
 
 
+def _said_yes(value: object) -> bool:
+    """A yes-or-no answer. On the `json_object` fallback nothing holds the model to a JSON
+    boolean, and `bool("false")` is a call back the caller never asked for."""
+    return value is True or (isinstance(value, str) and value.strip().lower() in ("true", "yes"))
+
+
 def _provider_of(runner: Extractor) -> str | None:
     """Which provider a runner calls, for `provider_health`; None for one that calls none.
 
@@ -2763,8 +2769,8 @@ async def extract_call(
         outcome = outcome.model_copy(update={"needs_review": outcome.needs_review | flagged})
 
     sentiment = raw.get("sentiment")
-    out_of_scope = bool(raw.get("out_of_scope"))
-    callback_requested = bool(raw.get("callback_requested"))
+    out_of_scope = _said_yes(raw.get("out_of_scope"))
+    callback_requested = _said_yes(raw.get("callback_requested"))
     outcome_tag = hint_of(raw.get("outcome_tag"))
     refusal_reason = refusal_reason_of(raw.get("refusal_reason"))
     asked_goal = bool(goal) and getattr(runner, "reads_goal", False)

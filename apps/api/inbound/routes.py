@@ -31,7 +31,13 @@ from apps.api.agents.trial_calls import attest_own_number, place_trial_call
 from apps.api.agents.workspace_slots import SLOTS_FULL_RESPONSES
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns import notes as job_notes
-from apps.api.campaigns import notes_live, number_catalog, script_draft, script_history
+from apps.api.campaigns import (
+    notes_live,
+    number_catalog,
+    script_draft,
+    script_history,
+    script_merge,
+)
 from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.campaigns.workspace_routes import (
     GIVE_TIME_DESCRIPTION,
@@ -444,6 +450,10 @@ class InboundLineScriptIn(BaseModel):
     script: CallScript
     #: The Pip draft this save keeps, settled in the same transaction.
     proposal_id: UUID | None = None
+    #: The script this one was edited from. Anything saved since (Pip's passes, a colleague) is
+    #: kept, and the save is refused only where a person changed the same words
+    #: (`campaigns/script_merge`).
+    edited_from: CallScript | None = None
 
 
 @router.put(
@@ -457,7 +467,12 @@ async def save_script(
     line_id: UUID, payload: InboundLineScriptIn, request: Request, principal: Writer
 ) -> InboundLineOut:
     return await _save_then_put_live(
-        request, principal, line_id, script=payload.script, proposal_id=payload.proposal_id
+        request,
+        principal,
+        line_id,
+        script=payload.script,
+        proposal_id=payload.proposal_id,
+        edited_from=payload.edited_from,
     )
 
 
@@ -468,6 +483,7 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    edited_from: CallScript | None = None,
 ) -> InboundLineOut:
     """Save, settle the draft it came from, then put the line live: the one way the page's
     Save and Keep on a streamed draft both take. `script` None keeps the draft exactly as
@@ -477,6 +493,15 @@ async def _save_then_put_live(
         if script is None:
             assert proposal_id is not None
             script = await script_draft.ready_script(session, "inbound_line", line_id, proposal_id)
+        else:
+            script = await script_merge.onto_current(
+                session,
+                "line",
+                line_id,
+                script,
+                edited_from=edited_from,
+                saved_by=principal.user_id,
+            )
         version = await lines.save_script(
             session,
             line_id,
@@ -967,6 +992,7 @@ async def line_calls(line_id: UUID, session: Session, _: Reader) -> LineCallsOut
                 # The owner's own test calls are listed under Test call, not as calls taken.
                 "SELECT id, started_at, duration_s, status, outcome_tag FROM calls "
                 "WHERE inbound_line_id = :lid AND NOT trial_call AND NOT paid_test_call "
+                "AND forwarding_test_id IS NULL "
                 "ORDER BY started_at DESC NULLS LAST, id DESC LIMIT :n"
             ),
             {"lid": line_id, "n": CALLS_SHOWN},

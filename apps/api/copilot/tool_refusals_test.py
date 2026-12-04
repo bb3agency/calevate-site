@@ -74,10 +74,7 @@ def _enclosing_calls(tree: ast.AST, attr: str) -> list[tuple[str, ast.Call]]:
 
 #: Re-plans of a card the person already holds: its ids were checked when it was planned,
 #: and a 404 now means the object went away, which is the platform's answer to relay.
-_REPLANS_OF_A_HELD_CARD = {
-    ("approval_preview.py", "preview_approval"),
-    ("write_tools.py", "approve"),
-}
+_REPLANS_OF_A_HELD_CARD = {("write_tools.py", "replan_staged")}
 
 
 def test_every_model_facing_plan_goes_through_plan_correctably() -> None:

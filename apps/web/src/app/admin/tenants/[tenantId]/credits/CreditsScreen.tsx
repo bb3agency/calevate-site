@@ -77,7 +77,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   );
   const [act, setAct] = useState<Act | null>(null);
 
-  const state = ledgerState(ledger);
+  const state = ledgerState(ledger, act !== null);
 
   /*
    * THE SCREEN, DECLARED TO THE ASSISTANT: who and what is on the wallet. The top-up form
@@ -193,15 +193,20 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
  * The wallet as this screen may know it — three states, never a fourth. A balance of ₹0 and
  * a balance we could not read are OPPOSITE facts, and `Credits | undefined` collapses them.
  * Error FIRST: a refetch that fails leaves the previous `data` in place, and a stale balance
- * rendered as the current one is the same lie as an invented one.
+ * rendered as the current one is the same lie as an invented one. The exception is while a write
+ * is open: taking it away would drop what was typed, and the receipt of a refund or a gift that
+ * has just gone through, and the next thing done would be to send it again. The error shows above.
  */
 type LedgerState =
   | { status: "loading" }
   | { status: "unreadable" }
   | { status: "read"; wallet: Credits };
 
-function ledgerState(query: { data: Credits | undefined; isError: boolean }): LedgerState {
-  if (query.isError) return { status: "unreadable" };
+function ledgerState(
+  query: { data: Credits | undefined; isError: boolean },
+  writing: boolean,
+): LedgerState {
+  if (query.isError && !(writing && query.data)) return { status: "unreadable" };
   if (!query.data) return { status: "loading" };
   return { status: "read", wallet: query.data };
 }

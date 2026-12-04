@@ -662,8 +662,9 @@ async def test_an_uncoded_endpoint_edit_is_refused_once_an_opt_in_was_switched_o
         "UPDATE outbound_webhooks SET include_transcript = false WHERE id = :i RETURNING id",
         i=endpoint_id,
     )
-    with pytest.raises(write_tools.WriteRefusedError):
+    with pytest.raises(ProblemError) as refused:
         await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert refused.value.code == "copilot_change_outdated"
     row = await _one(
         tenant_id, "SELECT include_transcript FROM outbound_webhooks WHERE id = :i", i=endpoint_id
     )

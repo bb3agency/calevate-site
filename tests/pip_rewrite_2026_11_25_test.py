@@ -36,11 +36,6 @@ REWRITTEN = CallScript(
 )
 
 
-@pytest.fixture(autouse=True)
-def _no_extra_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(heal_test.get_settings(), "script_mistake_repair_passes", 0)
-
-
 async def _record(tenant_id: UUID, line_id: UUID, *authors: str) -> None:
     async with tenant_session(tenant_id) as session:
         for author in authors:

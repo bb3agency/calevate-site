@@ -8,6 +8,7 @@ the caller through to the person on duty.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Mapping
 from typing import Any, Final
 
@@ -28,9 +29,10 @@ from voice_worker.api_client import ApiClient
 from voice_worker.manners import Conductor
 from voice_worker.providers import Thinking
 
-#: The model is told it can run before the answer comes; pipecat stops waiting a little after
-#: the request itself has given up.
-_TOOL_LIMIT_S: Final = 9.0
+#: Pipecat stops waiting a little after the request itself has given up (`api_client.
+#: TOOL_TIMEOUT_S`), and that begins once the reply that asked for it is written (`manners.
+#: REPLY_WRITTEN_S`): cut off sooner, what it did is told as cancelled.
+_TOOL_LIMIT_S: Final = 10.0
 #: How long "I am putting you through" may take to say.
 _SAY_BEFORE_S: Final = 12.0
 
@@ -113,9 +115,9 @@ class CallTools:
 
     async def _business_tool(self, params: FunctionCallParams) -> None:
         tool = self._by_name[params.function_name]
+        await self._conductor.reply_written()
         self._conductor.tool_started()
         try:
-            await self._conductor.reply_written()
             if tool.say_before and not self._conductor.spoke_this_turn:
                 await self._conductor.say(tool.say_before)
             request = asyncio.create_task(self._api.run_tool(tool, params.arguments))
@@ -136,8 +138,9 @@ class CallTools:
         self._late.discard(request)
         if request.cancelled() or request.exception() is not None:
             return
-        said = request.result().get("say") or request.result().get("status") or "done"
-        self._conductor.note(f"The {name} tool finished after the person spoke: {said}")
+        # All of it: what it says to do is about what it found ("answer from 'facts' only").
+        found = json.dumps(request.result(), ensure_ascii=False)
+        self._conductor.note(f"The {name} tool finished after the person spoke: {found}")
 
     async def _end_call(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()

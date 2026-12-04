@@ -85,6 +85,7 @@ _FIRST_GOAL_SQL: Final = text(
 )
 _NTH_CALL_SQL: Final = text(
     "SELECT started_at FROM calls WHERE NOT (trial_call OR paid_test_call) "
+    "AND forwarding_test_id IS NULL "
     f"AND started_at IS NOT NULL AND {CONNECTED_SQL} "
     "ORDER BY started_at, id OFFSET :skip LIMIT 1"
 )

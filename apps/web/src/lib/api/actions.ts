@@ -352,6 +352,7 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   lookup_failed: "Look-up did not work",
   sheet_error: "Sheet could not be updated",
   sheet_column_missing: "A column is missing from the sheet",
+  sheet_too_large: "The sheet is too big to look callers up in",
   misconfigured: "Action set up incompletely",
   missing_template_value: "A message detail is missing",
   no_amount: "No amount given",

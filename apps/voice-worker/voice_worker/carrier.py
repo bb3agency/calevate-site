@@ -134,6 +134,7 @@ def open_request(stream: CarrierStream, body: Any, query: Mapping[str, Any]) -> 
             signature=signature,
             from_number=stream.from_number,
             to_number=stream.to_number,
+            announces=True,
         )
     except ValidationError as exc:
         raise NotACallError from exc

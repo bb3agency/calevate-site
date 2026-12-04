@@ -153,12 +153,15 @@ LIVE_AGENT_STATUSES: Final[tuple[str, ...]] = ("live", "paused", "draft")
 #:
 #: `last 7 days` is `created_at`-based, which is `performance()`'s window and is the right
 #: instrument for a rolling one: it needs no zone at all.
+#:
+#: Our own ring that checks a forwarded number (`forwarding_test_id`) is nobody's call.
 _COUNTS_SQL: Final = (
     "SELECT 'calls' AS kind, 'today' AS key, count(*) AS n FROM calls "
     f"  WHERE started_at IS NOT NULL AND {IST_DAY_SQL} = {IST_TODAY_SQL} "
+    "  AND forwarding_test_id IS NULL "
     "UNION ALL "
     "SELECT 'calls', 'week', count(*) FROM calls "
-    "  WHERE created_at >= now() - interval '7 days' "
+    "  WHERE created_at >= now() - interval '7 days' AND forwarding_test_id IS NULL "
     "UNION ALL "
     "SELECT 'people', 'total', count(*) FROM leads WHERE deleted_at IS NULL "
     "UNION ALL "

@@ -379,6 +379,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_session_slow": "page",
     "voice_call_refused": "attention",
     "voice_report_lost": "attention",
+    "voice_loop_lost_call": "attention",
+    "voice_phoned_unnoted": "attention",
     "voice_recording_lost": "attention",
     "voice_calls_not_settled": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.
@@ -559,6 +561,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_not_configured": "page",
     "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
+    # D-1103. Production with no engine chosen: every call is refused until one is.
+    "engine_not_chosen": "page",
     # D-1098. Asked of the loop itself, before a caller finds out.
     "voice_loop_down": "page",
     "voice_loop_secret_refused": "page",

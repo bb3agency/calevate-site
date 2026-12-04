@@ -25,9 +25,11 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions.execution import CallFacts, caller_of_call, execute_action
-from apps.api.actions.service import actions_enabled, get_tool, list_tools
+from apps.api.actions.schema import ParamSpec, lead_field_key
+from apps.api.actions.service import LoadedTool, actions_enabled, get_tool, list_tools
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -106,6 +108,32 @@ async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str
 AFTER_CALL_ACTIONS_JOB: Final = "run_after_call_actions"
 
 
+async def _reading_owed(session: AsyncSession, call_id: UUID) -> bool:
+    """Is this call's details reading failed and still to be tried again?"""
+    from apps.workers.extraction import MODEL_FAILURE
+    from apps.workers.extraction_reread import REREAD_FINISHED_SQL
+
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = :cid "
+                    f"AND (e.errors ->> :failed) IS NOT NULL AND NOT {REREAD_FINISHED_SQL})"
+                ),
+                {"cid": call_id, "failed": MODEL_FAILURE},
+            )
+        ).scalar()
+    )
+
+
+def _says_what_was_read(tool: LoadedTool) -> bool:
+    """Does this action carry anything the reading captured?"""
+    return any(
+        spec.source == "ai" or lead_field_key(spec.lead_var) is not None
+        for spec in (ParamSpec.model_validate(raw) for raw in tool.params)
+    )
+
+
 async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Every switched-on AFTER-call action of the call's agent, once, when the post-call
     pipeline has finished (a thank-you WhatsApp with a booking link, a CRM record, a sheet
@@ -131,9 +159,11 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             await session.execute(
                 text(
                     "SELECT c.agent_id, c.engine_call_id, c.direction, c.from_e164, c.to_e164, "
-                    "e.data, l.actions_off FROM calls c "
+                    "e.data, l.actions_off, c.caller_id_hidden, p.phone_e164, "
+                    "c.forwarding_test_id IS NOT NULL FROM calls c "
                     "LEFT JOIN call_extractions e ON e.call_id = c.id "
                     "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id "
+                    "LEFT JOIN leads p ON p.id = c.lead_id "
                     "WHERE c.id = :cid"
                 ),
                 {"cid": call_id},
@@ -141,6 +171,9 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         ).first()
         if row is None or not await actions_enabled(session, agent_id=UUID(str(row[0]))):
             return "none"
+        if row[9]:
+            # Our own check that a forwarded number reaches the agent: nobody called.
+            return "forwarding_test"
         # The actions the inbound line that took the call switched off (D-997).
         off = set(row[6] or ())
         tools = [
@@ -148,7 +181,14 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             for tool in await list_tools(session, agent_id=UUID(str(row[0])))
             if tool.enabled and tool.trigger == "after_call" and tool.name not in off
         ]
-    caller = row[4] if row[2] == "outbound" else row[3]
+        # A call whose reading failed is read again for a day (`workers/extraction_reread`),
+        # which queues this job once more: an action that carries its details waits for that
+        # rather than send or save them blank.
+        if not payload.get("read") and tools and await _reading_owed(session, call_id):
+            tools = [tool for tool in tools if not _says_what_was_read(tool)]
+    # A forwarded call that showed the business's own number is filed under the call-back
+    # number the caller gave, or under nobody (D-746).
+    caller = row[4] if row[2] == "outbound" else row[8] if row[7] else row[3]
     facts = CallFacts(call_ref=row[1] or str(call_id), caller_e164=caller, direction=row[2])
     extracted = row[5] if isinstance(row[5], dict) else {}
     received = {k: v for k, v in extracted.items() if isinstance(v, str | int | float | bool)}

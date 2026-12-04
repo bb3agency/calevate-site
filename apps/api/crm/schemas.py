@@ -184,7 +184,7 @@ class CallSummaryOut(Strict):
     headline: str | None = None
     #: The call back booked on this call, if one was.
     callback: CallCallbackOut | None = None
-    #: This call was a free-trial test call (D-697).
+    #: This call was a test call: a free trial's (D-697) or a paying account's (D-859).
     test_call: bool
     lead_id: UUID | None = None
     #: The name on this call's lead, when it has one. The client's own contact data, shown
@@ -275,7 +275,9 @@ class CallMomentOut(Strict):
     (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
     """
 
-    at_ms: int
+    #: Null when the voice platform gives its transcript lines no times: the moment is then
+    #: shown on its line and cannot be played from.
+    at_ms: int | None
     #: The transcript turn the moment is on, for the marker on that turn's bubble.
     turn_idx: int | None
     kind: MomentKindOut

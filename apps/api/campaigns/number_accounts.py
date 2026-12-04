@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
+from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
 from apps.api.campaigns.engine_numbers import is_platform_line
 from apps.api.campaigns.number_pricing import attested_price_inr
@@ -29,7 +30,7 @@ from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provision
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.session import number_is_held, tenant_session
 from apps.api.engine import acting_on, engine_named, engines_holding_credentials
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
@@ -184,6 +185,10 @@ async def record_held_number(
             "This number is not in our account there.",
             remediation="Buy or bring it there first, then record it here.",
         )
+    if await number_is_held(session, e164):
+        # Recording it would be refused too, but only after the client that has it had seen its
+        # number put under this one's documents at the phone company.
+        raise agents_service.number_taken()
     await new_number_papers.put_in_own_name(
         session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
     )
@@ -235,7 +240,7 @@ async def put_on_first_line(
             line_id = await lines.first_line(session)
             if line_id is not None:
                 await lines.assign_number(session, line_id, number_id)
-                if await agents_service.engine_of_holder(session, line_id=line_id) == engine:
+                if await engine_of_holder(session, line_id=line_id) == engine:
                     await agents_service.route_number(session, number_id=number_id)
     if line_id is None:
         return None

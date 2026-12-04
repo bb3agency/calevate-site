@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -139,6 +139,7 @@ function inheriting(
 ): OrganizationLlmDefaults {
   return {
     default_llm_model: null,
+    chosen_on: "account",
     effective_default: PLATFORM.model,
     available: [PLATFORM, PREMIUM],
     agents: [],
@@ -150,6 +151,7 @@ function inheriting(
 function pinned(): OrganizationLlmDefaults {
   return {
     default_llm_model: PREMIUM.model,
+    chosen_on: "account",
     effective_default: PREMIUM.model,
     available: [PLATFORM, PREMIUM],
     agents: [],
@@ -348,6 +350,22 @@ describe("the per-client language-model screen", () => {
     });
   });
 
+  it("says where the model is set when no call reads this choice, and clears an old one", async () => {
+    const { calls } = await render({
+      [DEFAULTS_PATH]: { ...pinned(), chosen_on: "engine" },
+      [`PUT ${DEFAULTS_PATH}`]: { ...inheriting(), chosen_on: "engine" },
+    });
+    expect(
+      (await screen.findByRole("link", { name: "Open Switch engine" })).getAttribute("href"),
+    ).toBe("/admin/ops/engine");
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear it" }));
+    await waitFor(() => {
+      const write = calls.find((call) => call.method === "PUT");
+      expect(JSON.parse(write?.body ?? "{}")).toEqual({ default_llm_model: null });
+    });
+  });
+
   it("refuses to clear a choice this client does not have", async () => {
     await render();
     // The form opens on the stored position, so the button is dead until something moves.
@@ -365,6 +383,7 @@ describe("the per-client language-model screen", () => {
     const { container } = await render({
       [DEFAULTS_PATH]: {
         default_llm_model: "sarvam-105b",
+        chosen_on: "account",
         effective_default: "sarvam-105b",
         available: [PLATFORM, PREMIUM],
       },
@@ -382,6 +401,7 @@ describe("the per-client language-model screen", () => {
     await render({
       [DEFAULTS_PATH]: {
         default_llm_model: PREMIUM.model,
+        chosen_on: "account",
         effective_default: PREMIUM.model,
         available: [PREMIUM],
       },

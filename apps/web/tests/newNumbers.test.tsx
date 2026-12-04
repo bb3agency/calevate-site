@@ -81,6 +81,23 @@ describe("the operator's list of new numbers", () => {
     });
   });
 
+  it("moves a client planned on the other platform to this one, while nothing is filed", async () => {
+    const elsewhere = journey("t9", "Om Foods", "business", {
+      engine: "bolna",
+      can_change_engine: true,
+    });
+    const { calls } = renderAdminPage(
+      <NewNumbersPage />,
+      board([elsewhere], { [`PUT ${NEW_NUMBERS_PATH}/t9/engine`]: elsewhere }),
+    );
+    expect(await screen.findByText(/Planned for Bolna/)).toBeTruthy();
+    fireEvent.click(await ready("Plan it here instead: Om Foods"));
+    await waitFor(() => {
+      const sent = calls.find((call) => call.path.endsWith("/t9/engine"));
+      expect(JSON.parse(sent?.body ?? "null")).toEqual({ engine: "pipecat" });
+    });
+  });
+
   it("shows what leaves and why it was turned down, and sends it with the confirmation", async () => {
     const path = `${NEW_NUMBERS_PATH}/t3`;
     const { calls } = renderAdminPage(

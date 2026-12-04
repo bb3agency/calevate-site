@@ -27,6 +27,8 @@ import {
   type GrantResult,
 } from "@/lib/api/credits";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -94,6 +96,8 @@ export function GrantPanel({
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
   const [grantRef, setGrantRef] = useState(mintGrantRef);
+
+  useUnsavedGuard(`${amountInr}${reason}${confirm}`.trim() !== "");
 
   const amount = amountInr.trim();
   const shape = amount === "" ? null : grantAmountProblem(amountInr);

@@ -907,7 +907,9 @@ async def ask_copilot(
         # failure itself is still something an operator should see.
         log.exception("copilot_stream_failed", extra={"tenant_id": str(tenant_id)})
         await _record()
-        yield _error_event(service.interrupted_problem(failure))
+        yield _error_event(
+            service.interrupted_problem(failure, changed=bool(acted) or started_job is not None)
+        )
         return
     finally:
         # THE CLIENT WENT AWAY. A browser that navigates or closes the tab makes

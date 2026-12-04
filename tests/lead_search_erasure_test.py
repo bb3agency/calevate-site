@@ -379,3 +379,28 @@ async def test_the_csv_export_refuses_a_question_rather_than_dropping_it() -> No
     assert refused.value.code == "ask_cannot_be_exported"
     assert export.row_count == 1, "the filter-only export still produces the file"
     assert "ask" not in summary, "the audit row records ids, keys and counts — never the text"
+
+
+async def test_leads_with_nothing_to_search_do_not_hold_up_the_newer_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lead whose details are all outside its capture list projects to nothing, so it stays
+    a candidate; a whole window of them, oldest first, hid every newer lead from the search."""
+    monkeypatch.setattr("apps.api.crm.lead_chunks._CANDIDATE_FANOUT", 1)
+    tenant_id, searchable = await _tenant_with_projected_lead("+917000000099")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, status, data, "
+                "schema_version, created_at, updated_at) SELECT gen_random_uuid(), tenant_id, "
+                "agent_id, '+9170000000' || n, 'webhook', 'new', "
+                """'{"utm_campaign_zz": "x"}'::jsonb, schema_version, now(), """
+                "now() - interval '400 days' FROM leads, generate_series(10, 12) n WHERE id = :l"
+            ),
+            {"l": searchable},
+        )
+        await session.execute(
+            text("DELETE FROM caller_chunks WHERE subject_id = :l"), {"l": searchable}
+        )
+        found = await discover_lead_chunks(session, 1)
+    assert [chunk.subject_id for chunk in found] == [searchable]

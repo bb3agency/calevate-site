@@ -48,6 +48,7 @@ export function journey(
     certificate_came: false,
     note: null,
     told_at: null,
+    can_change_engine: false,
     ...over,
   };
 }

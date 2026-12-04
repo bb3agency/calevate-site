@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
-import { ENGINE_SWITCH_QUERY_KEY, type EngineName } from "./engineSwitch";
+import { ENGINE_SWITCH_QUERY_KEY, SWITCH_PREVIEW_QUERY_KEY, type EngineName } from "./engineSwitch";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -63,6 +63,7 @@ function useVoicesSettled(engine: EngineName) {
   return (voices: SetupVoices) => {
     client.setQueryData(voicesKey(engine), voices);
     void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
+    void client.invalidateQueries({ queryKey: SWITCH_PREVIEW_QUERY_KEY });
   };
 }
 
@@ -140,6 +141,7 @@ export function useMoveOneAgent(shownOn: EngineName) {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: agentsKey(shownOn) });
       void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
+      void client.invalidateQueries({ queryKey: SWITCH_PREVIEW_QUERY_KEY });
     },
   });
 }

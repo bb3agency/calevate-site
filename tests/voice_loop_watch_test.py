@@ -85,8 +85,8 @@ def _facts(**over: Any) -> httpx.Response:
             None,
             True,
         ),
-        # Its own fault, with alarms of its own; the loop would still take a call.
-        (_facts(api="unreachable"), None, False),
+        # Our API may be up and the loop's way to it broken: every caller is turned away.
+        (_facts(api="unreachable"), "voice_loop_down", False),
     ],
 )
 async def test_one_reading_decides_the_alarm_and_the_consoles_answer(

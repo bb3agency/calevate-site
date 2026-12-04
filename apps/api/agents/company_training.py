@@ -49,6 +49,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.prompt_size import measure_config
+from apps.api.agents.where_it_works import acting_where_it_works
 from apps.api.core.errors import ProblemError, ProblemExtension
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
@@ -555,7 +556,6 @@ async def overflow_of(session: AsyncSession, tenant_id: UUID, training: str) -> 
     from apps.api.agents.prompt_size import measure_config, publish_config
     from apps.api.engine import get_engine
 
-    engine = get_engine()
     found = await _job_overflow(session, tenant_id, training)
     if found is not None:
         return found
@@ -568,20 +568,22 @@ async def overflow_of(session: AsyncSession, tenant_id: UUID, training: str) -> 
         )
     ).all()
     for agent_id, name in agents:
-        try:
-            cfg = await publish_config(
-                session,
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                engine=engine,
-                company_training=training,
-                training_gives_way=False,
-            )
-        except ProblemError:
-            # An agent with no script yet has nothing to measure; its first publish is
-            # measured with the training then.
-            continue
-        size = measure_config(cfg, engine)
+        with await acting_where_it_works(session, agent_id=agent_id):
+            engine = get_engine()
+            try:
+                cfg = await publish_config(
+                    session,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    engine=engine,
+                    company_training=training,
+                    training_gives_way=False,
+                )
+            except ProblemError:
+                # An agent with no script yet has nothing to measure; its first publish is
+                # measured with the training then.
+                continue
+            size = measure_config(cfg, engine)
         if not size.fits:
             return Overflow(
                 over=size.over,
@@ -608,7 +610,6 @@ async def _job_overflow(session: AsyncSession, tenant_id: UUID, training: str) -
     )
     from apps.api.engine import get_engine
 
-    engine = get_engine()
     jobs = (
         await session.execute(
             text(
@@ -624,30 +625,35 @@ async def _job_overflow(session: AsyncSession, tenant_id: UUID, training: str) -
     ).all()
     agents: dict[UUID, Any] = {}
     for kind, job_id, agent_id, name in (row[:4] for row in jobs):
-        if agent_id not in agents:
-            row = await _load_agent(session, tenant_id, agent_id)
-            agents[agent_id] = {**row, "company_training": training}
-        try:
-            if kind == "line":
-                cfg = await line_config(
-                    session,
-                    tenant_id=tenant_id,
-                    line_id=job_id,
-                    agent=agents[agent_id],
-                    training_gives_way=False,
-                )
-            else:
-                cfg = await campaign_config(
-                    session,
-                    tenant_id=tenant_id,
-                    campaign_id=job_id,
-                    agent=agents[agent_id],
-                    training_gives_way=False,
-                )
-        except ProblemError:
-            # Not publishable as it stands for another reason; that publish says why.
-            continue
-        size = measure_config(cfg, engine)
+        with await acting_where_it_works(
+            session,
+            line_id=job_id if kind == "line" else None,
+            campaign_id=job_id if kind == "campaign" else None,
+        ):
+            if agent_id not in agents:
+                row = await _load_agent(session, tenant_id, agent_id)
+                agents[agent_id] = {**row, "company_training": training}
+            try:
+                if kind == "line":
+                    cfg = await line_config(
+                        session,
+                        tenant_id=tenant_id,
+                        line_id=job_id,
+                        agent=agents[agent_id],
+                        training_gives_way=False,
+                    )
+                else:
+                    cfg = await campaign_config(
+                        session,
+                        tenant_id=tenant_id,
+                        campaign_id=job_id,
+                        agent=agents[agent_id],
+                        training_gives_way=False,
+                    )
+            except ProblemError:
+                # Not publishable as it stands for another reason; that publish says why.
+                continue
+            size = measure_config(cfg, get_engine())
         if not size.fits:
             where = "Inbound line" if kind == "line" else "campaign"
             return Overflow(

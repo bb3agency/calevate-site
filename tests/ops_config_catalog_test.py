@@ -12,6 +12,7 @@ without anyone remembering to list it.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -48,6 +49,24 @@ def _closed_fields() -> list[pc.ConfigField]:
 
 def _admits(field: pc.ConfigField, value: Any) -> bool:
     return value in field.options or (value is None and field.nullable)
+
+
+_DESCRIBES_SETTINGS = {"config_catalog.py", "config_controls.py", "platform_config.py"}
+
+
+def test_every_setting_on_the_console_is_read_by_something() -> None:
+    """A control nobody reads takes an operator's change and does nothing with it."""
+    root = Path(__file__).resolve().parents[1]
+    used: set[str] = set()
+    for base in ("apps/api", "apps/workers", "apps/voice-runtime", "packages/shared/src"):
+        for path in (root / base).rglob("*.py"):
+            if path.name in _DESCRIBES_SETTINGS or path.name.endswith("_test.py"):
+                continue
+            found = re.findall(r"\.(\w+)|[\"'](\w+)[\"']", path.read_text(encoding="utf-8"))
+            used.update(name for pair in found for name in pair)
+    # `engine/dial_lines` reads each engine's limit under a name it builds.
+    built = {f"{engine}_max_concurrent_calls" for engine in ("thinnest", "bolna", "pipecat")}
+    assert set(pc.managed_fields()) - used - built == set()
 
 
 # --- the option list IS the validator's set ----------------------------------------

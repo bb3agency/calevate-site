@@ -88,6 +88,7 @@ from apps.api.core.settings import (
     apply_platform_overrides,
     effective_env,
     env_declares,
+    env_fixes,
     env_var_for,
 )
 from apps.api.db.session import untenanted_session
@@ -310,6 +311,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "each live agent stays on the engine that made it. Move them, and their numbers, from "
         "the Switch engine screen.",
     ),
+    # Asked wherever an engine other than the selected one would be reached (`engine.in_reach`).
+    "closed_engines": AppliesRule(LIVE),
     # --- Bolna and our own call loop (D-1097) ---
     # Written into each agent's telephony block at publish.
     "bolna_telephony_provider": AppliesRule(
@@ -463,10 +466,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "speech_heal_worse_per_100_calls": AppliesRule(LIVE),
     "speech_heal_block_max_chars": AppliesRule(LIVE),
     "speech_heal_calls_read": AppliesRule(LIVE),
-    "script_mistake_repair_passes": AppliesRule(LIVE),
     # Read through `get_settings()` on every call page and mistakes list.
     "call_mistakes_shown": AppliesRule(LIVE),
-    "script_edit_repair_rounds": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),
     # D-1086: each read through `get_settings()` where it is used, on every request or run.
     "script_outline_repair_rounds": AppliesRule(LIVE),
@@ -1490,7 +1491,7 @@ def _resolve(rows: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, A
             # that the model has never had. Loud, and skipped.
             log.warning("platform_config_row_unmanaged", extra={"config_key": key})
             continue
-        if env_declares(key, environ):
+        if env_fixes(key, environ):
             # The escape hatch doing its job (§4): the environment wins, and the console
             # renders this key read-only with that as the reason.
             continue
@@ -1504,7 +1505,7 @@ def _resolve(rows: Mapping[str, Any], environ: Mapping[str, str]) -> dict[str, A
                 "platform_config_row_invalid",
                 detail=(
                     f"The console setting {key} holds a value this release no longer "
-                    "accepts, so it is ignored and the built-in default is in force. "
+                    "accepts, so it is ignored and the server's own default is in force. "
                     "Open the setting in the ops console and choose a current value."
                 ),
                 episode=key,
@@ -1757,8 +1758,12 @@ def describe(
     for key in managed_fields():
         info = Settings.model_fields[key]
         adapter = _adapter(key)
-        from_env = env_declares(key, environ)
-        source = "env" if from_env else "db" if key in current.overrides else "default"
+        from_env = env_fixes(key, environ)
+        if not from_env and key in current.overrides:
+            source = "db"
+        else:
+            # `env_declares` and not `from_env`: a `CONSOLE_FIRST_KEYS` value nobody has saved.
+            source = "env" if env_declares(key, environ) else "default"
         # A REQUIRED field has no code default to fall back to, and `PydanticUndefined`
         # is not a value that can be serialized or shown. It reports `None`, and
         # `has_default` is what the console and the revert route read instead of

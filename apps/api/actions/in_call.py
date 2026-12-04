@@ -303,6 +303,10 @@ async def _run_in_call_action(
         if runs_in_background(tool):
             if not call.call_ref:
                 return InCallAnswer("unavailable", NOT_AVAILABLE_SAY)
+            if tool.kind == "crm" and not call.caller_e164:
+                # A CRM record is kept by phone number: without one the job would save nothing
+                # after the caller was told it is noted.
+                return InCallAnswer("no_caller_number", NOT_AVAILABLE_SAY)
             await enqueue(
                 CLIENT_ACTION_JOB,
                 {

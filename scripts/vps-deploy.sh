@@ -240,8 +240,9 @@ voice_compose() { docker compose -f "$VOICE_COMPOSE_FILE" "$@"; }
 
 # Does this server run the call loop itself? Its environment file, which only a human places, is
 # the answer: a server without it has nothing to deploy, and a container that is down for a moment
-# does not change what the server is for.
-voice_worker_here() { [[ -f "$ROOT/.env.voice" ]]; }
+# does not change what the server is for. A release from before the loop has no file for it: rolled
+# back to, it leaves the loop that is running alone and deploys the rest.
+voice_worker_here() { [[ -f "$ROOT/.env.voice" && -f "$ROOT/$VOICE_COMPOSE_FILE" ]]; }
 
 # --- 1. preflight -------------------------------------------------------------------
 # Everything here is a refusal, not a fix. A deploy script that repairs its own
@@ -536,7 +537,6 @@ preflight_plan() {
   # budget hard rule 3 spends. A refusal, not a warning: the honest fix is fewer workers
   # and a lower supported concurrency, and it is one environment variable.
   if in_plan voice-worker; then
-    [[ -f "$ROOT/$VOICE_COMPOSE_FILE" ]] || die "missing $ROOT/$VOICE_COMPOSE_FILE"
     # By NAME and never by value, like the object store's above.
     local voice_key voice_missing=()
     for voice_key in WORKER_API_BASE_URL WORKER_API_TOKEN; do
@@ -733,7 +733,7 @@ components_for_paths() {
       # inbox claim. The set is ALLOWED_APPS_MODULES in
       # tests/voice_runtime_import_surface_test.py; tests/deploy_swap_gates_test.py asks this
       # function about every module in it.
-      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py|apps/api/reliability/call_claims.py)
+      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py|apps/api/reliability/call_claims.py|apps/api/reliability/held_callers.py|apps/api/reliability/loop_reading.py|apps/api/reliability/untaken_callers.py)
         hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
       apps/voice-runtime/*)
         hit[voice-runtime]=1 ;;
@@ -803,6 +803,11 @@ components_since_last_deploy() {
 note_loop_elsewhere() {
   local last
   voice_worker_here && return 0
+  if [[ -f "$ROOT/.env.voice" ]]; then
+    warn "this release has no call loop, so the one running on this server is left as it is. An
+     API this old answers no call that reaches it."
+    return 0
+  fi
   last=$(last_deployed_sha)
   [[ -n "$last" ]] || return 0
   if git -C "$ROOT" diff --name-only "$last" HEAD | components_for_paths | grep -x voice-worker >/dev/null; then
@@ -836,6 +841,7 @@ resolve_plan() {
   fi
 
   if in_plan voice-worker && ! voice_worker_here; then
+    [[ ! -f "$ROOT/.env.voice" ]] || die "this release has no call loop: there is no $ROOT/$VOICE_COMPOSE_FILE in it."
     die "this server does not run the call loop: there is no $ROOT/.env.voice.
      To run it here: runbooks/voice-worker.md. On Pipecat Cloud it is deployed with
        pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml"

@@ -42,6 +42,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import preferences, push
 from apps.api.notifications.push import PushMessage
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -49,8 +50,10 @@ log = get_logger(__name__)
 #: `check_job_wiring` reads each enqueue site's job name from its own file.
 SEND_PUSH_JOB: Final = "send_push"
 
-#: Accounts one sweep reaches; the rest wait a minute.
+#: Accounts one sweep reaches. The next sweep starts where this one stopped.
 PUSH_TENANTS_PER_TICK: Final = 200
+#: One sweep's share of its minute.
+TICK_BUDGET: Final = timedelta(seconds=45)
 #: Rows read from each attention source per account per tick.
 SOURCE_LIMIT: Final = 20
 #: Nothing older than this reaches a phone; it is on the bell.
@@ -59,10 +62,7 @@ LOOKBACK: Final = timedelta(hours=24)
 MAX_DEVICES_PER_SEND: Final = 500
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (20.0, 60.0)
 
-_TENANTS = text(
-    "SELECT scanned_tenant_id, first_subscribed_at FROM push_subscription_scan() "
-    "ORDER BY scanned_tenant_id LIMIT :lim"
-)
+_TENANTS = text("SELECT scanned_tenant_id, first_subscribed_at FROM push_subscription_scan()")
 _SLUG = text("SELECT slug FROM organizations WHERE deleted_at IS NULL")
 _SEEN = text(
     "SELECT dedupe_key FROM notification_deliveries "
@@ -164,12 +164,15 @@ async def sweep_phone_alerts(ctx: dict[str, Any]) -> str:
         return "push_off"
     now = datetime.now(UTC)
     async with admin_session() as directory:
-        accounts = [
-            (UUID(str(r[0])), r[1])
-            for r in (await directory.execute(_TENANTS, {"lim": PUSH_TENANTS_PER_TICK})).all()
-        ]
-    queued = failed = 0
-    for tenant_id, first in accounts:
+        accounts = [(UUID(str(r[0])), r[1]) for r in (await directory.execute(_TENANTS)).all()]
+    queued = failed = handled = 0
+    async for tenant_id, first in resumed_walk(
+        "phone_alerts", accounts, WalkBudget(TICK_BUDGET), key=lambda account: str(account[0])
+    ):
+        # Checked before the account is handled, so the cursor stops on the last one done.
+        if handled >= PUSH_TENANTS_PER_TICK:
+            break
+        handled += 1
         try:
             queued += await sweep_one(tenant_id, first_subscribed_at=first, now=now)
         except Exception as exc:

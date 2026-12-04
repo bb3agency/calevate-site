@@ -93,6 +93,7 @@ _CALLS_IN_RANGE = (
     "started_at >= :start AND started_at < :end "
     "AND (CAST(:aid AS uuid) IS NULL OR agent_id = CAST(:aid AS uuid)) "
     "AND (CAST(:test AS boolean) OR NOT (trial_call OR paid_test_call)) "
+    "AND forwarding_test_id IS NULL "
     "AND (CAST(:cid AS uuid) IS NULL OR campaign_id = CAST(:cid AS uuid)) "
     "AND (CAST(:lid AS uuid) IS NULL OR inbound_line_id = CAST(:lid AS uuid)) "
     "AND (CAST(:dir AS text) IS NULL OR direction = CAST(:dir AS text))"
@@ -293,6 +294,7 @@ _DURATIONS_FROM = (
     "AND c.started_at >= :start AND c.started_at < :end "
     "AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = CAST(:aid AS uuid)) "
     "AND (CAST(:test AS boolean) OR NOT (c.trial_call OR c.paid_test_call)) "
+    "AND c.forwarding_test_id IS NULL "
     "AND (CAST(:cid AS uuid) IS NULL OR c.campaign_id = CAST(:cid AS uuid)) "
     "AND (CAST(:lid AS uuid) IS NULL OR c.inbound_line_id = CAST(:lid AS uuid)) "
     "AND (CAST(:dir AS text) IS NULL OR c.direction = CAST(:dir AS text))"
@@ -674,8 +676,11 @@ async def stats(
 
 MAX_CALL_GROUPS: Final = 50
 
-#: The other party's number: who called in, or who was rung.
-_PARTY = "CASE WHEN direction = 'inbound' THEN from_e164 ELSE to_e164 END"
+#: The other party's number: who called in, or who was rung. None on a forwarded call that
+#: showed the business's own number (D-746): those callers are not one person.
+_PARTY = (
+    "CASE WHEN direction = 'outbound' THEN to_e164 WHEN NOT caller_id_hidden THEN from_e164 END"
+)
 _GROUP_KEY: Final[dict[CallGroupBy, str]] = {
     # A caller is their lead; a call no lead was filed for is grouped by its number, and
     # one with no number stands alone rather than merging every unknown caller into one.

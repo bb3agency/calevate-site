@@ -37,7 +37,7 @@ from apps.api.ingest.routes import PUSH_UNREADABLE_REASON, SECRET_HEADER
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations import service as integrations_service
 from apps.api.main import app
-from apps.workers import leadsquared_sync
+from apps.workers import leadsquared_sync, outbound_webhooks
 from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -645,6 +645,61 @@ async def test_refusals_are_told_apart(
     assert not result.delivered
     assert result.error == error
     assert result.transient is transient
+
+
+@pytest.mark.parametrize(
+    ("fields", "with_lead", "status", "reason"),
+    [
+        ({"mx_Visit": "fields.visit_day"}, True, "skipped", lsq.NOT_IN_THIS_CALL_REASON),
+        ({"mx_Visit": "outcome"}, False, "skipped", lsq.NO_PHONE_REASON),
+        # No field chosen at all is the connection's own gap, which the owner can fix.
+        ({}, True, "failed", lsq.NOTHING_TO_WRITE_REASON),
+    ],
+)
+async def test_a_call_with_nothing_for_leadsquared_is_not_a_failed_delivery(
+    fields: dict[str, str], with_lead: bool, status: str, reason: str
+) -> None:
+    """Failures pause a connection after three days and tell the owner it is broken."""
+    tenant_id, endpoint, lead_id = await _lsq_context(fields=fields)
+    endpoint_id, delivery_id = uuid.uuid4(), uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
+                "mapping, active, created_at, updated_at) VALUES (:id, :t, 'leadsquared', "
+                "'https://api-in21.leadsquared.com', :secret, ARRAY['call.completed'], "
+                "CAST(:mapping AS jsonb), true, now(), now())"
+            ),
+            {
+                "id": endpoint_id,
+                "t": tenant_id,
+                "secret": endpoint["secret"],
+                "mapping": json.dumps(endpoint["mapping"]),
+            },
+        )
+    await outbound_webhooks.deliver_outbound_webhook(
+        {"job_try": 1},
+        {
+            "tenant_id": str(tenant_id),
+            "endpoint_id": str(endpoint_id),
+            "event": "call.completed",
+            "delivery_id": str(delivery_id),
+            "data": {
+                "call_id": str(uuid.uuid4()),
+                "lead_id": str(lead_id) if with_lead else None,
+                "outcome": "answered",
+                "fields": {},
+            },
+        },
+    )
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT status, reason FROM webhook_deliveries WHERE id = :id"),
+                {"id": delivery_id},
+            )
+        ).one()
+    assert tuple(row) == (status, reason)
 
 
 async def test_no_keys_or_an_unlisted_host_sends_nothing() -> None:

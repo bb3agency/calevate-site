@@ -46,6 +46,7 @@ from calevate_shared.engine import (
     today_value,
     without_this_call,
 )
+from calevate_shared.events import CallBilling
 from calevate_shared.spoken_style import opening_in
 
 from apps.api.core.errors import ProblemError
@@ -152,6 +153,16 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
             remediation="Choose a voice from the list on the agent's voice settings.",
         )
     return voice
+
+
+def ran_on(provider: str | None) -> CallBilling | None:
+    """What a call spoken by `provider` is billed as on our own keys: the voice that really spoke
+    it, whatever the agent was moved to since (`billing/engine_minutes.rate_key_ran`)."""
+    if provider == STUDIO_PROVIDER:
+        return CallBilling(keys="llm_voice")
+    if provider == CLEAR_PROVIDER:
+        return CallBilling(keys="llm", voice_plan="studio")
+    return None
 
 
 #: The longest line a preview speaks; each is charged to our key per character.
@@ -318,6 +329,7 @@ __all__ = [
     "nudge_line",
     "own_key_state",
     "preview_line",
+    "ran_on",
     "spoken_voice",
     "with_call_frame",
 ]

@@ -44,6 +44,7 @@ from apps.api.agents.script_proposals import (
     part_label,
     script_diff,
 )
+from apps.api.campaigns import script_merge
 from apps.api.campaigns.workspace import CampaignProposal, read_call_script, read_script_proposal
 from apps.api.copilot import run_control
 from apps.api.core.errors import ProblemError
@@ -267,7 +268,7 @@ async def ready_script(
     """The written draft Keep saves, read under the holder's row lock: the compare-and-set
     Keep is guarded by. A draft replaced, stopped or kept since the browser saw it is a 409,
     so an old screen can never put a script live that is no longer the one on offer; another
-    account's holder is a 404."""
+    account's holder is a 404. What the owner changed while Pip was writing is kept with it."""
     if kind == "campaign":
         row = (
             await session.execute(
@@ -300,7 +301,13 @@ async def ready_script(
             "Pip has not finished this draft.",
             remediation="Wait for it to appear, then keep it.",
         )
-    return proposal.script
+    return await script_merge.draft_onto_current(
+        session,
+        "campaign" if kind == "campaign" else "line",
+        holder_id,
+        proposal.script,
+        written_from=proposal.base_script,
+    )
 
 
 async def cancel_draft(

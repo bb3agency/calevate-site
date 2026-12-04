@@ -36,12 +36,17 @@ const BACK = { href: "/admin/ops/engine", label: "All engines" };
  */
 export function EngineSetupScreen({ name }: { name: string }) {
   const query = useEngineSwitch();
-  const state = query.error === null ? query.data : undefined;
+  // A read that fails keeps the page: a key half typed into a step would go with it.
+  const state = query.data;
+  const current = query.error === null;
   const engine = state?.engines.find((found) => found.engine === name);
   return (
     <div className={ADMIN_PAGE}>
       {engine && state ? (
-        <Setup engine={engine} state={state} />
+        <>
+          {!current && <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />}
+          <Setup engine={engine} state={state} current={current} />
+        </>
       ) : (
         <>
           <PageHeader back={BACK} />
@@ -58,7 +63,16 @@ export function EngineSetupScreen({ name }: { name: string }) {
   );
 }
 
-function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch }) {
+function Setup({
+  engine,
+  state,
+  current,
+}: {
+  engine: SwitchEngine;
+  state: EngineSwitch;
+  /** The last read worked. "Ready" from an older one is not what anybody should switch on. */
+  current: boolean;
+}) {
   const settings = useAdminAccess("platform:config", "change platform configuration");
   const secrets = useAdminAccess("platform:secrets", "install or rotate credentials");
   const [switching, setSwitching] = useState(false);
@@ -95,11 +109,11 @@ function Setup({ engine, state }: { engine: SwitchEngine; state: EngineSwitch })
         }
         actions={
           !engine.selected &&
+          current &&
           engine.ready && (
             <button
               type="button"
               className={PRIMARY_BUTTON}
-              disabled={state.locked_by_environment}
               onClick={() => setSwitching(true)}
             >
               Switch to {engineInSentence(engine.label)}

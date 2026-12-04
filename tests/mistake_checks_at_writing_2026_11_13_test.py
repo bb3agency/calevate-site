@@ -20,7 +20,6 @@ from uuid import UUID
 from apps.api.agents.script_checks import fixable_findings, script_mistakes
 from apps.api.agents.script_lint import LintContext, script_problems
 from apps.api.healer import notices
-from apps.api.ops.config_catalog import FIELD_META
 from calevate_shared.call_script import CallScript, ConversationStage
 from tests.conftest import create_org_with_receptionist
 
@@ -95,10 +94,6 @@ def _answer(script: CallScript) -> Any:
         earlier=(),
         left_out=(),
     )
-
-
-def test_the_repair_rounds_are_on_the_console() -> None:
-    assert "script_mistake_repair_passes" in FIELD_META
 
 
 def test_the_owner_is_told_it_was_found_before_any_call() -> None:

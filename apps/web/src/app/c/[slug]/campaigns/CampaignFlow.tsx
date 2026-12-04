@@ -115,7 +115,8 @@ export function CampaignFlow({
   saving: boolean;
   /** Why the last Save was refused, shown beside the Save button that caused it. */
   saveError?: unknown;
-  onSave: (next: CallScript) => Promise<void> | void;
+  /** `editedFrom` is the script the drawn flow started from: what was saved since is kept. */
+  onSave: (next: CallScript, editedFrom: CallScript) => Promise<void> | void;
   /** Ask Pip to map the scenarios; absent while it cannot (a draft to review first). */
   onMapScenarios?: () => void;
   mapping: boolean;
@@ -154,6 +155,7 @@ export function CampaignFlow({
   // While the owner has changes of their own, outcomes Pip wrote meanwhile are added to them
   // instead (`withPipOutcomes`), so their unsaved work is never thrown away.
   const shown = useRef(script);
+  const editedFrom = useRef(script);
   // The draft a Save sent. The server tidies what it stores (it wires a stated way out as a
   // branch, for one), so the saved script can differ from the draft that was sent; matching
   // on the sent draft, not on equality, is what lets a successful Save clear the edits.
@@ -164,6 +166,7 @@ export function CampaignFlow({
     const current = JSON.stringify(draft);
     if (current === JSON.stringify(before) || current === sent.current) {
       sent.current = null;
+      editedFrom.current = script;
       setDraft(script);
       setPast([]);
       setFuture([]);
@@ -390,7 +393,7 @@ export function CampaignFlow({
               onClick={async () => {
                 sent.current = JSON.stringify(draft);
                 try {
-                  await onSave(draft);
+                  await onSave(draft, editedFrom.current);
                 } catch {
                   // Refused: the reason shows beside this button (`saveError`).
                   sent.current = null;
@@ -403,6 +406,7 @@ export function CampaignFlow({
               type="button"
               className={SECONDARY_BUTTON_SM}
               onClick={() => {
+                editedFrom.current = script;
                 setDraft(script);
                 setPast([]);
                 setFuture([]);

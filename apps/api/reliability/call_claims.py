@@ -60,6 +60,7 @@ _PLACED: Final = 1
 _INBOUND: Final = 2
 _HAND_OVER: Final = 3
 _CAME_BACK: Final = 4
+_AGAIN: Final = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +77,8 @@ class CallClaim:
     to_number: str = ""
     #: The caller is returning from a transfer nobody picked up.
     came_back: bool = False
+    #: The stream our loop had them on broke, and they are connected again.
+    again: bool = False
 
     def fresh(self, now: float | None = None) -> bool:
         age = (time.time() if now is None else now) - self.written_at
@@ -180,6 +183,10 @@ def came_back_claim(engine_call_id: str, *, carrier_call_id: str) -> str:
     return _claim(_CAME_BACK, engine_call_id, carrier_call_id)
 
 
+def again_claim(engine_call_id: str, *, carrier_call_id: str) -> str:
+    return _claim(_AGAIN, engine_call_id, carrier_call_id)
+
+
 def inbound_claim(carrier_call_id: str, *, from_number: str, to_number: str) -> str:
     return _claim(_INBOUND, carrier_call_id, numbers=(from_number, to_number))
 
@@ -198,13 +205,14 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
         raw = base64.urlsafe_b64decode(claim + "=" * (-len(claim) % 4))
         kind, written_at = struct.unpack(">BI", raw[:5])
         named, rest = _unpack_id(raw[5:])
-        if kind in (_PLACED, _CAME_BACK):
+        if kind in (_PLACED, _CAME_BACK, _AGAIN):
             carrier_call_id, _ = _unpack_id(rest)
             return CallClaim(
                 written_at,
                 engine_call_id=named,
                 carrier_call_id=carrier_call_id,
                 came_back=kind == _CAME_BACK,
+                again=kind == _AGAIN,
             )
         if kind not in (_INBOUND, _HAND_OVER):
             return None
@@ -224,13 +232,15 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
 
 
 def plus(number: object) -> str:
-    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
-    digits = "".join(ch for ch in str(number or "") if ch.isdigit())
+    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0. One that
+    has its `+` is whole: `+6581234567` is ten digits too, and no Indian mobile."""
+    stated = str(number or "").strip()
+    digits = "".join(ch for ch in stated if ch.isdigit())
     if not digits:
         return ""
     if digits.startswith("0") and len(digits) == 11:
         digits = f"91{digits[1:]}"
-    elif len(digits) == 10:
+    elif len(digits) == 10 and not stated.startswith("+"):
         digits = f"91{digits}"
     return f"+{digits}"
 
@@ -306,6 +316,7 @@ __all__ = [
     "CLAIM_FRESH_S",
     "EXOTEL_QUERY_MAX",
     "CallClaim",
+    "again_claim",
     "callback_address",
     "came_back_claim",
     "hand_over_address",

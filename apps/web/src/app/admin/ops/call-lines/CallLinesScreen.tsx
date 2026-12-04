@@ -26,6 +26,9 @@ import {
   type VoiceLineGroup,
   type VoiceLines,
 } from "@/lib/api/voiceLines";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { useOpenRows } from "../useOpenRows";
 
 const LINE_NAMES: Record<VoiceLineGroup["line"], string> = {
   handover: "Putting the caller through",
@@ -109,7 +112,9 @@ function LineEditor({
   // A line nobody wrote starts from a draft when there is one, else empty: the English one is
   // no start for another language.
   const unwritten = row.source === "missing" || row.source === "platform";
-  const [text, setText] = useState(unwritten ? (row.draft ?? "") : row.said);
+  const [from] = useState(unwritten ? (row.draft ?? "") : row.said);
+  const [text, setText] = useState(from);
+  useUnsavedGuard(text !== from);
   const id = `line-${line}-${row.language}`;
   const pressedReset = change.variables?.text === null;
 
@@ -250,7 +255,7 @@ function LineRow({
 export function CallLinesScreen() {
   const access = useAdminAccess("ops:manage", "change the fixed lines callers hear");
   const list = useVoiceLines(!access.refused);
-  const [editing, setEditing] = useState<string | null>(null);
+  const editing = useOpenRows();
 
   const rows = (group: VoiceLineGroup, offered: boolean, maxChars: number) =>
     group.languages
@@ -263,9 +268,9 @@ export function CallLinesScreen() {
             group={group}
             row={row}
             maxChars={maxChars}
-            editing={editing === key}
-            onEdit={() => setEditing(key)}
-            onClose={() => setEditing(null)}
+            editing={editing.has(key)}
+            onEdit={() => editing.open(key)}
+            onClose={() => editing.close(key)}
           />
         );
       });
@@ -275,7 +280,7 @@ export function CallLinesScreen() {
       <PageHeader description="The fixed sentences callers hear, in every language. Write any of them in your own words." />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
-      ) : list.error != null ? (
+      ) : list.error != null && !list.data ? (
         <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Skeleton rows={6} label="Loading the lines" />

@@ -177,7 +177,8 @@ def basis_from(
 #: Every own-model call of the session's tenant with its counted input tokens and its
 #: billed seconds (`telephony_s` carries `duration_s` as its quantity). A call whose count
 #: the engine partly estimated (`llm_input_tokens_estimated` true) is left out; a call with
-#: the flag absent or null, from before the engine reported it, is kept.
+#: the flag absent or null, from before the engine reported it, is kept. A call a person took
+#: (`line_minutes`) is left out: its seconds hold their talk, in which our model read nothing.
 _OWN_MODEL_CALLS: Final = (
     "SELECT (m.meta->>'llm_input_tokens')::bigint AS input_tokens, t.qty AS seconds "
     "FROM usage_events m JOIN usage_events t "
@@ -185,7 +186,7 @@ _OWN_MODEL_CALLS: Final = (
     "WHERE m.unit_type = 'llm_ktok_in' AND m.call_id IS NOT NULL "
     "AND m.meta->>'own_model' IS NOT NULL AND m.meta->>'llm_input_tokens' IS NOT NULL "
     "AND m.meta->>'llm_input_tokens_estimated' IS DISTINCT FROM 'true' "
-    "AND t.qty >= :min_seconds"
+    "AND m.meta->>'line_minutes' IS NULL AND t.qty >= :min_seconds"
 )
 _LIVE_AGENTS: Final = "SELECT id FROM agents WHERE status = 'live' AND deleted_at IS NULL"
 

@@ -11,6 +11,7 @@ import pytest
 from apps.api.core.alarm_severity import severity_of
 from apps.api.core.logging import redact_mapping
 from apps.api.core.queue import WORKER_MAX_TRIES
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import recording_watch
 from apps.workers.pipeline import PIPELINE_STALL_AFTER
@@ -289,6 +290,22 @@ async def test_a_client_workspace_deletes_on_its_confirmed_retention() -> None:
     deletes = {copy.call_id: copy.deletes_at - copy.ended for copy in found}
 
     assert deletes == {in_workspace: timedelta(days=7), in_developer: timedelta(days=30)}
+
+
+async def test_a_copy_is_not_waited_for_from_an_engine_that_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id = await _tenant("recgone")
+    old = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
+    new = await _call(
+        tenant_id, agent_id, ended_ago=timedelta(days=3), engine_call_id=f"bolna:{uuid.uuid4()}"
+    )
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    assert await _missing(tenant_id) == {old, new}
+
+    monkeypatch.setattr(get_settings(), "closed_engines", "thinnest")
+
+    assert await _missing(tenant_id) == {new}
 
 
 async def test_a_developer_workspace_call_deletes_on_its_confirmed_retention() -> None:

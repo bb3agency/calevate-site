@@ -459,7 +459,8 @@ async def apply_status_update(
     }
     result = await session.execute(
         text(
-            "UPDATE whatsapp_templates SET meta_status = :meta, "
+            "UPDATE whatsapp_templates SET "
+            "meta_status = COALESCE(NULLIF(:meta, ''), meta_status), "
             "status = COALESCE(CAST(:status AS text), status), "
             "rejection_code = CASE WHEN CAST(:status AS text) = 'rejected' "
             "THEN CAST(:reason AS text) ELSE rejection_code END, "

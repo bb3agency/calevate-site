@@ -5,9 +5,10 @@
     POST /v1/ops/vendor-deletions/{tenant_id}/{task_id}/answered   what the vendor said
 
 An erasure deletes everything we hold and opens one task per vendor that keeps a copy we cannot
-delete (`compliance/processor_erasure.py`). Code closes the `voice_engine` ones itself, so those
-are neither listed nor writable here: an operator ticking one would record a deletion that has
-not happened. The rest are a letter, its ids and an answer.
+delete (`compliance/processor_erasure.py`). Code closes the `voice_engine` ones itself while we hold
+that platform's key, so those are neither listed nor writable here: an operator ticking one would
+record a deletion that has not happened. Once the key is gone nothing of ours can ask, and they
+become a letter like the rest.
 
 The cross-tenant read widens nothing: the directory comes from the `app.admin` session, and each
 client's tasks are read inside its own `tenant_session()` under ordinary RLS. It includes deleted
@@ -29,6 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.engine_content import deletes_call_content
 from apps.api.compliance.processor_erasure import (
     OVERDUE_AFTER_DAYS,
     record_answer,
@@ -49,7 +51,7 @@ Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 #: Answers stay on the list this long, so a compliance question is settled without a terminal.
 ANSWERED_SHOWN_DAYS: Final = 90
 
-ManualProcessor = Literal["voice_engine_manual", "telephony", "speech", "llm"]
+ManualProcessor = Literal["voice_engine", "voice_engine_manual", "telephony", "speech", "llm"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,15 +71,13 @@ _ALL: Final = (
     "Please permanently delete everything you hold for this customer of ours. Confirm in "
     "writing, with the date."
 )
+_AGENTS: Final = (
+    "Please permanently delete the agents listed below with every call they ran: "
+    "recordings, transcripts and call data. Confirm in writing, with the date."
+)
 _ASKS: Final[dict[str, _Ask]] = {
-    "voice_engine_manual": _Ask(
-        holder="Bolna",
-        one_person=_CALLS,
-        everything=(
-            "Please permanently delete the agents listed below with every call they ran: "
-            "recordings, transcripts and call data. Confirm in writing, with the date."
-        ),
-    ),
+    "voice_engine": _Ask(holder="ThinnestAI", one_person=_CALLS, everything=_AGENTS),
+    "voice_engine_manual": _Ask(holder="Bolna", one_person=_CALLS, everything=_AGENTS),
     "telephony": _Ask(
         holder="The phone company",
         one_person=_CALLS,
@@ -94,6 +94,12 @@ _ASKS: Final[dict[str, _Ask]] = {
         everything=_ALL,
     ),
 }
+
+
+def _by_hand() -> list[str]:
+    """The roles a person writes to now."""
+    ours = {"voice_engine"} if deletes_call_content() else set()
+    return [processor for processor in _ASKS if processor not in ours]
 
 
 class VendorDeletionOut(BaseModel):
@@ -173,10 +179,11 @@ _TASKS: Final = text(
 )
 async def read_vendor_deletions(directory: AdminSession, _: Operator) -> VendorDeletionsOut:
     rows: list[VendorDeletionOut] = []
+    by_hand = _by_hand()
     for tenant_id, client in (await directory.execute(_DIRECTORY)).all():
         async with tenant_session(UUID(str(tenant_id))) as scoped:
             found = (
-                await scoped.execute(_TASKS, {"by_hand": list(_ASKS), "shown": ANSWERED_SHOWN_DAYS})
+                await scoped.execute(_TASKS, {"by_hand": by_hand, "shown": ANSWERED_SHOWN_DAYS})
             ).all()
         for row in found:
             ask = _ASKS[row.processor]
@@ -214,7 +221,7 @@ async def _assert_by_hand(session: AsyncSession, task_id: UUID) -> None:
     processor = await session.scalar(
         text("SELECT processor FROM processor_erasure_tasks WHERE id = :id"), {"id": task_id}
     )
-    if processor not in _ASKS:
+    if processor not in _by_hand():
         raise ProblemError.not_found("Deletion request")
 
 

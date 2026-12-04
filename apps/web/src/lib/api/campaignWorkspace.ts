@@ -96,14 +96,15 @@ export function useSaveMainTask(session: Session, campaignId: string) {
   );
 }
 
-/** A script to save; `proposalId` names the Pip draft it keeps, settled by the same save. */
-export type CampaignScriptSave = { script: CallScript; proposalId?: string };
+/** A script to save; `proposalId` names the Pip draft it keeps, settled by the same save.
+ *  `editedFrom` is the script it was edited from: what Pip or a colleague saved since is kept. */
+export type CampaignScriptSave = { script: CallScript; editedFrom: CallScript; proposalId?: string };
 
 export function useSaveCampaignScript(session: Session, campaignId: string) {
-  return useWorkspaceMutation(session, campaignId, ({ script, proposalId }: CampaignScriptSave) =>
+  return useWorkspaceMutation(session, campaignId, ({ script, editedFrom, proposalId }: CampaignScriptSave) =>
     apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script`, {
       method: "PUT",
-      body: proposalId ? { script, proposal_id: proposalId } : { script },
+      body: { script, edited_from: editedFrom, ...(proposalId ? { proposal_id: proposalId } : {}) },
     }),
   );
 }

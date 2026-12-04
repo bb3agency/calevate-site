@@ -19,6 +19,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.integrations import service as integrations
+
 #: How a next step that is the booking itself begins (`workers/reading_truth.callback_words`).
 BOOKED_WORDS: Final = "Call back booked"
 
@@ -86,6 +88,9 @@ async def restate(session: AsyncSession, callback_ids: Sequence[UUID]) -> None:
         return
     calls = (await session.execute(text(_CALLS_OF), {"ids": list(callback_ids)})).scalars().all()
     await restate_calls(session, calls)
+    if calls:
+        # A system told "call back booked" hears that it no longer is.
+        await integrations.enqueue_outcome_updates(session, calls)
 
 
 __all__ = ["BOOKED_WORDS", "restate", "restate_calls"]

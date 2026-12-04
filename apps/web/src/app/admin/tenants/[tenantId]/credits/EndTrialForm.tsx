@@ -9,6 +9,8 @@ import { WriteFailure } from "@/app/admin/writeFailure";
 import { useAdminAccess } from "@/app/admin/access";
 import { trialStatusLabel, useEndTrial, type TrialOutcome } from "@/lib/api/trials";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -50,6 +52,7 @@ export function EndTrialForm({
 }) {
   const comp = useAdminAccess("billing:comp", "mark a trial converted");
   const [draft, setDraft] = useState<EndDraft>(NO_END);
+  useUnsavedGuard(draft !== NO_END);
   const set = (key: keyof EndDraft, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }) as EndDraft);
     resetIfSettled(end);

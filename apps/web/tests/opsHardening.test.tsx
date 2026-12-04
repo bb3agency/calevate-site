@@ -1581,6 +1581,7 @@ describe("installing a credential", () => {
     );
 
     await screen.findByText("cartesia_api_key");
+    expect(screen.getByText("Set on the server")).toBeTruthy();
     fireEvent.click(
       screen.getAllByRole("button", { name: /Rotate|Install/ })[0],
     );

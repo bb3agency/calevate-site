@@ -39,10 +39,16 @@ export type EngineName = EngineSwitch["selected"];
  *  steps are read at once and again when it has. */
 const APPLIED_AFTER_MS = 9_000;
 
+function rereadWhenApplied(client: QueryClient): void {
+  setTimeout(
+    () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY }),
+    APPLIED_AFTER_MS,
+  );
+}
+
 export function rereadEngineSteps(client: QueryClient): void {
-  const read = () => void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
-  read();
-  setTimeout(read, APPLIED_AFTER_MS);
+  void client.invalidateQueries({ queryKey: ENGINE_SWITCH_QUERY_KEY });
+  rereadWhenApplied(client);
 }
 
 export function switchConfirmation(to: EngineName): string {
@@ -67,10 +73,15 @@ export function useEngineSwitch({ enabled = true }: { enabled?: boolean } = {}):
   });
 }
 
+/** Apart from the switch's own key on purpose: reading the preview also reads the engine's voice
+ *  list into our catalogue, which the live stream announces. Under a key that announcement
+ *  refreshes, each answer asked for the next, and the voice company was asked every two seconds. */
+export const SWITCH_PREVIEW_QUERY_KEY = ["engine-switch-preview"] as const;
+
 /** What switching to `to` would move. Read when asked for: it looks at every client. */
 export function useSwitchPreview(to: EngineName): UseQueryResult<SwitchPreview> {
   return useQuery({
-    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "preview", to],
+    queryKey: [...SWITCH_PREVIEW_QUERY_KEY, to],
     queryFn: () => apiRequest<SwitchPreview>(adminSession(), `${ENGINE_SWITCH_PATH}/preview?to=${to}`),
     staleTime: 0,
   });
@@ -84,6 +95,7 @@ function useSettled() {
 }
 
 export function useStartSwitch() {
+  const client = useQueryClient();
   const settle = useSettled();
   return useMutation({
     mutationFn: ({ to, reason }: { to: EngineName; reason: string }) =>
@@ -92,14 +104,18 @@ export function useStartSwitch() {
         { method: "POST", body: { to, reason }, confirmAction: switchConfirmation(to) },
         "Switching the voice engine.",
       ),
-    onSuccess: settle,
+    onSuccess: (state) => {
+      settle(state);
+      rereadWhenApplied(client);
+    },
   });
 }
 
-/** How many clients still have a number the engine in use cannot use. */
-export function useClientsToMove(): UseQueryResult<ClientsToMove> {
+/** How many clients still have a number the engine in use cannot use. Kept per engine, so a
+ *  switch never shows the old engine's count under the new one's name. */
+export function useClientsToMove(inUse: EngineName): UseQueryResult<ClientsToMove> {
   return useQuery({
-    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers"],
+    queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers", inUse],
     queryFn: () => apiRequest<ClientsToMove>(adminSession(), `${ENGINE_SWITCH_PATH}/numbers`),
   });
 }

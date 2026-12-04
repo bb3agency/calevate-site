@@ -455,10 +455,16 @@ async def translate_call(
             await session.execute(
                 text(
                     "SELECT summary, summary_local, summary_language, headline, "
-                    "crm_notified_at IS NOT NULL FROM calls "
+                    # Told at an endpoint, or in the feed an account with none reads.
+                    "crm_notified_at IS NOT NULL OR EXISTS (SELECT 1 FROM integration_events e "
+                    "WHERE e.id = :completed) FROM calls "
                     "WHERE id = :cid AND tenant_id = :tid FOR UPDATE"
                 ),
-                {"cid": call_id, "tid": tenant_id},
+                {
+                    "cid": call_id,
+                    "tid": tenant_id,
+                    "completed": integrations.call_completed_event_id(call_id),
+                },
             )
         ).one()
         written = _settle_row(
@@ -488,14 +494,23 @@ async def translate_call(
         )
         if written.filled_english and current[4]:
             await _announce_summary(session, tenant_id, call_id)
+        read_as = {int(t[0]): str(t[1]) for t in turn_rows}
         for idx, english_text in turns_en.items():
+            # Only beside the words it was made from: a fuller transcript may have replaced
+            # the line while the model was working.
             await session.execute(
                 text(
                     "UPDATE transcript_turns SET text_en = :en, updated_at = now() "
                     "WHERE call_id = :cid AND tenant_id = :tid AND idx = :idx "
-                    "AND text_en IS NULL"
+                    "AND text_en IS NULL AND COALESCE(text_redacted, '') = :was"
                 ),
-                {"en": english_text, "cid": call_id, "tid": tenant_id, "idx": idx},
+                {
+                    "en": english_text,
+                    "cid": call_id,
+                    "tid": tenant_id,
+                    "idx": idx,
+                    "was": read_as[idx],
+                },
             )
         if usage is not None:
             await meter_language_pass(

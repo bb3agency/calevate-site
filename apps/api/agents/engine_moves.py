@@ -17,15 +17,16 @@ happens to the old one after that is here:
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Final
+from typing import Final, cast
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.config import EngineName
 from calevate_shared.engine import VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.engine import acting_engine_name
+from apps.api.engine import acting_engine_name, on_engine
 
 #: `service.RETIRE_MOVED_AGENT_JOB`, which imports this module.
 _RETIRE_JOB: Final = "retire_moved_engine_agent"
@@ -122,6 +123,37 @@ async def leave_engine_agent(
     )
 
 
+async def leave_if_deleted(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, now_on: VoiceEngine
+) -> bool:
+    """A deleted agent keeps its engine agent in case it is restored, and is not published when
+    the engine changes. What it holds on another engine is let go here, so a restored one is
+    published where everybody else is and not on an engine that was left."""
+    # Both read this module.
+    from apps.api.agents.service import _on_another_engine
+    from apps.api.kb.service import lock_tenant_knowledge
+
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
+    with on_engine(cast("EngineName", now_on.name)):
+        ref = await session.scalar(
+            text(
+                "SELECT engine_agent_ref FROM agents WHERE id = :aid AND status = 'archived' "
+                "FOR UPDATE"
+            ),
+            {"aid": agent_id},
+        )
+        if not _on_another_engine(ref):
+            return False
+        await leave_engine_agent(
+            session, tenant_id=tenant_id, agent_id=agent_id, ref=str(ref), now_on=now_on
+        )
+    await session.execute(
+        text("UPDATE agents SET engine_agent_ref = NULL, updated_at = now() WHERE id = :aid"),
+        {"aid": agent_id},
+    )
+    return True
+
+
 async def answers_a_number(
     session: AsyncSession, *, engine: str, agent_id: UUID, line_id: UUID | None
 ) -> bool:
@@ -178,5 +210,6 @@ __all__ = [
     "kept_ref",
     "kept_refs",
     "leave_engine_agent",
+    "leave_if_deleted",
     "owe_left_refresh",
 ]

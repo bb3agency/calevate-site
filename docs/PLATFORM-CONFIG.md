@@ -128,7 +128,18 @@ hatch, and it is load-bearing three times over:
 - it makes an emergency override possible without a database write, which is what you
   want at 3am when the console itself is what is broken.
 
-Resolution order for every key: **`os.environ` → `platform_settings` / `platform_secrets`
+**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1103): `ENGINE`.** The engine is
+chosen on the Switch engine screen, which checks the new one and moves every agent, so a choice
+saved there wins and `ENGINE` in `.env` is only where a server without one starts. The other way
+round, the line had to be taken out of `.env` before the first switch, and from that restart until
+somebody pressed the button every process ran the code default, the test double. A rolled-back
+release that does not know the chosen engine falls back to the same line.
+
+**Production never runs on the test double.** Where neither a saved choice nor `.env` names a real
+engine (or the database did not answer at start and `.env` has none), calls are refused with
+`engine_not_chosen` and readiness names `ENGINE`.
+
+Resolution order for every other key: **`os.environ` → `platform_settings` / `platform_secrets`
 → code default → refuse.** The refusal is fail-closed and names the key.
 
 **The bootstrap set can never move to the database**, and the guardrail enforces it:
@@ -169,7 +180,7 @@ ThinnestAI's other console-managed settings are `thinnest_byok_enabled` (applies
 step-up confirmation; the operator's statement that the developer workspace runs on all three
 of its own keys, which moves every minute to the ₹1 BYOK rate and locks per-agent voice and
 model choices; not Studio),
-`engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
+`closed_engines` (live; the engines an operator has said are gone, by name, which nothing of ours asks again; written by This engine is gone, D-1097) and `engine_actions_base_url` (applies to live agents; the public API origin its in-call actions call)
 and `thinnest_clear_voice_band` (added by D-688, 8 Oct 2026, applies to live agents, default
 `studio` since D-792: the ThinnestAI voice band sold as Clear, `studio` or `premium`; Studio voices and
 clones need ThinnestAI Pro). D-764 (13 Oct 2026) adds `thinnest_own_model` (applies to live
@@ -305,13 +316,9 @@ mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,
 longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
 its habits' words. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
-fix the healer put live itself. D-989 (13 Nov 2026) adds `script_mistake_repair_passes` (2,
-live), the repair rounds Pip may spend on the lines the mistake checks still find in a script
-it wrote (`apps/workers/script_proposal.py`, 0 checks and reports only); its sweep settings
-`script_check_sweep_*` were retired by D-1005 with the sweep. Under Assistant, `script_edit_repair_rounds`
-(2, 1 to 5, live) is how many times Pip may repair its own change to a script, when a part
-breaks a rule or the answer comes back in the wrong shape, before the parts still broken are
-put back as the owner had them (`apps/workers/script_assist.ask_json`).
+fix the healer put live itself. D-989's `script_check_sweep_*` were retired by D-1005 with the
+sweep, and its `script_mistake_repair_passes`, with `script_edit_repair_rounds`, on 3 Dec 2026:
+nothing read either since the script rebuild.
 `campaign_delete_started` (on, live, high risk) lets a client delete an archived campaign that
 already called people, for the build phase only (founder, 16 Nov 2026); its calls, recordings,
 charges and ledgers stay, its list of people and materials go (`campaigns/archive.delete_campaign`).

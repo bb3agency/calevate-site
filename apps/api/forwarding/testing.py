@@ -564,11 +564,17 @@ async def claim_inbound_call(
 
 
 async def meter_test_arrival(
-    session: AsyncSession, *, tenant_id: UUID, call_id: UUID, minutes: Decimal, cost: Decimal
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    minutes: Decimal,
+    cost: Decimal | None,
 ) -> bool:
     """The arrival on the client's number is ours: one `forwarding_test_min` row instead of
     the client's minute. False when this call is not a test arrival. Called under the
-    pipeline's call lock, so the existence check cannot race a second run."""
+    pipeline's call lock, so the existence check cannot race a second run. `cost` is None for a
+    minute with no attested price, which is recorded unpriced and never as free."""
     test = (
         await session.execute(
             text("SELECT forwarding_test_id FROM calls WHERE id = :cid"), {"cid": call_id}
@@ -583,7 +589,9 @@ async def meter_test_arrival(
     ).first()
     if already is not None:
         return True
-    unit = (cost / minutes).quantize(MONEY_Q, rounding=ROUNDING) if minutes > 0 else Decimal(0)
+    unit = None
+    if cost is not None:
+        unit = (cost / minutes).quantize(MONEY_Q, rounding=ROUNDING) if minutes > 0 else Decimal(0)
     await session.execute(
         text(
             "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, unit_cost_paid, "
@@ -600,13 +608,14 @@ async def meter_test_arrival(
             "meta": '{"kind": "forwarding_test", "leg": "arrival"}',
         },
     )
-    await session.execute(
-        text(
-            "UPDATE forwarding_tests SET cost_inr = COALESCE(cost_inr, 0) + :c, "
-            "updated_at = now() WHERE id = :id"
-        ),
-        {"id": test, "c": (unit * minutes).quantize(MONEY_Q, rounding=ROUNDING)},
-    )
+    if unit is not None:
+        await session.execute(
+            text(
+                "UPDATE forwarding_tests SET cost_inr = COALESCE(cost_inr, 0) + :c, "
+                "updated_at = now() WHERE id = :id"
+            ),
+            {"id": test, "c": (unit * minutes).quantize(MONEY_Q, rounding=ROUNDING)},
+        )
     return True
 
 

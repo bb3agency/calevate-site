@@ -19,7 +19,7 @@ on (OPERATIONS gate W-6).
 from __future__ import annotations
 
 import hashlib
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final
 
 from apps.api.ingest.meta import MAX_OBJECT_ID_LEN
@@ -40,6 +40,9 @@ PHONE_QUALITY: Final = "phone_number_quality_update"
 PHONE_NAME: Final = "phone_number_name_update"
 MESSAGES: Final = "messages"
 
+#: The kinds whose `detail` names one message, which is what makes two of them differ.
+_HAS_MESSAGE_ID: Final = frozenset({"reply", "send_failed"})
+
 
 @dataclass(frozen=True, slots=True)
 class WabaEvent:
@@ -50,6 +53,9 @@ class WabaEvent:
     change: str
     code: str | None = None
     detail: dict[str, str] = field(default_factory=dict)
+    #: When Meta says it happened (the entry's `time`), for an event with no message id of its
+    #: own: a template paused, reinstated and paused again is three events, not two.
+    at: str | None = None
 
     def key(self) -> str:
         """The dedupe key: the same event redelivered hashes the same."""
@@ -211,6 +217,7 @@ def extract_events(payload: Any) -> list[WabaEvent]:
         if not isinstance(entry, dict):
             continue
         waba_id = _id(entry.get("id"))
+        at = _s(entry.get("time"), 32)
         changes = entry.get("changes")
         if waba_id is None or not isinstance(changes, list):
             continue
@@ -220,7 +227,10 @@ def extract_events(payload: Any) -> list[WabaEvent]:
             name = _s(change.get("field"), 64) or ""
             produced = _from_change(waba_id, name, change["value"])
             # Every change, even one we do not act on, is proof the account's webhooks work.
-            found.extend(produced or [WabaEvent(waba_id, "activity", name)])
+            found.extend(
+                event if event.kind in _HAS_MESSAGE_ID else replace(event, at=at)
+                for event in produced or [WabaEvent(waba_id, "activity", name)]
+            )
     return found
 
 

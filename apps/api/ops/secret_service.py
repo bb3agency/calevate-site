@@ -23,6 +23,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any, Final
 
 from calevate_shared.config import Settings
 from sqlalchemy import text
@@ -578,16 +579,49 @@ async def rewrap_all(session: AsyncSession, *, ring: KekRing | None = None) -> R
     )
 
 
-# --- Tenant integration credentials ------------------------------------------------
+async def rewrap_voice_consents(
+    session: AsyncSession, *, ring: KekRing | None = None
+) -> tuple[int, tuple[str, ...]]:
+    """Re-wrap the signed consent of every voice we cloned (`agents/voice_consent`), which is kept
+    as an object and not a row: how many moved, and the ones that did not. A store that does not
+    answer is reported as a document not moved, so the retired key is kept."""
+    from apps.api.agents.voice_consent import rewrap_consent_document
+    from apps.workers.storage import StorageUnavailableError
+
+    keys = kek_ring() if ring is None else ring
+    moved = 0
+    left: list[str] = []
+    for voice_id, key in (
+        await session.execute(
+            text(
+                "SELECT voice_id, consent_document_key FROM platform_voice_catalog "
+                "WHERE consent_document_key IS NOT NULL ORDER BY voice_id"
+            )
+        )
+    ).all():
+        try:
+            moved += await rewrap_consent_document(voice_id=voice_id, key=key, ring=keys)
+        except (ProblemError, StorageUnavailableError) as exc:
+            log.error(
+                "voice_consent_not_rewrapped",
+                extra={"voice_id": voice_id, "error": type(exc).__name__},
+            )
+            left.append(f"voice_consent:{voice_id}")
+    return moved, tuple(left)
+
+
+# --- What else is sealed under PLATFORM_KEK ------------------------------------------
 #
-# `integration_credentials` is the second store sealed under PLATFORM_KEK
-# (`actions/credentials.py`), and until this section existed a rotation moved only
-# `platform_secrets`. The console's `pending` then read 0 while every client's saved
-# AiSensy key or Meta token was still wrapped under the outgoing key — and removing
-# `PLATFORM_KEK_RETIRED` on the strength of that 0 makes those credentials unreadable for
-# good. So both the count and the rewrap cover both stores.
+# `platform_secrets` is one store of several. Every other that keeps a sealed value for good is
+# listed here, because the console's `pending` reaching 0 is what an operator removes
+# `PLATFORM_KEK_RETIRED` on, and a store the walk does not reach is unreadable from that moment:
+# clients' saved credentials, their KYC files, the secrets their lead sources present, and the two
+# secrets each published agent's calls to us are checked with.
 #
-# The table is tenant-scoped under FORCE RLS (hard rule 1), so it is reached one tenant at
+# A call our own loop has on the line is counted and not moved: what its row holds is cleared days
+# after it ends, and the retired key has to stay only until the call is settled.
+#
+# The tables are tenant-scoped under FORCE RLS (hard rule 1), so they are reached one tenant at
 # a time through `tenant_session`, with the directory read under `admin_session` — the only
 # session that can enumerate `organizations`. Soft-deleted tenants are INCLUDED: their
 # rows exist until erasure removes them, and a rotation that skipped them would strand
@@ -628,22 +662,92 @@ async def _tenant_directory() -> list[uuid.UUID]:
     return [uuid.UUID(str(row[0])) for row in rows]
 
 
+#: A store whose envelope is four columns and a label: what to read (a name for the report, what
+#: the context is made from, the wrapping) and how to write the new wrapping, as a CAS on the one
+#: that was read. `engine_agent_routes` is readable across tenants, so it names its own.
+_SEALED_ROWS: Final[tuple[tuple[str, str, str], ...]] = (
+    (
+        "integration_credential",
+        "SELECT id, NULL, dek_wrapped, dek_nonce FROM integration_credentials "
+        "WHERE tenant_id = :tid ORDER BY id",
+        "UPDATE integration_credentials SET dek_wrapped = :dw, dek_nonce = :dn, "
+        "kek_version = :kek WHERE id = :id AND dek_wrapped = :old",
+    ),
+    (
+        "kyc_document",
+        "SELECT id, NULL, dek_wrapped, dek_nonce FROM kyc_documents "
+        "WHERE tenant_id = :tid ORDER BY id",
+        "UPDATE kyc_documents SET dek_wrapped = :dw, dek_nonce = :dn, "
+        "kek_version = :kek WHERE id = :id AND dek_wrapped = :old",
+    ),
+    (
+        "engine_action_secret",
+        "SELECT engine_agent_ref, engine, action_secret_dek_wrapped, action_secret_dek_nonce "
+        "FROM engine_agent_routes WHERE tenant_id = :tid "
+        "AND action_secret_dek_wrapped IS NOT NULL ORDER BY engine_agent_ref",
+        "UPDATE engine_agent_routes SET action_secret_dek_wrapped = :dw, "
+        "action_secret_dek_nonce = :dn, action_secret_kek_version = :kek "
+        "WHERE engine_agent_ref = :id AND action_secret_dek_wrapped = :old",
+    ),
+    (
+        "engine_call_start_secret",
+        "SELECT engine_agent_ref, engine, call_start_secret_dek_wrapped, "
+        "call_start_secret_dek_nonce FROM engine_agent_routes WHERE tenant_id = :tid "
+        "AND call_start_secret_dek_wrapped IS NOT NULL ORDER BY engine_agent_ref",
+        "UPDATE engine_agent_routes SET call_start_secret_dek_wrapped = :dw, "
+        "call_start_secret_dek_nonce = :dn, call_start_secret_kek_version = :kek "
+        "WHERE engine_agent_ref = :id AND call_start_secret_dek_wrapped = :old",
+    ),
+)
+
+_COUNT_SQL: Final = (
+    "SELECT count(*), count(*) FILTER (WHERE kek <> :active) FROM ("
+    "SELECT kek_version AS kek FROM integration_credentials WHERE tenant_id = :tid "
+    "UNION ALL SELECT kek_version FROM kyc_documents WHERE tenant_id = :tid "
+    "UNION ALL SELECT action_secret_kek_version FROM engine_agent_routes "
+    "WHERE tenant_id = :tid AND action_secret_dek_wrapped IS NOT NULL "
+    "UNION ALL SELECT call_start_secret_kek_version FROM engine_agent_routes "
+    "WHERE tenant_id = :tid AND call_start_secret_dek_wrapped IS NOT NULL "
+    "UNION ALL SELECT (dial_sealed->>'kek_id')::bigint FROM voice_calls "
+    "WHERE tenant_id = :tid AND settled_at IS NULL AND dial_sealed IS NOT NULL) AS sealed"
+)
+_SOURCES_SQL: Final = (
+    "SELECT id, secret_ref, previous_secret_ref FROM inbound_webhooks "
+    "WHERE tenant_id = :tid ORDER BY id"
+)
+
+
+def _sealed_context(store: str, tenant_id: uuid.UUID, key: Any, engine: str | None) -> str:
+    """What each store bound its value to when it sealed it."""
+    from apps.api.actions.credentials import credential_context
+    from apps.api.compliance.kyc_documents import document_context
+    from apps.api.reliability.engine_actions import action_secret_context
+    from apps.api.reliability.engine_lookups import call_start_secret_context
+
+    if store == "integration_credential":
+        return credential_context(tenant_id, key)
+    if store == "kyc_document":
+        return document_context(tenant_id, key)
+    bound = action_secret_context if store == "engine_action_secret" else call_start_secret_context
+    return bound(str(engine), str(key))
+
+
 async def count_tenant_credential_keks(
     *,
     ring: KekRing | None = None,
     budget_s: float = TENANT_WALK_BUDGET_S,
     tenant_ids: Sequence[uuid.UUID] | None = None,
 ) -> TenantCredentialKekCounts:
-    """Per-tenant `count(*)` of sealed rows (saved credentials and KYC files) and of those
-    not under the active KEK.
+    """Per-tenant count of sealed values and of those not under the active KEK.
 
-    Counts by the `kek_version` LABEL, the same reporting field `/kek` already counts
+    Counts by the key each value is LABELLED with, the same reporting field `/kek` already counts
     `platform_secrets` by. The rewrap itself never trusts the label (`rewrap_all`'s D-96
     argument); this count is the console's progress figure, not the work list.
     """
     import time
 
     from apps.api.db.session import tenant_session
+    from apps.api.ingest.sealed_secret import source_secret_kek
 
     active = (kek_ring() if ring is None else ring).active.kek_id
     deadline = time.monotonic() + budget_s
@@ -657,19 +761,13 @@ async def count_tenant_credential_keks(
         async with tenant_session(tenant_id) as session:
             # An ungrouped aggregate always returns exactly one row, so `.one()`.
             row = (
-                await session.execute(
-                    # Every table `rewrap_tenant_credentials` walks, so the progress figure
-                    # counts the same rows the rewrap moves.
-                    text(
-                        "SELECT count(*), count(*) FILTER (WHERE kek_version <> :active) "
-                        "FROM (SELECT kek_version FROM integration_credentials "
-                        "UNION ALL SELECT kek_version FROM kyc_documents) AS sealed"
-                    ),
-                    {"active": active},
-                )
+                await session.execute(text(_COUNT_SQL), {"active": active, "tid": tenant_id})
             ).one()
-        total += int(row[0])
-        pending += int(row[1])
+            sources = (await session.execute(text(_SOURCES_SQL), {"tid": tenant_id})).all()
+        labels = [source_secret_kek(value) for source in sources for value in source[1:]]
+        held = [label for label in labels if label is not None]
+        total += int(row[0]) + len(held)
+        pending += int(row[1]) + sum(kek != active for kek in held)
     return TenantCredentialKekCounts(total=total, pending=pending, complete=complete)
 
 
@@ -679,22 +777,19 @@ async def rewrap_tenant_credentials(
     budget_s: float = TENANT_WALK_BUDGET_S,
     tenant_ids: Sequence[uuid.UUID] | None = None,
 ) -> TenantCredentialRewrap:
-    """Re-wrap every tenant credential's DEK under the active KEK. `rewrap_all`'s twin.
+    """Re-wrap every tenant's sealed values under the active KEK. `rewrap_all`'s twin.
 
     Same rules as `rewrap_all`, for the same reasons: every row every time (never filtered
-    on `kek_version`), the payload copied through unread, and each UPDATE a CAS on the
+    on the label), the payload copied through unread, and each UPDATE a CAS on the
     wrapping it read so a concurrent `rotate_credential` wins its row rather than being
     overwritten. One transaction per tenant, so a failure in one tenant leaves the others
     moved and the next run picks up what is left.
     """
     import time
 
-    from apps.api.actions.credentials import credential_context
-    from apps.api.compliance.kyc_documents import document_context
     from apps.api.db.session import tenant_session
 
     keys = kek_ring() if ring is None else ring
-    active = keys.active
     deadline = time.monotonic() + budget_s
     examined = rewrapped = 0
     unreadable: list[str] = []
@@ -705,96 +800,112 @@ async def rewrap_tenant_credentials(
             complete = False
             break
         async with tenant_session(tenant_id) as session:
-            rows = (
-                await session.execute(
-                    text(
-                        "SELECT id, dek_wrapped, dek_nonce FROM integration_credentials ORDER BY id"
-                    )
-                )
-            ).all()
-            for credential_id, dek_wrapped, dek_nonce in rows:
-                examined += 1
-                try:
-                    fresh = rewrap(
-                        Envelope(
-                            ciphertext=b"",
-                            nonce=b"",
-                            dek_wrapped=bytes(dek_wrapped),
-                            dek_nonce=bytes(dek_nonce),
-                            kek_id=0,
-                        ),
-                        context=credential_context(tenant_id, credential_id),
-                        ring=keys,
-                    )
-                except ProblemError:
-                    log.error(
-                        "integration_credential_rewrap_unreadable",
-                        extra={"tenant_id": str(tenant_id), "credential_id": str(credential_id)},
-                    )
-                    unreadable.append(f"{tenant_id}:{credential_id}")
-                    continue
-                result = await session.execute(
-                    text(
-                        "UPDATE integration_credentials SET dek_wrapped = :dw, dek_nonce = :dn, "
-                        "kek_version = :kek WHERE id = :id AND dek_wrapped = :old"
-                    ),
-                    {
-                        "dw": fresh.dek_wrapped,
-                        "dn": fresh.dek_nonce,
-                        "kek": active.kek_id,
-                        "id": credential_id,
-                        "old": bytes(dek_wrapped),
-                    },
-                )
-                rewrapped += rowcount_of(result)
-            # The KYC files' envelopes (D-692) ride the same walk: a rotation that skipped
-            # them would leave every stored certificate unreadable once the old KEK retires.
-            documents = (
-                await session.execute(
-                    text("SELECT id, dek_wrapped, dek_nonce FROM kyc_documents ORDER BY id")
-                )
-            ).all()
-            for document_id, dek_wrapped, dek_nonce in documents:
-                examined += 1
-                try:
-                    fresh = rewrap(
-                        Envelope(
-                            ciphertext=b"",
-                            nonce=b"",
-                            dek_wrapped=bytes(dek_wrapped),
-                            dek_nonce=bytes(dek_nonce),
-                            kek_id=0,
-                        ),
-                        context=document_context(tenant_id, document_id),
-                        ring=keys,
-                    )
-                except ProblemError:
-                    log.error(
-                        "kyc_document_rewrap_unreadable",
-                        extra={"tenant_id": str(tenant_id), "document_id": str(document_id)},
-                    )
-                    unreadable.append(f"{tenant_id}:{document_id}")
-                    continue
-                result = await session.execute(
-                    text(
-                        "UPDATE kyc_documents SET dek_wrapped = :dw, dek_nonce = :dn, "
-                        "kek_version = :kek WHERE id = :id AND dek_wrapped = :old"
-                    ),
-                    {
-                        "dw": fresh.dek_wrapped,
-                        "dn": fresh.dek_nonce,
-                        "kek": active.kek_id,
-                        "id": document_id,
-                        "old": bytes(dek_wrapped),
-                    },
-                )
-                rewrapped += rowcount_of(result)
+            for one in (_rewrap_rows, _rewrap_lead_sources):
+                seen, moved, lost = await one(session, tenant_id, keys)
+                examined += seen
+                rewrapped += moved
+                unreadable += [f"{tenant_id}:{key}" for key in lost]
     return TenantCredentialRewrap(
         examined=examined,
         rewrapped=rewrapped,
         unreadable=tuple(unreadable),
         complete=complete,
     )
+
+
+def _note_unreadable(store: str, tenant_id: uuid.UUID, key: object) -> None:
+    log.error(
+        "tenant_sealed_value_unreadable",
+        extra={"store": store, "tenant_id": str(tenant_id), "key": str(key)},
+    )
+
+
+async def _rewrap_rows(
+    session: AsyncSession, tenant_id: uuid.UUID, keys: KekRing
+) -> tuple[int, int, list[str]]:
+    seen = moved = 0
+    lost: list[str] = []
+    for store, read, write in _SEALED_ROWS:
+        for key, engine, dek_wrapped, dek_nonce in (
+            await session.execute(text(read), {"tid": tenant_id})
+        ).all():
+            seen += 1
+            try:
+                fresh = rewrap(
+                    Envelope(
+                        ciphertext=b"",
+                        nonce=b"",
+                        dek_wrapped=bytes(dek_wrapped),
+                        dek_nonce=bytes(dek_nonce),
+                        kek_id=0,
+                    ),
+                    context=_sealed_context(store, tenant_id, key, engine),
+                    ring=keys,
+                )
+            except ProblemError:
+                _note_unreadable(store, tenant_id, key)
+                lost.append(str(key))
+                continue
+            result = await session.execute(
+                text(write),
+                {
+                    "dw": fresh.dek_wrapped,
+                    "dn": fresh.dek_nonce,
+                    "kek": keys.active.kek_id,
+                    "id": key,
+                    "old": bytes(dek_wrapped),
+                },
+            )
+            moved += rowcount_of(result)
+    return seen, moved, lost
+
+
+async def _rewrap_lead_sources(
+    session: AsyncSession, tenant_id: uuid.UUID, keys: KekRing
+) -> tuple[int, int, list[str]]:
+    """A lead source's present and previous secret, each one text value (`ingest/sealed_secret`)."""
+    from apps.api.ingest.sealed_secret import is_sealed, rewrap_source_secret
+
+    seen = moved = 0
+    lost: list[str] = []
+    for source_id, current, previous in (
+        await session.execute(text(_SOURCES_SQL), {"tid": tenant_id})
+    ).all():
+        fresh: list[str | None] = []
+        for value in (current, previous):
+            if not is_sealed(value):
+                fresh.append(value)
+                continue
+            seen += 1
+            try:
+                fresh.append(
+                    rewrap_source_secret(
+                        value, tenant_id=tenant_id, webhook_id=source_id, ring=keys
+                    )
+                )
+            except ProblemError:
+                _note_unreadable("inbound_webhook", tenant_id, source_id)
+                lost.append(str(source_id))
+                fresh.append(value)
+        changed = sum(new != old for new, old in zip(fresh, (current, previous), strict=True))
+        if not changed:
+            continue
+        result = await session.execute(
+            text(
+                "UPDATE inbound_webhooks SET secret_ref = :new, previous_secret_ref = :before "
+                "WHERE id = :id AND secret_ref IS NOT DISTINCT FROM :held "
+                "AND previous_secret_ref IS NOT DISTINCT FROM :held_before"
+            ),
+            {
+                "new": fresh[0],
+                "before": fresh[1],
+                "id": source_id,
+                "held": current,
+                "held_before": previous,
+            },
+        )
+        moved += changed if rowcount_of(result) else 0
+    return seen, moved, lost
 
 
 __all__ = [
@@ -810,6 +921,7 @@ __all__ = [
     "resolve_secrets",
     "rewrap_all",
     "rewrap_tenant_credentials",
+    "rewrap_voice_consents",
     "secret_context",
     "set_secret",
 ]

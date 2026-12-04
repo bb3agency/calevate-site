@@ -47,7 +47,8 @@ The alert splits the count. Read it before doing anything:
 
 **On the screen:** Operations, *Deletions to ask for* (`/admin/ops#vendor-deletions`). Each row
 gives the words to send and the ids to quote; mark it sent, then record the answer with its
-proof. Both are audited. `voice_engine` tasks are not there, because code closes them (§6).
+proof. Both are audited. `voice_engine` tasks are not there while we hold that platform's key, because
+code closes them (§6). Once the key is taken out they are listed like the rest.
 
 **From a terminal**, when the console cannot load:
 

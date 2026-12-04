@@ -27,7 +27,8 @@ from apps.api.agents.hosted_voices import (
     speaks_here,
     sync_hosted_voices,
 )
-from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON
+from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, NO_CREDENTIAL_REASON
+from apps.api.billing.engine_minutes import ENGINE_RATE_KEYS
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -38,6 +39,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ops import engine_switch
 from apps.api.ops.config_service import set_value
 from apps.workers.chat import ChatOutcome, ToolCall
+from calevate_shared.config import EngineName
 from calevate_shared.engine import AgentConfig, ModelConfig
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
@@ -366,6 +368,37 @@ async def test_a_shared_voice_is_withdrawn_only_for_the_engine_whose_list_droppe
     assert await gone_from("bolna") == set()
 
 
+async def test_cartesia_not_answering_does_not_take_the_clear_voices_with_it(
+    voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.agents import hosted_voices
+
+    clear = _sarvam("alone")
+    voices.track(f"engine:{clear}")
+
+    class _Lists(FakeEngine):
+        async def list_hosted_voices(self) -> HostedVoiceListing:
+            return HostedVoiceListing(
+                voices=[HostedVoice(voice_id=clear, label=clear, source="engine", band="studio")]
+            )
+
+    async def down(*_a: Any, **_kw: Any) -> None:
+        raise ProblemError(kind="dependency", code="engine_unreachable", title="No", detail="No")
+
+    monkeypatch.setattr(hosted_voices, "_studio_listing", down)
+    async with admin_session() as session:
+        read = await sync_hosted_voices(
+            session,
+            _Lists(name="pipecat"),  # type: ignore[arg-type]
+            engine_name="pipecat",
+        )
+    assert read.studio_skipped_reason == hosted_voices.STUDIO_NOT_READ_REASON
+    with on_engine("pipecat"):
+        async with untenanted_session() as session:
+            held = {r.voice_id for r in await list_hosted_voices(session, scope="all")}
+    assert f"engine:{clear}" in held
+
+
 # --- 3. typing to an agent on our own keys ----------------------------------------------------
 
 
@@ -458,6 +491,33 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
 
+@pytest.mark.parametrize("engine", ["pipecat", "bolna"])
+async def test_the_price_step_waits_for_the_phone_lines_own_price(
+    monkeypatch: pytest.MonkeyPatch, engine: EngineName
+) -> None:
+    """A call put through to a person is metered without a cost when it is missing."""
+    held: dict[str, object] = {"studio": object(), "byok_llm_voice": object()}
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, object]:
+        return held
+
+    async def every_key(*_a: object, **_kw: object) -> frozenset[str]:
+        return frozenset(ENGINE_RATE_KEYS)
+
+    monkeypatch.setattr(engine_switch, "attested_minute_prices", prices)
+    monkeypatch.setattr(engine_switch, "attested_rate_keys", every_key)
+
+    async def step() -> engine_switch.Check:
+        async with untenanted_session() as session:
+            ready = await engine_switch.readiness(session, engine)
+        return next(check for check in ready.checks if check.code == "price")
+
+    asked = await step()
+    assert not asked.ok and "phone line" in (asked.missing or "")
+    held["carrier"] = object()
+    assert (await step()).ok
+
+
 async def test_the_model_calls_answer_with_is_a_step_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -477,8 +537,11 @@ async def test_the_model_calls_answer_with_is_a_step_of_its_own(
     assert unpriced.model == get_settings().thinnest_own_model_default
     said[0] = "this platform does not run it"
     assert "Choose another model" in ((await step()).missing or "")
+    # A key only the server's own file holds is not read for the model, and the step says which.
+    said[0] = NO_CREDENTIAL_REASON
+    assert "saved in this console" in ((await step()).missing or "")
     monkeypatch.setattr(get_settings(), "gemini_api_key", None)
-    assert "Gemini key" in ((await step()).missing or "")
+    assert (await step()).missing == "Gemini 3.1 Flash-Lite needs the Gemini key."
     said[0] = None
     assert (await step()).ok
 

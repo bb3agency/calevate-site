@@ -97,7 +97,7 @@ from apps.api.kb.uploads import enqueue_ingest
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures
 from apps.workers.document_text import assemble, read_document
-from apps.workers.fleet_walk import WalkCursor
+from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
 from apps.workers.storage import delete_objects, kb_upload_prefix, keys_under, read_kb_object
 
 log = get_logger(__name__)
@@ -124,7 +124,8 @@ RETRY_STALLED_AFTER = timedelta(minutes=30)
 MAX_RETRIES_PER_TICK: Final = 25
 
 #: The most agents one tick brings up to their tenant's knowledge. A settled agent costs a
-#: few reads and no vendor call, so the bound is about a fleet-wide tick, not a vendor.
+#: few reads and no vendor call, so the bound is about a fleet-wide tick, not a vendor. The
+#: tenant it is reached in is finished; the next tick starts after it.
 MAX_CATCH_UP_AGENTS_PER_TICK: Final = 500
 
 #: One page fetch: the deadline, the redirect budget and the byte ceiling.
@@ -1190,12 +1191,15 @@ async def _catch_up_agents(failures: list[str]) -> int:
 
     changed = 0
     visited = 0
-    for tenant_id in await tenants_holding_knowledge():
+    async for tenant_id in resumed_walk(
+        "kb_catch_up", await tenants_holding_knowledge(), WalkBudget()
+    ):
+        # Checked before the tenant is handled, so the next tick starts with it.
         if visited >= MAX_CATCH_UP_AGENTS_PER_TICK:
             break
         async with tenant_session(tenant_id) as session:
             agents = await kb_service.knowledge_agents(session, tenant_id=tenant_id)
-        for agent_id in agents[: MAX_CATCH_UP_AGENTS_PER_TICK - visited]:
+        for agent_id in agents:
             visited += 1
             try:
                 async with tenant_session(tenant_id) as session:
@@ -1325,11 +1329,18 @@ async def _recheck_link(
         # a removal either finished before this (no row) or waits for this to commit.
         still_linked = (
             await session.execute(
-                text("SELECT 1 FROM kb_uploads WHERE id = :id FOR UPDATE"), {"id": upload_id}
+                text(
+                    "SELECT s.name FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
+                    "WHERE u.id = :id FOR UPDATE OF u"
+                ),
+                {"id": upload_id},
             )
         ).first()
         if still_linked is None:
             return False
+        # It may have been renamed while the page was read, and a version under the old name
+        # would stand beside it instead of replacing it.
+        name = str(still_linked[0])
         if fetched is None:
             # A page we could not read proves nothing about whether it changed. The clock
             # still moves so one unreachable host cannot monopolise every tick.

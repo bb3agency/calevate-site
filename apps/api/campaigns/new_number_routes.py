@@ -13,16 +13,17 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, cast
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES, OwnKeyEngineName
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.engine_workspace_routes import (
+    release_confirmation,
     release_number_confirmation,
-    step_up_for_release,
 )
 from apps.api.admin.number_routes import release_where_held
 from apps.api.admin.service import tenant_exists
@@ -62,7 +63,6 @@ Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 ConfirmAction = Annotated[str | None, Header(alias="X-Confirm-Action")]
-NumberEngine = Literal["bolna", "pipecat"]
 
 #: More than this many clients in one press is a list nobody read.
 MOST_TOLD: Final = 100
@@ -231,7 +231,7 @@ class JourneyOut(Strict):
     client: str
     step: Step
     turn: Turn
-    engine: NumberEngine | None
+    engine: OwnKeyEngineName | None
     #: Where its documents go for a number there, by name.
     account: PapersAccount | None
     account_label: str | None
@@ -251,6 +251,8 @@ class JourneyOut(Strict):
     note: str | None
     #: When the client was last written to about the step it is on now.
     told_at: datetime | None
+    #: Nothing of it is with a phone company yet, so its number can be planned on another platform.
+    can_change_engine: bool
 
 
 class JourneysOut(Strict):
@@ -304,7 +306,9 @@ def _journey_out(journey: Journey) -> JourneyOut:
         client=journey.client,
         step=journey.step,
         turn=journey.turn,
-        engine=journey.engine if journey.engine in ("bolna", "pipecat") else None,
+        engine=cast(OwnKeyEngineName, journey.engine)
+        if journey.engine in OWN_KEY_ENGINES
+        else None,
         account=journey.account,
         account_label=ACCOUNT_NAMES[journey.account] if journey.account else None,
         sends=journey.account in TAKES_PAPERS,
@@ -327,6 +331,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
         certificate_came=journey.certificate_came,
         note=task.ask_note if task else None,
         told_at=task.told_at if task and task.told_step == journey.step else None,
+        can_change_engine=journey.can_change_engine,
     )
 
 
@@ -343,7 +348,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
 async def list_new_numbers(
     session: AdminSession,
     _: Operator,
-    engine: Annotated[NumberEngine | None, Query()] = None,
+    engine: Annotated[OwnKeyEngineName | None, Query()] = None,
     limit: int = Query(200, ge=1, le=500),
 ) -> JourneysOut:
     found = await new_numbers.journeys(session, prefer=new_numbers.engine_choice(engine))
@@ -353,7 +358,7 @@ async def list_new_numbers(
 class TellIn(Strict):
     #: The clients on the operator's screen, never "all".
     tenant_ids: list[UUID] = Field(min_length=1, max_length=MOST_TOLD)
-    engine: NumberEngine | None = None
+    engine: OwnKeyEngineName | None = None
     #: Ask one client for this certificate.
     certificate: CertificateKind | None = None
     note: str | None = Field(default=None, max_length=500)
@@ -452,7 +457,7 @@ async def read_one_new_number(
     session: AdminSession,
     request: Request,
     principal: Operator,
-    engine: Annotated[NumberEngine | None, Query()] = None,
+    engine: Annotated[OwnKeyEngineName | None, Query()] = None,
 ) -> JourneyDetailOut:
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
@@ -485,8 +490,44 @@ async def read_one_new_number(
     )
 
 
+class ChangeEngineIn(Strict):
+    engine: OwnKeyEngineName
+
+
+@admin_router.put(
+    "/{tenant_id}/engine",
+    response_model=JourneyOut,
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="Plan this client's number on another platform, before anything was filed (audited)",
+    description=(
+        "Refused with `new_number_already_under_way` once its documents were sent or it has a "
+        "number. The client is told nothing: no message to it names a platform."
+    ),
+)
+async def change_number_engine(
+    tenant_id: UUID, payload: ChangeEngineIn, request: Request, principal: Operator
+) -> JourneyOut:
+    engine = new_numbers.engine_choice(payload.engine)
+    assert engine is not None
+    async with tenant_session(tenant_id) as scoped:
+        if not await tenant_exists(scoped, tenant_id):
+            raise ProblemError.not_found("Client")
+        journey = await new_numbers.change_engine(scoped, tenant_id=tenant_id, engine=engine)
+        await write_audit(
+            scoped,
+            action="new_number.engine_changed",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"engine": engine},
+        )
+        return _journey_out(journey)
+
+
 class SendPapersIn(Strict):
-    engine: NumberEngine
+    engine: OwnKeyEngineName
 
 
 @admin_router.post(
@@ -551,7 +592,7 @@ async def send_application(
     openapi_extra=permission_meta("admin:tenants"),
     summary="Ask the phone company now where this client's application stands",
 )
-async def check_application(tenant_id: UUID, _: Operator) -> JourneyOut:
+async def check_application(tenant_id: UUID, request: Request, principal: Operator) -> JourneyOut:
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
@@ -559,11 +600,22 @@ async def check_application(tenant_id: UUID, _: Operator) -> JourneyOut:
     if journey.account is not None:
         await new_number_papers.check_papers(tenant_id, account=journey.account)
     async with tenant_session(tenant_id) as scoped:
-        return _journey_out(await new_numbers.read_journey(scoped, tenant_id=tenant_id))
+        after = await new_numbers.read_journey(scoped, tenant_id=tenant_id)
+        await write_audit(
+            scoped,
+            action="new_number.application_checked",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"before": journey.step, "after": after.step},
+        )
+        return _journey_out(after)
 
 
 class RecordApplicationIn(Strict):
-    engine: NumberEngine
+    engine: OwnKeyEngineName
     status: Literal["submitted", "accepted", "rejected"]
     #: The phone company's id for it. Needed to rent a number where it has one.
     reference: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:/-]{1,128}$")
@@ -619,9 +671,10 @@ async def release_old_number(
     step_up: StepUpGate,
     x_confirm_action: ConfirmAction = None,
 ) -> JourneyOut:
-    knowingly = step_up_for_release(
-        step_up, x_confirm_action, tenant_id, number_id, release_number_confirmation
+    knowingly, confirmation = release_confirmation(
+        x_confirm_action, tenant_id, number_id, release_number_confirmation
     )
+    step_up.require(x_confirm_action, confirmation)
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")

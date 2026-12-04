@@ -192,7 +192,6 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "call_mistake_fix_max_attempts", 2)
     monkeypatch.setattr(settings, "call_mistake_fix_max_waits", 3)
     monkeypatch.setattr(settings, "call_mistake_fix_wait_minutes", 30)
-    monkeypatch.setattr(settings, "script_mistake_repair_passes", 0)
 
 
 # --- open ---------------------------------------------------------------------------------------

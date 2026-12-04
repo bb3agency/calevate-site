@@ -36,6 +36,7 @@ import json
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -54,6 +55,7 @@ from apps.api.copilot.write_tools_test import (  # reuse, never re-implement
     azure_only,  # noqa: F401  (a fixture is used by name, not by reference)
 )
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers import chat
 
@@ -1018,3 +1020,46 @@ def test_the_prompt_separates_filling_this_form_from_doing_something() -> None:
     description = tool["function"]["description"]
     assert "NOT how you create, rename, publish" in description
     assert "say you cannot do that here" in description
+
+
+async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
+    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The standby has no tools and no record of the run, so it answered "Nothing was changed"
+    under the receipt of a change that had been made."""
+    tenant_id, _slug, token = await _make_tenant()
+    lead_id = await _lead_of(tenant_id)
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
+    made = _turn(
+        calls=(
+            _now("c1", "lead_set_status", json.dumps({"lead_id": str(lead_id), "status": "lost"})),
+        )
+    )
+    turns = [made]
+
+    def _stream(*args: Any, **kwargs: Any) -> Any:
+        async def _iterate() -> Any:
+            if not turns:
+                raise httpx.ReadError("cut")
+            for event in turns.pop(0):
+                yield event
+
+        return _iterate()
+
+    async def _complete(*args: Any, **kwargs: Any) -> chat.ChatOutcome:
+        raise AssertionError("the standby was asked after a change was made")
+
+    monkeypatch.setattr(chat, "stream", _stream)
+    monkeypatch.setattr(chat, "complete", _complete)
+    seen: list[service.CopilotEvent] = []
+    with pytest.raises(httpx.ReadError) as failure:
+        async for event in service.run_copilot(
+            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="cut-after-change"
+        ):
+            seen.append(event)
+    assert [event.action.tool for event in seen if event.action] == ["lead_set_status"]
+    assert await _lead_status(tenant_id, lead_id) == "lost"
+    told = service.interrupted_problem(failure.value, changed=True)
+    assert told.detail == service.PART_DONE_DETAIL
+    assert "nothing" not in f"{told.detail} {told.remediation}".lower()

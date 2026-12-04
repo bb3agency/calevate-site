@@ -41,6 +41,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.display import display_inr
+from apps.api.billing.plans import IST
 from apps.api.copilot.actions import (
     PROPOSES_ONLY,
     ActionTool,
@@ -720,7 +721,11 @@ def plan_card(plan: PlanRow) -> Plan:
         if plan.excluded_count
         else ""
     )
-    when = "as soon as you approve" if plan.run_at is None else f"at {plan.run_at.isoformat()}"
+    when = (
+        "as soon as you approve"
+        if plan.run_at is None
+        else f"on {plan.run_at.astimezone(IST):%a %d %b %Y, %H:%M} IST"
+    )
     return Plan(
         object_id=str(plan.id),
         title=plan.title,

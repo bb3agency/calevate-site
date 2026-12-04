@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   momentClock,
-  momentLinkSeconds,
+  momentLinkQuery,
   momentSeekMs,
   momentsByTurn,
   parseStartAt,
@@ -34,7 +34,7 @@ describe("key moment times", () => {
   it("marks an approximate time and starts two seconds early", () => {
     expect(momentClock(moment())).toBe("~0:21");
     expect(momentSeekMs(moment())).toBe(19_000);
-    expect(momentLinkSeconds(moment())).toBe(19);
+    expect(momentLinkQuery(moment())).toBe("?t=19");
   });
 
   it("leaves an exact time alone", () => {
@@ -45,6 +45,13 @@ describe("key moment times", () => {
 
   it("never seeks before the start of the recording", () => {
     expect(momentSeekMs(moment({ at_ms: 900 }))).toBe(0);
+  });
+
+  it("names no time and no place to play from when the lines have none", () => {
+    const untimed = moment({ at_ms: null, precision: "exact" });
+    expect(momentClock(untimed)).toBe("");
+    expect(momentSeekMs(untimed)).toBeNull();
+    expect(momentLinkQuery(untimed)).toBe("");
   });
 
   it("writes a turn's time the same way", () => {

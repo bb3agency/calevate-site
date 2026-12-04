@@ -224,7 +224,7 @@ def _on_the_tested_engine[**P](
 
     @wraps(place)
     async def placed(*args: P.args, **kwargs: P.kwargs) -> TrialCallResult:
-        from apps.api.agents.service import engine_of_holder
+        from apps.api.agents.where_it_works import engine_of_holder
 
         named = cast(dict[str, Any], kwargs)
         tenant_id = named.get("tenant_id") or named["principal"].tenant_id

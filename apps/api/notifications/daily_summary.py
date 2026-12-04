@@ -124,7 +124,7 @@ _CALLS_SQL: Final = text(
     f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
     f"count(*) FILTER (WHERE direction = 'inbound' AND NOT {CONNECTED_SQL}) "
     "FROM calls WHERE started_at >= :start AND started_at < :end "
-    "AND NOT (trial_call OR paid_test_call)"
+    "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL"
 )
 #: People who became a lead that day (`crm/lead_definition`) and how many of them reached a
 #: goal (`GOAL_BAND`, the definition the stats band and campaign results count too).

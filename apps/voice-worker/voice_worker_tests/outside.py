@@ -311,7 +311,9 @@ class PhoneCompany:
             if part.tag == "Stream" and part.text:
                 assert part.get("keepCallAlive") == "true" and part.get("bidirectional") == "true"
                 return part.text.strip(), {}
-            if part.tag == "Dial":
+            if part.tag == "Wait":
+                await asyncio.sleep(int(part.get("length") or 1))
+            elif part.tag == "Dial":
                 number = str(part.findtext("Number"))
                 line.rung.append(number)
                 person = self.person(number)
@@ -399,6 +401,7 @@ class PhoneCompany:
         numbers = (said.get("destination") or {}).get("numbers") or []
         if not numbers:
             return False
+        line.rung.append(_digits(numbers[0]))
         person = self.person(numbers[0])
         await asyncio.sleep(person.rings_s)
         if person.answers == "yes":
@@ -464,12 +467,18 @@ def _serve_models(app: FastAPI, asked: list[dict[str, Any]], fields: dict[str, A
     app.add_api_route("/v1/chat/completions", complete, methods=["POST"])
     app.add_api_route("/v1beta/openai/chat/completions", complete, methods=["POST"])
 
+    async def listed() -> dict[str, Any]:
+        return {"object": "list", "data": []}
+
+    app.add_api_route("/v1/models", listed, methods=["GET"])
+    app.add_api_route("/v1beta/openai/models", listed, methods=["GET"])
+
 
 def _serve_voices(app: FastAPI) -> None:
     @app.get("/voices")
     async def voices(request: Request) -> dict[str, Any]:
         """Cartesia's library: one voice for each language asked for."""
-        language = request.query_params["language"]
+        language = request.query_params.get("language", "en")
         row = {
             "id": f"walk-studio-{language}",
             "name": f"Walk {language}",

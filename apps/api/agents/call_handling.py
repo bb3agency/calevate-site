@@ -62,6 +62,7 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 from uuid import UUID
 
+from calevate_shared.config import EngineName
 from calevate_shared.engine import TurnDetection
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -94,9 +95,11 @@ from apps.api.agents.models import (
     TURN_SILENCE_MIN_MS,
     is_published,
 )
+from apps.api.agents.where_it_works import engine_of_agent
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.engine import acting_engine_name
 
 log = get_logger(__name__)
 
@@ -214,7 +217,9 @@ PLATFORM_SETTINGS: Final = CallSettings(
 )
 
 
-def platform_turn_silence_ms(own_turn_detection: TurnDetection | None = None) -> int:
+def platform_turn_silence_ms(
+    own_turn_detection: TurnDetection | None = None, *, engine: str | None = None
+) -> int:
     """Calevate's pause for one agent. An agent an operator put on the timer on its own
     (D-901) starts from the console's `thinnest_timer_turn_silence_ms`: under the timer the
     pause is counted from the recogniser's final words, after its own end-of-speech wait, and
@@ -222,24 +227,27 @@ def platform_turn_silence_ms(own_turn_detection: TurnDetection | None = None) ->
     VENDOR-STATED; no Telugu measurement exists). Every other agent keeps the console's
     `thinnest_turn_silence_ms`: the console's mode is the founder's choice for every agent,
     and a timer default tied to it would move every agent's pause with one switch. On our own
-    loop the pause is counted from the caller's last sound in every mode, so there is one."""
+    loop the pause is counted from the caller's last sound in every mode, so there is one.
+    `engine` is the one the agent works on; the one being acted on when not named."""
     settings = get_settings()
-    if own_turn_detection == "timer" and settings.engine != OWN_LOOP:
+    if own_turn_detection == "timer" and (engine or acting_engine_name()) != OWN_LOOP:
         return settings.thinnest_timer_turn_silence_ms
     return settings.thinnest_turn_silence_ms
 
 
 def platform_turn_detection(engine: str | None = None) -> TurnDetection:
     """How an agent with no turn detection of its own knows the caller has finished, on `engine`
-    (the one in use when not named). Each engine has a setting: the same word is a different
+    (the one being acted on when not named). Each engine has a setting: the same word is a different
     thing on each, and what suits one says nothing about the other."""
     settings = get_settings()
-    if (engine or settings.engine) == OWN_LOOP:
+    if (engine or acting_engine_name()) == OWN_LOOP:
         return settings.own_loop_turn_detection
     return settings.thinnest_turn_detection
 
 
-def platform_settings(own_turn_detection: TurnDetection | None = None) -> CallSettings:
+def platform_settings(
+    own_turn_detection: TurnDetection | None = None, *, engine: str | None = None
+) -> CallSettings:
     """Calevate's level as it stands now for an agent whose own turn detection is
     `own_turn_detection` (None follows the console's): the constants, the console's values
     and `platform_turn_silence_ms`."""
@@ -252,7 +260,7 @@ def platform_settings(own_turn_detection: TurnDetection | None = None) -> CallSe
         end_after_silence_seconds=settings.thinnest_end_after_silence_seconds,
         reask_after_ms=settings.thinnest_reask_after_ms,
         thinking_delay_ms=settings.thinnest_thinking_delay_ms,
-        turn_silence_ms=platform_turn_silence_ms(own_turn_detection),
+        turn_silence_ms=platform_turn_silence_ms(own_turn_detection, engine=engine),
     )
 
 
@@ -286,12 +294,13 @@ def resolve_turn_silence(
     organization_ms: int | None,
     *,
     own_turn_detection: TurnDetection | None = None,
+    engine: str | None = None,
 ) -> TurnSilence:
     if agent_ms is not None:
         return TurnSilence(agent_ms, "agent")
     if organization_ms is not None:
         return TurnSilence(organization_ms, "organization")
-    return TurnSilence(platform_turn_silence_ms(own_turn_detection), "platform")
+    return TurnSilence(platform_turn_silence_ms(own_turn_detection, engine=engine), "platform")
 
 
 def resolve_end_call_on_finish(agent: bool | None, organization: bool | None) -> EndCallOnFinish:
@@ -307,12 +316,13 @@ def resolve_settings(
     organization: CallSettings,
     *,
     own_turn_detection: TurnDetection | None = None,
+    engine: str | None = None,
 ) -> ResolvedSettings:
     """Each field from the first level that holds a value: the agent, the account, Calevate
     (`platform_settings` for an agent whose own turn detection is `own_turn_detection`)."""
     chosen: dict[str, object] = {}
     sources: dict[str, SettingSource] = {}
-    platform = platform_settings(own_turn_detection)
+    platform = platform_settings(own_turn_detection, engine=engine)
     for field in SETTING_FIELDS:
         mine, theirs = getattr(own, field), getattr(organization, field)
         if mine is not None:
@@ -503,6 +513,8 @@ class AgentCallHandling:
     #: The account's values; None follows Calevate's.
     organization: CallSettings
     resolved: ResolvedSettings
+    #: The engine its calls run on, which decides what of this a call follows.
+    engine: EngineName
     #: The agent's own, never inherited (`AGENT_ONLY_FIELDS`).
     opening_waits_for_caller: bool = False
     #: An operator's turn detection for this agent (D-901); None follows the console's.
@@ -510,7 +522,7 @@ class AgentCallHandling:
 
     @property
     def turn_detection_effective(self) -> TurnDetection:
-        return self.turn_detection or platform_turn_detection()
+        return self.turn_detection or platform_turn_detection(self.engine)
 
     @property
     def turn_silence_ms(self) -> int | None:
@@ -534,6 +546,7 @@ class AgentCallHandling:
             self.own.turn_silence_ms,
             self.organization.turn_silence_ms,
             own_turn_detection=self.turn_detection,
+            engine=self.engine,
         )
 
     @property
@@ -679,7 +692,7 @@ def _binds(values: CallSettings) -> dict[str, object]:
     return out
 
 
-def _agent_state(agent_id: UUID, row: Sequence[object]) -> AgentCallHandling:
+def _agent_state(agent_id: UUID, row: Sequence[object], engine: EngineName) -> AgentCallHandling:
     width = len(SETTING_FIELDS)
     own = settings_from_row(row[:width])
     organization = settings_from_row(row[width : 2 * width])
@@ -688,7 +701,10 @@ def _agent_state(agent_id: UUID, row: Sequence[object]) -> AgentCallHandling:
         agent_id=agent_id,
         own=own,
         organization=organization,
-        resolved=resolve_settings(own, organization, own_turn_detection=turn_detection),
+        resolved=resolve_settings(
+            own, organization, own_turn_detection=turn_detection, engine=engine
+        ),
+        engine=engine,
         opening_waits_for_caller=bool(row[2 * width]),
         turn_detection=turn_detection,
     )
@@ -700,7 +716,7 @@ async def read_agent_call_handling(session: AsyncSession, agent_id: UUID) -> Age
     row = (await session.execute(text(_AGENT_ROW), {"aid": agent_id})).first()
     if row is None:
         raise ProblemError.not_found("Agent")
-    return _agent_state(agent_id, tuple(row))
+    return _agent_state(agent_id, tuple(row), await engine_of_agent(session, agent_id=agent_id))
 
 
 def _clean(changes: Mapping[str, object]) -> dict[str, object]:

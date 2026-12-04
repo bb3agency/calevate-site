@@ -124,7 +124,11 @@ async def test_a_booking_made_while_the_caller_spoke_is_not_lost(stand: Stand) -
         words=("come on friday", "in the morning please", "is it booked"),
     )
     call.tool_wait_s = 2.5
-    call.tool_answers["book_visit"] = {"status": "booked", "say": "Booked for Friday."}
+    call.tool_answers["book_visit"] = {
+        "status": "booked",
+        "say": "Read 'slot' out.",
+        "slot": "Friday, ten",
+    }
     phone = await stand.phone(key)
     await phone.until_agent_stops()
     phone.say(0.6)
@@ -137,7 +141,34 @@ async def test_a_booking_made_while_the_caller_spoke_is_not_lost(stand: Stand) -
     await phone.hang_up()
     await report_of(call)
     assert len(call.tools) == 1
-    assert "Booked for Friday." in json.dumps(call.asked[2]["contents"])
+    assert "Friday, ten" in json.dumps(call.asked[2]["contents"]), (
+        "what it found, and not only the advice"
+    )
+
+
+async def test_okay_while_it_looks_does_not_call_the_tool_off(stand: Stand) -> None:
+    """ "Let me check." "Okay." Taken for a turn, the okay threw the tool's answer away."""
+    key, call = with_tools(
+        stand,
+        Reply(["Let me check. "], calls=[("book_visit", {"day": "Friday"})]),
+        "It is booked for Friday.",
+        words=("come on friday", "okay"),
+    )
+    call.session["turn_taking"] = {"listening": ["okay"]}
+    call.tool_wait_s = 3.0
+    call.tool_answers["book_visit"] = {"status": "booked", "say": "Booked for Friday."}
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=0.3)
+    phone.say(0.4)
+    await phone.until_agent_stops(quiet_s=1.0)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert said_by(report, "caller") == ["come on friday", "okay"]
+    assert said_by(report, "agent")[-1].endswith("It is booked for Friday.")
+    assert len(call.asked) == 2 and len(call.tools) == 1
+    assert "Booked for Friday." in json.dumps(call.asked[1]["contents"])
 
 
 async def test_puts_the_caller_through(stand: Stand) -> None:

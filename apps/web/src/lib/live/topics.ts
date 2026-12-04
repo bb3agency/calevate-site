@@ -489,6 +489,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
   "help-contact": "the support number and hours, two console settings read once a session; nothing announces a setting",
   "my-accounts":
     "the accounts a login can open, read once on `/c` before any account is chosen; no account is in scope to announce it",
+  "engine-switch-preview":
+    "what a switch would move; reading it reads the voice list into our catalogue, so an announced refresh would ask again for ever",
   authn: "the sign-in options of this deployment; they change with a deploy, not a write",
   // The phone service's state follows the dial hold, which a failed dial or a probe moves,
   // never a write anybody announces; both reads poll, faster while it is down.

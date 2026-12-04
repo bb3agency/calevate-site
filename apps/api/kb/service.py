@@ -65,7 +65,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_for, engine_for, engine_named, get_engine
+from apps.api.engine import acting_for, engine_for, engine_named, get_engine, in_reach
 from apps.api.engine.capabilities import ENGINE_KB_LINK_UNREADABLE
 from apps.api.kb.models import KB_STATUSES, READ_COPY_KINDS, READ_READY
 from apps.api.kb.pdf_render import (
@@ -3006,7 +3006,7 @@ SELECT EXISTS (
   SELECT 1 FROM kb_sources n
   WHERE n.tenant_id = s.tenant_id AND n.name = s.name AND n.version > s.version
     AND n.approved_at IS NOT NULL
-)
+), s.status
 FROM kb_sources s WHERE s.id = :sid
 """
 
@@ -3015,7 +3015,7 @@ async def publish_unless_superseded(
     session: AsyncSession, *, tenant_id: UUID, source_id: UUID
 ) -> int | None:
     """`publish_source` for a submission nobody pressed Publish on — or None if a later
-    approved version of the same name already exists.
+    approved version of the same name already exists, or this one was taken off meanwhile.
 
     The automatic publish (D-658) runs from a queue, and a queue does not keep the order in
     which two versions of one price list were typed: publishing v1 after v2 would archive
@@ -3039,6 +3039,10 @@ async def publish_unless_superseded(
             ),
             {"sid": source_id},
         )
+        return None
+    if superseded[1] == "archived":
+        # Removed while its job waited or was retried: `publish_source` takes an archived
+        # version, for the rollback, and would put the removed wording back on the phone.
         return None
     return await publish_source(session, tenant_id=tenant_id, source_id=source_id)
 
@@ -3096,7 +3100,7 @@ async def _ref_holding_copies(session: AsyncSession, ref: str | None) -> str | N
         engine = engine_named(cast(EngineName, name))
         if (
             engine.capabilities.has("knowledge_base")
-            and engine.holds_credentials()
+            and in_reach(cast(EngineName, name))
             and (kept := await kept_ref(session, engine=name, like=ref))
         ):
             return kept

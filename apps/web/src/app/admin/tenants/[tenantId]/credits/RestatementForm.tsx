@@ -21,6 +21,8 @@ import {
   type useRecordRestatement,
 } from "@/lib/api/credits";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -75,6 +77,7 @@ export function RestatementForm({
     ...NO_RESTATEMENT,
     paymentRef: initialPaymentRef ?? "",
   }));
+  useUnsavedGuard(`${draft.total}${draft.confirm}${draft.reason}`.trim() !== "");
   const set = (key: keyof Restatement, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     resetIfSettled(restate);

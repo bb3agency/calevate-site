@@ -131,6 +131,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.authn.locks import lock_subject_credentials
 from apps.api.authn.models import refuse_unknown_realm
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -608,6 +609,8 @@ async def _verify_within(
             "auth_session_reuse_detected",
             extra={"realm": realm, "session_id": str(session_id), "family_id": str(family_id)},
         )
+        # The rotation a thief or the owner is making right now belongs to this family too.
+        await lock_subject_credentials(session, realm=realm, subject_id=UUID(str(subject_id)))
         await revoke_family(
             session, family_id=UUID(str(family_id)), reason="reuse_detected", now=at
         )
@@ -696,6 +699,10 @@ async def rotate_session(
     longer the live one.
     """
     at = now or datetime.now(UTC)
+    # Against a revocation running beside this: the row minted below is not yet visible to its
+    # UPDATE, so without one order between them a refresh sent as a password is reset keeps a live
+    # session. Whichever comes second sees what the first did.
+    await lock_subject_credentials(session, realm=verified.realm, subject_id=verified.subject_id)
     superseded = await session.execute(
         text(
             "UPDATE auth_sessions SET superseded_at = :now, updated_at = :now "
@@ -819,6 +826,9 @@ async def revoke_subject_sessions(
     """
     refuse_unknown_realm(realm)
     at = now or datetime.now(UTC)
+    # A rotation in flight commits its new row first, and this then ends that one too
+    # (`rotate_session`).
+    await lock_subject_credentials(session, realm=realm, subject_id=subject_id)
     result = await session.execute(
         text(
             "UPDATE auth_sessions SET revoked_at = :now, revoked_reason = :reason, "

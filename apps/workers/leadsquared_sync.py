@@ -107,7 +107,7 @@ async def push_event(
         return service.DeliveryResult(
             delivered=False,
             status_code=None,
-            error=lsq.NOTHING_TO_WRITE_REASON,
+            error=lsq.NOT_IN_THIS_CALL_REASON if fields else lsq.NOTHING_TO_WRITE_REASON,
             channel=lsq.CHANNEL,
             transient=False,
         )

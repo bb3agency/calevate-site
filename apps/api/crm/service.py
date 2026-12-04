@@ -293,7 +293,8 @@ async def list_calls(
                 "LIMIT :limit OFFSET :offset) "
                 "SELECT c.id, c.agent_id, a.name, c.direction, c.status, c.from_e164, "
                 "c.to_e164, c.started_at, c.duration_s, c.outcome_tag, c.sentiment, "
-                "c.summary, c.lead_id, c.summary_state, c.headline, c.trial_call, "
+                "c.summary, c.lead_id, c.summary_state, c.headline, "
+                "(c.trial_call OR c.paid_test_call), "
                 f"{_CALLBACK_COLUMNS}, {_LEAD_NAME_COLUMN}, {credits_column}, "
                 "c.business_outcome, c.business_outcome_label, c.follow_up_state, c.created_at, "
                 f"a.business_outcomes, {_LIVE_STATE} AS live_state, {_BUSINESS_NAME_COLUMN}, "
@@ -759,7 +760,7 @@ async def get_call(
                 "SELECT c.id, c.agent_id, a.name, c.direction, c.status, c.from_e164, "
                 "c.to_e164, c.started_at, c.duration_s, c.outcome_tag, c.sentiment, "
                 "c.summary, c.lead_id, c.recording_url, c.disclosure_played, "
-                "c.summary_state, c.headline, c.trial_call, "
+                "c.summary_state, c.headline, (c.trial_call OR c.paid_test_call), "
                 f"{_CALLBACK_COLUMNS}, "
                 "c.summary_local, c.summary_language, c.summary_source, c.next_step, "
                 "c.callback_requested, c.translation_state, "
@@ -1067,7 +1068,7 @@ def _moments_out(
             line_play = play_from.get(turn_idx) if play_from and isinstance(turn_idx, int) else None
             out.append(
                 CallMomentOut(
-                    at_ms=line_play if line_play is not None else int(item["at_ms"]),
+                    at_ms=line_play if line_play is not None else item["at_ms"],
                     turn_idx=int(turn_idx) if isinstance(turn_idx, int) else None,
                     kind=kind,
                     # Rows written before categories existed carry none; the kind decides.
@@ -1082,7 +1083,7 @@ def _moments_out(
             )
         except (KeyError, TypeError, ValueError, ValidationError):
             continue
-    return sorted(out, key=lambda m: m.at_ms)
+    return sorted(out, key=lambda m: (m.at_ms or 0, m.turn_idx or 0))
 
 
 async def _call_moments(

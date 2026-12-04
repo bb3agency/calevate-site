@@ -378,10 +378,13 @@ _DIRECTORY = (
 # `crm/attention.py::failed_deliveries` so both readers scope it identically.
 _FACTS = """
 SELECT
-  (SELECT count(*) FROM calls WHERE started_at >= :window_start) AS calls_7d,
+  -- Not our own calls that check a client's forwarding: an account with nothing else is quiet.
+  (SELECT count(*) FROM calls WHERE started_at >= :window_start
+     AND forwarding_test_id IS NULL) AS calls_7d,
   (SELECT count(*) FROM calls
-     WHERE started_at >= :prev_start AND started_at < :window_start) AS calls_prev_7d,
-  (SELECT max(started_at) FROM calls) AS last_call_at,
+     WHERE started_at >= :prev_start AND started_at < :window_start
+     AND forwarding_test_id IS NULL) AS calls_prev_7d,
+  (SELECT max(started_at) FROM calls WHERE forwarding_test_id IS NULL) AS last_call_at,
   (SELECT count(*) FROM webhook_deliveries d
      JOIN outbound_webhooks w ON w.id = d.endpoint_id
      WHERE d.direction = 'out' AND d.status = 'failed'

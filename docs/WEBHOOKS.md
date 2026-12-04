@@ -49,9 +49,9 @@ events lane (W2.4) beside the event rows it owns.
 
 | Event                | Fires when                                                                 | Status |
 | -------------------- | -------------------------------------------------------------------------- | ------ |
-| `lead.created`       | A lead lands: via your ingest webhook, in the same transaction as the lead row and before any call is attempted; or from a call, when the call's number is not yet a lead of that agent, once the call has been filed (its `status` is the one the call moved it to). A later call from the same number is a `lead.updated`, never a second `lead.created`. | Live |
+| `lead.created`       | A lead lands: via your ingest webhook, in the same transaction as the lead row and before any call is attempted; or from a call, when the call's number is not yet a lead of that agent, once the call has been filed (its `status` is the one the call moved it to). A later call or form from the same number is a `lead.updated`, never a second `lead.created`. | Live |
 | `call.completed`     | The post-call pipeline finishes for a call whose final status is `completed` (summary and extraction already exist when you hear about it). Once per call. | Live |
-| `call.updated`       | A call you were told about is read again and what it came to changed: its `outcome` or `business_outcome`. This happens when the first reading failed at the AI provider and the automatic retry, made up to three times within 24 hours of the call, succeeds. Same `data` as `call.completed`, with the values as they now stand, under a new delivery `id`. | Live |
+| `call.updated`       | A call you were told about is read again and what it came to changed: its `outcome` or `business_outcome`. This happens when the first reading failed at the AI provider and the automatic retry, made up to three times within 24 hours of the call, succeeds, and when a call back booked on the call is called off. Same `data` as `call.completed`, with the values as they now stand, under a new delivery `id`. | Live |
 | `call.recording_ready` | Our copy of a completed call's recording has been stored, usually a few minutes after the hangup and often AFTER `call.completed` (whose `recording_url` is therefore usually absent). Sent only to an endpoint that also opted into `include_recording_url` (§1.7), once per call per endpoint. Not available for a Google Sheet: the link it carries expires within minutes. | Live |
 | `lead.updated`       | A lead's status, name or owner actually changes: an edit in the dashboard (one event per lead per edit, and nothing at all for a re-save that moved no field), or a call that moves the lead's status up (contacted, interested, hot). In the same transaction as the change. | Live |
 | `campaign.completed` | An outbound campaign has nothing left to dial and reaches its terminal `completed` status — in the same transaction as that status write. A campaign that REPEATS does not fire this at the end of each run: it is not finished, it is waiting for its next occurrence. | Live |
@@ -422,6 +422,8 @@ by pulling them with an API key holding `events:read`, under `/api/v1`:
 - `GET /api/v1/events?after=<event_id>&type=<event>&limit=` — events after a known one,
   oldest first, up to 100 per page; `next_after` in the answer is the `after` for the next
   page. Without `after`, from the oldest event still kept.
+  A key limited to certain agents reads only those agents' events, and cannot add or
+  remove destinations.
 - `GET /api/v1/events/next?type=&limit=` — the events after this key's own cursor.
   Reading does not move the cursor; `POST /api/v1/events/next/ack` with
   `{"event_id": …}` moves it to that event, forward only (an older ack changes nothing).

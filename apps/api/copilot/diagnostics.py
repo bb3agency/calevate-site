@@ -487,7 +487,8 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
             await session.execute(
                 text(
                     "SELECT id, status, started_at FROM calls WHERE agent_id = :aid "
-                    "AND direction = 'inbound' ORDER BY created_at DESC LIMIT 5"
+                    "AND direction = 'inbound' AND forwarding_test_id IS NULL "
+                    "ORDER BY created_at DESC LIMIT 5"
                 ),
                 {"aid": agent_id},
             )
@@ -540,7 +541,7 @@ async def diagnose_call(session: AsyncSession, tenant_id: UUID, call_id: UUID) -
             text(
                 "SELECT c.agent_id, c.direction, c.status, c.duration_s, c.not_placed_reason, "
                 "c.forwarded_to_phone, c.summary_state, c.recording_url IS NOT NULL, "
-                "c.to_e164, c.from_e164 FROM calls c WHERE c.id = :cid"
+                "c.to_e164 FROM calls c WHERE c.id = :cid"
             ),
             {"cid": call_id},
         )
@@ -610,7 +611,7 @@ async def diagnose_call(session: AsyncSession, tenant_id: UUID, call_id: UUID) -
 
     async def person() -> Check:
         label = "This person may be called"
-        phone = found[8] if outbound else found[9]
+        phone = found[8]  # asked of outbound calls only
         if not phone:
             return unknown("person", label, "The number is no longer on file.", evidence)
         refused = await person_level_refusal(session, tenant_id=tenant_id, phone_e164=str(phone))
@@ -912,13 +913,23 @@ async def diagnose_delivery(
             return ok("this_call", label, f"Alert {alert[1]}.", f"alert {alert[0]}")
         sent = (
             await session.execute(
-                text("SELECT status, crm_notified_at FROM calls WHERE id = :cid"),
+                text(
+                    "SELECT status, crm_notified_at, forwarding_test_id IS NOT NULL "
+                    "FROM calls WHERE id = :cid"
+                ),
                 {"cid": call_id},
             )
         ).first()
         if sent is None:
             return problem(
                 "this_call", label, "No call with that id in this account.", f"call_id {call_id}"
+            )
+        if sent[2]:
+            return ok(
+                "this_call",
+                label,
+                "It was our own check of a forwarded number, so nothing is sent for it.",
+                f"call_id {call_id}",
             )
         if sent[1] is not None:
             return ok("this_call", label, f"Sent {ist_stamp(sent[1])} IST.", f"call_id {call_id}")

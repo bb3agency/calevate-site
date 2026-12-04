@@ -1182,7 +1182,7 @@ async def count_real_calls(session: AsyncSession, agent_id: UUID) -> int:
             await session.execute(
                 text(
                     "SELECT count(*) FROM calls WHERE agent_id = :aid AND status = 'completed' "
-                    "AND erased_subject_ref IS NULL "
+                    "AND erased_subject_ref IS NULL AND forwarding_test_id IS NULL "
                     "AND created_at > now() - make_interval(days => :days)"
                 ),
                 {"aid": agent_id, "days": REAL_CALLS_DAYS},

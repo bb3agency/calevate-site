@@ -20,6 +20,7 @@ from collections.abc import Collection
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import new_numbers
@@ -62,8 +63,15 @@ async def refuse_last_number(
     session: AsyncSession, *, tenant_id: UUID, number_id: UUID, knowingly: bool
 ) -> None:
     """Refuse to give up the last number that answers for this client, unless an operator said so
-    knowingly."""
-    if knowingly or not await left_without(session, tenant_id=tenant_id, giving_up={number_id}):
+    knowingly. Holds the client's other releases until this one's transaction ends: two asked
+    side by side would each find the other number still there."""
+    if knowingly:
+        return
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"give-up-number:{tenant_id}"},
+    )
+    if not await left_without(session, tenant_id=tenant_id, giving_up={number_id}):
         return
     others = [n for n in await new_numbers.held_numbers(session) if n.id != number_id]
     if any(n.answers for n in others):

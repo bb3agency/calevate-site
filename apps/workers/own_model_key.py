@@ -30,6 +30,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import VoiceEngine
 
 from apps.api.agents.own_model import (
@@ -47,7 +48,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import engines_holding_credentials
+from apps.api.engine import engines_holding_credentials, get_engine
 from apps.api.engine.catalogue import HostsVoices, RunsOwnModel
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.ops.own_model_cache import refresh_fleet_cache_share
@@ -183,7 +184,11 @@ async def sweep_own_model_workspaces(ctx: dict[str, Any]) -> str:
     del ctx
     engine = _runs_own_model()
     if engine is None:
-        return "not_hosted"
+        # No workspace holds our key once ThinnestAI is gone, and the floors of an engine that
+        # runs on our own keys still need both figures.
+        if get_settings().engine not in OWN_KEY_ENGINES:
+            return "not_hosted"
+        return f"not_hosted {await _refresh_measured(get_engine())}"
     developer = await check_developer_own_model(engine)
     tally = dict.fromkeys(("ok", "repaired", "failed"), 0)
     for row in await own_model_workspaces():
@@ -199,11 +204,18 @@ async def sweep_own_model_workspaces(ctx: dict[str, Any]) -> str:
             outcome = "failed"
         tally[outcome] += 1
     alarm_own_model_tally(tally)
-    basis = await refresh_prompt_basis(cast("VoiceEngine", engine))
-    fleet = await refresh_fleet_cache_share()
+    # A prompt is composed as the engine new calls run on would be sent it.
+    composing = get_engine() if get_settings().engine in OWN_KEY_ENGINES else engine
+    measured = await _refresh_measured(cast("VoiceEngine", composing))
     summary = " ".join(f"{k}={v}" for k, v in tally.items())
-    cache = f"cache_calls={fleet.totals.calls}"
-    return f"developer={developer} {summary} {cache} prompt={basis.source}"
+    return f"developer={developer} {summary} {measured}"
+
+
+async def _refresh_measured(engine: VoiceEngine) -> str:
+    """What our model's half of a cost floor is struck at, and its cache share, measured again."""
+    basis = await refresh_prompt_basis(engine)
+    fleet = await refresh_fleet_cache_share()
+    return f"cache_calls={fleet.totals.calls} prompt={basis.source}"
 
 
 async def check_developer_own_model(engine: RunsOwnModel) -> str:

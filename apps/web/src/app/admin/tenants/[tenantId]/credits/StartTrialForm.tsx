@@ -25,6 +25,8 @@ import {
   useStartTrial,
 } from "@/lib/api/trials";
 
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { Field, describedBy } from "./fields";
@@ -88,6 +90,7 @@ export function StartTrialForm({
   replacing?: boolean;
 }) {
   const [draft, setDraft] = useState<StartDraft>(NO_START);
+  useUnsavedGuard(draft !== NO_START);
   const set = (key: keyof StartDraft, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     // The last result described a trial that is no longer the one in the form.

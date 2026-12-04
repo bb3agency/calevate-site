@@ -93,6 +93,11 @@ class CallWorld:
     opened: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
     report_failures: int = 0
+    #: How long our API takes to open it, what it was told meanwhile, and when the loop said it was
+    #: leaving.
+    open_wait_s: float = 0.0
+    so_far: list[dict[str, Any]] = field(default_factory=list)
+    left: list[float] = field(default_factory=list)
     asked: list[dict[str, Any]] = field(default_factory=list)
     #: The last answer, when it called a tool.
     acted: Reply | None = None
@@ -146,7 +151,21 @@ def build(world: World) -> FastAPI:
         if call is None or (body["claim"] and body["signature"] != "signed"):
             return JSONResponse({"refused": True, "reason": "claim_not_ours"})
         call.opened.append(body)
+        await asyncio.sleep(call.open_wait_s)
         return JSONResponse(call.session)
+
+    @app.post("/v1/worker/voice/{ref}/leaving")
+    async def leaving(ref: str, part: int) -> Response:
+        call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        assert part == call.session.get("part", 0)
+        call.left.append(time.monotonic())
+        return JSONResponse({"status": "ok"})
+
+    @app.post("/v1/worker/voice/{ref}/so-far")
+    async def so_far(ref: str, request: Request) -> Response:
+        call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        call.so_far.append(await request.json())
+        return JSONResponse({"status": "kept"})
 
     @app.post("/v1/worker/voice/{ref}/end")
     async def end(ref: str, request: Request) -> Response:

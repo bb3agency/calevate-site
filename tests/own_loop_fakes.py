@@ -55,6 +55,8 @@ class FakeCarrier(carriers.PlivoCarrier):
         self.answering: dict[str, bool] = {}
         self.said: dict[str, carriers.CarrierEvent] = {}
         self.refuse: Exception | None = None
+        #: What it says of a transfer it did not answer for.
+        self.off_stream = False
 
     def ready(self) -> bool:
         return True
@@ -79,6 +81,9 @@ class FakeCarrier(carriers.PlivoCarrier):
         if self.refuse is not None:
             raise self.refuse
         self.handed_over.append({"id": carrier_call_id, "ref": ref, "to": to, "from": caller_id})
+
+    async def left_our_stream(self, carrier_call_id: str) -> bool:
+        return self.off_stream
 
     async def call(self, carrier_call_id: str) -> carriers.CarrierEvent | None:
         return self.said.get(carrier_call_id)

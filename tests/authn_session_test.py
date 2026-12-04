@@ -28,6 +28,7 @@ fixture deletes exactly those. No assertion counts rows globally.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -348,6 +349,28 @@ async def test_rotation_replaces_the_credential_and_keeps_the_lifetime(
     assert second.family_id == first.family_id
     assert second.absolute_expires_at == first.absolute_expires_at
     assert (await _live(token=second.token, realm="client")).session_id == second.session_id
+
+
+async def test_a_refresh_in_flight_does_not_survive_signing_out_everywhere(
+    subjects: list[uuid.UUID],
+) -> None:
+    """The new row of an uncommitted rotation is invisible to the revoking UPDATE, so a
+    refresh sent as a password was reset kept the session the reset was meant to end."""
+    subject_id = _subject(subjects)
+    issued = await _issue(realm="client", subject_id=subject_id)
+    verified = await _live(token=issued.token, realm="client")
+
+    async def revoke() -> None:
+        async with credential_session() as session:
+            await revoke_subject_sessions(session, realm="client", subject_id=subject_id)
+
+    async with credential_session() as session:
+        rotated = await rotate_session(session, verified=verified)
+        revoking = asyncio.create_task(revoke())
+        await asyncio.sleep(0.3)
+    await revoking
+
+    assert await _refusal(token=rotated.token, realm="client") == "revoked"
 
 
 async def test_rotation_carries_the_second_factor_forward_unless_told_otherwise(

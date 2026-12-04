@@ -139,7 +139,8 @@ async def draft_from_call(session: AsyncSession, call_id: UUID) -> CaseDraft:
             text(
                 "SELECT c.id, c.agent_id, a.name, c.headline FROM calls c "
                 "LEFT JOIN agents a ON a.id = c.agent_id "
-                "WHERE c.id = :id AND c.erased_subject_ref IS NULL"
+                "WHERE c.id = :id AND c.erased_subject_ref IS NULL "
+                "AND c.forwarding_test_id IS NULL"
             ),
             {"id": call_id},
         )

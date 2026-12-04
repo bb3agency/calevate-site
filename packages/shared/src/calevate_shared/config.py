@@ -4,6 +4,7 @@ Any new environment variable is added here AND to `.env.example` (DEV-SETUP.md �
 Secrets are never defaulted — a missing secret must raise at startup.
 """
 
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -40,6 +41,8 @@ from calevate_shared.engine import (
     TurnDetection,
 )
 
+log = logging.getLogger(__name__)
+
 #: Environment variables the deployment's `.env` legitimately carries FOR SOMEONE ELSE.
 #:
 #: botocore resolves these three itself — nothing in this repository passes credentials to
@@ -67,8 +70,16 @@ SDK_OWNED_ENV_KEYS: frozenset[str] = frozenset(
 )
 
 
+#: Tuning settings that no longer exist. A server that still names one starts, with a warning:
+#: the line does nothing, as a saved console row of the same name does nothing. A credential or an
+#: address that was retired is refused instead (`RETIRED_ENV_KEYS`).
+DROPPED_SETTINGS: frozenset[str] = frozenset(
+    {"SCRIPT_EDIT_REPAIR_ROUNDS", "SCRIPT_MISTAKE_REPAIR_PASSES"}
+)
+
+
 class _AppDotEnvSource(DotEnvSettingsSource):
-    """`.env` minus the keys that belong to another library.
+    """`.env` minus the keys that belong to another library and the settings that are gone.
 
     Subclassed rather than filtered at the `settings_customise_sources` call site so the
     exclusion travels with the source: any future source reordering keeps it.
@@ -79,7 +90,8 @@ class _AppDotEnvSource(DotEnvSettingsSource):
         # Case-insensitively, because pydantic-settings lower-cases dotenv keys before
         # matching them to fields (which is how `AWS_REGION` arrived as `aws_region` in
         # the error this exists to stop).
-        return {k: v for k, v in values.items() if k.upper() not in SDK_OWNED_ENV_KEYS}
+        not_ours = SDK_OWNED_ENV_KEYS | DROPPED_SETTINGS
+        return {k: v for k, v in values.items() if k.upper() not in not_ours}
 
 
 #: Environment variables whose `Settings` field a decision deleted, mapped to that
@@ -159,7 +171,8 @@ def retired_env_key_message(key: str, where: str) -> str:
 
 
 class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
-    """Contributes no values; refuses construction if any source holds a retired key.
+    """Contributes no values; refuses construction if any source holds a retired key, and warns
+    of a dropped setting.
 
     A source rather than a `model_validator` because a validator sees only the merged
     field values, and the env source never forwards a key that is not a field.
@@ -180,6 +193,8 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
         errors: list[InitErrorDetails] = []
         for where, source in self._watched:
             env_vars: Mapping[str, object] = getattr(source, "env_vars", {})
+            for name in sorted({name.upper() for name in env_vars} & DROPPED_SETTINGS):
+                log.warning("%s in %s does nothing any more. Delete the line.", name, where)
             for key in retired_env_keys_in(env_vars):
                 message = retired_env_key_message(key, where)
                 errors.append(
@@ -214,7 +229,8 @@ EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
 
 #: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
 #: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
-OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset({"bolna", "pipecat"})
+OwnKeyEngineName = Literal["bolna", "pipecat"]
+OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset(get_args(OwnKeyEngineName))
 
 #: The same set as a value, for the callers that need to CHECK membership rather than
 #: annotate a field — `get_args` on the Literal, never a second tuple beside it.
@@ -452,6 +468,10 @@ class Settings(BaseSettings):
     # Engine selection is per-environment; `fake` is the default for local work so
     # the whole pipeline runs offline (DEV-SETUP.md §3).
     engine: EngineName = "fake"
+    #: Engines that will never answer again, by name, separated by commas. Written when an operator
+    #: confirms that an engine is gone, and cleared of one that is used again. Nothing of ours
+    #: asks an engine named here, key or no key, unless it is the one selected.
+    closed_engines: str = Field(default="", max_length=128, pattern=r"^([a-z]+(,[a-z]+)*)?$")
     #: Our Cartesia key: the Studio rung speaks on it through ThinnestAI's own-key voice
     #: (`scope: voice`, D-717/D-727), installed into each Studio workspace by
     #: `agents/studio_voices`.
@@ -1743,16 +1763,9 @@ class Settings(BaseSettings):
     speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
     # The agent's newest calls read for the words of its habits.
     speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
-    # The same checks before any call hears the mistake (D-989).
-    # Repair rounds Pip may spend on a script it wrote, after its first draft, on the lines
-    # the call-mistake checks still find. 0 checks and reports without repairing.
-    script_mistake_repair_passes: int = Field(default=2, ge=0, le=5)
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
-    # Targeted repairs Pip may ask for when its edit of a script breaks a rule or comes back
-    # in the wrong shape, before the parts still broken are put back as the owner had them.
-    script_edit_repair_rounds: int = Field(default=2, ge=1, le=5)
     # Repairs Pip may ask for when a campaign script it writes breaks a rule, before it gives
     # up; a whole script is too long for the standby, so these are the only tries it has.
     campaign_script_repair_rounds: int = Field(default=2, ge=1, le=5)
@@ -2499,6 +2512,11 @@ def email_sender(settings: Settings, purpose: EmailPurpose) -> str:
     return own or (settings.notifications_from or "").strip()
 
 
+def engine_is_closed(settings: Settings, engine: str) -> bool:
+    """Has an operator said this engine is gone? Never true of the one selected."""
+    return engine != settings.engine and engine in settings.closed_engines.split(",")
+
+
 def source_addresses(settings: Settings, engine: str) -> frozenset[str]:
     """The addresses an engine that signs nothing sends from; empty when it publishes none."""
     if engine != "bolna":
@@ -2524,9 +2542,11 @@ __all__ = [
     "EmailPurpose",
     "EngineName",
     "Environment",
+    "OwnKeyEngineName",
     "Settings",
     "email_sender",
     "email_transport_reason",
+    "engine_is_closed",
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",

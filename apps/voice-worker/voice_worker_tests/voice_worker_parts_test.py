@@ -23,11 +23,13 @@ from calevate_shared.languages import offered_language_tags, staged_language_tag
 from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
-from voice_worker import api_client, logs
+from voice_worker import api_client, logs, providers
+from voice_worker import recorder as recorder_module
 from voice_worker.carrier import read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
+from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
 
@@ -54,9 +56,9 @@ def test_anything_else_is_no_claim(body: object) -> None:
 # -- our API ------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("away_for", [3, 99])
-async def test_a_call_outlasts_an_api_that_is_restarting(
-    away_for: int, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("away_for", "says"), [(3, 502), (99, 502), (1, 429)])
+async def test_a_call_outlasts_an_api_that_is_restarting_or_busy(
+    away_for: int, says: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     waited: list[float] = []
 
@@ -69,7 +71,7 @@ async def test_a_call_outlasts_an_api_that_is_restarting(
     def answer(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.path)
         if len(asked) <= away_for:
-            return httpx.Response(502)
+            return httpx.Response(says)
         return httpx.Response(200, json={"refused": True, "reason": "over"})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
@@ -79,7 +81,8 @@ async def test_a_call_outlasts_an_api_that_is_restarting(
         with pytest.raises(api_client.ApiUnavailableError):
             await api.open(request)
     else:
-        assert isinstance(await api.open(request), RefusedSession)
+        refused = await api.open(request)
+        assert isinstance(refused, RefusedSession) and refused.reason == "over"
     assert len(asked) == min(away_for + 1, 5)
     assert sum(waited) <= api_client.OPEN_PATIENCE_S
 
@@ -129,6 +132,19 @@ def test_the_rules_are_not_recited_and_the_business_and_the_truth_may_be() -> No
     assert leak.names_our_parts("I will use book_visit for that.")
     assert leak.names_our_parts("The field is caller_phone.")
     assert not leak.names_our_parts("Write to us at my_shop@mail.in about it.")
+
+
+def test_an_action_named_with_an_everyday_word_silences_nobody() -> None:
+    leak = LeakCheck("", "", ["menu", "check_price"])
+    assert not leak.names_our_parts("Our menu has idli and dosa.")
+    assert leak.names_our_parts("ఇప్పుడు check_priceని వాడతాను.")
+
+
+def test_an_agent_may_say_its_opening_again_though_its_instructions_quote_it() -> None:
+    line = "Sorry, we are not able to take your call right now, please try again later."
+    leak = LeakCheck(f'Say this and nothing else: "{line}"\n{RULES}', f"Namaste. {line}", [])
+    assert not leak.recites(line)
+    assert leak.recites(RULES)
 
 
 # -- what was heard ----------------------------------------------------------------------------
@@ -201,6 +217,36 @@ async def test_each_side_of_the_recording_keeps_to_the_clock() -> None:
     assert not path.exists()
 
 
+async def test_sound_that_came_late_all_at_once_is_where_it_was_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The network held two seconds back and then sent them together. Counted as quiet and as
+    sound, they put that side two seconds behind the other for the rest of the call."""
+    clock = [100.0]
+    monkeypatch.setattr(recorder_module.time, "monotonic", lambda: clock[0])
+    recorder = Recorder()
+
+    def hear(value: int) -> None:
+        recorder.add("caller", np.full(160, value, dtype=np.int16).tobytes())
+
+    for number in range(250):
+        if number < 100 or number >= 200:
+            clock[0] += 0.02
+            hear(number + 1)
+        if number == 199:
+            clock[0] += 2
+            for late in range(100, 200):
+                hear(late + 1)
+    path = await recorder.finish()
+    assert path is not None
+    with wave.open(str(path)) as audio:
+        heard = np.frombuffer(audio.readframes(1 << 20), dtype=np.int16).reshape(-1, 2)[:, 0]
+    recorder.discard()
+    assert abs(len(heard) - 250 * 160) <= 160
+    assert heard[60 * 160 + 80] == 61 and heard[150 * 160 + 80] == pytest.approx(151, abs=1)
+    assert heard[240 * 160 + 80] == pytest.approx(241, abs=1)
+
+
 async def test_a_full_disk_costs_the_recording_and_never_the_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -212,8 +258,8 @@ async def test_a_full_disk_costs_the_recording_and_never_the_call(
             raise OSError(28, "No space left on device")
 
     recorder = Recorder()
-    recorder._files["agent"].close()
-    recorder._files["agent"] = cast("IO[bytes]", Full())
+    recorder._sides["agent"].close()
+    recorder._sides["agent"] = recorder_module._Side(cast("IO[bytes]", Full()))
     for side in ("caller", "agent", "caller"):
         recorder.add(cast("Literal['caller', 'agent']", side), bytes(320))
     assert await recorder.finish() is None
@@ -254,6 +300,60 @@ def test_nothing_anybody_said_reaches_a_log(capsys: pytest.CaptureFixture[str]) 
     assert (rows[2]["tool"], rows[2]["exception"]) == ("book", "ValueError")
 
 
+# -- putting a caller through -------------------------------------------------------------------
+
+
+def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Conductor:
+    async def hang_up() -> None:
+        """The line closes."""
+
+    async def speak(_text: str) -> bytes | None:
+        return None
+
+    async def leaving() -> None:
+        """Our API is told."""
+
+    return Conductor(
+        a_session("te-IN", "sarvam", **session),
+        ledger,
+        say_over_http=speak,
+        hang_up=hang_up,
+        leaving=leaving,
+        now=lambda: clock[0],
+    )
+
+
+async def test_speech_whose_end_never_came_does_not_hold_the_line_open() -> None:
+    clock, ledger = [0.0], a_ledger()
+    conductor = a_conductor(clock, ledger, manners={"end_after_silence_s": 10})
+    conductor._opened = True
+    ledger.sent("k", "We are open.", kind="reply", anchor=0, interruptible=True)
+    ledger.received("k", 4000)
+    for _ in range(12):
+        clock[0] += 1
+        conductor.streamed()
+        await conductor.tick()
+    assert conductor.end_reason == "silence"
+
+
+async def test_a_slow_answer_about_a_transfer_is_waited_for() -> None:
+    """The request is tried twice, and may still say that nobody can take them."""
+    clock = [0.0]
+    conductor = a_conductor(clock, a_ledger())
+    conductor.handing_over(True)
+    with conductor.asking_to_put_through():
+        for _ in range(4):
+            clock[0] += 9
+            conductor.streamed()
+            await conductor.tick()
+        assert conductor.end_reason is None
+    conductor.put_through()
+    clock[0] += HAND_OVER_S
+    conductor.streamed()
+    await conductor.tick()
+    assert conductor.end_reason == "handed_over"
+
+
 # -- our own lines -----------------------------------------------------------------------------
 
 
@@ -271,6 +371,30 @@ def test_a_line_is_the_one_our_api_sent_or_the_one_in_this_image() -> None:
     # The caller changed the language, and nothing was sent for it.
     assert line_for("trouble", sent, "hi-IN") == voice_lines.said("trouble", "hi-IN").text
     assert all(stand_in_voice())
+
+
+@pytest.mark.parametrize("provider", ["sarvam", "cartesia"])
+async def test_the_last_line_is_spoken_in_its_own_language(
+    provider: Literal["sarvam", "cartesia"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The caller changed the language, and then the voice failed."""
+    asked: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        return httpx.Response(503)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(answer)),
+    )
+    session = a_session("te-IN", provider)
+    session.speaking.other_languages = ["hi-IN"]
+    said = voice_lines.said("trouble", "hi-IN").text
+    assert await providers.last_words(worker_settings("http://voices"), session, said) is None
+    assert [a.get("language") or a.get("language_code") for a in asked] == ["hi-IN", "hi-IN"]
 
 
 # -- what a provider is asked for ---------------------------------------------------------------

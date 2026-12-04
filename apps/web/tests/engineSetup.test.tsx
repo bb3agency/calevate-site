@@ -34,6 +34,23 @@ const AROUND = {
   [`${BASE}/left`]: { working: 0, routes: 0, documents: 0, numbers: 0 },
 };
 
+const SHARED_SECRET = {
+  key: "voice_worker_api_token",
+  env_var: "VOICE_WORKER_API_TOKEN",
+  installed: false,
+  version: 0,
+  versions: 0,
+  last_four: null,
+  kek_id: null,
+  created_at: null,
+  created_by: null,
+  shadowed_by_env: false,
+  testable: false,
+  ours_also_goes: null,
+  applies: "live",
+  caveat: null,
+};
+
 function ready(): EngineSwitch {
   return {
     ...ENGINE_SWITCH,
@@ -162,6 +179,45 @@ describe("the engine set-up page", () => {
         agent_id: agent?.agent_id,
       });
     });
+  });
+
+  it("keeps a half-typed key when a later read fails, and stops offering the switch", async () => {
+    const answers: Parameters<typeof renderAdminPage>[1] = {
+      ...AROUND,
+      "/v1/ops/engine-switch": ready(),
+      "/v1/ops/secrets": { secrets: [SHARED_SECRET] },
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      "/v1/ops/engine-switch/preview?to=pipecat": SWITCH_PREVIEW,
+    };
+    const step = ready().engines.find((one) => one.engine === "pipecat")!.checks[0]!;
+    answers["/v1/ops/engine-switch"] = {
+      ...ready(),
+      engines: ready().engines.map((one) =>
+        one.engine === "pipecat"
+          ? { ...one, checks: [{ ...step, credentials: ["voice_worker_api_token"], settings: [] }] }
+          : one,
+      ),
+    };
+    await act(async () => {
+      renderAdminPage(
+        <Suspense>
+          <EngineSetupPage params={Promise.resolve({ engine: "pipecat" })} />
+        </Suspense>,
+        answers,
+      );
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Install Voice Worker API Token/ }));
+    const reason = screen.getByRole("textbox", { name: "Reason" });
+    fireEvent.change(reason, { target: { value: "typed by hand" } });
+    expect(screen.getByRole("button", { name: /^Switch to/ })).toBeTruthy();
+    answers["/v1/ops/engine-switch"] = problem(500, { title: "The server had a problem" });
+    answers["/v1/ops/secrets"] = problem(500, { title: "The server had a problem" });
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Switch to/ })).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Reason" })).toHaveProperty("value", "typed by hand");
   });
 
   it("goes on to the next step that needs something", async () => {

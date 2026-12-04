@@ -287,6 +287,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Active voice engine",
         "The platform every new call and agent publish goes through.",
     ),
+    "closed_engines": _m(
+        "voice-engine",
+        "engine",
+        "Engines that are gone",
+        "Our checks no longer ask these, even where a key is still saved.",
+        details="Filled in by This engine is gone, on an engine's page. Names separated by "
+        "commas: thinnest, bolna, pipecat. Trying or switching to an engine takes it off the list.",
+    ),
     "webhook_base_url": _m(
         "voice-engine",
         "engine",
@@ -1177,14 +1185,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Assistant: quick answers model",
         "The Gemini model the in-app assistant answers and looks things up with.",
     ),
-    "script_edit_repair_rounds": _m(
-        "language-models",
-        "assistant",
-        "Assistant: repairs on a script change",
-        "Times Pip may fix its own change to a script before keeping only the parts that pass.",
-        details="Each round uses the client's AI allowance. A part still broken after the last "
-        "round is put back as the owner had it and listed for them.",
-    ),
     "campaign_script_repair_rounds": _m(
         "language-models",
         "assistant",
@@ -1835,8 +1835,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "whatsapp",
         "New number step template name",
-        "The approved template that tells an owner the next step for its new number. Empty: "
-        "not sent on WhatsApp.",
+        "Approved template telling an owner the next step for a new number. Empty: not sent.",
     ),
     "whatsapp_template_line_restored": _m(
         "notifications",
@@ -1923,14 +1922,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "speech-habits",
         "Calls read for an agent's habits",
         "The agent's newest calls read for the words it keeps using.",
-    ),
-    "script_mistake_repair_passes": _m(
-        "healer",
-        "script-fixes",
-        "Repairs Pip spends on lines that cause mistakes",
-        "Rounds Pip may spend rewriting lines the mistake checks find in a script it wrote.",
-        details="Each round uses the client's AI allowance. 0 checks the lines and shows the owner "
-        "what is left, with no extra round.",
     ),
     "call_mistakes_shown": _m(
         "healer",
@@ -2488,9 +2479,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
-    "script_mistake_repair_passes": ControlHint(unit="rounds"),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
-    "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
     "copilot_number_check_retries": ControlHint(unit="times", help="0 to 3."),
@@ -2651,6 +2640,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
+    "closed_engines": ControlHint(help="Comma separated. Empty: none."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),

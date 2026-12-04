@@ -15,6 +15,7 @@ from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeli
 from apps.api.engine.voice_parts import on_the_calls_clock
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
+from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
 from calevate_shared import call_words
 from calevate_shared.engine import AgentConfig
 from calevate_shared.voice_session import CallReport, ReportedTurn, TurnTiming, VoiceSession
@@ -107,6 +108,22 @@ def test_an_edited_word_list_reaches_the_next_call() -> None:
         assert "zzword" in session().turn_taking.listening
     finally:
         call_words.install(None)
+
+
+def test_as_many_words_as_the_console_saves_still_make_a_call() -> None:
+    """Refused by the contract, one word too many was no session for any call."""
+    words = [f"word{number}" for number in range(MAX_LIST_ITEMS)]
+    edited = {
+        name: {**call_words.shipped()[name], "te": words}
+        for name in ("turn_taking.listening", "turn_taking.stop", "turn_taking.more_to_come")
+    }
+    call_words.install({**edited, "turn_taking.english_digits": words})
+    try:
+        sent = session().turn_taking
+    finally:
+        call_words.install(None)
+    for listed in (sent.listening, sent.stop, sent.more_to_come, sent.digits):
+        assert set(words) <= set(listed)
 
 
 def test_a_studio_voice_reads_figures_the_way_the_founder_has_them_said() -> None:

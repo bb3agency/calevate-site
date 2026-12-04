@@ -485,6 +485,67 @@ ONCE_PER_CALL_EVENTS: Final[frozenset[str]] = frozenset(
 )
 
 
+def call_completed_event_id(call_id: UUID | str) -> UUID:
+    """The feed's one `call.completed` for a call, whichever run of the pipeline wrote it."""
+    from apps.api.integrations import feed
+
+    return feed.once_event_id(f"{CALL_COMPLETED_EVENT}:{call_id}")
+
+
+async def enqueue_call_update(
+    session: AsyncSession, *, tenant_id: UUID, data: dict[str, Any]
+) -> int:
+    """`call.updated` when the call's result is not the one last told, and nothing when it is, or
+    when the call was never told at all.
+
+    Judged against the last event itself, in the transaction that writes the next: a run that
+    stored a new result and died before telling it finds the old one still told, and tells it."""
+    last = (
+        await session.execute(
+            text(
+                "SELECT data ->> 'outcome', data ->> 'business_outcome' FROM integration_events "
+                "WHERE call_id = :cid AND event_type = ANY(:events) "
+                "ORDER BY txid DESC, created_at DESC LIMIT 1"
+            ),
+            {
+                "cid": UUID(str(data["call_id"])),
+                "events": [CALL_COMPLETED_EVENT, CALL_UPDATED_EVENT],
+            },
+        )
+    ).first()
+    if last is None or (last[0], last[1]) == (data["outcome"], data["business_outcome"]):
+        return 0
+    return await enqueue_event(session, tenant_id=tenant_id, event=CALL_UPDATED_EVENT, data=data)
+
+
+async def enqueue_outcome_updates(session: AsyncSession, call_ids: Sequence[UUID]) -> int:
+    """`call.updated` for each of these calls whose outcome is no longer the one last told, for a
+    change made after the call was read: everything else is as that event told it. The caller
+    has written the outcome and holds the calls' row locks."""
+    changed = (
+        await session.execute(
+            text(
+                "SELECT c.tenant_id, c.outcome_tag, told.data FROM calls c CROSS JOIN LATERAL ("
+                "  SELECT e.data FROM integration_events e "
+                "  WHERE e.call_id = c.id AND e.event_type = ANY(:events) "
+                "  ORDER BY e.txid DESC, e.created_at DESC LIMIT 1) told "
+                "WHERE c.id = ANY(:ids) AND c.erased_subject_ref IS NULL "
+                "AND told.data ->> 'outcome' IS DISTINCT FROM c.outcome_tag ORDER BY c.id"
+            ),
+            {"ids": list(call_ids), "events": [CALL_COMPLETED_EVENT, CALL_UPDATED_EVENT]},
+        )
+    ).all()
+    written = 0
+    for tenant_id, outcome, data in changed:
+        written += await enqueue_event(
+            session,
+            tenant_id=UUID(str(tenant_id)),
+            event=CALL_UPDATED_EVENT,
+            data={**data, "outcome": outcome},
+        )
+    return written
+
+
 async def enqueue_events(
     session: AsyncSession,
     *,
@@ -531,13 +592,20 @@ async def enqueue_events(
 
     once_keys: list[str | None] = [
         f"{event}:{data.get('call_id')}"
-        if event in ONCE_PER_CALL_EVENTS and data.get("call_id")
+        if event in ONCE_PER_CALL_EVENTS | {CALL_COMPLETED_EVENT} and data.get("call_id")
         else None
         for data in rows
     ]
     event_ids = await feed.record_events(
         session, tenant_id=tenant_id, event=event, rows=rows, once_keys=once_keys
     )
+    if event == CALL_COMPLETED_EVENT:
+        # Once in the feed, and still fanned out on a re-run: which endpoints have had it is
+        # the caller's to know (`calls.crm_notified_at`), and one added since has not.
+        event_ids = [
+            eid or call_completed_event_id(str(data["call_id"]))
+            for data, eid in zip(rows, event_ids, strict=True)
+        ]
     fresh = [(data, eid) for data, eid in zip(rows, event_ids, strict=True) if eid is not None]
     if not fresh:
         return 0

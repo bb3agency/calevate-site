@@ -22,11 +22,13 @@ from apps.api.billing.engine_minutes import (
     client_voice_tier,
 )
 from apps.api.billing.rates import cost_floor_inr_per_min, own_model_floor_inr_per_min
+from apps.api.billing.tts_speaking_rate import sample_tenant
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.bolna import BolnaEngine
+from apps.api.engine.own_stack import ran_on
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from calevate_shared.config import Settings
@@ -200,6 +202,35 @@ async def test_a_call_is_metered_at_the_attested_minute_and_our_models_tokens(
     assert rows["llm_ktok_out"][0] == Decimal("0.3")
 
 
+@pytest.mark.parametrize("engine", OWN_KEY)
+async def test_a_call_is_charged_for_the_voice_that_spoke_it_and_not_the_one_moved_to_since(
+    engine: str, clean_prices: None
+) -> None:
+    """A failed Clear voice is backed up by Studio, which costs a client more a minute. Calls
+    already talking when the healer moves the agent were Clear calls."""
+    for key in ("studio", "byok_llm_voice"):
+        await _attest(engine, key, "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, "byok_llm_voice")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE engine_agent_routes SET rate_key_changed_at = now() "
+                "WHERE engine_agent_ref = :ref"
+            ),
+            {"ref": ref},
+        )
+        await session.execute(
+            text("UPDATE calls SET started_at = now() - interval '5 minutes' WHERE id = :c"),
+            {"c": call_id},
+        )
+    snapshot = _snapshot(engine, ref, call_id, 65).model_copy(update={"billing": ran_on("sarvam")})
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    meta = rows["platform_min"][2]
+    assert (meta["engine_rate_key"], meta["voice_tier"]) == ("studio", "clear")
+    assert "tts_kchars" not in rows
+
+
 async def test_a_transferred_call_costs_the_agents_minutes_and_then_two_lines(
     clean_prices: None,
 ) -> None:
@@ -224,6 +255,12 @@ async def test_a_transferred_call_costs_the_agents_minutes_and_then_two_lines(
     assert Decimal(meta["billed_minutes"]) == 1 and Decimal(meta["line_minutes"]) == 3
     assert unit is not None
     assert (qty * unit).quantize(Decimal("0.01")) == Decimal("5.04")
+    # The agent spoke for 42 seconds of the 140, so the call says nothing of how fast it talks.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET duration_s = 140 WHERE id = :c"), {"c": call_id}
+        )
+        assert await sample_tenant(session, tenant_id=tenant_id) == []
     # A late report runs the pipeline again and costs nothing again.
     assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
 
