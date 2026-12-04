@@ -1023,6 +1023,17 @@ describe("the call back and the details, round two", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("call-verdict"));
   });
 
+  it("says the call back they asked for was cancelled, not that nothing was asked", () => {
+    const answered = detail({ outcome_tag: "answered", callback: { ...booked, status: "cancelled" } });
+    expect(outcomeReason(answered)).toBe("They asked to talk again later. That call-back was cancelled.");
+    expect(outcomeReason({ ...answered, callback: { ...booked, status: "cancelled", booked_by: "person" } })).toBe(
+      "Your team booked a call back. It was cancelled.",
+    );
+    expect(outcomeReason({ ...answered, callback: null })).toBe(
+      "The agent handled the call. Nothing more was asked of you.",
+    );
+  });
+
   it("leaves the keyboard on the new outcome once it is cancelled", async () => {
     let gone = false;
     await renderClientPage(

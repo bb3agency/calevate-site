@@ -176,6 +176,12 @@ export function outcomeReason(
   if (call.outcome_tag === "call_back_booked" && call.callback?.booked_by === "person") {
     return "Someone on your team booked a call back.";
   }
+  // Cancelled from its call or list: "nothing more was asked of you" would not be true.
+  if (call.outcome_tag === "answered" && call.callback?.status === "cancelled") {
+    return call.callback.booked_by === "person"
+      ? "Your team booked a call back. It was cancelled."
+      : "They asked to talk again later. That call-back was cancelled.";
+  }
   const words = lookup(OUTCOME_WORDS, call.outcome_tag);
   if (words) return words.reason;
   if (call.business_outcome_label?.trim()) return "Sorted by what the caller said on the call.";
@@ -207,6 +213,7 @@ export function nextStepLine(
   call: Pick<CallDetail, "next_step_by"> & {
     next_step?: string | null;
     outcome_tag?: CallDetail["outcome_tag"];
+    callback?: CallDetail["callback"];
   },
 ): { text: string; note: string | null } | null {
   const text = call.next_step?.trim();
@@ -221,8 +228,11 @@ export function nextStepLine(
  * Does the verdict's reason already tell the owner nothing is left for them? Then a line
  * saying it again in other words (the next step's note, "no call-back is due") is dropped.
  */
-export function verdictSaysNothingToDo(call: { outcome_tag?: CallDetail["outcome_tag"] }): boolean {
-  return call.outcome_tag === "answered";
+export function verdictSaysNothingToDo(call: {
+  outcome_tag?: CallDetail["outcome_tag"];
+  callback?: CallDetail["callback"];
+}): boolean {
+  return call.outcome_tag === "answered" && call.callback?.status !== "cancelled";
 }
 
 type Goal = NonNullable<CallDetail["goal"]>;
