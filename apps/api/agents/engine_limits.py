@@ -363,14 +363,11 @@ def refuse_over_engine_limits(engine: VoiceEngine, cfg: AgentConfig) -> None:
         raise ProblemError(
             kind="business_rule",
             code=OPENING_REQUIRED,
-            title="This agent needs an opening line to make calls",
-            detail=(
-                "Every outgoing call starts with the agent's opening line, and this agent's "
-                "script has none written."
-            ),
+            title="An opening line is needed to make calls",
+            detail="Every outgoing call starts with an opening line, and none is written here.",
             remediation=(
-                "Write an opening line in the agent's script, or set the agent to answer "
-                "incoming calls only, then publish again."
+                "Write the opening line in the campaign's script. To save an agent without "
+                "one, set it to answer incoming calls only."
             ),
         )
 
