@@ -618,6 +618,23 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_loop",
     ),
+    "POST /v1/worker/voice/{engine_call_id}/so-far": PublicRoute(
+        why=(
+            "The loop's account of a call that goes on (D-1104), so one that dies leaves it. "
+            "MUTATING: it replaces the sealed account of a call still live on our own row, and "
+            "nothing once that call is reported or settled. The same standing secret, and the "
+            "same match with our row's phone company call as the report."
+        ),
+        credential="verify_loop",
+    ),
+    "POST /v1/worker/voice/{engine_call_id}/leaving": PublicRoute(
+        why=(
+            "The loop saying it is about to end a call (D-1104). MUTATING: it removes the mark "
+            "that would have the caller connected to the agent again. The same standing secret. "
+            "It reads and answers nothing about the call."
+        ),
+        credential="verify_loop",
+    ),
     "POST /v1/worker/voice/{engine_call_id}/hand-over": PublicRoute(
         why=(
             "The loop asking for a live caller to be put through to a person (D-1097). MUTATING. "
