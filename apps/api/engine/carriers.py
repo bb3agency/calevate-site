@@ -11,8 +11,8 @@ Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/voice-v1_api-reference_
 `exotel/exophones_api-reference_*.md`.
 
 WHO HANGS UP. Both carriers end a call when its audio stream closes: Plivo because
-`keepCallAlive` holds the call for the stream and what follows it in the document is nothing, or on
-a call that came in our own address, which ends every call our loop has had
+`keepCallAlive` holds the call for the stream and what follows it in the document is our own
+address, which ends every call our loop said it was leaving (`reliability/held_callers`)
 (`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), Exotel because the
 stream is the whole call. So the loop needs no carrier credential: it closes its socket.
 """

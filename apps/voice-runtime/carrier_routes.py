@@ -446,13 +446,11 @@ async def _after_stream(fields: dict[str, Any], call_id: str, ours: str, *, agai
     if found is None:
         return _SORRY
     if lost is not None:
-        await _note_phoned(fields, "plivo", call_id, lost)
+        await _note_phoned("plivo", call_id, lost)
     return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True)
 
 
-async def _note_phoned(
-    fields: dict[str, Any], carrier: CarrierName, call_id: str, lost: HeldCaller
-) -> None:
+async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> None:
     """From now on no agent is on this call, though the phone company still has it."""
     told = {
         "CallUUID" if carrier == "plivo" else "CallSid": call_id,
@@ -463,10 +461,10 @@ async def _note_phoned(
         await _take_in(
             told, Response(), carrier, lost.ref, kind="phoned", started=time.perf_counter()
         )
-    except ProblemError as exc:
+    except Exception as exc:
         # The caller is waiting. The call is then charged for longer than the agent was on it, so
         # it is said.
-        alert("ROUTE_HANDLER", "voice_phoned_unnoted", detail=exc.code, carrier=carrier)
+        alert("ROUTE_HANDLER", "voice_phoned_unnoted", detail=type(exc).__name__, carrier=carrier)
 
 
 @router.api_route("/plivo/hand-over", methods=["GET", "POST"], include_in_schema=False)
@@ -617,7 +615,7 @@ async def exotel_hand_over(request: Request) -> Response:
         ) is not None:
             to, shown = found
             if lost is not None:
-                await _note_phoned(fields, "exotel", call_id, lost)
+                await _note_phoned("exotel", call_id, lost)
     if not to:
         return _measure(JSONResponse({"destination": {"numbers": []}}), started)
     cfg = get_settings()
