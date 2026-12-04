@@ -370,7 +370,30 @@ async def test_metas_verdict_reaches_the_template(
                 reason="INVALID_FORMAT",
             ),
         )
+        # A change of category is not a verdict, and leaves the last one standing.
+        await templates.apply_status_update(
+            session,
+            account_id=outcome.account_id,
+            update=templates.StatusUpdate(
+                meta_template_id=None,
+                name="calevate_payment_link",
+                language="hi",
+                event="",
+                reason=None,
+                new_category="MARKETING",
+            ),
+        )
+        word = (
+            await session.execute(
+                text(
+                    "SELECT meta_status FROM whatsapp_templates WHERE account_id = :a "
+                    "AND name = 'calevate_payment_link' AND language = 'hi'"
+                ),
+                {"a": outcome.account_id},
+            )
+        ).scalar_one()
     assert status == "rejected"
+    assert word == "REJECTED"
 
 
 async def test_a_template_meta_never_received_is_submitted_again_by_the_next_seeding(
@@ -480,6 +503,21 @@ def test_a_delivery_keeps_codes_and_ids_and_drops_the_recipients_number() -> Non
     assert events[1].code == "131042"
     assert "919876543210" not in json.dumps([e.payload() for e in events])
     assert webhooks.extract_events({"object": "page", "entry": []}) == []
+
+
+def test_the_same_thing_happening_again_is_a_new_event_and_a_redelivery_is_not() -> None:
+    """A template paused a second time was dropped as a repeat of the first."""
+
+    def keys(at: int) -> list[str]:
+        delivery = _delivery("123")
+        delivery["entry"][0]["time"] = at
+        return [e.key() for e in webhooks.extract_events(delivery)]
+
+    first, again, later = keys(1_000), keys(1_000), keys(2_000)
+    assert first == again
+    assert first[0] != later[0]
+    # A message is named by its own id, whenever it is told.
+    assert first[1] == later[1]
 
 
 async def test_an_unsigned_delivery_is_refused_and_a_signed_one_is_queued_once(
