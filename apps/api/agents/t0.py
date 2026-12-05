@@ -306,6 +306,7 @@ async def recompile_t0(
 
     live = is_published(agent.status) and applies_now
     if live:
+        # Where the agent is: what it knows changed, not its engine (D-1097).
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
 
     # Ids and counts only: the block is the client's own prices, staff names and FAQ

@@ -115,9 +115,9 @@ function onTrial(over: Partial<OwnNumbersStatus> = {}): OwnNumbersStatus {
 const CREDITS_HREF = "/c/acme/billing?tab=credits";
 
 describe("one story about getting a number (e2e audit OB-6, OB-24)", () => {
-  it("where numbers are not sold, says so once with one way to ask", async () => {
+  it("where we add the numbers ourselves, says so once with one way to ask", async () => {
     await renderClientPage(<PhoneNumberPage />, routes(status({ available: false, step: null })));
-    expect(await screen.findByText("Numbers can't be bought here yet")).toBeTruthy();
+    expect(await screen.findByText("Need a number?")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Contact us" })).toHaveLength(1);
     expect(screen.queryByText("No number yet.")).toBeNull();
     expect(document.body.textContent).not.toMatch(/arranged with us|We set it up with you|operator/i);

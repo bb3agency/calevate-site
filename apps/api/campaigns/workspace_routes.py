@@ -10,7 +10,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 import openpyxl
@@ -54,7 +54,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for
 from apps.api.engine.hang_up import HangsUpCalls
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
@@ -1434,7 +1434,7 @@ async def save_campaign_test_numbers(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return TestNumbersOut(numbers=list(row[0]))
 
 
@@ -1450,6 +1450,26 @@ class CampaignTestCallItem(_Out):
     duration_s: int | None
     #: A recording of our own exists; it is played through `/v1/calls/{id}/recording`.
     has_recording: bool
+    #: Still on the line, and on an engine that lets us end it; without this the owner hangs
+    #: up on their own phone.
+    can_end: bool
+
+
+#: A test call still on the line, by our call row's status.
+_LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
+
+
+def test_call_item(row: Any) -> CampaignTestCallItem:
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle)."""
+    status = str(row[2])
+    return CampaignTestCallItem(
+        call_id=row[0],
+        placed_at=row[1],
+        status=status,
+        duration_s=row[3],
+        has_recording=bool(row[4]),
+        can_end=status in _LIVE_CALL_STATUSES and isinstance(engine_for(str(row[5])), HangsUpCalls),
+    )
 
 
 @router.get(
@@ -1464,22 +1484,14 @@ async def campaign_test_calls(
     await _campaign_visible(session, campaign_id)
     rows = await session.execute(
         text(
-            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL "
+            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
+            "k.engine_call_id "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
         {"c": campaign_id, "n": TEST_CALLS_SHOWN},
     )
-    return [
-        CampaignTestCallItem(
-            call_id=r[0],
-            placed_at=r[1],
-            status=str(r[2]),
-            duration_s=r[3],
-            has_recording=bool(r[4]),
-        )
-        for r in rows
-    ]
+    return [test_call_item(r) for r in rows]
 
 
 @router.delete(
@@ -1498,10 +1510,6 @@ async def remove_campaign_test_call(
         ),
         {"c": campaign_id, "call": call_id},
     )
-
-
-#: A test call still on the line, by our call row's status.
-_LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
 @router.post(
@@ -1536,7 +1544,7 @@ async def end_campaign_test_call(
         raise ProblemError.not_found("Test call")
     if str(row[1]) not in _LIVE_CALL_STATUSES:
         return
-    engine = get_engine()
+    engine = engine_for(str(row[0]))
     if not isinstance(engine, HangsUpCalls):
         raise ProblemError.business_rule(
             "call_not_endable", "This call can't be ended from here. Hang up on your phone."

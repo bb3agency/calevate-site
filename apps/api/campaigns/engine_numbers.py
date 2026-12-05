@@ -39,16 +39,18 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Final, Literal, Protocol, runtime_checkable
+from typing import Any, Final, Literal, Protocol, cast, runtime_checkable
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import ProvisionedNumber
-from calevate_shared.engine_scope import scope_of
+from calevate_shared.engine_scope import engine_of_handle, scope_of
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
+from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.models import number_on_hold_sql, series_for_e164
 from apps.api.billing.number_rental import (
     RentalOutcome,
@@ -64,7 +66,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_engine, reachable_among
 from apps.api.engine.thinnest_numbers import (
     Attachment,
     AvailableCity,
@@ -78,6 +80,7 @@ from apps.api.engine.trial_line import TrialLineAgent
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.engine_workspace import (
+    WORKSPACE_ENGINES,
     active_workspaces,
     resolve_workspace,
 )
@@ -98,9 +101,12 @@ SyncOutcome = Literal[
 
 
 def engine_number_provider() -> str | None:
-    """The provider a number on THIS deployment's engine is recorded under, or None where
-    the engine records numbers under no provider of its own."""
-    return ENGINE_NUMBER_PROVIDER.get(get_settings().engine)
+    """The provider a number is recorded under on an engine whose numbers are rented in its own
+    console and attached by its own API, which is what this module drives (ThinnestAI); None
+    on any other. Bolna's and our own loop's numbers are bought and bound through
+    `VoiceEngine` (`service.route_inbound_numbers`)."""
+    name = acting_engine_name()
+    return ENGINE_NUMBER_PROVIDER.get(name) if name in WORKSPACE_ENGINES else None
 
 
 def _refuse_off_engine() -> ProblemError:
@@ -610,16 +616,30 @@ async def sync_number_attachment(session: AsyncSession, *, number_id: UUID) -> S
     `other_workspace` for a platform-held number bound to an agent that now lives in the
     client's own workspace — nobody answers it, and the admin screen names why.
     """
-    provider = engine_number_provider()
     row = (await session.execute(text(_ATTACHMENT_SQL), {"nid": number_id})).first()
-    if provider is None or row is None or row[1] != provider or not row[0]:
+    holder = engine_holding(row[1]) if row is not None else None
+    if row is None or not row[0] or row[1] is None:
         return "not_applicable"
+    if row[1] == engine_number_provider():
+        return await _sync_attachment(session, number_id=number_id, row=row)
+    # A number of an engine we have left stays there, attached to what its holder left behind
+    # to answer it (D-1097), for as long as that engine can be reached at all.
+    if holder not in WORKSPACE_ENGINES or reachable_among({holder}) is None:
+        return "not_applicable"
+    with on_engine(cast(EngineName, holder)):
+        return await _sync_attachment(session, number_id=number_id, row=row)
+
+
+async def _sync_attachment(session: AsyncSession, *, number_id: UUID, row: Any) -> SyncOutcome:
     number_ref = str(row[0])
+    ref = row[5]
+    if ref and engine_of_handle(str(ref), selected=get_settings().engine) != acting_engine_name():
+        ref = await kept_ref(session, engine=acting_engine_name(), like=str(ref))
     agent, calling = wanted_attachment(
         released=row[2] is not None or bool(row[8]),
         direction=row[3],
         status=row[4],
-        engine_agent_ref=row[5],
+        engine_agent_ref=ref,
         archived=row[6] is not None,
     )
     crossed = any(
@@ -1031,6 +1051,9 @@ async def lend_platform_line(number: str, agent_ref: str) -> bool:
     from an agent that "answers the phone", and an agent without a number of its own is
     published with none (F1), so without this every test call is refused with
     `calling_not_set_up` (incident 15 Oct 2026)."""
+    if acting_engine_name() in OWN_KEY_ENGINES:
+        # Our one account there: any of its agents presents any number it holds.
+        return True
     engine = _trial_line_engine()
     stage: _LendStage = "lend"
     try:
@@ -1355,7 +1378,7 @@ async def move_into_client_workspace(
         raise _refuse_off_engine()
     row = (await session.execute(text(_MOVABLE_SQL), {"nid": number_id, "p": provider})).first()
     if row is None or not row[0]:
-        raise ProblemError.not_found("phone_number", str(number_id))
+        raise ProblemError.not_found("Number", str(number_id))
     if row[1] is not None:
         raise ProblemError.conflict(
             "engine_number_released",

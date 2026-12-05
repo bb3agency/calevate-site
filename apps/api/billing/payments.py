@@ -540,8 +540,8 @@ def paise_to_inr(amount: Any) -> Decimal:
     if isinstance(amount, bool) or not isinstance(amount, int):
         raise ProblemError.business_rule(
             "payment_amount_unrecognized",
-            "The captured amount was not an integer number of paise.",
-            remediation="A payment amount must arrive as an integer; nothing was credited.",
+            "The captured amount was not a whole number of paise.",
+            remediation="Nothing was credited. Check the payment by hand before crediting it.",
         )
     if amount <= 0:
         raise ProblemError.business_rule(

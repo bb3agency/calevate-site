@@ -257,6 +257,8 @@ export const PROVIDER_LABELS: Readonly<Record<string, string>> = {
   cartesia: "Cartesia",
   gnani: "Gnani",
   thinnest: "ThinnestAI",
+  bolna: "Bolna",
+  pipecat: "Our own call loop",
 };
 
 export function providerLabel(provider: string): string {

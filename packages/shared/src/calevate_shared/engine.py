@@ -1,8 +1,7 @@
 """The VoiceEngine portability contract (TRD §5).
 
 Nothing outside `engine/` may import a vendor SDK or see a vendor payload shape.
-Both the `thinnest` and `fake` adapters must satisfy this Protocol and pass the
-conformance suite — the second adapter exists to keep the first one honest.
+Every adapter must satisfy this Protocol and pass the conformance suite.
 
 Everything an adapter ACCEPTS and everything it RETURNS is defined here, in our
 vocabulary. That is the whole trick: a second engine changes one package, not the
@@ -54,6 +53,7 @@ from calevate_shared.call_script import (
 from calevate_shared.calling_window import ist_wall_clock
 from calevate_shared.device_paths import depends_on_device, named_platforms
 from calevate_shared.events import (
+    CallBackupUsage,
     CallBilling,
     CallDirection,
     CallEvent,
@@ -62,6 +62,7 @@ from calevate_shared.events import (
     CallQuality,
     CallStatus,
     CallTimeline,
+    EngineProblemKind,
     NotPlacedReason,
     TranscriptTurn,
 )
@@ -157,11 +158,11 @@ NumberSeries = Literal["140", "160", "standard"]
 #: the conformance suite can compare them (an adapter that claims `hmac` and answers
 #: `none` is caught by a `==`, not by a reviewer).
 #:
-#: There is no source-IP member. The one engine that authenticated by egress address
-#: alone was the rented engine D-639 deleted; an allowlist is weaker evidence than a
-#: signature and an engine that needs one brings the member, its resolver and the
-#: receiver branch together.
-WebhookAuthMethod = Literal["hmac", "none"]
+#: `shared_secret` is an engine that signs nothing: the address it posts to carries a
+#: secret only we and it hold, and the sender must also be one of its published
+#: addresses. Weaker than a signature (a replay passes), which is why such an engine's
+#: deliveries are hints and the call is always read back with our key.
+WebhookAuthMethod = Literal["hmac", "shared_secret", "none"]
 
 #: Who chooses one speech/model leg.
 #:
@@ -367,6 +368,10 @@ class EngineCapabilities(BaseModel):
     #: still routes them, so one boolean for both would have made the engine that can do the
     #: half we need look like the engine that can do neither.
     inbound_binding: bool
+    #: Does deleting an agent here also delete the records and recordings of its calls? Then an
+    #: agent is deleted only once we hold our own copy of every one of them
+    #: (`reliability/agent_calls`).
+    agent_delete_removes_calls: bool = False
     #: Will `VoiceEngine.transfer` — a CONTROL-PLANE command issued from outside the call
     #: — actually work? False ⇒ it must refuse by name.
     #:
@@ -546,6 +551,12 @@ WEBHOOK_AUTH_BY_ENGINE: dict[str, WebhookAuthMethod] = {
     # `thinnest-findings/mirror/pages/api-reference/webhooks.md:36-39`). The check itself is
     # `calevate_shared.webhook_signature`, used by the adapter and the receiver alike.
     "thinnest": "hmac",
+    # Bolna signs nothing. A delivery is proved by the secret in the address we gave them
+    # and their published sending addresses, and is only ever a hint to read the call back
+    # with our key (D-1097).
+    "bolna": "shared_secret",
+    # Our own loop signs what it reports, so nothing arrives on this path for it.
+    "pipecat": "hmac",
 }
 
 
@@ -985,25 +996,17 @@ def keeps_default_temperature(model: str) -> bool:
     return spec is not None and TEMPERATURE_KEEP_DEFAULT in spec.traps
 
 
-#: Google's default temperature for a Gemini 3 model, the value `TEMPERATURE_KEEP_DEFAULT`
-#: asks to keep (its evidence, read 15 Oct 2026). Google repeats the advice for "earlier
-#: Gemini 3 models": "keep these parameters at their default values to avoid degraded
-#: reasoning performance" (aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026).
-GEMINI_3_DEFAULT_TEMPERATURE: Final = 1.0
-
-
 def call_temperature(cfg: AgentConfig) -> float:
-    """The wording temperature an agent's calls run at.
+    """The wording temperature an agent's calls run at: the console's
+    `thinnest_agent_temperature_tenths`, whichever model answers.
 
-    ThinnestAI cannot be told to send no temperature: its agent always holds one (0.3 unless
-    set) and passes it to our own Gemini key too (ThinnestAI, 28 Oct 2026). So an agent whose
-    calls run on our own model, where that model must keep Google's default, is published
-    with that default; every other agent runs at the console's `thinnest_agent_temperature_
-    tenths`, which governs ThinnestAI's own models.
+    ThinnestAI cannot be told to send no temperature: its agent always holds one and passes it
+    to our own Gemini key too (VENDOR-STATED 28 Oct 2026). D-1078 published our own Gemini 3
+    agents at Google's default 1.0 (`TEMPERATURE_KEEP_DEFAULT`); on the production call of
+    1 Dec 2026 such an agent opened nearly every reply with a reaction, re-asked the call-back
+    time three times and talked 85% of the call, so the console's figure governs again
+    (D-1088). Raising it for one model is a console change, not a code change.
     """
-    own = cfg.engine_own_model
-    if own and keeps_default_temperature(own):
-        return GEMINI_3_DEFAULT_TEMPERATURE
     return cfg.temperature
 
 
@@ -3376,18 +3379,36 @@ SCREEN_PLACE_RULE: Final = (
 ScreenVerb = Literal["tap", "click"]
 
 
+#: How a web address is said (D-1088). On the production call of 1 Dec 2026 the agent spelled
+#: "rytukhata.com" letter by letter in Telugu letters, the first time and again when the
+#: caller landed on another site: the bullet's own example was a spelled address and it
+#: allowed spelling "if they cannot find it". Now an address is its words, said once, and
+#: letters only when the caller asks for them (the 9 Nov 2026 sources: Retell's prompt
+#: situation guide, Phonic's spelling default).
+ADDRESS_RULE: Final = (
+    'Say a web address once, as its words read, "dot" as a word, no www; letter by letter '
+    "only if they ask you to spell it."
+)
+#: A web address written in a script or step: a word, a dot, then letters, no space.
+_WEB_ADDRESS: Final = re.compile(r"\b[A-Za-z0-9-]{2,}\.[A-Za-z]{2,24}\b")
+
+
 def screen_steps_bullet(language: str | None, verb: ScreenVerb = "tap") -> str:
     """The HOW TO SPEAK bullet a screen agent carries, with its language's spelled example."""
     example = spelled_address(language)
     spelled = f' ("{example}")' if example else ""
     return (
         f"- They follow you on their screen: one step a turn, naming what to {verb} once, "
-        "by its label word for word, never again in brackets or other letters. Say a web address "
-        "once, as it reads, no www: a word as a word, initials each by its English letter "
-        f'name in the call\'s letters, a comma between, "dot" as a word{spelled}. Spell a word '
-        "by letters only if they cannot find it, or send the link if a tool can. "
-        f"{SCREEN_PLACE_RULE}\n"
+        "by its label word for word, never again in brackets or other letters. "
+        f"{ADDRESS_RULE} Spelling, or initials: each by its English letter name in the "
+        f"call's letters, a comma between{spelled}. Not found? Ask what they see, or send "
+        f"the link if a tool can. {SCREEN_PLACE_RULE}\n"
     )
+
+
+def names_web_address(cfg: AgentConfig) -> bool:
+    """Whether the agent's script or steps write a web address it may have to say."""
+    return bool(_WEB_ADDRESS.search(f"{cfg.system_prompt or ''} {_steps_text(cfg)}"))
 
 
 def _steps_text(cfg: AgentConfig) -> str:
@@ -3465,9 +3486,10 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
         )
     elif not cfg.caller_has_screen:
         # A walk-through with the screen switch off still names buttons from its steps; the
-        # screen bullet, which carries this rule, is not there to say it.
+        # screen bullet, which carries this rule and the address rule, is not there to say it.
+        address = f" {ADDRESS_RULE}" if names_web_address(cfg) else ""
         for bullet in (_STEPS_BULLET, _SCRIPT_STEPS_BULLET):
-            guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}\n")
+            guidance = guidance.replace(bullet, f"{bullet[:-1]} {SCREEN_PLACE_RULE}{address}\n")
     if any(line.strip() == _ENDING_SECTION for line in script.splitlines()):
         guidance = guidance.replace(_CLOSE_BULLET, _SCRIPT_CLOSE_BULLET)
     return guidance
@@ -3542,12 +3564,14 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     # the model did not read any of those as facts it lacked. Every item is worded for any
     # business ("what is available", not one trade's projects or stock): this reaches every
     # agent, and a trade's own cautions come from its starter (`verticals.json` `caution`).
+    # "Does or needs" (D-1088): asked what an app was for, an agent listed what it does and
+    # added that it works offline, which "what something is" did not read as covering.
     return (
         "--- BUSINESS FACTS ---\n"
         f"{where} Say only what your facts or the caller said, never a guess: a place or "
         "address, what is available, a price, an offer, how long something takes, what "
-        "something is or how it is made, anything medical, legal or financial, how such "
-        "businesses usually work, a reassurance, or how they found you."
+        "something is, does or needs, or how it is made, anything medical, legal or "
+        "financial, how such businesses usually work, a reassurance, or how they found you."
         f"{'' if pack else _NAMES_RULE} Two possible answers? Ask which."
     )
 
@@ -3670,9 +3694,18 @@ OWN_RULES_HANDOVER_RULE: Final = (
 #: (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/voice.md:355-357`), and a
 #: rule a model reads last weighs more than one buried mid-prompt. The rules also stay in HOW
 #: TO SPEAK, which is what the practice chat reads (D-856); here they are a repeat on purpose.
+#: D-1088 adds what the production call of 1 Dec 2026 broke with every one of these rules
+#: already in HOW TO SPEAK: a reaction (OK, glad, good, no problem) before nearly every reply,
+#: replies of four and five sentences (the agent held 85% of the talk), "icon" and "Chrome"
+#: glossed again in English in brackets, the same "when are you free?" three times and the
+#: booked time twice in one reply, and a question the caller had answered asked again with
+#: an option added.
 TURN_START_REMINDER: Final = (
-    " Start every reply with its point, never with a word of agreement or praise. Say the "
-    "polite word at most once a reply, never right after a word that is already polite."
+    " Start every reply with its point, never with a word of agreement, thanks, praise or "
+    "comfort. Two short sentences at most, then stop. Say the polite word at most once a "
+    "reply, never right after a word that is already polite. Never write anything in "
+    "brackets; say each word once. Never repeat a sentence of this reply or your last one, "
+    "or ask again what they answered, even with an option added."
 )
 CALL_INSTRUCTIONS: Final = (
     "You are on a phone call, speaking out loud: the caller hears every word and sees "
@@ -3700,7 +3733,18 @@ _PHONE_TOUCH: Final = (
 _COMPUTER_TOUCH: Final = (
     " You cannot touch their computer: say what they click, never that you are doing it."
 )
+#: Read last on a call by an agent that walks callers through steps (D-1088). On the call of
+#: 1 Dec 2026 one turn said open Chrome, type the address, open it and tell me what you see,
+#: and the next named a "Tap here to install" button no step gave; PROCEDURE_LEAD and the
+#: place rule said both, mid-prompt.
+WALK_THROUGH_REMINDER: Final = (
+    " Give one action a turn, then stop for their answer. Name only a button or screen your "
+    "steps give; for anything else, ask what they see."
+)
+
+
 SCREEN_STEP_REMINDER: Final = (
+    f"{WALK_THROUGH_REMINDER}"
     " When they say a step is done, give the next one straight away, and never ask them to "
     f"tell you when it is done.{_PHONE_TOUCH}"
     ' A "no" or "why" that does not fit the step '
@@ -3717,11 +3761,20 @@ COMPUTER_SCREEN_CALL_INSTRUCTIONS: Final = SCREEN_CALL_INSTRUCTIONS.replace(
 )
 
 
-def call_instructions(cfg: AgentConfig) -> str:
-    """Our call frame for this agent, sent while `sends_our_call_rules` holds."""
+def _call_frame(cfg: AgentConfig) -> str:
     if not cfg.caller_has_screen:
-        return CALL_INSTRUCTIONS
+        # A screen agent's frame carries the walk-through reminder already.
+        walks = walks_callers_through(cfg)
+        return f"{CALL_INSTRUCTIONS}{WALK_THROUGH_REMINDER}" if walks else CALL_INSTRUCTIONS
     return SCREEN_CALL_INSTRUCTIONS if screen_on_phone(cfg) else COMPUTER_SCREEN_CALL_INSTRUCTIONS
+
+
+def call_instructions(cfg: AgentConfig) -> str:
+    """Our call frame for this agent, sent while `sends_our_call_rules` holds, then the
+    agent's own speech-habit block (`AgentConfig.speech_habits`, D-1089) last, where the
+    engine reads it after everything else on a call."""
+    frame = _call_frame(cfg)
+    return f"{frame} {cfg.speech_habits}" if cfg.speech_habits else frame
 
 
 def sends_our_call_rules(cfg: AgentConfig) -> bool:
@@ -3771,8 +3824,12 @@ NAME_RULE: Final = (
 #: "Book just what they say" (29 Nov 2026): told "call me back in two days", an
 #: agent booked ten in the morning, a time nobody said. Saying it back once is the tool's
 #: answer (`worker/in_call_tools`), read at the moment it applies.
+#: "Once" and the day-only offer (D-1088): on the call of 1 Dec 2026 the agent asked when the
+#: caller was free three times, then the time on Monday three times. A day alone now gets one
+#: concrete time from the call-back tool (`calling_window.offer_on_day`), asked once.
 CALL_BACK_TIME_RULE: Final = (
-    "- Later, a call back, or they will call? Ask the day and time; book just what they say."
+    "- Later, a call back, or they will call? Ask the day and time once; a day only? Book it "
+    "alone and ask the time the tool offers. Book only what they say or agree to."
 )
 
 #: The business's own questions are ASKED, not only listened for (D-969). On the Rytu Khata
@@ -3959,6 +4016,14 @@ DETAILS_LINE: Final = f"Details: {{{{{DETAILS_VARIABLE}}}}}"
 REASON_VARIABLE: Final = "call_reason"
 REASON_LINE: Final = f"Why this call: {{{{{REASON_VARIABLE}}}}}"
 
+#: What was said on this person's earlier calls with this agent, where the engine keeps no
+#: memory of its own and we supply it (`AgentConfig.caller_memory_from_our_calls`, D-1098):
+#: `12 Nov 2026: asked ...; 2 Nov 2026: ...`, newest first (`crm/caller_lookup.earlier_calls`).
+#: Longer than the other values, which are cut to ThinnestAI's 150 characters, because it is
+#: only ever sent to an engine with no such limit.
+EARLIER_CALLS_VARIABLE: Final = "earlier_calls"
+EARLIER_CALLS_LINE: Final = f"Earlier calls, newest first: {{{{{EARLIER_CALLS_VARIABLE}}}}}"
+
 #: What a placed call actually opened with (D-1026). One engine agent serves every dial of a
 #: campaign or line, and its START OF THE CALL quotes one greeting, while a dial may open with
 #: the campaign's second opening or a name check instead; quoting the wrong words told the
@@ -3986,6 +4051,7 @@ PLATFORM_CALL_VARIABLES: Final = frozenset(
         CALLER_HIDDEN_VARIABLE,
         SAID_FIRST_VARIABLE,
         SAID_FIRST_MORE_VARIABLE,
+        EARLIER_CALLS_VARIABLE,
     }
 )
 
@@ -4059,10 +4125,10 @@ def call_details_value(custom: dict[str, object] | None) -> str:
     return "; ".join(items)
 
 
-def call_variable_value(value: str) -> str:
-    """Any per-call value as one line within `CALL_VARIABLE_VALUE_MAX`, cut on a word: the
-    lead's name and the caller lookup's fields reach Place Call through this."""
-    return _clip(_one_line(value), CALL_VARIABLE_VALUE_MAX)
+def call_variable_value(value: str, limit: int = CALL_VARIABLE_VALUE_MAX) -> str:
+    """Any per-call value as one line within `limit`, cut on a word: the lead's name and the
+    caller lookup's fields reach Place Call through this."""
+    return _clip(_one_line(value), limit)
 
 
 def said_first_values(opening: str) -> dict[str, str]:
@@ -4087,6 +4153,10 @@ def phone_value(e164: str) -> str:
     return digits[2:] if e164.startswith("+91") and len(digits) == 12 else digits
 
 
+def _recalls_our_calls(cfg: AgentConfig) -> bool:
+    return cfg.caller_memory_enabled and cfg.caller_memory_from_our_calls
+
+
 def _this_call_section(cfg: AgentConfig) -> str:
     """The per-call values this agent's rules read."""
     lines = [
@@ -4094,6 +4164,7 @@ def _this_call_section(cfg: AgentConfig) -> str:
         NAME_LINE,
         *([PHONE_LINE, DETAILS_LINE, REASON_LINE, SAID_FIRST_LINE] if places_calls(cfg) else []),
         *([CALLER_HIDDEN_LINE] if cfg.forwarded_line else []),
+        *([EARLIER_CALLS_LINE] if _recalls_our_calls(cfg) else []),
     ]
     return "\n".join([THIS_CALL_HEADER, *lines])
 
@@ -4158,8 +4229,8 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
 
 
 #: The caller-memory layer, on an engine that keeps caller memory itself
-#: (`AgentConfig.caller_memory_in_engine`). Caller memory is the engine's alone (D-973): our
-#: own store of notes is gone, so an engine that keeps none gets no memory layer at all.
+#: (`AgentConfig.caller_memory_in_engine`) or on our own keys, where we give the model what
+#: our own calls say (`EARLIER_CALLS_LINE`). There is no separate store of notes (D-973).
 #: ThinnestAI's `pastConversations: "recap"` recaps earlier conversations and asks whether to
 #: carry on; on a call the agent places it answers the person's first words, then recaps
 #: (`thinnest-findings/mirror/snapshots/2026-10-29/pages/channels/voice.md:379-382`,
@@ -4675,20 +4746,21 @@ class AgentConfig(BaseModel):
     #: no-op. Populated by `agents/service.publish_agent` from `apps/api/actions` only when
     #: the agent's master "Enable API actions" switch is on.
     action_tools: tuple[ActionToolSpec, ...] = ()
-    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory itself is
-    #: the engine's (D-973); this switch is what the adapter tells it, plus
-    #: `ENGINE_MEMORY_RULE` in the prompt.
+    #: DOES THIS AGENT REMEMBER ITS CALLERS ACROSS CALLS (D-507/D-513)? The memory is the
+    #: engine's (D-973), which the adapter tells, or our own calls' summaries on an engine that
+    #: keeps none (D-1098); `ENGINE_MEMORY_RULE` goes in the prompt either way.
     #:
     #: The same flag governs auto-reschedule callbacks — the founder's copy calls memory
     #: and callbacks "two linked abilities, always on or off together", so there is ONE
     #: column (`agents.caller_memory_enabled`). A second switch is the thing this comment
     #: exists to stop somebody adding.
     caller_memory_enabled: bool = False
-    #: Does the ENGINE keep what earlier calls with this person said? Only then does an agent
-    #: remember anybody, and only then is `ENGINE_MEMORY_RULE` composed (D-814, D-973).
-    #: ThinnestAI (`voice.pastConversations`). Excluded from every dump for
-    #: `detect_machines`' reason.
+    #: Does the ENGINE keep what earlier calls with this person said (D-814, D-973)? ThinnestAI
+    #: (`voice.pastConversations`). Excluded from every dump for `detect_machines`' reason.
     caller_memory_in_engine: bool = Field(default=False, exclude=True)
+    #: Does each call bring what our own calls with this person said (`EARLIER_CALLS_LINE`)?
+    #: On an engine that keeps no memory of its own. Excluded for `detect_machines`' reason.
+    caller_memory_from_our_calls: bool = Field(default=False, exclude=True)
     #: THE HUMAN HANDOFF (D-533), or None for an agent that never hands a call over —
     #: which is every agent until a client configures a hunt list, and after hours for
     #: every agent that has one.
@@ -4712,8 +4784,8 @@ class AgentConfig(BaseModel):
     #: from the console switch, only on an engine that has one. Excluded from every dump for
     #: `detect_machines`' reason.
     engine_own_rules: bool = Field(default=False, exclude=True)
-    #: The engine's default call rules are replaced by ours (`CALL_INSTRUCTIONS`, D-850).
-    #: Read at publish from the console switch, only on an engine that has the field.
+    #: Calls run on our call rules (`CALL_INSTRUCTIONS`, D-850), in place of the engine's
+    #: defaults where it has any. Read at publish (`engine/hosted_platform.runs_our_call_rules`).
     #: Excluded from every dump for `detect_machines`' reason.
     engine_call_instructions: bool = Field(default=False, exclude=True)
     #: The client forwards a published number to its Calevate number (D-746): the agent
@@ -4725,6 +4797,13 @@ class AgentConfig(BaseModel):
     #: becomes `SCREEN_CALL_INSTRUCTIONS`. Excluded from every dump for `detect_machines`'
     #: reason; the prompt it composes is what publish and drift compare.
     caller_has_screen: bool = Field(default=False, exclude=True)
+    #: The habits this agent's own real calls showed, as one block of rules (D-1089,
+    #: `apps/api/agents/speech_heal`): the reply openers, endings, lines and words it kept
+    #: using. Composed after our call frame in `call_instructions`, so it reaches calls only
+    #: and only while `sends_our_call_rules` holds. Excluded from every dump for
+    #: `caller_has_screen`'s reason; the call rules it composes are what publish and drift
+    #: compare.
+    speech_habits: str = Field(default="", exclude=True)
     #: Hang up when an answering machine picks up an outbound call: the CLIENT's switch, off
     #: by default (founder decision 14, 10 Oct 2026; `lead_call_policies.detect_machines`).
     #: Only an engine with the setting reads it. Excluded from every dump for
@@ -5407,13 +5486,11 @@ def _start_of_call_section(cfg: AgentConfig) -> str:
 
 
 def _caller_memory_section(cfg: AgentConfig) -> str:
-    """The memory layer: the engine's own memory rule, or nothing.
-
-    Only an engine that keeps caller memory itself gives an agent any memory (D-973), so an
-    agent with the switch on, on an engine that keeps none, gets no layer rather than a
-    section describing a capability it does not have.
-    """
-    if cfg.caller_memory_enabled and cfg.caller_memory_in_engine:
+    """The rule for using what earlier calls said, or nothing for an agent told nothing of
+    them: a section describing a capability it does not have makes it claim one."""
+    if cfg.caller_memory_enabled and (
+        cfg.caller_memory_in_engine or cfg.caller_memory_from_our_calls
+    ):
         return ENGINE_MEMORY_RULE
     return ""
 
@@ -5886,16 +5963,11 @@ class CallContext(BaseModel):
     #: belongs only in a client's own workspace, never under the number a test rang.
     lead_name_files_contact: bool = True
     context_note: str | None = None
-    # NO `prior_call_summary`. It was declared here, was read by the Bolna adapter into a
-    # `user_data` dynamic variable, and was written by NOTHING in `apps/api` — the defect
-    # class CLAUDE.md's "leave no half-wired feature" rule exists for. Deleted rather than
-    # wired, because wiring it would have been the SECOND way to do one thing: the only
-    # producer of a prior-call summary is `crm.service.plan_callback`, which already folds
-    # it into `context_note` ("What happened last time: ...") after passing it through
-    # `redacted_summary`. A second channel for transcript-derived text into the prompt is
-    # a second channel that can forget the redaction — and this one had no producer to
-    # inherit it from, so the first caller to fill it would have shipped raw summary text
-    # to the engine and out of the agent's mouth (SEC-COMP §4).
+    #: What this person's earlier calls with this agent said, for an agent that remembers its
+    #: callers on an engine that keeps no memory (D-1098). One producer, so one place redacts
+    #: it: `crm/caller_lookup.earlier_calls`. `context_note` is the other text about an earlier
+    #: call, and says why THIS call is placed whether or not the agent remembers anybody.
+    earlier_calls: str = ""
     fields: dict[str, str] = Field(default_factory=dict)
     #: The person's row of the client's list, headers as written (`campaign_contacts.custom`,
     #: D-905); a call-back carries the row of the campaign contact it follows. An adapter
@@ -6294,6 +6366,14 @@ class HandoffLeg(BaseModel):
     #: The vendor's own word, kept verbatim for the operator. Not branched on.
     raw_status: str
     duration_s: int | None = None
+    #: How long the ENGINE was on the call before the person took the caller, on an engine
+    #: whose phone line is our own account's (D-1097). The call's `duration_s` is then the
+    #: caller's whole leg, and both legs after this are the line's price alone. None where the
+    #: engine bills the call to its end itself.
+    engine_left_after_s: int | None = None
+    #: Nobody picked up, and the caller came back and talked with the agent (D-1098). What they
+    #: agreed stands, so no call-back is booked on our own account.
+    talked_after: bool = False
     #: A SECOND recording of the same caller exists on the vendor's side.
     #:
     #: **IT IS NOW COPIED, RETAINED AND ERASED LIKE ANY OTHER RECORDING**, and this field
@@ -6377,9 +6457,14 @@ class ExecutionSnapshot(BaseModel):
     #: reported nothing (yet): a call it did not measure, one that never connected, or the
     #: moment a call ends before its figures are ready.
     quality: CallQuality | None = None
+    #: What went wrong on the call for the caller, on an engine that says so in the call's own
+    #: record rather than while the call is live (`EngineProblem` is the live one).
+    problem: EngineProblemKind | None = None
     #: The language-model tokens the call's replies used (D-764), our own model key's
     #: included. None when the engine reported nothing.
     llm_usage: CallLlmUsage | None = None
+    #: What stood in for a provider of ours that failed on this call, beside `llm_usage`.
+    backup_usage: list[CallBackupUsage] = Field(default_factory=list)
     #: Characters the engine sent to the voice to be spoken, cut-off sentences, greeting and
     #: fillers included: what a voice provider bills. None when the engine reported none.
     tts_characters: int | None = None
@@ -7406,6 +7491,8 @@ __all__ = [
     "DETAILS_LINE",
     "DETAILS_VARIABLE",
     "E164",
+    "EARLIER_CALLS_LINE",
+    "EARLIER_CALLS_VARIABLE",
     "EMBEDDING_MODELS",
     "ENGINE_MEMORY_RULE",
     "FACTS_INLINE_GUIDANCE",

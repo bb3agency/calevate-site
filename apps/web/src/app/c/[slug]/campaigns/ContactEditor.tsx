@@ -97,9 +97,8 @@ export function ContactEditor({
   const [pending, setPending] = useState<PendingFile | null>(null);
   const savedColumns = savedColumnsOf(useImportColumns(session).data);
   const saveColumns = useSaveImportColumns(session);
-  // A refused save only costs the remembered columns, so it is a toast, not a block.
   const saveColumnsFeedback = useActionFeedback(saveColumns, {
-    errorTitle: "Could not remember these columns",
+    errorTitle: "Your columns were not remembered",
   });
 
   const checked = useMemo(() => checkContacts(entries), [entries]);

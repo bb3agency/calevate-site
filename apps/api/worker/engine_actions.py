@@ -1,28 +1,38 @@
-"""`/v1/worker/engine-actions/{engine}/{tool}` — in-call tools reached as vendor actions.
+"""`/v1/worker/engine-actions/{engine}/{tool}` — in-call tools reached as requests from the
+engine running the call.
 
-On `ENGINE=thinnest` the agent calls our opt-out, call-back, call-back cancel and handoff
-tools as ThinnestAI custom actions (`reliability/engine_actions.py` registers them). The
-write each one makes is in `worker/in_call_tools.py`: every route below ends in one of its
-`*_for` functions, so there is one implementation of "add this caller to
+On every engine the agent calls our opt-out, call-back, call-back cancel, hand-over and
+knowledge search, and the client's own actions, at one address (`reliability/engine_actions.py`
+registers them). The write each one makes is in `worker/in_call_tools.py`: every route below
+ends in one of its `*_for` functions, so there is one implementation of "add this caller to
 the DNC list" and one of "book this call-back".
+
+THE ENGINE IN THE PATH IS THE ONE THE CALL IS ON, which need not be the one selected: a call
+that was running when an operator switched engines keeps its tools to its end (D-1097), and so
+does one on an agent whose route has since been retired. What ends that is the call ending.
 
 AUTHENTICATION, before anything is parsed. The action carries `X-Agent-Secret`, a value we
 minted per vendor agent and hold sealed on its `engine_agent_routes` row. The url names the
 vendor agent (`?agent=`), which selects the secret; the header is compared in constant
-time. Unknown agent, inactive route, no secret held and a wrong header all answer the same
-401 (agent/custom-api.md:127-134).
+time. Unknown agent, a retired route with no call named, no secret held and a wrong header all
+answer the same 401 (agent/custom-api.md:127-134).
 
-WHICH CALL. The platform names it twice, and neither is the model's: the `X-Call-Id` header
-it sends with every action call, and the `{{call.id}}` placeholder our body template
-carries as `call_id`. Dotted placeholders are filled by the platform "so a caller cannot
-talk the agent into sending a different one" (snapshots/2026-10-08/pages/agent/
-custom-api.md:84-119). So a call is identified when:
+WHICH CALL. The engine names it, never the caller:
+
+* ThinnestAI sends the `X-Call-Id` header and fills our body template's `{{call.id}}`;
+  "so a caller cannot talk the agent into sending a different one"
+  (snapshots/2026-10-08/pages/agent/custom-api.md:84-119).
+* Bolna fills the body's `call_id` and puts the running call's own id over whatever the model
+  wrote (`engine/bolna_actions`).
+* Our own loop sends either.
+
+So a call is identified when:
 
 1. the per-agent secret proves the request comes from this vendor agent's action;
-2. the header names a call, and the body's `call_id`, when filled, names the same one; and
-3. `GET /calls/{id}` shows that call is on THIS vendor agent and still ringing or
-   connected — so one agent's secret cannot act on another agent's call, and a replayed
-   request cannot act on a call that has ended.
+2. the request names a call, and where it does so twice the two agree; and
+3. the engine says that call is on THIS vendor agent and still ringing or connected
+   (`in_call_client(engine).call`) — so one agent's secret cannot act on another agent's call,
+   and a replayed request cannot act on a call that has ended.
 
 The number written to the DNC list or rung back is the VENDOR's record of who is on the
 line (`phone` on the call), never anything the model or the caller said.
@@ -65,9 +75,10 @@ import hmac
 import json
 import secrets
 from dataclasses import dataclass
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
+from calevate_shared.config import EngineName, source_addresses
 from calevate_shared.engine_scope import scope_of
 from calevate_shared.worker_api import (
     MAX_IDENTIFIER,
@@ -95,13 +106,12 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.in_call_client import InCallClient, in_call_client
 from apps.api.engine.thinnest_actions import (
     CALL_ID_FIELD,
     CALL_ID_HEADER,
     SECRET_HEADER,
     LiveCall,
-    ThinnestActions,
-    thinnest_actions,
 )
 from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
@@ -113,10 +123,13 @@ from apps.api.reliability.engine_actions import (
     CALLBACK_CANCEL,
     CLIENT_LEAF,
     HANDOFF,
+    KNOWLEDGE,
     OPT_OUT,
+    THINNEST,
     open_action_secret,
 )
 from apps.api.reliability.in_call_once import Family, once_per_call
+from apps.api.worker.in_call_knowledge import search_knowledge
 from apps.api.worker.in_call_tools import (
     OPTOUT_DONE_SAY,
     CallLocator,
@@ -126,7 +139,6 @@ from apps.api.worker.in_call_tools import (
     callback_booked_say,
     cancel_callback_for,
     record_opt_out_for,
-    refuse_wrong_engine,
     request_handoff_unplaced,
 )
 
@@ -137,7 +149,7 @@ router = APIRouter(prefix=ACTIONS_PATH, tags=["engine-actions"])
 _REF_MAX: Final = 128
 #: The largest body an action of ours can produce: six bounded strings in a JSON object.
 _BODY_MAX: Final = 8 * 1024
-_TOOLS: Final = frozenset({OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF})
+_TOOLS: Final = frozenset({OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF, KNOWLEDGE})
 #: A secret no route holds, compared against when there is nothing to compare, so an
 #: unknown agent costs the same comparison as a known one.
 _DECOY: Final = secrets.token_urlsafe(32)
@@ -199,6 +211,9 @@ class ActionRoute:
     #: acts on is stamped with it, as intake stamps it after the call.
     inbound_line_id: UUID | None = None
     campaign_id: UUID | None = None
+    #: False once the agent was unpublished or moved to another engine. A call it is still on
+    #: may act; nothing else may.
+    active: bool = True
 
 
 class _CallNotMatchedError(Exception):
@@ -218,9 +233,9 @@ async def _route_if_authentic(
                         "SELECT tenant_id, agent_id, action_secret_ciphertext, "
                         "action_secret_nonce, action_secret_dek_wrapped, "
                         "action_secret_dek_nonce, action_secret_kek_version, "
-                        "inbound_line_id, campaign_id "
+                        "inbound_line_id, campaign_id, active "
                         "FROM engine_agent_routes "
-                        "WHERE engine = :engine AND engine_agent_ref = :ref AND active"
+                        "WHERE engine = :engine AND engine_agent_ref = :ref"
                     ),
                     {"engine": engine, "ref": engine_agent_ref},
                 )
@@ -242,6 +257,7 @@ async def _route_if_authentic(
         agent_id=UUID(str(row[1])),
         inbound_line_id=UUID(str(row[7])) if row[7] is not None else None,
         campaign_id=UUID(str(row[8])) if row[8] is not None else None,
+        active=bool(row[9]),
     )
 
 
@@ -291,19 +307,24 @@ def _callback_request(args: dict[str, str], caller: CallerIdentityIn) -> Callbac
 WORKSPACE_ID_HEADER: Final = "X-Workspace-Id"
 
 
-def note_action_source(request: Request, route: ActionRoute) -> None:
-    """A SOFT check of where an authenticated action came from (D-743). ThinnestAI says its
-    action requests come from one fixed address (email of 11 Oct 2026, VENDOR-STATED; not
-    in the docs, read 11 Oct 2026), held in `thinnest_action_source_ips`. The per-agent
-    secret is the credential, so another address is served anyway and raises one alarm per
-    episode: refusing it would let a vendor renumbering silently stop bookings. The address
-    is the edge's (`client_request_ip`, never a raw X-Forwarded-For); when none is vouched
-    for, nothing is compared."""
-    allowed = {
-        part.strip()
-        for part in get_settings().thinnest_action_source_ips.split(",")
-        if part.strip()
-    }
+def _action_sources(engine: str) -> frozenset[str]:
+    """The addresses an engine says its action requests come from; empty when it names none.
+    ThinnestAI's is one fixed address (email of 11 Oct 2026, VENDOR-STATED); Bolna's are the
+    ones its webhooks come from (`tool-calling/custom-function-calls.md`, "Source IP
+    whitelist")."""
+    if engine == THINNEST:
+        stated = get_settings().thinnest_action_source_ips.split(",")
+        return frozenset(part.strip() for part in stated if part.strip())
+    return source_addresses(get_settings(), engine)
+
+
+def note_action_source(request: Request, engine: str, route: ActionRoute) -> None:
+    """A SOFT check of where an authenticated action came from (D-743). The per-agent secret
+    is the credential, so another address is served anyway and raises one alarm per episode:
+    refusing it would let a vendor renumbering silently stop bookings. The address is the
+    edge's (`client_request_ip`, never a raw X-Forwarded-For); when none is vouched for,
+    nothing is compared."""
+    allowed = _action_sources(engine)
     seen = client_request_ip(request)
     if not allowed or seen is None or seen in allowed:
         return
@@ -311,12 +332,12 @@ def note_action_source(request: Request, route: ActionRoute) -> None:
         "ROUTE_HANDLER",
         "engine_action_source_unexpected",
         detail=(
-            "an in-call action with a valid agent secret came from an address not on the "
-            "ThinnestAI list (thinnest_action_source_ips). It was served. If ThinnestAI has "
-            "moved, add the new address in the ops console; if not, rotate the agent's "
-            "secret by republishing it."
+            f"an in-call action with a valid agent secret came from an address not on the "
+            f"list we hold for this platform (engine={engine}). It was served. If the "
+            "platform has moved, add the new address in the ops console; if not, rotate the "
+            "agent's secret by republishing it."
         ),
-        episode="thinnest_action_source",
+        episode=f"{engine}_action_source",
         agent_id=str(route.agent_id),
     )
 
@@ -330,14 +351,21 @@ def workspace_matches(engine_agent_ref: str, header: str | None) -> bool:
     return expected is None or not claimed or claimed == expected
 
 
-def named_call_id(header: str | None, body_call_id: str | None) -> str | None:
+#: The engine that names the call in a header of its own on every request; on the others the
+#: body alone may name it.
+_HEADER_NAMES_CALL: Final = frozenset({THINNEST})
+
+
+def named_call_id(
+    header: str | None, body_call_id: str | None, *, engine: str = THINNEST
+) -> str | None:
     """The call the platform says this action came from, or None when it names none or
-    names two. The header is sent with every action call; the body's `call_id` is our
-    template's `{{call.id}}`, empty outside a call and absent from an older template."""
+    names two. The body's `call_id` is empty outside a call and absent from an older
+    template."""
     header_id = (header or "").strip()[:_REF_MAX] or None
     body_id = (body_call_id or "").strip()[:_REF_MAX] or None
     if header_id is None:
-        return None
+        return None if engine in _HEADER_NAMES_CALL else body_id
     if body_id is not None and body_id != header_id:
         return None
     return header_id
@@ -363,7 +391,7 @@ def _live_call_slow() -> ProblemError:
 
 
 async def resolve_live_call(
-    client: ThinnestActions, engine_agent_ref: str, call_id: str | None
+    client: InCallClient, engine_agent_ref: str, call_id: str | None
 ) -> LiveCall | None:
     """The call `call_id` names, when it is live on THIS vendor agent; else None. Raises
     `ProblemError` when the platform cannot say inside `LIVE_CALL_BUDGET_S`."""
@@ -510,14 +538,13 @@ CALLBACK_FAMILY: Final = Family(
 )
 
 
-@router.post("/{engine}/{tool}", include_in_schema=False)
-async def engine_action(
-    request: Request,
-    engine: Annotated[str, Path(max_length=32)],
-    tool: Annotated[str, Path(max_length=32)],
-    agent: Annotated[str, Query(max_length=_REF_MAX)] = "",
-) -> JSONResponse:
-    """One in-call tool, called by the voice platform on behalf of its agent."""
+def _client_of(engine: str) -> InCallClient:
+    # A route row exists only for an engine `in_call_client` answers for.
+    return in_call_client(cast("EngineName", engine))
+
+
+async def _admitted(request: Request, engine: str, agent: str) -> ActionRoute | JSONResponse:
+    """The route a request may act for, or the 401 every other request gets."""
     route = await verify_agent_secret(engine, agent, request.headers.get(SECRET_HEADER))
     if route is None:
         log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
@@ -537,9 +564,43 @@ async def engine_action(
             agent_id=str(route.agent_id),
         )
         return JSONResponse(_UNAUTHORISED, status_code=401)
-    note_action_source(request, route)
-    if get_settings().engine != engine:
-        raise refuse_wrong_engine()
+    note_action_source(request, engine, route)
+    return route
+
+
+def _note_unnamed_call(
+    engine: str, route: ActionRoute, *, call_id: str | None, sent: dict[str, str]
+) -> None:
+    """One alarm when an agent's tool asks for something and names no call. On these engines
+    the call id is a value the engine fills into a body we wrote, so a request with the model's
+    words and no call means it stopped filling it, and every opt-out and booking answers "could
+    not be done" from then on. Our own probe sends an empty body."""
+    if call_id is not None or not sent or engine in _HEADER_NAMES_CALL:
+        return
+    alert(
+        "ROUTE_HANDLER",
+        "engine_action_call_unnamed",
+        detail=(
+            f"an in-call action from engine={engine} carried its values and not the call it "
+            "was made on, so nothing could be done. Check the tool's body on a live agent and "
+            "the platform's changelog."
+        ),
+        episode=f"{engine}_call_unnamed",
+        agent_id=str(route.agent_id),
+    )
+
+
+@router.post("/{engine}/{tool}", include_in_schema=False)
+async def engine_action(
+    request: Request,
+    engine: Annotated[str, Path(max_length=32)],
+    tool: Annotated[str, Path(max_length=32)],
+    agent: Annotated[str, Query(max_length=_REF_MAX)] = "",
+) -> JSONResponse:
+    """One in-call tool, called by the voice platform on behalf of its agent."""
+    route = await _admitted(request, engine, agent)
+    if isinstance(route, JSONResponse):
+        return route
     if tool not in _TOOLS:
         raise ProblemError(
             kind="not_found",
@@ -557,7 +618,20 @@ async def engine_action(
             detail="The action body must be a JSON object of short text values.",
         )
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": tool}
-    call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD))
+    call_id = named_call_id(
+        request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD), engine=engine
+    )
+    if call_id is None and not route.active:
+        log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
+        return JSONResponse(_UNAUTHORISED, status_code=401)
+    _note_unnamed_call(engine, route, call_id=call_id, sent=args)
+    if tool == KNOWLEDGE:
+        # Before the call is read back: it writes nothing, tells only what this business has
+        # published, and every moment of it is a caller waiting. A test chat gets the real
+        # answer for the same reason.
+        return JSONResponse(
+            await search_knowledge(tenant_id=route.tenant_id, question=args.get("question") or "")
+        )
     if is_test_chat(request.headers.get(TEST_CHAT_HEADER)) and not (
         tool == OPT_OUT and call_id is not None
     ):
@@ -603,7 +677,7 @@ async def engine_action(
         # caller on a real call hears; the status says it was a test.
         log.info("engine_action_test_chat", extra=ids)
         return _answer(TEST_CHAT_OPT_OUT_STATUS, OPTOUT_DONE_SAY)
-    client = thinnest_actions()
+    client = _client_of(engine)
     try:
         live = await resolve_live_call(client, agent, call_id)
     except ProblemError as exc:
@@ -679,25 +753,9 @@ async def client_action(
     workspace, the engine, then the live call. What runs is decided by
     `actions/in_call.run_in_call_action`, the one door a client action runs through.
     """
-    route = await verify_agent_secret(engine, agent, request.headers.get(SECRET_HEADER))
-    if route is None:
-        log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
-        return JSONResponse(_UNAUTHORISED, status_code=401)
-    if not workspace_matches(agent, request.headers.get(WORKSPACE_ID_HEADER)):
-        alert(
-            "ROUTE_HANDLER",
-            "engine_action_workspace_mismatch",
-            detail=(
-                "a client's in-call action arrived with this agent's secret but from a "
-                "different voice platform workspace than the agent lives in, and was refused. "
-                "Republish the agent to re-register its actions."
-            ),
-            agent_id=str(route.agent_id),
-        )
-        return JSONResponse(_UNAUTHORISED, status_code=401)
-    note_action_source(request, route)
-    if get_settings().engine != engine:
-        raise refuse_wrong_engine()
+    route = await _admitted(request, engine, agent)
+    if isinstance(route, JSONResponse):
+        return route
     raw = await request.body()
     args = _arguments(raw) if len(raw) <= _CLIENT_BODY_MAX else None
     if args is None:
@@ -708,17 +766,23 @@ async def client_action(
             detail="The action body must be a JSON object of short text values.",
         )
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": "client"}
+    call_id = named_call_id(
+        request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None), engine=engine
+    )
+    if call_id is None and not route.active:
+        log.warning("engine_action_unauthorised", extra={"engine": engine[:32]})
+        return JSONResponse(_UNAUTHORISED, status_code=401)
+    _note_unnamed_call(engine, route, call_id=call_id, sent=args)
     if is_test_chat(request.headers.get(TEST_CHAT_HEADER)):
         # A test chat (F6): the client's systems are not reached and nothing is queued.
         log.info("engine_action_test_chat", extra=ids)
         return _answer(TEST_CHAT_CLIENT_STATUS, TEST_CHAT_CLIENT_SAY)
-    call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None))
     if call_id is None:
         # The vendor's own test (`POST …/actions/{id}/test`) has no conversation and so no
         # call id: answered without running anything, because a client action writes to
         # the client's systems and a test from the vendor console is not their instruction.
         return _answer("no_call", NO_CALL_SAY)
-    client = thinnest_actions()
+    client = _client_of(engine)
     try:
         live = await resolve_live_call(client, agent, call_id)
     except ProblemError as exc:

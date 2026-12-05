@@ -1,0 +1,43 @@
+{
+  "about": "What our own call loop says when something behind it fails, and the voice it says it in when the agent's own voice is the thing that failed. Each line is keyed by a language's BCP-47 tag; a language with no line here hears the English one. The Telugu and Hindi lines were drafted by a machine and wait for the founder's wording, like the entries of spoken_lines.json marked needs_native_review.",
+  "review": "needs_native_review",
+  "lines": {
+    "say_again": {
+      "use": "The agent's answer did not come. Asks the caller to repeat, so the next turn is a fresh try.",
+      "by_language": {
+        "en-IN": "Sorry, I missed that. Could you say it once more?",
+        "te-IN": "సారీ అండి, సరిగ్గా వినపడలేదు. ఇంకోసారి చెప్తారా?",
+        "hi-IN": "सॉरी जी, ठीक से सुनाई नहीं दिया। एक बार फिर बोलेंगे?"
+      }
+    },
+    "trouble": {
+      "use": "The call cannot go on. Said last, then the line is closed.",
+      "by_language": {
+        "en-IN": "Sorry, there is a problem with our line. We have to end this call here.",
+        "te-IN": "సారీ అండి, మా లైన్‌లో ప్రాబ్లమ్ ఉంది. ఈ కాల్ ఇక్కడ ఆపాల్సి వస్తోంది.",
+        "hi-IN": "सॉरी जी, हमारी लाइन में दिक्कत है। यह कॉल यहीं रोकनी पड़ेगी।"
+      }
+    },
+    "time_up": {
+      "use": "The call reached the longest it may run. Said last, then the line is closed.",
+      "by_language": {
+        "en-IN": "Sorry, I have to end this call now. Thank you for talking to us.",
+        "te-IN": "సారీ అండి, ఈ కాల్ ఇప్పుడు ఆపాలి. మాతో మాట్లాడినందుకు థాంక్యూ.",
+        "hi-IN": "सॉरी जी, अब यह कॉल रोकनी होगी। हमसे बात करने के लिए थैंक यू।"
+      }
+    },
+    "cannot_share": {
+      "use": "Said in place of a reply that began to read the agent's own instructions out (D-674).",
+      "by_language": {
+        "en-IN": "Sorry, I can't share that. Is there anything else I can help you with?",
+        "te-IN": "సారీ అండి, ఆ వివరాలు నేను చెప్పలేను. ఇంకేమైనా హెల్ప్ కావాలా?",
+        "hi-IN": "सॉरी जी, यह जानकारी नहीं बताई जा सकती। और कोई मदद चाहिए?"
+      }
+    }
+  },
+  "stand_in_voice": {
+    "use": "The Sarvam voice that says the last line of a call whose own voice failed. A bulbul:v3 voice speaks every language the platform offers (own-loop-findings/2026-12-02/sarvam/api-reference_text-to-speech_convert.md).",
+    "model": "bulbul:v3",
+    "speaker": "priya"
+  }
+}

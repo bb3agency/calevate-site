@@ -14,6 +14,7 @@
 import { formatINR } from "@/components/ui";
 import type { ActionTool, ActionToolInput } from "@/lib/api/actions";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import type { VerticalExamples } from "@/lib/verticalExamples";
 
 import type { DraftParam, Kind, Provider } from "./params";
@@ -255,12 +256,6 @@ export function uniqueName(base: string, taken: readonly string[], keep?: string
     const candidate = `${base}_${i}`;
     if (!used.has(candidate)) return candidate;
   }
-}
-
-/** A tool's machine name read as words: `find_free_times` → "Find free times". */
-export function humanName(name: string): string {
-  const words = name.replace(/_/g, " ").replace(/\s+/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }
 
 /** What the agent is told to do, per job, before the owner changes it. */
@@ -630,7 +625,7 @@ export function toolTitle(tool: Pick<ActionTool, "kind" | "name">): string {
     // `\\d`: in a template literal `\d` is just "d", which made the pattern `_d+`.
     if (tool.name === base || new RegExp(`^${base}_\\d+$`).test(tool.name)) return job.title;
   }
-  return humanName(tool.name);
+  return plainWords(tool.name);
 }
 
 /** Jobs that stay in the catalogue once set up: each instance is a different system. */

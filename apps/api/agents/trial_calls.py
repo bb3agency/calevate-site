@@ -1,7 +1,9 @@
 """Free-trial TEST CALLS: one outbound call to a number the client types (D-697).
 
 A trial account has no number of its own, so every test call rings from ONE shared Calevate
-number held in our developer workspace (`Settings.trial_caller_number`). The order:
+number (`Settings.trial_caller_number`): held in our developer workspace on ThinnestAI, and in our
+one account on Bolna and our own loop, where any agent may call out on it and step 2's lending
+does nothing. The order:
 
 1. the dial gate, `compliance.service.check_dispatch(trial_call=True)`, which asks the trial's
    own limits (ended, free minutes, today's cap) beside the ordinary rules: the halt, the
@@ -37,11 +39,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
-from typing import Any, Final, Literal, TypeVar
+from functools import wraps
+from typing import Any, Final, Literal, TypeVar, cast
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,7 +66,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_engine
 from apps.api.engine.outage import counts_as_engine_down, dial_hold_refusal, note_dial_failure
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ingest.service import normalize_phone
@@ -79,8 +83,8 @@ log = get_logger(__name__)
 
 TRIAL_CALL_ROUTE: Final = "/v1/trial/calls"
 
-#: Trial calls ring from a number held on ThinnestAI; no other engine carries them.
-TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"})
+#: The engines a test call can ring on: every one that places real calls.
+TRIAL_CALL_ENGINES: Final = frozenset({"thinnest"}) | OWN_KEY_ENGINES
 
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
@@ -136,10 +140,15 @@ async def note_publish_failure(exc: BaseException) -> None:
         await note_dial_failure()
 
 
+def own_number_calls_placeable() -> bool:
+    """Can the engine in use place a paying client's test call from the client's own number?"""
+    return acting_engine_name() in TRIAL_CALL_ENGINES
+
+
 def trial_calling_ready() -> bool:
     """Is test calling set up on this deployment: the right engine and a shared number?"""
     settings = get_settings()
-    return settings.engine in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
+    return acting_engine_name() in TRIAL_CALL_ENGINES and bool(settings.trial_caller_number)
 
 
 def _bad_number() -> ProblemError:
@@ -206,6 +215,33 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
         )
 
 
+def _on_the_tested_engine[**P](
+    place: Callable[P, Awaitable[TrialCallResult]],
+) -> Callable[P, Coroutine[Any, Any, TrialCallResult]]:
+    """Judge and place a test call on the engine the tested agent, line or campaign is on: one
+    being tried on another engine is heard there (D-1097). Read in the client's own session,
+    because an operator's test call arrives in another."""
+
+    @wraps(place)
+    async def placed(*args: P.args, **kwargs: P.kwargs) -> TrialCallResult:
+        from apps.api.agents.service import engine_of_holder
+
+        named = cast(dict[str, Any], kwargs)
+        tenant_id = named.get("tenant_id") or named["principal"].tenant_id
+        async with tenant_session(tenant_id) as session:
+            engine = await engine_of_holder(
+                session,
+                agent_id=named["agent_id"],
+                line_id=named.get("line_id"),
+                campaign_id=named.get("campaign_id"),
+            )
+        with on_engine(engine):
+            return await place(*args, **kwargs)
+
+    return placed
+
+
+@_on_the_tested_engine
 async def place_trial_call(
     session: AsyncSession,
     *,
@@ -280,9 +316,7 @@ async def place_trial_call(
         or not paid_account
         or await _tests_on_shared_line(session, line_id=line_id, campaign_id=campaign_id)
     )
-    if not (
-        trial_calling_ready() if on_trial_line else get_settings().engine in TRIAL_CALL_ENGINES
-    ):
+    if not (trial_calling_ready() if on_trial_line else own_number_calls_placeable()):
         return TrialCallResult(
             status="blocked", blocked_reason=NOT_READY_REASON, blocked_rule=NOT_READY_RULE
         )
@@ -757,6 +791,7 @@ __all__ = [
     "TRIAL_CALL_ENGINES",
     "TRIAL_CALL_ROUTE",
     "TrialCallResult",
+    "own_number_calls_placeable",
     "place_trial_call",
     "trial_calling_ready",
 ]

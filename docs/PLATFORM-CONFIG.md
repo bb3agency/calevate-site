@@ -248,9 +248,9 @@ it is, and drops it from other agents' extra languages at their next publish.
 accounts, which are offered each staged language whose sentences are reviewed, for the test call
 OPERATIONS §2 L-1 to L-4 require. Never a paying client's account.
 D-746 adds three console-managed settings, all applying live. Under Calling limits, Free-trial
-test calls: `forwarding_test_second_number` (optional, +91 form) is the second developer-
-workspace number a forwarding test rings a client's published number from, so two calls reach
-it at once; it must be held in our developer workspace, recorded against no client and differ
+test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
+a forwarding test rings a client's published number from, so two calls reach it at once; it must
+be held in our own account on the engine in use (D-1098), recorded against no client and differ
 from `trial_caller_number` (OPERATIONS §2 gate F-5; unset, a test places one call and reports
 concurrency untested); `forwarding_test_daily_cap` (default 3, 1..20) is how many forwarding
 tests one client may run per IST day. Under Notifications, WhatsApp: `whatsapp_message_inr`
@@ -294,7 +294,16 @@ D-985 (12 Nov 2026) adds these under Auto-healer, Fixing mistakes in scripts, al
 by the `call_mistake_fix` playbook (`apps/workers/mistake_fix.py`):
 `call_mistake_fix_max_attempts` (default 2) drafts per agent and mistake;
 `call_mistake_fix_wait_minutes` (30) between looks while a fix waits; and
-`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1005 retired
+`call_mistake_fix_max_waits` (48) looks before a person is asked. D-1089 (2 Dec 2026) adds
+these under Auto-healer, Fixing speech habits in agents, all live, read by the
+`speech_habit_fix` playbook (`apps/workers/speech_heal.py`): `speech_heal_min_calls` (2, 1 to
+50) calls a habit must show on since the agent's block in force before the block is written
+with it; `speech_heal_watch_calls` (8, 2 to 100) calls watched after a block goes in;
+`speech_heal_fixed_max_calls` (1, 0 to 50) of those that may still show a habit for it to
+count as fixed; `speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other
+mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,500) the
+longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
+its habits' words. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
 fix the healer put live itself. D-989 (13 Nov 2026) adds `script_mistake_repair_passes` (2,
 live), the repair rounds Pip may spend on the lines the mistake checks still find in a script
@@ -310,6 +319,8 @@ Turn it off before launch.
 `campaign_script_repair_rounds` (2, 1 to 5, live) is how many times Pip may repair a campaign
 script it wrote before giving up; the standby is never asked, since its 4,096-token ceiling cuts a
 whole Telugu script off (`apps/workers/campaign_script.py`).
+`caller_memory_calls_recalled` (3, 1 to 10, live, D-1098) is how many of a person's last calls an
+agent that remembers callers is told about, on an engine that keeps no memory of its own.
 D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:
 under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice_fallback.py`)
 `healer_voice_probe_max_chars` (40), `healer_voice_probe_minutes` (10),

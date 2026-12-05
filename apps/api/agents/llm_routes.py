@@ -46,7 +46,7 @@ from apps.api.agents.llm_models import (
     QUOTED_CALL_MINUTES,
     LlmModelSource,
     available_models,
-    resolve_llm_model,
+    resolve_call_model,
     unofferable_reason,
     validate_llm_model,
 )
@@ -70,6 +70,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 
@@ -240,7 +241,7 @@ _ORG_DEFAULT = "SELECT id, default_llm_model FROM organizations WHERE deleted_at
 #: The operator's per-agent view. Bounded by the roster's own limit, archived agents left
 #: out as the roster leaves them out.
 _AGENT_MODELS = (
-    "SELECT id, llm_model FROM agents WHERE deleted_at IS NULL AND status <> 'archived' "
+    "SELECT id, llm_model, engine FROM agents WHERE deleted_at IS NULL AND status <> 'archived' "
     "ORDER BY created_at LIMIT :limit"
 )
 
@@ -248,7 +249,7 @@ _AGENT_MODELS = (
 async def _org_default(session: AsyncSession) -> tuple[UUID, str | None]:
     row = (await session.execute(text(_ORG_DEFAULT))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return UUID(str(row[0])), row[1]
 
 
@@ -264,12 +265,14 @@ async def _upgrade_surcharge(session: AsyncSession, tenant_id: UUID) -> Decimal:
 async def _read_defaults(session: AsyncSession) -> LlmDefaultsOut:
     """The admin realm's reader: real models, with the operator's ground on a blocked row."""
     tenant_id, chosen = await _org_default(session)
-    resolved = resolve_llm_model(agent_model=None, organization_model=chosen)
+    resolved = resolve_call_model(
+        get_settings().engine, agent_model=None, organization_model=chosen
+    )
     upgrade = await _upgrade_surcharge(session, tenant_id)
     agent_rows = (await session.execute(text(_AGENT_MODELS), {"limit": AGENT_ROSTER_LIMIT})).all()
     agents = []
-    for agent_id, own in agent_rows:
-        in_force = resolve_llm_model(agent_model=own, organization_model=chosen)
+    for agent_id, own, engine in agent_rows:
+        in_force = resolve_call_model(engine, agent_model=own, organization_model=chosen)
         agents.append(
             AgentLlmModelOut(
                 agent_id=agent_id,
@@ -304,7 +307,9 @@ async def _read_defaults(session: AsyncSession) -> LlmDefaultsOut:
 async def _read_client_defaults(session: AsyncSession) -> ClientLlmDefaultsOut:
     """The client realm's reader: tiers, and the client's sentence on a blocked row."""
     tenant_id, chosen = await _org_default(session)
-    resolved = resolve_llm_model(agent_model=None, organization_model=chosen)
+    resolved = resolve_call_model(
+        get_settings().engine, agent_model=None, organization_model=chosen
+    )
     upgrade = await _upgrade_surcharge(session, tenant_id)
     effective = tier_of_model(resolved.model)
     if effective is None:
@@ -361,7 +366,7 @@ _INHERITING_LIVE_AGENT = (
 async def _locked_org_default(session: AsyncSession) -> str | None:
     current = (await session.execute(text(_ORG_MODEL_FOR_UPDATE))).first()
     if current is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return None if current[0] is None else str(current[0])
 
 

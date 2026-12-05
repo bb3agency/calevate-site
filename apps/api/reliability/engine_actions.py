@@ -1,11 +1,12 @@
 """Per-agent in-call actions: registered at publish, kept in shape, removed at unpublish.
 
-On `ENGINE=thinnest` the in-call tools (opt-out, call-back, call-back cancel) are ThinnestAI
-custom actions: HTTPS calls from their platform to `worker/engine_actions.py`, carrying a
-header whose value is ours (`engine/thinnest_actions.py` cites the vendor shapes). One
-function answers "make this agent's actions exist, be ours and be switched on", and the
-publish path and the drift sweep both use it, as `engine_webhooks.ensure_agent_webhook`
-does for the results endpoint.
+On every engine that runs our agents the in-call tools (opt-out, call-back, call-back cancel,
+the client's own, and the knowledge search where the engine has none) are HTTPS calls from
+that engine to `worker/engine_actions.py`, carrying a header whose value is ours. WHAT they
+are is decided here and is one set on every engine (`definitions`); HOW an engine is told is
+`engine/in_call_client`. One function answers "make this agent's actions exist, be ours and
+be switched on", and the publish path and the drift sweep both use it, as
+`engine_webhooks.ensure_agent_webhook` does for the results endpoint.
 
 THE SECRET. Minted here (`secrets.token_urlsafe`), sealed under `PLATFORM_KEK` on the
 agent's `engine_agent_routes` row (migration e8a4c2f17b39) and sent as the action header.
@@ -42,10 +43,11 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
+from calevate_shared.config import SELECTABLE_ENGINES, EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,20 +59,18 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.session import tenant_session
-from apps.api.engine.thinnest_actions import (
-    ActionDefinition,
-    ActionParam,
-    ThinnestActions,
-    thinnest_actions,
-)
+from apps.api.engine.hosted_platform import OWN_KNOWLEDGE_TOOL, hosted_agent_limits
+from apps.api.engine.in_call_client import InCallClient, WritesActionsTogether, in_call_client
+from apps.api.engine.thinnest_actions import ActionDefinition, ActionParam
 from apps.api.team_alerts import service as team_alerts
 
 log = get_logger(__name__)
 
 THINNEST: Final = "thinnest"
 
-#: Engines whose in-call tools are vendor-side actions calling our API.
-ACTION_ENGINES: Final = frozenset({THINNEST})
+#: Engines whose in-call tools are requests to our API: every engine that runs real calls.
+#: `fake` runs none.
+ACTION_ENGINES: Final = frozenset(SELECTABLE_ENGINES) - {"fake"}
 
 #: Where the actions land: `/v1/worker/` is already the in-call write surface (its rate
 #: profile, its load-shed exemption and its nginx zone are what a caller waiting on a tool
@@ -87,12 +87,16 @@ OPT_OUT: Final = "opt-out"
 CALLBACK: Final = "callback"
 CALLBACK_CANCEL: Final = "callback-cancel"
 HANDOFF: Final = "handoff"
+KNOWLEDGE: Final = "knowledge"
 ACTION_NAMES: Final[dict[str, str]] = {
     OPT_OUT: "add_number_to_do_not_call",
     CALLBACK: "arrange_return_call",
     CALLBACK_CANCEL: "cancel_return_call",
     HANDOFF: "connect_to_staff_member",
 }
+#: The search of the business's knowledge. Apart from the set above because only an engine
+#: with no search of its own is given it, and on ThinnestAI the name is the built-in one's.
+KNOWLEDGE_ACTION_NAME: Final = OWN_KNOWLEDGE_TOOL
 #: The names registered before 10 Oct 2026. An agent published under them may still hold
 #: them, so publishing and retiring remove them as ours.
 LEGACY_ACTION_NAMES: Final = frozenset(
@@ -114,8 +118,9 @@ _OPT_OUT_DESCRIPTION = (
 #: morning on its own (Rytu Khata call of 29 Nov 2026), reading "resolve it yourself" as leave
 #: to choose. Resolving is only turning their words into a date and a clock time.
 _CALLBACK_DESCRIPTION = (
-    "Book a call back for this caller. Ask which day and time suit them; given only one, ask "
-    "for the other. Book exactly what they said, never a day or time they did not say, as a "
+    "Book a call back for this caller. Ask once which day and time suit them, never again. "
+    "Given a day only, call it with that day and the time left empty: the answer offers a "
+    "time to ask once. Book only what they said or agreed to, as a "
     "calendar date (YYYY-MM-DD) and a 24-hour time (HH:MM) in Indian time; never pass their "
     "words. Call it FIRST with confirmed set to no, before you say any time yourself; say the "
     "answer's time to them once, and only when they agree call it again with confirmed set to "
@@ -130,13 +135,44 @@ _CALLBACK_CANCEL_DESCRIPTION = (
 )
 
 
-def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, ...]:
-    """The actions this vendor agent should hold, in a fixed order."""
+_KNOWLEDGE_DESCRIPTION = (
+    "Search this business's own knowledge: what it sells and what that costs, its rules and "
+    "offers, its people and places, and how things are done. Call it before you say you do "
+    "not know something about the business, and before you state a fact your instructions do "
+    "not give. Do what the answer's 'say' tells you."
+)
+
+
+def _url(engine: str, engine_agent_ref: str, leaf: str) -> str:
     base = (get_settings().engine_actions_base_url or "").strip().rstrip("/")
     query = urlencode({AGENT_QUERY_PARAM: engine_agent_ref})
+    return f"{base}{ACTIONS_PATH}/{engine}/{leaf}?{query}"
+
+
+def knowledge_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
+    """The search of the business's knowledge, on an engine with none of its own. The question
+    is asked for in English because our store holds an English line beside every passage and a
+    caller's own language may share no word with it (`retrieval/pgvector`)."""
+    return ActionDefinition(
+        name=KNOWLEDGE_ACTION_NAME,
+        description=_KNOWLEDGE_DESCRIPTION,
+        url=_url(engine, engine_agent_ref, KNOWLEDGE),
+        parameters=(
+            ActionParam(
+                "question",
+                "What to look up, in plain English, with every name the caller said (a "
+                "product, a place, a person).",
+                True,
+            ),
+        ),
+    )
+
+
+def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, ...]:
+    """The actions every agent holds, in a fixed order."""
 
     def url(leaf: str) -> str:
-        return f"{base}{ACTIONS_PATH}/{engine}/{leaf}?{query}"
+        return _url(engine, engine_agent_ref, leaf)
 
     return (
         ActionDefinition(
@@ -167,8 +203,9 @@ def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, .
                 ),
                 ActionParam(
                     "callback_time",
-                    "The time, as HH:MM on a 24-hour clock, Indian time. 4 PM is 16:00.",
-                    True,
+                    "The time, as HH:MM on a 24-hour clock, Indian time. 4 PM is 16:00. Empty "
+                    "when they gave a day only.",
+                    False,
                 ),
                 ActionParam(
                     "confirmed",
@@ -200,14 +237,6 @@ def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, .
 #: also how a held vendor action is recognised as one WE registered for a client, whatever
 #: host `ENGINE_ACTIONS_BASE_URL` named when it was made.
 CLIENT_LEAF: Final = "client"
-
-#: How many of a client's during-call actions one agent may carry on ThinnestAI. The vendor
-#: says "Eight tools per agent" and that its calendar and spreadsheet switches "share one
-#: budget: eight on at once" (snapshots/2026-10-08/pages/agent/actions.md:55-57, :213); the
-#: pages do not say whether custom actions count toward it. Our three platform actions plus
-#: four of the client's is seven — UNKNOWN whether the built-in tools also count (OPERATIONS
-#: gate A-6). Refused here by name rather than discovered as a vendor 400 at publish.
-THINNEST_CLIENT_ACTIONS_MAX: Final = 4
 
 #: Appended to every client action's description: platform text that tells the model to
 #: follow the answer's `say`, as our own actions do, so a client's description cannot leave
@@ -259,15 +288,19 @@ def is_client_action(engine: str, url: str) -> bool:
 
 
 def client_action_url(engine: str, engine_agent_ref: str, name: str) -> str:
-    base = (get_settings().engine_actions_base_url or "").strip().rstrip("/")
-    query = urlencode({AGENT_QUERY_PARAM: engine_agent_ref})
-    return f"{base}{ACTIONS_PATH}/{engine}/{CLIENT_LEAF}/{name}?{query}"
+    return _url(engine, engine_agent_ref, f"{CLIENT_LEAF}/{name}")
 
 
-def too_many_client_actions(count: int) -> ProblemError:
+def client_actions_max(engine: str) -> int:
+    """How many of a client's own actions one agent of `engine` may carry. Refused here by
+    name rather than discovered as a vendor's 400 at publish."""
+    return hosted_agent_limits(engine).client_actions_max
+
+
+def too_many_client_actions(engine: str) -> ProblemError:
     return ProblemError.business_rule(
         "client_actions_over_limit",
-        f"An agent can use at most {THINNEST_CLIENT_ACTIONS_MAX} actions during a call.",
+        f"An agent can use at most {client_actions_max(engine)} actions during a call.",
         remediation="Switch off an action you use less, then try again.",
     )
 
@@ -314,8 +347,8 @@ async def client_definitions(
     # agent carries, and whether the vendor counts it against the eight is not documented.
     tell_team = await team_alerts.in_call_live(session, agent_id)
     count = len(tools) + (1 if tell_team else 0)
-    if count > THINNEST_CLIENT_ACTIONS_MAX:
-        raise too_many_client_actions(count)
+    if count > client_actions_max(engine):
+        raise too_many_client_actions(engine)
     out: list[ActionDefinition] = []
     if tell_team:
         out.append(
@@ -549,6 +582,26 @@ async def _call_backs_allowed(session: AsyncSession, agent_id: UUID | None) -> b
     return tenant_id is None or await restricting_trial(session, tenant_id=tenant_id) is None
 
 
+def _platform_names(engine: str) -> frozenset[str]:
+    """The names that are ours on `engine`, whatever address they were registered with."""
+    names = frozenset(ACTION_NAMES.values())
+    if hosted_agent_limits(engine).knowledge_is_ours:
+        names |= {KNOWLEDGE_ACTION_NAME}
+    return names
+
+
+async def _has_knowledge(session: AsyncSession) -> bool:
+    """Is any of this account's knowledge live? With none, a search is a wasted turn the
+    caller waits through."""
+    found = await session.execute(text("SELECT EXISTS (SELECT 1 FROM kb_chunks WHERE is_active)"))
+    return bool(found.scalar())
+
+
+def _client_for(engine: str) -> InCallClient:
+    # `ACTION_ENGINES` holds only names `in_call_client` answers for.
+    return in_call_client(cast("EngineName", engine))
+
+
 def _refuse_private_base() -> None:
     if not is_public_callback_base(get_settings().engine_actions_base_url):
         raise ProblemError(
@@ -571,7 +624,7 @@ async def ensure_agent_actions(
     *,
     engine: str,
     engine_agent_ref: str,
-    client: ThinnestActions | None = None,
+    client: InCallClient | None = None,
 ) -> ActionsReconciliation:
     """Make this vendor agent's actions exist, carry our header, and be switched on.
 
@@ -594,7 +647,7 @@ async def ensure_agent_actions(
             remediation="Save the agent's engine route in this same transaction first.",
         )
     _refuse_private_base()
-    actions = client or thinnest_actions()
+    actions = client or _client_for(engine)
     rekeyed = secret is None
     if secret is None:
         secret = secrets.token_urlsafe(32)
@@ -608,7 +661,7 @@ async def ensure_agent_actions(
         else ()
     )
     held = {action.name: action for action in await actions.list_actions(engine_agent_ref)}
-    created = repaired = reenabled = removed = 0
+    created = repaired = reenabled = 0
     # A restricted free trial cannot place a call back (D-697), so its agents are not given
     # the booking action at all (founder decision 1); the prompt says the same, and the tool
     # refuses on a trial either way. Read here, so the drift sweep follows a first payment.
@@ -617,32 +670,58 @@ async def ensure_agent_actions(
         for d in definitions(engine, engine_agent_ref)
         if d.name != ACTION_NAMES[CALLBACK] or await _call_backs_allowed(session, agent_id)
     ]
+    if hosted_agent_limits(engine).knowledge_is_ours and await _has_knowledge(session):
+        ours.append(knowledge_definition(engine, engine_agent_ref))
     wanted_names = {d.name for d in (*ours, *clients)}
-    for stale in held.values():
-        # A client action we registered that is no longer live on the agent: switched
-        # off, deleted, its connection removed, or the master switch turned off. Or one of
-        # ours under a name this module no longer uses, or one this account may not hold.
-        if (
-            stale.name in RETIRED_ACTION_NAMES
-            or (stale.name in ACTION_NAMES.values() and stale.name not in wanted_names)
-            or (is_client_action(engine, stale.url) and stale.name not in wanted_names)
-        ):
-            await actions.delete(engine_agent_ref, stale.action_id)
-            removed += 1
+    # A client action we registered that is no longer live on the agent: switched off,
+    # deleted, its connection removed, or the master switch turned off. Or one of ours under a
+    # name this module no longer uses, or one this account may not hold.
+    stale = [
+        action.action_id
+        for action in held.values()
+        if action.name in RETIRED_ACTION_NAMES
+        or (action.name in _platform_names(engine) and action.name not in wanted_names)
+        or (is_client_action(engine, action.url) and action.name not in wanted_names)
+    ]
+    removed = len(stale)
+    changed: list[ActionDefinition] = []
+    off: list[str] = []
     for wanted in (*ours, *clients):
         current = held.get(wanted.name)
         if current is None:
-            made = await actions.create(engine_agent_ref, wanted, secret=secret)
-            await actions.update(engine_agent_ref, made.action_id, enabled=True)
+            changed.append(wanted)
             created += 1
-        elif rekeyed or not current.matches(wanted):
-            await actions.update(
-                engine_agent_ref, current.action_id, definition=wanted, secret=secret, enabled=True
-            )
+        elif (
+            rekeyed
+            or not current.matches(wanted)
+            or (current.secret is not None and current.secret != secret)
+        ):
+            changed.append(wanted)
             repaired += 1
         elif not current.enabled:
-            await actions.update(engine_agent_ref, current.action_id, enabled=True)
+            off.append(current.action_id)
             reenabled += 1
+    if isinstance(actions, WritesActionsTogether):
+        if stale or changed:
+            await actions.apply(engine_agent_ref, remove=stale, write=changed, secret=secret)
+    else:
+        for action_id in stale:
+            await actions.delete(engine_agent_ref, action_id)
+        for wanted in changed:
+            current = held.get(wanted.name)
+            if current is None:
+                made = await actions.create(engine_agent_ref, wanted, secret=secret)
+                await actions.update(engine_agent_ref, made.action_id, enabled=True)
+            else:
+                await actions.update(
+                    engine_agent_ref,
+                    current.action_id,
+                    definition=wanted,
+                    secret=secret,
+                    enabled=True,
+                )
+    for action_id in off:
+        await actions.update(engine_agent_ref, action_id, enabled=True)
     result = ActionsReconciliation(
         outcome="converged",
         created=created,
@@ -667,7 +746,7 @@ async def ensure_agent_actions(
 
 
 async def retire_agent_actions(
-    *, engine: str, engine_agent_ref: str | None, client: ThinnestActions | None = None
+    *, engine: str, engine_agent_ref: str | None, client: InCallClient | None = None
 ) -> int:
     """Remove our actions from a vendor agent that is no longer published. Returns how many.
 
@@ -676,25 +755,31 @@ async def retire_agent_actions(
     """
     if engine not in ACTION_ENGINES or not engine_agent_ref:
         return 0
-    actions = client or thinnest_actions()
-    ours = set(ACTION_NAMES.values()) | RETIRED_ACTION_NAMES
-    removed = 0
-    for action in await actions.list_actions(engine_agent_ref):
-        if action.name in ours or is_client_action(engine, action.url):
-            await actions.delete(engine_agent_ref, action.action_id)
-            removed += 1
-    log.info("engine_actions_retired", extra={"engine": engine, "removed": removed})
-    return removed
+    actions = client or _client_for(engine)
+    ours = _platform_names(engine) | RETIRED_ACTION_NAMES
+    going = [
+        action.action_id
+        for action in await actions.list_actions(engine_agent_ref)
+        if action.name in ours or is_client_action(engine, action.url)
+    ]
+    if isinstance(actions, WritesActionsTogether):
+        if going:
+            await actions.apply(engine_agent_ref, remove=going, write=(), secret="")
+    else:
+        for action_id in going:
+            await actions.delete(engine_agent_ref, action_id)
+    log.info("engine_actions_retired", extra={"engine": engine, "removed": len(going)})
+    return len(going)
 
 
 async def call_connected_on(
-    *, engine: str, engine_agent_ref: str, client: ThinnestActions | None = None
+    *, engine: str, engine_agent_ref: str, client: InCallClient | None = None
 ) -> bool:
     """Does the platform report a call connected on this engine agent now? False on an engine
     with no such API, where our own call rows are the only answer."""
     if engine not in ACTION_ENGINES:
         return False
-    return await (client or thinnest_actions()).has_live_call(engine_agent_ref)
+    return await (client or _client_for(engine)).has_live_call(engine_agent_ref)
 
 
 #: The probe the drift check sends through the vendor's `test` endpoint: the call-back
@@ -705,13 +790,13 @@ PROBE_TOOL: Final = CALLBACK_CANCEL
 
 
 async def probe_agent_actions(
-    *, engine: str, engine_agent_ref: str, client: ThinnestActions | None = None
+    *, engine: str, engine_agent_ref: str, client: InCallClient | None = None
 ) -> bool | None:
     """Can the vendor reach our endpoint with this agent's header? None when not applicable
     or the action is missing (the converge reports that); False is an alarm."""
     if engine not in ACTION_ENGINES:
         return None
-    actions = client or thinnest_actions()
+    actions = client or _client_for(engine)
     name = ACTION_NAMES[PROBE_TOOL]
     target = next((a for a in await actions.list_actions(engine_agent_ref) if a.name == name), None)
     if target is None:
@@ -724,7 +809,7 @@ ActionsDrift = Literal["in_sync", "repaired", "probe_failed", "unchecked"]
 
 
 async def check_agent_actions(
-    *, tenant_id: UUID, engine: str, engine_agent_ref: str, client: ThinnestActions | None = None
+    *, tenant_id: UUID, engine: str, engine_agent_ref: str, client: InCallClient | None = None
 ) -> ActionsDrift | None:
     """The drift sweep's leg for a live vendor agent's actions. None when not applicable.
 
@@ -767,19 +852,22 @@ __all__ = [
     "CLIENT_DESCRIPTION_SUFFIX",
     "CLIENT_LEAF",
     "HANDOFF",
+    "KNOWLEDGE",
+    "KNOWLEDGE_ACTION_NAME",
     "OPT_OUT",
     "RETIRED_ACTION_NAMES",
-    "THINNEST_CLIENT_ACTIONS_MAX",
     "ActionsDrift",
     "ActionsReconciliation",
     "action_secret_context",
     "call_connected_on",
     "check_agent_actions",
     "client_action_url",
+    "client_actions_max",
     "client_definitions",
     "definitions",
     "ensure_agent_actions",
     "is_client_action",
+    "knowledge_definition",
     "open_action_secret",
     "probe_agent_actions",
     "retire_agent_actions",

@@ -53,7 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_limits import greeting_budget
 from apps.api.agents.languages import Language, published_extra_languages
-from apps.api.agents.llm_models import resolve_llm_model
+from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.llm_tiers import engine_model_token, tier_label, tier_of_model
 from apps.api.agents.models import AgentStatus, is_published
 from apps.api.agents.schemas import AgentOut, GreetingBudgetOut
@@ -62,6 +62,7 @@ from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION, statement_is_current
 from apps.api.compliance.disclosure import truthful_answer_promise
 from apps.api.engine import engine_capabilities, get_engine
+from apps.api.engine.hosted_platform import remembers_callers
 
 #: The roster query, spelled once and reached from every reader (D-302).
 #:
@@ -152,7 +153,7 @@ def agent_out(r: Any) -> AgentOut:
     # Through the ONE resolver (`agents/llm_models.py`), so the roster, the detail route
     # and the config the engine is actually sent cannot disagree about which model an
     # agent runs or which level chose it.
-    resolved = resolve_llm_model(agent_model=r[15], organization_model=r[16])
+    resolved = resolve_call_model(r[6], agent_model=r[15], organization_model=r[16])
     # The client reads TIERS, never the model (D-680); every catalogue model has one, and
     # both columns are CHECKed to the catalogue, so a `None` here is a broken invariant.
     effective_tier = tier_of_model(resolved.model)
@@ -208,6 +209,7 @@ def agent_out(r: Any) -> AgentOut:
         caller_memory_notice_line=str(r[17]),
         caller_memory_enabled=bool(r[18]),
         caller_memory_paused=paused,
+        caller_memory_available=remembers_callers(get_engine()),
         caller_memory_statement=CALLER_MEMORY_ATTESTATION if paused else None,
         caller_has_screen=bool(r[25]),
         purpose=r[27],

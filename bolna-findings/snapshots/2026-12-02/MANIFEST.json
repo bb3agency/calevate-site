@@ -1,0 +1,2782 @@
+{
+ "index": "https://www.bolna.ai/docs/llms.txt",
+ "read": "2026-12-02",
+ "pages": {
+  "https://mintlify.com": {
+   "path": "pages/https_/mintlify.com.md",
+   "sha256": "fe09fe965e0926b25c5d89dd1c66e2ddc556cc5a2c616f7f0800805ba6d66b9e",
+   "bytes": 479278
+  },
+  "https://www.bolna.ai/docs/_llms/api-reference.txt": {
+   "path": "pages/docs/_llms/api-reference.txt",
+   "sha256": "4ca39985ede5539a2a9b8708c49d94da7ac8300bb50a79216416829000348b8d",
+   "bytes": 40543
+  },
+  "https://www.bolna.ai/docs/_llms/voice-agents.txt": {
+   "path": "pages/docs/_llms/voice-agents.txt",
+   "sha256": "3eb483fb66e2a297eb4d4b65fb4f0b5ee59301aadb12bea7ef0b080ae0a9d619",
+   "bytes": 49356
+  },
+  "https://www.bolna.ai/docs/agent-setup/studio.md": {
+   "path": "pages/docs/agent-setup/studio.md",
+   "sha256": "501d5b9ac21eadc78a238881880590502e63309f6cd74555ed88f60e48e52c30",
+   "bytes": 5798
+  },
+  "https://www.bolna.ai/docs/agents-md.md": {
+   "path": "pages/docs/agents-md.md",
+   "sha256": "1c5a4c3b4d8b2bfc00e811ce5875ec908e0df6c2752f831e3c7a55fa6e7ae093",
+   "bytes": 2674
+  },
+  "https://www.bolna.ai/docs/agnost.md": {
+   "path": "pages/docs/agnost.md",
+   "sha256": "28306c07e8cf43c58ea97c61e609e7347a071f20196c14de5296a1ef86a54d49",
+   "bytes": 6851
+  },
+  "https://www.bolna.ai/docs/anthropic.md": {
+   "path": "pages/docs/anthropic.md",
+   "sha256": "af31eabe5b78ef64ee6cea87b2db6d6d70c22d5127fe32cd777a3a40c65903ae",
+   "bytes": 4784
+  },
+  "https://www.bolna.ai/docs/ask-bolna.md": {
+   "path": "pages/docs/ask-bolna.md",
+   "sha256": "9ead57d7e89475bc3c186eceba4167a6025267ded07e058ae1365b543f1bca84",
+   "bytes": 3117
+  },
+  "https://www.bolna.ai/docs/assemblyai.md": {
+   "path": "pages/docs/assemblyai.md",
+   "sha256": "40d487341e8227b3df018b8e8440fe54429baa9c202cd5bf7523a53ce6c3890b",
+   "bytes": 13483
+  },
+  "https://www.bolna.ai/docs/aws-polly.md": {
+   "path": "pages/docs/aws-polly.md",
+   "sha256": "fcb113a3a83b9db61dc4261c5b007fc2d09939527e7468dbe463b31288c3f319",
+   "bytes": 3862
+  },
+  "https://www.bolna.ai/docs/azure-openai.md": {
+   "path": "pages/docs/azure-openai.md",
+   "sha256": "f1063dcc043c044ba06bf2759873d6f1ed442ec531b69e1ef2c6ec32b9857326",
+   "bytes": 7147
+  },
+  "https://www.bolna.ai/docs/azure-transcriber.md": {
+   "path": "pages/docs/azure-transcriber.md",
+   "sha256": "bbcc9f3f4baab687969632e392c74d01f57b707a05b7d2cdab883a486c0fd875",
+   "bytes": 4180
+  },
+  "https://www.bolna.ai/docs/azure-voice.md": {
+   "path": "pages/docs/azure-voice.md",
+   "sha256": "dc0c4654dfe9c7c362fbe9ad3706aa289cf6a9a6da8469eb05d61a051212246e",
+   "bytes": 4925
+  },
+  "https://www.bolna.ai/docs/bedrock-llm.md": {
+   "path": "pages/docs/bedrock-llm.md",
+   "sha256": "35526400a80435f1ddaa46b93164e78b5ecf6b2bbf9c69465f7ab11fc0c07cbb",
+   "bytes": 3097
+  },
+  "https://www.bolna.ai/docs/build-with-ai/example-prompts.md": {
+   "path": "pages/docs/build-with-ai/example-prompts.md",
+   "sha256": "7283a62c1d218d5011a48b830cb28187143bd27495832fb0dff53cd073f72b05",
+   "bytes": 2147
+  },
+  "https://www.bolna.ai/docs/build-with-ai/installation.md": {
+   "path": "pages/docs/build-with-ai/installation.md",
+   "sha256": "8aa1f32e0ce1edd600c4c2b27add02996fe49f0690153d1b4b0922abd7638ed2",
+   "bytes": 1668
+  },
+  "https://www.bolna.ai/docs/build-with-ai/setup.md": {
+   "path": "pages/docs/build-with-ai/setup.md",
+   "sha256": "47be3dff64362cbc5f718fe2bc153ea2bb161901fe208f7516c2998a41a713a2",
+   "bytes": 1086
+  },
+  "https://www.bolna.ai/docs/build-with-ai/supported-assistants.md": {
+   "path": "pages/docs/build-with-ai/supported-assistants.md",
+   "sha256": "0bab1ff6600b955b119a8eed586179c129484ef96d65c86b59162e5b29bf805b",
+   "bytes": 2211
+  },
+  "https://www.bolna.ai/docs/cartesia.md": {
+   "path": "pages/docs/cartesia.md",
+   "sha256": "912860201f82723a203555ed8078a0fee966fc35d9332ae3703a4c3b5739f47a",
+   "bytes": 7858
+  },
+  "https://www.bolna.ai/docs/changelog/april-2025.md": {
+   "path": "pages/docs/changelog/april-2025.md",
+   "sha256": "cebaecf38e0ea85b10fae7f74f4c74b02526f6c385b63162bc1474eb7caca773",
+   "bytes": 2341
+  },
+  "https://www.bolna.ai/docs/changelog/april-2026.md": {
+   "path": "pages/docs/changelog/april-2026.md",
+   "sha256": "b0b2ed6642c1504f71e9d2c620e7ada43011a3533d29ec6d3e41a7a11cbe6526",
+   "bytes": 4942
+  },
+  "https://www.bolna.ai/docs/changelog/august-2025.md": {
+   "path": "pages/docs/changelog/august-2025.md",
+   "sha256": "07221cc8bf526bcf8985f4087fceed11e3c51716a56dd4f981e3ba810f24490c",
+   "bytes": 2738
+  },
+  "https://www.bolna.ai/docs/changelog/august-2026.md": {
+   "path": "pages/docs/changelog/august-2026.md",
+   "sha256": "e02ce118b4446bef15e4e9dc7bd1337f2f4542fea548138a4be1fe42afd521d9",
+   "bytes": 13449
+  },
+  "https://www.bolna.ai/docs/changelog/december-2024.md": {
+   "path": "pages/docs/changelog/december-2024.md",
+   "sha256": "db8f49efa19503856c6740d2c59e840f7dcdb27f0da3fa072662cdce43d8132e",
+   "bytes": 2749
+  },
+  "https://www.bolna.ai/docs/changelog/december-2025.md": {
+   "path": "pages/docs/changelog/december-2025.md",
+   "sha256": "1ffe769a385a43122602790d74f518bc8a1d75fb4cb60b6b3f71ff196640e94a",
+   "bytes": 2161
+  },
+  "https://www.bolna.ai/docs/changelog/december-2026.md": {
+   "path": "pages/docs/changelog/december-2026.md",
+   "sha256": "f2549b6b07dd05705f225f284b485f0059f44d447126229439d25d95ab8c007a",
+   "bytes": 1796
+  },
+  "https://www.bolna.ai/docs/changelog/february-2025.md": {
+   "path": "pages/docs/changelog/february-2025.md",
+   "sha256": "482e804f518cfe6e12e24c0ccb39e4cc411ccaeff188a905797f2b401c29a3e9",
+   "bytes": 1729
+  },
+  "https://www.bolna.ai/docs/changelog/february-2026.md": {
+   "path": "pages/docs/changelog/february-2026.md",
+   "sha256": "0193db44de98db2b6f272f0f38e5a06b639f228f275a5c86bd21027bed63ee6e",
+   "bytes": 3032
+  },
+  "https://www.bolna.ai/docs/changelog/january-2025.md": {
+   "path": "pages/docs/changelog/january-2025.md",
+   "sha256": "9059a38ed2b1e6bf31aaddc4993b42a5da30d7261d4ec8aac929ad4e9712a47d",
+   "bytes": 854
+  },
+  "https://www.bolna.ai/docs/changelog/january-2026.md": {
+   "path": "pages/docs/changelog/january-2026.md",
+   "sha256": "ddeace328c72b14052515742275488cdc8c27d14a2f901f2927a45f4a56c9c80",
+   "bytes": 4761
+  },
+  "https://www.bolna.ai/docs/changelog/july-2025.md": {
+   "path": "pages/docs/changelog/july-2025.md",
+   "sha256": "e71274f7087bb125dc81608ec0ce429d0950c5851ef0ed392195cf007093f188",
+   "bytes": 1430
+  },
+  "https://www.bolna.ai/docs/changelog/july-2026.md": {
+   "path": "pages/docs/changelog/july-2026.md",
+   "sha256": "20f84adb8916131c1297fad220edf38f4539fd4da6499b02ad846969f9cb6d7a",
+   "bytes": 9527
+  },
+  "https://www.bolna.ai/docs/changelog/june-2025.md": {
+   "path": "pages/docs/changelog/june-2025.md",
+   "sha256": "b871618d9e4af6c926e8830557caaa0a6e2df4463301d64b725da02b03844a9d",
+   "bytes": 2350
+  },
+  "https://www.bolna.ai/docs/changelog/june-2026.md": {
+   "path": "pages/docs/changelog/june-2026.md",
+   "sha256": "ed7947d5dbc4c9ef6f18efa87f7179a01fb2f3a4b4157a5fcb27af33d46432e5",
+   "bytes": 9439
+  },
+  "https://www.bolna.ai/docs/changelog/march-2025.md": {
+   "path": "pages/docs/changelog/march-2025.md",
+   "sha256": "c7860f7085d65c66ec572bffa3efd28fa6a6ac60549020663a1107989feb69ee",
+   "bytes": 2143
+  },
+  "https://www.bolna.ai/docs/changelog/march-2026.md": {
+   "path": "pages/docs/changelog/march-2026.md",
+   "sha256": "b649a7eb86ba5b09c67d24c29ae9fdf5c10f3e2295269f851a84f1d2b514f486",
+   "bytes": 7332
+  },
+  "https://www.bolna.ai/docs/changelog/may-2025.md": {
+   "path": "pages/docs/changelog/may-2025.md",
+   "sha256": "f3412064f45a6b9c9e89dbc577962bea6fe7befc1601c6f01926c72c9074e8e3",
+   "bytes": 4111
+  },
+  "https://www.bolna.ai/docs/changelog/may-2026.md": {
+   "path": "pages/docs/changelog/may-2026.md",
+   "sha256": "92ddfa453f414961cbf9eac87ae312dc1a87fc081e29adbb15664692fe05063a",
+   "bytes": 10700
+  },
+  "https://www.bolna.ai/docs/changelog/november-2025.md": {
+   "path": "pages/docs/changelog/november-2025.md",
+   "sha256": "3ed542712034489039be6b7365ba3e6c749800c4956140efff310f50291802b1",
+   "bytes": 3483
+  },
+  "https://www.bolna.ai/docs/changelog/november-2026.md": {
+   "path": "pages/docs/changelog/november-2026.md",
+   "sha256": "02625a3c0d6ed773d13f91e071b0295fb1d9aa901b2fb6d5e6ed77070e8e0352",
+   "bytes": 14962
+  },
+  "https://www.bolna.ai/docs/changelog/october-2025.md": {
+   "path": "pages/docs/changelog/october-2025.md",
+   "sha256": "537f756e8161a30707c4fe2cea24e4a4185fbea9178259d0bd08a0ee922bd2bd",
+   "bytes": 4909
+  },
+  "https://www.bolna.ai/docs/changelog/october-2026.md": {
+   "path": "pages/docs/changelog/october-2026.md",
+   "sha256": "03dd7f2bd85b9db7872f3a7d04514608f083fab595478568635e902fbc340524",
+   "bytes": 22265
+  },
+  "https://www.bolna.ai/docs/changelog/self-hosted/september-2025.md": {
+   "path": "pages/docs/changelog/self-hosted/september-2025.md",
+   "sha256": "92e7e168ab1fdc59bd56ab800b079fbd354d5028cef7f6f4821dc1d65cbfd792",
+   "bytes": 1419
+  },
+  "https://www.bolna.ai/docs/changelog/september-2025.md": {
+   "path": "pages/docs/changelog/september-2025.md",
+   "sha256": "62f28aceb679cd4163bd3bcff39d8ce76986b0ab189a08741623ebfb92d5897b",
+   "bytes": 5550
+  },
+  "https://www.bolna.ai/docs/changelog/september-2026.md": {
+   "path": "pages/docs/changelog/september-2026.md",
+   "sha256": "4aee1db68068bec4e4d45b9ad053f85250e45482015b7d1d541902cd9148b30c",
+   "bytes": 16966
+  },
+  "https://www.bolna.ai/docs/cli/authentication.md": {
+   "path": "pages/docs/cli/authentication.md",
+   "sha256": "616db859b396d078f54c17f9cc155da9191ec48c1be17ebeef82248132c2b307",
+   "bytes": 3400
+  },
+  "https://www.bolna.ai/docs/cli/autocompletion.md": {
+   "path": "pages/docs/cli/autocompletion.md",
+   "sha256": "ff9b48066c145a97de9df92501c1ee4ad9a6d7e4a17a779feede6cdb21420c53",
+   "bytes": 2906
+  },
+  "https://www.bolna.ai/docs/cli/changelog.md": {
+   "path": "pages/docs/cli/changelog.md",
+   "sha256": "0c85c655a5af090b53e8a434c539b6f2ebc27a855a9556ad6cef9e36da966e6a",
+   "bytes": 1860
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-create.md": {
+   "path": "pages/docs/cli/commands/agents-create.md",
+   "sha256": "75f01c930c9f940a814a4e6ae4735d37aaf7069426b85ab39d3df8ac21830c82",
+   "bytes": 2084
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-delete.md": {
+   "path": "pages/docs/cli/commands/agents-delete.md",
+   "sha256": "eb03f9c26fff395bf7ea219d90066ce9135d0c6c76af52ac5abe834fd0ffa3a7",
+   "bytes": 1553
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-list.md": {
+   "path": "pages/docs/cli/commands/agents-list.md",
+   "sha256": "b92e4c315c83fd1f09395f45394e7523138aab207cecb6e2d6b1a8dab39b3c9d",
+   "bytes": 1657
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-overview.md": {
+   "path": "pages/docs/cli/commands/agents-overview.md",
+   "sha256": "85cd10ec7274dc703dc904061f3be88ca2c143948cfb15805d115687d02b417e",
+   "bytes": 1709
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-update.md": {
+   "path": "pages/docs/cli/commands/agents-update.md",
+   "sha256": "06ce1524c09b48ae60a5b83fb2fdc11b6112a548d956ba7e65fcc9dca4e135f5",
+   "bytes": 2218
+  },
+  "https://www.bolna.ai/docs/cli/commands/agents-view.md": {
+   "path": "pages/docs/cli/commands/agents-view.md",
+   "sha256": "2e3cbb16d1e49f7ff3afa0e99ec018a2b575b2412dcd3aad0a5b4ad62fbc4a3c",
+   "bytes": 1552
+  },
+  "https://www.bolna.ai/docs/cli/commands/batches-list.md": {
+   "path": "pages/docs/cli/commands/batches-list.md",
+   "sha256": "56b43164c7951c6c299aa0907d6b91c0231b8f53894cc6a2af0c10e7261414a5",
+   "bytes": 1788
+  },
+  "https://www.bolna.ai/docs/cli/commands/call-start.md": {
+   "path": "pages/docs/cli/commands/call-start.md",
+   "sha256": "02ff859c6709692bd658f6869a7935140804cebc3a807945f1701e0227251d73",
+   "bytes": 1917
+  },
+  "https://www.bolna.ai/docs/cli/commands/calls-list.md": {
+   "path": "pages/docs/cli/commands/calls-list.md",
+   "sha256": "d26e2ff3bf60b5fc8873b1a1a27b13f78c8eb2c33c886abf75e9e0088a5a09ce",
+   "bytes": 1864
+  },
+  "https://www.bolna.ai/docs/cli/commands/calls-overview.md": {
+   "path": "pages/docs/cli/commands/calls-overview.md",
+   "sha256": "006d6ea2a04767897425a5479287d331e2d197d40c1bd2149658c6daf132763e",
+   "bytes": 1558
+  },
+  "https://www.bolna.ai/docs/cli/commands/calls-view.md": {
+   "path": "pages/docs/cli/commands/calls-view.md",
+   "sha256": "75fc11c84db7fb9311ed57951e3b12e79e1dbf95b517f87ee4b07bc6bada82e7",
+   "bytes": 1553
+  },
+  "https://www.bolna.ai/docs/cli/commands/docs-fetch.md": {
+   "path": "pages/docs/cli/commands/docs-fetch.md",
+   "sha256": "8aef61016d55a10996dc320f65c8dd503c5de07e11d886152fb25510ba581dd1",
+   "bytes": 2803
+  },
+  "https://www.bolna.ai/docs/cli/commands/docs-search.md": {
+   "path": "pages/docs/cli/commands/docs-search.md",
+   "sha256": "f8ae3e42f54e6bcc6c4d590d55bd8e62456303e298b7bea57ad17d41ddf0a776",
+   "bytes": 2745
+  },
+  "https://www.bolna.ai/docs/cli/commands/doctor.md": {
+   "path": "pages/docs/cli/commands/doctor.md",
+   "sha256": "4105d998efdab5877d00aa270b0daf979994817984b5ce7ad21951b991277afa",
+   "bytes": 1984
+  },
+  "https://www.bolna.ai/docs/cli/commands/login.md": {
+   "path": "pages/docs/cli/commands/login.md",
+   "sha256": "5cdeb04887d6dbf804d944242dd6a0854736fe5783d020a9c72087c82cf5cd04",
+   "bytes": 1696
+  },
+  "https://www.bolna.ai/docs/cli/commands/logout.md": {
+   "path": "pages/docs/cli/commands/logout.md",
+   "sha256": "006b4367598d0d21e629df250b53eff3cf95087654fd601ccce6cd1b933fd24a",
+   "bytes": 1209
+  },
+  "https://www.bolna.ai/docs/cli/commands/numbers-list.md": {
+   "path": "pages/docs/cli/commands/numbers-list.md",
+   "sha256": "83d83a52dc3d2e9ed66a49f0016bb94c8587e89df21a96780ba0426f1d05cb30",
+   "bytes": 1691
+  },
+  "https://www.bolna.ai/docs/cli/commands/whoami.md": {
+   "path": "pages/docs/cli/commands/whoami.md",
+   "sha256": "968e0acdd1e2228e19ad66c599c2362a183b251d6b748f0ee485d7768c6bd783",
+   "bytes": 1313
+  },
+  "https://www.bolna.ai/docs/cli/dashboard/keybindings.md": {
+   "path": "pages/docs/cli/dashboard/keybindings.md",
+   "sha256": "b0fd73d09f895ebcb13728f32bea5cc114e57cd7fcc7efd0a1c6e7310574be93",
+   "bytes": 2788
+  },
+  "https://www.bolna.ai/docs/cli/dashboard/overview.md": {
+   "path": "pages/docs/cli/dashboard/overview.md",
+   "sha256": "efc192f53bb514e7bb679f8003f2e291fe6276db3d523fbe6ba812e3accdd601",
+   "bytes": 4503
+  },
+  "https://www.bolna.ai/docs/cli/dashboard/starting-a-call.md": {
+   "path": "pages/docs/cli/dashboard/starting-a-call.md",
+   "sha256": "ac02b84d92e7aa976a7353e0070ffacc583db11a16b19c5b6d84fb613389c4c5",
+   "bytes": 2375
+  },
+  "https://www.bolna.ai/docs/cli/global-flags.md": {
+   "path": "pages/docs/cli/global-flags.md",
+   "sha256": "5d7e181fea978d75b3a51b541edb1c960b14b89755938725856ca67a56e7d11e",
+   "bytes": 2581
+  },
+  "https://www.bolna.ai/docs/cli/installation.md": {
+   "path": "pages/docs/cli/installation.md",
+   "sha256": "41b535a8c9796c2c901e898b06201b9dc97b7924d92defd51e8410df53678137",
+   "bytes": 3000
+  },
+  "https://www.bolna.ai/docs/cli/introduction.md": {
+   "path": "pages/docs/cli/introduction.md",
+   "sha256": "25b0c00c21ace2e71a5fe08a9fefa062d9428da05a7dc4d1b471cf07b2c55973",
+   "bytes": 5770
+  },
+  "https://www.bolna.ai/docs/cli/quickstart.md": {
+   "path": "pages/docs/cli/quickstart.md",
+   "sha256": "34852ad7254c8f0cdaa24b8a8cb94d6cb5e5bcc6a82fcd585d2fac513f5972b0",
+   "bytes": 1867
+  },
+  "https://www.bolna.ai/docs/cli/versioning.md": {
+   "path": "pages/docs/cli/versioning.md",
+   "sha256": "32e5bb82f0557fbf24314726e61bd3319df3ff0b970058fad895972b6c219091",
+   "bytes": 2086
+  },
+  "https://www.bolna.ai/docs/concepts/agent-types.md": {
+   "path": "pages/docs/concepts/agent-types.md",
+   "sha256": "36bd6cb019ac0957eeab4ba3a19931afaaee8a6247fe7a791968faad5ce8be3e",
+   "bytes": 3720
+  },
+  "https://www.bolna.ai/docs/concepts/call-flow.md": {
+   "path": "pages/docs/concepts/call-flow.md",
+   "sha256": "79c47d50b7c23dde3764847114c33b4df8986e3ba083f65748d1066f4b90e036",
+   "bytes": 5971
+  },
+  "https://www.bolna.ai/docs/concepts/choosing-llm.md": {
+   "path": "pages/docs/concepts/choosing-llm.md",
+   "sha256": "f0d8df2463e9d3ab32158a1d5d3d05faa4bcfac33f7a6bb91df9c502e195ee7f",
+   "bytes": 3029
+  },
+  "https://www.bolna.ai/docs/concepts/choosing-providers.md": {
+   "path": "pages/docs/concepts/choosing-providers.md",
+   "sha256": "a2536f55a283222306aa108711509a953bc38f481adbd5348d9672206f6cb5fa",
+   "bytes": 2737
+  },
+  "https://www.bolna.ai/docs/concepts/choosing-speech-to-text.md": {
+   "path": "pages/docs/concepts/choosing-speech-to-text.md",
+   "sha256": "924b86703ecfcc35c23fb287527b14491bef29b60a7f4368025199b77ccd9a91",
+   "bytes": 2698
+  },
+  "https://www.bolna.ai/docs/concepts/choosing-telephony.md": {
+   "path": "pages/docs/concepts/choosing-telephony.md",
+   "sha256": "0f1bc8f7e8282b2156fa59a75e5f33dba266ca456106c357e3295f1ed79ead36",
+   "bytes": 1771
+  },
+  "https://www.bolna.ai/docs/concepts/choosing-text-to-speech.md": {
+   "path": "pages/docs/concepts/choosing-text-to-speech.md",
+   "sha256": "bb5b8ee93d0da93c49f8a4627c8f7257acb03e50f5e9b0189210176158570e03",
+   "bytes": 2801
+  },
+  "https://www.bolna.ai/docs/concepts/glossary.md": {
+   "path": "pages/docs/concepts/glossary.md",
+   "sha256": "ab2dbb90fa08e35e4391c4cf0d43999747dcd11b7d14dc82e77e0830e1a9f4df",
+   "bytes": 10794
+  },
+  "https://www.bolna.ai/docs/concepts/security.md": {
+   "path": "pages/docs/concepts/security.md",
+   "sha256": "e12c05dfe0c3d7b91520698f297a487365726877b4829d47ac606173eaba9238",
+   "bytes": 4975
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference.md": {
+   "path": "pages/docs/custom-llm-inference.md",
+   "sha256": "0db5eb18cf0abd204082afe0dbcf02db219b36c62c93e813a899260533b9d5b3",
+   "bytes": 22478
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/baseten.md": {
+   "path": "pages/docs/custom-llm-inference/baseten.md",
+   "sha256": "51c7f7aab0bedda88d16328abe50e26d6be1a3739b5e5afcd8238c4a88ba95b9",
+   "bytes": 5761
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/cerebras.md": {
+   "path": "pages/docs/custom-llm-inference/cerebras.md",
+   "sha256": "3605891021a5183ad960d26e0383ab56aa07ed08145f823ff2c495a55448ec05",
+   "bytes": 5311
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/fireworks.md": {
+   "path": "pages/docs/custom-llm-inference/fireworks.md",
+   "sha256": "8f973ecfc37421db59c7bec85d6f9a4dce668372e338bc1eb45e1e340c2dd853",
+   "bytes": 5311
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/groq.md": {
+   "path": "pages/docs/custom-llm-inference/groq.md",
+   "sha256": "7ec0d3727659ea64f6a6fe61562dfd025d368129c64c8b82201b113ad4270416",
+   "bytes": 5602
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/modal.md": {
+   "path": "pages/docs/custom-llm-inference/modal.md",
+   "sha256": "f6086b30df4ed82248aad59345355dc33b7a208bdbe034dbff84751195c4c028",
+   "bytes": 10503
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/nebius.md": {
+   "path": "pages/docs/custom-llm-inference/nebius.md",
+   "sha256": "2ed0a441c3a58a83a3e119c6e18ea6e844bbe57dd509ad91a84e70d4f5c324a5",
+   "bytes": 7017
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/simplismart.md": {
+   "path": "pages/docs/custom-llm-inference/simplismart.md",
+   "sha256": "40b6dd7061d7ca808eada769e4ccb9cc8279344341befa6a814b20b52718430f",
+   "bytes": 7796
+  },
+  "https://www.bolna.ai/docs/custom-llm-inference/together.md": {
+   "path": "pages/docs/custom-llm-inference/together.md",
+   "sha256": "f2923e70ddc2ce8a33e819229f05edd8c9bd71107e9a0b4e8e846ff57c488323",
+   "bytes": 5632
+  },
+  "https://www.bolna.ai/docs/custom-tts.md": {
+   "path": "pages/docs/custom-tts.md",
+   "sha256": "a83e7edd76625cddc5e50124ea2bba40b96cc16e0a8ef26623d9c4da7de55b29",
+   "bytes": 13396
+  },
+  "https://www.bolna.ai/docs/customizations/fallback-models.md": {
+   "path": "pages/docs/customizations/fallback-models.md",
+   "sha256": "98949b1f50fba8ad0d8171b53d2d11402f0b31afdacba3ba32480b0362ae87a7",
+   "bytes": 8297
+  },
+  "https://www.bolna.ai/docs/deepgram-flux.md": {
+   "path": "pages/docs/deepgram-flux.md",
+   "sha256": "7b5f321242cf824c13422c964d531a11089272a9a3baa5e387e72a5cd369e23c",
+   "bytes": 5213
+  },
+  "https://www.bolna.ai/docs/deepgram-transcriber.md": {
+   "path": "pages/docs/deepgram-transcriber.md",
+   "sha256": "908165df1eb0afb9787551df19441ac016802b24ad3b1e5d2ba5807ba3760f51",
+   "bytes": 6328
+  },
+  "https://www.bolna.ai/docs/deepgram-voice.md": {
+   "path": "pages/docs/deepgram-voice.md",
+   "sha256": "e023cb6d6f5c4d4b7b3b806f8a5ab53a48c62799e91c4deaa08a529272e6aeac",
+   "bytes": 4583
+  },
+  "https://www.bolna.ai/docs/deepseek.md": {
+   "path": "pages/docs/deepseek.md",
+   "sha256": "effb791a929f405fa9aef15d4051bc7ac7f2f8bd77a01a79e974bb60bdad6102",
+   "bytes": 4077
+  },
+  "https://www.bolna.ai/docs/developer-resources/overview.md": {
+   "path": "pages/docs/developer-resources/overview.md",
+   "sha256": "b71b78574b701c7e5e0dd6629f0099a552ddd81744dd77da3787f56caacbd5fe",
+   "bytes": 2719
+  },
+  "https://www.bolna.ai/docs/developer-resources/sdks/overview.md": {
+   "path": "pages/docs/developer-resources/sdks/overview.md",
+   "sha256": "7afc9fc58dc8e2ec3593f3a9b40137b6a992fcfa4b473d1e53caa6e17045f2c8",
+   "bytes": 1976
+  },
+  "https://www.bolna.ai/docs/elevenlabs-transcriber.md": {
+   "path": "pages/docs/elevenlabs-transcriber.md",
+   "sha256": "91da2f2b1ba8aa2bd16e7e16ee9300995e143d27aab06edd338cb82ec96c3e9f",
+   "bytes": 5890
+  },
+  "https://www.bolna.ai/docs/elevenlabs-voice.md": {
+   "path": "pages/docs/elevenlabs-voice.md",
+   "sha256": "540c5705555e41e8f587408b10d394dd282e7533c98ce34ae520cf69298a9389",
+   "bytes": 8347
+  },
+  "https://www.bolna.ai/docs/enterprise/aws-marketplace.md": {
+   "path": "pages/docs/enterprise/aws-marketplace.md",
+   "sha256": "fd9c971cdbde12f59e5d7b102598ee41511f5dc039a711cbbacbcdf5a5b6c9a1",
+   "bytes": 2455
+  },
+  "https://www.bolna.ai/docs/enterprise/concurrency-management.md": {
+   "path": "pages/docs/enterprise/concurrency-management.md",
+   "sha256": "9272bd354900c307c0c32d31200c9ab7a1d42ce393c185b3c96ef490bea07512",
+   "bytes": 12628
+  },
+  "https://www.bolna.ai/docs/enterprise/data-residency.md": {
+   "path": "pages/docs/enterprise/data-residency.md",
+   "sha256": "5591791018b655598accc7f7d7ff0a010eb6138cd5b450fba52e8c91ee8a19d9",
+   "bytes": 2153
+  },
+  "https://www.bolna.ai/docs/enterprise/indian-server-configuration.md": {
+   "path": "pages/docs/enterprise/indian-server-configuration.md",
+   "sha256": "8f0890d42c3a91d954ddef616c02c4b41e0e536fee8be429f03480163a625a77",
+   "bytes": 3580
+  },
+  "https://www.bolna.ai/docs/enterprise/on-premise-deployments.md": {
+   "path": "pages/docs/enterprise/on-premise-deployments.md",
+   "sha256": "4f805d050d900694ff6f348c379c54aeb7247957b6315633c4ce43bbcbc9195f",
+   "bytes": 2381
+  },
+  "https://www.bolna.ai/docs/enterprise/on-premise-instructions.md": {
+   "path": "pages/docs/enterprise/on-premise-instructions.md",
+   "sha256": "f3960dfe11658067e0061400f9a8931a556a7340013599bce0d700e0ce59df69",
+   "bytes": 5047
+  },
+  "https://www.bolna.ai/docs/enterprise/organization.md": {
+   "path": "pages/docs/enterprise/organization.md",
+   "sha256": "1f999fd1b3a945e4cc4875eaba20a76017b3c2552240d23c483bb3ab87239f76",
+   "bytes": 5786
+  },
+  "https://www.bolna.ai/docs/enterprise/plan.md": {
+   "path": "pages/docs/enterprise/plan.md",
+   "sha256": "11447ce76c70a070c98d0854e7535c3aab8897fd9e5901a9b0c464ee1398f0ab",
+   "bytes": 2411
+  },
+  "https://www.bolna.ai/docs/enterprise/sub-accounts.md": {
+   "path": "pages/docs/enterprise/sub-accounts.md",
+   "sha256": "6a8be5e6268d2e85a66b118df5c160603496c24584bec5ae3d6a855991ffde19",
+   "bytes": 6355
+  },
+  "https://www.bolna.ai/docs/frequently-asked-questions.md": {
+   "path": "pages/docs/frequently-asked-questions.md",
+   "sha256": "dd99c66931a2f232b793c151f4adfcd2efd3fb5e9e3e2ae13f88834294b33143",
+   "bytes": 8822
+  },
+  "https://www.bolna.ai/docs/gemini-live.md": {
+   "path": "pages/docs/gemini-live.md",
+   "sha256": "35840afaaf185e8e319361f32d04170783913e6ed42c5fb87adcca9074638d28",
+   "bytes": 4022
+  },
+  "https://www.bolna.ai/docs/gemini-llm.md": {
+   "path": "pages/docs/gemini-llm.md",
+   "sha256": "ce242708d340fa637586f3f5131a9282b4e5a6085ae32c93a9fab61591b7e317",
+   "bytes": 4654
+  },
+  "https://www.bolna.ai/docs/gemini-transcriber.md": {
+   "path": "pages/docs/gemini-transcriber.md",
+   "sha256": "d87b8b91dfa1959b7e8e9e4cb043ad56951ee82fc459ddf4871c1468d71a63cd",
+   "bytes": 3757
+  },
+  "https://www.bolna.ai/docs/get-started/choose-how-to-build.md": {
+   "path": "pages/docs/get-started/choose-how-to-build.md",
+   "sha256": "ef859927fe337cd1ff99d92fffe16cf31c02270614e0036ad51f6fb655d15584",
+   "bytes": 4052
+  },
+  "https://www.bolna.ai/docs/get-started/coming-from-another-platform.md": {
+   "path": "pages/docs/get-started/coming-from-another-platform.md",
+   "sha256": "109f3bb12578f51050f13dfccaf1bdeac2a600c82edf084c2d05d4f5bd9409c1",
+   "bytes": 5743
+  },
+  "https://www.bolna.ai/docs/get-started/what-it-costs.md": {
+   "path": "pages/docs/get-started/what-it-costs.md",
+   "sha256": "1dc0afe30aa940a0f30552d443d298ad4851c09d98aa6c0948cda54beefe29e6",
+   "bytes": 3215
+  },
+  "https://www.bolna.ai/docs/getting-help.md": {
+   "path": "pages/docs/getting-help.md",
+   "sha256": "b824c4104f72fb23060c24e4edc20bf15697c53d40884811319bf1adeae674cf",
+   "bytes": 4566
+  },
+  "https://www.bolna.ai/docs/gladia.md": {
+   "path": "pages/docs/gladia.md",
+   "sha256": "a31dede191dc7acf3c7988b5ebb0733b902a4c2689414495b27bc9de80d03e59",
+   "bytes": 6387
+  },
+  "https://www.bolna.ai/docs/index.md": {
+   "path": "pages/docs/index.md",
+   "sha256": "8a98309d3ec3d70e428e52a0ada8fc2ac67da14df1202b7f455a3978a3b8fd44",
+   "bytes": 1681
+  },
+  "https://www.bolna.ai/docs/integrations.md": {
+   "path": "pages/docs/integrations.md",
+   "sha256": "c7a151479b247a99ef53bcf58837ef5029fe850190bf9bc80a310b5208ea77c3",
+   "bytes": 6872
+  },
+  "https://www.bolna.ai/docs/introduction.md": {
+   "path": "pages/docs/introduction.md",
+   "sha256": "409d69f24f0904166dd1da20ee912adb30a09dc0e7e0129a1efa8edca007543c",
+   "bytes": 2146
+  },
+  "https://www.bolna.ai/docs/kalpa.md": {
+   "path": "pages/docs/kalpa.md",
+   "sha256": "4651e70608c77edf92d8ee610c008f75db23f5e578b548224dbef84416c1a7e8",
+   "bytes": 5263
+  },
+  "https://www.bolna.ai/docs/language-models.md": {
+   "path": "pages/docs/language-models.md",
+   "sha256": "f0d58ff71283500065d43889139a27c612a8351328dec4b1ba75ebcfd42c3b41",
+   "bytes": 2774
+  },
+  "https://www.bolna.ai/docs/llms-txt.md": {
+   "path": "pages/docs/llms-txt.md",
+   "sha256": "a38d7ca3a461e59ba870525e6ca686008e20273985d66d61318fb01e190d6609",
+   "bytes": 1786
+  },
+  "https://www.bolna.ai/docs/maya.md": {
+   "path": "pages/docs/maya.md",
+   "sha256": "3b787b02c7a5b841aa768aa0d06dca784c14fbb3312eac79a91b2df55ee7d89d",
+   "bytes": 5036
+  },
+  "https://www.bolna.ai/docs/mcp-example-app.md": {
+   "path": "pages/docs/mcp-example-app.md",
+   "sha256": "fad59652b68b32b8e69fa0961f3f97a1da631aee4b222f19d5c6a0eaa0d59b57",
+   "bytes": 4628
+  },
+  "https://www.bolna.ai/docs/mcp-prompts.md": {
+   "path": "pages/docs/mcp-prompts.md",
+   "sha256": "2c84b41897e34e03e59991f3dfd856ba5881dbcd173c2f908e095cc371a6c8fe",
+   "bytes": 14878
+  },
+  "https://www.bolna.ai/docs/mcp-quickstart.md": {
+   "path": "pages/docs/mcp-quickstart.md",
+   "sha256": "88c90bb0154c6566db6a200cad441a2d0250bd54b218f49f58e4aac86f2a1cb0",
+   "bytes": 5416
+  },
+  "https://www.bolna.ai/docs/mcp-server.md": {
+   "path": "pages/docs/mcp-server.md",
+   "sha256": "c1696bf03b5343019e1b948e6d759c20e584ff5807d6356b50223f19d3a1a235",
+   "bytes": 8373
+  },
+  "https://www.bolna.ai/docs/mcp-tool-list.md": {
+   "path": "pages/docs/mcp-tool-list.md",
+   "sha256": "75e7c2b7385d929c079a0052937722de96872301cea6d933a2a4a28a3b1ac6f4",
+   "bytes": 30215
+  },
+  "https://www.bolna.ai/docs/migrate/elevenlabs.md": {
+   "path": "pages/docs/migrate/elevenlabs.md",
+   "sha256": "45cc565bb1dc6f6e96c5b30fc4b1279686266f3a145207b68facf03bef97cdaa",
+   "bytes": 6400
+  },
+  "https://www.bolna.ai/docs/migrate/livekit.md": {
+   "path": "pages/docs/migrate/livekit.md",
+   "sha256": "28c95558a35a0c73a69fa0b6efea04413a46573474f6720340c192590fcc714a",
+   "bytes": 4824
+  },
+  "https://www.bolna.ai/docs/migrate/overview.md": {
+   "path": "pages/docs/migrate/overview.md",
+   "sha256": "6eb0c7a97087a8499b4cf316016b2a586c6732d454faca24a35a949e222b2a1b",
+   "bytes": 8720
+  },
+  "https://www.bolna.ai/docs/migrate/pipecat.md": {
+   "path": "pages/docs/migrate/pipecat.md",
+   "sha256": "f51a5703592417f08eddc249c135609310a315348f0640d4c5941c7c9486d1ef",
+   "bytes": 4703
+  },
+  "https://www.bolna.ai/docs/migrate/vapi.md": {
+   "path": "pages/docs/migrate/vapi.md",
+   "sha256": "f746f699474fcbfb2e09b8554d389ba69aa2aebdd14f4c24ed873359e076b79a",
+   "bytes": 5243
+  },
+  "https://www.bolna.ai/docs/migrating-to-extractions/agent-extraction.md": {
+   "path": "pages/docs/migrating-to-extractions/agent-extraction.md",
+   "sha256": "fd5523bca2df109dc5bac606dbc2371cf87cacab972f52bd458e4b68cd3a8c7b",
+   "bytes": 3907
+  },
+  "https://www.bolna.ai/docs/migrating-to-extractions/call-summary.md": {
+   "path": "pages/docs/migrating-to-extractions/call-summary.md",
+   "sha256": "9d1110ad28d9fb7bae95e2f177219ae5ef1148a0b03d54e891805a7b280f7de8",
+   "bytes": 3013
+  },
+  "https://www.bolna.ai/docs/migrating-to-extractions/custom-analytics.md": {
+   "path": "pages/docs/migrating-to-extractions/custom-analytics.md",
+   "sha256": "d84e3205c57703cb5bd6a41a495d88fd6e6e763c334335db2a3dcacae8428646",
+   "bytes": 4903
+  },
+  "https://www.bolna.ai/docs/migrating-to-extractions/extraction.md": {
+   "path": "pages/docs/migrating-to-extractions/extraction.md",
+   "sha256": "4a651a7d0087813143d533b61add3ba9636edbc768c7b93d7600afad8c2882b6",
+   "bytes": 4212
+  },
+  "https://www.bolna.ai/docs/migrating-to-extractions/overview.md": {
+   "path": "pages/docs/migrating-to-extractions/overview.md",
+   "sha256": "eff3aa701afde6887296ff422889faa64ff6e5cc9ec550b06e75cfcac20f33a3",
+   "bytes": 13860
+  },
+  "https://www.bolna.ai/docs/migrating-to-sip-trunks/overview.md": {
+   "path": "pages/docs/migrating-to-sip-trunks/overview.md",
+   "sha256": "6de4df16d00e8dd5f99a0c3d00d5db70479e0721792cc4ad2ecc416c6f58b1a5",
+   "bytes": 5696
+  },
+  "https://www.bolna.ai/docs/navana.md": {
+   "path": "pages/docs/navana.md",
+   "sha256": "c5c57c5d131b08ae25683a2a1315f7e9b64107bfab65cc6071f03d9181407881",
+   "bytes": 5717
+  },
+  "https://www.bolna.ai/docs/openai-llm.md": {
+   "path": "pages/docs/openai-llm.md",
+   "sha256": "469716a778a86d81d266760963cfc438c4e54b95adf9909ea648f008cfa66f02",
+   "bytes": 8539
+  },
+  "https://www.bolna.ai/docs/openai-realtime.md": {
+   "path": "pages/docs/openai-realtime.md",
+   "sha256": "fc3d001843e49543e3479d71dbb4ce7d3d825abcbdcad7699156bfcf43093a40",
+   "bytes": 4198
+  },
+  "https://www.bolna.ai/docs/openai-transcriber.md": {
+   "path": "pages/docs/openai-transcriber.md",
+   "sha256": "24ee4cc21abaa0921a77f595ee0fb49775fcaba0a657a8986a6b325c9832b5d3",
+   "bytes": 3707
+  },
+  "https://www.bolna.ai/docs/openrouter.md": {
+   "path": "pages/docs/openrouter.md",
+   "sha256": "5f035b640321070b152f6ad6d86f335411258f811c87cc37cd8b56eb65aa7b92",
+   "bytes": 4669
+  },
+  "https://www.bolna.ai/docs/platform-concepts.md": {
+   "path": "pages/docs/platform-concepts.md",
+   "sha256": "b2582d9f8b2ae260cae3beef4f463117e70a8928c9b3fc2dd45d47b238e6e9bf",
+   "bytes": 6758
+  },
+  "https://www.bolna.ai/docs/pricing/agent-pricing.md": {
+   "path": "pages/docs/pricing/agent-pricing.md",
+   "sha256": "19bff444d3e3ea04a7d8079d33a4d0b174bac2d8eaa5cab03843f8c4dfcdaba4",
+   "bytes": 1884
+  },
+  "https://www.bolna.ai/docs/pricing/call-pricing.md": {
+   "path": "pages/docs/pricing/call-pricing.md",
+   "sha256": "9f64d76d6674030a33b3f66454cf236de5833a1987b0b6bbc34f14dd1b0f62e6",
+   "bytes": 7021
+  },
+  "https://www.bolna.ai/docs/pricing/download-invoices.md": {
+   "path": "pages/docs/pricing/download-invoices.md",
+   "sha256": "2a30baa7f476218554f5dc84e9539ab90fab57c1c2fd59fe9adfd91dbbb88b60",
+   "bytes": 1609
+  },
+  "https://www.bolna.ai/docs/pricing/outbound-calling-concurrency.md": {
+   "path": "pages/docs/pricing/outbound-calling-concurrency.md",
+   "sha256": "60feb921d9c5664af5e1ff43d61bfeec63fad4bcba1dbbfa58e7d10ca194ea2f",
+   "bytes": 6141
+  },
+  "https://www.bolna.ai/docs/pricing/pilot-plan.md": {
+   "path": "pages/docs/pricing/pilot-plan.md",
+   "sha256": "9a0616b7d500b49cda60b5cc91d7618422c4ec415f20e2d37208e114f21b0d42",
+   "bytes": 4482
+  },
+  "https://www.bolna.ai/docs/pricing/preferred-models.md": {
+   "path": "pages/docs/pricing/preferred-models.md",
+   "sha256": "3c4d5017d81ea8d39afd164588ef066d59e469d067fba962b1e36545c310661b",
+   "bytes": 6696
+  },
+  "https://www.bolna.ai/docs/providers.md": {
+   "path": "pages/docs/providers.md",
+   "sha256": "10511211e401c2b0ff67560fffa2ba1cd7cea22d375e7296d2c44036f1aeca6a",
+   "bytes": 7018
+  },
+  "https://www.bolna.ai/docs/quickstarts/api.md": {
+   "path": "pages/docs/quickstarts/api.md",
+   "sha256": "f8605c0654f23222249815faa4d5e061a62fb0fe875c3eb95ad089d189572706",
+   "bytes": 12853
+  },
+  "https://www.bolna.ai/docs/rime.md": {
+   "path": "pages/docs/rime.md",
+   "sha256": "96dea4dcd3f7324721793f5fbb73045b5ea49572851b14cd6dac539e02920d57",
+   "bytes": 6213
+  },
+  "https://www.bolna.ai/docs/sarvam-llm.md": {
+   "path": "pages/docs/sarvam-llm.md",
+   "sha256": "6739c42627d932c56d506384de2370dca2d981ad316f12597d3aaf613b11d161",
+   "bytes": 3792
+  },
+  "https://www.bolna.ai/docs/sarvam-transcriber.md": {
+   "path": "pages/docs/sarvam-transcriber.md",
+   "sha256": "038d99308930f5bec713ada9e30a991c432d67eeac41162daefaf50457e8f2ac",
+   "bytes": 8676
+  },
+  "https://www.bolna.ai/docs/sarvam-voice.md": {
+   "path": "pages/docs/sarvam-voice.md",
+   "sha256": "f44583ded0adf11b16dd78271ccb13fef228427aeece7fc5514b3507a2bab16c",
+   "bytes": 9779
+  },
+  "https://www.bolna.ai/docs/skills-reference.md": {
+   "path": "pages/docs/skills-reference.md",
+   "sha256": "e9de0317751c97384a32ba4c2a6ebf3844c1dcfff58eebaf2373d565cd2fef12",
+   "bytes": 3995
+  },
+  "https://www.bolna.ai/docs/skills.md": {
+   "path": "pages/docs/skills.md",
+   "sha256": "480682b125ef6446a08e2209116f1b581096582a751ba0b9d5d44c9e35ccca88",
+   "bytes": 2346
+  },
+  "https://www.bolna.ai/docs/smallest-transcriber.md": {
+   "path": "pages/docs/smallest-transcriber.md",
+   "sha256": "d731bef3197997cbdb968a4ee747406a72e664904a3cbf79a4cf71231b32542d",
+   "bytes": 4366
+  },
+  "https://www.bolna.ai/docs/smallest-voice.md": {
+   "path": "pages/docs/smallest-voice.md",
+   "sha256": "fada2c1a226e9e8da078a4d253a53fad0eae3cd2f64ca7a5ddf2d3a70b0282ee",
+   "bytes": 4403
+  },
+  "https://www.bolna.ai/docs/soniox-voice.md": {
+   "path": "pages/docs/soniox-voice.md",
+   "sha256": "226b0135d43e1cb1421d35292e06b44326ec4b29604dc9c6805d9dec7bcc3924",
+   "bytes": 7502
+  },
+  "https://www.bolna.ai/docs/soniox.md": {
+   "path": "pages/docs/soniox.md",
+   "sha256": "96c033bde99cefe10f96d435264b8b3c10df5d4be86624a45713b3d09a91984a",
+   "bytes": 5185
+  },
+  "https://www.bolna.ai/docs/speech-to-speech.md": {
+   "path": "pages/docs/speech-to-speech.md",
+   "sha256": "dd29ab933d3608a550b48a91cd74962a1a3a5d799926b258c2aa5fdd015980d6",
+   "bytes": 4050
+  },
+  "https://www.bolna.ai/docs/speech-to-text.md": {
+   "path": "pages/docs/speech-to-text.md",
+   "sha256": "319585f039f6b4a8f2fe90b4752f11c12fa6a1f41276246bb2ff8ad94c1d6522",
+   "bytes": 3400
+  },
+  "https://www.bolna.ai/docs/telephony-integrations.md": {
+   "path": "pages/docs/telephony-integrations.md",
+   "sha256": "bc1642adefafe9290635f1db9883d0aeefc8d9fad888a18f6b02b0480e415cba",
+   "bytes": 2529
+  },
+  "https://www.bolna.ai/docs/text-to-speech.md": {
+   "path": "pages/docs/text-to-speech.md",
+   "sha256": "7550e2181ca04fb427ac5bfd0806efedebb90588714665c4ab541661eb03cb17",
+   "bytes": 3719
+  },
+  "https://www.bolna.ai/docs/tutorials/google-sheets/automate-calls.md": {
+   "path": "pages/docs/tutorials/google-sheets/automate-calls.md",
+   "sha256": "0378dc4cb17020744986e932e55be284cd2f8314b76f4e6a7cefb9c71e405a57",
+   "bytes": 11974
+  },
+  "https://www.bolna.ai/docs/tutorials/introduction.md": {
+   "path": "pages/docs/tutorials/introduction.md",
+   "sha256": "a986bb3f09f35eb37b61784f2357edf07f37ecfad36eeece40982aa5f99ae5a6",
+   "bytes": 3498
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/create-bolna-api-connection.md": {
+   "path": "pages/docs/tutorials/make-com/create-bolna-api-connection.md",
+   "sha256": "68c79f9e610211643935d2c49ffdcc9a1b1876d87796646c569ba083db2634ba",
+   "bytes": 2330
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/create-bolna-webhook-connection.md": {
+   "path": "pages/docs/tutorials/make-com/create-bolna-webhook-connection.md",
+   "sha256": "20a86258e12640ed46f8be496e0ddc7db200378df8b89185de7c60bdae2e365a",
+   "bytes": 3283
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/overview.md": {
+   "path": "pages/docs/tutorials/make-com/overview.md",
+   "sha256": "b51cdbe68fdba75db0440e33fb704ba904635b85564ad3b68992d8c00b5ec7d5",
+   "bytes": 1830
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/send-email-after-bolna-call.md": {
+   "path": "pages/docs/tutorials/make-com/send-email-after-bolna-call.md",
+   "sha256": "3e968cc4047198ecc702e5671787dfa48833801f168462eb851fff623b7204c9",
+   "bytes": 3656
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/send-sms-after-bolna-call.md": {
+   "path": "pages/docs/tutorials/make-com/send-sms-after-bolna-call.md",
+   "sha256": "467b6e2322a4124273858ab4d3338690f862db1298c004a1a039959b0a23b75e",
+   "bytes": 4190
+  },
+  "https://www.bolna.ai/docs/tutorials/make-com/send-whatsapp-after-bolna-call.md": {
+   "path": "pages/docs/tutorials/make-com/send-whatsapp-after-bolna-call.md",
+   "sha256": "d2178b28c9184e6c5cfd54d614581bd6b93d07c4abdcc0e79f3a1675d6da5740",
+   "bytes": 4012
+  },
+  "https://www.bolna.ai/docs/tutorials/n8n/community-node.md": {
+   "path": "pages/docs/tutorials/n8n/community-node.md",
+   "sha256": "2820769529b8a71cc47a4aea2d66b4d9610cde615bf85c756d8f06323e4b3e94",
+   "bytes": 5509
+  },
+  "https://www.bolna.ai/docs/tutorials/n8n/overview.md": {
+   "path": "pages/docs/tutorials/n8n/overview.md",
+   "sha256": "87945988437c06565fba62929882fda9460367cecaba9de08ffded5296c003c8",
+   "bytes": 1957
+  },
+  "https://www.bolna.ai/docs/tutorials/n8n/send-email-after-bolna-call.md": {
+   "path": "pages/docs/tutorials/n8n/send-email-after-bolna-call.md",
+   "sha256": "2a69ba1c0e941f0165e50d41a9ff6f2a368df86d8030d9e56fb2d2cf524f0c83",
+   "bytes": 3289
+  },
+  "https://www.bolna.ai/docs/tutorials/viasocket/create-bolna-api-connection.md": {
+   "path": "pages/docs/tutorials/viasocket/create-bolna-api-connection.md",
+   "sha256": "9ae3d2f515095f3907f5bba37f285f8eebae6121ccd0b1730130115103a342c1",
+   "bytes": 3694
+  },
+  "https://www.bolna.ai/docs/tutorials/viasocket/overview.md": {
+   "path": "pages/docs/tutorials/viasocket/overview.md",
+   "sha256": "334cacbc4b98a2d3ffaa7442561cdbb213e4a75d9abcde9f418883c5dc8f55df",
+   "bytes": 2056
+  },
+  "https://www.bolna.ai/docs/tutorials/zapier/overview.md": {
+   "path": "pages/docs/tutorials/zapier/overview.md",
+   "sha256": "4be457038be8646394ead59791bf0f522398b96efa90c6b69f6f7f5dbf33f8a6",
+   "bytes": 3879
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/create.md": {
+   "path": "pages/docs/api-reference/agent/create.md",
+   "sha256": "6bb3c33cc6d5e438b239690fbb24e58f9dc242baeb4a0591df2cb48b7cbf4fff",
+   "bytes": 57124
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/get.md": {
+   "path": "pages/docs/api-reference/agent/get.md",
+   "sha256": "7c9b35e7f9d9edef71dc92be0486568c1c6fce9affa1f1a4d85b2f833cf92736",
+   "bytes": 56006
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/get_all.md": {
+   "path": "pages/docs/api-reference/agent/get_all.md",
+   "sha256": "1a5f4c5ba1617998196599e2a80723b0462f519d94c6ab89566292bba672e4f1",
+   "bytes": 55939
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/get_all_agent_executions.md": {
+   "path": "pages/docs/api-reference/agent/get_all_agent_executions.md",
+   "sha256": "09cbbfb86665272628081a1c63a940bccbc9f64f8885ec9408755d0425bb3a62",
+   "bytes": 14888
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/overview.md": {
+   "path": "pages/docs/api-reference/agent/overview.md",
+   "sha256": "2eca22a5635ccb19f76d1a2e8924ffb867a7ddbd6142a15951a22942a108c0e7",
+   "bytes": 1420
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/patch_update.md": {
+   "path": "pages/docs/api-reference/agent/patch_update.md",
+   "sha256": "dbb4fc04cd6221852a9d15ea8a6ab53fa7d3af21441402e2db81db187b0dd5c3",
+   "bytes": 25598
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/update.md": {
+   "path": "pages/docs/api-reference/agent/update.md",
+   "sha256": "0ef45e95f207c9c2bf4d6910037486f1f2bc937dbf3f28e09d613e7fdca1f83c",
+   "bytes": 56907
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/create.md": {
+   "path": "pages/docs/api-reference/agent/v2/create.md",
+   "sha256": "b07ab375524c8206d0884c276bbef197ca49f2d5f356a236f3d4a4e0eb0c888e",
+   "bytes": 89526
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/delete.md": {
+   "path": "pages/docs/api-reference/agent/v2/delete.md",
+   "sha256": "754f01e6ef76a3a9c4bfaaf15407dda0c2bcce2776737c8bf26e2b4ccae23df5",
+   "bytes": 1984
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/get.md": {
+   "path": "pages/docs/api-reference/agent/v2/get.md",
+   "sha256": "1362605c06593abc60b2c35e7dec4c8cceb974af793d57ec749a640ab75ad2f4",
+   "bytes": 73474
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/get_agent_execution.md": {
+   "path": "pages/docs/api-reference/agent/v2/get_agent_execution.md",
+   "sha256": "fb37761fa6d0061e1c3b28c16dc2ba79e7decaa41a5dfa41b818bddc825c58cc",
+   "bytes": 14981
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/get_all.md": {
+   "path": "pages/docs/api-reference/agent/v2/get_all.md",
+   "sha256": "d164157393fc2520a267207ecc1e1f43f1f1754ed5e4b043ed385dbfbac2dd15",
+   "bytes": 73403
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/get_pronunciation_status.md": {
+   "path": "pages/docs/api-reference/agent/v2/get_pronunciation_status.md",
+   "sha256": "4b4b4cf26ae40513d7a4baec9fbb6981082e5e8bd6d18c3d4188d0bf1be3254a",
+   "bytes": 3077
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/overview.md": {
+   "path": "pages/docs/api-reference/agent/v2/overview.md",
+   "sha256": "ab08d01d0287d6d882378c422e5559bd2017e9ebc22831127b6518794d37eb37",
+   "bytes": 1851
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/patch_update.md": {
+   "path": "pages/docs/api-reference/agent/v2/patch_update.md",
+   "sha256": "80044a705f3b498ae94e6f88f6b0a8030fc1bcaa5ca6803eaaf7387decae8153",
+   "bytes": 32225
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/stop.md": {
+   "path": "pages/docs/api-reference/agent/v2/stop.md",
+   "sha256": "2f34514d6b7ad5cdf3cc69645f5ff28348800bd6c1a40a3ca18a9a6d2aecc404",
+   "bytes": 2197
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/update.md": {
+   "path": "pages/docs/api-reference/agent/v2/update.md",
+   "sha256": "65dee3c4108d24474d88c0fcd88ed1395bb2f986c106affab9236c7d465006b2",
+   "bytes": 74970
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/create.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/create.md",
+   "sha256": "cf0c8e939e4c3014105e7a10443719451dc8eca23723df93bfd0924cb2216b6b",
+   "bytes": 77474
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/delete.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/delete.md",
+   "sha256": "e3029f0d57488f3990535b808ac6b283f8321faf4a36a4462aa754d4b7d0e88b",
+   "bytes": 4637
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/get.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/get.md",
+   "sha256": "b8184dc3843c52f0f4bf352f005e528d1118b932e98db512d8f96c949b1567a4",
+   "bytes": 74590
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/list.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/list.md",
+   "sha256": "405f3234a1e1c13e13c4f322a24d53c0751430caa83a1364eea6d7234d75bb07",
+   "bytes": 5608
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/overview.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/overview.md",
+   "sha256": "0c87ff11ea7cb4463320c8f61541fc3604e5997fdaf146c36b82385abb522ec4",
+   "bytes": 2638
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/patch.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/patch.md",
+   "sha256": "dbb3d7c8ca13006d79502b2b0b7440ec232d255852158b28d8fb76ed46f2dd87",
+   "bytes": 3375
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/set_current.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/set_current.md",
+   "sha256": "2dcdb8e6c82e69df38f2e7ca9faa0505cfd1eb4cf78978e5df7f2c8ac474357d",
+   "bytes": 3041
+  },
+  "https://www.bolna.ai/docs/api-reference/agent/v2/versions/update.md": {
+   "path": "pages/docs/api-reference/agent/v2/versions/update.md",
+   "sha256": "96f5a9e185b20a719599f5a70dbedb459f07e55688766a0743c8002ae7ad88a8",
+   "bytes": 77529
+  },
+  "https://www.bolna.ai/docs/api-reference/authentication.md": {
+   "path": "pages/docs/api-reference/authentication.md",
+   "sha256": "1e4d845362981a854fd3caf79a99d6975c9af3d49d6038f828f6e498e24f9f11",
+   "bytes": 1370
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/create.md": {
+   "path": "pages/docs/api-reference/batches/create.md",
+   "sha256": "478fddffb5b2afee0edf6808faf2c19d34cbfc3e2d20724d966cae5bf7cd7e8d",
+   "bytes": 9101
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/delete.md": {
+   "path": "pages/docs/api-reference/batches/delete.md",
+   "sha256": "9cf093262813f7935cdb6ff7538f79434b32568a54fe71d708a61dc198f44e51",
+   "bytes": 1917
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/executions.md": {
+   "path": "pages/docs/api-reference/batches/executions.md",
+   "sha256": "a65f4c34c0620a9b21cf57ba7dcdf66a3232d3bda9aa737ca13ee708d4bd296a",
+   "bytes": 14945
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/executions_v2.md": {
+   "path": "pages/docs/api-reference/batches/executions_v2.md",
+   "sha256": "44bf32d150dc42f18a2bd6a992aec3e6d0aa80ed1da7b84f39e1edb973e07386",
+   "bytes": 16688
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/get_batch.md": {
+   "path": "pages/docs/api-reference/batches/get_batch.md",
+   "sha256": "52bb5c5e002c6da7081327de550aa1f6f0c3805b5d56eedae38bb9f6973a49e8",
+   "bytes": 6180
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/get_batches.md": {
+   "path": "pages/docs/api-reference/batches/get_batches.md",
+   "sha256": "d9f0ba8add92f5c3ac0fd96be9317b99c3b1cb2b6e0a2dee75a4848066d41e4d",
+   "bytes": 6345
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/overview.md": {
+   "path": "pages/docs/api-reference/batches/overview.md",
+   "sha256": "2bf1e8c1916fac402ef9f081f497a93dcbdedc039b6b03de5fbb60e9468f81e7",
+   "bytes": 1153
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/schedule.md": {
+   "path": "pages/docs/api-reference/batches/schedule.md",
+   "sha256": "5747197c4a9298b3f31c4f1406d37198fbd3f76bc33c87b4940fd317877a70be",
+   "bytes": 3092
+  },
+  "https://www.bolna.ai/docs/api-reference/batches/stop.md": {
+   "path": "pages/docs/api-reference/batches/stop.md",
+   "sha256": "3f4b36b0eef4da49769e2a702945181aa8fff62376e50035607bb564e3411b09",
+   "bytes": 2121
+  },
+  "https://www.bolna.ai/docs/api-reference/calls/make.md": {
+   "path": "pages/docs/api-reference/calls/make.md",
+   "sha256": "8d84ead94319058d47c9463a3e7de1c3fe818a27b77772c29ab170ec03a7c60c",
+   "bytes": 14848
+  },
+  "https://www.bolna.ai/docs/api-reference/calls/overview.md": {
+   "path": "pages/docs/api-reference/calls/overview.md",
+   "sha256": "6c137a281360870aa513dae8137264d15c5d54f6768c87e0c5d68bf1da9d022a",
+   "bytes": 513
+  },
+  "https://www.bolna.ai/docs/api-reference/calls/stop_call.md": {
+   "path": "pages/docs/api-reference/calls/stop_call.md",
+   "sha256": "6be9e42ade84d597ed577f38d44954a8c5cbb40e3e7efda5b1fd8afa1a0e8349",
+   "bytes": 2056
+  },
+  "https://www.bolna.ai/docs/api-reference/compliance/create.md": {
+   "path": "pages/docs/api-reference/compliance/create.md",
+   "sha256": "753298f3499865208c38adedb5e76f12b177087d303a7e29e3479908115b9105",
+   "bytes": 5888
+  },
+  "https://www.bolna.ai/docs/api-reference/compliance/delete.md": {
+   "path": "pages/docs/api-reference/compliance/delete.md",
+   "sha256": "6f540327d222721729a725d28dd34ee177f3b7012f16561b2140d8528252f871",
+   "bytes": 2702
+  },
+  "https://www.bolna.ai/docs/api-reference/compliance/get.md": {
+   "path": "pages/docs/api-reference/compliance/get.md",
+   "sha256": "3156e3503da84180e469ac25f3b76a1a6a25eae1c51e743cf16909017f0e5636",
+   "bytes": 4698
+  },
+  "https://www.bolna.ai/docs/api-reference/compliance/list.md": {
+   "path": "pages/docs/api-reference/compliance/list.md",
+   "sha256": "357fce4591041365978020231e4c72f02c1bb1cdcdf52842f63d4259fce7b246",
+   "bytes": 4329
+  },
+  "https://www.bolna.ai/docs/api-reference/compliance/overview.md": {
+   "path": "pages/docs/api-reference/compliance/overview.md",
+   "sha256": "2850b667d07b271eba88a3bb761a0bd6ec91a7124e1e587c59c6318bb506bcfc",
+   "bytes": 864
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/bulk-create.md": {
+   "path": "pages/docs/api-reference/dispositions/bulk-create.md",
+   "sha256": "0bd928260676d0762d835114a7689ff096e28bb5c2db956a356de65b1cb7615c",
+   "bytes": 9529
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/create.md": {
+   "path": "pages/docs/api-reference/dispositions/create.md",
+   "sha256": "fb2131116b018916f471cb0c01f1d2ed1d7d9e6abcac4bdfbbd90c294f6d6ab5",
+   "bytes": 10353
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/delete.md": {
+   "path": "pages/docs/api-reference/dispositions/delete.md",
+   "sha256": "8ea959185286bead8eceb71549f4ca437d2e9af9716b50b5a240ea1ee461c153",
+   "bytes": 4385
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/get.md": {
+   "path": "pages/docs/api-reference/dispositions/get.md",
+   "sha256": "bf19cd193e8c9701018677616632bb8d252b5d8d398476ec3f6caacbfdad72a9",
+   "bytes": 7504
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/list.md": {
+   "path": "pages/docs/api-reference/dispositions/list.md",
+   "sha256": "bf4bf8d9701f4f0593e28f3ecf73108036e9ae85b6efb5f76efe18fef704a925",
+   "bytes": 7247
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/overview.md": {
+   "path": "pages/docs/api-reference/dispositions/overview.md",
+   "sha256": "3bec8bfd3ce7027cea0ad3bea483112ee418ab4ab9ddba3dad6c93cd16adbc35",
+   "bytes": 6072
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/test.md": {
+   "path": "pages/docs/api-reference/dispositions/test.md",
+   "sha256": "30a17588e28caa0f476af0102382d9f673fbe31708c3e7eb40c927f3af282346",
+   "bytes": 6100
+  },
+  "https://www.bolna.ai/docs/api-reference/dispositions/update.md": {
+   "path": "pages/docs/api-reference/dispositions/update.md",
+   "sha256": "78ba557d65551db627eaa699d1095a93bc971c0acbf7e6e400748714b501007b",
+   "bytes": 11833
+  },
+  "https://www.bolna.ai/docs/api-reference/errors.md": {
+   "path": "pages/docs/api-reference/errors.md",
+   "sha256": "5917e62a8c92fce6dfe802e23f9e809a43e6a4fadeef37e399ff61b451b01241",
+   "bytes": 4448
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/get_batch_executions.md": {
+   "path": "pages/docs/api-reference/executions/get_batch_executions.md",
+   "sha256": "c291171d0360e831d959934dbe504f6bac9079b3aab7b426aac70c649b24ea2e",
+   "bytes": 14986
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/get_execution.md": {
+   "path": "pages/docs/api-reference/executions/get_execution.md",
+   "sha256": "729c2646cc03c126478e53ae7ce30a3159242abbf6a5b192c6eaab811555300b",
+   "bytes": 18813
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/get_execution_debug.md": {
+   "path": "pages/docs/api-reference/executions/get_execution_debug.md",
+   "sha256": "a3bbcd276673ceb19025f8ca9932bff5b6dc6b65b0f546ccd1a8f0d96a878d33",
+   "bytes": 14489
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/get_execution_raw_logs.md": {
+   "path": "pages/docs/api-reference/executions/get_execution_raw_logs.md",
+   "sha256": "87480146ce99dfa40834803af2e1e7a99592e73312074fd0167da55f9072bb73",
+   "bytes": 9721
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/get_executions.md": {
+   "path": "pages/docs/api-reference/executions/get_executions.md",
+   "sha256": "dcdeb603e33a40391271302c01717260202640430bccdca8f9e68028c4590d26",
+   "bytes": 21263
+  },
+  "https://www.bolna.ai/docs/api-reference/executions/overview.md": {
+   "path": "pages/docs/api-reference/executions/overview.md",
+   "sha256": "8c733a388bdf4f28e8968b10819b654b48fef1c7cb59cb842b0b62bf05413239",
+   "bytes": 861
+  },
+  "https://www.bolna.ai/docs/api-reference/extraction-categories/create.md": {
+   "path": "pages/docs/api-reference/extraction-categories/create.md",
+   "sha256": "fb7f4db45728dc6ac33e230c06ddc77e78210cdd57bdc7556b77f21a78048a46",
+   "bytes": 12156
+  },
+  "https://www.bolna.ai/docs/api-reference/extraction-categories/delete.md": {
+   "path": "pages/docs/api-reference/extraction-categories/delete.md",
+   "sha256": "8dcf0e8aba16efd1f37ea25f989d3eef9690949e1b1c4c15fca86145d80b2955",
+   "bytes": 4265
+  },
+  "https://www.bolna.ai/docs/api-reference/extraction-categories/list.md": {
+   "path": "pages/docs/api-reference/extraction-categories/list.md",
+   "sha256": "e4fbc26f927daf1dfea94d7acdd32fdc40d629c312015d92a462274f7f5e35a7",
+   "bytes": 9951
+  },
+  "https://www.bolna.ai/docs/api-reference/extraction-categories/overview.md": {
+   "path": "pages/docs/api-reference/extraction-categories/overview.md",
+   "sha256": "08ba58ea36be50d5f680f9ad47ced52de6ef20b8b9de29e85333ab6cc826264e",
+   "bytes": 12008
+  },
+  "https://www.bolna.ai/docs/api-reference/extraction-categories/update.md": {
+   "path": "pages/docs/api-reference/extraction-categories/update.md",
+   "sha256": "b2ca52a17dba15027a6fa2ce4b0a06c1f80116c909c8777f5b383c935ffdf988",
+   "bytes": 12198
+  },
+  "https://www.bolna.ai/docs/api-reference/inbound/agent.md": {
+   "path": "pages/docs/api-reference/inbound/agent.md",
+   "sha256": "e4093cec33a6d77ec6bea0d707d14e240a32fcd44dd055ee5fc392831da0c774",
+   "bytes": 6666
+  },
+  "https://www.bolna.ai/docs/api-reference/inbound/overview.md": {
+   "path": "pages/docs/api-reference/inbound/overview.md",
+   "sha256": "0373f1af837f92fc5b635af4036020e35f7fbb6b8747c0e7010ee8d8139fb4b8",
+   "bytes": 931
+  },
+  "https://www.bolna.ai/docs/api-reference/inbound/unlink.md": {
+   "path": "pages/docs/api-reference/inbound/unlink.md",
+   "sha256": "1be57b019712d4975abc49daa947d423571430590aa31e819263dfc433d24cb5",
+   "bytes": 3256
+  },
+  "https://www.bolna.ai/docs/api-reference/introduction.md": {
+   "path": "pages/docs/api-reference/introduction.md",
+   "sha256": "375b7fe16b195c4da868d295830bea9eb1168c6abe0e1bdc2e56585fe4d9512b",
+   "bytes": 3095
+  },
+  "https://www.bolna.ai/docs/api-reference/knowledgebase/create.md": {
+   "path": "pages/docs/api-reference/knowledgebase/create.md",
+   "sha256": "778875c43e22ee709d52ceb247d76b01c016f2625e3f02e04a05a3964a0e2290",
+   "bytes": 5240
+  },
+  "https://www.bolna.ai/docs/api-reference/knowledgebase/delete.md": {
+   "path": "pages/docs/api-reference/knowledgebase/delete.md",
+   "sha256": "11ca6b76415db280ad1ea91d0f0decf7d36245c7a828227bbb91dc50c9e9be96",
+   "bytes": 1959
+  },
+  "https://www.bolna.ai/docs/api-reference/knowledgebase/get_knowledgebase.md": {
+   "path": "pages/docs/api-reference/knowledgebase/get_knowledgebase.md",
+   "sha256": "835d230ad09dd2e90d9afc92ba417102cb10ac85f1c198c8283ae3534b397b71",
+   "bytes": 4125
+  },
+  "https://www.bolna.ai/docs/api-reference/knowledgebase/get_knowledgebases.md": {
+   "path": "pages/docs/api-reference/knowledgebase/get_knowledgebases.md",
+   "sha256": "b9300b71a17d9affa4a1369d346fdb1cd5cfdaa70731cc8c07bae97340883d1f",
+   "bytes": 4077
+  },
+  "https://www.bolna.ai/docs/api-reference/knowledgebase/overview.md": {
+   "path": "pages/docs/api-reference/knowledgebase/overview.md",
+   "sha256": "de34ad8c329aa7cc5cbb697ec4ef4a572c5a4ffbdecc997439ab13c2eb24892a",
+   "bytes": 587
+  },
+  "https://www.bolna.ai/docs/api-reference/limits.md": {
+   "path": "pages/docs/api-reference/limits.md",
+   "sha256": "dbe3ed2f4710da0dcb463e0436988409a40b28c08d7e726ee88618e4f23c184d",
+   "bytes": 2540
+  },
+  "https://www.bolna.ai/docs/api-reference/pagination.md": {
+   "path": "pages/docs/api-reference/pagination.md",
+   "sha256": "9c3a8440069b775ee626c8d0033caa8571117b49bbcc782af814707916dec2e0",
+   "bytes": 1702
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/buy.md": {
+   "path": "pages/docs/api-reference/phone-numbers/buy.md",
+   "sha256": "3f3095e698acd58c962c032822e002f133d4d4aad1fb49c65a8e079d2bb002bc",
+   "bytes": 5354
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/delete.md": {
+   "path": "pages/docs/api-reference/phone-numbers/delete.md",
+   "sha256": "6d260737ed0255a9f0d6f68531fb8589fd423b39869270d1ce02e2c05e69e26e",
+   "bytes": 2411
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/get_all.md": {
+   "path": "pages/docs/api-reference/phone-numbers/get_all.md",
+   "sha256": "9864a311150fac4713c727d98c8388da7fbf3f6079f56a362c6f7cc870830257",
+   "bytes": 4601
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/move.md": {
+   "path": "pages/docs/api-reference/phone-numbers/move.md",
+   "sha256": "7a0096c9053eb936c27540e176d55f700dd09c379f59155eec28d3a7e4c89d73",
+   "bytes": 7968
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/overview.md": {
+   "path": "pages/docs/api-reference/phone-numbers/overview.md",
+   "sha256": "949f00e68455514cbc1fcf231289df3030af91bae44786fc09d1e8b375a99c5b",
+   "bytes": 641
+  },
+  "https://www.bolna.ai/docs/api-reference/phone-numbers/search.md": {
+   "path": "pages/docs/api-reference/phone-numbers/search.md",
+   "sha256": "f176dc20a28166831b118fe85bd659ee11a6ff98d7482b3325024add023ee7d9",
+   "bytes": 3861
+  },
+  "https://www.bolna.ai/docs/api-reference/providers/add.md": {
+   "path": "pages/docs/api-reference/providers/add.md",
+   "sha256": "843d8051f1b244519307413f5f22dcc4eb2c07d671e2bacae835909b06472457",
+   "bytes": 2820
+  },
+  "https://www.bolna.ai/docs/api-reference/providers/get.md": {
+   "path": "pages/docs/api-reference/providers/get.md",
+   "sha256": "85bc437f15ec68af4a5a3f29724043b387c0a35ac2bea54afb2dd063311914c5",
+   "bytes": 2578
+  },
+  "https://www.bolna.ai/docs/api-reference/providers/overview.md": {
+   "path": "pages/docs/api-reference/providers/overview.md",
+   "sha256": "90359251ed34ace162edc966cce2e685aa54f98669ec166c7d17b7abaf33e4c0",
+   "bytes": 836
+  },
+  "https://www.bolna.ai/docs/api-reference/providers/remove.md": {
+   "path": "pages/docs/api-reference/providers/remove.md",
+   "sha256": "d2d1affa75560cca14d0f1e76114e2011cc359d794f918d74244a49a3aa14966",
+   "bytes": 2229
+  },
+  "https://www.bolna.ai/docs/api-reference/rate-limiting.md": {
+   "path": "pages/docs/api-reference/rate-limiting.md",
+   "sha256": "24b937ecdeb63f86a0f63ac9dcaf0639de8e451127d541fe792856fff2cc6d42",
+   "bytes": 2178
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/add_number.md": {
+   "path": "pages/docs/api-reference/sip-trunks/add_number.md",
+   "sha256": "83fc6933f95f512c801484bec374022b76ea15e7e78d29b6470fab00c75e2483",
+   "bytes": 4801
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/create.md": {
+   "path": "pages/docs/api-reference/sip-trunks/create.md",
+   "sha256": "f70456a80a4b4d378c55cca21dead1f189e1d1375c1ea6a8c6dbc4640979c9c2",
+   "bytes": 13228
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/delete.md": {
+   "path": "pages/docs/api-reference/sip-trunks/delete.md",
+   "sha256": "08386df79f03482511faa7b667d550367148d305906b7c29f2b77d3c9bae8327",
+   "bytes": 2418
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/get.md": {
+   "path": "pages/docs/api-reference/sip-trunks/get.md",
+   "sha256": "5fbcaa4557e92670e0527b919bd9a81c1507e8b91db7ceceb2eaf9bfd8338972",
+   "bytes": 7892
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/get_all.md": {
+   "path": "pages/docs/api-reference/sip-trunks/get_all.md",
+   "sha256": "5cb913dda4827aa379c67ab744744d256e72af348233816651b04a2cb3b29242",
+   "bytes": 7900
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/list_numbers.md": {
+   "path": "pages/docs/api-reference/sip-trunks/list_numbers.md",
+   "sha256": "1f3feba43060b29730dfb53ba66b4a0b83903233d832adcc57d4bce7c0700330",
+   "bytes": 3695
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/overview.md": {
+   "path": "pages/docs/api-reference/sip-trunks/overview.md",
+   "sha256": "6c41a38de9ea94c2b81a89abb32a2122e52bbc01840bb67e1fd9d7d37d5076b9",
+   "bytes": 2080
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/remove_number.md": {
+   "path": "pages/docs/api-reference/sip-trunks/remove_number.md",
+   "sha256": "c4a5ea5d2f36b0314bc55ab9d93a1c44cf4d9652f435b3e77980ddb4d427322d",
+   "bytes": 2675
+  },
+  "https://www.bolna.ai/docs/api-reference/sip-trunks/update.md": {
+   "path": "pages/docs/api-reference/sip-trunks/update.md",
+   "sha256": "240b83caa7c88ebc1fd922894387c5c5019491fde8cd990b6e0d6309bc84bfb4",
+   "bytes": 10667
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/all_usage.md": {
+   "path": "pages/docs/api-reference/sub-accounts/all_usage.md",
+   "sha256": "6e26116702b6b96e560d58117deabfd58e5a004f3b32ecf85dac57b9e82356b7",
+   "bytes": 7037
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/create.md": {
+   "path": "pages/docs/api-reference/sub-accounts/create.md",
+   "sha256": "e18912d77b9d27c7d35f34e8465c446f06f80a614b0ed9f03da0f03d80fa2416",
+   "bytes": 8518
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/delete.md": {
+   "path": "pages/docs/api-reference/sub-accounts/delete.md",
+   "sha256": "0572c4bba65a2a57e0e8e73aed608358c814dd0996a8f91e3ce84b8cf3329e62",
+   "bytes": 2091
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/get_all.md": {
+   "path": "pages/docs/api-reference/sub-accounts/get_all.md",
+   "sha256": "ba50a59111488b071ca5152318729cdfc873f843337fd89da8eb7ab0684fc072",
+   "bytes": 3423
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/overview.md": {
+   "path": "pages/docs/api-reference/sub-accounts/overview.md",
+   "sha256": "8addfb4d54166356d1f6dcca41c92365ba43419a947147f06e469e333a85cade",
+   "bytes": 745
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/patch_update.md": {
+   "path": "pages/docs/api-reference/sub-accounts/patch_update.md",
+   "sha256": "a8891aaf0c1e97cdeaa13aba25507e67e196368a17d35f0e237e4b02c34b81e5",
+   "bytes": 4955
+  },
+  "https://www.bolna.ai/docs/api-reference/sub-accounts/usage.md": {
+   "path": "pages/docs/api-reference/sub-accounts/usage.md",
+   "sha256": "b945ec8441aae5f068e73c0c7b926440ade95b244d624a7b7e1650aadbac62f8",
+   "bytes": 6392
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/add_carrier_ip.md": {
+   "path": "pages/docs/api-reference/trunks/add_carrier_ip.md",
+   "sha256": "69b8fe39c634003f8cd08b414930c50e32d7c14170907f6e3e671f49e85af666",
+   "bytes": 5628
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/add_gateway.md": {
+   "path": "pages/docs/api-reference/trunks/add_gateway.md",
+   "sha256": "8f49c83b7b92babb12284ad9adc9d73439efe7b26e3cf54a8f7e94e58f29cbfa",
+   "bytes": 5971
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/add_number.md": {
+   "path": "pages/docs/api-reference/trunks/add_number.md",
+   "sha256": "802266dd6b107805432b7737c15dece786b95157fa62318b7a8904805e7366c2",
+   "bytes": 9250
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/assign_agent.md": {
+   "path": "pages/docs/api-reference/trunks/assign_agent.md",
+   "sha256": "070b3398cba71500a3fc30da323798f28126b750b099cac82b27824d6aa89b06",
+   "bytes": 6681
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/connection_details.md": {
+   "path": "pages/docs/api-reference/trunks/connection_details.md",
+   "sha256": "89dfdf683e221bc1be91752679a1efe59d63b687fb9284fcd9ae11204b25cad5",
+   "bytes": 3105
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/create.md": {
+   "path": "pages/docs/api-reference/trunks/create.md",
+   "sha256": "24fd5abf504d25cbe3186dca1dcebe854bc9047cda9bebb1aa95a324b9769402",
+   "bytes": 22011
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/delete.md": {
+   "path": "pages/docs/api-reference/trunks/delete.md",
+   "sha256": "bcabd91acb2d8478736922592bad56644ead13fd823a2c6b7896a1b9b63b8339",
+   "bytes": 8574
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/get.md": {
+   "path": "pages/docs/api-reference/trunks/get.md",
+   "sha256": "836845cf3432bbd2bb1c35600dbc70a1838a76613b18dcbbdad733c82b63252b",
+   "bytes": 14385
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/list.md": {
+   "path": "pages/docs/api-reference/trunks/list.md",
+   "sha256": "eca6c77bc158f1416336502c620805f5cba5577f7c20286dc68e833344f80c4c",
+   "bytes": 13516
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/list_calls.md": {
+   "path": "pages/docs/api-reference/trunks/list_calls.md",
+   "sha256": "e91f2a33c64ba30ac0cdbaa16521795862454e1bdae6679b161b9e5104dd7d2a",
+   "bytes": 6886
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/overview.md": {
+   "path": "pages/docs/api-reference/trunks/overview.md",
+   "sha256": "988bc70308ea8bfcb55e57f37ba43bbe67fcc84d303c61857ec36cb1cc52add7",
+   "bytes": 7685
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/remove_carrier_ip.md": {
+   "path": "pages/docs/api-reference/trunks/remove_carrier_ip.md",
+   "sha256": "650181d00bcfe63755b363c3f54239390b6a3ba6b2f6db6eaeebcfad0695a359",
+   "bytes": 3086
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/remove_gateway.md": {
+   "path": "pages/docs/api-reference/trunks/remove_gateway.md",
+   "sha256": "066f71775e6e398261af0a843f23bd6de0f489f427b56f3666a42f2c18a277ea",
+   "bytes": 3078
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/remove_number.md": {
+   "path": "pages/docs/api-reference/trunks/remove_number.md",
+   "sha256": "148b8876b5091618ff877f9b75fd38b864305268fe70bca225a428e56cb05a95",
+   "bytes": 3113
+  },
+  "https://www.bolna.ai/docs/api-reference/trunks/update.md": {
+   "path": "pages/docs/api-reference/trunks/update.md",
+   "sha256": "df0bcde4bfd6f63ae1706848923f934b89b94aef926c791a0c33ef44f86fd97e",
+   "bytes": 19718
+  },
+  "https://www.bolna.ai/docs/api-reference/user/add_custom_tts.md": {
+   "path": "pages/docs/api-reference/user/add_custom_tts.md",
+   "sha256": "d3035d9849eaa0595689dfc1dee7185e28fef4900e947e5b2558d038df74e285",
+   "bytes": 4229
+  },
+  "https://www.bolna.ai/docs/api-reference/user/add_model.md": {
+   "path": "pages/docs/api-reference/user/add_model.md",
+   "sha256": "68c44509751987101ae76999e04fb4764f804d329acee34b9afde5460df5a7dc",
+   "bytes": 4134
+  },
+  "https://www.bolna.ai/docs/api-reference/user/delete_custom_tts.md": {
+   "path": "pages/docs/api-reference/user/delete_custom_tts.md",
+   "sha256": "69cfb1a6e2e201f74cf8f46b4a550b0c164be951f96631aba1ae3a9833835952",
+   "bytes": 2966
+  },
+  "https://www.bolna.ai/docs/api-reference/user/delete_model.md": {
+   "path": "pages/docs/api-reference/user/delete_model.md",
+   "sha256": "532f3f7957573a2b7bbfa8b45eed3345dbbde97d4c031738dc027168e3620da8",
+   "bytes": 3057
+  },
+  "https://www.bolna.ai/docs/api-reference/user/info.md": {
+   "path": "pages/docs/api-reference/user/info.md",
+   "sha256": "a4bcb7b3d2eb6b09ffdf20efaaacfbc9d13e748b9a1b4f036aca49ec2a282ae2",
+   "bytes": 3165
+  },
+  "https://www.bolna.ai/docs/api-reference/user/list_custom_models.md": {
+   "path": "pages/docs/api-reference/user/list_custom_models.md",
+   "sha256": "eda64f6de57841ca5542a72ad9c4eb8bf2393436b467f7b33b886b69594668da",
+   "bytes": 2340
+  },
+  "https://www.bolna.ai/docs/api-reference/user/list_custom_tts.md": {
+   "path": "pages/docs/api-reference/user/list_custom_tts.md",
+   "sha256": "283f968a768bfc4bd365e31e8d29da4346202b9906cf2e3938003997d6a1b785",
+   "bytes": 2411
+  },
+  "https://www.bolna.ai/docs/api-reference/user/overview.md": {
+   "path": "pages/docs/api-reference/user/overview.md",
+   "sha256": "b92358eae3c2b0d9624a8b0128f4182d3b949859cb6f3706c528d1aa3647b594",
+   "bytes": 612
+  },
+  "https://www.bolna.ai/docs/api-reference/violations/list.md": {
+   "path": "pages/docs/api-reference/violations/list.md",
+   "sha256": "bf877ca48afb9f8829d3e0eaf47fb5f97c4074ead9468f03cbef1279fcf1487d",
+   "bytes": 6223
+  },
+  "https://www.bolna.ai/docs/api-reference/violations/overview.md": {
+   "path": "pages/docs/api-reference/violations/overview.md",
+   "sha256": "dd21afef9e709caa13d5a313b8f5fc7f7581ed59a25494533dccbf8b1f3b4848",
+   "bytes": 535
+  },
+  "https://www.bolna.ai/docs/api-reference/violations/submit.md": {
+   "path": "pages/docs/api-reference/violations/submit.md",
+   "sha256": "07ca6451ae5c6d30f7a901d45b33ab08f880c3a07009d3ca2415e8c30c3a2bcd",
+   "bytes": 2530
+  },
+  "https://www.bolna.ai/docs/api-reference/voice/get_all.md": {
+   "path": "pages/docs/api-reference/voice/get_all.md",
+   "sha256": "cd76b086c4e9a9f52b2e1b97e6620bef132a91b4ee12c4922c25d3222354ccd6",
+   "bytes": 6489
+  },
+  "https://www.bolna.ai/docs/api-reference/voice/get_providers.md": {
+   "path": "pages/docs/api-reference/voice/get_providers.md",
+   "sha256": "ccf2673fc9f24f9b594d9800ca16c2e3c5739a356fbd242dbd3c0909607777cd",
+   "bytes": 8647
+  },
+  "https://www.bolna.ai/docs/api-reference/voice/overview.md": {
+   "path": "pages/docs/api-reference/voice/overview.md",
+   "sha256": "d394f49c9288c9648b1889843276f834600974a6488d9661aa57a4d0e3561d5d",
+   "bytes": 1318
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/create_integration.md": {
+   "path": "pages/docs/api-reference/whatsapp/create_integration.md",
+   "sha256": "e98bb8700b53357dc37a7059ff41b5788a9dcc81cf1bf6067b8e84b5d6ed8e5a",
+   "bytes": 5505
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/delete_integration.md": {
+   "path": "pages/docs/api-reference/whatsapp/delete_integration.md",
+   "sha256": "4ea2073292a340f97c9224852799174e24b7552942f1a924586e0aec1eb4d96c",
+   "bytes": 2319
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/delete_number.md": {
+   "path": "pages/docs/api-reference/whatsapp/delete_number.md",
+   "sha256": "ca143858c70929ef500f377c34e4e720d85b54e979dfb286a657afd7c874c778",
+   "bytes": 2516
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/list_integrations.md": {
+   "path": "pages/docs/api-reference/whatsapp/list_integrations.md",
+   "sha256": "9b12d7582d8dc89308acfae08576e80ffff2fb51cf308a3532e39e10ec4d4fe4",
+   "bytes": 3920
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/map_agent.md": {
+   "path": "pages/docs/api-reference/whatsapp/map_agent.md",
+   "sha256": "63796eabf5eed72d80d351a662a0705d65321c42f18377d697a3e12d2cef630e",
+   "bytes": 3585
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/overview.md": {
+   "path": "pages/docs/api-reference/whatsapp/overview.md",
+   "sha256": "c8e450294cac1f2607c3f695de1704a0a3dd51b4a95a85080fc0761a3ea190ad",
+   "bytes": 3161
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/provision.md": {
+   "path": "pages/docs/api-reference/whatsapp/provision.md",
+   "sha256": "8cf836abd5e2c9f50480a467f7728e0a668e7f42b46716e9cbc7106fc32dd95c",
+   "bytes": 4299
+  },
+  "https://www.bolna.ai/docs/api-reference/whatsapp/unlink_agent.md": {
+   "path": "pages/docs/api-reference/whatsapp/unlink_agent.md",
+   "sha256": "c0b8a8f729a5ebc2834b56d89bbc28c74e2a89376c9f3b4d851e5221a6eb506e",
+   "bytes": 2164
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/ab-tests.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/ab-tests.md",
+   "sha256": "e7a80c8aa8b18a5bc244ee0bcf4c9dc29a87701785ac54a022a7f4f5962bfc99",
+   "bytes": 8211
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/abort.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/abort.md",
+   "sha256": "f74cb1f8bdf1ee7b557b9f1077472574c3d909d04f5fe4256a533b8a053461ce",
+   "bytes": 3459
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/create.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/create.md",
+   "sha256": "e764b26f5a817a4daa0a828b9ef49dbebb6f5e739c801294c6421f8f5ce3ae24",
+   "bytes": 5839
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/delete.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/delete.md",
+   "sha256": "d7f888a2339831ae5626f7c99eafe26ad035e0b3e6b87735816855ae119c6925",
+   "bytes": 2776
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/entries-template.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/entries-template.md",
+   "sha256": "bc9c50a128c1cfc25cb930fb49b2042dfe9376dfdf572653d270618c91a3d398",
+   "bytes": 2908
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/get.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/get.md",
+   "sha256": "12e52355c68914258a70a8c065b9f519b221ab23eef7b517e8fb72019458d5ad",
+   "bytes": 5071
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/list-entries.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/list-entries.md",
+   "sha256": "20aaebbf3a625e96b93a31b20e10acc15798f273ad485c7d000296f952995f3d",
+   "bytes": 5294
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/list-executions.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/list-executions.md",
+   "sha256": "cd36e6cc006a5d4e41c40d0be20d5623af6073cb1c8844609f55db2929503b8a",
+   "bytes": 6152
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/list.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/list.md",
+   "sha256": "756114f6b3c229e7eb4e26c20e6918a4e3154edce93654f42747a92f2ad21d41",
+   "bytes": 5188
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/overview.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/overview.md",
+   "sha256": "39f2efbd723b29983d082d08316480ea278fe121ced2655a9b6cac2e8ef322cd",
+   "bytes": 2169
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/pause.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/pause.md",
+   "sha256": "9d54047b626d2d3e2bbf874cbdebd9939cf5c345804edc020d4378eb3c28acea",
+   "bytes": 3534
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/report.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/report.md",
+   "sha256": "31613b4e018af698345cb18d1d531830c71e5ab61255caa8e9b835cd612559a2",
+   "bytes": 4091
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/resume.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/resume.md",
+   "sha256": "f5ed599b076e70c1bdf6be8196f24513b1c80129bf9f7cecbb7032eb8e7e5288",
+   "bytes": 3385
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/start.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/start.md",
+   "sha256": "f2a0ed74b3186e17e40e71b1dd1f78f45bb3095a3c1a87c992137b7523ddf558",
+   "bytes": 3704
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-campaigns/upload-entries.md": {
+   "path": "pages/docs/api-reference/workflow-campaigns/upload-entries.md",
+   "sha256": "da9f6e0666ed179e03193a0dff28f560ae679acb3cd9cbe4bce768e503209806",
+   "bytes": 7715
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-executions/cancel.md": {
+   "path": "pages/docs/api-reference/workflow-executions/cancel.md",
+   "sha256": "115ad81f5a6af7da7b15e7e98a36b060f7bcca5a24e6b638267a34ef5d32dc60",
+   "bytes": 3470
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-executions/get.md": {
+   "path": "pages/docs/api-reference/workflow-executions/get.md",
+   "sha256": "11c20980fa2a07ec4f7833b1e5ca0167ae499da72fee33bb16b5893e15e007d4",
+   "bytes": 7509
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-executions/overview.md": {
+   "path": "pages/docs/api-reference/workflow-executions/overview.md",
+   "sha256": "3f171b1ea6d2dd11541488e78cb69238074e8acffdb29cbfb29c8c3a19225c66",
+   "bytes": 1702
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-webhooks/resend.md": {
+   "path": "pages/docs/api-reference/workflow-webhooks/resend.md",
+   "sha256": "378345333dfddbc4126d7e0cf2977876d00ad76eaa2f13b9423e2ed76987e3b0",
+   "bytes": 4324
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-webhooks/test.md": {
+   "path": "pages/docs/api-reference/workflow-webhooks/test.md",
+   "sha256": "9f93718255f891497e4948c2b508f512e06f29afb5eca85a074ba676a9be068f",
+   "bytes": 5693
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/create.md": {
+   "path": "pages/docs/api-reference/workflows/create.md",
+   "sha256": "f77d0ca4c2c5e159b31c469e3fe72ad3037aaa8318881114a9ace36d8fb0f905",
+   "bytes": 4199
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/delete.md": {
+   "path": "pages/docs/api-reference/workflows/delete.md",
+   "sha256": "ea0865973c3e47e6bc60d6f8059a9ce43b0a3a1332fefeeac30b3842fa5aecbb",
+   "bytes": 2524
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/get-callback.md": {
+   "path": "pages/docs/api-reference/workflows/get-callback.md",
+   "sha256": "833b708f43237c02db9e2f3b6a9ebb2253dbb699b09429a60201227c86849d85",
+   "bytes": 4522
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/get-draft.md": {
+   "path": "pages/docs/api-reference/workflows/get-draft.md",
+   "sha256": "8f3496c43e8d15a57b8d3f7edbd2e74e5d2fd0887fc519283cf2e312f8940db5",
+   "bytes": 5558
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/get-last-callback.md": {
+   "path": "pages/docs/api-reference/workflows/get-last-callback.md",
+   "sha256": "6197b7bdf1ba29d770f3eb55febd75ac6c8cecf0178ae0132d7330127bbb75d8",
+   "bytes": 6072
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/get-version.md": {
+   "path": "pages/docs/api-reference/workflows/get-version.md",
+   "sha256": "b02ef09c360ef7eefbb9030ea9c38ba78f3fb440557bba0cf3ca5f860c57eead",
+   "bytes": 7046
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/get.md": {
+   "path": "pages/docs/api-reference/workflows/get.md",
+   "sha256": "5443b4b879ef2b66c3f6e29058ba8da4cca58e1296351cfff896e02ec991f8c4",
+   "bytes": 6191
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/list.md": {
+   "path": "pages/docs/api-reference/workflows/list.md",
+   "sha256": "3817c9efb8a78e553873dd084a7e94b15f5e5ac2c9bca12963293d350d7bdc2a",
+   "bytes": 3173
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/node-types.md": {
+   "path": "pages/docs/api-reference/workflows/node-types.md",
+   "sha256": "4c78f8f659ba341e367b9161f2e097b2c564526d74ea66e266c9cecc76ed1d33",
+   "bytes": 4353
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/overview.md": {
+   "path": "pages/docs/api-reference/workflows/overview.md",
+   "sha256": "8f209633085f1aa3552627a8d4d3bd353bdbde9126da840beaac6f237638ea2f",
+   "bytes": 3556
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/publish.md": {
+   "path": "pages/docs/api-reference/workflows/publish.md",
+   "sha256": "e60385178ddee2d0ddb3712b5dd345d351223e1c07acf03e5630035f13bc020c",
+   "bytes": 8176
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/rotate-callback.md": {
+   "path": "pages/docs/api-reference/workflows/rotate-callback.md",
+   "sha256": "1b64b682f54df1cc81a426445c1f7134b3cdd3483dde24f2e7bfc37c18ee720d",
+   "bytes": 4384
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/run.md": {
+   "path": "pages/docs/api-reference/workflows/run.md",
+   "sha256": "179ebfda43db0a71369ae31fd420f1d4164eecca3b0ce3ddcfd4a71e8bd1cd38",
+   "bytes": 6296
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/save-draft.md": {
+   "path": "pages/docs/api-reference/workflows/save-draft.md",
+   "sha256": "61c4bfc0906be8e4ba8f6d944836c1de20a149e354b7708d1d4f762dc896d090",
+   "bytes": 7800
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/update.md": {
+   "path": "pages/docs/api-reference/workflows/update.md",
+   "sha256": "df439f8e6bfda84a8a4f0a57642a465f26ca3ba7cba97a90c43881d5396bb7c4",
+   "bytes": 7735
+  },
+  "https://www.bolna.ai/docs/api-reference/workflows/validate.md": {
+   "path": "pages/docs/api-reference/workflows/validate.md",
+   "sha256": "aff22c6500da8d0d1c29d368dc434e23eeacfb39b48d834d9174156100e7060f",
+   "bytes": 4788
+  },
+  "https://www.bolna.ai/docs/agent-setup/agent-tab.md": {
+   "path": "pages/docs/agent-setup/agent-tab.md",
+   "sha256": "c88a7009424f56a1a0ca29cbf7067f95fc51bdec559e93c9a0ae19051db6f8a3",
+   "bytes": 17645
+  },
+  "https://www.bolna.ai/docs/agent-setup/agent-versions.md": {
+   "path": "pages/docs/agent-setup/agent-versions.md",
+   "sha256": "f67c66ef667636ec8c75d20532f41649634230eaf457b60c6c2e599e48a678f4",
+   "bytes": 5348
+  },
+  "https://www.bolna.ai/docs/agent-setup/analytics-tab.md": {
+   "path": "pages/docs/agent-setup/analytics-tab.md",
+   "sha256": "7766dae54e3b76b1afe2a1e1c10989e6de60b491923a34322b8383bc8483f788",
+   "bytes": 6785
+  },
+  "https://www.bolna.ai/docs/agent-setup/audio-tab.md": {
+   "path": "pages/docs/agent-setup/audio-tab.md",
+   "sha256": "022ed392908e595c9c15705d1a519780ee71c401ec78f8ccc9b793aff618325c",
+   "bytes": 18034
+  },
+  "https://www.bolna.ai/docs/agent-setup/call-analytics.md": {
+   "path": "pages/docs/agent-setup/call-analytics.md",
+   "sha256": "e466b6406136872970146885cf152644fcf53e4df548db777f51ce196c8e28dd",
+   "bytes": 13159
+  },
+  "https://www.bolna.ai/docs/agent-setup/call-history.md": {
+   "path": "pages/docs/agent-setup/call-history.md",
+   "sha256": "6ee936567ad6cd2dfca6cd6a2d6b56ce12f538fe59392c10ff71847ff363511b",
+   "bytes": 9245
+  },
+  "https://www.bolna.ai/docs/agent-setup/call-tab.md": {
+   "path": "pages/docs/agent-setup/call-tab.md",
+   "sha256": "5c275fb8032cc0fefa765bfba752afd56885b6531cb0c03240e8481599bb3974",
+   "bytes": 10145
+  },
+  "https://www.bolna.ai/docs/agent-setup/copy-import-agent.md": {
+   "path": "pages/docs/agent-setup/copy-import-agent.md",
+   "sha256": "7cf42ea16c02695acb1b9ede56a53237986c1b12a1f035f9f9444c4b892d1be4",
+   "bytes": 2354
+  },
+  "https://www.bolna.ai/docs/agent-setup/engine-tab.md": {
+   "path": "pages/docs/agent-setup/engine-tab.md",
+   "sha256": "e3407bc3c9a111cc6f5d40a79604a01b9ad47e9dbbf0b3d19d52f8d66f9d6ae2",
+   "bytes": 8077
+  },
+  "https://www.bolna.ai/docs/agent-setup/inbound-tab.md": {
+   "path": "pages/docs/agent-setup/inbound-tab.md",
+   "sha256": "d3de56205da776e79d98a36db54ecd2bb1357b5f717a26e8d52add86e70de968",
+   "bytes": 6348
+  },
+  "https://www.bolna.ai/docs/agent-setup/llm-tab.md": {
+   "path": "pages/docs/agent-setup/llm-tab.md",
+   "sha256": "ffc8d2e5ec16834c66de9fcca7477569ebd4ada00d150006ecae917ade993b72",
+   "bytes": 6665
+  },
+  "https://www.bolna.ai/docs/agent-setup/overview.md": {
+   "path": "pages/docs/agent-setup/overview.md",
+   "sha256": "22d085ad71fe26e118b883024871a841c0beec118e4ce215636a867d4d609708",
+   "bytes": 8523
+  },
+  "https://www.bolna.ai/docs/agent-setup/reports.md": {
+   "path": "pages/docs/agent-setup/reports.md",
+   "sha256": "b9fe12192e8e7544f5beccc8848a80ecf641a22d9a664f88a269f61426500048",
+   "bytes": 9099
+  },
+  "https://www.bolna.ai/docs/agent-setup/single-prompt-view.md": {
+   "path": "pages/docs/agent-setup/single-prompt-view.md",
+   "sha256": "5ecf73ccf8fc8c3052e57858c82fe6503557c1b851250fce442332a22672b63b",
+   "bytes": 12696
+  },
+  "https://www.bolna.ai/docs/agent-setup/tools-tab.md": {
+   "path": "pages/docs/agent-setup/tools-tab.md",
+   "sha256": "2dafd4fe75bb165d85a787698dd710e3b913f37a0191b1e9f78f17432b8ebd3d",
+   "bytes": 7333
+  },
+  "https://www.bolna.ai/docs/agent-templates.md": {
+   "path": "pages/docs/agent-templates.md",
+   "sha256": "a4c0450fb79e56edbbcdd5e54d2ccee5af81220a6e345594a46ff8474da8d268",
+   "bytes": 9044
+  },
+  "https://www.bolna.ai/docs/agent-templates/announcements-agent.md": {
+   "path": "pages/docs/agent-templates/announcements-agent.md",
+   "sha256": "0dd8f64d69599b1f7421c80d9fae6f8ca1d130f7fdb9f866eb5cba0e50772643",
+   "bytes": 1262
+  },
+  "https://www.bolna.ai/docs/agent-templates/cart-abandonment-agent.md": {
+   "path": "pages/docs/agent-templates/cart-abandonment-agent.md",
+   "sha256": "90d4f915169acdfba59f0849f35dc3a40a6999793121b4374d0987327fb76975",
+   "bytes": 1287
+  },
+  "https://www.bolna.ai/docs/agent-templates/cod-confirmation-agent.md": {
+   "path": "pages/docs/agent-templates/cod-confirmation-agent.md",
+   "sha256": "1712406431e6ada43d151c03dd4cee1e4275e8cf1b3135331f93c0ceb08179ac",
+   "bytes": 1285
+  },
+  "https://www.bolna.ai/docs/agent-templates/customer-support-agent.md": {
+   "path": "pages/docs/agent-templates/customer-support-agent.md",
+   "sha256": "5db1aeb36ed217f57d4e41c72988090597fcbfbd07dfcb9e1dda5294885bd663",
+   "bytes": 1238
+  },
+  "https://www.bolna.ai/docs/agent-templates/dentist-appointment-agent.md": {
+   "path": "pages/docs/agent-templates/dentist-appointment-agent.md",
+   "sha256": "d6d13aba944a12043e9105118cfa49c2ca6fce37a2d71dff2d4eed380ac53bef",
+   "bytes": 1208
+  },
+  "https://www.bolna.ai/docs/agent-templates/front-desk-agent.md": {
+   "path": "pages/docs/agent-templates/front-desk-agent.md",
+   "sha256": "5ce40165d478180a5401769faae591c88c99b7f9d90331c339445fa1e50a5890",
+   "bytes": 1277
+  },
+  "https://www.bolna.ai/docs/agent-templates/lead-qualification-agent.md": {
+   "path": "pages/docs/agent-templates/lead-qualification-agent.md",
+   "sha256": "92a45789a2d41df4e4f96ad68640c07058d761cb4ff344f911546ef543f61455",
+   "bytes": 1271
+  },
+  "https://www.bolna.ai/docs/agent-templates/onboarding-agent.md": {
+   "path": "pages/docs/agent-templates/onboarding-agent.md",
+   "sha256": "6d21ef243434bdb17a07c860160c070d8b1946d3aa779a7650c7aaa8aa407cda",
+   "bytes": 1222
+  },
+  "https://www.bolna.ai/docs/agent-templates/property-tech-agent.md": {
+   "path": "pages/docs/agent-templates/property-tech-agent.md",
+   "sha256": "f493ea33573d747a1328246246160ed7ba9d04547f36b480f76c13e787d03112",
+   "bytes": 1176
+  },
+  "https://www.bolna.ai/docs/agent-templates/recruitment-agent.md": {
+   "path": "pages/docs/agent-templates/recruitment-agent.md",
+   "sha256": "04117d9f1e128705ff5641787774ab2d2fee809597847c18e25e2a152ed00868",
+   "bytes": 1290
+  },
+  "https://www.bolna.ai/docs/agent-templates/reminders-agent.md": {
+   "path": "pages/docs/agent-templates/reminders-agent.md",
+   "sha256": "9315695f4946d7ad6bd19b20e8fada63d875c717c2eb18a503f172ff8027971d",
+   "bytes": 1247
+  },
+  "https://www.bolna.ai/docs/agent-templates/sales-credit-card-agent.md": {
+   "path": "pages/docs/agent-templates/sales-credit-card-agent.md",
+   "sha256": "7aac967a902a22237c7550b59060b14ff4a128a86487f1d6263427502736aa4e",
+   "bytes": 1218
+  },
+  "https://www.bolna.ai/docs/agent-templates/sales-loans-agent.md": {
+   "path": "pages/docs/agent-templates/sales-loans-agent.md",
+   "sha256": "987348e48e70932f75db69a01c9c55b8f568604d6439aea86c6efef49f5808c1",
+   "bytes": 1201
+  },
+  "https://www.bolna.ai/docs/agent-templates/salon-booking-agent.md": {
+   "path": "pages/docs/agent-templates/salon-booking-agent.md",
+   "sha256": "81df163571fa5a0bb2130b536c4d7181a2feb7207dc9cfaa5760d889e95f8224",
+   "bytes": 1174
+  },
+  "https://www.bolna.ai/docs/agent-templates/surveys-agent.md": {
+   "path": "pages/docs/agent-templates/surveys-agent.md",
+   "sha256": "eb4400bfdd59df1d1485309f7c7bdf196e1e9604ce415c0cb45437f8e2a954b1",
+   "bytes": 1246
+  },
+  "https://www.bolna.ai/docs/agent-templates/weekend-planner-agent.md": {
+   "path": "pages/docs/agent-templates/weekend-planner-agent.md",
+   "sha256": "3752ae17506fa33d2714d2ea2ed3add6bff14a7455c5364d5fedee71bfda2b33",
+   "bytes": 1219
+  },
+  "https://www.bolna.ai/docs/agents/ab-testing.md": {
+   "path": "pages/docs/agents/ab-testing.md",
+   "sha256": "3decf6a59fdc77804e154653ff36797287a8ebde7a53d98e65655ac146404003",
+   "bytes": 12175
+  },
+  "https://www.bolna.ai/docs/agents/deploy.md": {
+   "path": "pages/docs/agents/deploy.md",
+   "sha256": "d7231e86749035e6eb4dc5d985251d914187658d840e7109152db381216f1ec1",
+   "bytes": 4479
+  },
+  "https://www.bolna.ai/docs/agents/monitor.md": {
+   "path": "pages/docs/agents/monitor.md",
+   "sha256": "8f755219eac659b4ba47dcdb7e52f8b43d0430eb989adeab30fa2f83f136731c",
+   "bytes": 3198
+  },
+  "https://www.bolna.ai/docs/agents/overview.md": {
+   "path": "pages/docs/agents/overview.md",
+   "sha256": "7ccf12356c066b33e144324ed4554306bc40affa16135734e9fc51c47dbe4416",
+   "bytes": 8272
+  },
+  "https://www.bolna.ai/docs/api-reference/workflow-webhooks/execution-terminal.md": {
+   "path": "pages/docs/api-reference/workflow-webhooks/execution-terminal.md",
+   "sha256": "7d52f57c530cbf3f1c11fefc6860de05e1874c40c8ec4213f3c9ac87d255c7e2",
+   "bytes": 1094
+  },
+  "https://www.bolna.ai/docs/buying-phone-numbers.md": {
+   "path": "pages/docs/buying-phone-numbers.md",
+   "sha256": "17b2cf0cf5a427d61fa3155af72d9258cffbf071fcd933db7c4223e7eec4ff3c",
+   "bytes": 13201
+  },
+  "https://www.bolna.ai/docs/clone-voices.md": {
+   "path": "pages/docs/clone-voices.md",
+   "sha256": "5bc04900687a9572198942bdda2e2f715c9cdf70b5ec344db05517040c80ff5b",
+   "bytes": 3326
+  },
+  "https://www.bolna.ai/docs/compliance-application/how-to-submit-guide.md": {
+   "path": "pages/docs/compliance-application/how-to-submit-guide.md",
+   "sha256": "22185a1dcf3f122ca6a9ccb6b008227f47ccd159089bc59f91c4beb9d1a66e98",
+   "bytes": 5729
+  },
+  "https://www.bolna.ai/docs/compliance-application/introduction.md": {
+   "path": "pages/docs/compliance-application/introduction.md",
+   "sha256": "4b30057171e01524169898172bdbd51ae07fd7d4b66fea50e8c9daf1825a627d",
+   "bytes": 4582
+  },
+  "https://www.bolna.ai/docs/concepts/call-latencies.md": {
+   "path": "pages/docs/concepts/call-latencies.md",
+   "sha256": "bc21a1a8122f6aec8b45b4f99c50e3ed6ec99e0d20d28885361148f83ea97bc6",
+   "bytes": 6679
+  },
+  "https://www.bolna.ai/docs/concepts/latency.md": {
+   "path": "pages/docs/concepts/latency.md",
+   "sha256": "0201ae96fc1943ac93cc3429fba28132aaccbe550b92fb6fb48f6d3b00622be1",
+   "bytes": 5017
+  },
+  "https://www.bolna.ai/docs/customizations/asr-keywords-and-context.md": {
+   "path": "pages/docs/customizations/asr-keywords-and-context.md",
+   "sha256": "51c0163ad42c56c479e54cc89dba021c3f4ea41ed55e96d969c72cada12d5869",
+   "bytes": 7610
+  },
+  "https://www.bolna.ai/docs/customizations/auto-switch-multilingual-messages.md": {
+   "path": "pages/docs/customizations/auto-switch-multilingual-messages.md",
+   "sha256": "a8965c2acb2d9b4d78d2ccbdd4bb0648240cb4ebfc1da8d37bc9a53c8009c0c3",
+   "bytes": 7312
+  },
+  "https://www.bolna.ai/docs/customizations/block-incoming-callers.md": {
+   "path": "pages/docs/customizations/block-incoming-callers.md",
+   "sha256": "64336474731ea753851c64819673485ef65b878551a0e7a30d36719c842e0a19",
+   "bytes": 9840
+  },
+  "https://www.bolna.ai/docs/customizations/capturing-precise-transcripts.md": {
+   "path": "pages/docs/customizations/capturing-precise-transcripts.md",
+   "sha256": "bca4978ac3b6845ecda2482d7aca2a9801d1ae3bf584bd57dd7d0bca70abee1b",
+   "bytes": 3436
+  },
+  "https://www.bolna.ai/docs/customizations/hindi-voice-agent.md": {
+   "path": "pages/docs/customizations/hindi-voice-agent.md",
+   "sha256": "cac3364401b832c12a9f1356411e81144f82ece6204a6eadf4d7f2d725aea183",
+   "bytes": 14763
+  },
+  "https://www.bolna.ai/docs/customizations/identify-incoming-callers.md": {
+   "path": "pages/docs/customizations/identify-incoming-callers.md",
+   "sha256": "d6c16285b7535a4cb9ce50206ae27d401c3b04339476814db08710c9b8c5b3c2",
+   "bytes": 5066
+  },
+  "https://www.bolna.ai/docs/customizations/language-switching-behavior.md": {
+   "path": "pages/docs/customizations/language-switching-behavior.md",
+   "sha256": "4f5e07243e3b536f7e081ebc8a68c46b0e306bfc1390a9638c39f906e53438e0",
+   "bytes": 10433
+  },
+  "https://www.bolna.ai/docs/customizations/languages/bengali.md": {
+   "path": "pages/docs/customizations/languages/bengali.md",
+   "sha256": "789bca3f1951b60769c51e58ed332738147f5c65466d9a0efb52f7d135988297",
+   "bytes": 14256
+  },
+  "https://www.bolna.ai/docs/customizations/languages/gujarati.md": {
+   "path": "pages/docs/customizations/languages/gujarati.md",
+   "sha256": "67a591e3e8eb438fc32c4ed34cace4d41988b608563fe29d98b8b2cf872df4c9",
+   "bytes": 14239
+  },
+  "https://www.bolna.ai/docs/customizations/languages/kannada.md": {
+   "path": "pages/docs/customizations/languages/kannada.md",
+   "sha256": "2870e8e2ef80ee95156b6b6ecdbfa29170e41539d32de5c80aa4d0c16a6d1f14",
+   "bytes": 14797
+  },
+  "https://www.bolna.ai/docs/customizations/languages/malayalam.md": {
+   "path": "pages/docs/customizations/languages/malayalam.md",
+   "sha256": "0e8b64c69cfd5439d095b3f34f229ce1c3ca95a311ddf2811b891260d9ae2f44",
+   "bytes": 14730
+  },
+  "https://www.bolna.ai/docs/customizations/languages/marathi.md": {
+   "path": "pages/docs/customizations/languages/marathi.md",
+   "sha256": "8c545ef272ded0e8cd9f85a657ceb8f930e8971925499a521b5d5708072d43bd",
+   "bytes": 15045
+  },
+  "https://www.bolna.ai/docs/customizations/languages/odia.md": {
+   "path": "pages/docs/customizations/languages/odia.md",
+   "sha256": "f5a012ebec1b1871b20dc6f35eafefbcb5ca918fc44cd42f4ede1c902da78d76",
+   "bytes": 12474
+  },
+  "https://www.bolna.ai/docs/customizations/languages/overview.md": {
+   "path": "pages/docs/customizations/languages/overview.md",
+   "sha256": "7d516c09ef86d585bef5b3117b595085df6d19ed53f84e407a7497f9f0663eee",
+   "bytes": 6205
+  },
+  "https://www.bolna.ai/docs/customizations/languages/punjabi.md": {
+   "path": "pages/docs/customizations/languages/punjabi.md",
+   "sha256": "9353f7400cba4d73c4cf213941b83a4038199ee398b3eaaeaaf2b7fe63eea36b",
+   "bytes": 13790
+  },
+  "https://www.bolna.ai/docs/customizations/languages/tamil.md": {
+   "path": "pages/docs/customizations/languages/tamil.md",
+   "sha256": "2ba71193da6aeb84b5068bb2e2f7bd29c8535af2262f42300b5cfc7e68943636",
+   "bytes": 14781
+  },
+  "https://www.bolna.ai/docs/customizations/languages/telugu.md": {
+   "path": "pages/docs/customizations/languages/telugu.md",
+   "sha256": "8cdc8850f8da6d260b1251110fe151a33e5c5a7cb543c2fb0150039c1cd8ddf7",
+   "bytes": 14770
+  },
+  "https://www.bolna.ai/docs/customizations/languages/urdu.md": {
+   "path": "pages/docs/customizations/languages/urdu.md",
+   "sha256": "75ef5155488a7fc0951a71190771d5c5b04d1aa4eac6f1efa9ff2cc847b5a463",
+   "bytes": 12068
+  },
+  "https://www.bolna.ai/docs/customizations/multilingual-config-reference.md": {
+   "path": "pages/docs/customizations/multilingual-config-reference.md",
+   "sha256": "415c86e867d5a3a4d2e59d04c8e9682fb04c5217b744fedc946fe7ad41ecc5c0",
+   "bytes": 9448
+  },
+  "https://www.bolna.ai/docs/customizations/multilingual-languages-support.md": {
+   "path": "pages/docs/customizations/multilingual-languages-support.md",
+   "sha256": "b656722c05f4d11ae81d9b78a39ec38ad57728b95f1cf504d8bf81e982a7485b",
+   "bytes": 13912
+  },
+  "https://www.bolna.ai/docs/customizations/pronunciation.md": {
+   "path": "pages/docs/customizations/pronunciation.md",
+   "sha256": "0eea8958ca6482bb5aacec1522fdadbf303058e71c06cf853470be2c4157d3f0",
+   "bytes": 9980
+  },
+  "https://www.bolna.ai/docs/customizations/start-call-in-language.md": {
+   "path": "pages/docs/customizations/start-call-in-language.md",
+   "sha256": "9425bd97a3d0e5b4de70cc5b8fc5989972ba1612f48304600ab9466f6f3d410d",
+   "bytes": 9478
+  },
+  "https://www.bolna.ai/docs/customizations/supported-languages.md": {
+   "path": "pages/docs/customizations/supported-languages.md",
+   "sha256": "c840a5bdac55eecae375030d38be9652bf4d3c6fc2c796846336ec9c4a1a55de",
+   "bytes": 3265
+  },
+  "https://www.bolna.ai/docs/developer-resources/sdks/web-call-api.md": {
+   "path": "pages/docs/developer-resources/sdks/web-call-api.md",
+   "sha256": "a5177f086a6d129131b150b68ebe57447b57ce7a2bfd2d3cd86b6149dbd29c23",
+   "bytes": 5749
+  },
+  "https://www.bolna.ai/docs/developer-resources/sdks/web-call-platforms.md": {
+   "path": "pages/docs/developer-resources/sdks/web-call-platforms.md",
+   "sha256": "10140c8c41a8acd8a2db4454dfbcac5a15b6dc48607a649916e0c1b64a717791",
+   "bytes": 5177
+  },
+  "https://www.bolna.ai/docs/developer-resources/sdks/web-call-templates.md": {
+   "path": "pages/docs/developer-resources/sdks/web-call-templates.md",
+   "sha256": "297a2eec4a25ef17cc484e3b66a5725b4a6424f60e747c431ffa1ca6d8de3d0f",
+   "bytes": 3935
+  },
+  "https://www.bolna.ai/docs/developer-resources/sdks/web-call.md": {
+   "path": "pages/docs/developer-resources/sdks/web-call.md",
+   "sha256": "c4ca23ee7b651eb3b6f1638e7794da08a9d3f498ab858c08f529bce1292162d2",
+   "bytes": 13158
+  },
+  "https://www.bolna.ai/docs/exotel.md": {
+   "path": "pages/docs/exotel.md",
+   "sha256": "c5ba21182bd788d9db45830f0dbd26d101b4d761ec6c8d341cdad5713c907c29",
+   "bytes": 2599
+  },
+  "https://www.bolna.ai/docs/exotel/connect-provider.md": {
+   "path": "pages/docs/exotel/connect-provider.md",
+   "sha256": "f24c3b055c69e989ce00e20b781814e8152028854e17ed6b4b005bfe9602079b",
+   "bytes": 4859
+  },
+  "https://www.bolna.ai/docs/exotel/outbound-calls.md": {
+   "path": "pages/docs/exotel/outbound-calls.md",
+   "sha256": "3dab45a6a5eab7beb7bff8b78de9d7f8fe761854890eb3c1e7e7773dfd97bb71",
+   "bytes": 4144
+  },
+  "https://www.bolna.ai/docs/exotel/setup-app-for-inbound-calls.md": {
+   "path": "pages/docs/exotel/setup-app-for-inbound-calls.md",
+   "sha256": "fd523ad222e68eb334a5fac1d183f9f2f55a053614bc4f1b319d8c019190b95a",
+   "bytes": 7344
+  },
+  "https://www.bolna.ai/docs/exotel/setup-app-for-outbound-calls.md": {
+   "path": "pages/docs/exotel/setup-app-for-outbound-calls.md",
+   "sha256": "3c1cded232d9fe4f11654f5ff03d1dc0dc1e4d7d779fcb75a89fc7689d09c057",
+   "bytes": 6786
+  },
+  "https://www.bolna.ai/docs/fetch-agent-executions.md": {
+   "path": "pages/docs/fetch-agent-executions.md",
+   "sha256": "85a95ed346037c5b01b8a2fbfc7d9fc18510aaf4db7fdfceb3d7b6df551778d9",
+   "bytes": 4031
+  },
+  "https://www.bolna.ai/docs/graph-agent/debugging.md": {
+   "path": "pages/docs/graph-agent/debugging.md",
+   "sha256": "f80ad8027439d03cfecda7bb1e5c4da4d56728c9f9e4ca42dfae89524ca39e2e",
+   "bytes": 5131
+  },
+  "https://www.bolna.ai/docs/graph-agent/decision-models.md": {
+   "path": "pages/docs/graph-agent/decision-models.md",
+   "sha256": "38746adcdd9674c9fd31e1cc9450f9d8f4793e79395cc5b14a515d792502827b",
+   "bytes": 4571
+  },
+  "https://www.bolna.ai/docs/graph-agent/edges-and-routing.md": {
+   "path": "pages/docs/graph-agent/edges-and-routing.md",
+   "sha256": "3f747f5ebdf4e28fd846b427ce81e05e473c65f2307fdd14835ba82c3d5c7f51",
+   "bytes": 11010
+  },
+  "https://www.bolna.ai/docs/graph-agent/event-injection.md": {
+   "path": "pages/docs/graph-agent/event-injection.md",
+   "sha256": "90b81bf01298c841b44b5636ec18af052cadf4359786974a7e5d1b847f8ec0c5",
+   "bytes": 7822
+  },
+  "https://www.bolna.ai/docs/graph-agent/full-example.md": {
+   "path": "pages/docs/graph-agent/full-example.md",
+   "sha256": "2c1ab14c18176e7c5314decb65e5877c5a425d5c9a653000832432acade9670a",
+   "bytes": 9162
+  },
+  "https://www.bolna.ai/docs/graph-agent/graph-agents-vs-workflows.md": {
+   "path": "pages/docs/graph-agent/graph-agents-vs-workflows.md",
+   "sha256": "5c8fc39f186a175ae27baa1528e08e5c0f2162266ca10d4a0d156b7218875407",
+   "bytes": 3239
+  },
+  "https://www.bolna.ai/docs/graph-agent/import-export.md": {
+   "path": "pages/docs/graph-agent/import-export.md",
+   "sha256": "0b7b3cf3e45f78e0ab3a4e89d2301affd7d15ecd41b831e58149e2e1bb16c2a8",
+   "bytes": 3106
+  },
+  "https://www.bolna.ai/docs/graph-agent/introduction.md": {
+   "path": "pages/docs/graph-agent/introduction.md",
+   "sha256": "518916fc001a211dabb05692a81b94afb14a9daea186d26bf3b04274515abd12",
+   "bytes": 10947
+  },
+  "https://www.bolna.ai/docs/graph-agent/managing-nodes.md": {
+   "path": "pages/docs/graph-agent/managing-nodes.md",
+   "sha256": "5e54f13d8507eb1086e6a2563b2eeea9dba96bcc9afbe412aacdad1be2d00bdf",
+   "bytes": 8925
+  },
+  "https://www.bolna.ai/docs/graph-agent/managing-transitions.md": {
+   "path": "pages/docs/graph-agent/managing-transitions.md",
+   "sha256": "e1b732d27c96af9b2a0af00162837b4fe9b3d15e6ff2e16b2d3f5977e8e92729",
+   "bytes": 8948
+  },
+  "https://www.bolna.ai/docs/graph-agent/router-nodes.md": {
+   "path": "pages/docs/graph-agent/router-nodes.md",
+   "sha256": "2500944c2ccd36345043e107fafd79552c5f395998e1bbb32e66cd8045d52e0a",
+   "bytes": 9423
+  },
+  "https://www.bolna.ai/docs/graph-agent/settings.md": {
+   "path": "pages/docs/graph-agent/settings.md",
+   "sha256": "de76be0414af92494837de1908f26fda848498bbd5943c877f402d72dc9378a9",
+   "bytes": 8215
+  },
+  "https://www.bolna.ai/docs/graph-agent/static-nodes.md": {
+   "path": "pages/docs/graph-agent/static-nodes.md",
+   "sha256": "97bbbd5bfbebf346438ba44fe4c63901620594d4e6e936b2dc9113e231bbb2d8",
+   "bytes": 9505
+  },
+  "https://www.bolna.ai/docs/graph-agent/testing.md": {
+   "path": "pages/docs/graph-agent/testing.md",
+   "sha256": "1e70be55b4458fccf5d76a1c3a4c0c7b03734a73e2406fcd9337ec339cc3e48d",
+   "bytes": 3199
+  },
+  "https://www.bolna.ai/docs/graph-agent/tools-and-rag.md": {
+   "path": "pages/docs/graph-agent/tools-and-rag.md",
+   "sha256": "0b9bd2e270a9d92127aa2d8fbc3169f4532ff08929dde1a46211529bc3fa681b",
+   "bytes": 6989
+  },
+  "https://www.bolna.ai/docs/graph-agent/using-the-editor.md": {
+   "path": "pages/docs/graph-agent/using-the-editor.md",
+   "sha256": "9d84f4897ac0c68a1c88b4c7c4148718e1605778e970234314ad9853c9b2855e",
+   "bytes": 6126
+  },
+  "https://www.bolna.ai/docs/graph-agent/validation.md": {
+   "path": "pages/docs/graph-agent/validation.md",
+   "sha256": "222f5cce19f16e6210244f7590cedeb156bc77bce3d860733b4803e77b9d5e4a",
+   "bytes": 4462
+  },
+  "https://www.bolna.ai/docs/graph-agent/variables.md": {
+   "path": "pages/docs/graph-agent/variables.md",
+   "sha256": "d2f4c50099144b9314de1785864113e3a6b4daa26319bc616d146305dcb5cf98",
+   "bytes": 4636
+  },
+  "https://www.bolna.ai/docs/graph-agent/version-history.md": {
+   "path": "pages/docs/graph-agent/version-history.md",
+   "sha256": "d00647781403687ce9ae15341a46b4a7d2dde2ec4058e96ba688aff3a4788149",
+   "bytes": 2665
+  },
+  "https://www.bolna.ai/docs/import-voices.md": {
+   "path": "pages/docs/import-voices.md",
+   "sha256": "db3321d75ce03f434b603e701bd281777378c0b4dff6de7d3e6bf5606362fdbf",
+   "bytes": 3089
+  },
+  "https://www.bolna.ai/docs/inbound/dtmf.md": {
+   "path": "pages/docs/inbound/dtmf.md",
+   "sha256": "dbfd1ded9bfaf7a7b2063b74b4af2093f403c50a4028243fc15af60a2a64edc2",
+   "bytes": 4066
+  },
+  "https://www.bolna.ai/docs/inbound/ivr.md": {
+   "path": "pages/docs/inbound/ivr.md",
+   "sha256": "1c8b4cf900599194ef16294d0930ccddcde9483a8357aff8428d61d81f6d1c17",
+   "bytes": 9993
+  },
+  "https://www.bolna.ai/docs/inbound/receiving-calls.md": {
+   "path": "pages/docs/inbound/receiving-calls.md",
+   "sha256": "6a6a8bd257f3c40e35b999e265cb4d2c7e6ef2a6234c77b8a98d1e8d31ef29ab",
+   "bytes": 7440
+  },
+  "https://www.bolna.ai/docs/knowledge-base.md": {
+   "path": "pages/docs/knowledge-base.md",
+   "sha256": "5cf9c05da0439bd9062eb49a5ccd6d322b8f7a78094aa681ace8ed3e62903eee",
+   "bytes": 2800
+  },
+  "https://www.bolna.ai/docs/knowledge-base/add-sources.md": {
+   "path": "pages/docs/knowledge-base/add-sources.md",
+   "sha256": "3b9044a32d43e5a8c9dbf6f96ebb6deb088ef6bd3ac817678ce1f89cf5d82d6e",
+   "bytes": 3958
+  },
+  "https://www.bolna.ai/docs/knowledge-base/manage-and-connect.md": {
+   "path": "pages/docs/knowledge-base/manage-and-connect.md",
+   "sha256": "4f6095e5360f81e2be1c6d920d8bd9eef364b8285fc0ce28e02d4c5100687bfd",
+   "bytes": 2663
+  },
+  "https://www.bolna.ai/docs/obtaining-regulated-phone-numbers.md": {
+   "path": "pages/docs/obtaining-regulated-phone-numbers.md",
+   "sha256": "792b7cbca1ea0857cc51e8346f1be5f9e2e16b9eac039737a327992c266ffc79",
+   "bytes": 6427
+  },
+  "https://www.bolna.ai/docs/outbound/auto-retry.md": {
+   "path": "pages/docs/outbound/auto-retry.md",
+   "sha256": "8f5d3bd5bd57e5acf2103b10a448d228e73893f7605aa3369d33d4e769129beb",
+   "bytes": 4894
+  },
+  "https://www.bolna.ai/docs/outbound/batch-calling.md": {
+   "path": "pages/docs/outbound/batch-calling.md",
+   "sha256": "feca6b059dc16752c22a031bd6fc55e0d7c141717f4cf69def76d2acd1dc7c92",
+   "bytes": 16180
+  },
+  "https://www.bolna.ai/docs/outbound/calling-guardrails.md": {
+   "path": "pages/docs/outbound/calling-guardrails.md",
+   "sha256": "6af287ebd5f5da1bcd5d0b0ce9c60d0acd3aa07f2ba8aa208399c723e3997a2f",
+   "bytes": 7175
+  },
+  "https://www.bolna.ai/docs/outbound/hangup-calls.md": {
+   "path": "pages/docs/outbound/hangup-calls.md",
+   "sha256": "9662a0363584d112a0bd34a89bdad1ce856bda99f5cff7de9f139eedd22146a2",
+   "bytes": 5830
+  },
+  "https://www.bolna.ai/docs/outbound/making-calls.md": {
+   "path": "pages/docs/outbound/making-calls.md",
+   "sha256": "cd119d89ae0eaca8047828d7395ff195f365e36235ead27082a9fe805f62d30d",
+   "bytes": 6559
+  },
+  "https://www.bolna.ai/docs/plivo.md": {
+   "path": "pages/docs/plivo.md",
+   "sha256": "57efa371ab80e3b3a794a54dc431345fe9e3bf769fb9dedc08786b294581c575",
+   "bytes": 2130
+  },
+  "https://www.bolna.ai/docs/plivo/connect-provider.md": {
+   "path": "pages/docs/plivo/connect-provider.md",
+   "sha256": "72efaed535b2d532b7bf4f691d93570b773b550460ea9e887442ddaaea4b0e3c",
+   "bytes": 2652
+  },
+  "https://www.bolna.ai/docs/plivo/outbound-calls.md": {
+   "path": "pages/docs/plivo/outbound-calls.md",
+   "sha256": "2ee3cca22e2af918e1f6b4d740a29f4d9f650bb9677c5571bff107d9031f3f0b",
+   "bytes": 2974
+  },
+  "https://www.bolna.ai/docs/plivo/receive-calls.md": {
+   "path": "pages/docs/plivo/receive-calls.md",
+   "sha256": "5ae9d939bf4715f17c5ec4f28d9c4e4cf4496bc928044ab43fdd5c392c6416fd",
+   "bytes": 2942
+  },
+  "https://www.bolna.ai/docs/post-call/execution-payload.md": {
+   "path": "pages/docs/post-call/execution-payload.md",
+   "sha256": "a48a89eabdea87227e1966441ce8823674f4559c56938f84f9e8f5f0def580b4",
+   "bytes": 19674
+  },
+  "https://www.bolna.ai/docs/post-call/list-phone-call-hangup-status.md": {
+   "path": "pages/docs/post-call/list-phone-call-hangup-status.md",
+   "sha256": "30d60e0f34fc7f42b56ebf8c30c23c3f7c476c6e8ecc1f1bfb766a1f5a67d29b",
+   "bytes": 5841
+  },
+  "https://www.bolna.ai/docs/post-call/list-phone-call-status.md": {
+   "path": "pages/docs/post-call/list-phone-call-status.md",
+   "sha256": "39664597a779ffb8e401f48a5cf229437f5665bc3d97b2a5541e328e7872da14",
+   "bytes": 6391
+  },
+  "https://www.bolna.ai/docs/post-call/polling-call-status-webhooks.md": {
+   "path": "pages/docs/post-call/polling-call-status-webhooks.md",
+   "sha256": "9f4e9db970277178d48962ff020a49eaffa1b6803dfe45d1ec5907a3086d6cf2",
+   "bytes": 5352
+  },
+  "https://www.bolna.ai/docs/post-call/termination-reasons.md": {
+   "path": "pages/docs/post-call/termination-reasons.md",
+   "sha256": "dde9364335fbbf499e2f296927f978f1694ef825b0b09ebea9951c7d2202c541",
+   "bytes": 8793
+  },
+  "https://www.bolna.ai/docs/post-call/webhook-delivery-health.md": {
+   "path": "pages/docs/post-call/webhook-delivery-health.md",
+   "sha256": "a51028769ea9c38d7153fed4876c9fb858b182afc7f0963e61e96979bc0b9d2f",
+   "bytes": 5356
+  },
+  "https://www.bolna.ai/docs/production/control-cost-per-call.md": {
+   "path": "pages/docs/production/control-cost-per-call.md",
+   "sha256": "e87dba75a062b5f120229eb120fab82f69727e6be94bf3022cce51a6bf294326",
+   "bytes": 4126
+  },
+  "https://www.bolna.ai/docs/production/failures-and-retries-at-scale.md": {
+   "path": "pages/docs/production/failures-and-retries-at-scale.md",
+   "sha256": "cff0e5a41e4a96b153aeaf644fcd974215b60e9740f0526064e34b0e67c12ff9",
+   "bytes": 4485
+  },
+  "https://www.bolna.ai/docs/production/readiness-checklist.md": {
+   "path": "pages/docs/production/readiness-checklist.md",
+   "sha256": "df09c66ba270cb091573a6608631ac9cd24ca14221248862ef48a03251ffc713",
+   "bytes": 4486
+  },
+  "https://www.bolna.ai/docs/production/test-before-calling-customers.md": {
+   "path": "pages/docs/production/test-before-calling-customers.md",
+   "sha256": "08b9511a2d9aa54988540ef3b464463c301dc251874ac4de45bd8c19bbb29145",
+   "bytes": 4290
+  },
+  "https://www.bolna.ai/docs/prompting/extraction-output.md": {
+   "path": "pages/docs/prompting/extraction-output.md",
+   "sha256": "225437f10fcf4afe3b9e52e3ae56699d9e9342fada3fc31400b92b09f88d46c2",
+   "bytes": 10801
+  },
+  "https://www.bolna.ai/docs/prompting/introduction.md": {
+   "path": "pages/docs/prompting/introduction.md",
+   "sha256": "70090650535d8c046af731a4b941324a113788fcfca094cee992283d5c20c986",
+   "bytes": 9199
+  },
+  "https://www.bolna.ai/docs/prompting/testing-extractions.md": {
+   "path": "pages/docs/prompting/testing-extractions.md",
+   "sha256": "2f0f5abb68bb269eb66b18c3a5651300dcd2800aef73044b52634e9dc553e7c3",
+   "bytes": 4652
+  },
+  "https://www.bolna.ai/docs/prompting/using-context.md": {
+   "path": "pages/docs/prompting/using-context.md",
+   "sha256": "e5d28123386165dc1796da223b3ca76710b5668a6e0a3cf0164cb452910ec803",
+   "bytes": 11203
+  },
+  "https://www.bolna.ai/docs/prompting/using-extractions.md": {
+   "path": "pages/docs/prompting/using-extractions.md",
+   "sha256": "886d96cbe0df593d82b4d788d0757c9fe149027d53279174b777c16eda8122a7",
+   "bytes": 19075
+  },
+  "https://www.bolna.ai/docs/quickstarts/batch.md": {
+   "path": "pages/docs/quickstarts/batch.md",
+   "sha256": "b94e52c04ae6ec620d4300fc47b99ee22c3f359105ab33c908c3687adece02c9",
+   "bytes": 7581
+  },
+  "https://www.bolna.ai/docs/quickstarts/inbound.md": {
+   "path": "pages/docs/quickstarts/inbound.md",
+   "sha256": "85e4290d08f255643a3f7881fd91b393fd5ec0c81d34fb95fde8426a28f42030",
+   "bytes": 5508
+  },
+  "https://www.bolna.ai/docs/quickstarts/multilingual.md": {
+   "path": "pages/docs/quickstarts/multilingual.md",
+   "sha256": "c0a8ec606bf0f96c521b84287a286d54f4db3db2264f54080b1ac2e5a49bc0ae",
+   "bytes": 6568
+  },
+  "https://www.bolna.ai/docs/sip-trunking/acefone.md": {
+   "path": "pages/docs/sip-trunking/acefone.md",
+   "sha256": "b00ccae10bc9a21a2efefb8f2c440c8629d162f6ff824dd3945d7ed1a4729c62",
+   "bytes": 3710
+  },
+  "https://www.bolna.ai/docs/sip-trunking/airtel.md": {
+   "path": "pages/docs/sip-trunking/airtel.md",
+   "sha256": "c9e4c2354b7f2e950028eeac972aadcf7b59a8ab9e30f23e8862704716479b12",
+   "bytes": 3736
+  },
+  "https://www.bolna.ai/docs/sip-trunking/api-examples.md": {
+   "path": "pages/docs/sip-trunking/api-examples.md",
+   "sha256": "09c15d7b8cb557311b522fc772f94374ddea695ff6a3e193d14ea8be4fd79883",
+   "bytes": 8099
+  },
+  "https://www.bolna.ai/docs/sip-trunking/byot-inbound-calls.md": {
+   "path": "pages/docs/sip-trunking/byot-inbound-calls.md",
+   "sha256": "47cb08fb39704ef5c25550cb2e3e9eef005c065040b0ec335171ede609e96bd2",
+   "bytes": 5253
+  },
+  "https://www.bolna.ai/docs/sip-trunking/byot-inbound-headers.md": {
+   "path": "pages/docs/sip-trunking/byot-inbound-headers.md",
+   "sha256": "49e1cf9f1fcc108a676f2b162938287e3ed8fc5e9c2d861262a347e5d4e3688e",
+   "bytes": 7647
+  },
+  "https://www.bolna.ai/docs/sip-trunking/byot-outbound-calls.md": {
+   "path": "pages/docs/sip-trunking/byot-outbound-calls.md",
+   "sha256": "770618230756439e906bbe3f98bf9e862b8d73fd378a1753ca7a78891a99b51a",
+   "bytes": 5767
+  },
+  "https://www.bolna.ai/docs/sip-trunking/byot-setup.md": {
+   "path": "pages/docs/sip-trunking/byot-setup.md",
+   "sha256": "9b7ffd69e744d1e5ea43140ad9f0b382bd6e19ab44357de1d9a2a59f9225616d",
+   "bytes": 18224
+  },
+  "https://www.bolna.ai/docs/sip-trunking/call-transfer.md": {
+   "path": "pages/docs/sip-trunking/call-transfer.md",
+   "sha256": "3bd867d311092a3b213e4ea9d6f0e84cb2db96b594e4b468acbe30d25e161a40",
+   "bytes": 4919
+  },
+  "https://www.bolna.ai/docs/sip-trunking/carriers.md": {
+   "path": "pages/docs/sip-trunking/carriers.md",
+   "sha256": "ae72b0a7e83daa8d48f43b7131f0b3d0de5a443a96bc4ac2d222f237beb19a69",
+   "bytes": 2702
+  },
+  "https://www.bolna.ai/docs/sip-trunking/connect-carrier.md": {
+   "path": "pages/docs/sip-trunking/connect-carrier.md",
+   "sha256": "dfb65ec5ba630deb5cd1bb52b45818a5fa130881fbb4ec0edfb746a02ba3c4af",
+   "bytes": 15577
+  },
+  "https://www.bolna.ai/docs/sip-trunking/inbound-calls.md": {
+   "path": "pages/docs/sip-trunking/inbound-calls.md",
+   "sha256": "2539c7d735a482d5968cbed79c41fd98b8b184dc1df0a52deb1142df10a6926f",
+   "bytes": 7316
+  },
+  "https://www.bolna.ai/docs/sip-trunking/introduction.md": {
+   "path": "pages/docs/sip-trunking/introduction.md",
+   "sha256": "6c23bc7493bf4ad0e22e9b55e29c525676833508aafd42fabab73046ff9ea2d5",
+   "bytes": 3418
+  },
+  "https://www.bolna.ai/docs/sip-trunking/outbound-calls.md": {
+   "path": "pages/docs/sip-trunking/outbound-calls.md",
+   "sha256": "467991038c713b7f6c5efcc4e0d603f424f48bada6b57787977c9d06948ca268",
+   "bytes": 6462
+  },
+  "https://www.bolna.ai/docs/sip-trunking/overview.md": {
+   "path": "pages/docs/sip-trunking/overview.md",
+   "sha256": "bab84fe91bc664b8c56f7541ee37337ebdfae2bab82bc241b693da602fdf3463",
+   "bytes": 8008
+  },
+  "https://www.bolna.ai/docs/sip-trunking/plivo.md": {
+   "path": "pages/docs/sip-trunking/plivo.md",
+   "sha256": "5bd4083b5fc7cd63fe9bbe177d081e16d94c04b92ad92f23a06993953f70c430",
+   "bytes": 4480
+  },
+  "https://www.bolna.ai/docs/sip-trunking/sip-headers.md": {
+   "path": "pages/docs/sip-trunking/sip-headers.md",
+   "sha256": "aa39c02a73e86ba99f791833b1047f48b5413842ec9a99b014ec1cf32e742e8a",
+   "bytes": 8213
+  },
+  "https://www.bolna.ai/docs/sip-trunking/telnyx.md": {
+   "path": "pages/docs/sip-trunking/telnyx.md",
+   "sha256": "4deb110295784bd8388e40ae03ab5a8d2d7435d3499f2a6b949a7a4a1e98c85a",
+   "bytes": 6009
+  },
+  "https://www.bolna.ai/docs/sip-trunking/troubleshooting.md": {
+   "path": "pages/docs/sip-trunking/troubleshooting.md",
+   "sha256": "ec0dd360ba6d423b1511af1f917ede906f809df2717fe9603bc8bd2b90779468",
+   "bytes": 7919
+  },
+  "https://www.bolna.ai/docs/sip-trunking/tutorials/introduction.md": {
+   "path": "pages/docs/sip-trunking/tutorials/introduction.md",
+   "sha256": "a122f96f52c2b8d6360c65da94a3b07ab1b7a76cf794d405a61544965f6ce6f4",
+   "bytes": 6408
+  },
+  "https://www.bolna.ai/docs/sip-trunking/tutorials/plivo-setup.md": {
+   "path": "pages/docs/sip-trunking/tutorials/plivo-setup.md",
+   "sha256": "153a40529d69e3693dffe5901b5de8b37e5afe1dba03a642ec193e9199740a4e",
+   "bytes": 10186
+  },
+  "https://www.bolna.ai/docs/sip-trunking/tutorials/twilio-setup.md": {
+   "path": "pages/docs/sip-trunking/tutorials/twilio-setup.md",
+   "sha256": "a93f968a9e2f7b33b6a5f6307880f5667e407a31c54587c95ee6111795021de9",
+   "bytes": 12022
+  },
+  "https://www.bolna.ai/docs/sip-trunking/twilio.md": {
+   "path": "pages/docs/sip-trunking/twilio.md",
+   "sha256": "7f4945d48540719a6e7be1f06df489831c2cb99edb93ea0ae90a69d84e1c1b3d",
+   "bytes": 4653
+  },
+  "https://www.bolna.ai/docs/sip-trunking/vobiz.md": {
+   "path": "pages/docs/sip-trunking/vobiz.md",
+   "sha256": "1988566a241401d093b75742d2ff095e13db7f8b570f32a6c0bb2b565f79b94b",
+   "bytes": 4237
+  },
+  "https://www.bolna.ai/docs/sip-trunking/voicelink.md": {
+   "path": "pages/docs/sip-trunking/voicelink.md",
+   "sha256": "30806bd8d4bde35925060a299dbac833ef86ed7333c3b876032a0163b69d518d",
+   "bytes": 4621
+  },
+  "https://www.bolna.ai/docs/supported-telephony-providers.md": {
+   "path": "pages/docs/supported-telephony-providers.md",
+   "sha256": "5531f2b967aeec345bdafadcf0daf2d738ebae2faa3f8d798a6f9b02f9ab6e55",
+   "bytes": 3576
+  },
+  "https://www.bolna.ai/docs/tool-calling/book-calendar-slots.md": {
+   "path": "pages/docs/tool-calling/book-calendar-slots.md",
+   "sha256": "93d747e91314272818972cbbce0c65523f621443b9df97f978f3917dbafe4d21",
+   "bytes": 4629
+  },
+  "https://www.bolna.ai/docs/tool-calling/custom-function-calls.md": {
+   "path": "pages/docs/tool-calling/custom-function-calls.md",
+   "sha256": "5fa707f593d06172d7866585df3e11e44bdd2de95649f5279bfa616fb354d04b",
+   "bytes": 9963
+  },
+  "https://www.bolna.ai/docs/tool-calling/custom-function-examples.md": {
+   "path": "pages/docs/tool-calling/custom-function-examples.md",
+   "sha256": "4378af8b59d196d9fd11cec1dea69896f4c4cb4033d12074ef0f314195d6b77c",
+   "bytes": 10461
+  },
+  "https://www.bolna.ai/docs/tool-calling/custom-function-schema.md": {
+   "path": "pages/docs/tool-calling/custom-function-schema.md",
+   "sha256": "eea2b1ea11922dee374943ec805aacfb2a5df70acd1896f501bfcf287810dc74",
+   "bytes": 5438
+  },
+  "https://www.bolna.ai/docs/tool-calling/custom-function-variables.md": {
+   "path": "pages/docs/tool-calling/custom-function-variables.md",
+   "sha256": "89c2532164f9fd462929b93264853ab6224ebb7fab5d3703cae60bede9bf4a35",
+   "bytes": 2976
+  },
+  "https://www.bolna.ai/docs/tool-calling/fetch-calendar-slots.md": {
+   "path": "pages/docs/tool-calling/fetch-calendar-slots.md",
+   "sha256": "f214ae751e0ae1d6dd7b68b300140ef42649d590df33cbbc60a178cc98017219",
+   "bytes": 4402
+  },
+  "https://www.bolna.ai/docs/tool-calling/fetch-date-and-time.md": {
+   "path": "pages/docs/tool-calling/fetch-date-and-time.md",
+   "sha256": "9ec37bcb0e95e3a767ef173a2fb992147cf50baea598afd8b2227520dff3584c",
+   "bytes": 2849
+  },
+  "https://www.bolna.ai/docs/tool-calling/introduction.md": {
+   "path": "pages/docs/tool-calling/introduction.md",
+   "sha256": "27b4f1e2726cacbf228dcbc021f6dcc4d447d7f6a8515edeb9b9494515061187",
+   "bytes": 5005
+  },
+  "https://www.bolna.ai/docs/tool-calling/pre-call-webhooks.md": {
+   "path": "pages/docs/tool-calling/pre-call-webhooks.md",
+   "sha256": "ce228a5c92e45bf0b1d06c0ae50e8a1f826bf4b79a670557c6d386b15ac6fd78",
+   "bytes": 4994
+  },
+  "https://www.bolna.ai/docs/tool-calling/transfer-calls.md": {
+   "path": "pages/docs/tool-calling/transfer-calls.md",
+   "sha256": "b6ccd7e75b0b6dfbff61e2fbf803732848c19d3d7ea6297deb9d6bbc9f1a5722",
+   "bytes": 13593
+  },
+  "https://www.bolna.ai/docs/tool-calling/web-search.md": {
+   "path": "pages/docs/tool-calling/web-search.md",
+   "sha256": "d14c6efb654e0181228c778e3013783e4eca18d505069014835759e31e59be7b",
+   "bytes": 5936
+  },
+  "https://www.bolna.ai/docs/troubleshooting/agent-interrupts-users.md": {
+   "path": "pages/docs/troubleshooting/agent-interrupts-users.md",
+   "sha256": "0af561e82dea437a371cba98e99fa3469fd1a5abb841b338634212718f0391ac",
+   "bytes": 3452
+  },
+  "https://www.bolna.ai/docs/troubleshooting/agent-mishears-words.md": {
+   "path": "pages/docs/troubleshooting/agent-mishears-words.md",
+   "sha256": "b111d8d30c8e01102e0305ed032d163055bd07d7e5a1743bd1db8991534da498",
+   "bytes": 3673
+  },
+  "https://www.bolna.ai/docs/troubleshooting/call-transfer-failed.md": {
+   "path": "pages/docs/troubleshooting/call-transfer-failed.md",
+   "sha256": "0245d7fdc88689b93f74e1926d83d036ca7de7a2f2e4da47c442e38f3e75a7ea",
+   "bytes": 4642
+  },
+  "https://www.bolna.ai/docs/troubleshooting/calls-fail-or-drop-early.md": {
+   "path": "pages/docs/troubleshooting/calls-fail-or-drop-early.md",
+   "sha256": "fb567b7605bd45bde87fd8ef7878424db3ea2319797607c95f17ae280b74d3b6",
+   "bytes": 4280
+  },
+  "https://www.bolna.ai/docs/troubleshooting/choppy-or-one-way-audio.md": {
+   "path": "pages/docs/troubleshooting/choppy-or-one-way-audio.md",
+   "sha256": "007554d8b0e41cc8fa3d07c96fbc28a99d382d9674d476b3318d8983d72a2b0c",
+   "bytes": 4786
+  },
+  "https://www.bolna.ai/docs/troubleshooting/debugging-runbook.md": {
+   "path": "pages/docs/troubleshooting/debugging-runbook.md",
+   "sha256": "eef72a6a738b0c1487f9df2aee372f5726a1ab86355a4e8a7e750128712742c3",
+   "bytes": 36701
+  },
+  "https://www.bolna.ai/docs/troubleshooting/overview.md": {
+   "path": "pages/docs/troubleshooting/overview.md",
+   "sha256": "744c3b523345d4b03343200fbb498ac6de10d7379e37c17f00981dc894a1f2c3",
+   "bytes": 2048
+  },
+  "https://www.bolna.ai/docs/troubleshooting/webhook-not-received.md": {
+   "path": "pages/docs/troubleshooting/webhook-not-received.md",
+   "sha256": "baa5584c5041203a73f6da790467ee95f0e658941f1d792e914d24732ac86cba",
+   "bytes": 3945
+  },
+  "https://www.bolna.ai/docs/truecaller-verification.md": {
+   "path": "pages/docs/truecaller-verification.md",
+   "sha256": "2173d67917041eec0a9f6efb1c1e7408166dc7e85bbcf0943bdb71d1d96325cc",
+   "bytes": 16856
+  },
+  "https://www.bolna.ai/docs/twilio.md": {
+   "path": "pages/docs/twilio.md",
+   "sha256": "54aa06754010f61724af29f1ef3be9c80f44aeebec046fd1e720760449f9305a",
+   "bytes": 1983
+  },
+  "https://www.bolna.ai/docs/twilio/connect-provider.md": {
+   "path": "pages/docs/twilio/connect-provider.md",
+   "sha256": "fc0415c2970b00cd2a74f96c5a51e607c948519ee4c5f5797534c9cdd18abd7c",
+   "bytes": 2771
+  },
+  "https://www.bolna.ai/docs/twilio/on-prem.md": {
+   "path": "pages/docs/twilio/on-prem.md",
+   "sha256": "56960a21ed032c3ef286806258543dae8659d7356e82c0f5c77fecca79631b8e",
+   "bytes": 2192
+  },
+  "https://www.bolna.ai/docs/twilio/outbound-calls.md": {
+   "path": "pages/docs/twilio/outbound-calls.md",
+   "sha256": "3c78fc332ee98303b530bf3d6f5ca06238c024278ab34bf13bcca4b5d25c215b",
+   "bytes": 2978
+  },
+  "https://www.bolna.ai/docs/twilio/receive-calls.md": {
+   "path": "pages/docs/twilio/receive-calls.md",
+   "sha256": "fd816be4e906efb8dcc7387e58ac5d47bf8d77c1702e3a7581b14e962c477fde",
+   "bytes": 3142
+  },
+  "https://www.bolna.ai/docs/vobiz.md": {
+   "path": "pages/docs/vobiz.md",
+   "sha256": "ec9a4014dd329c0b616bcc418e1d4771af07ee255b3ce38a11efda1b3dda36d1",
+   "bytes": 2307
+  },
+  "https://www.bolna.ai/docs/vobiz/connect-provider.md": {
+   "path": "pages/docs/vobiz/connect-provider.md",
+   "sha256": "8d64b321f04bc7c83ccfad2a2b9694678080d060a45a2e0c1fd0c725674ba4f3",
+   "bytes": 2652
+  },
+  "https://www.bolna.ai/docs/vobiz/outbound-calls.md": {
+   "path": "pages/docs/vobiz/outbound-calls.md",
+   "sha256": "80a15398d72997b252a78fae6fc9f1d29f9ecf32ebb6bce3c2c125e9e3da8b35",
+   "bytes": 2974
+  },
+  "https://www.bolna.ai/docs/whatsapp.md": {
+   "path": "pages/docs/whatsapp.md",
+   "sha256": "d73ee69c361516d8b851dff29004f23625ce242f6f9273bc6f2d822a9cb15f5b",
+   "bytes": 9402
+  },
+  "https://www.bolna.ai/docs/workflows/ab-testing.md": {
+   "path": "pages/docs/workflows/ab-testing.md",
+   "sha256": "f74f5acc212b6d4cf31ffcc7ca8948934b7871b689dd2c83cca6248597bce5fc",
+   "bytes": 22973
+  },
+  "https://www.bolna.ai/docs/workflows/aisensy-whatsapp.md": {
+   "path": "pages/docs/workflows/aisensy-whatsapp.md",
+   "sha256": "ace71eacdd077e7b6300a4c9529c68be25e8e69a19097ffa4ef58a2ff3f84d3d",
+   "bytes": 10786
+  },
+  "https://www.bolna.ai/docs/workflows/callback-guide.md": {
+   "path": "pages/docs/workflows/callback-guide.md",
+   "sha256": "64771e1d1d6413a13992d45173335794920c0929e1b43e5d4816ddde4d5378e6",
+   "bytes": 12126
+  },
+  "https://www.bolna.ai/docs/workflows/callback.md": {
+   "path": "pages/docs/workflows/callback.md",
+   "sha256": "2448b0fb1a3944b27ff773325423814ee689dc0b1adda836eb5637970d96d297",
+   "bytes": 13024
+  },
+  "https://www.bolna.ai/docs/workflows/campaigns.md": {
+   "path": "pages/docs/workflows/campaigns.md",
+   "sha256": "9462e12a9598f283381e8f6c913b9658d1cddf369d6f6035e73dcf67f3d3bd90",
+   "bytes": 8458
+  },
+  "https://www.bolna.ai/docs/workflows/conditions-and-variables.md": {
+   "path": "pages/docs/workflows/conditions-and-variables.md",
+   "sha256": "da0557123397b4ef91d0868a5ee058fdf8c12c90b20fbeb2d51dda557c9f53dd",
+   "bytes": 15574
+  },
+  "https://www.bolna.ai/docs/workflows/execution-webhook.md": {
+   "path": "pages/docs/workflows/execution-webhook.md",
+   "sha256": "fc5923e13fc22daeb9f701a24e66c8c9abd126bf667333f38ad3c5c2d684869a",
+   "bytes": 11443
+  },
+  "https://www.bolna.ai/docs/workflows/introduction.md": {
+   "path": "pages/docs/workflows/introduction.md",
+   "sha256": "0a42221e1616b48b83bfeb7f12e26e9a15a9bd7343e61b47db97b54831086e26",
+   "bytes": 6904
+  },
+  "https://www.bolna.ai/docs/workflows/nodes.md": {
+   "path": "pages/docs/workflows/nodes.md",
+   "sha256": "e17aeceaf017073f2c165c63f2095f151403d89f9bee516fe9a685a91697f947",
+   "bytes": 17157
+  },
+  "https://www.bolna.ai/docs/workflows/quickstart.md": {
+   "path": "pages/docs/workflows/quickstart.md",
+   "sha256": "51f756edf53ba90f7356cef0eeea4776a0274aa70a1e36e7b074aa6db8caf2d3",
+   "bytes": 11776
+  },
+  "https://www.bolna.ai/docs/workflows/using-the-editor.md": {
+   "path": "pages/docs/workflows/using-the-editor.md",
+   "sha256": "7fa6a29a708c44e63056c8d44d22af5eba9658dc1a307655ca5bcc48e3a09ea9",
+   "bytes": 9043
+  },
+  "https://www.bolna.ai/docs/writing-prompts-in-non-english-languages.md": {
+   "path": "pages/docs/writing-prompts-in-non-english-languages.md",
+   "sha256": "f718463d59f16123190fc600af307d7f1dd644f0fb585a7a0b0a026e5c5fd92a",
+   "bytes": 8178
+  }
+ },
+ "failed": []
+}

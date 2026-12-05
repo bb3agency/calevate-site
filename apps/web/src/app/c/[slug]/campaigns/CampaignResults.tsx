@@ -9,9 +9,8 @@ import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campa
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
-import { outcomeLabel } from "@/lib/callReview";
+import { outcomeLabel, sentimentWord } from "@/lib/callReview";
 import { useClientRealm } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 
 /** The outcome of one person, in the owner's words. Shared with the people table. */
 export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
@@ -36,12 +35,6 @@ export const OUTCOME_ORDER: ContactOutcome[] = [
   "calling",
   "not_called",
 ];
-
-const SENTIMENT_WORDS: Record<string, string> = {
-  positive: "Positive",
-  neutral: "Neutral",
-  negative: "Negative",
-};
 
 function percent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
@@ -180,7 +173,7 @@ export function CampaignResults({
                 <dl className="divide-y divide-line border-y border-line">
                   {tags.map(([tag, count]) => (
                     <div key={tag} className="flex items-baseline justify-between gap-3 py-2 text-body">
-                      <dt className="text-ink">{outcomeLabel(tag) ?? tag}</dt>
+                      <dt className="text-ink">{outcomeLabel(tag)}</dt>
                       <dd className="tabular-nums text-ink-muted">{formatCount(count)}</dd>
                     </div>
                   ))}
@@ -189,7 +182,7 @@ export function CampaignResults({
               {sentiment.length > 0 && (
                 <p className="text-meta text-ink-muted">
                   Mood:{" "}
-                  {sentiment.map(([s, n]) => `${lookup(SENTIMENT_WORDS, s) ?? s} ${formatCount(n)}`).join(" · ")}
+                  {sentiment.map(([s, n]) => `${sentimentWord(s)} ${formatCount(n)}`).join(" · ")}
                 </p>
               )}
             </div>

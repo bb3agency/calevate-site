@@ -73,12 +73,11 @@ been updated to match; changing any of these needs a new entry.
 
 ## What still blocks a client going live
 
-Production runs `ENGINE=thinnest`: ThinnestAI hosts the whole call (D-678, deployed 7 Oct
-2026), and `ENGINE` accepts only `thinnest` and `fake` (D-763). What still stands between
-the build and a client's calls is outside the code: the first live call checklist
-(`runbooks/thinnest-first-live-call.md`) and ThinnestAI's open answers (OPERATIONS §2, the
-T-series gates), the plan's workspace cap, and each client's KYC and no-cold-calls pledge
-for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The
+Production runs on ThinnestAI, which switches off on 31 Dec 2026. Bolna and our own call loop are
+built beside it and an operator switches between them (D-1097). What still stands between that
+and a client's calls is outside the code: the accounts, keys and first real calls of
+`runbooks/new-engine-go-live.md` (OPERATIONS §2, the E-series gates), and each client's KYC and
+no-cold-calls pledge for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The
 adapter interface in `packages/shared/src/calevate_shared/engine.py` stays engine-agnostic,
 and the `fake` engine (`ENGINE=fake`, the default) is what local development and the test
 suite run against.

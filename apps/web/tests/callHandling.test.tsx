@@ -7,7 +7,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { ToastProvider } from "@/components/arc/toast";
 import TenantCallHandlingPage from "@/app/admin/tenants/[tenantId]/call-handling/page";
 import type { Me } from "@/lib/api/client";
-import type { AgentCallHandling, OrganizationCallHandling } from "@/lib/api/callHandling";
+import type { AgentCallHandling, CallHandlingBounds, OrganizationCallHandling } from "@/lib/api/callHandling";
 
 import {
   CALL_HANDLING_BOUNDS,
@@ -290,6 +290,32 @@ describe("one agent's call handling", () => {
     });
     await waitFor(() => expect(screen.queryByRole("switch", { name: /^Wait for them/ })).toBeNull());
     expect(container.textContent).not.toMatch(/thinnest|cartesia|sarvam/i);
+  });
+
+  it("draws no control for a setting calls ignore, and says it speaks first", async () => {
+    const bounds: CallHandlingBounds = {
+      ...BOUNDS,
+      not_followed: [
+        "background_sound",
+        "filler_lines",
+        "keeps_asking",
+        "reask",
+        "waits_for_hello",
+      ],
+    };
+    await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization({ bounds }),
+      [AGENT_PATH]: agent({ opening_waits_for_caller: true, bounds }),
+    });
+    const hello = await screen.findByText("Wait for them to say hello");
+    const row = hello.closest("div.grid, div.flex, dl, li, div")?.parentElement;
+    expect(screen.queryByText(/after their hello/)).toBeNull();
+    expect(row?.textContent).not.toContain("On");
+    expect(screen.queryByText(/While it looks something up|asks again/i)).toBeNull();
+    // The pause, the hang-up and the quiet caller are what is left to change.
+    expect(screen.getAllByRole("button", { name: "Change" })).toHaveLength(3);
+    expect(screen.getByText(/^Asks after .*, (once|1 time)/)).toBeTruthy();
   });
 
   it("hides how long to wait for hello until the platform offers it", async () => {

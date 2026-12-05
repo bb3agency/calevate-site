@@ -772,7 +772,7 @@ async def read_organization_call_handling(session: AsyncSession) -> Organization
     reads to the session's tenant."""
     row = (await session.execute(text(_ORG_ROW))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     own = settings_from_row(tuple(row))
     width = len(SETTING_FIELDS)
     agents = (await session.execute(text(_AGENTS_WITH_OWN), {"limit": AGENTS_WITH_OWN_MAX})).all()
@@ -814,7 +814,7 @@ async def set_organization_call_handling(
     refuse_invalid_settings(settings_of(cleaned))
     row = (await session.execute(text(_ORG_ROW_FOR_UPDATE))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     current = settings_from_row(tuple(row))
     moved = tuple(f for f in SETTING_FIELDS if f in cleaned and cleaned[f] != getattr(current, f))
     if moved:
@@ -885,7 +885,7 @@ async def set_call_handling_for_all_agents(
     refuse_invalid_settings(settings_of(cleaned))
     row = (await session.execute(text(_ORG_ROW_FOR_UPDATE))).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     current = settings_from_row(tuple(row))
     wanted = settings_of({**as_mapping(current), **cleaned})
     live_before = [

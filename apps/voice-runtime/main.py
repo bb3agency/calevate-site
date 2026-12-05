@@ -1,4 +1,4 @@
-"""Calevate voice-runtime — engine webhooks.
+"""Calevate voice-runtime — engine webhooks and phone-company callbacks.
 
 Run: uv run python -m uvicorn main:app --reload --port 8100 --app-dir apps/voice-runtime
 (the directory is hyphenated by decision D-18, so it is not importable as a module
@@ -30,6 +30,7 @@ from contextlib import suppress
 from apps.api.core.bootstrap import create_app
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.platform_config import start_config_refresher, stop_config_refresher
+from carrier_routes import router as carrier_router
 from fastapi import FastAPI
 from webhook_routes import router as webhook_router
 
@@ -95,3 +96,4 @@ app: FastAPI = create_app(
 )
 install_error_handlers(app)
 app.include_router(webhook_router)
+app.include_router(carrier_router)

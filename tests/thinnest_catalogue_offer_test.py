@@ -242,7 +242,10 @@ async def test_the_route_lists_only_added_and_enabled_voices(
     assert not set(hidden) & set(by_id)
     assert by_id[offered].rung == "clear" and by_id[offered].offerable
     assert by_id[offered].preview_available
-    assert by_id[offered].language_note == "Speaks the agent's language, with an accent: Hindi."
+    assert (
+        by_id[offered].language_note
+        == "Its own language is Hindi. It speaks others with that accent."
+    )
     # A paying client whose Studio publish can switch its own workspace on: offered at the
     # Studio rung.
     assert by_id[studio].rung == "studio" and by_id[studio].offerable

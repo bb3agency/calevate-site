@@ -70,7 +70,7 @@ function CalevateNumbers() {
   const rows = numbers.data;
   const none = rows !== undefined && rows.length === 0;
   // Numbers are rented in the business's own calling account (D-693), one way: the journey.
-  // A deployment whose engine has no such accounts sells none, and says so in one line.
+  // Where calls run on one account of ours, we add a number when the business asks.
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
   const getNumber = own.isLoading ? (
@@ -82,7 +82,7 @@ function CalevateNumbers() {
   ) : own.data.trial !== null ? (
     <TrialLockNotice lock="numbers" />
   ) : (
-    <NumbersNotOnSale />
+    <AskForANumber />
   );
 
   return (
@@ -109,6 +109,7 @@ function CalevateNumbers() {
               <NumberCard
                 key={number.id}
                 number={number}
+                anotherCalls={rows.some((other) => other.places_calls)}
                 agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
@@ -125,19 +126,19 @@ function CalevateNumbers() {
   );
 }
 
-/** Where this deployment sells no numbers: one line and one way to ask. */
-function NumbersNotOnSale() {
+/** Where numbers are not picked and paid for on this screen: we add one when asked. */
+function AskForANumber() {
   return (
     <NoticeBox
       tone="neutral"
-      title="Numbers can't be bought here yet"
+      title="Need a number?"
       action={
         <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("A phone number")}`}>
           Contact us
         </a>
       }
     >
-      Ask us and we will tell you when they open.
+      Tell us your city and we will add one here for you.
     </NoticeBox>
   );
 }
@@ -150,16 +151,21 @@ const SECTIONS: SegmentedOption[] = [
 /** One number: the number, one word for its state, what happens on it, and its agent. */
 function NumberCard({
   number,
+  anotherCalls,
   agent,
   releasable,
 }: {
   number: CampaignNumber;
+  /** One of this business's numbers can call out, so nothing is needed when this one cannot. */
+  anotherCalls: boolean;
   /** The number's agent, when it has one that is not deleted. */
   agent: Agent | undefined;
   releasable: boolean;
 }) {
   const { session, href } = useClientRealm();
   const answers = agent !== undefined && agent.direction !== "outbound";
+  // It was got to call out from and no longer can (`places_calls`, the launch gate's own rule).
+  const receivesOnly = !number.held && !number.places_calls && number.direction !== "inbound";
   // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
   // `live`). An answering number is Ready only once the platform routes it (`answerable`);
   // until then it is still being set up, which is ours to finish, not the owner's.
@@ -173,7 +179,9 @@ function NumberCard({
           ? { text: `${agent.name} is off`, tone: "neutral" as const }
           : answers && number.supplied_by_us && !number.answerable
             ? { text: "Setting up", tone: "neutral" as const }
-            : { text: "Ready", tone: "ok" as const };
+            : receivesOnly
+              ? { text: "Receives calls only", tone: "warn" as const }
+              : { text: "Ready", tone: "ok" as const };
   // A number on an Inbound line answers with the line (`NumberAssignment` says which), so
   // naming its agent here would describe the agent-centred model the line replaced.
   const doing = number.inbound_line_id
@@ -204,6 +212,9 @@ function NumberCard({
             </>
           )}
         </p>
+      )}
+      {receivesOnly && !anotherCalls && (
+        <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
       )}
       <HeldNumberLine number={number} topUpHref={href(`/c/${session.orgSlug}/billing?tab=credits`)} />
       <NumberAssignment

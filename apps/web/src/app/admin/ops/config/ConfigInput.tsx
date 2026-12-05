@@ -450,7 +450,7 @@ function numberDetail(candidate: {
   answering_agent: string | null;
   calling_agent: string | null;
 }): string {
-  const parts = [candidate.label, candidate.rented ? "Rented from ThinnestAI" : "Brought from a carrier"];
+  const parts = [candidate.label, candidate.rented ? "Rented by us" : "Brought from a carrier"];
   if (candidate.answering_agent) parts.push(`answered by ${candidate.answering_agent}`);
   else if (candidate.answered) parts.push("answered by an agent outside Calevate");
   else parts.push("nobody answers it");
@@ -458,7 +458,23 @@ function numberDetail(candidate: {
   return parts.filter(Boolean).join(" · ");
 }
 
+/** Two settings take a number of ours: the one trial calls ring from, and any other by its name. */
+const NUMBER_WORDS = {
+  trial: {
+    legend: "Choose the number trial calls ring from",
+    none: { title: "No trial number", detail: "Trial test calls are switched off." },
+    lost: "Set now, but not a free number in our account. Trial calls fail until one is chosen.",
+  },
+  other: {
+    legend: "Choose a number",
+    none: { title: "No number", detail: "Nothing rings from it." },
+    lost: "Set now, but not a free number in our account. Choose another.",
+  },
+} as const;
+
 function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
+  const isTrial = field.key === "trial_caller_number";
+  const words = isTrial ? NUMBER_WORDS.trial : NUMBER_WORDS.other;
   const numbers = useTrialNumber();
   if (numbers.error) {
     return (
@@ -469,7 +485,7 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
     );
   }
   if (numbers.isLoading || numbers.data === undefined) {
-    return <Skeleton rows={2} label="Reading the numbers our ThinnestAI workspace holds…" />;
+    return <Skeleton rows={2} label="Reading the numbers our account holds…" />;
   }
   const data = numbers.data;
   const current = draftOf(field, field.value);
@@ -483,40 +499,38 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
     cards.unshift({
       value: current,
       title: <span className="font-mono">{formatPhone(current)}</span>,
-      detail: "In force now, but no longer a free number in our workspace.",
+      detail: words.lost,
     });
   }
   if (field.nullable) {
-    cards.push({ value: "", title: "No trial number", detail: "Trial test calls are switched off." });
+    cards.push({ value: "", ...words.none });
   }
   return (
     <div className="space-y-2">
       {!data.engine_uses_it && (
         <NoticeBox tone="neutral" title="Not used by the current engine">
           <p className="mt-1">
-            A shared trial number is used only when calls run on ThinnestAI, so there are no
-            numbers to choose from.
+            The engine in use places no calls, so there are no numbers to choose from.
           </p>
         </NoticeBox>
       )}
       {data.engine_uses_it && data.candidates.length === 0 && (
-        <NoticeBox tone="warn" title="No free number in our ThinnestAI workspace">
+        <NoticeBox tone="warn" title={`No free number in our ${data.platform} account`}>
           <p className="mt-1">
-            Rent one in ThinnestAI&apos;s console under Phone Numbers, leave it unassigned,
-            then refresh this list.
+            Rent one there, give it to no agent or client, then refresh this list.
           </p>
         </NoticeBox>
       )}
-      {data.line && <TrialLinePanel line={data.line} />}
+      {isTrial && data.line && <TrialLinePanel line={data.line} />}
       <ChoiceCards
-        legend="Choose the number trial calls ring from"
+        legend={words.legend}
         selected={(value) => value === draft}
         onToggle={onChange}
         cards={cards}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={FIELD_HINT}>
-          Read live from ThinnestAI. Numbers recorded against a client are left out.
+          Read live from {data.platform}. Numbers recorded against a client are left out.
         </span>
         <RefreshButton onClick={() => void numbers.refetch()} busy={numbers.isFetching} />
       </div>

@@ -194,7 +194,7 @@ async def read_feature_flags(
     """
     async with tenant_session(tenant_id) as session:
         if not await tenant_exists(session, tenant_id):
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Business")
         resolved = await resolve_flags(session, tenant_id=tenant_id)
         stored = {row.flag: row for row in await read_overrides(session, tenant_id=tenant_id)}
         # D-482 L-1: a direct-admin read of one client's configuration joins the trail.
@@ -299,7 +299,7 @@ async def put_feature_flag(
         if not await tenant_exists(session, tenant_id):
             # A mistyped uuid must not answer 200 with a cheerful "nothing changed" —
             # read as "already set" by the operator who meant a different client.
-            raise ProblemError.not_found("Organization")
+            raise ProblemError.not_found("Business")
 
         if payload.enabled is None:
             change = await clear_flag(session, tenant_id=tenant_id, flag=flag)

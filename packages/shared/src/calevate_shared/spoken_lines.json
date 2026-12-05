@@ -33,6 +33,14 @@
         "mr-IN": "दिसलं का?"
       }
     },
+    "still_on_call": {
+      "use": "'Are you still there?': what an agent on Bolna or on our own call loop asks after the caller goes quiet, when neither the business nor `on_the_line` has a line in the call's language (D-1097). Those engines have no question of their own, so the English line is said.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en-IN": "Hello, are you still there?"
+      }
+    },
     "on_the_line": {
       "use": "'Are you still on the line?': what an agent asks after the caller goes quiet (the voice platform's question, voice.nudgePhrase) when the agent speaks one language and neither it nor its account wrote its own question. The Telugu line is the founder's (6 Nov 2026), given in Latin letters as 'line lo unnara andi?' and written here in Telugu letters; he is to confirm the spelling. A language with no line keeps the platform's own 'are you still there?' in the caller's language.",
       "review": "needs_native_review",

@@ -3174,16 +3174,13 @@ class _NumberReleaseArgs(BaseModel):
 async def _plan_number_release(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    from apps.api.tenancy.engine_workspace import engine_has_workspaces
+    from calevate_shared.carrier import engine_holding
+
+    from apps.api.campaigns.engine_numbers import releasable_by
+    from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
     from apps.workers.redaction import redact
 
     parsed = parse_args(_NumberReleaseArgs, args)
-    if not engine_has_workspaces():
-        raise WriteRefusedError(
-            "numbers are not released in the app on this account's phone system"
-        )
-    from apps.api.campaigns.engine_numbers import engine_number_provider, releasable_by
-    from apps.api.tenancy.engine_workspace import read_workspace_state
 
     row = (
         await session.execute(
@@ -3206,7 +3203,7 @@ async def _plan_number_release(
     own = (await read_workspace_state(session, actor.tenant_id)).workspace_id
     if (
         not row[2]
-        or row[3] != engine_number_provider()
+        or engine_holding(row[3]) not in WORKSPACE_ENGINES
         or not releasable_by(str(row[2]), own_workspace=own, by_admin=False)
     ):
         raise WriteRefusedError(

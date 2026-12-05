@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.engine import CALL_INSTRUCTIONS, EngineCapabilities
 
 #: The section a key with no catalogue entry lands in. Only served when something is in it.
@@ -91,6 +92,12 @@ SECTIONS: Final[tuple[Section, ...]] = (
         (
             Subsection("engine", "Active engine"),
             Subsection("thinnest", "ThinnestAI"),
+            Subsection("bolna", "Bolna"),
+            Subsection("own-loop", "Our own call loop"),
+            # The speech models of the two engines above, which run on our own keys.
+            Subsection("own-keys", "Speech on our own keys"),
+            # How an agent behaves on a call, whichever engine runs it.
+            Subsection("call-settings", "How agents talk"),
             # Platform-wide targets and limits on how agents answer, whichever engine runs.
             Subsection("quality", "Call quality"),
         ),
@@ -190,6 +197,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("switches", "Kill switches"),
             Subsection("paging", "Paging"),
             Subsection("script-fixes", "Fixing mistakes in scripts"),
+            Subsection("speech-habits", "Fixing speech habits in agents"),
             Subsection("voice-fallback", "Moving an agent off a failing voice"),
             Subsection("call-checks", "Silent and dropped calls"),
             Subsection("slo", "Call success objective"),
@@ -230,8 +238,8 @@ SECTIONS: Final[tuple[Section, ...]] = (
 )
 
 _TEST_ENGINE = EngineScope(
-    "Used only on the test engine: ThinnestAI holds its own numbers and call ceiling.",
-    lambda name, _caps: name != "thinnest",
+    "Used only on the test engine: the others hold their own numbers and call ceiling.",
+    lambda name, _caps: name == "fake",
 )
 _OUR_STT = EngineScope(
     "Used only when the voice engine transcribes with our speech-to-text settings.",
@@ -240,6 +248,18 @@ _OUR_STT = EngineScope(
 _THINNEST = EngineScope(
     "Used only when the voice engine is ThinnestAI.",
     lambda name, _caps: name == "thinnest",
+)
+_BOLNA = EngineScope(
+    "Used only when the voice engine is Bolna.",
+    lambda name, _caps: name == "bolna",
+)
+_OWN_LOOP = EngineScope(
+    "Used only when the voice engine is our own call loop.",
+    lambda name, _caps: name == "pipecat",
+)
+_OWN_KEYS = EngineScope(
+    "Used only on Bolna and on our own call loop, whose calls run on our own keys.",
+    lambda name, _caps: name in OWN_KEY_ENGINES,
 )
 
 
@@ -269,12 +289,169 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Webhook base URL",
         "Public address of the voice runtime that the engine sends call events to.",
     ),
+    "bolna_telephony_provider": _m(
+        "voice-engine",
+        "bolna",
+        "Phone carrier Bolna uses",
+        "The carrier Bolna runs each agent's phone calls on.",
+        _BOLNA,
+        details="Connect our own account with that carrier in Bolna's console first; without it "
+        "Bolna bills the line itself. SIP trunk is for a line of our own.",
+    ),
+    "bolna_max_concurrent_calls": _m(
+        "voice-engine",
+        "bolna",
+        "Simultaneous calls on the Bolna account",
+        "Calls at once across every client. Set what Bolna's console shows as total concurrency.",
+        _BOLNA,
+        details="10 on a paid account to start with, rising with use (Bolna's concurrency page, "
+        "2 Dec 2026). Bolna queues what is above its own limit.",
+    ),
+    "bolna_low_wallet_usd": _m(
+        "voice-engine",
+        "bolna",
+        "Tell us when the Bolna wallet is low",
+        "Dollars left in the Bolna wallet that raise an alarm, checked every hour. 0 turns it off.",
+        _BOLNA,
+        details="With nothing left, Bolna places no call and answers none. Set it to a few days of "
+        "calls, so there is time to add money.",
+    ),
+    "bolna_webhook_source_ips": _m(
+        "voice-engine",
+        "bolna",
+        "Where Bolna's call events come from",
+        "Comma-separated addresses Bolna sends call events and in-call requests from.",
+        _BOLNA,
+        details="Bolna signs nothing, so an event is taken only from these addresses and with the "
+        "secret in the address we gave it. Change this when Bolna announces new ones, or "
+        "call results stop arriving by event and are read back later.",
+    ),
+    "voice_worker_stream_url": _m(
+        "voice-engine",
+        "own-loop",
+        "Address of our call loop",
+        "The wss:// address the phone carrier streams each call's sound to.",
+        _OWN_LOOP,
+        details="On Pipecat Cloud it is the region's gateway. On our own server it is that "
+        "server's name. The next call uses a change; a call in progress is not moved.",
+    ),
+    "voice_worker_service_host": _m(
+        "voice-engine",
+        "own-loop",
+        "Pipecat Cloud name of our call loop",
+        "Agent and organisation, like calevate-voice.calevate. Empty on our own server.",
+        _OWN_LOOP,
+    ),
+    "carrier": _m(
+        "voice-engine",
+        "own-loop",
+        "Phone carrier our call loop uses",
+        "The carrier that places and answers our call loop's calls.",
+        _OWN_LOOP,
+        details="Its account keys must be saved first. Each number belongs to the carrier that "
+        "rents it, so move the numbers before you change this.",
+    ),
+    "pipecat_max_concurrent_calls": _m(
+        "voice-engine",
+        "own-loop",
+        "Simultaneous calls on our call loop",
+        "Calls at once across every client. Keep it within the carrier's and the loop's limit.",
+        _OWN_LOOP,
+    ),
+    "hand_over_max_minutes": _m(
+        "voice-engine",
+        "own-loop",
+        "Longest conversation after a caller is put through",
+        "The carrier ends a transferred call after this long.",
+        _OWN_LOOP,
+        details="It stops a line left open by mistake. The agent's own time limit ends only the "
+        "agent's part of the call.",
+    ),
+    "hand_over_tries": _m(
+        "voice-engine",
+        "own-loop",
+        "Times a caller may be put through in one call",
+        "When nobody picks up, the caller comes back to the agent, which may try again up to this "
+        "many times.",
+        _OWN_LOOP,
+        details="Each try rings for up to half a minute while the caller waits. On Exotel it is "
+        "always one.",
+    ),
+    "plivo_auth_id": _m(
+        "voice-engine",
+        "own-loop",
+        "Plivo Auth ID",
+        "The Auth ID on Plivo's console home page.",
+        _OWN_LOOP,
+    ),
+    "exotel_account_sid": _m(
+        "voice-engine",
+        "own-loop",
+        "Exotel account SID",
+        "The account SID in Exotel's API settings.",
+        _OWN_LOOP,
+    ),
+    "exotel_api_host": _m(
+        "voice-engine",
+        "own-loop",
+        "Exotel API address",
+        "The Exotel server for our account's region. Mumbai is api.in.exotel.com.",
+        _OWN_LOOP,
+    ),
+    "exotel_flow_id": _m(
+        "voice-engine",
+        "own-loop",
+        "Exotel flow that answers calls",
+        "The number of the Exotel flow that hands a call to us. Made once in Exotel's console.",
+        _OWN_LOOP,
+        details="The flow has one Voicebot step whose address is our webhook base followed by "
+        "/hooks/v1/carrier/exotel/answer (runbook: carriers).",
+    ),
+    "exotel_flow_transfers": _m(
+        "voice-engine",
+        "own-loop",
+        "The Exotel flow can put a caller through",
+        "Turn it on once the flow has the Connect step and the second Voicebot step.",
+        _OWN_LOOP,
+        details="On without those steps, a caller who asks for a person is cut off (runbook: "
+        "carriers). Publish the agents that hand over again after changing it.",
+    ),
+    "own_stack_stt_model": _m(
+        "voice-engine",
+        "own-keys",
+        "Sarvam model that hears callers",
+        "The Sarvam speech-to-text model every agent on our own keys listens with.",
+        _OWN_KEYS,
+    ),
+    "caller_memory_calls_recalled": _m(
+        "voice-engine",
+        "own-keys",
+        "Earlier calls an agent remembers",
+        "How many earlier calls with a caller an agent that remembers callers is told about.",
+        _OWN_KEYS,
+        details="Each is the call's short summary, read on every turn. ThinnestAI keeps its own.",
+    ),
+    "own_stack_clear_tts_model": _m(
+        "voice-engine",
+        "own-keys",
+        "Sarvam model for Clear voices",
+        "The Sarvam voice model new Clear voices are listed from.",
+        _OWN_KEYS,
+        details="A voice belongs to one model, so an agent keeps the model of the voice it has. "
+        "The Clear cost floor is struck at this model's price.",
+    ),
+    "own_stack_studio_tts_model": _m(
+        "voice-engine",
+        "own-keys",
+        "Cartesia model for Studio voices",
+        "The Cartesia voice model every Studio agent on our own keys speaks with.",
+        _OWN_KEYS,
+    ),
     "engine_actions_base_url": _m(
         "voice-engine",
-        "thinnest",
+        "engine",
         "In-call actions base URL",
-        "Public https address of our API that ThinnestAI calls for in-call tools.",
-        _THINNEST,
+        "Public https address of our API that agents use during a call, to book or look up.",
     ),
     "thinnest_byok_enabled": _m(
         "voice-engine",
@@ -321,10 +498,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_own_model_default": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Our language model for agents with none chosen",
         "The Gemini model agents on our own model use when they name none.",
-        _THINNEST,
         details=(
             "Needs our Google key and an attested price. Gemini 2.5 ids are refused on our Google "
             "project (Google's models page, 13 Oct 2026; REPORTED in agents/assist_leg.py, D-786, "
@@ -333,14 +509,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_reply_length": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Longest agent reply, in tokens",
         "Longest reply, 100 to 800 tokens, for agents with no length of their own. Keep it high.",
-        _THINNEST,
-        details=(
-            "A reply that reaches it is cut off mid-sentence. 800 by default; ThinnestAI's own "
-            "default is 300."
-        ),
+        details="A reply that reaches it is cut off mid-sentence. 800 by default.",
     ),
     "thinnest_own_rules": _m(
         "voice-engine",
@@ -393,43 +565,38 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_opening_wait_ms": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Silence before a waiting opening plays",
         "For agents that wait for hello: the silence before they speak first.",
-        _THINNEST,
-        details="Unset, nothing is sent and ThinnestAI waits 4 s.",
+        details="Unset, the engine's own wait applies: 4 s on ThinnestAI.",
     ),
     "thinnest_nudge_after_seconds": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Quiet before asking if the caller is still there",
         "Seconds of silence before an agent asks, unless the agent or account sets its own.",
-        _THINNEST,
-        details="ThinnestAI adds 2-3 s of audio processing to this.",
+        details="On ThinnestAI the caller hears it 2-3 s later than this.",
     ),
     "thinnest_turn_silence_ms": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Pause before an agent replies",
         "Quiet after the caller's last words that ends their turn, unless the agent or account "
         "sets its own.",
-        _THINNEST,
-        details="ThinnestAI's own is 250 ms. Longer suits callers reading out numbers.",
+        details="Longer suits callers reading out numbers.",
     ),
     "thinnest_nudge_count": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Times to ask a quiet caller if they are still there",
         "How many times an agent asks, unless the agent or account sets its own.",
-        _THINNEST,
     ),
     "thinnest_end_after_silence_seconds": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Silence before an agent hangs up",
         "Seconds of caller silence before the agent ends the call, unless the agent or account "
         "sets its own.",
-        _THINNEST,
     ),
     "thinnest_reask_after_ms": _m(
         "voice-engine",
@@ -463,29 +630,24 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "thinnest_interrupt_words": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Words a caller must say to stop the agent",
-        'Fewer stops it on a short answer like "Saturday". Under Ear, "haan ji" and '
-        '"okay" never stop it.',
-        _THINNEST,
+        'Fewer stops it on a short answer like "Saturday".',
+        details='On ThinnestAI under Ear, "haan ji" and "okay" never stop it.',
     ),
     "thinnest_agent_temperature_tenths": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "How adventurous agents' wording is",
         "In tenths, 0 to 20. Lower keeps replies closer to the script; higher varies them.",
-        _THINNEST,
-        details="ThinnestAI's temperature for its own models; their default is 0.3. An agent "
-        "on our own Gemini 3 model runs at Google's default, 1.0, which Google asks to keep.",
+        details="Every agent's temperature, on whichever model answers.",
     ),
     "thinnest_thinking_delay_ms": _m(
         "voice-engine",
-        "thinnest",
+        "call-settings",
         "Quiet before a filler line",
         "How long a slow reply waits before a short filler, unless the agent or account sets its "
         "own.",
-        _THINNEST,
-        details="ThinnestAI's thinkingDelayMs, 200 to 5,000; their default is 900.",
     ),
     "thinnest_thinking_repeat_ms": _m(
         "voice-engine",
@@ -588,8 +750,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "trial",
         "Shared trial number",
-        "The number free-trial test calls ring from, rented in our ThinnestAI workspace.",
-        _THINNEST,
+        "The number free-trial test calls ring from, held in our own account on the engine in use.",
         details="No AI answers it; a caller ringing back hears that it only places test calls.",
     ),
     "trial_daily_call_cap": _m(
@@ -597,14 +758,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Test calls per trial account per day",
         "How many test calls one trial account may place in an IST day.",
-        _THINNEST,
     ),
     "trial_call_max_seconds": _m(
         "calling-limits",
         "trial",
         "Longest trial test call",
         "Each trial test call is ended after this long, between 1 and 20 minutes.",
-        _THINNEST,
     ),
     "agent_call_cap_default_seconds": _m(
         "calling-limits",
@@ -613,12 +772,18 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "The cost guard for every agent whose business has not set its own longest call.",
         details="Held to ThinnestAI's 20-minute ceiling.",
     ),
+    "callback_offer_round_minutes": _m(
+        "calling-limits",
+        "limits",
+        "Offered call-back time, rounded up to",
+        "A caller who names only a day is offered this call's time that day, rounded up.",
+        details="Asked once as a question; booked only if they agree.",
+    ),
     "trial_studio_minutes": _m(
         "calling-limits",
         "trial",
         "Studio minutes per trial account",
         "Minutes of Studio-voice test calls one trial account may make. 0 allows none.",
-        _THINNEST,
         details="They cost us more. Once used, Studio test calls are refused and Clear ones go on.",
     ),
     "paid_test_copy_idle_days": _m(
@@ -699,7 +864,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "trial",
         "Second number for forwarding tests",
         "A number we rent that rings with the trial number in a forwarding test. Unset: one call.",
-        _THINNEST,
         details=(
             "The test rings the client's number from both at once, to check two callers get "
             "through."
@@ -1564,6 +1728,47 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Looks a fix may wait before a person is asked",
         "After this many looks the fix is handed to our team.",
     ),
+    "speech_heal_min_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls a habit shows on before it is fixed",
+        "A speech habit seen on this many of an agent's calls is written into its call rules.",
+        details="Counted since the agent's last block went in. Habits: the same opening or "
+        "ending words, a line said twice, textbook words, words in brackets, a greeting "
+        "mid-call, long turns.",
+    ),
+    "speech_heal_watch_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls watched after a block goes in",
+        "After this many of the agent's next calls, the block is kept or put back.",
+    ),
+    "speech_heal_fixed_max_calls": _m(
+        "healer",
+        "speech-habits",
+        "Calls a fixed habit may still show on",
+        "Most watched calls a fixed habit may still show on. Above this, it goes to our team.",
+    ),
+    "speech_heal_worse_per_100_calls": _m(
+        "healer",
+        "speech-habits",
+        "Rise in other mistakes that puts a block back",
+        "If the agent's other mistakes rise by more than this per 100 calls, the block is put "
+        "back.",
+    ),
+    "speech_heal_block_max_chars": _m(
+        "healer",
+        "speech-habits",
+        "Longest speech-habit block",
+        "The block is cut to this many characters, keeping each habit's most-used words.",
+        details="It is read on every turn of every call, after Calevate's call rules.",
+    ),
+    "speech_heal_calls_read": _m(
+        "healer",
+        "speech-habits",
+        "Calls read for an agent's habits",
+        "The agent's newest calls read for the words it keeps using.",
+    ),
     "script_mistake_repair_passes": _m(
         "healer",
         "script-fixes",
@@ -1571,6 +1776,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Rounds Pip may spend rewriting lines the mistake checks find in a script it wrote.",
         details="Each round uses the client's AI allowance. 0 checks the lines and shows the owner "
         "what is left, with no extra round.",
+    ),
+    "call_mistakes_shown": _m(
+        "healer",
+        "script-fixes",
+        "Mistakes shown before Show all",
+        "How many mistakes a client's call page and agent list show before Show all.",
+        details="The ones the owner can fix in a script come first, then the most serious and "
+        "most frequent. How the agent speaks is said once for the rest.",
     ),
     "healer_voice_probe_max_chars": _m(
         "healer",
@@ -1920,7 +2133,7 @@ class ControlHint:
 
 #: The live reads an entity picker can be fed from, by id, and what each lists.
 ENTITY_SOURCES: Final[dict[str, str]] = {
-    "trial_numbers": "numbers our ThinnestAI developer workspace holds that no client has",
+    "trial_numbers": "numbers our own account on the engine in use holds that no client has",
     "thinnest_workspace": "our own ThinnestAI workspace, read from ThinnestAI",
     "tenants": "client accounts on this platform",
     "client_voices": "voices the admin added and enabled for clients",
@@ -1951,8 +2164,36 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- labelled closed choices ----------------------------------------------------
     "engine": ControlHint(
         options=(
-            OptionLabel("thinnest", "ThinnestAI", "ThinnestAI hosts the whole call."),
+            OptionLabel(
+                "thinnest", "ThinnestAI", "Hosts the whole call. Switches off on 31 Dec 2026."
+            ),
+            OptionLabel("bolna", "Bolna", "Hosts the call, on our own speech and model keys."),
+            OptionLabel(
+                "pipecat",
+                "Our own call loop",
+                "Our own program runs the call, on a phone carrier and our own keys.",
+            ),
             OptionLabel("fake", "Test engine", "Places no real calls."),
+        )
+    ),
+    "own_stack_clear_tts_model": ControlHint(
+        kind="select",
+        options=(
+            OptionLabel("bulbul:v4-flash", "Bulbul v4 Flash", "Starts speaking sooner."),
+            OptionLabel("bulbul:v3", "Bulbul v3", "Costs half as much again."),
+        ),
+    ),
+    "bolna_telephony_provider": ControlHint(
+        options=(
+            OptionLabel("plivo", "Plivo"),
+            OptionLabel("exotel", "Exotel"),
+            OptionLabel("trunk", "SIP trunk", "A line of our own, connected in Bolna's console."),
+        )
+    ),
+    "carrier": ControlHint(
+        options=(
+            OptionLabel("plivo", "Plivo"),
+            OptionLabel("exotel", "Exotel", "Needs a flow made by hand in Exotel's console."),
         )
     ),
     "thinnest_clear_voice_band": ControlHint(
@@ -2080,11 +2321,20 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
+    "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
     "thinnest_agents_per_workspace": ControlHint(unit="agents"),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),
+    "speech_heal_min_calls": ControlHint(unit="calls", help="1 to 50."),
+    "speech_heal_watch_calls": ControlHint(unit="calls", help="2 to 100."),
+    "speech_heal_fixed_max_calls": ControlHint(unit="calls", help="0 to 50."),
+    "speech_heal_worse_per_100_calls": ControlHint(unit="per 100 calls", help="0 to 1,000."),
+    "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
+    "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
+    "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
     "script_mistake_repair_passes": ControlHint(unit="rounds"),
+    "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
     "script_edit_repair_rounds": ControlHint(unit="rounds"),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
@@ -2136,6 +2386,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),
     "whatsapp_message_inr": ControlHint(unit="rupees"),
     "thinnest_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "bolna_low_wallet_usd": ControlHint(unit="dollars"),
+    "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
+    "hand_over_max_minutes": ControlHint(unit="minutes"),
+    "hand_over_tries": ControlHint(unit="per call"),
     "thinnest_reply_length": ControlHint(unit="tokens"),
     "thinnest_interrupt_words": ControlHint(unit="words"),
     "thinnest_agent_temperature_tenths": ControlHint(unit="tenths", help="3 is 0.3."),
@@ -2157,7 +2412,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "thinnest_opening_wait_ms": ControlHint(
         kind="duration",
         unit="milliseconds",
-        help="Whole tenths, 500 to 10,000. Unset, nothing is sent and ThinnestAI waits 4 s.",
+        help="Whole tenths, 500 to 10,000. Unset, the engine's own wait applies.",
     ),
     "thinnest_timer_turn_silence_ms": ControlHint(
         kind="duration", unit="milliseconds", help="200 to 3,000."
@@ -2196,6 +2451,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "worker_max_jobs": ControlHint(unit="jobs"),
     # ---- formats --------------------------------------------------------------------
     "engine_actions_base_url": ControlHint(placeholder="https://api.calevate.tech"),
+    "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
+    "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
+    "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
+    "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
+    "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),
     "google_cloud_project_number": ControlHint(help="Digits only, from the Google Cloud console."),
     "whatsapp_cloud_graph_version": ControlHint(placeholder="v22.0"),
@@ -2207,7 +2467,18 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
 #: the new value back; every other setting is confirmed with one click. The server's own
 #: step-up check and audit write are the same for both.
 HIGH_RISK: Final[dict[str, str]] = {
-    "engine": "Every call and every agent publish moves to the engine you choose.",
+    "engine": "New calls and publishes go to the engine you choose. Agents already live stay "
+    "where they are until the Switch engine screen moves them.",
+    "carrier": "Our call loop places its next call on the carrier you choose, from numbers that "
+    "carrier rents.",
+    "bolna_telephony_provider": "Every agent on Bolna is republished onto the carrier you choose.",
+    "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
+    "voice_worker_service_host": "Calls connect to silence if this name is wrong.",
+    "bolna_webhook_source_ips": "Call events from an address not listed here are refused.",
+    "own_stack_stt_model": "Every agent on our own keys hears callers with the model you name, "
+    "from its next call. A wrong name leaves them deaf.",
+    "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "
+    "name, from its next call. A wrong name leaves them silent.",
     "webhook_base_url": "Call events stop arriving if this address is wrong.",
     "engine_actions_base_url": "In-call actions stop working if this address is wrong.",
     "thinnest_byok_enabled": "Every minute moves to the ₹1 full-BYOK rate on our own speech, "
@@ -2294,6 +2565,9 @@ _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
     ("openai", "OpenAI"),
     ("thinnest", "ThinnestAI"),
     ("plivo", "Plivo"),
+    ("exotel", "Exotel"),
+    ("bolna", "Bolna"),
+    ("pipecat", "Pipecat"),
     ("cartesia", "Cartesia"),
     ("sarvam", "Sarvam"),
     ("azure", "Azure"),

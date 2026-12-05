@@ -3,6 +3,90 @@
 Each deploy shows its version, commit and build date in the sidebar footer and on the sign-in
 page (`apps/web/package.json` holds the version). Dates are IST.
 
+## 0.10.1 — 03-Dec-2026
+
+Whole calls were run on both new engines with stand-ins for the outside companies, and what did
+not work was fixed (D-1098). Calls stay on ThinnestAI until the switch is pressed.
+
+- **Our own call loop.** An agent whose business has knowledge can be switched on. Recordings
+  always reach the call's page. Taught names and words are recognised better, a caller who goes
+  quiet is asked if they are there, and a call that arrives during an update waits a few seconds
+  instead of being dropped.
+- **Put through to a person.** When nobody picks up, the caller comes back to the agent, which
+  offers a call-back or takes a message. Works on Plivo, and on Exotel once its flow has the two
+  steps the set-up page shows. On Bolna a call rings whoever is on duty at that time.
+- **The same on every engine.** Agents that remember callers do so, a voice that fails on a call
+  is replaced by a backup, an agent hears a caller who changes to another of its languages, and
+  a forwarded number can be tested. End call shows only when a call can be ended.
+- **Switch engine (admin).** A switch starts at once. Saved prices, keys and settings show
+  straight away. The language model's price is a step, each finished step leads to the next, and
+  after a switch the page lists every number still to replace. It shows the voices each agent
+  will really have, and going back returns every agent's own voice.
+- **Campaigns.** A campaign whose number cannot call says so and goes on by itself once it has
+  one, and a new number still to be confirmed is shown with a button. If a calling account runs
+  out of money, nobody on the list loses their turn. A call whose start could not be confirmed is
+  found, or closed as never placed.
+- **Charges.** A call is charged by the engine it ran on, so a model choice that changes nothing
+  costs nothing, and is no longer offered.
+- **Watching (admin).** Alarms say when the call loop is down, full or has the wrong secret, and
+  when Bolna's wallet is low. Check now shows the wallet and how many calls fit at once.
+- **Settings.** A change that got stuck no longer holds up other businesses' saves. Pip can open
+  the Switch engine page.
+- **Going live.** `runbooks/new-engine-go-live.md` is one page, in order, with who each step
+  waits for.
+
+## 0.10.0 — 03-Dec-2026
+
+Two new voice engines beside ThinnestAI, and a switch between them (D-1097). Calls stay on
+ThinnestAI until the switch is pressed.
+
+- **Our own call loop.** Calls can run on our own program over Plivo or Exotel: the caller is
+  heard by Sarvam, answered by our Gemini, and Clear speaks on Sarvam, Studio on Cartesia.
+- **Bolna.** The same agents can run on Bolna with the same keys and voices, and a backup for
+  hearing, thinking and speaking.
+- **Switch engine (admin).** Each engine has a set-up page with every key, setting, price and
+  voice it needs, a check that asks each account whether it answers, and Try it with one
+  agent. A switch moves agents one at a time, can be paused, and goes back the same way.
+  Calls in progress finish where they are.
+- **This engine is gone (admin).** Once every agent has left an engine that closed, one press
+  closes what our records still hold there and stops charging for its numbers.
+- **Numbers (admin).** Add a number gives a client a spare number or buys one on the engine you
+  choose, before or after a switch. The free-trial number works on every engine.
+- **Agent page.** Settings the engine in use does not follow are no longer shown.
+- **Knowledge.** On the new engines agents look answers up in our own store during the call.
+- **Deletions by hand (admin).** A call record a company can only delete on request is listed
+  with the message to send and where to record the answer.
+
+## 0.9.6 — 02-Dec-2026
+
+- **Mistakes on real calls.** A speaking habit the healer fixed now says so on the agent's
+  list ("Fixed in your agent"), and the line under the list says "We fixed how the agent
+  speaks" once every habit has a fix in.
+- **Contacts file.** When your column choices can't be remembered, the screen says so.
+- **Plainer lines** on call handling, calling hours, business examples and one Ops setting;
+  the LeadSquared form and the call page fit phone screens.
+
+## 0.9.5 — 02-Dec-2026
+
+Calls sound right and everything a business reads is in plain words (D-1088..D-1096).
+
+- **Calls.** The agent starts each reply with its point, says at most two short sentences,
+  never reads out anything in brackets, says a web address once as words, gives one action
+  at a time, names only real buttons, and asks for a call-back day and time once (a day
+  alone gets this call's time offered). Our own model runs at the console temperature again.
+- **The healer fixes speech habits by itself.** When an agent keeps opening the same way,
+  repeating lines or using textbook words, it adds a short "stop saying these" list to that
+  agent's call rules, watches the next calls, and takes it back out if it does not help.
+- **Captured details.** A choice said in Telugu or Hindi letters counts as that choice
+  ("Android" no longer reads "Other"), and a call-back time shows as "Mon 7 Dec, 12:30 pm".
+- **Call page and agent page.** The few mistakes that matter, the ones your script causes
+  first with a Fix in script button; how the agent speaks is said once. Questions to answer
+  skip what does not apply to your kind of business.
+- **Plain words everywhere.** Pip, every screen, emails, WhatsApp, the bell, summaries,
+  call and lead text and error messages no longer show codes, ids, internal names or the
+  names of the services behind Calevate. Pip says why calls did not connect and what callers
+  really asked, and keeps your own test calls out of follow-ups.
+
 ## 0.9.4 — 30-Nov-2026
 
 A campaign's Calls open each call in place.

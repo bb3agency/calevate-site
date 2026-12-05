@@ -16,9 +16,13 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.reliability.engine_intake_keys import callback_secret_matches, intake_ring
+from calevate_shared.config import source_addresses
 from calevate_shared.engine import WEBHOOK_AUTH_BY_ENGINE, WebhookAuthMethod
+from calevate_shared.engine_scope import named_handle
 
 log = get_logger(__name__)
 
@@ -97,11 +101,9 @@ class IntakeEvent:
     engine_agent_ref: str | None
 
 
-def verify_source(engine: str, source_ip: str | None) -> IntakeVerdict:
+def verify_source(engine: str, source_ip: str | None, secret: str | None = None) -> IntakeVerdict:
     """`source_ip` is None when `calevate_shared.client_address.client_ip` could not
-    establish one — see there. No method reads it today (D-639 deleted the one engine that
-    authenticated by egress address); it stays in the signature because the webhook route
-    records it on every refusal.
+    establish one (see there); `secret` is what the address the caller posted to carried.
 
     WHICH METHOD APPLIES IS LOOKED UP, NOT HARD-CODED (D-93). A vendor name compiled into
     the latency-critical receiver means adopting an engine is an edit to this service,
@@ -137,6 +139,29 @@ def verify_source(engine: str, source_ip: str | None) -> IntakeVerdict:
         return IntakeVerdict(
             ok=False, method="hmac", reason="signature verification not implemented"
         )
+    if method == "shared_secret":
+        # Both, with the secret first: an address proves only which machine sent it, and any
+        # of that vendor's other customers' agents can be pointed at our address. The secret
+        # is only in the agents we published. A refusal says which half failed, because the
+        # two fixes are in different places (a renumbered vendor; a rotated intake key).
+        try:
+            ring = intake_ring()
+        except ProblemError as exc:
+            return IntakeVerdict(ok=False, method="shared_secret", reason=exc.code)
+        if not callback_secret_matches(engine, secret, ring=ring):
+            return IntakeVerdict(
+                ok=False, method="shared_secret", reason="callback secret does not match"
+            )
+        allowed = source_addresses(get_settings(), engine)
+        if allowed and source_ip not in allowed:
+            return IntakeVerdict(
+                ok=False,
+                method="shared_secret",
+                reason="source ip not allowlisted"
+                if source_ip is not None
+                else "client ip not established",
+            )
+        return IntakeVerdict(ok=True, method="shared_secret")
     if method == "none":
         # An engine that declares NO authenticity control at all. Which makes this route an
         # unauthenticated write endpoint, and the route table is identical in every
@@ -292,7 +317,7 @@ def execution_key(payload: dict[str, Any]) -> str | None:
     return None
 
 
-def extract(payload: dict[str, Any]) -> IntakeEvent | None:
+def extract(payload: dict[str, Any], *, engine: str) -> IntakeEvent | None:
     """Pull the dedupe key and the status. Returns None when the payload carries no
     execution id — an event we cannot key is an event we cannot dedupe, and processing
     it twice would double-meter a call.
@@ -322,11 +347,19 @@ def extract(payload: dict[str, Any]) -> IntakeEvent | None:
     # says which agent this was. An implausible one is dropped and the event still flows
     # — otherwise a junk field could suppress a real call's event entirely.
     agent_ref = scalar_hint(payload.get("agent_id"))
-    return IntakeEvent(
-        execution_id=keyed_id,
-        raw_status=raw_status,
-        engine_agent_ref=_keyable(agent_ref) if agent_ref else None,
-    )
+    ref = _keyable(agent_ref) if agent_ref else None
+    if engine == "bolna":
+        if keyed_id.startswith("bolna:") or (ref or "").startswith("bolna:"):
+            # Bolna's ids are its own; one wearing our prefix is not a call of theirs.
+            return None
+        # The ids as we hold them (`engine_scope.named_handle`), so the inbox, the job and the
+        # stored call are keyed on one spelling.
+        return IntakeEvent(
+            execution_id=named_handle("bolna", keyed_id),
+            raw_status=raw_status,
+            engine_agent_ref=named_handle("bolna", ref) if ref else None,
+        )
+    return IntakeEvent(execution_id=keyed_id, raw_status=raw_status, engine_agent_ref=ref)
 
 
 __all__ = [

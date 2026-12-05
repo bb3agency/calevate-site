@@ -557,7 +557,12 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # (`admin/engine_workspace_routes.py::admin_set_agent_allowance`,
     # `agent_allowance_confirmation`, bound to the client): it lifts the cap the vendor bills
     # against.
-    assert sites == 95, f"found {sites} step-up call sites, expected 95; the census went stale"
+    # SIX MORE are the engine switch (D-1097). Three on the run itself
+    # (`ops/engine_switch_routes.py`): start, pause and resume decide where every client's
+    # calls run. Three on an engine's set-up page (`ops/engine_setup_routes.py`): making the
+    # answer address changes what our phone carrier calls, trying one agent moves a client's
+    # agent to another engine, and "This engine is gone" closes its records for good.
+    assert sites == 101, f"found {sites} step-up call sites, expected 101; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
@@ -567,6 +572,23 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
 #: STORES NOTHING — it is a read against a vendor with a value the caller already holds.
 #: Demanding a typed confirmation to run a check is how operators learn to skip the check.
 _OPS_WRITES_WITHOUT_STEP_UP = {
+    # The four below: founder, 3 Dec 2026, "Yes, no code needed" (D-1098). Each is audited.
+    ("apps/api/ops/engine_setup_routes.py", "refresh_setup_voices"): (
+        "reads one engine's own voice list again into the catalogue. It changes no agent, and a "
+        "voice the engine stopped listing is undone by the next reading that names it."
+    ),
+    ("apps/api/ops/engine_setup_routes.py", "offer_setup_voice"): (
+        "puts ONE voice in the clients' picker or takes it out. An agent already on it keeps it, "
+        "and the same press undoes it."
+    ),
+    ("apps/api/ops/engine_setup_routes.py", "check_engine_setup"): (
+        "asks each account whether it answers. It places no call and stores nothing but its "
+        "audit row."
+    ),
+    ("apps/api/ops/engine_switch_routes.py", "retry_engine_switch"): (
+        "tries again the agents that a switch could not move. The switch itself took the code, "
+        "and this moves no agent that was not in it."
+    ),
     ("apps/api/ops/secret_routes.py", "test_secret"): (
         "probes a candidate credential against the vendor and stores nothing"
     ),

@@ -8,7 +8,6 @@ calls/place-call.md:674-711).
 from __future__ import annotations
 
 from collections.abc import Iterator
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -40,7 +39,7 @@ class _FakeRedis:
 @pytest.fixture
 def redis(monkeypatch: pytest.MonkeyPatch) -> Iterator[_FakeRedis]:
     fake = _FakeRedis()
-    monkeypatch.setattr(dial_lines, "get_engine", lambda: SimpleNamespace(name="thinnest"))
+    monkeypatch.setattr(dial_lines, "acting_engine_name", lambda: "thinnest")
     monkeypatch.setattr(dial_lines, "get_redis", lambda: fake)
     monkeypatch.setenv("THINNEST_MAX_CONCURRENT_CALLS", "5")
     get_settings.cache_clear()

@@ -110,7 +110,6 @@ async def test_the_hold_sweep_stops_at_its_budget_and_says_so(
         return Counter(), 0
 
     monkeypatch.setattr(number_holds, "alert", alerts)
-    monkeypatch.setattr(number_holds, "engine_number_provider", lambda: "plivo")
     monkeypatch.setattr(number_holds, "WalkBudget", lambda *a, **k: _spent())
     monkeypatch.setattr(number_holds, "_DIRECTORY", _TWO_TENANTS)
     monkeypatch.setattr(number_holds, "settle_tenant", _settle)

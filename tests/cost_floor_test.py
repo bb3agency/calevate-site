@@ -68,7 +68,7 @@ from apps.api.billing.rates import (
     gross_margin_ratio,
     llm_cost_inr_per_minute,
     stt_rate_inr_per_minute,
-    thinnest_studio_tts_inr_per_min,
+    studio_tts_inr_per_min,
     tts_inr_per_call_minute,
 )
 
@@ -784,7 +784,7 @@ def test_the_studio_floor_moves_with_the_measured_speaking_rate_and_the_live_dol
     measured = _inputs(chars="735", usd_inr="88")
     # ₹1.5354 + $65/1M x ₹88 x 735 = ₹1.5354 + ₹4.2042.
     assert cost_floor_inr_per_min("studio", engine="thinnest", inputs=measured) == Decimal("5.7396")
-    assert thinnest_studio_tts_inr_per_min(measured) == Decimal("4.20420")
+    assert studio_tts_inr_per_min(measured) == Decimal("4.20420")
 
 
 def test_a_thinnest_floor_without_its_inputs_is_refused() -> None:

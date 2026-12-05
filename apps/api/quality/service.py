@@ -80,7 +80,7 @@ async def store_report(report: QaReport, *, slug: str) -> UUID:
             )
         ).first()
     if row is None:
-        raise ProblemError.not_found("Tenant")
+        raise ProblemError.not_found("Business")
     tenant_id = UUID(str(row[0]))
 
     async with tenant_session(tenant_id) as session:

@@ -173,7 +173,7 @@ async def mark_filed(
     assert principal.user_id is not None
     org = (await directory.execute(text(_ONE), {"tid": tenant_id})).first()
     if org is None:
-        raise ProblemError.not_found("organization")
+        raise ProblemError.not_found("Business")
     async with tenant_session(tenant_id) as scoped:
         row_id, filed = await record_filing(
             scoped,

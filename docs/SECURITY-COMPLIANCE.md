@@ -105,7 +105,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
    `CONSENT_PURPOSES` carries `recording` and nothing writes a row under it; and
    no in-call action stops one (the actions are opt-out, call-back, call-back cancel and
    hand-over, `reliability/engine_actions.py`), so no agent can stop a
-   recording mid-call. **No gate closes it since gate 3 was retired (D-763)**: it needs the
+   recording mid-call. **No gate closes it**: it needs the
    engine to report a per-call recording decision. Until then the built behaviour is:
    every call an agent handles is recorded, the truthful ANSWER (§2.0) tells a caller so
    whenever they ask, and a caller who wants the audio gone is an erasure request the

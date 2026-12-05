@@ -15,10 +15,13 @@ for every engine whose agents and numbers we manage ourselves.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Literal
 
+from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from calevate_shared.engine import VoiceEngine
 
+from apps.api.core.settings import get_settings
+from apps.api.engine.bolna import PLATFORM_DOCUMENT_VALUES, BolnaEngine, plays_background_sound
 from apps.api.engine.text_split import split_for_text_cap
 from apps.api.engine.thinnest import (
     CALL_SECONDS_MAX,
@@ -70,9 +73,12 @@ class HostedAgentLimits:
     #: 60-1200). None where our own ceiling is the only one.
     call_seconds_max: int | None = None
     #: Does the engine give the model what earlier calls with this person said, in a section
-    #: of its own? Only then does an agent remember anybody, and the prompt carries only the
-    #: rule not to invent an earlier call (`AgentConfig.caller_memory_in_engine`, D-814, D-973).
+    #: of its own? The prompt then carries only the rule not to invent an earlier call
+    #: (`AgentConfig.caller_memory_in_engine`, D-814, D-973).
     remembers_callers: bool = False
+    #: Do we give the model what our own calls with this person said, on an engine that keeps
+    #: no memory (`crm/caller_lookup.earlier_calls`, D-1098)?
+    recalls_our_calls: bool = False
     #: About how many characters the engine adds around our prompt on every turn (its own
     #: rules, outside `prompt_chars`). None where it adds nothing we know of.
     added_prompt_chars: int | None = None
@@ -80,6 +86,17 @@ class HostedAgentLimits:
     #: an agent that does not replace them (ours do while `engine_call_instructions` is on,
     #: D-850). None where the engine has no such default.
     default_call_rules_chars: int | None = None
+    #: How many of a client's own during-call actions one agent may carry. ThinnestAI says
+    #: "Eight tools per agent" and that its calendar and spreadsheet switches "share one
+    #: budget: eight on at once" (snapshots/2026-10-08/pages/agent/actions.md:55-57, :213);
+    #: the pages do not say whether custom actions count toward it. Our three platform actions
+    #: plus four of the client's is seven, UNKNOWN whether the built-in tools also count
+    #: (OPERATIONS gate A-6). Bolna and our own loop publish no limit; theirs is ours, because
+    #: every tool is read on every turn and a model picks worse from a long list.
+    client_actions_max: int = 12
+    #: Is the business's knowledge answered from OUR store, through a tool of ours
+    #: (`reliability/engine_actions.KNOWLEDGE`), because the engine keeps none?
+    knowledge_is_ours: bool = False
 
 
 NO_HOSTED_LIMITS: Final = HostedAgentLimits(
@@ -115,9 +132,33 @@ THINNEST_LIMITS: Final = HostedAgentLimits(
     remembers_callers=True,
     added_prompt_chars=ENGINE_ADDED_PROMPT_CHARS,
     default_call_rules_chars=ENGINE_DEFAULT_CALL_RULES_CHARS,
+    client_actions_max=4,
 )
 
-_LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {"thinnest": THINNEST_LIMITS}
+#: Our tool that searches the business's knowledge, where the engine has no search of its own.
+#: The same name as ThinnestAI's built-in one, so a prompt, a practice test and a call record
+#: say one thing on every engine.
+OWN_KNOWLEDGE_TOOL: Final = "search_knowledge"
+
+#: Bolna and our own call loop: no ceiling of theirs on our text, the opening line spoken
+#: exactly as we send it, and knowledge answered by us.
+OWN_KEYS_LIMITS: Final = HostedAgentLimits(
+    prompt_chars=None,
+    greeting_chars=None,
+    call_opening_chars=None,
+    call_opening_required=True,
+    kb_text_chars=None,
+    greeting_is_first_words=True,
+    knowledge_tool=OWN_KNOWLEDGE_TOOL,
+    recalls_our_calls=True,
+    knowledge_is_ours=True,
+)
+
+_LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {
+    # Every engine but ThinnestAI runs real calls on our own keys; `fake` runs none.
+    **dict.fromkeys(SELECTABLE_ENGINES - {"fake"}, OWN_KEYS_LIMITS),
+    "thinnest": THINNEST_LIMITS,
+}
 
 #: The call-behaviour values every agent of an engine is published with that only a deploy
 #: can change (`thinnest.PLATFORM_VOICE_VALUES` and `PLATFORM_AGENT_FIELDS`): interruptions,
@@ -126,13 +167,78 @@ _LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {"thinnest": THINNEST_L
 #: of `agents/live_apply.platform_prompt_revision`, so a change reaches every live agent by
 #: the worker-start republish instead of surfacing as drift on each one.
 PLATFORM_AGENT_VALUES: Final[dict[str, dict[str, Any]]] = {
-    "thinnest": {**PLATFORM_VOICE_VALUES, **PLATFORM_AGENT_FIELDS}
+    "thinnest": {**PLATFORM_VOICE_VALUES, **PLATFORM_AGENT_FIELDS},
+    BolnaEngine.name: PLATFORM_DOCUMENT_VALUES,
 }
 
 
-def hosted_agent_limits(engine: VoiceEngine) -> HostedAgentLimits:
-    """The text ceilings of `engine`, or `NO_HOSTED_LIMITS`."""
-    return _LIMITS_BY_ENGINE.get(engine.name, NO_HOSTED_LIMITS)
+def hosted_agent_limits(engine: VoiceEngine | str) -> HostedAgentLimits:
+    """The text ceilings of `engine`, or `NO_HOSTED_LIMITS`. Takes the NAME as well as an
+    adapter, for callers that hold only the engine a row or a request names."""
+    name = engine if isinstance(engine, str) else engine.name
+    return _LIMITS_BY_ENGINE.get(name, NO_HOSTED_LIMITS)
+
+
+#: A setting a client or an operator can make on an agent. Named by what it does on a call, so
+#: a screen can say what happens instead.
+CallSetting = Literal[
+    "background_sound",
+    "emotion",
+    "filler_lines",
+    "keeps_asking",
+    "loudness",
+    "reask",
+    "turn_detection",
+    "waits_for_hello",
+]
+#: What Bolna's agent document has no field for (`BolnaEngine._task_config`, `_synthesizer`):
+#: its opening plays at once, it asks "are you still there?" once per silence, and it takes no
+#: filler line, no re-ask, no loudness and no emotion. Neither engine of ours takes a turn
+#: detection mode: their recogniser ends the turn after the agent's own pause.
+_BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
+    {
+        "emotion",
+        "filler_lines",
+        "keeps_asking",
+        "loudness",
+        "reask",
+        "turn_detection",
+        "waits_for_hello",
+    }
+)
+#: What our loop does not do (`voice_session.CallManners`): no sound is mixed in, and an
+#: unanswered question is followed by the quiet-caller question instead of being repeated.
+_OWN_LOOP_LACKS: Final[frozenset[CallSetting]] = frozenset(
+    {"background_sound", "reask", "turn_detection"}
+)
+
+
+def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
+    """The settings a call on `engine` would ignore. A screen offers none of them: a control
+    that saves and changes nothing is worse than no control."""
+    name = engine if isinstance(engine, str) else engine.name
+    if name not in OWN_KEY_ENGINES:
+        return frozenset()
+    if name == BolnaEngine.name:
+        return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
+    return _OWN_LOOP_LACKS
+
+
+def remembers_callers(engine: VoiceEngine | str) -> bool:
+    """Can an agent on `engine` be told what its earlier calls with this person said? True
+    where no real call runs, so the switch can be worked on locally."""
+    limits = hosted_agent_limits(engine)
+    return limits.remembers_callers or limits.recalls_our_calls or limits is NO_HOSTED_LIMITS
+
+
+def runs_our_call_rules(engine: VoiceEngine | str) -> bool:
+    """Do calls on `engine` run on our call rules (`engine.call_instructions`) and the agent's
+    own speech-habit block after them? Always on our own keys, where neither engine has rules of
+    its own; behind the console's switch on ThinnestAI, where ours replace the defaults."""
+    name = engine if isinstance(engine, str) else engine.name
+    if name in OWN_KEY_ENGINES:
+        return True
+    return name == "thinnest" and get_settings().thinnest_call_instructions
 
 
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
@@ -199,6 +305,10 @@ _NUMBER_CONSOLE_BY_ENGINE: Final[dict[str, EngineNumberConsole]] = {
 }
 
 
+#: Engines an operator knows by a name of their own and whose numbers need no console step.
+_LABELS: Final[dict[str, str]] = {BolnaEngine.name: "Bolna", "pipecat": "our own call loop"}
+
+
 def engine_platform_label(engine: VoiceEngine) -> str:
     """The name an OPERATOR knows this engine's vendor by, for operator-facing sentences.
 
@@ -206,7 +316,35 @@ def engine_platform_label(engine: VoiceEngine) -> str:
     deployment detail.
     """
     console = _NUMBER_CONSOLE_BY_ENGINE.get(engine.name)
-    return console.platform_label if console is not None else "the voice platform"
+    if console is not None:
+        return console.platform_label
+    return _LABELS.get(engine.name, "the voice platform")
+
+
+def number_buying_place(engine: str) -> str | None:
+    """Where a new number is bought when our account there sells none through its API, as one
+    sentence for an operator; None where it can be bought from our console."""
+    cfg = get_settings()
+    if engine == BolnaEngine.name and cfg.bolna_telephony_provider == "trunk":
+        return "Buy the number from the phone company behind our trunk. It then shows here."
+    if engine == "pipecat" and cfg.carrier == "exotel":
+        # Its search states a rent in no named currency
+        # (`own-loop-findings/2026-12-02/exotel/exophones_api-reference_available-numbers.md`),
+        # and a number without a known rent is never bought.
+        return "Buy the number in the Exotel dashboard. It then shows here."
+    return None
+
+
+def incoming_calls_blocked(engine: str) -> str | None:
+    """Why an incoming call would reach nobody on any number of this account, as one sentence
+    for an operator; None when it would be answered."""
+    cfg = get_settings()
+    if engine == "pipecat" and cfg.carrier == "exotel" and not (cfg.exotel_flow_id or "").strip():
+        return (
+            "Incoming calls need one answering flow made by hand in Exotel. Make it, then save "
+            "its id under Voice engine in Platform configuration. Outgoing calls work without it."
+        )
+    return None
 
 
 def engine_number_console(engine: VoiceEngine | str) -> EngineNumberConsole | None:
@@ -221,13 +359,19 @@ def engine_number_console(engine: VoiceEngine | str) -> EngineNumberConsole | No
 
 __all__ = [
     "NO_HOSTED_LIMITS",
+    "OWN_KEYS_LIMITS",
+    "OWN_KNOWLEDGE_TOOL",
     "THINNEST_LIMITS",
     "THINNEST_NUMBER_CONSOLE",
+    "CallSetting",
     "EngineNumberConsole",
     "HostedAgentLimits",
     "engine_greeting",
     "engine_number_console",
     "engine_platform_label",
     "hosted_agent_limits",
+    "incoming_calls_blocked",
+    "number_buying_place",
+    "settings_not_followed",
     "split_for_text_cap",
 ]

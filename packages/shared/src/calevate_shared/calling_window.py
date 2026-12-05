@@ -256,6 +256,34 @@ def resolve_slot(
     return Slot(at_utc=at_utc, at_ist=at_ist, spoken=_spoken(at_ist))
 
 
+def offer_on_day(
+    date_text: str,
+    *,
+    now: datetime,
+    round_minutes: int,
+    window: tuple[time, time] = DEFAULT_WINDOW,
+) -> Slot | SlotRefusal:
+    """The time to offer a caller who gave a day and no time (D-1088): this call's own time
+    of day on that day, rounded up to `round_minutes`, or the window's next opening when that
+    falls outside it.
+
+    An offer, never a booking: the agent asks it once as a question and books only on a yes
+    (`worker/in_call_tools.callback_before_booking`), so `resolve_slot`'s rule that nothing
+    is guessed still holds. Asking "what time?" again was the alternative, and on the call of
+    1 Dec 2026 it was asked three times after the caller had named the day.
+    """
+    at = ist_wall_clock(now).replace(second=0, microsecond=0)
+    step = max(1, round_minutes)
+    minutes = -(-(at.hour * 60 + at.minute) // step) * step
+    if minutes >= 24 * 60:
+        minutes = 24 * 60 - step
+    clock = f"{minutes // 60:02d}:{minutes % 60:02d}"
+    slot = resolve_slot(date_text, clock, now=now, window=window)
+    if isinstance(slot, SlotRefusal) and slot.alternative is not None:
+        return slot.alternative
+    return slot
+
+
 __all__ = [
     "CALLING_HOURS_RULE",
     "DEFAULT_WINDOW",
@@ -267,6 +295,7 @@ __all__ = [
     "SlotRefusal",
     "ist_wall_clock",
     "next_window_opening",
+    "offer_on_day",
     "resolve_slot",
     "today_in_india",
     "within_window",

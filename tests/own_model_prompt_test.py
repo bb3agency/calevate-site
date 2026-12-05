@@ -186,7 +186,6 @@ async def test_the_hourly_sweep_refreshes_the_basis(monkeypatch: pytest.MonkeyPa
 
     engine = _thinnest()
     monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: engine)
-    monkeypatch.setattr(own_model_key, "get_engine", lambda: engine)
     monkeypatch.setattr(own_model_key, "own_model_workspaces", no_workspaces)
     monkeypatch.setattr(own_model_key, "refresh_prompt_basis", refresh)
 
@@ -224,7 +223,6 @@ async def test_one_workspace_crashing_does_not_skip_the_rest(
 
     engine = _thinnest()
     monkeypatch.setattr(own_model_key, "_runs_own_model", lambda: engine)
-    monkeypatch.setattr(own_model_key, "get_engine", lambda: engine)
     monkeypatch.setattr(own_model_key, "own_model_workspaces", two_workspaces)
     monkeypatch.setattr(own_model_key, "_check_workspace", check)
     monkeypatch.setattr(own_model_key, "check_developer_own_model", developer)

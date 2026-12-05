@@ -307,6 +307,21 @@ class CallLlmUsage(BaseModel):
     input_tokens_estimated: bool | None = None
 
 
+class CallBackupUsage(BaseModel):
+    """What one backup provider served on a call after the agent's own failed. It is billed to
+    our key for that provider, outside what the call's minute and own-model tokens cost."""
+
+    component: Literal["model", "hearing", "voice"]
+    provider: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    #: How many of `input_tokens` the provider served from its cache.
+    cached_input_tokens: int = 0
+    audio_seconds: Decimal = Decimal(0)
+    characters: int = 0
+
+
 #: Whose keys a call ran on, after any fallback when a key was gone at the start: `off` the
 #: engine's own, `all` ours for speech, model and voice, `voice` our voice only, `llm` our
 #: model only, `llm_voice` our model and voice. The same words an agent's `byok` setting uses.
@@ -430,6 +445,7 @@ class TranscriptTurn(BaseModel):
 __all__ = [
     "CALLER_HEARD_FAILURE",
     "TERMINAL_STATUSES",
+    "CallBackupUsage",
     "CallBilling",
     "CallDirection",
     "CallEvent",

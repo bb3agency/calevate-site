@@ -125,7 +125,8 @@ def test_an_agent_that_walks_nobody_through_a_screen_carries_no_screen_place_rul
 def test_a_call_back_is_the_callers_own_day_and_time(direction: str) -> None:
     layer = dict(engine_prompt_layers(_cfg(direction=direction)))["what_you_can_do"]
     assert CALL_BACK_TIME_RULE in layer
-    assert "Ask the day and time; book just what they say." in CALL_BACK_TIME_RULE
+    assert "Ask the day and time once" in CALL_BACK_TIME_RULE
+    assert "Book only what they say or agree to." in CALL_BACK_TIME_RULE
     assert DAYS_RULE in layer
     assert "offer the soonest" not in DAYS_RULE
 
@@ -135,10 +136,11 @@ def test_a_trial_agent_gets_no_call_back_rule() -> None:
     assert CALL_BACK_TIME_RULE not in layer
 
 
-def test_the_call_back_tool_asks_for_the_missing_half_and_books_only_what_was_said() -> None:
+def test_the_call_back_tool_offers_a_time_for_a_day_and_books_only_what_was_agreed() -> None:
     action = next(d for d in definitions("thinnest", "agt_x") if d.name == ACTION_NAMES[CALLBACK])
-    assert "given only one, ask for the other" in action.description
-    assert "never a day or time they did not say" in action.description
+    # D-1088: a day alone gets the tool's offered time, asked once, not "what time?" again.
+    assert "Given a day only, call it with that day and the time left empty" in (action.description)
+    assert "Book only what they said or agreed to" in action.description
     assert "resolve it yourself" not in action.description
 
 

@@ -826,7 +826,7 @@ def _assert_grant_is_evidenced(
         raise ProblemError.business_rule(
             "consent_verbal_grant_needs_call",
             "A spoken opt-in has to name the call it was spoken on.",
-            remediation="Send the call_id of the conversation the customer agreed in.",
+            remediation="Name the call the customer agreed on.",
         )
 
 

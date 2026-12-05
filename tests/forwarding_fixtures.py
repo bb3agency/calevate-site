@@ -96,7 +96,9 @@ class FakeForwarding:
     refuse_leg: int | None = None
     refuse_all: bool = False
 
-    async def converge_forwarding_test_agent(self, leg: int) -> str:
+    name = "fake"
+
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
         return f"fwd-agent-{leg}"
 
     async def place_forwarding_test_call(
@@ -133,6 +135,7 @@ async def rig_fixture(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Rig]:
     monkeypatch.setattr(get_settings(), "trial_caller_number", TRIAL_NUMBER)
     monkeypatch.setattr(get_settings(), "forwarding_test_second_number", SECOND_NUMBER)
     monkeypatch.setattr(testing, "get_engine", lambda: engine)
+    monkeypatch.setattr(testing, "engine_for", lambda _handle: engine)
     monkeypatch.setattr(testing, "forwarding_calls_ready", lambda: True)
     # Inside the test window, whatever the clock says.
     monkeypatch.setattr(

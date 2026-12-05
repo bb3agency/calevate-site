@@ -51,6 +51,7 @@ function agent(id: string, name: string): Agent {
     recording_notice_line: "This call is being recorded.",
     caller_memory_notice_line: "I keep a short note of what you ask about.",
     caller_memory_enabled: false,
+    caller_memory_available: true,
     caller_memory_paused: false,
     caller_has_screen: false,
     purpose: "sales",
@@ -311,7 +312,7 @@ describe("one inbound line", () => {
       lineRoutes(line({ main_task: "Book visits.", script: SCRIPT }), {
         [`/v1/inbound-lines/${LINE_ID}/test-numbers`]: { numbers: ["+919876543210"] },
         [`/v1/inbound-lines/${LINE_ID}/test-calls`]: [
-          { call_id: CALL_ID, placed_at: "2026-11-16T05:00:00Z", status: "completed", duration_s: 64, has_recording: false },
+          { call_id: CALL_ID, placed_at: "2026-11-16T05:00:00Z", status: "completed", duration_s: 64, has_recording: false, can_end: false },
         ],
         [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: { status: "queued", blocked_reason: null, blocked_rule: null, call_id: CALL_ID },
         // The Improve section reviews the latest test call.

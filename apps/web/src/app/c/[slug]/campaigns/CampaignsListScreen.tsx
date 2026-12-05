@@ -44,6 +44,7 @@ import { listBlockerNote } from "./blockerCopy";
 import { CampaignStatusPill } from "./campaignStatus";
 import { FROM_LIST } from "./jobBack";
 import { needsReviewRead, reviewHoldsResume } from "./resumeHold";
+import { callKindWord } from "./campaignStatus";
 
 const PAGE_SIZE = 25;
 const ALL = "all";
@@ -321,7 +322,7 @@ function CampaignRow({
         >
           {campaign.name}
         </Link>
-        <p className="text-meta capitalize text-ink-muted">{campaign.classification}</p>
+        <p className="text-meta text-ink-muted">{callKindWord(campaign.classification)}</p>
         {note && (
           <StatusPill tone={note.tone} wrap>
             {note.badge}

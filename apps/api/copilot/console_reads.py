@@ -40,6 +40,7 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
+from calevate_shared.lead_fields import core_fields
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +60,7 @@ from apps.api.compliance.kyc_documents import current_documents
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.service import credits_exhausted
+from apps.api.copilot import owner_labels
 from apps.api.copilot.agent_reads import AGENT_SETTINGS_READ
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.knowledge_reads import KNOWLEDGE_SOURCES
@@ -78,9 +80,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import ADMIN_ROLES, role_has
 from apps.api.crm import service as crm_service
 from apps.api.crm.attention import attention_queue, failed_deliveries
+from apps.api.crm.lead_definition import stage_name
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.ingest.service import SourceCaller, list_lead_sources, source_callers
 from apps.api.quality.service import list_reports
 from apps.api.teach import questions as teach_questions
+from apps.api.tenancy.core_labels import core_labels
 
 #: How many transcript turns `call_detail` hands the model, and how much of each. A call
 #: summary answers most questions; the turns are for "what exactly did they ask", and a
@@ -250,8 +255,11 @@ async def _lead_detail(session: AsyncSession, context: ToolContext, args: Mappin
     timeline = await crm_service.lead_timeline(session, lead_id, limit=10)
     captured = sorted(key for key, value in lead.data.items() if value not in (None, "", []))
     unmasked = context.unmasked is not None
+    stages = await stage_labels(session)
+    names = await _detail_names(session)
     head = (
-        f"Lead {lead.name or 'unnamed'} · {lead.status} · from {lead.source} · "
+        f"Lead {lead.name or 'unnamed'} · {stage_name(lead.status, stages)} · "
+        f"from {owner_labels.lead_source(lead.source)} · "
         f"{lead.call_count} call(s)"
         + (" · repeat caller" if lead.is_repeat_caller else "")
         + f" · phone {lead.phone_e164}"
@@ -263,11 +271,16 @@ async def _lead_detail(session: AsyncSession, context: ToolContext, args: Mappin
         lines.append("Nothing captured on this lead yet.")
     elif unmasked:
         lines.append(
-            "Captured: " + "; ".join(f"{key}: {_captured(lead.data[key])}" for key in captured)
+            "Captured: "
+            + "; ".join(
+                f"{_detail_name(key, names)}: {_captured(lead.data[key])}" for key in captured
+            )
         )
     else:
         lines.append(
-            "Captured fields: " + ", ".join(captured) + " (values are on the lead's screen)."
+            "Captured details: "
+            + ", ".join(_detail_name(key, names) for key in captured)
+            + " (values are on the lead's screen)."
         )
     if timeline.items:
         lines.append(f"Latest of {timeline.total} event(s):")
@@ -278,6 +291,16 @@ async def _lead_detail(session: AsyncSession, context: ToolContext, args: Mappin
             for item in timeline.items
         )
     return _clean("\n".join(lines)) + f"\n[lead_id {lead_id}]"
+
+
+async def _detail_names(session: AsyncSession) -> dict[str, str]:
+    """The core lead details under the business's own names (`tenancy.core_labels`)."""
+    return {field.key: field.label for field in core_fields(await core_labels(session))}
+
+
+def _detail_name(key: str, names: Mapping[str, str]) -> str:
+    """A captured detail as the owner reads it: its label, or its key in words."""
+    return names.get(key) or owner_labels.words_of(key)
 
 
 def _note_words(body: str | None, *, unmasked: bool) -> str:
@@ -330,11 +353,13 @@ async def _call_detail(session: AsyncSession, context: ToolContext, args: Mappin
     except ProblemError:
         recording = "There is no recording of this call."
     lines = [
-        f"Call on {_date(call.started_at)}, {call.direction}, {call.status}"
+        f"Call on {_date(call.started_at)}, {owner_labels.direction(call.direction)}, "
+        f"{owner_labels.call_status(call.status)}"
+        + (", the owner's own test call" if call.test_call else "")
         + (f", {call.duration_s}s" if call.duration_s is not None else "")
         + (f", agent {call.agent_name}" if call.agent_name else "")
-        + (f", outcome {call.outcome_tag}" if call.outcome_tag else "")
-        + (f", sentiment {call.sentiment}" if call.sentiment else "")
+        + (f", outcome {owner_labels.call_outcome(call.outcome_tag)}" if call.outcome_tag else "")
+        + (f", mood {call.sentiment}" if call.sentiment else "")
         + ".",
         f"Summary: {call.summary}" if call.summary else "No summary yet.",
         recording,
@@ -366,7 +391,7 @@ async def _calls_live(session: AsyncSession, context: ToolContext, args: Mapping
         return "No call is in progress right now."
     lines = [
         _clean(
-            f"- {call.direction} · {call.status}"
+            f"- {owner_labels.direction(call.direction)} · {owner_labels.call_status(call.status)}"
             + (f" · agent {call.agent_name}" if call.agent_name else "")
         )
         + f" [call_id {call.id}]"
@@ -389,7 +414,7 @@ async def _callbacks_list(
     )
     lines = [
         _clean(
-            f"- {row['status']} · due {ist_stamp(row['requested_at'])} · "
+            f"- {owner_labels.words_of(row['status'])} · due {ist_stamp(row['requested_at'])} · "
             f"{row['attempts']} attempt(s)"
             + (
                 # D-914: held while its campaign is paused, called off when it stopped.
@@ -397,7 +422,7 @@ async def _callbacks_list(
                 if row["held"]
                 else f" · {row['last_refusal_reason']}"
                 if row["last_refusal_rule"] == callbacks_service.CAMPAIGN_STOPPED_RULE
-                else f" · last refused: {row['last_refusal_rule']}"
+                else f" · last refused: {owner_labels.words_of(row['last_refusal_rule'])}"
                 if row["last_refusal_rule"]
                 else ""
             )
@@ -896,8 +921,7 @@ async def _campaign_detail(
         progress = await campaigns_service.campaign_progress(session, campaign_id)
     except ProblemError:
         return await unread_id(session, "campaign_id", campaign_id)
-    counts = ", ".join(f"{k} {v}" for k, v in progress["contacts"].items()) or "no contacts yet"
-    lines = [f"Status {progress['status']}; {progress['total']} contact(s) ({counts})."]
+    lines = [f"Status {owner_labels.words_of(progress['status'])}."]
     lines.append(f"Why it calls: {progress['purpose'] or 'not said'}.")
     lines.append(f"Goal: {progress['goal'] or 'not said'}.")
     if progress["scheduled_start_at"]:
@@ -914,24 +938,14 @@ async def _campaign_detail(
     if progress["not_calling"]:
         lines.append(
             "Running but calling nobody: "
-            + "; ".join(f"{b['rule']}: {b['reason']}" for b in progress["not_calling"])
+            + "; ".join(str(b["reason"]) for b in progress["not_calling"])
         )
     if progress["status"] not in ("draft", "scheduled"):
         found = await campaign_results.summary(
             session, campaign_id=campaign_id, include_spend=False
         )
-        outcomes = ", ".join(f"{k} {v}" for k, v in found["outcomes"].items() if v)
-        lines.append(f"People by outcome: {outcomes or 'none yet'}.")
-        if found["pickup_rate"] is not None:
-            lines.append(
-                f"Picked up {round(found['pickup_rate'] * 100)}% of the {found['tried']} tried; "
-                f"average connected call {found['average_call_s'] or 0}s."
-            )
-        lines.append(
-            f"Calls placed {found['calls']} (call-backs included), {found['connected_calls']} "
-            f"answered, reaching {found['people_answered']} people. The counts below are "
-            "people, each once, by their latest answered call."
-        )
+        lines.extend(await _campaign_reach(session, campaign_id, found))
+        lines.append("The counts below are people, each once, by their latest answered call.")
         if found["goal"] is not None:
             goal = found["goal"]
             lines.append(
@@ -951,11 +965,13 @@ async def _campaign_detail(
                 f"{field['label']} (people): {values or 'none yet'}; "
                 f"not given {field['not_captured']}."
             )
+        stages = await stage_labels(session)
         lines.append(
-            f"People called with a lead record: {found['leads']}; interested "
-            f"{found['interested_leads']} ({found['hot_leads']} hot); "
-            f"opt-outs {found['opt_outs']}."
+            f"People called with a lead record: {found['leads']}; leads "
+            f"{found['interested_leads']} ({stage_name('hot', stages)} or "
+            f"{stage_name('won', stages)}: {found['hot_leads']}); opt-outs {found['opt_outs']}."
         )
+        lines.extend(await _campaign_callers(session, campaign_id, stages))
     if progress["status"] in ("draft", "scheduled"):
         blockers = await campaigns_service.launch_blockers(
             session, tenant_id=context.tenant_id, campaign_id=campaign_id
@@ -963,9 +979,91 @@ async def _campaign_detail(
         lines.append(
             "Ready to launch."
             if not blockers
-            else "Cannot launch yet: " + "; ".join(f"{b.rule}: {b.reason}" for b in blockers)
+            else "Cannot launch yet: " + "; ".join(b.reason for b in blockers)
         )
     return _clean("\n".join(lines)) + f"\n[campaign_id {campaign_id}]"
+
+
+async def _campaign_reach(
+    session: AsyncSession, campaign_id: UUID, found: Mapping[str, Any]
+) -> list[str]:
+    """Who on the list was reached, and why every other call was not: people by their
+    outcome, then calls by how each unanswered one ended (`results.unanswered_calls`)."""
+    outcomes = found["outcomes"]
+    tried = {k: v for k, v in outcomes.items() if v and k not in ("not_called", "calling")}
+    lines = [
+        f"On the list: {found['contacts']} people. Not called yet {outcomes['not_called']}; "
+        f"being called now {outcomes['calling']}; tried {sum(tried.values())}"
+        + (
+            " ("
+            + ", ".join(f"{owner_labels.contact_outcome(k)} {v}" for k, v in tried.items())
+            + ")"
+            if tried
+            else ""
+        )
+        + "."
+    ]
+    missed = await campaign_results.unanswered_calls(session, campaign_id=campaign_id)
+    why = [f"{owner_labels.call_status(k)} {v}" for k, v in missed["by_status"].items()]
+    why += [
+        f"not placed {v} ({owner_labels.not_placed(k) or owner_labels.words_of(k)})"
+        for k, v in missed["not_placed"].items()
+    ]
+    not_answered = found["calls"] - found["connected_calls"]
+    lines.append(
+        f"Calls placed: {found['calls']} in all (retries and call-backs included); "
+        f"answered {found['connected_calls']}, reaching {found['people_answered']} people; "
+        f"not answered {not_answered}" + (f": {', '.join(why)}." if why else ".")
+    )
+    if found["pickup_rate"] is not None:
+        lines.append(
+            f"Picked up by {round(found['pickup_rate'] * 100)}% of the {found['tried']} people "
+            f"tried; average answered call {found['average_call_s'] or 0}s."
+        )
+    return lines
+
+
+async def _campaign_callers(
+    session: AsyncSession, campaign_id: UUID, stages: Mapping[str, str]
+) -> list[str]:
+    """What callers asked, only as detected on this campaign's calls, and the people to
+    follow up. Nothing here comes from the script: a script says what the agent would
+    say, never what a caller asked."""
+    lines: list[str] = []
+    asked = await campaign_results.caller_questions(session, campaign_id=campaign_id)
+    if asked:
+        lines.append("Questions callers asked that the agent could not answer (detected):")
+        lines.extend(
+            _clean(f"- {q['topic']}, on {q['calls']} call(s), e.g. \u201c{q['example']}\u201d")
+            for q in asked
+        )
+    else:
+        lines.append("No unanswered caller question has been detected on these calls.")
+    heard = await campaign_results.answered_call_ids(session, campaign_id=campaign_id)
+    if heard:
+        lines.append(
+            "Anything else callers asked is only in these answered calls' transcripts; read "
+            "them before saying what callers asked: "
+            + " ".join(f"[call_id {call_id}]" for call_id in heard)
+        )
+    else:
+        lines.append("No answered call has a transcript yet, so nothing callers said is known.")
+    people = await campaign_results.follow_up_leads(session, campaign_id=campaign_id)
+    if people:
+        lines.append("People to follow up, from this campaign's own calls:")
+        lines.extend(
+            _clean(
+                f"- {p['name'] or 'unnamed'} · {stage_name(p['status'], stages)}"
+                + (" · asked for a call back" if p["asked_back"] else "")
+                + f" · {p['calls']} call(s) on this campaign"
+                + (" · first came in on the owner's own test call" if p["test_source"] else "")
+            )
+            + f" [lead_id {p['id']}]"
+            for p in people
+        )
+    else:
+        lines.append("Nobody on this campaign is a lead or asked for a call back yet.")
+    return lines
 
 
 # --- team_members ----------------------------------------------------------------------

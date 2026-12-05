@@ -11,6 +11,7 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { rereadEngineSteps } from "./engineSwitch";
 import { apiRequest } from "./client";
 import type { AttestDataUseInput } from "./opsDashboardDataUse";
 import { hostedVoiceKeys } from "./opsHostedVoices";
@@ -66,6 +67,7 @@ export function useAttestInCallDataUse() {
     // The own-model card's checklist reads this attestation, so it re-reads too.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: OPS_IN_CALL_DATA_USE_QUERY_KEY });
+      rereadEngineSteps(client);
       void client.invalidateQueries({ queryKey: hostedVoiceKeys.ownModel });
     },
   });

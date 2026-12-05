@@ -25,6 +25,7 @@ from calevate_shared.business_outcomes import BusinessOutcome
 from calevate_shared.calling_window import ist_wall_clock, today_in_india
 from calevate_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from calevate_shared.languages import Language, code_mix, find_language
+from calevate_shared.said_choice import catch_all, consonants, matching_choice
 
 FieldType = Literal["text", "number", "bool", "enum", "date"]
 #: What a call came to, as the client reads it (founder decision 6, 10 Oct 2026). DERIVED
@@ -279,18 +280,21 @@ MomentKind = Literal[
     "claimed_not_done",
 ]
 
-#: Kind to category, and the plain label a kind falls back to when the model wrote none.
+#: Kind to category, and the owner's sentence for it: what a model suggestion shows (its own
+#: words are kept as data, never shown) and what a derived marker of the kind says. Said of
+#: the caller in the owner's words, so no "captured", no "caller" and no model phrasing
+#: reaches the screen (2 Dec 2026).
 MOMENT_KINDS: dict[str, tuple[MomentCategory, str]] = {
-    "field_captured": ("details", "Detail captured"),
-    "booking_agreed": ("details", "Booking agreed"),
-    "callback_agreed": ("details", "Call back agreed"),
-    "price_quoted": ("details", "Price quoted"),
+    "field_captured": ("details", "Gave a detail"),
+    "booking_agreed": ("details", "Agreed a booking"),
+    "callback_agreed": ("details", "Asked to be called back"),
+    "price_quoted": ("details", "Was told a price"),
     "asked_for_person": ("attention", "Asked for a person"),
     "could_not_answer": ("attention", "Agent could not answer"),
-    "complaint": ("attention", "Complaint or objection"),
-    "frustrated": ("attention", "Caller sounded frustrated"),
+    "complaint": ("attention", "Raised a complaint or doubt"),
+    "frustrated": ("attention", "Sounded upset"),
     "opt_out": ("attention", "Asked not to be called again"),
-    "strong_interest": ("buying", "Strong interest"),
+    "strong_interest": ("buying", "Sounded keen"),
     "asked_delivery_or_payment": ("buying", "Asked about delivery or payment"),
     "will_buy_or_visit": ("buying", "Said they will buy or visit"),
     "claimed_not_done": ("attention", "Agent said it was done, but no action ran"),
@@ -680,6 +684,10 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
             token = str(raw).strip()
             allowed = field.enum_values or []
             match = next((a for a in allowed if a.lower() == token.lower()), None)
+            if match is None:
+                # A choice written in the caller's script or spelling ("Android" in Telugu
+                # letters) is that choice; a catch-all is never reached this way.
+                match = matching_choice(token, allowed)
             if match is None:
                 return None, f"{token!r} is not one of {allowed}"
             return match, None
@@ -1120,8 +1128,11 @@ VALUES, EXACTLY.
 - Put a phone number only in a field that asks for a phone number.
 - An enum field takes EXACTLY one of its listed values, copied verbatim, and only when
   the caller meant that value — not because the word appears inside another word ("other"
-  inside "brother"). If none of them fits, use null: never the nearest choice, and never
-  round a count to a neighbouring one.
+  inside "brother"). A value said in another language or script, or spelt another way, IS
+  that value: answer with the listed spelling. If none of them fits, use null:
+  never the nearest choice, and never round a count to a neighbouring one. A choice that only means
+  "something else" ({_catch_all_example(spec)}) is for an answer naming something none of
+  the other choices is, never for one of them said in other letters.
 - A value, a note or a summary that lists what was covered or done on the call names
   every item through to the end of the call, never only the first few: a list that stops
   early reads as if the rest did not happen.
@@ -1217,6 +1228,15 @@ def _headline_ask(direction: str | None) -> str:
         "at most 90 characters, in English: what the call was about and how the person\n"
         '  answered, shaped like "<what the call was about>: <what they said or want next>".'
     )
+
+
+def _catch_all_example(spec: ExtractionSchemaSpec) -> str:
+    """A catch-all choice this schema lists, quoted, or "Other" when it lists none."""
+    for field in spec.fields:
+        for value in field.enum_values or ():
+            if catch_all(value):
+                return f'"{value}"'
+    return '"Other"'
 
 
 def _call_day_line(called_at: datetime | None) -> str:
@@ -1371,13 +1391,12 @@ def consistent_goal(
 #: it. "Raitu Khata" against "Rytu Khata" scores 0.86; two different two-word names rarely
 #: pass 0.8 with the same number of words and the same first letter, which are required too.
 _NAME_LIKENESS: Final = 0.8
-#: The lower bar a run clears when it also sounds like the name (`_consonants`). A name
+#: The lower bar a run clears when it also sounds like the name (`said_choice.consonants`). A name
 #: written down by ear from Telugu or Hindi changes its vowels far more than its consonants:
 #: "Raiṭa Khāta" (23 Nov 2026 call) scores 0.76 against "Rytu Khata" and has its consonants.
 _SOUNDS_LIKENESS: Final = 0.7
 #: Fewest consonants a name needs before its consonants may vouch for a match.
 _MIN_SKELETON: Final = 3
-_VOWEL_LETTERS: Final = frozenset("aeiouy")
 _WORD_RE: Final = re.compile(r"[A-Za-z][A-Za-z'\-]*")
 #: Precomposed accented Latin letters (Latin-1 to Extended-B, and Extended Additional) and
 #: the combining marks, as character-class ranges.
@@ -1393,27 +1412,6 @@ def _plain_letters(word: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", word) if not unicodedata.combining(c))
 
 
-def _consonants(text: str) -> str:
-    """The consonants of `text` as a romanised Indian word is heard: vowels and "y" left
-    out, an aspirating "h" after a consonant left out ("kh" is "k"), a doubled letter once.
-    "Rytu Khata", "Raitu Khaata" and "Raita Kata" are all "rtkt". Deleting the vowels is
-    how Hindi-English name pairs are matched across spelling variants (Harish/Hareesh) in
-    aclweb.org/anthology/W09-3407.pdf (read 23 Nov 2026); a skeleton alone also matches
-    unrelated words, so `_names_alike` still asks for close spelling."""
-    out: list[str] = []
-    previous = ""
-    for letter in text.lower():
-        if not letter.isalpha():
-            continue
-        vowel = letter in _VOWEL_LETTERS
-        aspirate = letter == "h" and previous != "" and previous not in _VOWEL_LETTERS
-        doubled = bool(out) and letter == out[-1] and previous == letter
-        if not (vowel or aspirate or doubled):
-            out.append(letter)
-        previous = letter
-    return "".join(out)
-
-
 def _names_alike(candidate: str, name: str) -> bool:
     """Is `candidate` (without marks) the business's `name` misspelt? The same first letter,
     and either close in letters, or nearly as close with the same consonants."""
@@ -1423,11 +1421,11 @@ def _names_alike(candidate: str, name: str) -> bool:
     likeness = SequenceMatcher(None, a, b).ratio()
     if likeness >= _NAME_LIKENESS:
         return True
-    skeleton = _consonants(b)
+    skeleton = consonants(b)
     return (
         likeness >= _SOUNDS_LIKENESS
         and len(skeleton) >= _MIN_SKELETON
-        and _consonants(a) == skeleton
+        and consonants(a) == skeleton
     )
 
 

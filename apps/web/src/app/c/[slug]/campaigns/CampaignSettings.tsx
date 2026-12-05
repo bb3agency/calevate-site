@@ -11,12 +11,10 @@ import { useUpdateCampaign, type CampaignProgress } from "@/lib/api/campaigns";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 
 import { describeRetry } from "./NewCampaignSteps";
 import { atOnceNote, atOnceValue, callingHoursText } from "./campaignProgress";
-
-const KIND: Record<string, string> = { promotional: "Promotional", service: "Service" };
+import { callKindWord } from "./campaignStatus";
 
 /**
  * WHAT THE CAMPAIGN DIALS UNDER, in two groups an owner checks separately: what the call
@@ -57,7 +55,7 @@ export function CampaignSettings({
         <Group title="The call">
           <Fact label="Why it calls" value={progress.purpose ?? "Not said"} />
           <Fact label="Goal" value={progress.goal ?? "Not said"} />
-          <Fact label="Kind of call" value={lookup(KIND, progress.classification) ?? progress.classification} />
+          <Fact label="Kind of call" value={callKindWord(progress.classification)} />
           <Fact label="Agent" value={progress.agent_name} />
         </Group>
         <Group title="Dialling">

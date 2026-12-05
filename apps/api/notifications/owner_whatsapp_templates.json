@@ -1,0 +1,35 @@
+{
+  "_about": "Calevate's own WhatsApp templates for business owners, as drafts for the founder to submit to Meta (category Utility, language English). Nothing here is sent: a template is used only once Meta approves it and the console setting named under 'setting' points at the approved name. Each body names no caller, no number and no provider; the variables are filled by the code named under 'filled_by'.",
+  "templates": {
+    "hot_lead": {
+      "setting": "whatsapp_template_hot_lead",
+      "proposed_name": "calevate_call_flagged_v2",
+      "status": "draft for the founder to submit; replaces the approved body that says 'hot lead'",
+      "replaces": "the template approved before 5 Nov 2026, whose body says a hot lead came in",
+      "filled_by": "apps/workers/whatsapp.py _compose_variables",
+      "variables": ["Why the agent flagged the call"],
+      "examples": ["Wants a site visit"],
+      "body": "Calevate: your AI agent flagged a call for you. Why: {{1}}. Open your dashboard to see the details and follow up.",
+      "button": {"type": "url", "text": "Open dashboard", "url": "https://app.calevate.tech"}
+    },
+    "owner_digest": {
+      "setting": "whatsapp_template_owner_digest",
+      "proposed_name": "calevate_daily_summary_v2",
+      "status": "draft for the founder to submit; replaces the OPERATIONS H-5 body, which says 'hot' and 'Spent today' (wrong for the morning summary of yesterday)",
+      "replaces": "calevate_daily_summary_v1 as written in docs/OPERATIONS.md gate H-5",
+      "filled_by": "apps/api/notifications/daily_summary.py whatsapp_variables",
+      "variables": [
+        "Business name",
+        "Calls answered",
+        "Calls missed",
+        "People who showed interest",
+        "People who reached your goal",
+        "Amount spent",
+        "Call-backs waiting"
+      ],
+      "examples": ["Sunrise Homes", "14", "3", "5", "2", "₹212.50", "1"],
+      "body": "Calevate summary for {{1}}: {{2}} calls answered, {{3}} missed. {{4}} people showed interest and {{5}} reached your goal. Spent {{6}}. {{7}} call-backs waiting for you. Open your dashboard for the details.",
+      "button": {"type": "url", "text": "Open dashboard", "url": "https://app.calevate.tech"}
+    }
+  }
+}

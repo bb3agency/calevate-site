@@ -1059,7 +1059,7 @@ async def test_a_vertical_that_is_not_a_template_is_refused_by_name() -> None:
     console's dropdown is built from is the thing being enforced."""
     token, tenant_id = await _admin(), await _tenant()
 
-    response = await _patch(token, tenant_id, {"vertical_template": "bakery_pastry"})
+    response = await _patch(token, tenant_id, {"vertical_template": "not_a_template"})
 
     assert response.status_code == 422, response.text
     assert "clinic" in response.text

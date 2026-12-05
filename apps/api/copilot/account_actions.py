@@ -2038,7 +2038,7 @@ async def _plan_endpoint_act(
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Endpoint")
+        raise ProblemError.not_found("Connection")
     where = _host(str(row[0] or "")) if row[0] else "the spreadsheet"
     if not row[2]:
         raise WriteRefusedError("that endpoint is already switched off")

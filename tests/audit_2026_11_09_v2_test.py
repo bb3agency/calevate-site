@@ -24,6 +24,7 @@ from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest import BASE_URL, ThinnestEngine
 from apps.api.engine.vendor_http import EngineRejectedError
@@ -239,6 +240,7 @@ async def test_the_outstanding_probe_never_asks_about_a_placeholder_id() -> None
                         "cap": 50,
                         "set_aside": [],
                         "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                        "handles": handle_pattern("fake"),
                     },
                 )
             ).all()

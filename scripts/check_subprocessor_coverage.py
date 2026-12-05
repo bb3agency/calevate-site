@@ -110,8 +110,12 @@ _CREDENTIAL_SUFFIXES = (
 #: one line here and one row on the register — which is the point.
 VENDOR_OF: dict[str, str | None] = {
     "sarvam": "Sarvam",
-    # Our Sarvam key for voices, held in the admin voice-comparison workspace (D-946).
+    # The Sarvam key calls hear and speak on where our keys run them (D-1097); also held in the
+    # admin voice-comparison workspace (D-946).
     "sarvam_voice": "Sarvam",
+    # The phone carriers our own call loop, and Bolna, dial and answer on (D-1097).
+    "plivo": "Plivo",
+    "exotel": "Exotel",
     "supermemory": "Supermemory",
     # Our Cartesia key, installed in ThinnestAI workspaces as the Studio voice key (D-688).
     "cartesia": "Cartesia",
@@ -162,6 +166,10 @@ NOT_A_SUBPROCESSOR: dict[str, str] = {
         "OUR OWN public API origin, which the voice platform's in-call actions call back "
         "(D-682). Like `webhook`, an address we are reached AT: the voice platform that "
         "calls it is already registered as the engine."
+    ),
+    "voice_worker": (
+        "OUR OWN secret, which our call loop presents to our API (D-1097). The company whose "
+        "cloud may run that loop is registered as the engine `pipecat`."
     ),
 }
 
@@ -214,6 +222,12 @@ def _engine_vendor(engine: str) -> str | None:
         return None  # an in-process double; there is no company behind it.
     if engine == "thinnest":
         return "ThinnestAI"
+    if engine == "bolna":
+        return "Bolna"
+    if engine == "pipecat":
+        # Our own program (`apps/voice-worker`). The company is the one whose cloud can run it;
+        # on our own server the host is the register's hosting row.
+        return "Daily.co"
     raise ValueError(
         f"{engine!r} is a declared engine with no vendor identity here. Add it, and add "
         "its row to docs/legal/SUBPROCESSOR-REGISTER.md — an engine is a company that "

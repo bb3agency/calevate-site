@@ -16,6 +16,7 @@ import type { CallDetail, CallSummary } from "@/lib/api/client";
 import { GOAL_STAGE } from "@/lib/goalStage";
 import { languageName as baseLanguageName } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 export type CallOutcome = NonNullable<CallSummary["outcome_tag"]>;
 type Callback = NonNullable<CallSummary["callback"]>;
@@ -61,11 +62,15 @@ const OUTCOME_WORDS: Record<CallOutcome, { label: string; reason: string }> = {
   },
 };
 
-/** The outcome in plain words; an unknown tag is printed as it came rather than dropped. */
+/** The outcome in plain words; an unknown tag is shown as words rather than dropped. */
 export function outcomeLabel(tag: string | null | undefined): string | null {
   if (!tag) return null;
-  const unknown = tag.replace(/_/g, " ");
-  return lookup(OUTCOME_WORDS, tag)?.label ?? unknown.charAt(0).toUpperCase() + unknown.slice(1);
+  return lookup(OUTCOME_WORDS, tag)?.label ?? plainWords(tag);
+}
+
+/** How the caller sounded, in a word; a dash until the call has been read. */
+export function sentimentWord(value: string | null | undefined): string {
+  return value ? plainWords(value) : "—";
 }
 
 type OutcomeFields = Pick<CallSummary, "outcome_tag"> & { business_outcome_label?: string | null };
@@ -139,9 +144,7 @@ const STATUS_WORDS: Record<string, string> = {
 export function endingLabel(key: string | null | undefined): string {
   if (!key || key === "unread" || key === "completed") return "Not recorded";
   const known = lookup(OUTCOME_WORDS, key)?.label ?? lookup(STATUS_WORDS, key);
-  if (known) return known;
-  const words = key.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return known ?? plainWords(key);
 }
 
 /**
@@ -364,8 +367,7 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
   // A status this build has never heard of is the one worth reading: it wins over any
   // outcome rather than being hidden behind one.
   if (call.status !== "completed" && known === undefined) {
-    const unknown = call.status.replace(/_/g, " ");
-    return { words: unknown.charAt(0).toUpperCase() + unknown.slice(1), kind: "neutral" };
+    return { words: plainWords(call.status), kind: "neutral" };
   }
   if (call.status === "in_progress") return { words: "On the line", kind: "neutral" };
   const fact = lookup(FACT_KIND, call.outcome_tag);

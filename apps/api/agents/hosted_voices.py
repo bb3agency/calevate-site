@@ -36,6 +36,7 @@ recorded (`studio_voices.studio_open_to`, D-806).
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
@@ -43,8 +44,9 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from calevate_shared.languages import find_language, language_of_tag
-from sqlalchemy import ColumnElement, func, select, text, update
+from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,14 +67,16 @@ from apps.api.billing.engine_minutes import (
     BYOK_VOICE_RATE_KEY,
     OWN_VOICE_RATE_KEYS,
     EngineRateKey,
+    clear_rate_key,
     client_voice_tier,
+    own_voice_rate_key,
 )
 from apps.api.billing.rates import VoiceTier
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceBand,
@@ -81,6 +85,7 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.tenancy.engine_workspace import studio_workspaces
@@ -145,21 +150,42 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
     return HostedVoiceRef(source=source, vendor_id=vendor_id)
 
 
+#: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
+#: it. Bolna and our own loop speak these; ThinnestAI speaks only voices of its own.
+_OWN_STACK_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
+
+
+def is_own_stack_clear(voice_id: str | None) -> bool:
+    return _OWN_STACK_CLEAR.match(voice_id or "") is not None
+
+
+def speaks_here(engine: str, voice_id: str | None) -> bool:
+    """Can `engine` speak this hosted voice? Studio voices are ours on every engine; a Clear
+    voice belongs to the engines that list it. The fake speaks whatever a test gives it."""
+    ref = parse_hosted_voice_id(voice_id)
+    if ref is None or ref.source == "byok" or engine == "fake":
+        return True
+    return is_own_stack_clear(voice_id) == (engine in OWN_KEY_ENGINES)
+
+
 def sold_hosted_band() -> HostedVoiceBand:
-    """The engine's voice band sold as Clear (`Settings.thinnest_clear_voice_band`, D-688)."""
-    return get_settings().thinnest_clear_voice_band
+    """The voice band sold as Clear on the engine being acted on (`engine_minutes.clear_rate_key`):
+    the one in use, or the one an operator is setting up."""
+    return clear_rate_key(acting_engine_name())
 
 
-def source_rate_key(source: HostedVoiceSource) -> EngineRateKey:
-    """The minute rate a SOLD voice from `source` is metered at: the band sold as Clear for
-    the engine's own voices, `byok_voice` for a voice of our own key."""
-    return BYOK_VOICE_RATE_KEY if source == "byok" else sold_hosted_band()
+def source_rate_key(source: HostedVoiceSource, engine: str | None = None) -> EngineRateKey:
+    """The minute rate a SOLD voice from `source` is metered at on `engine` (the one being acted
+    on when omitted): the band sold as Clear for a platform voice, the own-voice rate for a voice
+    of our own key."""
+    engine = engine or acting_engine_name()
+    return own_voice_rate_key(engine) if source == "byok" else clear_rate_key(engine)
 
 
 def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
     """The client rung a sold voice from `source` is sold on, through the billing map. A
     source whose rate key is not sold raises: that is a code defect, not a state."""
-    rung = client_voice_tier(engine, source_rate_key(source))
+    rung = client_voice_tier(engine, source_rate_key(source, engine))
     if rung is None:
         raise ValueError(f"{engine} sells no rung for hosted voices from {source!r}")
     return rung
@@ -220,7 +246,8 @@ async def assert_clear_band_listed(session: AsyncSession, band: object) -> None:
     whichever way the vendor behaves: refused only while the cache holds the engine's voices
     and none in `band`. A deployment never synced, or one whose engine hosts no voices,
     proves nothing and the write is allowed."""
-    bands = await count_listed_bands(session)
+    # The bands are ThinnestAI's, whichever engine is in use when the setting is changed.
+    bands = await count_listed_bands(session, engine="thinnest")
     listed = sum(bands.values())
     if not listed or bands.get(cast(HostedVoiceBand, band)):
         return
@@ -266,7 +293,8 @@ def own_voice_key_ready(state: OwnVoiceKeyState) -> bool:
 
 _STUDIO_VOICES_LISTED_SQL: Final = (
     "SELECT EXISTS (SELECT 1 FROM platform_voice_catalog WHERE tts_model = 'byok' "
-    "AND provider = :provider AND withdrawn_at IS NULL)"
+    "AND provider = :provider AND withdrawn_at IS NULL "
+    "AND NOT jsonb_exists(withdrawn_from, :engine))"
 )
 
 
@@ -296,7 +324,8 @@ async def studio_voices_listed(session: AsyncSession) -> bool:
     return bool(
         (
             await session.execute(
-                text(_STUDIO_VOICES_LISTED_SQL), {"provider": STUDIO_VOICE_PROVIDER}
+                text(_STUDIO_VOICES_LISTED_SQL),
+                {"provider": STUDIO_VOICE_PROVIDER, "engine": acting_engine_name()},
             )
         ).scalar_one()
     )
@@ -318,7 +347,7 @@ def language_note(row: PlatformVoiceCatalogEntry) -> str:
         # list-voices.md:7: "Every voice speaks every supported language; the agent's
         # language decides which." The tag is the accent the voice carries.
         return (
-            f"Speaks the agent's language, with an accent: {name}."
+            f"Its own language is {name}. It speaks others with that accent."
             if name
             else "Speaks the agent's language."
         )
@@ -373,10 +402,31 @@ def _row_values(voice: HostedVoice, *, provider: str, stamp: datetime) -> dict[s
     }
 
 
-def _still_listed(source: HostedVoiceSource) -> ColumnElement[bool]:
-    return PlatformVoiceCatalogEntry.voice_id.startswith(
-        f"{source}{_SEPARATOR}"
-    ) & PlatformVoiceCatalogEntry.withdrawn_at.is_(None)
+def _listed_by(engine: str) -> ColumnElement[bool]:
+    """Not gone everywhere, and not dropped from this engine's own list."""
+    return and_(
+        PlatformVoiceCatalogEntry.withdrawn_at.is_(None),
+        ~func.jsonb_exists(PlatformVoiceCatalogEntry.withdrawn_from, engine),
+    )
+
+
+async def dropped_voices(session: AsyncSession, voice_ids: Set[str], *, engine: str) -> set[str]:
+    """Those of `voice_ids` that `engine`'s own list no longer names."""
+    if not voice_ids:
+        return set()
+    entry = PlatformVoiceCatalogEntry
+    rows = await session.scalars(
+        select(entry.voice_id).where(
+            entry.voice_id.in_(sorted(voice_ids)), func.jsonb_exists(entry.withdrawn_from, engine)
+        )
+    )
+    return set(rows)
+
+
+def _withdrawn_here(entry: PlatformVoiceCatalogEntry) -> datetime | None:
+    """When the engine being acted on stopped having this voice, or None while it has it."""
+    dropped = (entry.withdrawn_from or {}).get(acting_engine_name())
+    return entry.withdrawn_at or (datetime.fromisoformat(dropped) if dropped else None)
 
 
 async def _apply_listing(
@@ -385,11 +435,12 @@ async def _apply_listing(
     *,
     source: HostedVoiceSource,
     provider: str,
+    engine: str,
     stamp: datetime,
 ) -> tuple[int, int]:
-    """Upsert one listing's voices and, when the listing is whole, withdraw this source's rows
-    it no longer names. Curation and origin are never written here, and an empty listing is
-    refused upstream."""
+    """Upsert one listing's voices and, when the listing is whole, withdraw from `engine` this
+    source's rows it no longer names; what another engine lists is that engine's to say.
+    Curation and origin are never written here, and an empty listing is refused upstream."""
     rows = [_row_values(voice, provider=provider, stamp=stamp) for voice in listing.voices]
     statement = insert(PlatformVoiceCatalogEntry).values(rows)
     await session.execute(
@@ -408,6 +459,7 @@ async def _apply_listing(
                 "gender": statement.excluded.gender,
                 "synced_at": statement.excluded.synced_at,
                 "withdrawn_at": None,
+                "withdrawn_from": PlatformVoiceCatalogEntry.withdrawn_from.op("-")(engine),
             },
         )
     )
@@ -419,10 +471,16 @@ async def _apply_listing(
     result = await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(
-            _still_listed(source),
+            PlatformVoiceCatalogEntry.voice_id.startswith(f"{source}{_SEPARATOR}"),
+            PlatformVoiceCatalogEntry.provider == provider,
+            _listed_by(engine),
             PlatformVoiceCatalogEntry.voice_id.not_in([str(row["voice_id"]) for row in rows]),
         )
-        .values(withdrawn_at=stamp)
+        .values(
+            withdrawn_from=PlatformVoiceCatalogEntry.withdrawn_from.op("||")(
+                func.jsonb_build_object(engine, stamp.isoformat())
+            )
+        )
     )
     pruned = int(result.rowcount or 0)  # type: ignore[attr-defined]
     return len(rows), pruned
@@ -478,6 +536,12 @@ def hosted_refresh_note(result: HostedSyncResult, *, offered: int) -> str:
             "The voice platform accepted the request but listed no voices at all, so nothing "
             f"was changed and the cached voices stand ({offered} offered to clients). Check the "
             "account on the voice platform, then refresh again."
+        )
+    elif acting_engine_name() in OWN_KEY_ENGINES:
+        note = (
+            f"{result.engine_listed} Clear voice(s) listed. {result.pruned} withdrawn; {offered} "
+            "offered to clients. A newly seen voice must be added and enabled before a client "
+            "can choose it."
         )
     elif result.sold_band_missing:
         note = (
@@ -580,11 +644,17 @@ async def sync_hosted_voices(
     )
     if own.voices:
         added, dropped = await _apply_listing(
-            session, own, source="engine", provider=name, stamp=stamp
+            session,
+            own,
+            source="engine",
+            # On our own keys the company behind a Clear voice is Sarvam, not the engine.
+            provider=CLEAR_PROVIDER if name in OWN_KEY_ENGINES else name,
+            engine=name,
+            stamp=stamp,
         )
         written += added
         pruned += dropped
-        if not bands.get(sold_hosted_band()):
+        if name not in OWN_KEY_ENGINES and not bands.get(sold_hosted_band()):
             alert(
                 "CORE_LOGIC",
                 "voice_catalogue_no_studio_band",
@@ -613,7 +683,12 @@ async def sync_hosted_voices(
             )
         elif studio.voices:
             added, dropped = await _apply_listing(
-                session, studio, source="byok", provider=STUDIO_VOICE_PROVIDER, stamp=stamp
+                session,
+                studio,
+                source="byok",
+                provider=STUDIO_VOICE_PROVIDER,
+                engine=name,
+                stamp=stamp,
             )
             written += added
             pruned += dropped
@@ -689,6 +764,7 @@ class HostedVoiceRow:
     origin: VoiceOrigin
     synced_at: datetime
     curated_at: datetime | None
+    #: When the engine being acted on stopped having it (`_withdrawn_here`).
     withdrawn_at: datetime | None
     preview_available: bool
     preview_source: str | None
@@ -732,10 +808,10 @@ class HostedVoiceRow:
 
     @property
     def rate_key(self) -> EngineRateKey:
-        """The minute rate this voice is metered at: its own band (an engine voice), or
-        `byok_voice`. A band-less engine row is never sold, so its key is the sold band's."""
+        """The minute rate this voice is metered at: its own band (an engine voice), or the
+        own-voice rate. A band-less engine row is never sold, so its key is the sold band's."""
         if self.source == "byok":
-            return BYOK_VOICE_RATE_KEY
+            return source_rate_key("byok")
         return self.band or sold_hosted_band()
 
     @property
@@ -744,15 +820,23 @@ class HostedVoiceRow:
 
     @property
     def sold(self) -> bool:
-        """In a band we sell: an own-key voice, or one of the engine's in the sold band."""
-        return band_is_sold(self.source, self.band)
+        """In a band we sell: an own-key voice, or one of the engine's in the sold band. The
+        band setting picks among ThinnestAI's bands, so it says nothing about a Clear voice on
+        our own keys, which is always sold."""
+        return is_own_stack_clear(self.voice_id) or band_is_sold(self.source, self.band)
 
     @property
     def keepable(self) -> bool:
         """An agent already on this voice may keep it and be republished on it (D-880):
-        sold, still listed, and, for a person's clone, consented to and renamed. Whether an
-        operator still OFFERS it does not matter to an agent that chose it while it was."""
-        return self.sold and self.withdrawn_at is None and self.clone_cleared
+        sold, still listed, spoken by the engine in use, and, for a person's clone, consented
+        to and renamed. Whether an operator still OFFERS it does not matter to an agent that
+        chose it while it was."""
+        return (
+            self.sold
+            and self.withdrawn_at is None
+            and self.clone_cleared
+            and speaks_here(acting_engine_name(), self.voice_id)
+        )
 
     @property
     def offered(self) -> bool:
@@ -798,7 +882,7 @@ def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
         origin=cast("VoiceOrigin", entry.origin),
         synced_at=entry.synced_at,
         curated_at=entry.curated_at,
-        withdrawn_at=entry.withdrawn_at,
+        withdrawn_at=_withdrawn_here(entry),
         preview_available=entry.preview_object_key is not None,
         preview_source=entry.preview_source,
         clone_id=entry.engine_clone_id,
@@ -846,13 +930,16 @@ async def count_hosted_voices(session: AsyncSession) -> int:
     )
 
 
-async def count_listed_bands(session: AsyncSession) -> dict[HostedVoiceBand, int]:
-    """How many of the engine's own voices it still lists, per band."""
+async def count_listed_bands(session: AsyncSession, *, engine: str) -> dict[HostedVoiceBand, int]:
+    """How many of its own voices `engine` still lists, per band. The engines on our keys share
+    Sarvam's, every one kept as Studio, and none of them is a voice ThinnestAI has."""
+    sarvam = PlatformVoiceCatalogEntry.provider == CLEAR_PROVIDER
     rows = await session.execute(
         select(PlatformVoiceCatalogEntry.vendor_band, func.count())
         .where(
             PlatformVoiceCatalogEntry.tts_model == "engine",
-            PlatformVoiceCatalogEntry.withdrawn_at.is_(None),
+            sarvam if engine in OWN_KEY_ENGINES else ~sarvam,
+            _listed_by(engine),
             PlatformVoiceCatalogEntry.vendor_band.is_not(None),
         )
         .group_by(PlatformVoiceCatalogEntry.vendor_band)
@@ -1230,6 +1317,7 @@ async def record_clone(
                 "is_custom": True,
                 "vendor_band": CLONE_BAND,
                 "withdrawn_at": None,
+                "withdrawn_from": PlatformVoiceCatalogEntry.withdrawn_from.op("-")(engine),
             },
         )
     )
@@ -1325,7 +1413,8 @@ def hosted_voice_unofferable_reason(
 #: `agents` is read on the caller's tenant session; the catalogue has no tenant.
 _AGENT_VOICE_WITHDRAWN_SQL: Final = (
     "SELECT 1 FROM agents a JOIN platform_voice_catalog c ON c.voice_id = a.engine_voice_id "
-    "WHERE a.id = :aid AND c.withdrawn_at IS NOT NULL"
+    "WHERE a.id = :aid AND (c.withdrawn_at IS NOT NULL "
+    "OR jsonb_exists(c.withdrawn_from, a.engine))"
 )
 
 
@@ -1374,9 +1463,11 @@ __all__ = [
     "consent_document_key",
     "count_hosted_voices",
     "count_listed_bands",
+    "dropped_voices",
     "hosted_refresh_note",
     "hosted_voice_id",
     "hosted_voice_unofferable_reason",
+    "is_own_stack_clear",
     "language_note",
     "list_hosted_voices",
     "live_studio_agents",
@@ -1398,6 +1489,7 @@ __all__ = [
     "set_voice_tags",
     "sold_hosted_band",
     "source_rate_key",
+    "speaks_here",
     "studio_listing_workspace",
     "studio_voices_listed",
     "sync_hosted_voices",

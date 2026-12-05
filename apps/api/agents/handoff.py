@@ -89,6 +89,17 @@ HANDOFF_DEGRADED_SAY: Final = (
     "then use the call-back tool if they agree — or to take a message."
 )
 
+#: What the agent is told when nobody picked up and the caller is back with it. Its own words,
+#: in the caller's language, and nothing already said is said again: the notices of an opening
+#: belong to the start of a call and this is the middle of one.
+HANDOFF_CAME_BACK_SAY: Final = (
+    "You put this caller through and nobody picked up. They are back on the line with you now "
+    "and have heard nothing but ringing. In one short sentence of your own, say that nobody is "
+    "free to take the call right now. Then ask whether they would like to be called back or to "
+    "leave a message, and use the call-back tool if they agree. Do not greet them again, do not "
+    "introduce yourself again and do not repeat what was said before. Then carry on with the call."
+)
+
 #: What a client is told when a handover number is outside India, beside the field.
 HANDOFF_NUMBER_NOT_INDIA: Final = (
     "Calevate can only put callers through to Indian numbers. Enter this person's mobile "
@@ -518,6 +529,7 @@ async def replace_handoff(
 
 
 __all__ = [
+    "HANDOFF_CAME_BACK_SAY",
     "HANDOFF_DEGRADED_SAY",
     "HANDOFF_NUMBER_NOT_INDIA",
     "HANDOFF_NUMBER_PROMOTIONAL",

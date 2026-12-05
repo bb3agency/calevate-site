@@ -14,7 +14,10 @@ import pytest
 
 INFRA = Path(__file__).resolve().parents[1] / "infra" / "nginx"
 LOG_FORMAT = (INFRA / "00-log-format.conf.template").read_text(encoding="utf-8")
-VHOSTS = (INFRA / "calevate.conf.template").read_text(encoding="utf-8")
+VHOSTS = "\n".join(
+    (INFRA / name).read_text(encoding="utf-8")
+    for name in ("calevate.conf.template", "voice.conf.template")
+)
 
 
 def _map_arms(variable: str) -> list[tuple[re.Pattern[str], str]]:
@@ -73,3 +76,11 @@ def test_every_tls_vhost_logs_with_the_redacted_format() -> None:
         if "access_log /var/log/nginx/access.log calevate_redacted;" not in block:
             missing.append(name.group(1) if name else "<unnamed>")
     assert not missing, f"TLS vhosts logging without redaction: {missing}"
+
+
+def test_a_calls_address_reaches_neither_log() -> None:
+    """It holds the call's signed claim, which the query redaction does not know."""
+    voice = (INFRA / "voice.conf.template").read_text(encoding="utf-8")
+    stream = re.split(r"^    \}$", voice[voice.index("location ~ ^/ws/") :], flags=re.M)[0]
+    assert "access_log off;" in stream
+    assert "error_log /var/log/nginx/error.log crit;" in stream

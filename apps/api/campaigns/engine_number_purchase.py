@@ -39,9 +39,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared.carrier import engine_holding
 from calevate_shared.engine_scope import scope_of, scoped_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,7 +51,6 @@ from apps.api.billing.display import display_inr
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.billing.service import to_paise
 from apps.api.campaigns.engine_numbers import (
-    engine_number_provider,
     is_platform_held,
     record_engine_number,
     releasable_by,
@@ -64,9 +64,10 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine import acting_on, number_holder_in_reach
 from apps.api.engine.thinnest_numbers import ThinnestNumbers, digits, thinnest_numbers
 from apps.api.engine.vendor_http import EngineRejectedError
-from apps.api.tenancy.engine_workspace import read_workspace_state
+from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
@@ -316,7 +317,7 @@ async def purchase_engine_number(
             if str(row[4]) != wanted:
                 raise ProblemError.conflict(
                     "idempotency_key_reused",
-                    "This request key was used for a different number.",
+                    "This purchase was already started for a different number.",
                     remediation="Reload the page and try again.",
                 )
             workspace = str(row[5])
@@ -479,17 +480,21 @@ async def release_engine_number(
 ) -> bool:
     """Give a number in the client's own workspace back for good, and stop our rental. True
     when it was released now, False when it already was. A number held in the platform
-    account is released by an admin only. In the caller's tenant session."""
-    row = (await session.execute(text(_RELEASE_ROW), {"id": number_id})).first()
-    if row is None or row[1] != engine_number_provider() or not row[0]:
-        raise ProblemError.not_found("Number")
-    ref, _provider, released_at = str(row[0]), row[1], row[2]
+    account is released by an admin only. In the caller's tenant session.
+
+    On the platform that holds it, whichever is in use. One we hold no key to any more is
+    released in our record only, so the client stops paying for a number nobody can answer."""
+    ref, provider, released_at = await _platform_number(session, number_id)
     if released_at is not None:
         return False
     own = (await read_workspace_state(session, tenant_id)).workspace_id
     if not releasable_by(ref, own_workspace=own, by_admin=by_admin):
         raise ProblemError.not_found("Number")
-    await thinnest_numbers().release(ref)
+    if number_holder_in_reach(provider):
+        with acting_on(provider):
+            await thinnest_numbers().release(ref)
+    else:
+        log.warning("number_released_in_record_only", extra={"number_id": str(number_id)})
     await session.execute(
         text(
             "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, updated_at = now() "
@@ -513,12 +518,30 @@ async def forget_engine_number(session: AsyncSession, *, tenant_id: UUID, number
     (it is detached from the client's agents and stays ours). A number the client's own
     workspace still holds is refused: releasing it is the act that stops the vendor's rent.
     """
-    row = (await session.execute(text(_RELEASE_ROW), {"id": number_id})).first()
-    if row is None or row[1] != engine_number_provider() or not row[0]:
-        raise ProblemError.not_found("Number")
-    ref, released_at = str(row[0]), row[2]
+    ref, provider, released_at = await _platform_number(session, number_id)
     if released_at is not None:
         return False
+    if not number_holder_in_reach(provider):
+        return await release_engine_number(
+            session, tenant_id=tenant_id, number_id=number_id, by_admin=True
+        )
+    with acting_on(provider):
+        return await _forget_where_held(session, tenant_id=tenant_id, number_id=number_id, ref=ref)
+
+
+async def _platform_number(session: AsyncSession, number_id: UUID) -> tuple[str, str, Any]:
+    """`(handle, provider, released_at)` of a number held in a client's own workspace on a
+    platform that gives each client one; not found for any other."""
+    row = (await session.execute(text(_RELEASE_ROW), {"id": number_id})).first()
+    holder = engine_holding(row[1]) if row is not None else None
+    if row is None or not row[0] or holder not in WORKSPACE_ENGINES:
+        raise ProblemError.not_found("Number")
+    return str(row[0]), str(row[1]), row[2]
+
+
+async def _forget_where_held(
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID, ref: str
+) -> bool:
     numbers = thinnest_numbers()
     try:
         held = await numbers.get_number(ref)

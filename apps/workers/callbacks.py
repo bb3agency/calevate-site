@@ -40,7 +40,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
 from apps.api.follow_ups import runner as follow_up_runner
@@ -50,7 +49,7 @@ from apps.api.ingest.lead_policy import (
     retry_still_wanted,
 )
 from apps.workers.campaign_engine_agents import TEST_HOLDER_IDLE
-from apps.workers.engine_delivery import FindsPlacedCalls
+from apps.workers.engine_delivery import askable_handles, can_still_say
 
 log = get_logger(__name__)
 
@@ -135,9 +134,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
     """
     dialled = blocked = 0
     async with tenant_session(tenant_id) as session:
-        settled = await callbacks.settle_dialled(
-            session, unconfirmed_wait=isinstance(get_engine(), FindsPlacedCalls)
-        )
+        settled = await callbacks.settle_dialled(session, askable=askable_handles())
         # A campaign's call-backs follow it (D-914): called off when it stopped, held while
         # it is paused, back in line once it resumed. Before `expire_stale`, so a held one
         # never runs out of time behind the pause, and before the claim.
@@ -381,7 +378,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     "callback_dial_unconfirmed",
                     extra={"call_id": str(unconfirmed.call_id), "code": unconfirmed.code},
                 )
-                if isinstance(get_engine(), FindsPlacedCalls):
+                if await can_still_say(session, unconfirmed.call_id):
                     # Left `dialing` on its call, which the reconciliation sweep asks the
                     # engine about by our reference (`pipeline._settle_lost_dial`): adopted,
                     # the call-back settles from the call; closed as never placed, it is

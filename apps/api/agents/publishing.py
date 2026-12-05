@@ -141,7 +141,7 @@ from apps.api.core.errors import ProblemError, ProblemExtension, problem_respons
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
-from apps.api.engine import engine_capabilities, get_engine
+from apps.api.engine import acting_for, engine_capabilities, get_engine
 from apps.api.engine.hosted_platform import hosted_agent_limits
 from apps.api.tenancy.business_copy import capabilities_for
 
@@ -1316,10 +1316,13 @@ async def engine_drift_of_holders(*, tenant_id: UUID, agent_id: UUID) -> Holders
         return HoldersDrift(
             worst=await engine_drift_for(tenant_id=tenant_id, agent_id=agent_id), refs=()
         )
-    drifts = [
-        await engine_drift_for(tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref)
-        for ref in refs
-    ]
+    drifts = []
+    for ref in refs:
+        # Each where it is held: a line not moved yet is still on the old engine (D-1097).
+        with acting_for(ref):
+            drifts.append(
+                await engine_drift_for(tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref)
+            )
     return HoldersDrift(worst=_worst_drift(drifts), refs=refs)
 
 
@@ -1473,7 +1476,7 @@ async def apply_to_live(
             # Someone applied or undid between the read and the write.
             raise ProblemError.conflict(
                 "stale_pending_change",
-                "The staged script changed while this request was in flight.",
+                "The script changed while you were applying it.",
                 remediation="Reload the agent and review the current draft before applying.",
             )
         if row.is_live:
@@ -1541,7 +1544,7 @@ async def undo_staged(*, tenant_id: UUID, agent_id: UUID) -> UndoResult:
         if rowcount_of(result) == 0:
             raise ProblemError.conflict(
                 "stale_pending_change",
-                "The staged script changed while this request was in flight.",
+                "The script changed while you were applying it.",
                 remediation="Reload the agent and review the current draft before undoing.",
             )
     log.info(

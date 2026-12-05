@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
@@ -135,6 +135,26 @@ describe("the view-as mint", () => {
 });
 
 describe("a step-up refusal becomes a prompt", () => {
+  it("takes the code already emailed when the page was reloaded in between", async () => {
+    let refuse = true;
+    mountPrompt({
+      [`POST ${WRITE_PATH}`]: () => (refuse ? reauthRequired() : {}),
+      [`POST ${STEP_UP_PATH}`]: () =>
+        new Response(
+          JSON.stringify({ type: "https://calevate.tech/problems/resend_too_soon", title: "t", status: 429, detail: "d" }),
+          { status: 429, headers: { "content-type": "application/problem+json" } },
+        ),
+      [`POST ${VERIFY_PATH}`]: SESSION_OUT,
+    });
+    const write = confirmedWrite();
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Email me a code" }));
+    const box = await within(dialog).findByLabelText("Six-digit code");
+    refuse = false;
+    fireEvent.change(box, { target: { value: "123456" } });
+    await write;
+  });
+
   it("emails a code, accepts it, and retries the write", async () => {
     let refuse = true;
     const calls = mountPrompt({

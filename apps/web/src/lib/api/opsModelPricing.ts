@@ -26,6 +26,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
+import { rereadEngineSteps } from "./engineSwitch";
 
 import type { components } from "./schema";
 
@@ -107,7 +108,10 @@ export function useAttestModelPrice() {
     // Re-read the whole list: an attestation can change one model's offerability and the
     // `as_of` instant, and a console that spliced one row into a list it already held would
     // show a fresh price inside a stale page.
-    onSuccess: () => void client.invalidateQueries({ queryKey: OPS_MODEL_PRICES_QUERY_KEY }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: OPS_MODEL_PRICES_QUERY_KEY });
+      rereadEngineSteps(client);
+    },
   });
 }
 

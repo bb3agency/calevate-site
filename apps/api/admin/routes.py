@@ -29,7 +29,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, RecordableNumberProvider
+from calevate_shared.carrier import RecordableNumberProvider, engine_holding
 from calevate_shared.verticals import BusinessTypeKey
 from calevate_shared.verticals import all_keys as business_type_keys
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -59,7 +59,7 @@ from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_model_prompt import PromptBasis, floor_prompt_basis, tokens_of
 from apps.api.billing.plans import IST, ist_billing_month, ist_month_window, parse_billing_month
 from apps.api.billing.trials import start_new_account_trial, trial_overlaps
-from apps.api.campaigns import engine_numbers
+from apps.api.campaigns import engine_numbers, number_accounts
 from apps.api.campaigns import service as campaigns_service
 from apps.api.campaigns.engine_numbers import SyncOutcome
 from apps.api.campaigns.number_catalog import NumberDirection
@@ -79,12 +79,13 @@ from apps.api.core.impersonation import (
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS, permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET, Instant
-from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.db.transition import transition_status
+from apps.api.engine import acting_on, reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
+from apps.api.tenancy.engine_workspace import engine_has_workspaces
 from apps.api.tenancy.signup import clean_business_name
 from apps.workers.account_closure import NOTICE_JOB, enqueue_notice_address_changed
 
@@ -2056,6 +2057,8 @@ class NumberCreatedOut(BaseModel):
     e164: str
     series: str
     dlt_status: str
+    #: The inbound line that answers it, where recording put it on one.
+    answered_by_line: str | None = None
 
 
 class NumberAgentIn(BaseModel):
@@ -2269,44 +2272,54 @@ async def provision_number(
     answers a mistyped uuid the same way — asked here rather than the predicate copied,
     exactly as `set_tenant_status` and `record_commercial_terms` ask it.
 
-    An engine-held provider (`thinnest`) is accepted only while that engine is the one
-    running: a number rented on one voice platform is one no call on another can
-    present (founder decision: ThinnestAI numbers on ThinnestAI only).
+    An engine-held provider is accepted only while that engine can be reached: the number is
+    looked up in what it really holds. It need not be the selected one, because a client is
+    given its number on the next engine BEFORE a switch to it (D-1097).
     """
     step_up.require(x_confirm_action, provision_number_confirmation(tenant_id))
-    engine_held = set(ENGINE_NUMBER_PROVIDER.values())
-    if payload.provider in engine_held and (
-        ENGINE_NUMBER_PROVIDER.get(get_settings().engine) != payload.provider
-    ):
+    holder = engine_holding(payload.provider)
+    if holder is not None and reachable_among({holder}) is None:
         raise ProblemError(
             kind="validation",
             code="number_provider_not_on_this_engine",
             title="That number provider is not used by this deployment",
             detail=(
-                "Numbers rented on the voice platform can be recorded only while that voice "
-                "platform is the one placing calls."
+                "This deployment has no key for the voice platform that holds this number, so it "
+                "cannot be checked or used."
             ),
-            remediation="Record the number under the carrier this deployment dials on.",
+            remediation="Add that platform's key in Settings, then record the number again.",
         )
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
-        if payload.provider in engine_held:
+        if holder is not None and engine_has_workspaces(holder):
             # Checked against the voice platform's own list, priced and attached (D-691):
             # a hand-typed number on that platform is recorded exactly as one picked from
             # its list on the engine numbers screen.
-            number_id = (
-                await engine_numbers.record_engine_number(
-                    scoped,
-                    tenant_id=tenant_id,
-                    e164=payload.e164,
-                    series=payload.series,
-                    direction=payload.direction,
-                    agent_id=payload.agent_id,
-                    purpose=payload.purpose,
-                    engine_number_ref=payload.engine_number_ref,
-                )
-            ).number_id
+            with acting_on(holder):
+                number_id = (
+                    await engine_numbers.record_engine_number(
+                        scoped,
+                        tenant_id=tenant_id,
+                        e164=payload.e164,
+                        series=payload.series,
+                        direction=payload.direction,
+                        agent_id=payload.agent_id,
+                        purpose=payload.purpose,
+                        engine_number_ref=payload.engine_number_ref,
+                    )
+                ).number_id
+        elif holder is not None:
+            number_id = await number_accounts.record_held_number(
+                scoped,
+                tenant_id=tenant_id,
+                provider=payload.provider,
+                e164=payload.e164,
+                series=payload.series,
+                direction=payload.direction,
+                agent_id=payload.agent_id,
+                purpose=payload.purpose,
+            )
         else:
             number_id = await agents_service.provision_number(
                 scoped,
@@ -2330,8 +2343,22 @@ async def provision_number(
             # The series, never the number itself (hard rule 6).
             summary={"series": payload.series},
         )
+    line = (
+        await number_accounts.put_on_first_line(
+            tenant_id=tenant_id,
+            number_id=number_id,
+            engine=holder,
+            direction=payload.direction,
+        )
+        if holder is not None and not engine_has_workspaces(holder) and payload.agent_id is None
+        else None
+    )
     return NumberCreatedOut(
-        id=number_id, e164=payload.e164, series=payload.series, dlt_status="pending"
+        id=number_id,
+        e164=payload.e164,
+        series=payload.series,
+        dlt_status="pending",
+        answered_by_line=line,
     )
 
 

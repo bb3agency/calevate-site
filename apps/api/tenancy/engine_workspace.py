@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, untenanted_session
+from apps.api.engine import acting_engine_name, reachable_among
 from apps.api.engine.thinnest_workspace import is_developer_workspace
 from apps.api.reliability.service import enqueue_outbox
 
@@ -51,8 +52,16 @@ OWED_STATES: Final = frozenset({"pending", "failed", "plan_limit"})
 
 
 def engine_has_workspaces(engine: str | None = None) -> bool:
-    """Does `engine` (this deployment's by default) run each client in its own workspace?"""
-    return (engine or get_settings().engine) in WORKSPACE_ENGINES
+    """Does `engine` (the one being acted on by default) run each client in its own
+    workspace?"""
+    return (engine or acting_engine_name()) in WORKSPACE_ENGINES
+
+
+def workspaces_in_reach() -> bool:
+    """May a client still hold a workspace we must close, whichever engine is selected? A
+    client that leaves after an engine switch still has its workspace, and the numbers rented
+    in it, on the engine it was made on (D-1097)."""
+    return reachable_among(WORKSPACE_ENGINES) is not None
 
 
 def external_ref_for(tenant_id: UUID) -> str:
@@ -183,7 +192,7 @@ async def queue_workspace_offboarding(session: AsyncSession, *, tenant_id: UUID)
     there is held (D-860); the hold job queues it again when the last hold ends in a release
     (`resume_workspace_offboarding`). From this instant the resolver answers "not
     provisioned", so nothing new is sent there. False when there is nothing to offboard."""
-    if not engine_has_workspaces():
+    if not workspaces_in_reach():
         return False
     state = await read_workspace_state(session, tenant_id)
     if state.status in ("not_provisioned", "deleted"):
@@ -203,7 +212,7 @@ async def resume_workspace_offboarding(session: AsyncSession, *, tenant_id: UUID
     """Queue the offboarding again for a workspace that waited on held numbers, in the
     caller's transaction. False, and nothing queued, unless it is still offboarding: a
     reopened account's workspace is being provisioned again instead."""
-    if not engine_has_workspaces():
+    if not workspaces_in_reach():
         return False
     if (await read_workspace_state(session, tenant_id)).status != "offboarding":
         return False

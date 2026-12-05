@@ -348,18 +348,12 @@ async def test_owning_a_number_retires_the_test_copy(
     await _sweep(tenant_id)
     [job] = await _jobs("retire_moved_engine_agent", tenant_id)
     assert job["old_ref"] == old
+
     # The retirement deletes the vendor agent and forgets the copy.
-    from types import SimpleNamespace
-
-    async def _no_live_call(ref: str) -> bool:
-        return False
-
     async def _nothing(*_a: Any, **_k: Any) -> int:
         return 0
 
-    monkeypatch.setattr(
-        workspace_jobs, "thinnest_actions", lambda: SimpleNamespace(has_live_call=_no_live_call)
-    )
+    monkeypatch.setattr(workspace_jobs, "call_connected_on", _nothing)
     monkeypatch.setattr(workspace_jobs, "retire_in_call_actions", _nothing)
     monkeypatch.setattr(workspace_jobs, "retire_agent_webhook", _nothing)
     with selected(engine):
@@ -556,7 +550,6 @@ async def test_the_agent_allowance_409_is_named_and_plainly_worded(
 def paid_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(compliance_service, "within_calling_hours", lambda *a, **k: True)
     monkeypatch.setattr(trial_calls_module, "TRIAL_CALL_ENGINES", frozenset({"fake"}))
-    monkeypatch.setattr(trial_panel_module, "TRIAL_CALL_ENGINES", frozenset({"fake"}))
     # The platform-wide line count is another suite's subject; calls other tests left
     # queued in the shared database must not fill it here.
     from apps.api.agents import service as agents_service

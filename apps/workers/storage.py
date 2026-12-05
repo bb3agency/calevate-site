@@ -1346,6 +1346,23 @@ async def object_exists(key: str) -> bool:
         raise StorageUnavailableError(f"object head failed: {type(exc).__name__}") from exc
 
 
+async def seen_recording(key: str) -> str:
+    """The key of a recording that was put in our own store, once a HEAD shows sound in it.
+    RAISES as a failed copy does, so a missing one is retried and alarmed on like any other."""
+    bucket = get_settings().object_store_bucket
+
+    def _size() -> int:
+        return int(_client().head_object(Bucket=bucket, Key=key)["ContentLength"])
+
+    try:
+        size = await _in_thread(_size, deadline_s=STORE_CALL_DEADLINE_S)
+    except (BotoCoreError, ClientError) as exc:
+        raise StorageUnavailableError(f"recording head failed: {type(exc).__name__}") from exc
+    if size < MIN_RECORDING_BYTES:
+        raise StorageUnavailableError("recording body is empty")
+    return key
+
+
 def _chunks(keys: Sequence[str], size: int) -> Iterable[Sequence[str]]:
     for start in range(0, len(keys), size):
         yield keys[start : start + size]
@@ -1421,6 +1438,27 @@ def presigned_url(
         log.warning("presign_failed", extra={"error": type(exc).__name__})
         return None
     return str(url)
+
+
+async def presigned_put_url(key: str, *, ttl_s: int) -> str | None:
+    """A link that writes ONE object, or None. For our own call loop to put a call's recording
+    at `recording_key` without holding a storage credential (D-1097): the link names one call
+    and dies on its own."""
+
+    def _sign() -> str:
+        return str(
+            _client().generate_presigned_url(
+                "put_object",
+                Params={"Bucket": get_settings().object_store_bucket, "Key": key},
+                ExpiresIn=ttl_s,
+            )
+        )
+
+    try:
+        return await asyncio.to_thread(_sign)
+    except (BotoCoreError, ClientError) as exc:
+        log.warning("presign_failed", extra={"error": type(exc).__name__})
+        return None
 
 
 # --- files a person hands Pip (D-781) ---------------------------------------------------
@@ -1756,6 +1794,7 @@ __all__ = [
     "presigned_url",
     "read_delivery_body",
     "recording_key",
+    "seen_recording",
     "sniff_audio_content_type",
     "store_delivery_body",
     "transfer_recording_key",

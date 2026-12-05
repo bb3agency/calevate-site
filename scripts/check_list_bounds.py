@@ -271,7 +271,45 @@ _API_KEY = BoundedByConstruction(
         "most MAX_CIDRS, each a CHECK on api_keys and a max_length on ApiKeyOut."
     )
 )
+_ENGINE_SWITCH = BoundedByConstruction(
+    by="the engines this build has, a fixed set of checks for each, and one run's failures, at "
+    "most `workers/engine_switch.MAX_FAILURES_KEPT` (200)."
+)
+
+_SETUP_VOICES = BoundedByConstruction(
+    by="the voices one provider publishes, held in `platform_voice_catalog`, and the languages "
+    "in `calevate_shared.languages`."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
+    "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
+    "GET /v1/ops/engine-switch/numbers": BoundedByConstruction(
+        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) numbers, with `total` beside them."
+    ),
+    "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
+        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200) agents and as many numbers, "
+        "with exact totals."
+    ),
+    "GET /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
+    "PUT /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
+    "POST /v1/ops/engine-setup/{engine}/voices/refresh": _SETUP_VOICES,
+    "POST /v1/ops/engine-setup/{engine}/check": BoundedByConstruction(
+        by="one answer per account the engine runs on, written out in the route."
+    ),
+    "GET /v1/ops/engine-setup/{engine}/agents": BoundedByConstruction(
+        by="`ops/engine_switch.PREVIEW_LIST_MAX` (200), in the query."
+    ),
+    "GET /v1/admin/numbers/accounts": BoundedByConstruction(
+        by="one row per voice platform this deployment holds a key for (`number_accounts`)."
+    ),
+    "GET /v1/ops/vendor-deletions": BoundedByConstruction(
+        by="500 tasks a client, unanswered first, in `processor_erasure_routes._TASKS`: an "
+        "erasure opens one per vendor that only a person can ask, and an answered one leaves "
+        "after `ANSWERED_SHOWN_DAYS`."
+    ),
     "GET /v1/notifications/preferences": _ALERT_PREFERENCES,
     "PUT /v1/notifications/preferences": _ALERT_PREFERENCES,
     "GET /v1/notifications/push": _PUSH_DEVICES,
@@ -999,7 +1037,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "one row per engine in `billing/engine_minutes.ATTESTED_MINUTE_ENGINES` times "
             "`PRICED_RATE_KEYS` (the route keys and the carrier's fee, a CHECK on "
-            "`rate_key`), each the rate in force now, never the history."
+            "`rate_key`), each the rate in force now, never the history. A row's "
+            "`published_parts` are the four vendors of one minute, code constants in "
+            "`billing/own_stack_costs.py`."
+        )
+    ),
+    "POST /v1/ops/engine-minute-prices/{engine}/{rate_key}": BoundedByConstruction(
+        by=(
+            "one row: `published_parts` are the four vendors of one minute, code constants in "
+            "`billing/own_stack_costs.py`."
         )
     ),
     "GET /v1/ops/engine-model-bands": BoundedByConstruction(

@@ -130,6 +130,23 @@ EVENT_TYPES: tuple[str, ...] = (
     "dnc.added",
 )
 
+#: Each event as the owner reads it in a sentence ("A new lead did not reach your
+#: spreadsheet"). The web's twin is `EVENT_LABELS` in `apps/web/src/lib/api/integrations.ts`;
+#: `tests/owner_messages_guard_test.py` keeps this one covering `EVENT_TYPES`.
+EVENT_WORDS: Final[dict[str, str]] = {
+    "lead.created": "A new lead",
+    "lead.updated": "A lead's changed details",
+    "call.completed": "A finished call",
+    "call.updated": "A call's changed outcome",
+    "call.recording_ready": "A call recording",
+    "campaign.completed": "A finished campaign",
+    "call.not_connected": "A call that did not connect",
+    "call.inbound_missed": "A missed call",
+    "campaign.status_changed": "A campaign's start, pause or stop",
+    "lead.consent_changed": "A change of permission",
+    "dnc.added": "A number added to Do not call",
+}
+
 #: In an endpoint's `events`, "every event there is now" (D-1049). Expanded when the
 #: endpoint is saved, so an event added later is not sent to a receiver that never saw it,
 #: unless the endpoint also asked for that (`auto_subscribe_new_events`).

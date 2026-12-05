@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -95,6 +95,8 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     disclosure_played: true,
     moments: [],
     mistakes: [],
+    mistakes_shown: 3,
+    mistakes_script: null,
     steps: [],
     quality: null,
     signals: [],
@@ -654,7 +656,9 @@ describe("what went wrong on this call (D-949)", () => {
     );
     const list = await screen.findByRole("list", { name: "What went wrong on this call" });
     expect(list.textContent).toContain("Said the same line again");
-    expect(list.textContent).toContain("Our team has been told");
+    // How the agent speaks is said once for the card, never beside each row (D-1091).
+    expect(list.textContent).not.toContain("Our team has been told");
+    expect(screen.getAllByText("Our team is fixing how the agent speaks.")).toHaveLength(1);
     // The advice is for us, not the owner: the call card never shows it.
     expect(list.textContent).not.toContain("Ask once in other words.");
     // Turn 7 is not in this transcript, so only the first row can jump.
@@ -682,6 +686,47 @@ describe("what went wrong on this call (D-949)", () => {
     expect(list.textContent).toContain("Fixed in your script");
     expect(list.textContent).toContain("Fixing it in your script");
     expect(list.textContent).not.toContain("Our team has been told");
+    expect(screen.queryByText("Our team is fixing how the agent speaks.")).toBeNull();
+  });
+
+  it("shows the few that matter with Fix in script, and the rest behind Show all (D-1091)", async () => {
+    const speech = (kind: string, label: string, turn: number) => ({
+      kind,
+      label,
+      instead: "",
+      turn_idx: turn,
+      fix: "told" as const,
+    });
+    await renderClientPage(
+      page,
+      routes(
+        detail({
+          // The server's order: the owner's fix first, then the most serious and frequent.
+          mistakes: [
+            { kind: "brackets", label: "Read out something in brackets", instead: "", turn_idx: 0, fix: "in_script" },
+            speech("several_actions", "Gave several things to do in one turn", 1),
+            speech("too_long", "Said too much in one turn", 2),
+            speech("formal_words", "Used textbook words", 3),
+            speech("same_opening", "Began reply after reply with the same words", 4),
+          ],
+          mistakes_shown: 3,
+          mistakes_script: { kind: "campaign", id: "camp-1", name: "App set-up" },
+        }),
+      ),
+    );
+    const list = await screen.findByRole("list", { name: "What went wrong on this call" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    const fix = within(list).getByRole("button", { name: /^Fix in script/ });
+    expect(fix.getAttribute("title")).toBe(
+      'Fix the script of my campaign "App set-up": on a call the agent read out something in brackets. ' +
+        "Change the line that causes it.",
+    );
+    expect(within(list).getAllByRole("button", { name: /^Fix in script/ })).toHaveLength(1);
+    expect(screen.getAllByText("Our team is fixing how the agent speaks.")).toHaveLength(1);
+    const all = screen.getByRole("button", { name: "Show all 5" });
+    fireEvent.click(all);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Show fewer" }).getAttribute("aria-expanded")).toBe("true");
   });
 });
 
@@ -695,7 +740,7 @@ describe("the call screen's layout and robustness", () => {
     delete old.mistakes;
     await renderClientPage(page, routes(old));
     expect(await screen.findByText("My number is [redacted].")).toBeTruthy();
-    expect(screen.getByText("Captured details")).toBeTruthy();
+    expect(screen.getByText("What they told you")).toBeTruthy();
   });
 
   it("names the card that failed by its own title, not a neighbour's", async () => {
@@ -729,8 +774,8 @@ describe("the call screen's layout and robustness", () => {
     // then the rest.
     const order = [...container.querySelectorAll("h2")].map((h) => h.textContent);
     const at = (title: string) => order.findIndex((t) => t?.startsWith(title));
-    expect(at("Captured details")).toBeGreaterThan(-1);
-    expect(at("Captured details")).toBeLessThan(at("Conversation"));
+    expect(at("What they told you")).toBeGreaterThan(-1);
+    expect(at("What they told you")).toBeLessThan(at("Conversation"));
   });
 });
 

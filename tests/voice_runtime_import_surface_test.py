@@ -48,6 +48,7 @@ from typing import Any
 
 import pytest
 import webhook_routes
+from apps.api.core.alert_admission import reset_admission
 from apps.api.core.errors import ProblemError
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
@@ -200,6 +201,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         "apps.api.core.alarm_severity",
         "apps.api.core.alerting",
         "apps.api.core.bootstrap",
+        # `errors` words every client-facing problem through it: stdlib, `console_links` and
+        # one packaged JSON file, read once per process.
+        "apps.api.core.client_copy",
         # Constants only (console hostnames and the admin realm's path prefixes), no
         # imports. `bootstrap` and `middleware` read it to bind admin paths to the admin
         # console's origin; the prefixes live here rather than in `core.rbac` so that
@@ -257,6 +261,9 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         "apps.api.db.session",
         # The inbox claim: the dedupe that carries the guarantee (BACKEND-PATTERNS §4).
         "apps.api.reliability",
+        # D-1097. Signs and seals what a stream address says about its call. Stdlib, the
+        # AES-GCM primitive the envelope already loads, and the intake keys beside it.
+        "apps.api.reliability.call_claims",
         "apps.api.reliability.service",
         # D-678: the engine intake key ring and the two seal/open pairs over it. No ORM,
         # no I/O — envelope calls and context strings.
@@ -295,6 +302,7 @@ ALLOWED_THIRD_PARTY: frozenset[str] = frozenset(
         "main",
         "webhook_routes",
         "engine_intake",
+        "carrier_routes",
         # D-678: per-agent HMAC verification for an engine that signs the body.
         "signed_intake",
         # The web layer.
@@ -686,6 +694,9 @@ def test_the_alert_delivery_thread_acquires_only_the_recorded_exception() -> Non
     transport, so the probe exercises the IMPORT — which is the subject — without opening a
     socket.
     """
+    # The service's hourly mail budget is in Redis, and other tests spend it: an alert over the
+    # budget is never delivered, and then this measures nothing.
+    reset_admission(service="voice-runtime")
     out = Path(tempfile.gettempdir()) / f"calevate-alert-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(

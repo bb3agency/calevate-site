@@ -90,16 +90,23 @@ from apps.api.billing.service import current_billing_month
 from apps.api.campaigns.engine_numbers import (
     alarm_lapsed_business_details,
     engine_number_provider,
+    is_platform_line,
+    price_recorded_number,
     read_business_details,
     reconcile_engine_number_attachments,
 )
-from apps.api.campaigns.provisioning import number_provisioning_capability
+from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import (
+    acting_engine_name,
+    get_engine,
+    number_holder_in_reach,
+    sweeps_every_engine,
+)
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -116,7 +123,9 @@ _LIVE_BOUGHT = (
 #: Such a number carries no USD quote: the engine charges its rent from the wallet, so it is
 #: metered at the operator-attested rent with the wallet's top-up fee (D-840).
 _CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
-    provider: engine for engine, provider in ENGINE_NUMBER_PROVIDER.items()
+    provider: engine
+    for engine, provider in ENGINE_NUMBER_PROVIDER.items()
+    if engine in ENGINE_NUMBER_RENT_SUBJECTS
 }
 
 
@@ -286,6 +295,7 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
     return str(summary)
 
 
+@sweeps_every_engine
 async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     """Compare the vendor's own number list against ours, and alarm on either direction.
 
@@ -311,19 +321,26 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     holds, both ways, with each attachment put back to our binding, and the workspace's
     business-details application checked.
 
-    SKIPPED ENTIRELY where the deployment may not buy numbers: there is nothing to
-    reconcile, the vendor call would spend a rate-limit budget on a certain answer, and the
-    engine would refuse it by name anyway.
+    SKIPPED ENTIRELY on an engine that holds no numbers: there is nothing to reconcile. A
+    deployment that may not BUY one still holds the numbers already in its account.
     """
     if engine_number_provider() is not None:
         return await _reconcile_console_numbers()
-    if not number_provisioning_capability().available:
+    if not get_engine().capabilities.provisions(PURCHASABLE_SERIES):
         log.info("number_reconciliation_skipped", extra={"reason": "supply_unavailable"})
         return "skipped"
-    held = {number.engine_number_ref for number in await get_engine().list_engine_numbers()}
-    rows = await _bought_numbers()
+    listed = await get_engine().list_engine_numbers()
+    held = {number.engine_number_ref for number in listed}
+    test_lines = {n.engine_number_ref for n in listed if is_platform_line(n.e164)}
+    # Only the numbers the engine being asked holds: another's are not missing from its list.
+    here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
+    rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
     ours = {str(row[4]) for row in rows if row[4]}
-    unknown_to_us = {ref for ref in held if ref and ref not in ours}
+    for number_id, tenant_id, *_rest in rows:
+        # One given to a client before a monthly price was set is charged from its next renewal.
+        async with tenant_session(tenant_id) as scoped:
+            await price_recorded_number(scoped, number_id=number_id)
+    unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
     missing_at_vendor = ours - {ref for ref in held if ref}
     if unknown_to_us:
         alert(
@@ -381,7 +398,7 @@ async def _reconcile_console_numbers() -> str:
 #: the hold ends first. Skipping it writes nothing, so once a hold ends the next tick asks
 #: for the period containing that day like for any other number and collects it.
 _RENEWING = (
-    "SELECT n.id, n.created_at, n.client_inr_per_month, n.rental_charged_from "
+    "SELECT n.id, n.created_at, n.client_inr_per_month, n.rental_charged_from, n.provider "
     "FROM phone_numbers n WHERE n.client_inr_per_month IS NOT NULL "
     f"AND n.released_at IS NULL AND NOT {number_on_hold_sql('n')} ORDER BY n.created_at, n.id"
 )
@@ -433,7 +450,13 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
                 extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
             )
             continue
-        for number_id, created_at, inr_per_month, charged_from in numbers:
+        for number_id, created_at, inr_per_month, charged_from, provider in numbers:
+            if not number_holder_in_reach(provider):
+                # Nobody can answer it, so the client is not charged. Nothing is given up for it:
+                # a key put back charges from the next tick, and an engine gone for good is said
+                # on its set-up page, which releases its numbers.
+                counts["holder_out_of_reach"] += 1
+                continue
             try:
                 async with tenant_session(tenant_id) as scoped:
                     outcome = await collect_number_rental(

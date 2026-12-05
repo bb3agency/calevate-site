@@ -209,6 +209,7 @@ const SECRETS: SecretsList = {
       created_by: "Ops",
       shadowed_by_env: false,
       testable: true,
+      ours_also_goes: null,
       applies: "on_restart",
       caveat: "the engine adapter captures this key at construction (D-101)",
     },
@@ -1094,10 +1095,11 @@ describe("the receipt is the server's answer", () => {
     fillConfigForm({ value: "7.25", reason: "Q3 self-serve price change", confirm: "7.25" });
     fireEvent.click(saveButton());
 
-    await screen.findByText(/has not picked up the change yet/);
-    await waitFor(() => expect(screen.queryByText(/has not picked up the change yet/)).toBeNull(), {
+    await waitFor(() => expect(screen.getByText("₹7.25 per minute", { selector: "p" })).toBeTruthy(), {
       timeout: 6000,
     });
+    // The wait every save has is not a warning.
+    expect(screen.queryByText(/has not picked up the change yet/)).toBeNull();
   }, 15000);
 
   it("says when the process serving this screen has not picked the change up", async () => {
@@ -1131,9 +1133,9 @@ describe("the receipt is the server's answer", () => {
     });
     fireEvent.click(saveButton());
 
-    await screen.findByText("This screen has not picked up the change yet");
+    await screen.findByText("This screen has not picked up the change yet", undefined, { timeout: 15_000 });
     expect(container.textContent).toContain("It still shows ₹6.00 per minute");
-  });
+  }, 25_000);
 
   it("never renders a receipt for a write that failed", async () => {
     const { calls } = renderOps(

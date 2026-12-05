@@ -517,7 +517,7 @@ async def complete_verification(
         session, provider=capability.provider.name, provider_ref=body.provider_ref
     )
     if run is None or run.tenant_id != principal.tenant_id:
-        raise ProblemError.not_found("verification run")
+        raise ProblemError.not_found("Verification")
     outcome = await capability.provider.fetch_outcome(
         provider_ref=body.provider_ref, id_document=_id_document(run.id_document)
     )
@@ -978,13 +978,13 @@ async def receive_verification_outcome(provider: str, request: Request) -> Verif
         # endpoint should not confirm to a prober that it exists and is merely waiting
         # for a secret.
         alert("ROUTE_HANDLER", "kyc_webhook_unconfigured", reason=capability.reason or "unknown")
-        raise ProblemError.not_found("verification endpoint")
+        raise ProblemError.not_found("Verification")
     if provider != capability.provider.name:
         # The path names a provider this deployment is not on. Refused rather than
         # ignored: it is either a stale endpoint still configured at an old vendor, or
         # somebody trying every provider name to find one that answers.
         alert("ROUTE_HANDLER", "kyc_webhook_wrong_provider", provider=provider)
-        raise ProblemError.not_found("verification endpoint")
+        raise ProblemError.not_found("Verification")
 
     raw = await request.body()
     if not capability.provider.verify_webhook(raw=raw, headers=_lowercased(request.headers)):
@@ -1013,7 +1013,7 @@ async def receive_verification_outcome(provider: str, request: Request) -> Verif
         # pointing another customer's traffic at us. Either way there is no tenant, and
         # inventing one is the only truly unrecoverable mistake available here.
         alert("ROUTE_HANDLER", "kyc_webhook_unknown_reference", provider=provider)
-        raise ProblemError.not_found("verification run")
+        raise ProblemError.not_found("Verification")
 
     if not capability.provider.webhook_is_authoritative:
         # A doorbell: the delivery named the run, and the facts come from our own

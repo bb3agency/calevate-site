@@ -41,8 +41,8 @@ import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
 import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { MY_ACCOUNTS_KEY, listMyAccounts } from "@/lib/authn/myAccounts";
-import { lookup } from "@/lib/lookup";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
+import { wordsFor } from "@/lib/plainWords";
 
 export default function ClientConsoleJunction() {
   return (
@@ -164,7 +164,7 @@ function ChooseAccount() {
               >
                 <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{account.name}</span>
                 <span className="shrink-0 text-meta text-ink-muted">
-                  {lookup(ROLE_WORDS, account.role) ?? account.role}
+                  {wordsFor(ROLE_WORDS, account.role)}
                 </span>
               </a>
             </li>

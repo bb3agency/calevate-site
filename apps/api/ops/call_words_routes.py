@@ -40,7 +40,8 @@ from apps.api.ops import call_words_store as store
 
 router = APIRouter(prefix="/v1/ops/call-words", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 WordsOperator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 EntryKey = Annotated[str, Path(max_length=120, pattern=r"^[A-Za-z0-9_.]+$")]
 

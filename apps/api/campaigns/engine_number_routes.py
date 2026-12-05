@@ -429,8 +429,6 @@ async def release_own_number(
     principal: NumberOwner,
 ) -> ReleasedOwnNumberOut:
     assert principal.tenant_id is not None
-    if not engine_has_workspaces():
-        raise _off()
     async with tenant_session(principal.tenant_id) as session:
         released = await release_engine_number(
             session, tenant_id=principal.tenant_id, number_id=number_id, by_admin=False

@@ -24,6 +24,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { ApiProblem } from "@/lib/api/client";
 import { SAVED_GOES_LIVE_LATER, isSavedGoesLiveLater } from "@/lib/api/phoneServiceCodes";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * The card every panel on every screen is made of.
@@ -666,15 +667,9 @@ export function StatusBadge({
   const tones = kind === "lead" ? LEAD_STATUS_TONES : CALL_STATUS_TONES;
   return (
     <StatusPill tone={lookup(tones, value) ?? "neutral"} dot={kind === "lead" ? lookup(LEAD_STAGE_DOT, value) : undefined}>
-      {kind === "lead" ? (label ?? stageLabel(value)) : sentenceCase(value)}
+      {kind === "lead" ? (label ?? stageLabel(value)) : plainWords(value)}
     </StatusPill>
   );
-}
-
-/** `no_answer` → "No answer": a call state reads like the outcome tag beside it. */
-function sentenceCase(value: string): string {
-  const words = value.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**
@@ -917,7 +912,7 @@ export function TermGloss({
  * are the ones whose answer is in a log line rather than on the screen
  * (`apps/api/core/errors.py`: `dependency`, `transient`, `internal`).
  */
-const REFERENCE_KINDS = new Set(["dependency", "transient", "internal"]);
+export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "transient", "internal"]);
 
 /**
  * Renders an RFC-9457 problem the way its fields intend.
@@ -1215,7 +1210,7 @@ export const FIELD_HINT = "mt-1 block text-xs text-ink-faint";
 // `[&:not(:disabled)]:hover` rather than `enabled:hover`: `:enabled` never matches an `<a>`,
 // so these constants on a `<Link>` would have no hover state at all.
 export const PRIMARY_BUTTON =
-  "inline-flex items-center gap-2 rounded-md bg-action px-4 py-2 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-2 rounded-md bg-action px-4 py-2 text-sm font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 
 /**
  * The primary button at HERO size — the one action a screen exists for.
@@ -1239,7 +1234,7 @@ export const SECONDARY_BUTTON_SM =
   "inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 // Both sizes label in ink: a muted label reads as disabled beside a primary button (D-771).
 export const SECONDARY_BUTTON =
-  "inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 /**
  * The button that does something a person cannot undo.
  *

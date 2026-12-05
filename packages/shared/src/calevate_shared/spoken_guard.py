@@ -33,6 +33,7 @@ from calevate_shared.call_words import LivePattern as _LivePattern
 from calevate_shared.call_words import extend as _extend
 from calevate_shared.call_words import say as _say
 from calevate_shared.call_words import words as _words
+from calevate_shared.spoken_marks import INDIC_LETTER, bracket_in, without_glosses
 from calevate_shared.spoken_style import (
     caller_guidance,
     english_in_own_letters,
@@ -61,11 +62,6 @@ def _uses_word(text: str, word: str) -> bool:
     # it should is the founder's open question, pinned per language in the tests.
     found = re.finditer(re.escape(word), text, re.IGNORECASE)
     return any(_starts_word(text, m.start()) for m in found)
-
-
-#: Every Indic script India uses, Devanagari (U+0900) through Malayalam (U+0D7F), except the
-#: danda and double danda (U+0964-5), which are punctuation.
-_INDIC_LETTER: Final = re.compile(f"[{chr(0x0900)}-{chr(0x0963)}{chr(0x0966)}-{chr(0x0D7F)}]")
 
 
 def textbook_words(text: str, tag: str | None) -> list[tuple[str, str]]:
@@ -144,7 +140,7 @@ def textbook_problem(where: str, text: str, tag: str | None, *, allowed: str = "
 
 
 def has_indic_letters(text: str) -> bool:
-    return bool(_INDIC_LETTER.search(text))
+    return bool(INDIC_LETTER.search(text))
 
 
 #: The languages whose spoken lines write every word in the language's own letters, English
@@ -502,15 +498,16 @@ def _emphasis_said(found: re.Match[str]) -> str:
 def said_as_read(text: str) -> str:
     """`text` as the voice should be handed it: a markdown link as its label, bold, italic
     and code marks, heading marks and bullets dropped, and a web address without "https://"
-    or "www." ("www.example.com/" is said "example.com"). Words are never changed, only
-    the marks around them, so a line with none comes back as it was."""
+    or "www." ("www.example.com/" is said "example.com"), and a word glossed again in
+    brackets said once (`spoken_marks.without_glosses`). Words are never changed, only the
+    marks around them and a repeat, so a line with none comes back as it was."""
     out = _MD_LINK.sub(_link_said, text)
     out = _MD_CODE.sub(r"\1", out)
     for _ in range(2):
         # Twice: bold inside italic ("***word***") leaves one pair after the first pass.
         out = _MD_EMPHASIS.sub(_emphasis_said, out)
     out = _MD_LINE_MARK.sub("", out)
-    out = _said_address(out)
+    out = without_glosses(_said_address(out))
     return out if out != text else text
 
 
@@ -544,6 +541,19 @@ def markdown_problem(where: str, text: str) -> str | None:
     )
 
 
+#: The brackets rule, in the words the in-call rule and the writer's repair both use.
+BRACKETS_RULE: Final = "nothing in brackets: say each word once, in the call's letters"
+
+
+def brackets_problem(where: str, text: str) -> str | None:
+    """A problem naming the bracketed piece in a line the agent says (D-1088); None when the
+    line has none. The voice reads the words inside too, so a gloss is said twice."""
+    found = bracket_in(text)
+    if found is None:
+        return None
+    return f'{where}: has "{found[:80]}", which the voice reads out; {BRACKETS_RULE}.'
+
+
 Side = Literal["agent", "caller"]
 
 
@@ -570,6 +580,7 @@ def generation_guidance(
 
 
 __all__ = [
+    "BRACKETS_RULE",
     "ENGLISH_RUN",
     "HONORIFICS_PER_LINE",
     "INTRODUCED_GREETING_RULE",
@@ -584,6 +595,7 @@ __all__ = [
     "UNINTRODUCED_RULE",
     "WRITTEN_FORM_RULE",
     "Side",
+    "brackets_problem",
     "empty_title",
     "english_problem",
     "generation_guidance",

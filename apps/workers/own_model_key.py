@@ -30,6 +30,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.engine import VoiceEngine
 
 from apps.api.agents.own_model import (
     OWN_MODEL_PROVIDER,
@@ -46,7 +47,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials
 from apps.api.engine.catalogue import HostsVoices, RunsOwnModel
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.ops.own_model_cache import refresh_fleet_cache_share
@@ -77,10 +78,12 @@ async def _current_key() -> str | None:
 
 
 def _runs_own_model() -> RunsOwnModel | None:
-    engine = get_engine()
-    if not isinstance(engine, RunsOwnModel) or not isinstance(engine, HostsVoices):
-        return None
-    return engine
+    """The engine whose workspaces hold our Google key, selected or not: agents and calls left
+    on it after an engine switch still answer on that key (D-1097)."""
+    for engine in engines_holding_credentials():
+        if isinstance(engine, RunsOwnModel) and isinstance(engine, HostsVoices):
+            return engine
+    return None
 
 
 def _push_failed(code: str, *, where: str, tenant_id: str | None = None) -> None:
@@ -196,7 +199,7 @@ async def sweep_own_model_workspaces(ctx: dict[str, Any]) -> str:
             outcome = "failed"
         tally[outcome] += 1
     alarm_own_model_tally(tally)
-    basis = await refresh_prompt_basis(get_engine())
+    basis = await refresh_prompt_basis(cast("VoiceEngine", engine))
     fleet = await refresh_fleet_cache_share()
     summary = " ".join(f"{k}={v}" for k, v in tally.items())
     cache = f"cache_calls={fleet.totals.calls}"

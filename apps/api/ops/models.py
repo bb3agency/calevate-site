@@ -1140,3 +1140,43 @@ __all__ = [
     "SpokenStylePublication",
     "SpokenStyleRevision",
 ]
+
+
+class EngineSwitchRun(PKMixin, Base):
+    """One switch of the voice engine and the walk that moves every agent across (D-1097,
+    `ops/engine_switch`, `workers/engine_switch`). `failures` holds the newest refusal per
+    agent: our ids, its display name and our own code and words."""
+
+    __tablename__ = "engine_switch_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'paused', 'done', 'cancelled')", name="status_enum"),
+        CheckConstraint("from_engine <> to_engine", name="moves"),
+        CheckConstraint("total >= 0 AND moved >= 0", name="counts_nonnegative"),
+        CheckConstraint(
+            "(status IN ('done', 'cancelled')) = (finished_at IS NOT NULL)", name="finished_iff"
+        ),
+        Index(
+            "uq_engine_switch_runs_open",
+            # As Postgres prints it, which is what autogenerate compares.
+            text("(status = ANY (ARRAY['running'::text, 'paused'::text]))"),
+            unique=True,
+            postgresql_where=text("status IN ('running', 'paused')"),
+        ),
+        Index("ix_engine_switch_runs_created", text("created_at DESC")),
+    )
+
+    from_engine: Mapped[str] = mapped_column(Text, nullable=False)
+    to_engine: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="running")
+    total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    moved: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    failures: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    cursor_tenant_id: Mapped[uuid.UUID | None] = mapped_column(PgUUID(as_uuid=True))
+    cursor_agent_id: Mapped[uuid.UUID | None] = mapped_column(PgUUID(as_uuid=True))
+    lease_until: Mapped[datetime | None]
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(PgUUID(as_uuid=True))
+    finished_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())

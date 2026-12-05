@@ -102,6 +102,9 @@ STUCK_DIALING_AFTER: Final[timedelta] = timedelta(seconds=CALL_CAP_MAX_S) + time
 
 #: What the client reads on a call-back whose dial never reached the phone system.
 DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was rung; trying again."
+#: And on one the phone system took and then would not place.
+DIAL_REFUSED_RULE: Final = "engine_rejected"
+DIAL_REFUSED_REASON: Final = "This call could not be started, so nobody was rung; trying again."
 
 #: How much of the caller's stated reason we keep. It is model-written text about what a
 #: person said, arriving on an unsigned endpoint, and it is spoken back into the callback
@@ -496,7 +499,7 @@ async def call_off_for_stopped_campaigns(
 
 
 async def settle_dialled(
-    session: AsyncSession, *, now: datetime | None = None, unconfirmed_wait: bool = False
+    session: AsyncSession, *, now: datetime | None = None, askable: Sequence[str] = ()
 ) -> int:
     """End the callbacks whose dial has finished. Returns how many.
 
@@ -517,9 +520,10 @@ async def settle_dialled(
     The last arm is the backstop `campaign_dispatch._reap_stuck_dialing` has: a `dialing`
     callback whose call never reached a terminal status at all, past the longest a call may
     legally last. It ends `failed` rather than going back on the ladder, for that reaper's
-    reason — a dial we cannot prove did not ring must never be retried. `unconfirmed_wait`
-    (the engine can be asked about such a dial by our reference) keeps one whose answer was
-    lost out of it until the engine has said.
+    reason — a dial we cannot prove did not ring must never be retried. `askable` (the
+    handle patterns of the engines that can be asked about such a dial by our reference,
+    `engine_delivery.askable_handles`) keeps one whose answer was lost there out of it until
+    the engine has said.
     """
     from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX
 
@@ -527,16 +531,30 @@ async def settle_dialled(
     # A dial whose answer was lost and that the engine then said it never placed
     # (`not_placed_reason = 'dial_lost'`, `pipeline._settle_lost_dial`): nobody was rung, so
     # the promise goes back to `scheduled` with its attempt refunded, inside its own grace.
+    # So does one a platform that takes every dial first refused afterwards for our account
+    # (`refused`: no balance there, a number it does not hold), as `defer` does for a refusal
+    # at the dial itself.
     retried = await session.execute(
         text(
             "UPDATE scheduled_callbacks s SET status = 'scheduled', "
-            "  attempts = greatest(s.attempts - 1, 0), next_attempt_at = now(), "
-            "  last_refusal_rule = :rule, last_refusal_reason = :reason, updated_at = now() "
+            "  attempts = greatest(s.attempts - 1, 0), "
+            "  next_attempt_at = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN CAST(:next_try AS timestamptz) ELSE now() END, "
+            "  last_refusal_rule = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN :refused_rule ELSE :rule END, "
+            "  last_refusal_reason = CASE c.not_placed_reason WHEN 'refused' "
+            "    THEN :refused_reason ELSE :reason END, updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
-            "  AND c.status = 'failed' AND c.not_placed_reason = 'dial_lost'"
+            "  AND c.status = 'failed' AND c.not_placed_reason IN ('dial_lost', 'refused')"
         ),
-        {"rule": ENGINE_UNREACHABLE_CODE, "reason": DIAL_LOST_REASON},
+        {
+            "rule": ENGINE_UNREACHABLE_CODE,
+            "reason": DIAL_LOST_REASON,
+            "refused_rule": DIAL_REFUSED_RULE,
+            "refused_reason": DIAL_REFUSED_REASON,
+            "next_try": moment + RETRY_AFTER,
+        },
     )
     settled = await session.execute(
         text(
@@ -555,12 +573,13 @@ async def settle_dialled(
             "WHERE s.status = 'dialing' AND s.updated_at < :cutoff "
             # On an engine that will say whether it placed a dial we lost the answer to, that
             # dial waits for its answer however long the engine is silent.
-            "  AND NOT (:wait AND EXISTS (SELECT 1 FROM calls c WHERE c.id = s.last_call_id "
-            "    AND c.status = 'queued' AND c.engine_call_id LIKE :unconfirmed))"
+            "  AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = s.last_call_id "
+            "    AND c.status = 'queued' AND c.engine_call_id LIKE :unconfirmed "
+            "    AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[])))"
         ),
         {
             "cutoff": moment - STUCK_DIALING_AFTER,
-            "wait": unconfirmed_wait,
+            "askable": list(askable),
             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
         },
     )

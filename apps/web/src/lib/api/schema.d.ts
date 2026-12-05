@@ -1654,6 +1654,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/numbers/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounts of ours a client can be given a phone number from
+         * @description Every voice platform this deployment holds a key for that keeps all clients' numbers in one account, the one in use first: a client is given its number on the next platform before a switch to it. Reads nothing from any platform. Empty where numbers are rented in each client's own workspace.
+         */
+        get: operations["read_number_accounts_v1_admin_numbers_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/numbers/accounts/{engine}/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers that account holds and no client has
+         * @description Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.
+         */
+        get: operations["read_held_numbers_v1_admin_numbers_accounts__engine__held_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/numbers/available": {
         parameters: {
             query?: never;
@@ -1817,7 +1857,7 @@ export interface paths {
         put?: never;
         /**
          * Give a bought number back to the vendor and stop the monthly rental
-         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing.
+         * @description Stops any agent answering the number, gives it back to the voice platform and stops the monthly charge. The record survives, marked released, because a closed month's costs still refer to it. Refused with `number_not_ours_to_release` for a connection the client holds in their own name — they cancel that with their own operator, and with `number_released_in_voice_workspace` for a number the voice platform holds, which is released from the client's voice workspace. Releasing an already-released number succeeds and changes nothing. With `keep=true` the number leaves this client and stays in our account, so another client can be given it.
          */
         post: operations["release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post"];
         delete?: never;
@@ -9847,7 +9887,7 @@ export interface paths {
         put?: never;
         /**
          * Forget one caller: file a DPDP erasure for the person on this call
-         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false because clearing the platform's memory of past conversations is not available yet.
+         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person and asks the voice platform to delete the contact; `engine_memory_cleared` is false where the platform keeps a memory of past conversations we cannot clear.
          */
         post: operations["forget_caller_v1_compliance_remembered_callers__call_id__forget_post"];
         delete?: never;
@@ -14744,6 +14784,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/call-mistakes/speech-heals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every agent's speech-habit fixes in its call rules (D-1089)
+         * @description A read, so no step-up: kinds, states and counts, never the block's words.
+         */
+        get: operations["list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/call-mistakes/{kind}/fixed": {
         parameters: {
             query?: never;
@@ -15085,7 +15145,7 @@ export interface paths {
         put?: never;
         /**
          * Attest one engine rate per billed minute (step-up confirmed, audited)
-         * @description Records the voice platform's posted rate per billed minute, before its wallet top-up fee, as a NEW effective-dated row. We add the attested fee when metering (each row's `topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.
+         * @description Records the voice platform's posted rate per billed minute, before its wallet top-up fee, as a NEW effective-dated row. On an engine that runs on our own keys the figure is what a minute of that rung costs us across its vendors, which `published_parts` lists. We add the attested fee when metering (each row's `topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. Until a rate exists, minutes on it are not offered and any that run are metered with no cost and alarmed.
          */
         post: operations["attest_engine_minute_v1_ops_engine_minute_prices__engine___rate_key__post"];
         delete?: never;
@@ -15125,6 +15185,265 @@ export interface paths {
          * @description Records the band the voice platform's console shows for one of its models as a NEW row; the newest row is in force. `none`: the model is included in the per-minute price and may be offered. `premium`: the model lifts a call to a dearer band, so it is a paid model and is never offered (Calevate offers only models included in the per-minute price). Requires `X-Confirm-Action: record_engine_model_band:<engine>:<model_id>`. Only a model the platform lists as able to answer a call on our plan can be recorded.
          */
         post: operations["record_engine_model_band_route_v1_ops_engine_model_bands__engine___model_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agents working on one engine now */
+        get: operations["agents_on_engine_v1_ops_engine_setup__engine__agents_get"];
+        put?: never;
+        /**
+         * Move one agent to this engine, every other left where it is (step-up, audited)
+         * @description The agent is made and checked on this engine before its calls go there, and its calls in progress finish where they are. Requires `X-Confirm-Action: move_agent_to_engine:<engine>`.
+         */
+        post: operations["move_one_agent_v1_ops_engine_setup__engine__agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/answer-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address the phone carrier is given by hand (step-up, audited)
+         * @description It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.
+         */
+        post: operations["show_answer_address_v1_ops_engine_setup__engine__answer_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask each account this engine runs on whether it answers now
+         * @description Reads only. Places no call and changes nothing.
+         */
+        post: operations["check_engine_setup_v1_ops_engine_setup__engine__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/gone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * This engine is gone: close everything of it in our records (step-up, audited)
+         * @description Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.
+         */
+        post: operations["engine_is_gone_v1_ops_engine_setup__engine__gone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/left": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What our records still say is on one engine */
+        get: operations["left_on_engine_v1_ops_engine_setup__engine__left_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One engine's Clear voices, offered or not, whether or not it is the engine in use */
+        get: operations["setup_voices_v1_ops_engine_setup__engine__voices_get"];
+        /**
+         * Offer one Clear voice on an engine, or stop offering it (audited)
+         * @description An agent already on the voice keeps it. Idempotent.
+         */
+        put: operations["offer_setup_voice_v1_ops_engine_setup__engine__voices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read one engine's voices from it again (audited) */
+        post: operations["refresh_setup_voices_v1_ops_engine_setup__engine__voices_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-setup/{engine}/voices/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hear one line in a voice, spoken by its provider on our key */
+        get: operations["setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which voice engine runs, whether each other one is ready, and the switch under way */
+        get: operations["read_engine_switch_v1_ops_engine_switch_get"];
+        put?: never;
+        /**
+         * Switch the voice engine, or go back, and start moving every agent (step-up, audited)
+         * @description New work goes to the chosen engine at once. Calls in progress finish where they are, and each agent is moved on its own, staying on its present engine until it is made and checked on the new one. Requires `X-Confirm-Action: switch_engine:<engine>`.
+         */
+        post: operations["start_engine_switch_v1_ops_engine_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Numbers in use that the engine in use cannot answer or call from */
+        get: operations["read_numbers_left_v1_ops_engine_switch_numbers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop moving agents; every agent goes on working where it is (step-up, audited) */
+        post: operations["pause_engine_switch_v1_ops_engine_switch_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What switching to this engine would move, and which numbers it cannot answer */
+        get: operations["preview_engine_switch_v1_ops_engine_switch_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go on moving the agents that are left (step-up, audited) */
+        post: operations["resume_engine_switch_v1_ops_engine_switch_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/engine-switch/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try again to move one agent, or every agent that could not be moved (audited) */
+        post: operations["retry_engine_switch_v1_ops_engine_switch_retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16043,6 +16362,63 @@ export interface paths {
          * @description Records the MONTHLY PLAN FEE a voice vendor invoiced this account, read off that invoice, as a NEW dated row for one IST billing month — a correction is a later attestation for the same month, never an edit, so the record of what we believed we were billed survives the correction that superseded it. Requires `X-Confirm-Action: attest_tts_plan_fee:<provider>:<month>`, bound to both so a header captured for one month cannot restate another. The figure is rupees for the whole month as a decimal string, quoted to the paisa. It is NOT the per-character price beside it and is never an input to what a call is metered at: it is published on the spend board against what our own meter attributed, and their difference is the allotment nobody spoke into. Only vendors billed as a monthly plan can be attested — a vendor whose synthesizer leg the engine buys and reports on every call has no invoice of ours to divide.
          */
         post: operations["attest_voice_plan_fee_v1_ops_tts_prices__provider__plan_fee_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/vendor-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Copies a vendor must be asked in writing to delete, and what was answered
+         * @description One row for each erasure and each vendor whose copy no API of ours can delete, with the sentence to send and the vendor's ids to quote. Deletions our code asks for and confirms itself are not here.
+         */
+        get: operations["read_vendor_deletions_v1_ops_vendor_deletions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/answered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record what the vendor answered, with the proof (audited)
+         * @description `confirmed`: the vendor wrote that the data is deleted. `refused`: it said it cannot. Final: an answer is never edited. Refused until the request is marked sent.
+         */
+        post: operations["mark_answered_v1_ops_vendor_deletions__tenant_id___task_id__answered_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/vendor-deletions/{tenant_id}/{task_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the written deletion request was sent (audited) */
+        post: operations["mark_sent_v1_ops_vendor_deletions__tenant_id___task_id__sent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18347,6 +18723,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** From Our Store */
+            from_our_store: boolean;
             /** Holders */
             holders: components["schemas"]["HolderKnowledgeOut"][];
         };
@@ -18452,12 +18830,14 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team";
+            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
             /** Items */
             items: components["schemas"]["AgentMistakeOut"][];
+            /** Shown */
+            shown: number;
             /** Window Days */
             window_days: number;
         };
@@ -18489,6 +18869,11 @@ export interface components {
              * @default false
              */
             caller_has_screen: boolean;
+            /**
+             * Caller Memory Available
+             * @default true
+             */
+            caller_memory_available: boolean;
             /** Caller Memory Enabled */
             caller_memory_enabled: boolean;
             /** Caller Memory Notice Line */
@@ -18508,7 +18893,7 @@ export interface components {
             /** Disclosure Line */
             disclosure_line: string;
             /** Engine */
-            engine: string;
+            engine: string | null;
             /** Engine Model Id */
             engine_model_id?: string | null;
             /** Engine Voice Id */
@@ -19395,6 +19780,13 @@ export interface components {
             /** Tone */
             tone?: ("info" | "success" | "warning" | "critical") | null;
         };
+        /** AnswerAddressOut */
+        AnswerAddressOut: {
+            /** Address */
+            address: string;
+            /** Hand Over Address */
+            hand_over_address: string;
+        };
         /**
          * AnswerIn
          * @description One answer, in the field its question's kind uses: `choices` for `choices` and
@@ -19415,6 +19807,16 @@ export interface components {
         AnswerQuestionIn: {
             /** Answer */
             answer: string;
+        };
+        /** AnsweredIn */
+        AnsweredIn: {
+            /** Note */
+            note: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "confirmed" | "refused";
         };
         /**
          * AnswersIn
@@ -20001,6 +20403,10 @@ export interface components {
          * @description What was bought, and what it will cost every month until it is given back.
          */
         BoughtNumberOut: {
+            /** Answered By Line */
+            answered_by_line: string | null;
+            /** Client Inr Per Month */
+            client_inr_per_month: string | null;
             /** E164 */
             e164: string;
             /** Engine Number Ref */
@@ -20354,8 +20760,16 @@ export interface components {
              * @enum {string}
              */
             country: "IN" | "US";
+            /**
+             * Direction
+             * @default both
+             * @enum {string}
+             */
+            direction: "inbound" | "outbound" | "both";
             /** E164 */
             e164: string;
+            /** Engine */
+            engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
             /** Monthly Price Usd */
             monthly_price_usd: number | string;
             /** Provider */
@@ -20606,6 +21020,9 @@ export interface components {
             live_state?: ("live" | "unreported") | null;
             /** Mistakes */
             mistakes: components["schemas"]["CallMistakeOut"][];
+            mistakes_script: components["schemas"]["CallFixScriptOut"] | null;
+            /** Mistakes Shown */
+            mistakes_shown: number;
             /** Moments */
             moments: components["schemas"]["CallMomentOut"][];
             /** Next Step */
@@ -20683,6 +21100,25 @@ export interface components {
             answered?: string | null;
             /** Not Reached */
             not_reached?: string | null;
+        };
+        /**
+         * CallFixScriptOut
+         * @description The script a fix of this call's mistakes goes in: the inbound line it rang through,
+         *     else its campaign (a campaign's Test call included).
+         */
+        CallFixScriptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line";
+            /** Name */
+            name: string;
         };
         /** CallFollowUpIn */
         CallFollowUpIn: {
@@ -20798,6 +21234,8 @@ export interface components {
             filler_line_max_chars: number;
             /** Filler Lines Max */
             filler_lines_max: number;
+            /** Not Followed */
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Nudge After Max S */
             nudge_after_max_s: number;
             /** Nudge After Min S */
@@ -21091,7 +21529,7 @@ export interface components {
              * Fix
              * @enum {string}
              */
-            fix: "repaired" | "repairing" | "told";
+            fix: "repaired" | "repairing" | "in_script" | "told" | "agent_repaired";
             /** Instead */
             instead: string;
             /** Kind */
@@ -21114,7 +21552,9 @@ export interface components {
          *
          *     `source` says how much to trust the TURN: a `derived` marker was found by matching a
          *     captured value or the opt-out detector, a `model` one is a suggestion from an unscored
-         *     model (D-36) and the screen says "Suggested". `precision` says how much to trust the
+         *     model (D-36). The screen does not show it: `label` is the owner's sentence for the
+         *     moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
+         *     `precision` says how much to trust the
          *     TIME: `approximate` when the turn's time is the voice platform's rough position
          *     (ENGINE=thinnest), shown as "~0:21" and played from a couple of seconds earlier.
          */
@@ -22459,6 +22899,8 @@ export interface components {
              * Format: uuid
              */
             call_id: string;
+            /** Can End */
+            can_end: boolean;
             /** Duration S */
             duration_s: number | null;
             /** Has Recording */
@@ -22588,11 +23030,13 @@ export interface components {
          * Capability
          * @description One yes/no judgement about what the business does with its callers.
          *
-         *     `applies` is None only in the UNKNOWN profile (`Capabilities.unknown`): no run has judged
-         *     this account yet. A judged answer is always True or False with a reason
-         *     (`capability_problems`). `reason` comes before `applies` so the model writes its grounds
-         *     before its verdict: in JSON generated left to right, a reason written after the verdict
-         *     cannot inform it.
+         *     `applies` is None when nothing the business says shows it: no run has judged the account
+         *     yet (`Capabilities.unknown`), or the run found no words of the owner's that settle it, or
+         *     gave a verdict whose quoted evidence the code could not find in the owner's details
+         *     (`apps/workers/business_copy.ground_capabilities`). A verdict of True or False always
+         *     carries a reason (`capability_problems`). `reason` comes before `applies` so the model
+         *     writes its grounds before its verdict: in JSON generated left to right, a reason written
+         *     after the verdict cannot inform it.
          */
         Capability: {
             /** Applies */
@@ -23492,6 +23936,8 @@ export interface components {
         ClientVoiceTuningOptionsOut: {
             /** Emotions */
             emotions: string[];
+            /** Not Followed */
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Previews Per Day */
             previews_per_day: number;
             /** Speed Max */
@@ -27233,6 +27679,19 @@ export interface components {
             /** Window Unreachable */
             window_unreachable: number;
         };
+        /** EngineLeftOut */
+        EngineLeftOut: {
+            /** Documents */
+            documents: number;
+            /** Numbers */
+            numbers: number;
+            /** Numbers In Use */
+            numbers_in_use: number;
+            /** Routes */
+            routes: number;
+            /** Working */
+            working: number;
+        };
         /** EngineMinutePriceAttestIn */
         EngineMinutePriceAttestIn: {
             /** Effective From */
@@ -27258,6 +27717,10 @@ export interface components {
             inr_per_min: string | null;
             /** Inr Per Min With Fee */
             inr_per_min_with_fee: string | null;
+            /** Published Parts */
+            published_parts: components["schemas"]["MinutePartOut"][];
+            /** Published Total Inr */
+            published_total_inr: string | null;
             /** Rate Key */
             rate_key: string;
             /** Sold As */
@@ -27273,6 +27736,10 @@ export interface components {
             as_of: string;
             /** Costs */
             costs: components["schemas"]["CostAttestationOut"][];
+            /** Engine In Use */
+            engine_in_use: string;
+            /** Parts Read On */
+            parts_read_on: string;
             /** Prices */
             prices: components["schemas"]["EngineMinutePriceOut"][];
         };
@@ -27432,7 +27899,7 @@ export interface components {
             /** Disclosure Applied */
             disclosure_applied: boolean | null;
             /** Engine */
-            engine: string;
+            engine: string | null;
             /** Engine Agent Ref */
             engine_agent_ref: string | null;
             /** Handoff Applied */
@@ -27454,6 +27921,29 @@ export interface components {
             truthful_answer_applied: boolean | null;
             /** Voice Applied */
             voice_applied: boolean | null;
+        };
+        /** EngineSwitchIn */
+        EngineSwitchIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "fake" | "thinnest" | "bolna" | "pipecat";
+        };
+        /** EngineSwitchOut */
+        EngineSwitchOut: {
+            /** Engines */
+            engines: components["schemas"]["SwitchEngineOut"][];
+            /** Locked By Environment */
+            locked_by_environment: boolean;
+            run: components["schemas"]["SwitchRunOut"] | null;
+            /**
+             * Selected
+             * @enum {string}
+             */
+            selected: "fake" | "thinnest" | "bolna" | "pipecat";
         };
         /** EntryChangeIn */
         EntryChangeIn: {
@@ -28492,6 +28982,55 @@ export interface components {
             window: string | null;
         };
         /**
+         * FleetSpeechHealOut
+         * @description One agent's speech-habit block (D-1089): kinds, state and counts, never its words.
+         */
+        FleetSpeechHealOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /** Block Chars */
+            block_chars: number;
+            /** Calls Watched */
+            calls_watched: number;
+            /** Client Slug */
+            client_slug: string;
+            /** Ended Because */
+            ended_because: ("came_back" | "worse") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kinds */
+            kinds: string[];
+            /** Labels */
+            labels: string[];
+            /** Settled At */
+            settled_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "watching" | "fixed" | "rolled_back";
+        };
+        /** FleetSpeechHealsOut */
+        FleetSpeechHealsOut: {
+            /** Items */
+            items: components["schemas"]["FleetSpeechHealOut"][];
+            /** Window Days */
+            window_days: number;
+        };
+        /**
          * FleetSpendOut
          * @description GET /v1/admin/spend — every live client's month, worst margin first.
          *
@@ -28875,11 +29414,8 @@ export interface components {
         ForgetCallerOut: {
             /** Already Open */
             already_open: boolean;
-            /**
-             * Engine Memory Cleared
-             * @constant
-             */
-            engine_memory_cleared: false;
+            /** Engine Memory Cleared */
+            engine_memory_cleared: boolean;
             /**
              * Request Id
              * Format: uuid
@@ -29549,6 +30085,23 @@ export interface components {
             items: components["schemas"]["HeldLeadOut"][];
         };
         /**
+         * HeldNumberOut
+         * @description A number our account holds that no client has.
+         */
+        HeldNumberOut: {
+            /** E164 */
+            e164: string;
+            /** Monthly Rental Usd */
+            monthly_rental_usd: string | null;
+            /** Provider */
+            provider: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "140" | "160" | "standard";
+        };
+        /**
          * HeldTenantOut
          * @description One account waiting on a human — and nothing about anyone at that account.
          */
@@ -29671,7 +30224,7 @@ export interface components {
              * Caller Memory
              * @enum {string}
              */
-            caller_memory: "off" | "kept_by_engine";
+            caller_memory: "off" | "kept_by_engine" | "from_our_calls";
             /** Changed Since Publish */
             changed_since_publish: boolean | null;
             /** Documents */
@@ -29870,8 +30423,12 @@ export interface components {
             note: string;
             /** Offered */
             offered: number;
+            /** Own Keys */
+            own_keys: boolean;
             /** Plan Note */
             plan_note: string | null;
+            /** Platform */
+            platform: string;
             /**
              * Scope
              * @enum {string}
@@ -33287,6 +33844,22 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * MinutePartOut
+         * @description One vendor's published part of a minute on an engine that runs on our own keys.
+         */
+        MinutePartOut: {
+            /** Inr Per Min */
+            inr_per_min: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note: string | null;
+            /** Published */
+            published: string;
+            /** Source */
+            source: string;
+        };
         /** MistakeFixIn */
         MistakeFixIn: {
             /** Note */
@@ -33418,6 +33991,24 @@ export interface components {
             prices: components["schemas"]["ModelPriceOut"][];
             /** Tts Prices */
             tts_prices: components["schemas"]["TtsPriceOut"][];
+        };
+        /** MoveOneIn */
+        MoveOneIn: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** MoveOneOut */
+        MoveOneOut: {
+            /** Moved */
+            moved: boolean;
         };
         /** MoveOut */
         MoveOut: {
@@ -33620,6 +34211,25 @@ export interface components {
             unread: boolean;
         };
         /**
+         * NumberAccountOut
+         * @description One account of ours a client can be given a number from.
+         */
+        NumberAccountOut: {
+            /** Answering Blocked */
+            answering_blocked: string | null;
+            /** Buying Blocked */
+            buying_blocked: string | null;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+            /** In Use */
+            in_use: boolean;
+            /** Label */
+            label: string;
+        };
+        /**
          * NumberAgentIn
          * @description Which agent answers this number — or `null`, which detaches it.
          *
@@ -33666,6 +34276,8 @@ export interface components {
         };
         /** NumberCreatedOut */
         NumberCreatedOut: {
+            /** Answered By Line */
+            answered_by_line?: string | null;
             /** Dlt Status */
             dlt_status: string;
             /** E164 */
@@ -35953,7 +36565,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "plivo" | "thinnest";
+            provider: "plivo" | "thinnest" | "bolna" | "pipecat";
             /** Purpose */
             purpose?: string | null;
             /**
@@ -39359,6 +39971,8 @@ export interface components {
             key: string;
             /** Last Four */
             last_four: string;
+            /** Ours Also Goes */
+            ours_also_goes: string | null;
             /** Shadowed By Env */
             shadowed_by_env: boolean;
             /** Testable */
@@ -39384,9 +39998,9 @@ export interface components {
          * SecretTestOut
          * @description The vendor's verdict, in OUR vocabulary.
          *
-         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the
-         *     last two are deliberately NOT collapsed into a failure: "we could not check this" and
-         *     "the vendor said no" send an operator to different systems.
+         *     `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
+         *     `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we could
+         *     not check this" and "the vendor said no" send an operator to different systems.
          */
         SecretTestOut: {
             /** Candidate Last Four */
@@ -39399,7 +40013,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "accepted" | "rejected" | "unreachable" | "no_probe";
+            outcome: "accepted" | "rejected" | "unreachable" | "incomplete" | "no_probe";
             /** Status */
             status: number | null;
             /** Verified */
@@ -39446,6 +40060,11 @@ export interface components {
             not_sent?: string | null;
             /** Sent */
             sent?: string | null;
+        };
+        /** SentIn */
+        SentIn: {
+            /** Reference */
+            reference?: string | null;
         };
         /**
          * SentNowOut
@@ -39703,6 +40322,80 @@ export interface components {
              * @default true
              */
             stop_on_won_lost: boolean;
+        };
+        /** SetupAgentOut */
+        SetupAgentOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Client */
+            client: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** SetupAgentsOut */
+        SetupAgentsOut: {
+            /** Agents */
+            agents: components["schemas"]["SetupAgentOut"][];
+        };
+        /** SetupCheckOut */
+        SetupCheckOut: {
+            /** Results */
+            results: components["schemas"]["SetupProbeOut"][];
+        };
+        /** SetupLanguageOut */
+        SetupLanguageOut: {
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+        };
+        /** SetupProbeOut */
+        SetupProbeOut: {
+            /** Label */
+            label: string;
+            /** Ok */
+            ok: boolean;
+            /** Said */
+            said: string;
+        };
+        /** SetupVoiceIn */
+        SetupVoiceIn: {
+            /** Offered */
+            offered: boolean;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** SetupVoiceOut */
+        SetupVoiceOut: {
+            /** Gender */
+            gender: string | null;
+            /** Label */
+            label: string;
+            /** Language */
+            language: string | null;
+            /** Offered */
+            offered: boolean;
+            /** Voice Id */
+            voice_id: string;
+        };
+        /** SetupVoicesOut */
+        SetupVoicesOut: {
+            /** Languages */
+            languages: components["schemas"]["SetupLanguageOut"][];
+            /** Offered */
+            offered: number;
+            /** Samples */
+            samples: boolean;
+            /** Voices */
+            voices: components["schemas"]["SetupVoiceOut"][];
         };
         /** SheetEndpointOut */
         SheetEndpointOut: {
@@ -41152,10 +41845,224 @@ export interface components {
             /** Phone */
             phone: string | null;
         };
+        /** SwitchAgentOut */
+        SwitchAgentOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Blocked */
+            blocked: string | null;
+            /** Campaigns */
+            campaigns: number;
+            /** Client */
+            client: string;
+            /** Language */
+            language: string | null;
+            /** Lines */
+            lines: number;
+            /** New Voice */
+            new_voice: string | null;
+            /** New Voice Language */
+            new_voice_language: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Voice */
+            voice: string | null;
+        };
+        /** SwitchCheckOut */
+        SwitchCheckOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            /** Credentials */
+            credentials: string[];
+            /** Gives Address */
+            gives_address: boolean;
+            /** Label */
+            label: string;
+            /** Missing */
+            missing: string | null;
+            /** Model */
+            model: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Panel */
+            panel: ("data_use" | "model_price" | "price" | "voices") | null;
+            /** Settings */
+            settings: string[];
+        };
+        /** SwitchEngineOut */
+        SwitchEngineOut: {
+            /** Agents */
+            agents: number;
+            /** Checks */
+            checks: components["schemas"]["SwitchCheckOut"][];
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** Held */
+            held: boolean;
+            /** Held Since */
+            held_since: string | null;
+            /** Label */
+            label: string;
+            /** Left Behind */
+            left_behind: number;
+            /** Ready */
+            ready: boolean;
+            /** Selected */
+            selected: boolean;
+        };
+        /** SwitchFailureOut */
+        SwitchFailureOut: {
+            /** Agent */
+            agent: string | null;
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Client */
+            client: string | null;
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Trying */
+            trying: boolean;
+        };
         /** SwitchIn */
         SwitchIn: {
             /** On */
             on: boolean;
+        };
+        /** SwitchNumberOut */
+        SwitchNumberOut: {
+            /** Answered By */
+            answered_by: string | null;
+            /** Calls For */
+            calls_for: string | null;
+            /** Client */
+            client: string;
+            /** E164 */
+            e164: string;
+            /** Held By */
+            held_by: string;
+            /**
+             * Number Id
+             * Format: uuid
+             */
+            number_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+        };
+        /** SwitchNumbersOut */
+        SwitchNumbersOut: {
+            /** Numbers */
+            numbers: components["schemas"]["SwitchNumberOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SwitchPreviewOut */
+        SwitchPreviewOut: {
+            /** Agents */
+            agents: components["schemas"]["SwitchAgentOut"][];
+            /** Agents Total */
+            agents_total: number;
+            /** Calls Running */
+            calls_running: number;
+            /** Numbers */
+            numbers: components["schemas"]["SwitchNumberOut"][];
+            /** Numbers Total */
+            numbers_total: number;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** To Label */
+            to_label: string;
+            /** Trial Number Left */
+            trial_number_left: string | null;
+        };
+        /** SwitchRetryIn */
+        SwitchRetryIn: {
+            /** Agent Id */
+            agent_id?: string | null;
+        };
+        /** SwitchRetryOut */
+        SwitchRetryOut: {
+            /** Queued */
+            queued: number;
+        };
+        /** SwitchRunOut */
+        SwitchRunOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failures */
+            failures: components["schemas"]["SwitchFailureOut"][];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * From Engine
+             * @enum {string}
+             */
+            from_engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** From Label */
+            from_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Moved */
+            moved: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "paused" | "done" | "cancelled";
+            /**
+             * To Engine
+             * @enum {string}
+             */
+            to_engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            /** To Label */
+            to_label: string;
+            /** Total */
+            total: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** TeachItemIO */
         TeachItemIO: {
@@ -41761,6 +42668,8 @@ export interface components {
             engine_linked: boolean;
             /** Engine Owned */
             engine_owned: boolean;
+            /** Held By */
+            held_by?: string | null;
             /**
              * Id
              * Format: uuid
@@ -41788,6 +42697,11 @@ export interface components {
             series: string;
             /** Silent Reason */
             silent_reason?: string | null;
+            /**
+             * Usable Now
+             * @default true
+             */
+            usable_now: boolean;
         };
         /** TenantNumbersCountOut */
         TenantNumbersCountOut: {
@@ -43156,6 +44070,8 @@ export interface components {
             /** Engine Uses It */
             engine_uses_it: boolean;
             line: components["schemas"]["TrialLineOut"] | null;
+            /** Platform */
+            platform: string;
         };
         /**
          * TrialOut
@@ -44143,6 +45059,72 @@ export interface components {
             weight_bp: number;
         };
         /**
+         * VendorDeletionOut
+         * @description One copy a vendor was, or must be, asked to delete.
+         */
+        VendorDeletionOut: {
+            /** Answered At */
+            answered_at: string | null;
+            /** Ask */
+            ask: string;
+            /** Client */
+            client: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Holder */
+            holder: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Processor
+             * @enum {string}
+             */
+            processor: "voice_engine_manual" | "telephony" | "speech" | "llm";
+            /** Requested At */
+            requested_at: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "one_person" | "everything";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "requested" | "confirmed" | "refused";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Vendor Reference */
+            vendor_reference: string | null;
+            /** Vendor Refs */
+            vendor_refs: string[];
+        };
+        /** VendorDeletionsOut */
+        VendorDeletionsOut: {
+            /** Answered */
+            answered: components["schemas"]["VendorDeletionOut"][];
+            /** Answered Shown Days */
+            answered_shown_days: number;
+            /** Waiting */
+            waiting: components["schemas"]["VendorDeletionOut"][];
+        };
+        /**
          * VerificationAck
          * @description What the provider is told. Deliberately says nothing about the tenant or the
          *     person — an ack is read by whoever can reach the endpoint, which is everyone.
@@ -44643,6 +45625,8 @@ export interface components {
             emotions: string[];
             /** Models */
             models: string[];
+            /** Not Followed */
+            not_followed: ("background_sound" | "emotion" | "filler_lines" | "keeps_asking" | "loudness" | "reask" | "turn_detection" | "waits_for_hello")[];
             /** Old Model */
             old_model: string;
             /** Preview Text Max Chars */
@@ -48642,6 +49626,68 @@ export interface operations {
             };
         };
     };
+    read_number_accounts_v1_admin_numbers_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberAccountOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_held_numbers_v1_admin_numbers_accounts__engine__held_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                engine: "plivo" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldNumberOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     available_numbers_v1_admin_numbers_available_get: {
         parameters: {
             query?: {
@@ -48649,6 +49695,8 @@ export interface operations {
                 pattern?: string | null;
                 provider?: string | null;
                 limit?: number;
+                /** @description The account to search in. */
+                engine?: ("plivo" | "thinnest" | "bolna" | "pipecat") | null;
             };
             header?: never;
             path?: never;
@@ -48883,7 +49931,10 @@ export interface operations {
     };
     release_number_v1_admin_numbers_tenants__tenant_id___number_id__release_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep the number in our account. */
+                keep?: boolean;
+            };
             header?: {
                 "x-confirm-action"?: string | null;
             };
@@ -73221,6 +74272,38 @@ export interface operations {
             };
         };
     };
+    list_fleet_speech_heals_v1_ops_call_mistakes_speech_heals_get: {
+        parameters: {
+            query?: {
+                /** @description How many to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetSpeechHealsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post: {
         parameters: {
             query?: never;
@@ -73937,6 +75020,552 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineModelBandOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    agents_on_engine_v1_ops_engine_setup__engine__agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupAgentsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    move_one_agent_v1_ops_engine_setup__engine__agents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveOneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveOneOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_answer_address_v1_ops_engine_setup__engine__answer_address_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerAddressOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_engine_setup_v1_ops_engine_setup__engine__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCheckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    engine_is_gone_v1_ops_engine_setup__engine__gone_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLeftOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    left_on_engine_v1_ops_engine_setup__engine__left_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLeftOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    setup_voices_v1_ops_engine_setup__engine__voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    offer_setup_voice_v1_ops_engine_setup__engine__voices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupVoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    refresh_setup_voices_v1_ops_engine_setup__engine__voices_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupVoicesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get: {
+        parameters: {
+            query: {
+                voice_id: string;
+                language: string;
+            };
+            header?: never;
+            path: {
+                engine: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_engine_switch_v1_ops_engine_switch_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    start_engine_switch_v1_ops_engine_switch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_numbers_left_v1_ops_engine_switch_numbers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchNumbersOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    pause_engine_switch_v1_ops_engine_switch_pause_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    preview_engine_switch_v1_ops_engine_switch_preview_get: {
+        parameters: {
+            query: {
+                to: "fake" | "thinnest" | "bolna" | "pipecat";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchPreviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resume_engine_switch_v1_ops_engine_switch_resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineSwitchOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_engine_switch_v1_ops_engine_switch_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchRetryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchRetryOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -75480,6 +77109,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TtsPlanFeeWriteOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_vendor_deletions_v1_ops_vendor_deletions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDeletionsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_answered_v1_ops_vendor_deletions__tenant_id___task_id__answered_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnsweredIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_sent_v1_ops_vendor_deletions__tenant_id___task_id__sent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

@@ -1,0 +1,187 @@
+"""What the model wrote, made fit to be said, one sentence at a time before the voice has it.
+
+Two jobs. `said_aloud` is the deterministic speaking rules every other writer is held to
+(`calevate_shared.spoken_guard`): markdown, brackets and web prefixes the voice would read out
+mark by mark, a respect word said twice, and the founder's list of textbook words. `LeakCheck`
+is the enforcement half of D-674: a reply that begins to recite the platform's own rules, or a
+tool's name or an internal id, is not said. It catches verbatim text only; a paraphrase or a
+translation is the prompt's job.
+
+The sentence is cut here rather than inside the voice service, which holds each sentence until
+it ends either way, so the check costs its own running time (about half a millisecond).
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Awaitable, Callable, Iterable
+from typing import Final
+
+from calevate_shared.engine import (
+    CLIENT_SCRIPT_CLOSE,
+    CLIENT_SCRIPT_OPEN,
+    PLATFORM_RULES_TAIL_HEADER,
+)
+from calevate_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
+from loguru import logger
+from pipecat.frames.frames import (
+    Frame,
+    FunctionCallsStartedFrame,
+    InterruptionFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+)
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.utils.text.base_text_aggregator import TextType
+from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
+
+from voice_worker.ledger import CallLedger
+from voice_worker.providers import Sentence
+
+#: Consecutive words in common with the platform's rules that make a sentence a recital.
+_RUN: Final = 10
+_UUID: Final = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
+_CODE: Final = re.compile(r"(?<![\w@.])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w@])")
+_SPACES: Final = re.compile(r"[^\S\n]{2,}")
+#: Emoji variation selectors, which are marks (Mn) like an Indian vowel sign is.
+_SELECTORS: Final = {0xFE0E: None, 0xFE0F: None}
+
+
+def said_aloud(text: str, language: str) -> str:
+    """`text` as the voice should have it; empty when nothing in it is speech."""
+    out = honorific_once(said_as_read(text))
+    # Pictures and leftover marks: the voice names them or stumbles on them.
+    out = "".join(
+        " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
+        for ch in out.translate(_SELECTORS)
+    )
+    out = _SPACES.sub(" ", spoken_swapped(out, language)).strip()
+    return out if any(ch.isalnum() for ch in out) else ""
+
+
+def _words(text: str) -> list[str]:
+    """Casefolded words with the punctuation around them gone. Split on spaces, because `\\w`
+    does not match an Indian vowel sign and would cut the words apart."""
+    words = []
+    for raw in text.split():
+        word = raw.strip("".join(ch for ch in raw if unicodedata.category(ch)[0] in "PS"))
+        if word:
+            words.append(word.casefold())
+    return words
+
+
+def _runs(text: str) -> Iterable[tuple[str, ...]]:
+    words = _words(text)
+    return (tuple(words[i : i + _RUN]) for i in range(len(words) - _RUN + 1))
+
+
+class LeakCheck:
+    """What this call's agent may not recite: the platform's rules, and not the business's own
+    script, which holds the facts and lines it is there to say. The truthful answers about
+    being an AI and being recorded are left out too, because it must give them."""
+
+    def __init__(self, prompt: str, first_words: str, tool_names: Iterable[str]) -> None:
+        rules = prompt[: prompt.rfind(PLATFORM_RULES_TAIL_HEADER)] if prompt else ""
+        before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
+        parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
+        # English only: the rules are written in it, and a run in another language is one of
+        # the example lines the agent is shown so that it will speak like them.
+        self._rules = {
+            run
+            for part in parts
+            for run in _runs(part.replace(first_words, "\n") if first_words else part)
+            if all(word.isascii() for word in run)
+        }
+        self._names = tuple(tool_names)
+
+    def recites(self, sentence: str) -> bool:
+        return any(run in self._rules for run in _runs(sentence))
+
+    def names_our_parts(self, sentence: str) -> bool:
+        return bool(
+            _UUID.search(sentence)
+            or _CODE.search(sentence)
+            or any(name in sentence for name in self._names)
+        )
+
+
+class SpokenGuard(FrameProcessor):
+    """Between the model and the voice: text in, finished sentences out."""
+
+    def __init__(
+        self,
+        *,
+        ledger: CallLedger,
+        leak: LeakCheck,
+        language: str,
+        cannot_share: str,
+        on_start: Callable[[], int],
+        on_speech: Callable[[int], None],
+        on_end: Callable[[int, bool, bool], Awaitable[None]],
+    ) -> None:
+        super().__init__(name="spoken-guard")
+        self._ledger = ledger
+        self._leak = leak
+        self._language = language
+        self._cannot_share = cannot_share
+        self._on_start = on_start
+        self._on_speech = on_speech
+        self._on_end = on_end
+        self._sentences = SimpleTextAggregator(language=language.split("-")[0])
+        self._reply: int | None = None
+        self._anchor = 0
+        self._spoke = False
+        self._called = False
+        self._silenced = False
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if isinstance(frame, LLMTextFrame):
+            self._ledger.first_token()
+            async for piece in self._sentences.aggregate(frame.text):
+                await self._release(piece.text)
+            return
+        if isinstance(frame, InterruptionFrame):
+            await self._sentences.handle_interruption()
+            self._reply = None
+        elif isinstance(frame, LLMFullResponseStartFrame):
+            await self._sentences.reset()
+            self._reply = self._on_start()
+            self._anchor = self._ledger.anchor()
+            self._spoke = self._called = self._silenced = False
+        elif isinstance(frame, FunctionCallsStartedFrame):
+            self._called = True
+        elif isinstance(frame, LLMFullResponseEndFrame) and self._reply is not None:
+            rest = await self._sentences.flush()
+            if rest is not None:
+                await self._release(rest.text)
+            reply, self._reply = self._reply, None
+            await self.push_frame(frame, direction)
+            await self._on_end(reply, self._spoke, self._called)
+            return
+        await self.push_frame(frame, direction)
+
+    async def _release(self, written: str) -> None:
+        if self._reply is None or self._silenced:
+            return
+        if self._leak.recites(written):
+            logger.bind(words=len(written.split())).warning("reply_recited_rules")
+            self._silenced = True
+            await self._say(self._cannot_share)
+        elif self._leak.names_our_parts(written):
+            logger.bind(words=len(written.split())).warning("reply_named_our_parts")
+        else:
+            text = said_aloud(written, self._language)
+            if text:
+                await self._say(text)
+
+    async def _say(self, text: str) -> None:
+        self._spoke = True
+        if self._reply is not None:
+            self._on_speech(self._reply)
+        await self.push_frame(Sentence(text=text, text_type=TextType.SENTENCE, anchor=self._anchor))
+
+
+__all__ = ["LeakCheck", "SpokenGuard", "said_aloud"]

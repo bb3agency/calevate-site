@@ -22,6 +22,7 @@ import { AuthProblemNotice } from "@/components/authn/fields";
 import { OtpInput } from "@/components/interior/otp-input";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
+import { codeWasJustSent } from "@/lib/authn/problems";
 import { useCountdown } from "@/lib/authn/useCountdown";
 
 export function EmailVerificationPanel({
@@ -46,6 +47,9 @@ export function EmailVerificationPanel({
       setCode("");
       setSent(true);
       setResendReadyAt(Date.now() + OTP_RESEND_COOLDOWN_MS);
+    },
+    onError: (refused) => {
+      if (codeWasJustSent(refused)) setSent(true);
     },
   });
 

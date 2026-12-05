@@ -22,9 +22,10 @@ another month for it:
   release-phone-number.md:7, :461-464). There is no cool-off in our own workspace: the founder
   declined paying a renewal to keep one.
 
-Which numbers: those we rented in the client's OWN workspace (`engine_owned`, a vendor handle
-naming that workspace). A number held in our developer workspace and lent to a client for
-testing is not the client's to lose; it stays an operator's to release (`releasable_by`).
+Which numbers: every one we rent for the client, on whichever platform holds it, the one in use
+or not (D-1097). Where a platform gives each client a workspace, only those in the client's OWN
+one (a vendor handle naming it): a number held in our developer workspace and lent to a client
+for testing is not the client's to lose; it stays an operator's to release (`releasable_by`).
 
 This module writes rows only. The vendor calls (reading the rent day, detaching, releasing)
 and the emails are the hold job's, `apps/workers/number_holds.py`, which every writer here
@@ -41,6 +42,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 from uuid import UUID
 
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,13 +51,13 @@ from apps.api.billing.number_rental import add_months, is_prepaid
 from apps.api.billing.plans import IST
 from apps.api.billing.service import get_balance
 from apps.api.billing.trials import trial_billing_active
-from apps.api.campaigns.engine_numbers import engine_number_provider, releasable_by
+from apps.api.campaigns.engine_numbers import releasable_by
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.closure import read_closure
-from apps.api.tenancy.engine_workspace import read_workspace_state
+from apps.api.tenancy.engine_workspace import WORKSPACE_ENGINES, read_workspace_state
 
 log = get_logger(__name__)
 
@@ -198,9 +200,10 @@ async def stopped_reason(
 # --- the rows ---------------------------------------------------------------------------
 
 _HOLDABLE: Final = (
-    "SELECT n.id, n.engine_number_ref FROM phone_numbers n WHERE n.engine_owned "
+    "SELECT n.id, n.engine_number_ref, n.provider FROM phone_numbers n WHERE n.engine_owned "
     "AND n.released_at IS NULL AND n.engine_number_ref IS NOT NULL "
-    f"AND n.provider = :provider AND NOT {number_on_hold_sql('n')} ORDER BY n.created_at, n.id"
+    f"AND n.provider = ANY(:providers) AND NOT {number_on_hold_sql('n')} "
+    "ORDER BY n.created_at, n.id"
 )
 
 _PLACE: Final = (
@@ -214,17 +217,18 @@ _PLACE: Final = (
 async def place_holds(
     session: AsyncSession, *, tenant_id: UUID, reason: NumberHoldReason
 ) -> list[UUID]:
-    """Hold every number this tenant rents in its own workspace that is not held already.
-    In the caller's transaction; the vendor work follows from `queue_hold_settlement`.
-    Returns the numbers newly held."""
-    provider = engine_number_provider()
-    if provider is None:
-        return []
+    """Hold every number this tenant rents through us that is not held already. In the caller's
+    transaction; the vendor work follows from `queue_hold_settlement`. Returns the numbers
+    newly held."""
     own = (await read_workspace_state(session, tenant_id)).workspace_id
-    rows = (await session.execute(text(_HOLDABLE), {"provider": provider})).all()
+    rows = (
+        await session.execute(text(_HOLDABLE), {"providers": list(ENGINE_NUMBER_PROVIDER.values())})
+    ).all()
     placed: list[UUID] = []
-    for number_id, ref in rows:
-        if not releasable_by(str(ref), own_workspace=own, by_admin=False):
+    for number_id, ref, provider in rows:
+        if engine_holding(provider) in WORKSPACE_ENGINES and not releasable_by(
+            str(ref), own_workspace=own, by_admin=False
+        ):
             continue
         inserted = (
             await session.execute(
@@ -261,12 +265,13 @@ class OpenHold:
     detached: bool
     recorded_at: datetime
     number_released: bool
+    provider: str | None
 
 
 _OPEN: Final = (
     "SELECT h.id, h.number_id, n.engine_number_ref, h.reason, h.held_at, h.release_at, "
-    "h.remind_at, h.detached_at IS NOT NULL, n.created_at, n.released_at IS NOT NULL "
-    "FROM phone_number_holds h JOIN phone_numbers n ON n.id = h.number_id "
+    "h.remind_at, h.detached_at IS NOT NULL, n.created_at, n.released_at IS NOT NULL, "
+    "n.provider FROM phone_number_holds h JOIN phone_numbers n ON n.id = h.number_id "
     "WHERE h.ended_at IS NULL ORDER BY h.held_at, h.id"
 )
 
@@ -285,6 +290,7 @@ async def open_holds(session: AsyncSession) -> list[OpenHold]:
             detached=bool(r[7]),
             recorded_at=r[8],
             number_released=bool(r[9]),
+            provider=r[10],
         )
         for r in (await session.execute(text(_OPEN))).all()
     ]

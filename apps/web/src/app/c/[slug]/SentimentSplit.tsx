@@ -4,8 +4,8 @@ import { DonutChart } from "@/components/arc/donut-chart";
 import { formatCount } from "@/components/ui";
 
 import { lookup } from "@/lib/lookup";
+import { sentimentWord } from "@/lib/callReview";
 
-import { outcomeWords } from "./OutcomeSplit";
 
 /**
  * Each mood in the colour of what it means, whichever is largest this week: green for
@@ -34,7 +34,7 @@ export function SentimentSplit({ split }: { split: Record<string, number> }) {
       hideTitle
       description="Calls we rated in the last 7 days"
       labelColumn="Caller mood"
-      segments={rows.map(([mood, count]) => ({ label: outcomeWords(mood), value: count, color: lookup(MOOD_COLOR, mood) }))}
+      segments={rows.map(([mood, count]) => ({ label: sentimentWord(mood), value: count, color: lookup(MOOD_COLOR, mood) }))}
       centerValue={formatCount(total)}
       centerLabel={total === 1 ? "call rated" : "calls rated"}
       size={140}

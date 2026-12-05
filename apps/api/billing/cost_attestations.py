@@ -1,6 +1,6 @@
 """Cost inputs an operator attests that are not a per-minute engine price (D-840).
 
-Three subjects, each effective-dated in `platform_cost_attestations` and read at the instant
+Each subject is effective-dated in `platform_cost_attestations` and read at the instant
 the cost was incurred, never as a code constant:
 
 * `thinnest_topup_fee` — the voice platform's wallet top-up fee, a FRACTION added to every
@@ -15,6 +15,13 @@ the cost was incurred, never as a code constant:
   month, in RUPEES, before the top-up fee: the plan rate its number search quotes
   (snapshots/2026-10-19/pages/api-reference/phone-numbers/search-available-phone-numbers.md:7,
   "each with its monthly rent at your plan's rate"). Not seeded.
+* `bolna_number_month`, `carrier_number_month` — the same for a number rented at Bolna, and at
+  the phone carrier our own call loop runs on (D-1097). Not seeded: Plivo publishes ₹200 a month
+  for a domestic number (https://www.plivo.com/voice/pricing/in/, read 2 Dec 2026) and Bolna's
+  number search quotes its own, and an operator attests what the invoice says.
+
+The engines that run on our own keys have no wallet fee subject: only Bolna's part of their
+minute passes through a wallet, so what loading it costs belongs in the attested rate.
 
 An absent subject is UNPRICED, never zero: the meter writes a NULL cost and alarms, and the
 floor names the missing input (hard rule 7).
@@ -29,13 +36,20 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Final, Literal, get_args
 
+from calevate_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError
 
-CostSubject = Literal["thinnest_topup_fee", "razorpay_topup_fee", "thinnest_number_month"]
+CostSubject = Literal[
+    "thinnest_topup_fee",
+    "razorpay_topup_fee",
+    "thinnest_number_month",
+    "bolna_number_month",
+    "carrier_number_month",
+]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
 #: Subjects that are a fraction of an amount (0 <= value < 1); the rest are rupees.
@@ -45,9 +59,20 @@ FRACTION_SUBJECTS: Final = frozenset({"thinnest_topup_fee", "razorpay_topup_fee"
 WALLET_TOPUP_FEE_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
     {"thinnest": "thinnest_topup_fee"}
 )
-#: The monthly rent of a number rented in each engine's own console.
+
+
+def _number_rent_subject(engine: str) -> CostSubject:
+    if engine == "thinnest":
+        return "thinnest_number_month"
+    if engine == "bolna":
+        return "bolna_number_month"
+    # Our own call loop rents from the phone carrier it runs on.
+    return "carrier_number_month"
+
+
+#: The monthly rent of a number rented for each engine: in its own console, or from the carrier.
 ENGINE_NUMBER_RENT_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
-    {"thinnest": "thinnest_number_month"}
+    {engine: _number_rent_subject(engine) for engine in sorted(SELECTABLE_ENGINES - {"fake"})}
 )
 #: The payment gateway's fee on a client's top-up.
 GATEWAY_FEE_SUBJECT: Final[CostSubject] = "razorpay_topup_fee"
@@ -58,6 +83,8 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "thinnest_topup_fee": "ThinnestAI wallet top-up fee",
         "razorpay_topup_fee": "Razorpay fee on a client's top-up",
         "thinnest_number_month": "ThinnestAI number rent, per month",
+        "bolna_number_month": "Bolna number rent, per month",
+        "carrier_number_month": "Phone carrier number rent, per month",
     }
 )
 

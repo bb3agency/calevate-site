@@ -206,7 +206,7 @@ describe("the needs-attention queue", () => {
     await screen.findByText("Your number was suspended");
     // Fails VISIBLE: the row is there and the unfamiliar kind is printed in place of the
     // copy we have not written yet. Hiding it would be this screen failing at its one job.
-    expect(container.textContent).toContain("number suspended");
+    expect(container.textContent).toContain("Number suspended");
     expect(container.textContent).toContain(
       "Your telecom operator suspended the line.",
     );

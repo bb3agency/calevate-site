@@ -137,6 +137,7 @@ from apps.workers.api_requests import (
 from apps.workers.api_requests import flush_api_requests, sweep_api_requests
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
+from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -200,6 +201,13 @@ from apps.workers.engine_signals import (
     ingest_engine_notice,
     ingest_engine_opt_out,
     ingest_engine_problem,
+)
+from apps.workers.engine_switch import (
+    move_agent_to_engine,
+    move_agents_to_engine,
+    refresh_left_engine_agent,
+    resume_engine_switch,
+    settle_left_engine_agents,
 )
 from apps.workers.engine_tenant_erasure import erase_tenant_at_engine
 from apps.workers.engine_webhooks import WEBHOOK_SWEEP_MINUTES, reconcile_engine_webhooks
@@ -382,6 +390,7 @@ from apps.workers.retired_line_strip import strip_retired_example_lines
 from apps.workers.script_heal import SWEEP_MINUTE as SCRIPT_HEAL_SWEEP_MINUTE
 from apps.workers.script_heal import repair_holder_script, sweep_script_heal
 from apps.workers.script_sim_gate import try_script_draft
+from apps.workers.speech_heal import heal_agent_speech, heal_speech_habits
 from apps.workers.starter_steps import write_starter_steps
 from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUTE
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
@@ -401,8 +410,18 @@ from apps.workers.trial_notices import (
     send_trial_ending_notices,
 )
 from apps.workers.trials import sweep_trials
+from apps.workers.voice_calls import PRUNE_HOUR as VOICE_CALL_PRUNE_HOUR
+from apps.workers.voice_calls import PRUNE_MINUTE as VOICE_CALL_PRUNE_MINUTE
+from apps.workers.voice_calls import SWEEP_MINUTES as VOICE_CALL_SWEEP_MINUTES
+from apps.workers.voice_calls import (
+    prune_voice_calls,
+    settle_carrier_event,
+    sweep_voice_calls,
+)
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
 from apps.workers.voice_comparison_key import push_voice_comparison_key
+from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
+from apps.workers.voice_loop_watch import watch_voice_loop
 from apps.workers.wallet_alerts import notify_low_balance
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
@@ -500,6 +519,9 @@ FUNCTIONS: list[Any] = [
         # Stored gaps and call mistakes read again after a check was narrowed (D-970),
         # from the outbox (migration a7d3e9c1f570, and again f5a9c3e1d7b2 for L5-05).
         recheck_call_quality,
+        # One agent's step of the speech-habit fix (D-1089), from the outbox, queued per
+        # agent and hour by the `heal_speech_habits` sweep.
+        heal_agent_speech,
         # Notes from outbound calls filed under the person called, not the business's own
         # number (L5-02), from the outbox (migration f5a9c3e1d7b2).
         refile_caller_memories,
@@ -581,6 +603,13 @@ FUNCTIONS: list[Any] = [
         # (`agents/live_apply.queue_live_apply`).
         apply_live_settings,
         apply_live_agent,
+        # D-1097. Every agent moved to the engine just selected, one at a time, one that could
+        # not be moved asked for again, and what a moved agent left answering a number on its
+        # old engine kept current. All from the outbox (`ops/engine_switch`,
+        # `agents/engine_moves`).
+        move_agents_to_engine,
+        move_agent_to_engine,
+        refresh_left_engine_agent,
         erase_engine_contact,
         # Calls' content deleted at the voice platform: retention and erasure (D-798).
         delete_engine_call_content,
@@ -616,6 +645,10 @@ FUNCTIONS: list[Any] = [
         # and by the operator's per-call action. Unregistered, both would report a re-copy
         # requested while nothing ran, until the platform deleted the only copy.
         recopy_call_recording,
+        # D-1097. What a phone company said about a call of our own loop, queued by
+        # voice-runtime's carrier callbacks. Unregistered, every call nobody answered
+        # would wait for the sweep.
+        settle_carrier_event,
         # D-841. One call's failed reading read again, queued by `sweep_failed_extractions`.
         reread_call_extraction,
         notify_hot_lead,
@@ -735,6 +768,8 @@ FUNCTIONS: list[Any] = [
         # D-946. A rotated Sarvam voice key, pushed to the voice-comparison workspace;
         # published by `ops/secret_routes.set_secret_route`.
         push_voice_comparison_key,
+        # A key saved in the console, put in Bolna's account (D-1097).
+        push_bolna_keys,
         # D-764. A rotated Google key, fanned out to every client workspace on our model,
         # one outbox job each; published by `ops/secret_routes.set_secret_route`.
         push_own_model_key,
@@ -1003,6 +1038,27 @@ CRON_JOBS = [
         traced_job(report_stalled_pipeline),
         walk=fleet_wide("one tenant_session per callable tenant"),
         minute={5, 35},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1097. Calls of our own loop whose ending nobody reported, asked of the phone
+    # company, and the nightly clearing of what their rows hold about a person.
+    _cron(
+        traced_job(sweep_voice_calls),
+        walk=bounded("one scan function over open calls, capped, plus a read per due call"),
+        minute=VOICE_CALL_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(watch_voice_loop),
+        walk=bounded("one existence check and one HTTP reading, taken twice when it is bad"),
+        minute=VOICE_LOOP_WATCH_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(prune_voice_calls),
+        walk=bounded("one scan function over settled calls, capped per batch"),
+        hour={VOICE_CALL_PRUNE_HOUR},
+        minute={VOICE_CALL_PRUNE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE COPILOT'S SEMANTIC DISTILLATION (migration d4a9c17e6b02). Daily at 03:25 IST
@@ -1357,6 +1413,22 @@ CRON_JOBS = [
         second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
+    # D-1097. An engine switch that stopped moving is put back on the queue, and what moved
+    # agents left on another engine is cleared up once nothing answers there.
+    _cron(
+        traced_job(resume_engine_switch),
+        walk=bounded("one read of the open run, one enqueue"),
+        minute=set(range(4, 60, 5)),
+        second={20},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(settle_left_engine_agents),
+        walk=bounded("one read of at most 100 routes, one enqueue each"),
+        minute={37},
+        second={40},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # D-717. Every Studio client workspace verified on our Cartesia key, repaired when not;
     # our developer workspace's own-keys switch alarmed if found on. One directory read,
     # then one GET per Studio workspace (at most the plan's customer cap).
@@ -1407,6 +1479,14 @@ CRON_JOBS = [
         walk=bounded("one directory read, then one vendor GET per own-model workspace"),
         minute={41},
         second={20},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.
+    _cron(
+        traced_job(check_bolna_keys),
+        walk=bounded("one vendor GET, and two requests for each key that is not ours"),
+        minute={47},
+        second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-798. Every workspace's call retention read back and set again where it drifted from
@@ -1650,6 +1730,20 @@ CRON_JOBS = [
         ),
         minute={SCRIPT_HEAL_SWEEP_MINUTE},
         second={45},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1089. Hourly: one step of the speech-habit fix queued for each agent with a block
+    # being watched or a habit on enough calls (`workers/speech_heal`), run as the playbook
+    # `speech_habit_fix` so its kill switch reaches it. Retrying is safe: each agent's step
+    # is queued once per IST hour (`enqueue_outbox_once`).
+    _cron(
+        traced_job(healer_sweep(heal_speech_habits)),
+        walk=bounded(
+            "one admin read (`call_mistake_scan`, `agent_speech_heal_scan`, in-database "
+            "loops), then one tenant_session per due agent, at most `AGENTS_PER_TICK`"
+        ),
+        minute={27},
+        second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-896. Daily: every open client's facts known by heart are chosen again, because what

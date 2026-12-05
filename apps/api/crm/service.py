@@ -38,9 +38,14 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import script_heal
+from apps.api.agents import script_heal, speech_heal
 from apps.api.agents.business_hours import count_after_hours_calls
-from apps.api.agents.call_mistakes import StoredTurn, call_lookup_figures
+from apps.api.agents.call_mistakes import (
+    StoredTurn,
+    agent_kind_calls,
+    call_lookup_figures,
+    call_rank,
+)
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.agents.languages import platform_default_language
@@ -50,6 +55,7 @@ from apps.api.callbacks.service import booked_by as callbacks_booked_by
 from apps.api.callbacks.service import time_from as callbacks_time_from
 from apps.api.campaigns.notes import account_fields, call_job
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
@@ -74,9 +80,11 @@ from apps.api.crm.live_calls import LIVE_STATE_SQL, RUNNING_SQL, live_state_para
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.performance import IST_HOUR_SQL, IST_TODAY_SQL, IST_ZONE
+from apps.api.crm.review_words import stored_field_said, summary_where
 from apps.api.crm.schemas import (
     CallCallbackOut,
     CallDetailOut,
+    CallFixScriptOut,
     CallGoalOut,
     CallHolderRefOut,
     CallMistakeOut,
@@ -318,7 +326,9 @@ async def list_calls(
             sentiment=r[10],
             # There is no raw variant of the LIST — no route, no permission, no audit
             # row — so this one is redacted unconditionally.
-            summary=redacted_summary(_shown_summary(r[11], r[13])),
+            # The list loads no step reading, so an earlier release's quoted-step sentence
+            # is dropped here rather than rebuilt; the call page rebuilds it.
+            summary=redacted_summary(summary_where(_shown_summary(r[11], r[13]), None)),
             lead_id=r[12],
             summary_state=_summary_state(r[11], r[13]),
             headline=r[14],
@@ -474,34 +484,107 @@ def _holder_ref(holder_id: Any, name: Any) -> CallHolderRefOut | None:
     return None if holder_id is None else CallHolderRefOut(id=holder_id, name=str(name))
 
 
+CallFixState = Literal["repaired", "repairing", "agent_repaired"]
+
+
+async def _agent_fixes(
+    session: AsyncSession, call_id: UUID, started_at: datetime | None, kinds: list[str]
+) -> dict[str, CallFixState]:
+    """`agent_repaired` for each speech habit of `kinds` the agent's block in force has
+    covered since this call started (D-1089, `agents/speech_heal`)."""
+    wanted = [k for k in kinds if k in speech_heal.HABIT_KINDS]
+    if not wanted or started_at is None:
+        return {}
+    agent_id = (
+        await session.execute(text("SELECT agent_id FROM calls WHERE id = :c"), {"c": call_id})
+    ).scalar_one_or_none()
+    if agent_id is None:
+        return {}
+    heals = await speech_heal.heals_of(session, agent_id, since=started_at)
+    out: dict[str, CallFixState] = {}
+    for kind in wanted:
+        heal = speech_heal.heal_for_kind(heals, kind)
+        if heal is not None and heal.state != "rolled_back" and heal.applied_at >= started_at:
+            out[kind] = "agent_repaired"
+    return out
+
+
 async def _call_mistakes_out(
     session: AsyncSession,
     call_id: UUID,
     *,
+    agent_id: UUID,
     campaign_id: UUID | None,
     inbound_line_id: UUID | None,
     started_at: datetime | None,
-) -> list[CallMistakeOut]:
-    """The call's mistakes, each with what was done since: the script it was spoken from
-    repaired of it, being repaired, or else with our team (`script_heal.call_fix_states`).
+) -> tuple[list[CallMistakeOut], CallFixScriptOut | None]:
+    """The call's mistakes, most worth the owner's attention first (`call_mistakes.call_rank`),
+    each with what was done since: the script it was spoken from repaired of it, being
+    repaired, still causing it (the owner can have it fixed there), or else with our team
+    (`script_heal.call_fix_states`, `script_heal.still_in_script`); and that script.
 
     The script is the one `mistake_fixes.holder_of_latest_call` repairs: the line's when the
     call rang through a line (a campaign's call-back placed through a line carries both), else
     its campaign's, a campaign's Test call included, which `calls.campaign_id` leaves out."""
     mistakes = await read_call_mistakes(session, call_id)
     if not mistakes:
-        return []
+        return [], None
     if inbound_line_id is not None:
         campaign_id = None
     elif campaign_id is None:
         found = await call_job(session, call_id)
         campaign_id = found[1] if found is not None and found[0] == "campaign" else None
-    fixes = await script_heal.call_fix_states(
-        session,
-        campaign_id=campaign_id,
-        inbound_line_id=inbound_line_id,
-        call_started_at=started_at,
-        kinds=[m.kind for m in mistakes],
+    kinds = [m.kind for m in mistakes]
+    fixes: dict[str, str] = dict(
+        await script_heal.call_fix_states(
+            session,
+            campaign_id=campaign_id,
+            inbound_line_id=inbound_line_id,
+            call_started_at=started_at,
+            kinds=kinds,
+        )
+    )
+    holder: CallFixScriptOut | None = None
+    if campaign_id is not None or inbound_line_id is not None:
+        heal_kind: script_heal.HolderKind = "line" if inbound_line_id is not None else "campaign"
+        holder_id = inbound_line_id or campaign_id
+        assert holder_id is not None
+        name = (
+            await session.execute(
+                text(
+                    "SELECT name FROM inbound_lines WHERE id = :h"
+                    if heal_kind == "line"
+                    else "SELECT name FROM campaigns WHERE id = :h"
+                ),
+                {"h": holder_id},
+            )
+        ).scalar()
+        if name is not None:
+            holder = CallFixScriptOut(
+                kind="inbound_line" if heal_kind == "line" else "campaign",
+                id=holder_id,
+                name=str(name),
+            )
+            for kind in await script_heal.still_in_script(
+                session,
+                kind=heal_kind,
+                holder_id=holder_id,
+                agent_id=agent_id,
+                kinds=[k for k in kinds if k not in fixes],
+            ):
+                fixes[kind] = "in_script"
+    fixes.update(
+        await _agent_fixes(session, call_id, started_at, [k for k in kinds if k not in fixes])
+    )
+    calls = await agent_kind_calls(session, call_id, kinds)
+    ranked = sorted(
+        mistakes,
+        key=lambda m: call_rank(
+            m.kind,
+            owner_fixes=fixes.get(m.kind) == "in_script",
+            calls=calls.get(m.kind, 0),
+            turn_idx=m.turn_idx,
+        ),
     )
     return [
         CallMistakeOut(
@@ -509,10 +592,10 @@ async def _call_mistakes_out(
             label=m.label,
             instead=m.instead,
             turn_idx=m.turn_idx,
-            fix=fixes.get(m.kind, "told"),
+            fix=fixes.get(m.kind, "told"),  # type: ignore[arg-type]
         )
-        for m in mistakes
-    ]
+        for m in ranked
+    ], holder
 
 
 #: The name on the call's lead, so a call row can say who rather than only a number. A
@@ -783,6 +866,14 @@ async def get_call(
         if isinstance(row[31], dict)
         else None
     )
+    mistakes, mistakes_script = await _call_mistakes_out(
+        session,
+        call_id,
+        agent_id=row[1],
+        campaign_id=row[52],
+        inbound_line_id=row[54],
+        started_at=row[7],
+    )
     return CallDetailOut(
         id=row[0],
         agent_id=row[1],
@@ -795,9 +886,9 @@ async def get_call(
         outcome_tag=normalise_outcome(row[9]),
         sentiment=row[10],
         summary=(
-            _shown_summary(row[11], row[15])
+            summary_where(_shown_summary(row[11], row[15]), progress)
             if raw
-            else redacted_summary(_shown_summary(row[11], row[15]))
+            else redacted_summary(summary_where(_shown_summary(row[11], row[15]), progress))
         ),
         lead_id=row[12],
         has_recording=bool(row[13]),
@@ -859,9 +950,9 @@ async def get_call(
             if row[49]
             else None
         ),
-        mistakes=await _call_mistakes_out(
-            session, call_id, campaign_id=row[52], inbound_line_id=row[54], started_at=row[7]
-        ),
+        mistakes=mistakes,
+        mistakes_shown=get_settings().call_mistakes_shown,
+        mistakes_script=mistakes_script,
         steps=[
             CallProgressStepOut(step=s.step, name=s.name, state=s.state, turn_idx=s.turn_idx)
             for s in (progress.steps if progress is not None else ())
@@ -882,6 +973,7 @@ async def get_call(
             # spec gave it, where the list may fall back to the key for a field no longer
             # in any version.
             labels={field.key: field.label for field in captured if field.core},
+            types={field.key: field.type for field in captured},
         ),
         # Per-field "confirm before acting" advisories (P4). NOT on the redaction switch:
         # the reasons are PII-free by construction (the flagged value lives in `extraction`
@@ -901,16 +993,26 @@ def _call_language(turns: Sequence[Any], *, agent_language: str | None) -> str:
     )
 
 
-def _field_moment_label(item: dict[str, Any], labels: Mapping[str, str]) -> str | None:
-    """A "<field> captured" marker named by the field's label as the screen lists it, or
-    None to keep the stored one. The marker is written from the extraction spec, which
-    carries the platform's names for the core fields, while the details list shows the
-    client's own ("Notes captured" beside "Extra Details"); naming it here also corrects
-    markers already stored. The label is the client's, never a value (hard rule 6)."""
-    if item.get("kind") != "field_captured":
-        return None
-    name = " ".join((labels.get(str(item.get("field") or "")) or "").split())
-    return f"{name} captured" if name else None
+def _owner_moment_label(
+    item: dict[str, Any], stored: str, labels: Mapping[str, str], types: Mapping[str, str]
+) -> str:
+    """The sentence the owner reads for a marker (`crm/review_words`), whatever release
+    stored it.
+
+    A detail marker is named by the field's label as the details list shows it ("Gave their
+    phone type"): the worker writes from the extraction spec, which carries the platform's
+    names for the core fields, and markers stored before 2 Dec 2026 read "<label> captured".
+    A model suggestion of any other kind reads as its kind's sentence ("Asked to be called
+    back"), never the model's own phrasing ("Caller deferred installation steps to later",
+    1 Dec 2026), which stays stored and is what `corrected_moment_kind` reads. Labels and
+    kinds only, never a value (hard rule 6)."""
+    kind = str(item.get("kind") or "")
+    if kind == "field_captured":
+        key = str(item.get("field") or "")
+        return stored_field_said(stored, labels.get(key), types.get(key))
+    if item.get("source") == "model" and kind in MOMENT_KINDS:
+        return MOMENT_KINDS[kind][1]
+    return stored
 
 
 def _moments_out(
@@ -918,9 +1020,11 @@ def _moments_out(
     *,
     raw: bool,
     labels: Mapping[str, str] | None = None,
+    types: Mapping[str, str] | None = None,
     play_from: Mapping[int, int | None] | None = None,
 ) -> list[CallMomentOut]:
-    """The stored markers, on the SAME redaction switch as the transcript above.
+    """The stored markers, on the SAME redaction switch as the transcript above, each in
+    the owner's words (`_owner_moment_label`).
 
     `raw=False` takes `label_redacted`, `raw=True` takes `label`. A marker's label can
     quote the caller — a model-authored one always does — so it has to move with the rest
@@ -942,8 +1046,6 @@ def _moments_out(
         if not isinstance(item, dict):
             continue
         label = _label_for(item, raw=raw)
-        if label is not None and labels:
-            label = _field_moment_label(item, labels) or label
         if label is None or not label.strip():
             continue
         label = " ".join(label.split())
@@ -957,6 +1059,7 @@ def _moments_out(
                     continue
                 if corrected != kind:
                     kind, item = corrected, {**item, "category": None}
+            label = _owner_moment_label({**item, "kind": kind}, label, labels or {}, types or {})
             turn_idx = item.get("turn_idx")
             importance = item.get("importance")
             # A stored `at_ms` on a caller line is when the vendor wrote the line, after the
@@ -996,7 +1099,9 @@ async def _call_moments(
     rows = (await session.execute(text(_LEAD_CALL_MOMENTS_SQL), {"ids": list(call_ids)})).all()
     # The core fields' names as the account's details lists show them; a business field's
     # marker already carries its own label.
-    labels = {field.key: field.label for field in core_fields(await core_labels(session))}
+    core = core_fields(await core_labels(session))
+    labels = {field.key: field.label for field in core}
+    types = {field.key: field.type for field in core}
     out: dict[UUID, list[CallMomentOut]] = {}
     for row in rows:
         lines = [
@@ -1010,6 +1115,7 @@ async def _call_moments(
             times=line_times(lines, stored_timeline(row[4])),
             raw=False,
             labels=labels,
+            types=types,
             values=row[2] or {},
             turn_texts={int(t["idx"]): str(t.get("text") or "") for t in row[3] or []},
         )
@@ -1040,6 +1146,7 @@ def _key_moments(
     times: Mapping[int, LineTime],
     raw: bool,
     labels: Mapping[str, str],
+    types: Mapping[str, str] | None = None,
     values: Mapping[str, Any] | None = None,
     turn_texts: Mapping[int, str] | None = None,
 ) -> list[CallMomentOut]:
@@ -1057,6 +1164,7 @@ def _key_moments(
         ),
         raw=raw,
         labels=labels,
+        types=types,
         play_from={idx: t.play_from_ms for idx, t in times.items()},
     )
 
@@ -2624,9 +2732,8 @@ async def export_leads_csv(
             "lead_export_too_large",
             f"This export is over the {MAX_EXPORT_ROWS:,}-lead limit for a single file.",
             remediation=(
-                "Narrow it — filter by status or search on the Leads screen and export "
-                "again, or export one agent at a time with ?agent_id= — or ask us for a "
-                "full extract."
+                "Filter by status, search, or pick one agent on the Leads screen, then "
+                "export again. For everything at once, ask us for a full extract."
             ),
         )
     # The ROW COUNT is reported alongside the bytes rather than recovered from them.
@@ -2871,10 +2978,19 @@ def _project_event(
     """
     if event_type == "status_change":
         status = _code(payload, "status")
+        # Why the after-call rules moved it, in the owner's words; the call it followed is
+        # linked so they can hear it (`workers/pipeline._withdraw_goal_stage`).
+        why = (
+            "The latest call did not reach the goal."
+            if _code(payload, "reason") == "goal_not_reached"
+            else "Moved after a call."
+            if _code(payload, "by") == "after_call_rules"
+            else None
+        )
         return (
-            f"Moved to {stage_name(status, stages)}" if status else "Status changed",
-            None,
-            None,
+            f"Moved to {stage_name(status, stages)}" if status else "Stage changed",
+            why,
+            _timeline_uuid(payload, "call_id") if why else None,
         )
 
     if event_type == "assignment":

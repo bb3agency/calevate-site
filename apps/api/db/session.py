@@ -755,6 +755,36 @@ async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
 
 
 @asynccontextmanager
+async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
+    """Read-only view of the ONE live number a caller rang, before its tenant is known.
+
+    `whatsapp_waba_session`'s doctrine: a call that comes in names only the number, so the
+    number's row is what says whose call it is (D-1097). Callers open this only after the
+    phone company's own statement of the call was checked.
+    """
+    maker = get_sessionmaker()
+    async with maker() as session, session.begin():
+        await session.execute(
+            text(f"SELECT set_config('app.dialled_number', :number, true), {_TIMEOUT_SQL}"),
+            {"number": e164, **_timeout_param()},
+        )
+        yield session
+
+
+@asynccontextmanager
+async def voice_call_session(key: str) -> AsyncIterator[AsyncSession]:
+    """Read-only view of the ONE call of our own loop that `key` names: our id for it, or the
+    phone company's (D-1097). It resolves the tenant; the work is done under that tenant."""
+    maker = get_sessionmaker()
+    async with maker() as session, session.begin():
+        await session.execute(
+            text(f"SELECT set_config('app.voice_call_key', :key, true), {_TIMEOUT_SQL}"),
+            {"key": key, **_timeout_param()},
+        )
+        yield session
+
+
+@asynccontextmanager
 async def credential_session() -> AsyncIterator[AsyncSession]:
     """The ONLY session that can see `auth_credentials` and `auth_sessions` (D-165).
 

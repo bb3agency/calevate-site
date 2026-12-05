@@ -81,6 +81,8 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     disclosure_played: true,
     moments: [],
     mistakes: [],
+    mistakes_shown: 3,
+    mistakes_script: null,
     steps: [],
     quality: null,
     signals: [],
@@ -428,7 +430,7 @@ describe("the conversation", () => {
       ),
     );
     expect(await screen.findByText("Nobody spoke on this call")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Captured details" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "What they told you" })).toBeNull();
   });
 });
 

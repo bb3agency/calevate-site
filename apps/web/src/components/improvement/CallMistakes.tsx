@@ -16,7 +16,12 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import {
+  AGENT_SPEECH_FIXED_LINE,
+  AGENT_SPEECH_LINE,
+  AGENT_SPEECH_STATES,
+  FIXED_SPEECH_STATES,
   FOUND_IN_SCRIPT,
+  WITH_OUR_TEAM_STATES,
   callsLine,
   clientStateLine,
   useAgentMistakes,
@@ -38,6 +43,11 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
   script_rolled_back: "warn",
   script_undone: "neutral",
   with_team: "neutral",
+  agent_pending: "neutral",
+  agent_fixing: "neutral",
+  agent_watching: "ok",
+  agent_fixed: "ok",
+  agent_rolled_back: "warn",
 };
 
 /**
@@ -48,6 +58,9 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
  * fix, and the row says so. The other actions are hearing the last call it happened on and
  * undoing a fix we put live before that. What a good receptionist does instead sits behind
  * a tap, so the closed list is a label, a count and a state.
+ *
+ * Only the owner's own show as rows, at most `shown` (D-1091): how the agent speaks is ours
+ * to fix, so those are one line, and every row is behind "Show all".
  */
 export function CallMistakes({
   agentId,
@@ -62,6 +75,8 @@ export function CallMistakes({
   const mistakes = useAgentMistakes(session, agentId);
   const title = "Mistakes on real calls";
   const enter = useEnterClass(mistakes.data ? mistakes.data.items.map((m) => m.kind) : null);
+  const [all, setAll] = useState(false);
+  const listId = useId();
 
   if (mistakes.isLoading) {
     return (
@@ -81,7 +96,13 @@ export function CallMistakes({
     );
   }
 
-  const { items, window_days } = mistakes.data;
+  const { items, window_days, shown } = mistakes.data;
+  // The owner's own (a fix in their script) as rows, at most `shown`; how the agent speaks,
+  // which our team fixes, as one line. Every row, in the server's order, behind "Show all".
+  const own = items.filter((m) => !AGENT_SPEECH_STATES.has(m.state));
+  const speech = items.filter((m) => AGENT_SPEECH_STATES.has(m.state));
+  const visible = all ? items : own.slice(0, Math.max(1, shown));
+  const more = all || items.length > visible.length;
   return (
     <Section title={title} headingLevel={headingLevel} className={className}>
       {items.length === 0 ? (
@@ -90,18 +111,42 @@ export function CallMistakes({
           <span>No mistakes found on real calls in the last {window_days} days.</span>
         </p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line" aria-label={title}>
-          {items.map((mistake) => (
-            <MistakeRow
-              key={mistake.kind}
-              agentId={agentId}
-              mistake={mistake}
-              windowDays={window_days}
-              enterClass={enter(mistake.kind)}
-              rowHeading={headingLevel === 3 ? "h4" : "h3"}
-            />
-          ))}
-        </ul>
+        <>
+          {visible.length > 0 ? (
+            <ul id={listId} className="divide-y divide-line border-y border-line" aria-label={title}>
+              {visible.map((mistake) => (
+                <MistakeRow
+                  key={mistake.kind}
+                  agentId={agentId}
+                  mistake={mistake}
+                  windowDays={window_days}
+                  enterClass={enter(mistake.kind)}
+                  rowHeading={headingLevel === 3 ? "h4" : "h3"}
+                />
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {speech.length > 0 ? (
+              <p className="text-meta text-ink-muted">
+                {speech.every((m) => FIXED_SPEECH_STATES.has(m.state)) ? AGENT_SPEECH_FIXED_LINE : AGENT_SPEECH_LINE}
+              </p>
+            ) : (
+              <span />
+            )}
+            {more ? (
+              <button
+                type="button"
+                className={`${TEXT_ACTION_SM} -mx-2`}
+                aria-expanded={all}
+                aria-controls={visible.length > 0 ? listId : undefined}
+                onClick={() => setAll((current) => !current)}
+              >
+                {all ? "Show fewer" : `Show all ${items.length}`}
+              </button>
+            ) : null}
+          </div>
+        </>
       )}
     </Section>
   );
@@ -138,14 +183,17 @@ function MistakeRow({
             <span className="tabular-nums">
               {mistake.found_in_script ? FOUND_IN_SCRIPT : callsLine(mistake.calls, windowDays)}
             </span>
-            <StatusPill tone={STATE_TONES[mistake.state]} wrap>
-              {clientStateLine(
-                mistake.state,
-                formatISTDate(mistake.fixed_at),
-                mistake.clean_calls,
-                mistake.fix_waiting,
-              )}
-            </StatusPill>
+            {/* What our team is still fixing is said once under the list, not beside each row. */}
+            {WITH_OUR_TEAM_STATES.has(mistake.state) ? null : (
+              <StatusPill tone={STATE_TONES[mistake.state]} wrap>
+                {clientStateLine(
+                  mistake.state,
+                  formatISTDate(mistake.fixed_at),
+                  mistake.clean_calls,
+                  mistake.fix_waiting,
+                )}
+              </StatusPill>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

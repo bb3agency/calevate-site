@@ -29,6 +29,7 @@ import { PublishPanel } from "./PublishPanel";
 import { ResultsTab } from "./ResultsTab";
 import { RunsTab } from "./RunsTab";
 import { StepsTab, focusStep } from "./StepsTab";
+import { wordsFor } from "@/lib/plainWords";
 
 const TABS = [
   { value: "steps", label: "Steps" },
@@ -115,7 +116,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
         title={data.name}
         status={
           <StatusPill tone={lookup(STATUS_TONES, data.status) ?? "neutral"} dot={data.status === "draft" ? STATE_DOT.draft : undefined}>
-            {lookup(STATUS_WORDS, data.status) ?? data.status}
+            {wordsFor(STATUS_WORDS, data.status)}
           </StatusPill>
         }
         description={`Starts when: ${triggerWords(data.trigger)}`}

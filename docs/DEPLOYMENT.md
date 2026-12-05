@@ -10,7 +10,8 @@ with the failure modes already found and fixed there. Decisions D-25…D-27 in R
 
 The calevate.tech site is NOT in the live-call path — when this was decided the rented
 engine (Bolna, D-31) hosted the entire voice pipeline, and ThinnestAI hosts the whole call
-today (D-678), still off this host. So the site stack (web, api, workers, webhook
+today (D-678), still off this host. Our own call loop is the exception: placed on a server it IS the
+call path, and where it belongs is §4e (D-1097). So the site stack (web, api, workers, webhook
 receiver) needs only a **general-purpose VPS; India co-location is NOT REQUIRED for it.**
 
 **The host is nevertheless an Indian one: a Hostinger India VPS (D-180).** Read the two
@@ -1030,7 +1031,9 @@ Not a caveat — a mechanism, in one reviewable table (`components_for_paths`):
 | `apps/api/core/` | api, workers, workers-bulk, **voice-runtime** |
 | `apps/voice-runtime/` | voice-runtime |
 | `apps/workers/` | workers, workers-bulk |
-| `packages/shared/`, `uv.lock`, `pyproject.toml`, `Dockerfile`, `compose.prod.yml`, `alembic/` | every python service |
+| `packages/shared/` | every python service, and the call loop where it runs (§4e) |
+| `uv.lock`, `pyproject.toml`, `Dockerfile`, `compose.prod.yml`, `alembic/` | every python service |
+| `apps/voice-worker/`, `compose.voice.yml` | voice-worker, where it runs (§4e) |
 | `apps/web/`, `pnpm-lock.yaml` | web |
 | `infra/nginx/` | nginx |
 
@@ -1044,10 +1047,8 @@ one table is what makes it reviewable. A shared image does not change this; the 
 
 ### 4d. What a human must do before automatic deploys
 
-Stated here with pass conditions, the way §7 does for the backup drill. Steps 1–4 are done:
-production was deployed by hand with `scripts/vps-deploy.sh` from 22 Sep 2026. Step 6 was
-taken out of order by D-990/D-991 (15 Nov 2026): a push to `production` now deploys. Steps 5
-and 7 are not recorded as run.
+Stated here with pass conditions, the way §7 does for the backup drill. Steps 1–4 and 6 are done:
+a push to `production` deploys itself. Steps 5 and 7 have not been run.
 
 1. **Pin the images by digest.** ✅ Done: the uv `COPY --from=` line and both
    `python:3.12-slim-bookworm` `FROM` lines name a `sha256:` (`Dockerfile`), and the
@@ -1082,9 +1083,8 @@ and 7 are not recorded as run.
 > runner** (backup first, then this same script, without waiting for CI). The hand deploy below stays the
 > fallback.
 >
-> The hand deploy, for when the runner is down or paused: production runs on the Hostinger
-> VPS, repository at `/var/www/calevate`, deploy account `calevate`, checkout on the
-> `production` branch (D-991). A hand deploy is:
+> Production runs on the Hostinger VPS, repository at `/var/www/calevate`, deploy account
+> `calevate`, from the `production` branch (kept equal to `main`). By hand a deploy is:
 >
 > ```
 > # only when the release ships a migration, as a sudo-capable login, first:
@@ -1099,8 +1099,33 @@ and 7 are not recorded as run.
 > four nginx exports (§9.4a) and the nginx install that needs a sudo-capable login, is in
 > `runbooks/first-deploy.md` "Deploying an update".
 
-Step 7 is the one people skip, and automatic deploys are now on without it; the first
-rollback should not be the first time anybody has seen one.
+Step 7 is the one people skip; the first rollback should not be the first time anybody has seen
+one.
+
+### 4e. Our own call loop (`voice-worker`)
+
+Used when `ENGINE=pipecat` and the loop runs on our server. The other place for it is Pipecat Cloud.
+The steps for both are in `runbooks/voice-worker.md`.
+
+- **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
+  `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is
+  in no plan, holds no pointer back, and its public name is not rendered. When the loop's code changed,
+  one line says to deploy it on Pipecat Cloud if calls use it there.
+- **It is a Compose project of its own** (`compose.voice.yml`, `calevate-voice`), with its own image,
+  `calevate/voice-worker:<12-char sha>`, built from its own lock.
+- **A deploy drops no call.** `swap_service` recreates a container in place, which would end the calls
+  on it. Here the second of two services is started, must answer `/healthz`, and only then is the first
+  told to finish its calls and leave. The deploy does not wait for that.
+- **Its public name is `voice.<domain>`** (`infra/nginx/voice.conf.template`), behind Cloudflare and
+  the origin lock like the others. It needs a DNS record and a place on the certificate, and
+  `render_nginx` refuses a certificate it can read that does not hold the name.
+- **What it needs**: `scripts/voice-loop-check.sh` says what is missing on this server, a line each.
+- **CPU and memory**: about 145 MB at ten calls, and two processes during a deploy; §2b's 1061 MiB
+  holds them. `VOICE_MEM_LIMIT` (512m) is the ceiling. It takes ten calls (`VOICE_MAX_CALLS`) and is
+  ahead of the other containers for the CPU (`cpu_shares`), because a loop short of CPU breaks up the
+  speech of every call on it. Measured on a laptop, not on the box (`docs/VOICE-WORKER.md`, "How many
+  calls"): after the first busy day look at the answer times, and move the loop to a server of its own
+  or to Pipecat Cloud if they grow. Both are a change of address in the console.
 
 ## 5. nginx + TLS + Cloudflare (raghava config, four adaptations)
 
@@ -1122,7 +1147,8 @@ templated config), `000-default.conf` with Cloudflare Origin CA cert on
 > lesson) and **`auth_request`**, which nothing here needs.
 
 Calevate adaptations:
-1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100.
+1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100. A server that runs our
+   own call loop has a fifth, `voice.` → :8200 and :8201, in a file of its own (§4e).
 2. **hooks.calevate.tech policy**: never maintenance-gated, never behind auth_request,
    generous webhook rate zone, `client_max_body_size` sized for transcript payloads.
    Same doctrine as their payments-webhook location: provider callbacks must land
@@ -1553,7 +1579,7 @@ working through §4d's six hand-first items →
 525 checklist → 7. install runner + repo Secrets/Variables **exactly as §3a lists them**,
 **the privileged scripts and
 the hygiene timer (9.7a)**, **and only now set `VPS_DEPLOY_ENABLED=true`** → 8. one full CD cycle
-(push to `production` → auto-deploy, D-991) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
+(push → CI → auto-deploy) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
 the one this order previously assumed away)** → 10. ~~configure Bolna per-agent webhook URLs and verify the source-IP
 allowlist~~ WITHDRAWN by D-639 (the Bolna adapter and the allowlist are deleted); the ThinnestAI engine's
 configuration is §12 and its first call is `runbooks/thinnest-first-live-call.md` → 11. pre-launch checklist (OPERATIONS §8).
@@ -1929,8 +1955,9 @@ Ours:
 
 ## 12. The ThinnestAI engine (D-678): configuration
 
-`ENGINE=thinnest` is the production engine (`docs/THINNEST-INTEGRATION.md`); the only other
-value is `fake`, for tests (D-763). It needs no deployable beyond the VPS stack and no carrier
+`ENGINE=thinnest` is the production engine until it switches off on 31 Dec 2026
+(`docs/THINNEST-INTEGRATION.md`). The two built to replace it are set up by `runbooks/bolna.md`,
+`runbooks/carriers.md` and `runbooks/voice-worker.md` (D-1097). ThinnestAI needs no deployable beyond the VPS stack and no carrier
 account of ours: ThinnestAI hosts the agent, the call, the number and the recording. Vendor
 facts cite `thinnest-findings/mirror/pages/` (VERIFIED-VENDOR-DOCS).
 

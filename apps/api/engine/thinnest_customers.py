@@ -46,7 +46,7 @@ from apps.api.engine.thinnest_workspace import (
     remember_developer_workspace,
     workspace_headers,
 )
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, vendor_request
+from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, unreadable_answer, vendor_request
 
 ENGINE: Final = "thinnest"
 
@@ -94,14 +94,7 @@ def _dt(value: Any) -> datetime | None:
 def _customer(row: dict[str, Any]) -> Customer:
     workspace = wire_str(row.get("id"))
     if workspace is None:
-        raise ProblemError(
-            kind="dependency",
-            code="engine_bad_response",
-            title="Voice engine returned an unusable response",
-            detail="The voice platform answered in a shape we could not read.",
-            failure_stage="CORE_LOGIC",
-            remediation="ThinnestAI /customers returned a customer without an id.",
-        )
+        raise unreadable_answer("/customers returned a customer without an id")
     return Customer(
         workspace_id=workspace,
         external_id=wire_str(row.get("externalId")),
@@ -124,14 +117,7 @@ def _call_lines(row: dict[str, Any]) -> int | None:
 
 
 def _unreadable(what: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI /customers returned {what}.",
-    )
+    return unreadable_answer(f"/customers returned {what}")
 
 
 class ThinnestCustomers:

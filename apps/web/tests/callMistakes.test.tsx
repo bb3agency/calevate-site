@@ -8,12 +8,15 @@ import type { Me } from "@/lib/api/client";
 import {
   FLEET_FIXES_LIMIT,
   FLEET_FIXES_PATH,
+  FLEET_SPEECH_HEALS_PATH,
   PLATFORM_MISTAKES_PATH,
+  callMistakeFix,
   agentMistakesPath,
   mistakeFixedPath,
   mistakeUndoPath,
   type AgentMistake,
   type FleetFix,
+  type FleetSpeechHeal,
   type PlatformMistake,
 } from "@/lib/api/callMistakes";
 
@@ -21,6 +24,7 @@ import { problem, renderAdminPage, renderClientPage, stillLoading, type Routes }
 
 /** The fleet list asks for one more fix than it shows, to know when it is cut. */
 const FIXES = `${FLEET_FIXES_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`;
+const HEALS = `${FLEET_SPEECH_HEALS_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`;
 
 /**
  * Mistakes on real calls (D-949). The client card must word each state as ours to fix and
@@ -57,10 +61,10 @@ function mistake(over: Partial<AgentMistake> = {}): AgentMistake {
   };
 }
 
-async function renderCard(items: AgentMistake[], extra: Routes = {}) {
+async function renderCard(items: AgentMistake[], extra: Routes = {}, shown = 10) {
   return await renderClientPage(<CallMistakes agentId="agent-1" />, {
     "/v1/me": OWNER,
-    [agentMistakesPath("agent-1")]: { items, window_days: 30 },
+    [agentMistakesPath("agent-1")]: { items, window_days: 30, shown },
     ...extra,
   });
 }
@@ -72,7 +76,7 @@ describe("the Training tab's mistakes on real calls", () => {
     expect(screen.queryByRole("list", { name: "Mistakes on real calls" })).toBeNull();
   });
 
-  it("words each state as ours to fix, with the count and the last call", async () => {
+  it("says how the agent speaks once, with every row behind Show all (D-1091)", async () => {
     await renderCard([
       mistake({ kind: "said_again", state: "back", calls_since_fix: 2, fixed_at: "2026-10-20T10:00:00Z" }),
       mistake({ kind: "asked_again", label: "Asked the same question again, word for word", calls: 1 }),
@@ -84,19 +88,43 @@ describe("the Training tab's mistakes on real calls", () => {
         last_call_id: "call-3",
       }),
     ]);
+    // None is the owner's to fix: one line, no rows, no "our team has been told" per row.
+    expect(await screen.findByText("Our team is fixing how the agent speaks.")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Mistakes on real calls" })).toBeNull();
+    const all = screen.getByRole("button", { name: "Show all 3" });
+    expect(all.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(all);
     const list = await screen.findByRole("list", { name: "Mistakes on real calls" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain("3 calls in 30 days");
-    expect(rows[0]!.textContent).toContain("Seen again after our fix on 20 Oct 2026 · our team has been told");
     expect(rows[1]!.textContent).toContain("1 call in 30 days");
-    expect(rows[1]!.textContent).toContain("Not fixed yet · our team has been told");
     expect(rows[2]!.textContent).toContain("Fixed on 20 Oct 2026 · not seen since");
+    expect(list.textContent).not.toMatch(/our team has been told/i);
     expect(within(rows[2]!).getByRole("link", { name: "Hear the last one" }).getAttribute("href")).toBe(
       "/c/acme/calls/call-3",
     );
-    // Nothing on the card asks the owner to fix it or to contact anyone.
     expect(list.textContent).not.toMatch(/contact|you can fix|fix it yourself/i);
+    expect(screen.getByRole("button", { name: "Show fewer" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("shows only the owner's own rows, at most the console's number (D-1091)", async () => {
+    await renderCard(
+      [
+        mistake({ kind: "a", label: "A", state: "script_live", fixed_at: "2026-11-12T10:00:00Z" }),
+        mistake({ kind: "b", label: "B", state: "fixing" }),
+        mistake({ kind: "c", label: "C", state: "script_fixing" }),
+        mistake({ kind: "d", label: "D", state: "script_undone" }),
+      ],
+      {},
+      2,
+    );
+    const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    expect(rows.map((r) => r.querySelector("h3")?.textContent)).toEqual(["A", "C"]);
+    expect(screen.getByText("Our team is fixing how the agent speaks.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 4" }));
+    const every = within(screen.getByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    expect(every.map((r) => r.querySelector("h3")?.textContent)).toEqual(["A", "B", "C", "D"]);
   });
 
   it("words each script fix as what is true of the agent (D-985)", async () => {
@@ -111,17 +139,52 @@ describe("the Training tab's mistakes on real calls", () => {
     const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("Came back · we put your script back"),
-      expect.stringContaining("Our team is fixing this"),
       expect.stringContaining("Fixing it in your script"),
       expect.stringContaining("Fixed in your script on 12 Nov 2026 · watching the next calls"),
       expect.stringContaining("You put your old script back"),
       expect.stringContaining("Fixed in your script · not seen in 6 calls"),
     ]);
     // Undo is offered only where the server says the fix can be undone.
-    expect(within(rows[3]!).getByRole("button", { name: "Undo our fix: D" })).toBeTruthy();
-    for (const row of [rows[0]!, rows[1]!, rows[2]!, rows[4]!, rows[5]!]) {
+    expect(within(rows[2]!).getByRole("button", { name: "Undo our fix: D" })).toBeTruthy();
+    for (const row of [rows[0]!, rows[1]!, rows[3]!, rows[4]!]) {
       expect(within(row).queryByRole("button", { name: /Undo/ })).toBeNull();
     }
+  });
+
+  it("words a speech habit fixed in the agent's own call rules (D-1089)", async () => {
+    await renderCard([
+      mistake({ kind: "a", label: "A", state: "agent_rolled_back" }),
+      mistake({ kind: "b", label: "B", state: "agent_fixing" }),
+      mistake({ kind: "c", label: "C", state: "agent_pending" }),
+      mistake({ kind: "d", label: "D", state: "agent_watching", fixed_at: "2026-12-02T10:00:00Z" }),
+      mistake({ kind: "e", label: "E", state: "agent_fixed", clean_calls: 8, fixed_at: "2026-12-01T10:00:00Z" }),
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Show all 5" }));
+    const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Came back · we undid our change"),
+      expect.stringContaining("Fixing it in your agent"),
+      expect.stringContaining("Fixed in your agent if it happens again"),
+      expect.stringContaining("Fixed on 2 Dec 2026 · watching calls"),
+      expect.stringContaining("Fixed in your agent · not seen in 8 calls"),
+    ]);
+    for (const r of rows) {
+      expect(r.textContent).not.toContain("Our team is fixing this");
+      expect(within(r).queryByRole("button", { name: /Undo/ })).toBeNull();
+    }
+  });
+
+  it("says the agent's speech was fixed once every habit has a fix in", async () => {
+    await renderCard([
+      mistake({ kind: "a", label: "A", state: "agent_watching", fixed_at: "2026-12-02T10:00:00Z" }),
+      mistake({ kind: "b", label: "B", state: "agent_fixed", clean_calls: 8, fixed_at: "2026-12-01T10:00:00Z" }),
+    ]);
+    expect(await screen.findByText("We fixed how the agent speaks.")).toBeTruthy();
+    expect(screen.queryByText("Our team is fixing how the agent speaks.")).toBeNull();
+  });
+
+  it("says a call's habit was fixed in the agent since (D-1089)", () => {
+    expect(callMistakeFix("agent_repaired")).toEqual({ words: "Fixed in your agent", tone: "ok" });
   });
 
   it("opens a fix drafted on a line or campaign there, and says when a call had no script (D-1005)", async () => {
@@ -148,7 +211,6 @@ describe("the Training tab's mistakes on real calls", () => {
       expect.stringContaining("A fix is ready for you to review"),
       expect.stringContaining("A fix is ready for you to review"),
       expect.stringContaining("You looked at our fix"),
-      expect.stringContaining("Not on an Inbound line or campaign · no script to fix"),
     ]);
     expect(within(rows[0]!).getByRole("link", { name: "Review our fix on Front desk: A" }).getAttribute("href")).toBe(
       "/c/acme/inbound/line-1",
@@ -156,9 +218,7 @@ describe("the Training tab's mistakes on real calls", () => {
     expect(within(rows[1]!).getByRole("link", { name: "Review our fix on Site visits: B" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/camp-1",
     );
-    for (const row of [rows[2]!, rows[3]!]) {
-      expect(within(row).queryByRole("link", { name: /Review our fix/ })).toBeNull();
-    }
+    expect(within(rows[2]!).queryByRole("link", { name: /Review our fix/ })).toBeNull();
   });
 
   it("says where a fix came from when no call showed the mistake (D-989)", async () => {
@@ -205,7 +265,7 @@ describe("the Training tab's mistakes on real calls", () => {
   });
 
   it("keeps what it should do behind a tap", async () => {
-    await renderCard([mistake()]);
+    await renderCard([mistake({ state: "script_fixing" })]);
     const toggle = await screen.findByRole("button", { name: "What it should do" });
     const advice = screen.getByText(/ask once in other words/);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -270,6 +330,7 @@ function adminRoutes(over: Routes = {}): Routes {
       ],
     },
     [FIXES]: { window_days: 30, items: [] },
+    [HEALS]: { window_days: 30, items: [] },
     ...over,
   };
 }
@@ -295,7 +356,55 @@ function fleetFix(over: Partial<FleetFix> = {}): FleetFix {
   };
 }
 
+function speechHeal(over: Partial<FleetSpeechHeal> = {}): FleetSpeechHeal {
+  return {
+    id: "heal-1",
+    client_slug: "rytu",
+    agent_id: "agent-1",
+    agent_name: "Varsha",
+    kinds: ["same_opening"],
+    labels: ["Began reply after reply with the same words"],
+    state: "watching",
+    ended_because: null,
+    block_chars: 212,
+    calls_watched: 0,
+    applied_at: "2026-12-02T10:00:00Z",
+    settled_at: null,
+    ...over,
+  };
+}
+
 describe("Ops > Call mistakes", () => {
+  it("lists every agent's speech-habit fixes with where each stands (D-1089)", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [HEALS]: {
+          window_days: 30,
+          items: [
+            speechHeal(),
+            speechHeal({
+              id: "heal-2",
+              agent_name: "Asha",
+              state: "rolled_back",
+              ended_because: "came_back",
+              calls_watched: 8,
+              settled_at: "2026-12-02T12:00:00Z",
+            }),
+          ],
+        },
+      }),
+    );
+    const table = await screen.findByRole("table", { name: "Speech-habit fixes by agent" });
+    const rows = within(table).getAllByRole("row");
+    const watching = rows.find((r) => (r.textContent ?? "").includes("Varsha"));
+    expect(watching?.textContent).toContain("In, watching calls");
+    expect(watching?.textContent).toContain("Began reply after reply with the same words");
+    const back = rows.find((r) => (r.textContent ?? "").includes("Asha"));
+    expect(back?.textContent).toContain("Taken out");
+    expect(back?.textContent).toContain("a habit did not fall");
+  });
+
   it("lists every agent's script fixes with where each stands (D-985)", async () => {
     renderAdminPage(
       <CallMistakesPage />,

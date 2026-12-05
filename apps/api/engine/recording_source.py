@@ -39,12 +39,17 @@ class EngineRecordingSource:
     """One recording's address, the credential it needs and the rules for fetching it.
 
     `auth_hosts` bounds where `auth_headers` may be sent, as on the carrier path.
+
+    `held` is a recording already in our own store where the pipeline keeps it, which is
+    recorded and never fetched: `url` is then its object key. Fetching it would go through the
+    guard on a third party's addresses, which refuses a store on a private network.
     """
 
     url: str
-    rules: RecordingFetchRules
+    rules: RecordingFetchRules | None = None
     auth_headers: Mapping[str, str] = field(default_factory=dict)
     auth_hosts: frozenset[str] = frozenset()
+    held: bool = False
 
 
 __all__ = ["EngineRecordingSource", "RecordingFetchRules"]

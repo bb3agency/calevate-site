@@ -244,7 +244,9 @@ def _model_output() -> ExtractionOutput:
 
 #: Where the summary's code-built clause starts (`step_truth.where_it_got_to`), which names
 #: the step the call did not reach, and so its words, as not reached.
-_WHERE_IT_GOT_TO = re.compile(r"\s*The call (?:reached|did not get to|stopped before|went) ")
+_WHERE_IT_GOT_TO = re.compile(
+    r"\s*(?:The call (?:got as far as|ended on|stopped before|went) |No step )"
+)
 
 
 def _no_expense(text: str) -> None:
@@ -258,7 +260,7 @@ def _assert_truthful(out: ExtractionOutput) -> None:
             _no_expense(value)
     _no_expense(out.summary)
     _no_expense(out.headline)
-    assert out.goal_reason == "The call did not get as far as Enter Expenses."
+    assert out.goal_reason == "The call did not get as far as step 4 of 7, Enter Expenses."
     assert out.data.get("campaign_goal_met") in (False, None)
     assert out.goal_reached in ("no", "unclear", None)
 
@@ -297,7 +299,7 @@ def test_with_pip_off_the_transcript_still_settles_the_notes() -> None:
     assert out.data["notes"] == "The caller installed the app, logged in and added farm details."
     assert out.summary == (
         "The caller installed the app, logged in and added their farm details. "
-        'The call did not get to "Enter Expenses".'
+        "The call ended on step 4 of 7, Enter Expenses."
     )
     assert {"summary", "goal_reached", "setup_progress"} <= set(changed)
 
@@ -341,7 +343,7 @@ def test_with_a_reading_every_value_agrees_with_where_the_call_got_to() -> None:
     assert out.data["setup_progress"] == "Farm added"
     assert "interaction_outcome" not in out.data
     assert out.goal_reached == "no"
-    assert out.goal_reason == "The call did not get as far as Enter Expenses."
+    assert out.goal_reason == "The call did not get as far as step 4 of 7, Enter Expenses."
     assert out.business_outcome is None
     assert out.headline == "Asked for help setting up."
 
@@ -390,7 +392,7 @@ def test_an_engine_summary_that_claims_the_step_gives_way_to_ours() -> None:
     english, _local, source, _ = _settle_summaries(
         engine_summary=engine, model_summary=ours, stored_local="", language="en-IN", facts=facts
     )
-    assert source == "extraction" and english.startswith(f"{ours} The call reached")
+    assert source == "extraction" and english.startswith(f"{ours} The call got as far as")
 
     alone, _local, source, _ = _settle_summaries(
         engine_summary=engine, model_summary="", stored_local="", language="en-IN", facts=facts
@@ -558,7 +560,7 @@ async def test_the_call_page_rows_claim_no_unreached_step(
         if isinstance(value, str):
             _no_expense(value)
     _no_expense(summary or "")
-    assert reason == "The call did not get as far as Enter Expenses."
+    assert reason == "The call did not get as far as step 4 of 7, Enter Expenses."
     assert goal == "no"
     assert data.get("campaign_goal_met") in (False, None)
     assert "technical_comfort" not in data and "usage_interest" not in data

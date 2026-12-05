@@ -65,9 +65,35 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every client: no campaign, call-back or new-lead call is placed until it answers "
         "again. Nothing is marked failed and no attempt is spent; it resumes by itself.",
     ),
+    "engine_switch_paused": _s(
+        "The engine switch stopped itself",
+        "No client: every agent not moved yet still answers and calls on its old engine. "
+        "Resume once the new engine answers, or go back.",
+    ),
     "engine_agent_drift_detected": _s(
         "A live agent is running a script we did not publish",
         "One client's callers are hearing a script someone edited outside Calevate.",
+    ),
+    "voice_call_not_answerable": _s(
+        "Calls are hearing a busy line",
+        "Every client on our own call service: no call can start until its address is set.",
+    ),
+    "voice_loop_did_not_answer": _s(
+        "Our call service is not picking up",
+        "Every client on our own call service: people are connected to silence.",
+    ),
+    "voice_session_slow": _s(
+        "Our call service could not get a call ready in time",
+        "Callers on our own call service may hear nothing and be hung up on.",
+    ),
+    "voice_prompt_mismatch": _s(
+        "A call ran on instructions other than the ones we sent",
+        "Callers on our own call service may not get a truthful answer about the AI or the "
+        "recording.",
+    ),
+    "voice_provider_failed": _s(
+        "Speech, the model or the voice failed during a call",
+        "Callers on our own call service may be cut off until that account is working again.",
     ),
     "supermemory_index_purge_failed": _s(
         "An account erasure is blocked",
@@ -157,6 +183,38 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Calls can't be placed",
         "Every call through the refused agent or number fails, test calls included, until the "
         "set-up is fixed.",
+    ),
+    "engine_own_key_failed": _s(
+        "A speech, model or voice account of ours failed during calls",
+        "Every client on that account. Their calls end early or never get an answer.",
+    ),
+    "carrier_not_configured": _s(
+        "The phone carrier account is not set up",
+        "Every client whose calls run on our own call loop. None can be placed.",
+    ),
+    "voice_worker_not_configured": _s(
+        "Our call loop has no address",
+        "Every client whose calls run on our own call loop. A call connects to nothing.",
+    ),
+    "voice_loop_down": _s(
+        "Our call loop is not answering",
+        "Every client whose calls run on it. Callers hear nothing and no call can be placed.",
+    ),
+    "voice_loop_secret_refused": _s(
+        "Our call loop holds the wrong secret",
+        "Every client whose calls run on it. Each call is refused as it connects.",
+    ),
+    "voice_loop_full": _s(
+        "Our call loop has no room for another call",
+        "Whoever rings next. The calls already on are not affected.",
+    ),
+    "bolna_keys_not_installed": _s(
+        "Our keys did not reach the Bolna account",
+        "Calls on Bolna use the previous keys, or Bolna's own at its rates.",
+    ),
+    "engine_action_call_unnamed": _s(
+        "Agents' actions arrive without saying which call they are for",
+        "Callers asking not to be called, or to be called back, are told it could not be done.",
     ),
     "engine_agent_settings_drifted": _s(
         "A live agent's settings are wrong and could not be repaired",

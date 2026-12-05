@@ -71,6 +71,7 @@ infra
 # them at runtime.
 bolna-findings
 thinnest-findings
+own-loop-findings
 
 # `runbooks/` IS SHIPPED, and it is the one documentation tree that is (D-499). The admin
 # copilot's `search_runbooks` tool reads these 22 files at RUNTIME to answer "what do I do
@@ -92,3 +93,4 @@ dump.rdb
 *.pdf
 apps/web/.next-build
 apps/web/.next-prev
+apps/voice-worker/voice_worker_tests

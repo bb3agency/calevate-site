@@ -1,0 +1,464 @@
+"""What a call costs us, and is sold as, on the engines that run on our own keys (D-1097)."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from apps.api.agents import service as agents_service
+from apps.api.agents.engine_limits import refuse_unpriced_engine
+from apps.api.agents.own_model import own_model_on
+from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
+from apps.api.billing import own_stack_costs, rates
+from apps.api.billing.credit_packs import card_margins
+from apps.api.billing.engine_minutes import (
+    attest_engine_minute_price,
+    billed_step_seconds,
+    client_rungs,
+    client_voice_tier,
+)
+from apps.api.billing.rates import cost_floor_inr_per_min, own_model_floor_inr_per_min
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.bolna import BolnaEngine
+from apps.api.ops.engine_minute_routes import _row
+from apps.workers import pipeline
+from calevate_shared.config import Settings
+from calevate_shared.engine import AgentConfig, ExecutionSnapshot, HandoffLeg
+from calevate_shared.events import CallBackupUsage, CallLlmUsage
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from tests.cost_floor_test import _inputs
+from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, _summary
+from tests.model_pricing_test import _purge_table
+from tests.smoke_pipeline_test import _seed_tenant
+from tests.thinnest_post_call_test import _operator, _usage
+
+_NOTE = "own-key-engine-money-test fixture"
+OWN_KEY = ("bolna", "pipecat")
+MODEL = "gemini-3.1-flash-lite"
+
+
+@pytest.fixture
+async def clean_prices() -> AsyncIterator[None]:
+    yield
+    owner_url = Settings().alembic_database_url
+    assert owner_url, "ALEMBIC_DATABASE_URL required: the price table is append-only"
+    engine = create_async_engine(owner_url)
+    try:
+        async with engine.begin() as conn:
+            await _purge_table(conn, "platform_engine_minute_prices", "source_note", [_NOTE])
+    finally:
+        await engine.dispose()
+
+
+async def _attest(engine: str, rate_key: str, inr: str) -> None:
+    actor = await _operator()
+    async with untenanted_session() as session:
+        await attest_engine_minute_price(
+            session,
+            engine=engine,
+            rate_key=rate_key,
+            inr_per_min=Decimal(inr),
+            effective_from=datetime.now(UTC) - timedelta(hours=1),
+            source_note=_NOTE,
+            actor_id=actor,
+        )
+
+
+async def _call_on(engine: str, rate_key: str) -> tuple[UUID, UUID, str]:
+    ref = f"{engine}:{uuid.uuid4()}"
+    tenant_id, agent_id = await _seed_tenant(ref)
+    call_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, engine_rate_key, engine_own_model, created_at, updated_at) VALUES "
+                "(:e, :ref, :t, :a, true, :k, :m, now(), now())"
+            ),
+            {"e": engine, "ref": ref, "t": tenant_id, "a": agent_id, "k": rate_key, "m": MODEL},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "created_at, updated_at) VALUES (:i, :t, :a, :e, 'outbound', 'completed', "
+                "now(), now())"
+            ),
+            {"i": call_id, "t": tenant_id, "a": agent_id, "e": f"{engine}:{call_id}"},
+        )
+    return tenant_id, call_id, ref
+
+
+def _snapshot(engine: str, ref: str, call_id: UUID, seconds: int) -> ExecutionSnapshot:
+    ended = datetime.now(UTC)
+    return ExecutionSnapshot(
+        engine_call_id=f"{engine}:{call_id}",
+        engine_agent_ref=ref,
+        direction="outbound",
+        status="completed",
+        raw_status="completed",
+        terminal=True,
+        billable_ready=True,
+        started_at=ended - timedelta(seconds=seconds),
+        ended_at=ended,
+        duration_s=seconds,
+        llm_usage=CallLlmUsage(input_tokens=9000, output_tokens=300, cached_input_tokens=0),
+        tts_characters=600,
+        engine=engine,
+    )
+
+
+# --- what is sold, and at which key ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+async def test_an_agent_on_our_own_keys_bills_the_own_voice_and_model_minute_once_priced(
+    engine: str, clean_prices: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our keys travel with the call, so there is no account of theirs to switch on first; the
+    minute still has to be priced."""
+    # Which models our key may run is `own_model_test`'s subject.
+    monkeypatch.setattr(agents_service, "refuse_unofferable_own_model", lambda _model: None)
+    adapter = BolnaEngine(api_key="x")
+    adapter.name = engine  # type: ignore[assignment]
+    config = AgentConfig.model_construct(engine_own_model=MODEL, engine_workspace=None)
+
+    async def placed() -> tuple[str | None, str]:
+        async with untenanted_session() as session:
+            kept, rate_key = await agents_service._own_model_in_workspace(
+                session, adapter, tenant_id=uuid7(), rate_key="byok_voice", config=config
+            )
+        return kept.engine_own_model, rate_key
+
+    with pytest.raises(ProblemError) as unpriced:
+        await placed()
+    assert unpriced.value.code == agents_service.own_model_unpriced().code
+    await _attest(engine, "byok_llm_voice", "3.10")
+    assert await placed() == (MODEL, "byok_llm_voice")
+
+
+def test_an_engine_that_is_not_on_our_keys_has_no_phone_company_of_ours() -> None:
+    with pytest.raises(ValueError, match="own keys"):
+        own_stack_costs.carrier_parts("thinnest")
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_both_rungs_are_sold_and_the_platform_minute_is_not(engine: str) -> None:
+    assert client_rungs(engine) == {"studio": "clear", "byok_llm_voice": "studio"}
+    assert client_voice_tier(engine, "platform") is None
+
+
+def test_changing_thinnests_band_does_not_move_the_new_engines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "thinnest_clear_voice_band", "premium")
+    assert client_voice_tier("thinnest", "premium") == "clear"
+    assert client_voice_tier("bolna", "studio") == "clear"
+
+
+def test_the_new_engines_always_answer_on_our_model() -> None:
+    assert get_settings().thinnest_own_model is False
+    assert own_model_on(BolnaEngine(api_key="x"))
+
+
+# --- metering -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("engine", "rate_key", "minutes", "cost"),
+    [
+        # 65 seconds: two whole minutes at Bolna, three 30-second steps on our own loop.
+        ("bolna", "studio", "2", "7.80"),
+        ("pipecat", "studio", "1.5", "5.85"),
+        ("pipecat", "byok_llm_voice", "1.5", "5.85"),
+    ],
+)
+async def test_a_call_is_metered_at_the_attested_minute_and_our_models_tokens(
+    clean_prices: None, engine: str, rate_key: str, minutes: str, cost: str
+) -> None:
+    await _attest(engine, rate_key, "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, rate_key)
+
+    assert await pipeline._meter(tenant_id, call_id, _snapshot(engine, ref, call_id, 65)) > 0
+
+    rows = await _usage(tenant_id, call_id)
+    qty, unit, meta = rows["platform_min"]
+    assert Decimal(meta["billed_minutes"]) == Decimal(minutes)
+    # The wallet fee is ThinnestAI's; here what a top-up costs is inside the attested rate.
+    assert Decimal(meta["topup_fee"]) == 0
+    assert unit is not None
+    assert (qty * unit).quantize(Decimal("0.01")) == Decimal(cost)
+    assert meta["voice_tier"] == ("clear" if rate_key == "studio" else "studio")
+    assert rows["llm_ktok_in"][0] == Decimal(9)
+    assert rows["llm_ktok_out"][0] == Decimal("0.3")
+
+
+async def test_a_transferred_call_costs_the_agents_minutes_and_then_two_lines(
+    clean_prices: None,
+) -> None:
+    """42 s with the agent, a caller on the line for 140 s and a person for 90 s. The client is
+    billed the caller's 140 s; we pay one agent minute, then the line: the caller's leg is two
+    and a half minutes of which the agent's minute holds one, and the person's is one and a
+    half."""
+    await _attest("pipecat", "studio", "3.90")
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _snapshot("pipecat", ref, call_id, 140).model_copy(
+        update={
+            "handoff": HandoffLeg(
+                outcome="connected", raw_status="completed", duration_s=90, engine_left_after_s=42
+            )
+        }
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["telephony_s"][0] == Decimal(140)
+    qty, unit, meta = rows["platform_min"]
+    assert Decimal(meta["billed_minutes"]) == 1 and Decimal(meta["line_minutes"]) == 3
+    assert unit is not None
+    assert (qty * unit).quantize(Decimal("0.01")) == Decimal("5.04")
+    # A late report runs the pipeline again and costs nothing again.
+    assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+
+
+async def test_a_transferred_call_with_no_line_price_is_unpriced_and_names_it(
+    clean_prices: None,
+) -> None:
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    leg = HandoffLeg(outcome="unknown", raw_status="", engine_left_after_s=42)
+    snapshot = _snapshot("pipecat", ref, call_id, 140).model_copy(update={"handoff": leg})
+    await pipeline._meter(tenant_id, call_id, snapshot)
+    _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
+    assert unit is None and meta["engine_rate_key"] == "carrier"
+    # Nobody said how long the person talked, so it is counted at the longest it can have been.
+    assert Decimal(meta["line_minutes"]) == Decimal("3.5")
+
+
+async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: None) -> None:
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    await pipeline._meter(tenant_id, call_id, _snapshot("bolna", ref, call_id, 65))
+    _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
+    assert unit is None
+    assert meta["inr_per_min"] is None
+
+
+BACKUPS = [
+    CallBackupUsage(
+        component="model",
+        provider="sarvam",
+        model="sarvam-105b-conversations",
+        input_tokens=4000,
+        output_tokens=200,
+    ),
+    CallBackupUsage(
+        component="hearing",
+        provider="gemini",
+        model="gemini-3.5-transcribe-live",
+        audio_seconds=Decimal(60),
+    ),
+    CallBackupUsage(component="voice", provider="cartesia", model="sonic-3.6", characters=0),
+]
+
+
+async def test_what_a_backup_served_is_our_cost_at_its_attested_price_and_not_the_clients(
+    clean_prices: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _attest("bolna", "studio", "3.90")
+    alarms: list[str] = []
+    monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
+    rates.install_inr_llm_price_attestations(
+        lambda: {
+            rates.SARVAM_PRICED_LLM: rates.InrLlmPriceAttestation(
+                model=rates.SARVAM_PRICED_LLM,
+                in_inr_per_mtok=Decimal("30"),
+                cached_in_inr_per_mtok=None,
+                out_inr_per_mtok=Decimal("80"),
+                attested_by="test",
+                source=_NOTE,
+            )
+        }
+    )
+    billed: list[object] = []
+    try:
+        for backups in ([], BACKUPS):
+            tenant_id, call_id, ref = await _call_on("bolna", "studio")
+            snapshot = _snapshot("bolna", ref, call_id, 65)
+            snapshot = snapshot.model_copy(update={"backup_usage": backups})
+            assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+            # A second settlement writes nothing more.
+            assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+            async with tenant_session(tenant_id) as session:
+                spent = await session.execute(
+                    text("SELECT minutes_used, billed_inr FROM spend_state")
+                )
+                billed.append(tuple(spent.one()))
+    finally:
+        rates.install_inr_llm_price_attestations(None)
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT meta->>'unit', qty, unit_cost_paid FROM usage_events "
+                    "WHERE call_id = :c AND unit_type = 'other' "
+                    "AND meta->>'kind' = 'backup_provider' ORDER BY 1"
+                ),
+                {"c": call_id},
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        ("audio_min", Decimal(1), None),
+        ("ktok_in", Decimal(4), Decimal("0.03")),
+        ("ktok_out", Decimal("0.2"), Decimal("0.08")),
+    ]
+    assert "own_model_tokens_unpriced" in alarms
+    assert billed[0] == billed[1]
+
+
+async def test_a_backup_voice_is_priced_like_the_plan_it_draws_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Price:
+        inr_per_1k_chars = Decimal("4.2")
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, Price]:
+        return {"cartesia": Price()}
+
+    alarms: list[str] = []
+    monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
+    monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
+
+    async def metered(provider: str) -> object:
+        used = CallBackupUsage(component="voice", provider=provider, model="m", characters=500)
+        async with untenanted_session() as session:
+            return await pipeline._backup_rows(
+                session, used, tenant_id=uuid7(), call_id=uuid7(), at=datetime.now(UTC)
+            )
+
+    assert await metered("cartesia") == [("kchars", Decimal("0.5"), Decimal("4.2"))]
+    assert alarms == []
+    assert await metered("sarvam") == [("kchars", Decimal("0.5"), None)]
+    assert alarms == ["own_model_tokens_unpriced"]
+
+
+# --- what an operator attests ---------------------------------------------------------------
+
+
+async def test_publishing_opens_on_the_clear_rate_and_takes_no_platform_rate(
+    clean_prices: None,
+) -> None:
+    engine = BolnaEngine(api_key="x")
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as refused:
+            await refuse_unpriced_engine(session, engine)
+    assert refused.value.code == "engine_minute_unpriced"
+    with pytest.raises(ProblemError) as unknown:
+        await _attest("bolna", "platform", "1.00")
+    assert unknown.value.code == "engine_minute_price_unknown_rate_key"
+    await _attest("bolna", "studio", "3.90")
+    async with untenanted_session() as session:
+        await refuse_unpriced_engine(session, engine)
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
+    inputs = _inputs()
+    clear = _row(engine, "studio", None, Decimal(0), inputs)
+    studio = _row(engine, "byok_llm_voice", None, Decimal(0), inputs)
+    line = _row(engine, "carrier", None, Decimal(0), inputs)
+    assert len(clear.published_parts) == len(studio.published_parts) + 1
+    assert clear.published_parts[-1].label == "Sarvam's voice"
+    assert line.published_total_inr == "0.3800"
+    assert all(part.source.startswith("https://") for part in clear.published_parts)
+    assert clear.billed_in_seconds == billed_step_seconds(engine, "studio")
+
+
+def test_thinnests_rates_list_no_parts() -> None:
+    row = _row("thinnest", "studio", None, Decimal(0), _inputs())
+    assert row.published_parts == []
+    assert row.published_total_inr is None
+
+
+# --- the floors a rate card is judged at ----------------------------------------------------
+
+
+def test_the_floors_are_the_published_parts_plus_our_model() -> None:
+    inputs = _inputs()
+    model = own_model_floor_inr_per_min(MODEL, prompt_tokens=4000)
+    bolna, loop = (
+        cost_floor_inr_per_min(
+            "clear", engine=engine, own_model=MODEL, own_model_prompt_tokens=4000, inputs=inputs
+        )
+        for engine in OWN_KEY
+    )
+    # Bolna: $0.02 at 95 + line 0.38 + hearing 0.49 + 540 characters at 2.00 a thousand.
+    assert bolna == (Decimal("3.85") + model).quantize(Decimal("0.0001"))
+    assert bolna - loop == Decimal("0.9500")
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+def test_the_studio_floor_is_above_clears(engine: str) -> None:
+    inputs = _inputs()
+    clear = cost_floor_inr_per_min("clear", engine=engine, inputs=inputs)
+    assert cost_floor_inr_per_min("studio", engine=engine, inputs=inputs) > clear
+
+
+def test_a_floor_without_its_inputs_is_refused() -> None:
+    with pytest.raises(ValueError, match="FloorInputs"):
+        cost_floor_inr_per_min("clear", engine="pipecat")
+
+
+def test_a_voice_model_we_have_no_price_for_is_costed_at_the_dearest() -> None:
+    parts = own_stack_costs.minute_parts(
+        "pipecat", clear=True, inputs=_inputs(chars="1000"), clear_model="bulbul:v9"
+    )
+    assert parts[-1].inr_per_min == Decimal("3.00")
+
+
+def test_the_rate_card_is_scored_on_the_new_engines() -> None:
+    verdicts = card_margins(engine="pipecat", inputs=_inputs())
+    assert {voice for _pack, voice, _verdict in verdicts} == {"clear", "studio"}
+
+
+# --- an earlier choice of model -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("engine", ["thinnest", *OWN_KEY])
+async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_the_price(
+    clean_prices: None, engine: str
+) -> None:
+    """The choice reaches no call on these engines and the screens say the model is included,
+    so the plan's per-minute surcharge is not owed. The engine asked is the call's own: the
+    one selected here is another."""
+    assert get_settings().engine != engine
+    await _attest(engine, "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, "studio")
+    await _plan(tenant_id, included=0, surcharge=Decimal("1.5"))
+    async with tenant_session(tenant_id) as session:
+        for sql in (
+            "UPDATE organizations SET default_llm_model = :m WHERE id = :t",
+            "UPDATE agents SET llm_model = :m, engine = :e WHERE tenant_id = :t",
+        ):
+            binds = {"m": UPGRADED_MODEL, "t": tenant_id, "e": engine}
+            await session.execute(
+                text(sql), binds if ":e" in sql else {k: binds[k] for k in ("m", "t")}
+            )
+    assert await pipeline._meter(tenant_id, call_id, _snapshot(engine, ref, call_id, 65)) > 0
+
+    meta = (await _usage(tenant_id, call_id))["telephony_s"][2]
+    assert (meta["llm_model"], meta["llm_model_source"]) == (MODEL, "platform")
+    month = await _summary(tenant_id)
+    assert (month["llm_surcharge_minutes"], month["llm_surcharge_inr"]) == (Decimal(0), Decimal(0))
+    async with tenant_session(tenant_id) as session:
+        row = (await session.execute(text(f"{AGENT_ROSTER_SQL} LIMIT 1"))).one()
+        billed = await session.scalar(text("SELECT billed_inr FROM spend_state"))
+    assert agent_out(row).llm_surcharged is False
+    # 65 seconds are three 30-second steps at the plan's rate, and nothing else.
+    assert Decimal(str(billed)) == Decimal("1.5") * OVERAGE_RATE

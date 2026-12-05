@@ -22,6 +22,7 @@ import { useCredentials, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { PURPOSE_LABELS, templateLanguageLabel, useWhatsApp, useWhatsAppTemplates } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 import { spreadsheetId, type DraftParam, type Kind, type Provider } from "./params";
@@ -643,7 +644,7 @@ function MetaTemplateFields({
           <option value="">{approved.length ? "Choose an approved message" : "No approved messages yet"}</option>
           {approved.map((t) => (
             <option key={t.id} value={`${t.name}|${t.language}`}>
-              {lookup(PURPOSE_LABELS, t.purpose) ?? t.name.replaceAll("_", " ")} ·{" "}
+              {lookup(PURPOSE_LABELS, t.purpose) ?? plainWords(t.name)} ·{" "}
               {templateLanguageLabel(t.language)}
             </option>
           ))}

@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import quote
 
@@ -56,7 +56,12 @@ from apps.api.engine.thinnest import (
     wire_str,
 )
 from apps.api.engine.thinnest_workspace import workspace_headers
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRejectedError,
+    unreadable_answer,
+    vendor_request,
+)
 
 log = get_logger(__name__)
 
@@ -186,15 +191,17 @@ def clashes_with_built_in(name: str) -> bool:
     return _squashed(name) in _BUILT_IN_SQUASHED
 
 
-def action_problems(definition: ActionDefinition) -> list[str]:
-    """Every documented rule `definition` breaks, as sentences an owner can act on."""
+def action_problems(definition: ActionDefinition, *, has_built_ins: bool = True) -> list[str]:
+    """Every documented rule `definition` breaks, as sentences an owner can act on.
+    `has_built_ins` is False for an engine whose agents have no tools but ours, where
+    `search_knowledge` is our own action and not a clash."""
     problems: list[str] = []
     if not _ACTION_NAME_RE.match(definition.name):
         problems.append(
             "its name must be 3 to 40 lower-case letters, numbers or underscores, "
             "starting with a letter"
         )
-    elif clashes_with_built_in(definition.name):
+    elif has_built_ins and clashes_with_built_in(definition.name):
         problems.append(f"its name '{definition.name}' is taken by one of the agent's own tools")
     if len(definition.description.strip()) < _MIN_DESCRIPTION:
         problems.append("its description must say in a sentence when to use it")
@@ -227,9 +234,9 @@ def action_problems(definition: ActionDefinition) -> list[str]:
     return problems
 
 
-def assert_action_acceptable(definition: ActionDefinition) -> None:
+def assert_action_acceptable(definition: ActionDefinition, *, has_built_ins: bool = True) -> None:
     """Refuse, in words, an action the calling system would reject."""
-    problems = action_problems(definition)
+    problems = action_problems(definition, has_built_ins=has_built_ins)
     if problems:
         raise ProblemError(
             kind="validation",
@@ -252,6 +259,9 @@ class VendorAction:
     header_names: frozenset[str]
     enabled: bool
     speak_before: str | None = None
+    #: The value of our header, on an engine that returns it (ThinnestAI never does), so a
+    #: secret that is not the one we hold is seen rather than assumed.
+    secret: str | None = field(default=None, repr=False)
 
     def matches(self, wanted: ActionDefinition) -> bool:
         """Does the vendor hold exactly what we would send, our header included?"""
@@ -306,14 +316,7 @@ def _text(value: Any) -> str:
 
 
 def _bad(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail="The voice platform answered in a shape we could not read.",
-        failure_stage="CORE_LOGIC",
-        remediation=f"ThinnestAI {detail}.",
-    )
+    return unreadable_answer(detail)
 
 
 def _param(row: Any) -> ActionParam | None:

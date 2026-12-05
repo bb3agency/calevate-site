@@ -1,0 +1,966 @@
+"""`ENGINE=pipecat`: our own call loop, `apps/voice-worker`, on a phone carrier (D-1097).
+
+No vendor holds an agent or a call here. An agent is a `pipecat_agents` row the loop's next
+session is built from, so a publish takes effect on the next call and a read-back is what a
+caller will hear. A call is a `voice_calls` row, written before the phone rings and settled
+from two accounts of it:
+
+* **the loop's report**, the only account of a call somebody answered: what was said, how long
+  replies took, what it used;
+* **the phone company's**, the only account of a call nobody answered, and the fallback for an
+  answered one whose report was lost (`workers/voice_calls`).
+
+`engine/carriers.py` speaks to the phone companies, `engine/own_stack.py` holds the voices and
+keys shared with the other engine that runs on them, and `worker/voice_service.py` answers the
+loop.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final, cast
+from uuid import UUID
+
+from calevate_shared.call_script import fill_spoken_line
+from calevate_shared.engine import (
+    E164,
+    AccountKBListing,
+    AgentConfig,
+    AgentSnapshot,
+    AvailableNumber,
+    ByokVoiceTuning,
+    CallContext,
+    CallHandle,
+    EngineAgentRef,
+    EngineCapabilities,
+    EngineKBRef,
+    EngineVoiceListing,
+    ExecutionListing,
+    ExecutionSnapshot,
+    HandoffLeg,
+    HandoffLegOutcome,
+    HandoffSpec,
+    KBSourceRef,
+    LlmCredentialPlacement,
+    LlmProvider,
+    NumberSearch,
+    NumberSpec,
+    ProvisionedNumber,
+    RecallOutcome,
+    WebhookVerdict,
+)
+from calevate_shared.engine_scope import named_handle, vendor_id
+from calevate_shared.events import (
+    TERMINAL_STATUSES,
+    CallDirection,
+    CallEvent,
+    CallLlmUsage,
+    CallQuality,
+    CallStatus,
+    CallTimeline,
+    EngineProblemKind,
+    TranscriptTurn,
+    TurnTiming,
+)
+from calevate_shared.voice_session import CallReport, CarrierName
+from sqlalchemy import text
+
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.settings import env_var_for, get_settings
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
+from apps.api.engine import voice_records as records
+from apps.api.engine.capabilities import (
+    DIAL_PRECONDITION_FAILED,
+    engine_lacks,
+    require_call_compliance_floor,
+    require_capability,
+    require_kb_text,
+    require_speech_leg,
+)
+from apps.api.engine.carriers import Carrier, carrier
+from apps.api.engine.catalogue import (
+    HostedVoiceListing,
+    OwnVoiceKeyState,
+    PreviewAudio,
+    VoiceClone,
+    VoiceCloneSample,
+)
+from apps.api.engine.document import engine_document
+from apps.api.engine.forwarding_probe import (
+    TEST_CALL_MAX_SECONDS,
+    TEST_CALL_PURPOSE,
+    ForwardingLegReport,
+)
+from apps.api.engine.own_stack import (
+    STUDIO_PROVIDER,
+    call_variables,
+    clear_voice_of,
+    forwarding_leg_report,
+    forwarding_test_config,
+    in_call_model,
+    missing_own_keys,
+    own_key_state,
+    spoken_voice,
+)
+from apps.api.engine.recording_source import EngineRecordingSource
+from apps.api.engine.vendor_http import EngineRejectedError, request_never_sent
+from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.engine.voice_sessions import call_prompt, first_words
+
+log = get_logger(__name__)
+
+#: Seconds over the agent's own limit before the phone company ends a call nobody can be put
+#: through on: the loop closes first, with a goodbye, and this stops one whose loop has hung.
+TIME_LIMIT_MARGIN_S: Final = 60
+#: The longest limit Plivo documents, its default for a call and for a transfer
+#: (`own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`, "Dial Attributes").
+CARRIER_LIMIT_MAX_S: Final = 14_400
+#: The most calls one reconciliation listing reads. Past it the caller is told there are more.
+LISTING_CAP: Final = 2000
+
+PIPECAT_CAPABILITIES: Final = EngineCapabilities(
+    records_audio=True,
+    # Voices come from the catalogue this adapter lists, as on every hosted engine.
+    stt="engine",
+    tts="engine",
+    llm="engine",
+    agent_hosting="control_plane",
+    campaigns=False,
+    # Answered from our own store, through the agent's lookup tool.
+    knowledge_base=False,
+    kb_text_only=True,
+    number_series=frozenset({"standard"}),
+    caller_id=True,
+    inbound_binding=True,
+    transfer=False,
+    in_call_handoff=True,
+    action_tools=True,
+    script_override=True,
+    webhook_auth="hmac",
+)
+
+
+_CARRIER_KEYS: Final[dict[str, tuple[str, ...]]] = {
+    "plivo": ("plivo_auth_id", "plivo_auth_token"),
+    "exotel": ("exotel_account_sid", "exotel_api_key", "exotel_api_token"),
+}
+_LOOP_KEYS: Final = (
+    "sarvam_voice_api_key",
+    "gemini_api_key",
+    "voice_worker_api_token",
+    "voice_worker_stream_url",
+)
+
+
+def needed_keys() -> tuple[str, ...]:
+    """The settings a call on our own loop cannot run without, for the carrier in use."""
+    return (*_LOOP_KEYS, *_CARRIER_KEYS[get_settings().carrier])
+
+
+class _CredentialKeys:
+    """Every key any deployment of this engine reads when asked of the class, and only the ones
+    THIS deployment needs when asked of an adapter: readiness names what to set, and naming the
+    other carrier's keys would send an operator after an account we do not use."""
+
+    def __get__(self, instance: object | None, owner: type | None = None) -> tuple[str, ...]:
+        every = (*_LOOP_KEYS, *(key for keys in _CARRIER_KEYS.values() for key in keys))
+        return tuple(env_var_for(key) for key in (every if instance is None else needed_keys()))
+
+
+class _Capabilities:
+    """On Exotel a caller can be put through only once its flow has the step for it, so until an
+    operator says so the hand-over is refused at publish instead of promised on a call. Read per
+    use, because the carrier and its flow are settings."""
+
+    def __get__(self, instance: object | None, owner: type | None = None) -> EngineCapabilities:
+        if instance is None or carrier().hands_over:
+            return PIPECAT_CAPABILITIES
+        return PIPECAT_CAPABILITIES.model_copy(update={"in_call_handoff": False})
+
+
+def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemError:
+    """A dial refused before anything rang (`agents.service.DIAL_NOT_PLACED_CODES`)."""
+    log.warning("engine_dial_precondition_failed", extra={"engine": "pipecat", "missing": missing})
+    return ProblemError(
+        kind="business_rule",
+        code=DIAL_PRECONDITION_FAILED,
+        title="This call could not be placed",
+        detail=detail,
+        remediation=remediation,
+    )
+
+
+# --- one call as our own document, and that document as a snapshot ------------------------
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.astimezone(UTC).isoformat() if value is not None else None
+
+
+def _agent_seconds(row: CallRow, facts: CallFacts, report: CallReport | None) -> int | None:
+    """How long our loop was on a call it put through to a person, every time the caller was with
+    it counted; None on any other."""
+    if row.answered_at is None or (row.handed_over_at is None and not facts.parts):
+        return None
+    left = report.ended_at if report is not None else row.handed_over_at or row.ended_at
+    now = 0.0
+    if left is not None:
+        began = row.answered_at + timedelta(milliseconds=facts.began_ms)
+        now = max(0.0, (left - began).total_seconds())
+    return round(sum(part.seconds for part in facts.parts) + now)
+
+
+def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
+    """The transfer as it ended. One the caller came back from reached nobody, and what was
+    agreed with the agent afterwards stands in place of the call-back we would book."""
+    if row.handed_over_at is not None or not facts.parts:
+        return {
+            "handedOverAt": _iso(row.handed_over_at),
+            "handOverStatus": row.hand_over_status,
+            "handOverSeconds": row.hand_over_s,
+        }
+    back_at = facts.parts[0].began_ms + round(facts.parts[0].seconds * 1000)
+    report = row.report()
+    spoke = report is not None and any(
+        turn.speaker == "caller" and turn.start_ms >= facts.began_ms for turn in report.turns
+    )
+    return {
+        "handedOverAt": _iso((row.answered_at or row.created_at) + timedelta(milliseconds=back_at)),
+        "handOverStatus": "no-answer",
+        "handOverSeconds": 0,
+        "talkedAfter": spoke,
+    }
+
+
+def call_document(row: CallRow) -> dict[str, Any]:
+    """Everything we hold about a call, as the archive keeps it. `snapshot_of` reads nothing
+    else, so a call whose row has been pruned is still read from its archived copy."""
+    facts = row.facts()
+    report = row.report()
+    return {
+        "call": {
+            "id": row.ref,
+            "agent": row.engine_agent_ref,
+            "direction": row.direction,
+            "carrier": row.carrier,
+            "carrierCallId": row.carrier_call_id,
+            "status": row.status,
+            "cause": row.cause,
+            "person": facts.person,
+            "ours": facts.ours,
+            "startedAt": _iso(row.created_at),
+            "openedAt": _iso(row.opened_at),
+            "answeredAt": _iso(row.answered_at),
+            "endedAt": _iso(row.ended_at),
+            "seconds": row.duration_s,
+            "recorded": row.recorded,
+            **_hand_over_facts(row, facts),
+            "agentSeconds": _agent_seconds(row, facts, report),
+            "settledAt": _iso(row.settled_at),
+        },
+        "report": report.model_dump(mode="json") if report is not None else None,
+    }
+
+
+def _when(value: Any) -> datetime | None:
+    return datetime.fromisoformat(value) if isinstance(value, str) and value else None
+
+
+def _spread(values: list[int]) -> tuple[int | None, int | None, int | None]:
+    """(median, 90th percentile, longest)."""
+    ordered = sorted(values)
+    if not ordered:
+        return None, None, None
+    last = len(ordered) - 1
+    return ordered[len(ordered) // 2], ordered[min(last, int(len(ordered) * 0.9))], ordered[last]
+
+
+#: What a failed provider was for the caller, by what it does.
+_PROBLEMS: Final[dict[str, EngineProblemKind]] = {
+    "hearing": "own_key_failed",
+    "thinking": "no_answer_from_model",
+    "speaking": "voice_failed",
+}
+
+
+def report_quality(report: CallReport) -> CallQuality | None:
+    heard = [t for t in report.timings if t.first_audio_ms is not None]
+    if not report.timings and not report.interruptions:
+        return None
+    reply = _spread([t.first_audio_ms for t in heard if t.first_audio_ms is not None])
+    answer = _spread(
+        [t.first_audio_ms for t in heard if t.first_audio_ms is not None and not t.filler_first]
+    )
+    token = _spread([t.first_token_ms for t in report.timings if t.first_token_ms is not None])
+    return CallQuality(
+        turns=len(report.timings) or None,
+        answer_ms_median=answer[0],
+        answer_ms_p90=answer[1],
+        answer_ms_max=answer[2],
+        reply_ms_median=reply[0],
+        reply_ms_p90=reply[1],
+        reply_ms_max=reply[2],
+        first_token_ms_median=token[0],
+        first_token_ms_p90=token[1],
+        first_token_ms_max=token[2],
+        interruptions=report.interruptions,
+        model_errors=1 if report.failed_provider == "thinking" else 0,
+    )
+
+
+def report_timeline(report: CallReport) -> CallTimeline | None:
+    if not report.timings:
+        return None
+    return CallTimeline(
+        turns=[
+            TurnTiming(
+                turn=number,
+                first_sound_ms=timing.first_audio_ms,
+                first_sound_kind=None
+                if timing.first_audio_ms is None
+                else "filler"
+                if timing.filler_first
+                else "answer",
+                answer_ms=None if timing.filler_first else timing.first_audio_ms,
+                answer_text_ms=timing.first_token_ms,
+            )
+            for number, timing in enumerate(report.timings, start=1)
+        ]
+    )
+
+
+def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
+    if not call.get("handedOverAt"):
+        return None
+    status = str(call.get("handOverStatus") or "")
+    outcome: HandoffLegOutcome = (
+        "connected"
+        if status == "completed"
+        else "unreached"
+        if status in records.PERSON_UNREACHED
+        else "unknown"
+    )
+    return HandoffLeg(
+        outcome=outcome,
+        raw_status=status,
+        duration_s=call.get("handOverSeconds"),
+        engine_left_after_s=call.get("agentSeconds"),
+        talked_after=bool(call.get("talkedAfter")),
+    )
+
+
+def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
+    call = document.get("call")
+    if not isinstance(call, dict) or not call.get("id"):
+        raise ProblemError(
+            kind="dependency",
+            code="engine_bad_response",
+            title="A call's record could not be read",
+            detail="The call's record is missing its call.",
+        )
+    ref = str(call["id"])
+    stored = document.get("report")
+    report = CallReport.model_validate(stored) if stored else None
+    status = cast("CallStatus", call["status"])
+    inbound = call["direction"] == "inbound"
+    settled = _when(call.get("settledAt"))
+    said = [turn for turn in report.turns if turn.text.strip()] if report else []
+    return ExecutionSnapshot(
+        engine_call_id=ref,
+        engine_agent_ref=str(call["agent"]),
+        direction=cast("CallDirection", call["direction"]),
+        status=status,
+        raw_status=status,
+        terminal=status in TERMINAL_STATUSES,
+        billable_ready=settled is not None,
+        billable_ready_at=settled,
+        started_at=_when(call.get("startedAt")),
+        ended_at=_when(call.get("endedAt")),
+        duration_s=call.get("seconds"),
+        from_e164=(call.get("person") if inbound else call.get("ours")) or None,
+        to_e164=(call.get("ours") if inbound else call.get("person")) or None,
+        # Our own address of it, resolved by `recording_source` when it is fetched.
+        recording_url=ref if call.get("recorded") else None,
+        transcript=[
+            TranscriptTurn(
+                call_id=ref,
+                idx=index,
+                speaker=turn.speaker,
+                text=turn.text,
+                start_ms=turn.start_ms,
+                end_ms=turn.end_ms,
+            )
+            for index, turn in enumerate(said)
+        ],
+        quality=report_quality(report) if report else None,
+        problem=_PROBLEMS.get(report.failed_provider) if report else None,
+        llm_usage=CallLlmUsage(
+            input_tokens=report.spend.input_tokens,
+            output_tokens=report.spend.output_tokens,
+            cached_input_tokens=report.spend.cached_input_tokens,
+            input_tokens_estimated=False,
+        )
+        if report
+        else None,
+        tts_characters=report.spend.spoken_characters if report else None,
+        handoff=_hand_over_leg(call),
+        engine=records.ENGINE,
+    )
+
+
+def _snapshot(row: CallRow) -> ExecutionSnapshot:
+    document = call_document(row)
+    return snapshot_of(document).model_copy(
+        update={"raw_document": engine_document(document, engine=records.ENGINE)}
+    )
+
+
+# --- the engine ---------------------------------------------------------------------------
+
+
+def number_handle(name: CarrierName, ref: str) -> str:
+    return named_handle(records.ENGINE, f"{name}:{ref}")
+
+
+def _named_number(number: ProvisionedNumber) -> ProvisionedNumber:
+    """A carrier's number as we hold it: its handle says which engine and which carrier."""
+    held = cast("CarrierName", number.provider)
+    return number.model_copy(
+        update={"engine_number_ref": number_handle(held, str(number.engine_number_ref))}
+    )
+
+
+def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
+    """(the carrier that holds it, the carrier's own id for it)."""
+    if not number.engine_number_ref:
+        raise ProblemError(
+            kind="dependency",
+            code="engine_number_not_linked",
+            title="This number is not connected",
+            detail="Our phone company has no record of this number, so no agent can answer it.",
+            remediation="Record the number from the list our phone company holds, then try again.",
+        )
+    name, separator, ref = vendor_id(number.engine_number_ref).partition(":")
+    if separator and name in _CARRIER_KEYS:
+        return carrier(cast("CarrierName", name)), ref
+    return carrier(), number.engine_number_ref
+
+
+class PipecatEngine:
+    """`VoiceEngine` over our own rows and a phone carrier."""
+
+    name: str = records.ENGINE
+    capabilities: EngineCapabilities = cast("EngineCapabilities", _Capabilities())
+    credential_env_keys: tuple[str, ...] = cast("tuple[str, ...]", _CredentialKeys())
+    listing_cap: int = LISTING_CAP
+
+    def holds_credentials(self) -> bool:
+        cfg = get_settings()
+        return all((getattr(cfg, key) or "").strip() for key in needed_keys())
+
+    # --- agents ------------------------------------------------------------------------
+
+    def _check(self, cfg: AgentConfig) -> None:
+        for leg, value in (
+            ("stt", cfg.models.stt_model),
+            ("llm", cfg.models.llm_model),
+            ("tts", cfg.models.tts_voice),
+        ):
+            require_speech_leg(leg, engine=self, value=value)  # type: ignore[arg-type]
+        if cfg.handoff is not None:
+            require_capability("in_call_handoff", engine=self)
+        if cfg.engine_voice_id or cfg.engine_byok_voice_id:
+            # Refused at publish, where somebody can choose another, not on a ringing phone.
+            spoken_voice(cfg)
+
+    async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
+        self._check(cfg)
+        ref = records.agent_ref(cfg)
+        await records.save_agent(cfg, ref=ref)
+        return ref
+
+    async def update_agent(self, ref: EngineAgentRef, cfg: AgentConfig) -> None:
+        self._check(cfg)
+        await records.read_agent(ref)
+        await records.save_agent(cfg, ref=ref)
+
+    async def override_call_script(
+        self, ref: EngineAgentRef, *, opening_line: str, system_prompt: str
+    ) -> None:
+        await records.set_override(
+            ref, opening_line=opening_line.strip(), system_prompt=system_prompt
+        )
+
+    async def forward_line(
+        self,
+        ref: EngineAgentRef,
+        *,
+        phone_e164: str,
+        line: str,
+        opening_line: str,
+        system_prompt: str,
+    ) -> None:
+        """Put every caller of this agent through to another phone. The phone company is asked
+        as the call opens (`worker/voice_service`), before any part of ours that may be what is
+        broken; the words are for a call it would not move."""
+        require_capability("in_call_handoff", engine=self)
+        await records.set_override(
+            ref,
+            opening_line=opening_line.strip(),
+            system_prompt=system_prompt,
+            forward=HandoffSpec(
+                destination_e164=phone_e164,
+                trigger="Straight after your greeting, whatever the caller says.",
+                spoken_line=line,
+            ),
+        )
+
+    async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
+        agent = await records.read_agent(ref)
+        cfg = agent.config
+        return AgentSnapshot(
+            engine_agent_ref=ref,
+            name=cfg.name,
+            system_prompt=call_prompt(agent),
+            system_prompt_readable=True,
+            greeting=first_words(agent),
+            greeting_readable=True,
+            knowledge_base_refs=[],
+            knowledge_base_refs_readable=True,
+            engine_own_voice_key=bool(cfg.engine_byok_voice_id),
+            engine_own_model=in_call_model(cfg),
+            engine_own_model_readable=True,
+            handoff_destinations=(cfg.handoff.destination_e164,) if cfg.handoff else (),
+            handoff_destinations_readable=True,
+            engine=self.name,
+        )
+
+    async def delete_agent(self, ref: EngineAgentRef) -> None:
+        """The agent's calls stay: they are the client's record, not the agent's."""
+        await records.forget_agent(ref)
+
+    # --- calls -------------------------------------------------------------------------
+
+    def _ready_to_dial(self, cfg: AgentConfig) -> None:
+        missing = [*missing_own_keys()]
+        if (
+            spoken_voice(cfg).provider == STUDIO_PROVIDER
+            and not (get_settings().cartesia_api_key or "").strip()
+        ):
+            missing.append("cartesia_api_key")
+        missing += [
+            key
+            for key in ("voice_worker_stream_url", "voice_worker_api_token", "webhook_base_url")
+            if not (getattr(get_settings(), key) or "").strip()
+        ]
+        if not carrier().ready():
+            missing += _CARRIER_KEYS[carrier().name]
+        if missing:
+            raise _precondition(
+                ", ".join(env_var_for(key) for key in dict.fromkeys(missing)),
+                detail="Our calling service is not fully set up, so nobody was called.",
+                remediation="We have been told. Try again later.",
+            )
+
+    async def start_outbound_call(
+        self, ref: EngineAgentRef, to: E164, ctx: CallContext
+    ) -> CallHandle:
+        """Write the call, then dial it. A second dial under the same `ctx.call_id` places no
+        second call: the first one's handle is the answer."""
+        # The truthful-answer rule is in the agent's own record, proved at publish.
+        require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(ref, to, ctx)
+
+    async def _dial(self, ref: EngineAgentRef, to: E164, ctx: CallContext) -> CallHandle:
+        """Under the two verbs that ring a phone, each with its own gate above it:
+        `start_outbound_call` and `place_forwarding_test_call`."""
+        agent = await records.read_agent(ref)
+        self._ready_to_dial(agent.config)
+        if not ctx.from_e164:
+            raise _precondition(
+                "caller id",
+                detail="This agent has no number to call from, so nobody was called.",
+                remediation="Give the agent a number to call from.",
+            )
+        opening = fill_spoken_line(
+            ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
+        )
+        if not opening:
+            raise _precondition(
+                "opening line",
+                detail="This agent has no opening line, so nobody was called.",
+                remediation="Give the agent an opening line and publish it again.",
+            )
+        # The prompt quotes the agent's own opening; words this dial brought it is told, as said.
+        values = call_variables(to, ctx, opening=opening if ctx.opening else "")
+        tenant_id = UUID(agent.config.tenant_id)
+        call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
+        limit = ctx.max_call_seconds or agent.config.max_call_duration_s
+        line = carrier()
+        line_limit = limit + TIME_LIMIT_MARGIN_S
+        movable = line.hands_over and await records.may_hand_over(ref)
+        if movable:
+            # The limit covers the person's conversation too. The loop still ends its own part
+            # at `limit`, and `workers/voice_calls` hangs up a call whose loop has not.
+            line_limit = min(
+                line_limit + get_settings().hand_over_max_minutes * 60, CARRIER_LIMIT_MAX_S
+            )
+        facts = CallFacts(
+            person=to,
+            ours=ctx.from_e164,
+            opening=opening,
+            values=values,
+            movable=movable or not line.moves_on_close,
+        )
+        handle = records.call_ref(tenant_id, call_id)
+        # Its own transaction, committed before the dial: the caller's may roll back, and a
+        # phone that is ringing must leave a record behind whatever happens here.
+        async with tenant_session(tenant_id) as session:
+            fresh = await records.insert_call(
+                session,
+                call_id=call_id,
+                tenant_id=tenant_id,
+                engine_agent_ref=ref,
+                direction="outbound",
+                carrier=line.name,
+                carrier_call_id=None,
+                status="queued",
+                time_limit_s=limit,
+                facts=facts,
+            )
+        if not fresh:
+            log.info("engine_dial_repeated", extra={"engine": self.name, "call_id": str(call_id)})
+            return handle
+        try:
+            carrier_call_id = await line.dial(
+                to=to,
+                caller_id=ctx.from_e164,
+                ref=handle,
+                time_limit_s=line_limit,
+                movable=movable,
+            )
+        except ProblemError as exc:
+            if _nobody_rung(exc):
+                await _close_unplaced(tenant_id, call_id)
+            # Otherwise the phone may be ringing: its callbacks carry our id, and the settle
+            # sweep asks the phone company about a call nothing was heard of.
+            raise
+        await _placed(tenant_id, call_id, carrier_call_id)
+        return handle
+
+    async def end_call(self, call_id: str) -> RecallOutcome:
+        """Call off a dial nobody has picked up. Never `PREVENTED`: the phone company does not
+        say whether it had begun to ring, and only that word may be recorded as "not called"."""
+        row = await records.read_call(call_id)
+        if row.over or row.opened_at is not None or row.status == "in_progress":
+            return RecallOutcome.ALREADY_RUNNING
+        if row.carrier_call_id is not None:
+            await carrier(row.carrier).hang_up(row.carrier_call_id)
+        return RecallOutcome.UNKNOWN
+
+    async def hang_up_call(self, handle: str) -> None:
+        row = await records.read_call(handle)
+        if row.over:
+            return
+        ended = row.carrier_call_id is not None and await carrier(row.carrier).hang_up(
+            row.carrier_call_id
+        )
+        if not ended:
+            log.warning("engine_call_not_hung_up", extra={"call_id": str(row.id)})
+
+    # --- the forwarding verification call (`engine/forwarding_probe.py`) ---------------
+
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
+        """Kept under the business being tested, like every call of this engine, so its legs
+        are read, pruned and erased with the rest. Not recorded: no call of the client's names
+        the audio, so no retention clock would reach it."""
+        return await self.create_agent(
+            forwarding_test_config(leg, tenant_id=tenant_id, recorded=False)
+        )
+
+    async def place_forwarding_test_call(
+        self, *, agent_ref: str, from_e164: str, to_e164: str, reference: str
+    ) -> str:
+        # The test's agent is composed like every other, so the rule is in its record too.
+        require_call_compliance_floor(engine=self, prompt_on_the_wire=None)
+        return await self._dial(
+            agent_ref,
+            to_e164,
+            CallContext(
+                call_id=reference,
+                from_e164=from_e164,
+                opening=TEST_CALL_PURPOSE,
+                max_call_seconds=TEST_CALL_MAX_SECONDS,
+            ),
+        )
+
+    async def read_forwarding_leg(self, handle: str) -> ForwardingLegReport:
+        row = await records.read_call(handle)
+        agent = await records.read_agent(row.engine_agent_ref)
+        return forwarding_leg_report(_snapshot(row), agent.config)
+
+    async def hang_up_forwarding_leg(self, handle: str) -> None:
+        await self.hang_up_call(handle)
+
+    async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
+        raise engine_lacks("transfer", engine=self.name)
+
+    async def get_execution(self, call_id: str) -> ExecutionSnapshot:
+        return _snapshot(await records.read_call(call_id))
+
+    async def get_call_timeline(self, call_id: str) -> CallTimeline | None:
+        report = (await records.read_call(call_id)).report()
+        return report_timeline(report) if report is not None else None
+
+    def snapshot_from_delivery(self, payload: dict[str, Any]) -> ExecutionSnapshot:
+        """A call from its archived document, once its row is gone (`engine_delivery`)."""
+        return snapshot_of(payload).model_copy(
+            update={"raw_document": engine_document(payload, engine=self.name)}
+        )
+
+    def placed_reference(self, snapshot: ExecutionSnapshot) -> str | None:
+        """A call's id here IS its `calls.id`."""
+        return str(records.parse_call_ref(snapshot.engine_call_id)[1])
+
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
+        """None is proof nobody was rung: the row is written before the phone company is asked.
+        It is asked whether it answers at all, because the hold on a failing phone company is
+        lifted by this call (`engine/outage.py`)."""
+        found = await records.find_call(reference)
+        if found is not None:
+            return records.call_ref(*found)
+        await carrier().ping()
+        return None
+
+    async def list_executions(self, *, since: datetime) -> ExecutionListing:
+        wanted = await records.scan_calls("recent", since=since, cap=self.listing_cap + 1)
+        by_tenant: dict[UUID, list[UUID]] = {}
+        for tenant_id, call_id in wanted[: self.listing_cap]:
+            by_tenant.setdefault(tenant_id, []).append(call_id)
+        snapshots = [
+            snapshot_of(call_document(row))
+            for tenant_id, ids in by_tenant.items()
+            for row in await records.load_calls(tenant_id, ids)
+        ]
+        whole = len(wanted) <= self.listing_cap
+        return ExecutionListing(
+            snapshots=snapshots,
+            complete=whole,
+            incomplete_reason=None if whole else "page_cap_reached",
+        )
+
+    def recording_source(self, snapshot: ExecutionSnapshot) -> EngineRecordingSource | None:
+        """The loop puts the recording straight where the pipeline keeps it, so there is nothing
+        to fetch: the pipeline sees that it is there, records the pointer and tells the client's
+        CRM, as for every other engine."""
+        if not snapshot.terminal or snapshot.recording_url is None:
+            return None
+        from apps.workers.storage import recording_key
+
+        key = recording_key(*records.parse_call_ref(snapshot.engine_call_id))
+        return EngineRecordingSource(url=key, held=True)
+
+    def verify_webhook(
+        self, headers: dict[str, str], body: bytes, source_ip: str
+    ) -> WebhookVerdict:
+        """Nothing posts to this engine's results address: the loop reports to the API with its
+        own credential, and carriers post to `voice-runtime`'s carrier routes."""
+        return WebhookVerdict(ok=False, method="hmac", reason="this engine takes no deliveries")
+
+    def parse_webhook(self, payload: dict[str, Any]) -> CallEvent:
+        stated = payload.get("status")
+        status = cast("CallStatus", stated) if str(stated) in _STATUSES else "failed"
+        agent = payload.get("agent_id")
+        return CallEvent(
+            call_id=str(payload.get("execution_id") or payload.get("id") or ""),
+            engine_agent_ref=agent if isinstance(agent, str) else None,
+            direction="inbound" if payload.get("direction") == "inbound" else "outbound",
+            status=status,
+            raw_status=stated if isinstance(stated, str) else "unknown",
+            engine=self.name,
+        )
+
+    # --- numbers -----------------------------------------------------------------------
+
+    async def search_numbers(self, query: NumberSearch) -> Sequence[AvailableNumber]:
+        require_capability("numbers", engine=self)
+        return await carrier().search(query)
+
+    async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber:
+        if not self.capabilities.provisions(spec.series):
+            raise engine_lacks("numbers", engine=self.name)
+        if not spec.e164:
+            raise ProblemError.business_rule(
+                "number_not_chosen",
+                "A number must be chosen from the search results before it can be bought.",
+                remediation="Search for available numbers first, then buy the one you picked.",
+            )
+        return _named_number(await carrier().buy(spec))
+
+    async def release_number(self, number: ProvisionedNumber) -> None:
+        held_by, ref = _number_at(number)
+        await held_by.release(number.e164, ref)
+
+    async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
+        return [_named_number(number) for number in await carrier().numbers()]
+
+    async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
+        """Have the number's calls come to us. WHICH agent answers is our own row's to say, read
+        as each call arrives (`worker/voice_service`), so moving a number between agents here
+        needs nothing of the phone company."""
+        held_by, number_ref = _number_at(number)
+        await held_by.answer_here(number.e164, number_ref, on=True)
+
+    async def unbind_inbound_number(self, number: ProvisionedNumber) -> None:
+        held_by, number_ref = _number_at(number)
+        try:
+            await held_by.answer_here(number.e164, number_ref, on=False)
+        except EngineRejectedError as exc:
+            if not exc.object_absent:
+                raise
+
+    # --- knowledge: ours, through the lookup tool ----------------------------------------
+
+    async def attach_kb(
+        self, ref: EngineAgentRef, source: KBSourceRef, *, agent: AgentConfig | None = None
+    ) -> EngineKBRef:
+        require_kb_text(source.text, engine=self, url=source.source_url)
+        raise engine_lacks("knowledge_base", engine=self.name)
+
+    async def detach_kb(
+        self, ref: EngineAgentRef, kb: EngineKBRef, *, agent: AgentConfig | None = None
+    ) -> None:
+        raise engine_lacks("knowledge_base", engine=self.name)
+
+    async def list_kb(self, ref: EngineAgentRef) -> list[EngineKBRef]:
+        raise engine_lacks("knowledge_base", engine=self.name)
+
+    async def list_account_kb(self) -> AccountKBListing:
+        raise engine_lacks("knowledge_base", engine=self.name)
+
+    # --- our keys and the voices they speak ----------------------------------------------
+
+    async def set_llm_credential(
+        self, secret: str, *, provider: LlmProvider
+    ) -> LlmCredentialPlacement:
+        raise engine_lacks("llm", engine=self.name)
+
+    async def own_key_state(self) -> OwnVoiceKeyState:
+        return own_key_state()
+
+    async def install_own_voice_key(
+        self, *, provider: str, api_key: str, model: str | None
+    ) -> None:
+        """Every session carries the key as it is in settings when the call connects."""
+
+    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
+        return own_key_state()
+
+    async def agent_own_voice_key(self, ref: str) -> bool | None:
+        return (await self.get_agent(ref)).engine_own_voice_key
+
+    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
+        """Which voice an agent speaks is decided by its voice alone on this engine."""
+
+    async def list_hosted_voices(self) -> HostedVoiceListing:
+        from apps.api.engine.sarvam_voices import list_clear_voices
+
+        return await list_clear_voices()
+
+    async def list_own_key_voices(self) -> HostedVoiceListing:
+        from apps.api.engine.cartesia_voices import list_studio_voices
+
+        return await list_studio_voices()
+
+    async def preview_own_key_voice(
+        self,
+        *,
+        voice_id: str,
+        text: str | None,
+        language: str | None,
+        tuning: ByokVoiceTuning | None = None,
+    ) -> PreviewAudio:
+        """One line in either rung's voice, spoken by the provider it belongs to."""
+        from apps.api.engine import cartesia_voices, sarvam_voices
+
+        speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
+        return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
+
+    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
+        raise engine_lacks("tts", engine=self.name)
+
+    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
+        return None
+
+    async def delete_voice_clone(self, clone_id: str) -> int:
+        raise engine_lacks("tts", engine=self.name)
+
+    async def list_voices(self) -> EngineVoiceListing:
+        raise engine_lacks("tts", engine=self.name)
+
+
+_STATUSES: Final[frozenset[object]] = frozenset(
+    {*TERMINAL_STATUSES, "queued", "ringing", "in_progress"}
+)
+
+
+def _nobody_rung(exc: ProblemError) -> bool:
+    """Did the phone company refuse the dial, or never receive it?"""
+    if isinstance(exc, EngineRejectedError):
+        return exc.request_refused
+    return request_never_sent(exc) or exc.code in (
+        "engine_rate_limited",
+        "carrier_lines_busy",
+        "carrier_not_configured",
+        "voice_worker_not_configured",
+    )
+
+
+async def _close_unplaced(tenant_id: UUID, call_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE voice_calls SET status = 'failed', cause = 'not_placed', "
+                "ended_at = now(), settled_at = now(), dial_sealed = NULL, updated_at = now() "
+                "WHERE id = :id AND settled_at IS NULL AND opened_at IS NULL"
+            ),
+            {"id": call_id},
+        )
+
+
+async def _placed(tenant_id: UUID, call_id: UUID, carrier_call_id: str) -> None:
+    """Record the phone company's id, on the call's `calls` row too: an erasure has to quote it
+    to them. A callback may have arrived first, so nothing already said is overwritten."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE voice_calls SET carrier_call_id = COALESCE(carrier_call_id, :ccid), "
+                "status = CASE WHEN status = 'queued' THEN 'ringing' ELSE status END, "
+                "updated_at = now() WHERE id = :id"
+            ),
+            {"id": call_id, "ccid": carrier_call_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE calls SET carrier_call_id = :ccid, updated_at = now() "
+                "WHERE id = :id AND carrier_call_id IS NULL"
+            ),
+            {"id": call_id, "ccid": carrier_call_id},
+        )
+
+
+__all__ = [
+    "LISTING_CAP",
+    "PIPECAT_CAPABILITIES",
+    "TIME_LIMIT_MARGIN_S",
+    "PipecatEngine",
+    "call_document",
+    "needed_keys",
+    "number_handle",
+    "report_quality",
+    "report_timeline",
+    "snapshot_of",
+]

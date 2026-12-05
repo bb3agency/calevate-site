@@ -1,0 +1,335 @@
+# Bolna Docs: Voice Agents
+
+> Quickly build and deploy conversational Voice AI agents
+
+## Voice Agents
+
+###  
+
+- [Voice agents: build, deploy and monitor](https://www.bolna.ai/docs/agents/overview.md): Learn how to build, deploy, and monitor Bolna Voice AI agents that hold natural phone and web conversations in 20+ languages.
+
+### Build
+
+#### Agent setup
+
+- [Configure voice AI agents in Bolna](https://www.bolna.ai/docs/agent-setup/overview.md): Complete guide to configuring Bolna Voice AI agents. Customize prompts, test conversations, and deploy agents for inbound and outbound calls.
+- [Configure multilingual agent prompts and hangup settings](https://www.bolna.ai/docs/agent-setup/agent-tab.md): Set up your Bolna Voice AI agent's welcome message, per-language prompts with dynamic variables, language switching, and call hangup conditions.
+- [Single Prompt view for multilingual agents](https://www.bolna.ai/docs/agent-setup/single-prompt-view.md): Write one prompt for every language your Bolna agent speaks: mark the lines that need translating and review each language's wording in the Translations panel.
+- [Choose and configure LLM models for voice AI](https://www.bolna.ai/docs/agent-setup/llm-tab.md): Select and configure the language model for your Bolna Voice AI agent. Choose from OpenAI, Azure, Anthropic, and connect knowledge bases.
+- [Configure languages, voice and transcription settings](https://www.bolna.ai/docs/agent-setup/audio-tab.md): Set up languages, voice, and transcription for your Bolna Voice AI agent. Pick providers, select voices, clone custom voices, and tune audio quality.
+- [Configure voice AI latency and interruptions](https://www.bolna.ai/docs/agent-setup/engine-tab.md): Fine-tune your Bolna Voice AI agent's performance. Configure transcription accuracy, interruption thresholds, response latency, and user detection.
+- [Configure telephony, noise, and call timing for voice AI](https://www.bolna.ai/docs/agent-setup/call-tab.md): Set up telephony providers like Plivo and Twilio, noise cancellation, voicemail detection, DTMF input, inbound calls and outbound calling hours.
+- [Set up inbound calls & caller matching](https://www.bolna.ai/docs/agent-setup/inbound-tab.md): Configure inbound call settings for Bolna Voice AI. Match callers using CSV, Google Sheets, or API. Set up spam prevention and preload customer data.
+- [Connect function tools and API integrations](https://www.bolna.ai/docs/agent-setup/tools-tab.md): Add built-in function tools and custom API integrations to your Bolna Voice AI agent — calendar booking, call transfers, web search, and any external API.
+- [Set up webhooks and post-call extractions](https://www.bolna.ai/docs/agent-setup/analytics-tab.md): Configure webhooks, call summaries, and extractions for Bolna Voice AI. Push data to your CRM from every call.
+- [Agent versions](https://www.bolna.ai/docs/agent-setup/agent-versions.md): Save your agent as a new version, view or edit versions that aren't live, test-call a version, and choose which version is live and handling calls.
+- [Import agents](https://www.bolna.ai/docs/agent-setup/copy-import-agent.md): Import Bolna Voice AI agent templates for instant deployment. Clone & customize pre-built conversational workflows for support, lead gen, booking & more.
+
+#### Graph agents
+
+- [Graph agents](https://www.bolna.ai/docs/graph-agent/introduction.md): Graph agents split a voice AI call into nodes, each with its own instructions and transition rules, instead of one large prompt. Learn how they work.
+- [Using the graph agent editor](https://www.bolna.ai/docs/graph-agent/using-the-editor.md): A guided tour of the graph agent editor's canvas, inspector panel, and toolbar, including layout controls and keyboard shortcuts for undo and redo.
+- [Managing nodes](https://www.bolna.ai/docs/graph-agent/managing-nodes.md): How to create, edit, duplicate, and delete nodes in the graph agent editor, including node types, roles, prompts, and knowledge base attachments.
+- [Managing transitions](https://www.bolna.ai/docs/graph-agent/managing-transitions.md): Create, configure and delete transitions between graph agent nodes in Bolna using the Intent, Rule and Always trigger types in the editor.
+- [Edges & routing](https://www.bolna.ai/docs/graph-agent/edges-and-routing.md): Graph agent edge types, expression operators and built-in variables, and how Bolna picks the next node on every turn: rules first, then the LLM.
+- [Router nodes](https://www.bolna.ai/docs/graph-agent/router-nodes.md): Router nodes silently dispatch callers by evaluating expression, intent, and unconditional edges, resolving to a speaking node within one turn.
+- [Decision-model routing](https://www.bolna.ai/docs/graph-agent/decision-models.md): Route a graph agent on a decision model (Jev, GPT-6 Luna Decisions or Gemini Decision 1): one call scores every edge against the conversation and returns the chosen one, with a confidence.
+- [Static nodes & silence repeat](https://www.bolna.ai/docs/graph-agent/static-nodes.md): Pre-cached audio messages that play in 50ms with no LLM cost, static goodbyes that end the call, plus auto-replay on user silence with deterministic escalation.
+- [Variables](https://www.bolna.ai/docs/graph-agent/variables.md): Use {{variable}} tokens in node prompts, the welcome message, and edge conditions — then set values in the variables panel.
+- [Agent setup](https://www.bolna.ai/docs/graph-agent/settings.md): Configure agent-wide settings in the graph agent editor: welcome message, global prompt, LLM, STT, TTS, and conversation timing and interruption behavior.
+- [Tools & knowledge base](https://www.bolna.ai/docs/graph-agent/tools-and-rag.md): Wire up call transfer, custom API tools, node-scoped tools, ending the call, and global or per-node knowledge bases inside a graph agent.
+- [Real-time event injection](https://www.bolna.ai/docs/graph-agent/event-injection.md): Drive graph agent transitions and proactive agent speech from external events via REST, without waiting for the user to speak.
+- [Testing your agent](https://www.bolna.ai/docs/graph-agent/testing.md): Test a graph agent directly in the editor using text-based chat simulation or a real outbound call to verify routing, prompts, and node transitions.
+- [Validation](https://www.bolna.ai/docs/graph-agent/validation.md): Learn how the graph agent editor validates your flow, distinguishing blocking errors like duplicate node IDs from non-blocking warnings before you save.
+- [Debugging graph agents](https://www.bolna.ai/docs/graph-agent/debugging.md): Debug Bolna graph agents: read the routing logs, see what the routing LLM saw on each turn, and fix the most common misbehavior patterns.
+- [Version history](https://www.bolna.ai/docs/graph-agent/version-history.md): View every saved version of your graph agent in the version history sheet and restore any previous version with a single click, without losing history.
+- [Import & export](https://www.bolna.ai/docs/graph-agent/import-export.md): Export a Bolna graph agent as JSON to back it up, share it or move it between environments, and import JSON to replace an agent's current graph.
+- [Full example](https://www.bolna.ai/docs/graph-agent/full-example.md): Complete annotated graph agent config showing every feature: nodes, edges, expression routing, static nodes, event injection, and call transfer.
+
+#### Prompts
+
+- [Prompting guide and best practices for Bolna voice AI](https://www.bolna.ai/docs/prompting/introduction.md): Write effective prompts for Bolna Voice AI agents. Use variables, prompt modules, and best practices to build high-performing conversational agents.
+- [Use dynamic variables to personalize voice AI calls](https://www.bolna.ai/docs/prompting/using-context.md): Pass dynamic data into Bolna Voice AI prompts using variables. Personalize calls with customer names and order details via the API or CSV uploads.
+
+#### Knowledge base
+
+- [Knowledge base for voice AI agents](https://www.bolna.ai/docs/knowledge-base.md): Give your Bolna Voice AI agents a knowledge base of PDFs and URLs so they answer from your own content with RAG-powered retrieval.
+- [Add PDFs and URLs to a knowledge base](https://www.bolna.ai/docs/knowledge-base/add-sources.md): Upload PDF documents or add website URLs to a Bolna knowledge base, and choose English or multilingual language support.
+- [Manage and connect knowledge bases](https://www.bolna.ai/docs/knowledge-base/manage-and-connect.md): Track the processing status of your Bolna knowledge bases and connect one or more of them to an agent from the Intelligence tab.
+
+#### Voices
+
+- [Clone your voice](https://www.bolna.ai/docs/clone-voices.md): Clone your voice with Bolna AI. Upload a short sample to create lifelike custom voices and personalize your AI agents with any licensed voice.
+- [Importing your voices to use with Bolna voice AI](https://www.bolna.ai/docs/import-voices.md): Easily import voices from multiple providers like ElevenLabs, Cartesia including custom voices into Bolna for seamless voice agent personalization.
+- [Control how your agent pronounces words](https://www.bolna.ai/docs/customizations/pronunciation.md): Add a word list so your voice agent says brand names, acronyms, codes and place names the way you want, per language, from the dashboard or the API.
+
+#### Languages & transcripts
+
+- [Supported languages](https://www.bolna.ai/docs/customizations/supported-languages.md): Every language and language code you can configure on a Bolna Voice AI agent, and which languages support automatic mid-call language detection.
+- [Improve transcription accuracy with keywords and context](https://www.bolna.ai/docs/customizations/asr-keywords-and-context.md): Bias your agent's speech-to-text toward the words callers actually say, using the keywords list and context field, and what each transcriber supports.
+- [Capturing precise transcripts in Bolna voice AI](https://www.bolna.ai/docs/customizations/capturing-precise-transcripts.md): Bolna Voice AI enables to capture actual transcripts when the conversations involve interruptions to improve call accuracy and experience.
+
+#### Multilingual
+
+- [Set up multilingual voice AI agents](https://www.bolna.ai/docs/customizations/multilingual-languages-support.md): Deploy Bolna Voice AI agents in multiple languages. Configure per-language prompts, language switching, hand-in messages, and multilingual knowledge bases.
+- [Multilingual agent quickstart](https://www.bolna.ai/docs/quickstarts/multilingual.md): Build a two-language voice agent via the API — start from a single-language agent, add a second language, and confirm the switch works.
+- [How language switching works](https://www.bolna.ai/docs/customizations/language-switching-behavior.md): How Bolna decides to switch languages mid-call: the two-listener model, what triggers a switch, supported auto-detection languages, and troubleshooting.
+- [Start a call in a chosen language](https://www.bolna.ai/docs/customizations/start-call-in-language.md): Start a multilingual agent's call in any configured language with agent_data.language on the API, or an agent_language variable in batches and workflows.
+- [Auto-detect and switch languages in Bolna voice AI](https://www.bolna.ai/docs/customizations/auto-switch-multilingual-messages.md): Learn how Bolna Voice AI detects the caller's language and switches system messages like hangup, user-online checks, and tool-call messages to match.
+- [Multilingual config reference](https://www.bolna.ai/docs/customizations/multilingual-config-reference.md): Reference for the multilingual_config object used to build multilingual Bolna voice agents over the API: per-language transcriber, synthesizer, and prompts.
+- [Writing prompts in non-English languages](https://www.bolna.ai/docs/writing-prompts-in-non-english-languages.md): Write multilingual prompts in native scripts for Bolna Voice AI. Ensure natural pronunciation & accurate responses in English, Hindi, Tamil, Telugu & more.
+
+#### Languages
+
+- [Indian language voice agents on Bolna](https://www.bolna.ai/docs/customizations/languages/overview.md): Build a voice agent in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia or Urdu, with the transcribers and voices for each.
+- [Build a Hindi voice agent on Bolna](https://www.bolna.ai/docs/customizations/hindi-voice-agent.md): Build a voice agent that speaks Hindi and Hinglish on Bolna: pick a Hindi transcriber and voice, bias recognition, fix pronunciation, and create it via API.
+- [Build a Bengali voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/bengali.md): Build a Bengali voice agent on Bolna: the transcribers and voices that support Bengali, its language code, starting calls in Bengali, and an API example.
+- [Build a Tamil voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/tamil.md): Build a Tamil voice agent on Bolna: the transcribers and voices that support Tamil, its language code, starting calls in Tamil, and an API example.
+- [Build a Telugu voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/telugu.md): Build a Telugu voice agent on Bolna: the transcribers and voices that support Telugu, its language code, starting calls in Telugu, and an API example.
+- [Build a Marathi voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/marathi.md): Build a Marathi voice agent on Bolna: the transcribers and voices that support Marathi, its language code, starting calls in Marathi, and an API example.
+- [Build a Gujarati voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/gujarati.md): Build a Gujarati voice agent on Bolna: the transcribers and voices that support Gujarati, its language code, starting calls in Gujarati, and an API example.
+- [Build a Kannada voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/kannada.md): Build a Kannada voice agent on Bolna: the transcribers and voices that support Kannada, its language code, starting calls in Kannada, and an API example.
+- [Build a Malayalam voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/malayalam.md): Build a Malayalam voice agent on Bolna: the transcribers and voices that support Malayalam, its language code, starting calls in Malayalam, and an API example.
+- [Build a Punjabi voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/punjabi.md): Build a Punjabi voice agent on Bolna: the transcribers and voices that support Punjabi, its language code, starting calls in Punjabi, and an API example.
+- [Build an Odia voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/odia.md): Build an Odia voice agent on Bolna: the transcribers and voices that support Odia, its language code, starting calls in Odia, and an API example.
+- [Build an Urdu voice agent on Bolna](https://www.bolna.ai/docs/customizations/languages/urdu.md): Build an Urdu voice agent on Bolna: the transcribers and voices that support Urdu, its language code, starting calls in Urdu, and an API example.
+
+#### Tools & actions
+
+- [Function calling for voice AI agents](https://www.bolna.ai/docs/tool-calling/introduction.md): Use function tools in Bolna voice AI agents for calendar booking, call transfers, web search and custom API calls during live conversations.
+- [Transfer Live calls to human agents with Bolna voice AI](https://www.bolna.ai/docs/tool-calling/transfer-calls.md): Learn how to transfer live phone calls to human agents or custom endpoints using Bolna Voice AI. Enable seamless handoffs based on conversation context.
+- [Search the web during live calls with Bolna Voice AI](https://www.bolna.ai/docs/tool-calling/web-search.md): Let your Bolna Voice AI agent look up current information on the web during a live call, using OpenAI, Exa, Firecrawl or Parallel as the search provider.
+- [Check calendar slots with Bolna and Cal.com](https://www.bolna.ai/docs/tool-calling/fetch-calendar-slots.md): Integrate Bolna Voice Agents with Cal.com to fetch real-time available calendar slots during live conversations to check appointment availability automatically.
+- [Book calendar slots with Bolna voice AI and Cal.com](https://www.bolna.ai/docs/tool-calling/book-calendar-slots.md): Learn how to book calendar appointments during live calls using Bolna Voice AI integrated with Cal.com. Automate appointment scheduling with your voice agent.
+- [Fetching dynamic date and time with Bolna voice AI](https://www.bolna.ai/docs/tool-calling/fetch-date-and-time.md): Learn how to configure Bolna Voice AI to fetch the real-time date and time for any timezone specified by the user during a live conversation.
+
+##### Custom functions
+
+- [Custom function calls: Complete guide for Bolna voice AI](https://www.bolna.ai/docs/tool-calling/custom-function-calls.md): Build custom function tools with Bolna Voice agents using OpenAI standards. Complete guide with schema examples, code snippets & implementation best practices.
+- [Custom function schema reference](https://www.bolna.ai/docs/tool-calling/custom-function-schema.md): Every field in a Bolna custom function: the OpenAI-style definition, the API configuration Bolna uses to call your endpoint, and %(name)s specifiers.
+- [Custom function examples](https://www.bolna.ai/docs/tool-calling/custom-function-examples.md): Ready-to-adapt Bolna custom function schemas for GET and POST APIs, like fetching an order status mid-call, to copy into your voice agent.
+- [Using variables in custom functions](https://www.bolna.ai/docs/tool-calling/custom-function-variables.md): How Bolna substitutes prompt variables and auto-injected call data such as agent_id, call_sid, from_number and to_number into custom function calls.
+- [Pre-call webhooks for custom functions](https://www.bolna.ai/docs/tool-calling/pre-call-webhooks.md): Fire a fire-and-forget webhook before a Bolna custom function runs its main API call, with a JSON body built from the tool arguments.
+
+#### Agent templates
+
+- [Agents Library](https://www.bolna.ai/docs/agent-templates.md): Browse and import pre-built Voice AI agent templates. Deploy production-ready agents for support, sales, scheduling, and more in minutes.
+
+##### E-commerce
+
+- [Customer support agent](https://www.bolna.ai/docs/agent-templates/customer-support-agent.md): Answers inbound customer calls around the clock, resolving FAQs, tracking orders, triaging issues, and escalating unresolved cases to a human agent.
+- [Cart abandonment agent](https://www.bolna.ai/docs/agent-templates/cart-abandonment-agent.md): Automatically calls customers who left items in their cart, re-engages them with a personalized offer, and guides them back to complete checkout.
+- [COD confirmation agent](https://www.bolna.ai/docs/agent-templates/cod-confirmation-agent.md): Calls customers ahead of delivery to confirm cash-on-delivery orders, capture payment intent, and reschedule when needed, cutting failed deliveries and RTO.
+
+##### BFSI
+
+- [Announcements agent](https://www.bolna.ai/docs/agent-templates/announcements-agent.md): Proactively calls a customer base to share product launches, feature updates, or urgent alerts, personalizing each message with recipient-specific context.
+- [Reminders agent](https://www.bolna.ai/docs/agent-templates/reminders-agent.md): Places outbound calls to remind customers about EMI due dates, payment deadlines, and form-filling cutoffs, reducing defaults and no-shows for BFSI teams.
+- [Sales - credit card agent](https://www.bolna.ai/docs/agent-templates/sales-credit-card-agent.md): Calls pre-qualified leads to pitch credit card products, handle objections, gauge interest, and hand off hot prospects to a human sales team.
+- [Sales - loans agent](https://www.bolna.ai/docs/agent-templates/sales-loans-agent.md): Calls pre-qualified leads to explain loan products, assess borrower eligibility, answer questions, and route interested prospects to a sales team.
+
+##### Hospitality
+
+- [Front desk agent](https://www.bolna.ai/docs/agent-templates/front-desk-agent.md): A 24/7 voice AI receptionist that answers inbound calls, handles common questions, books appointments and routes calls for clinics, hotels and offices.
+- [Salon booking agent](https://www.bolna.ai/docs/agent-templates/salon-booking-agent.md): Answers inbound calls for a beauty salon, collects client details, checks slot availability, and books appointments without staff intervention.
+- [Dentist appointment agent](https://www.bolna.ai/docs/agent-templates/dentist-appointment-agent.md): Acts as an AI receptionist for a dental clinic, handling inbound calls to schedule appointments, collect patient details, and manage cancellations.
+- [Surveys agent](https://www.bolna.ai/docs/agent-templates/surveys-agent.md): Places outbound calls after customer interactions to collect NPS scores, satisfaction ratings, and structured product feedback without manual follow-up.
+
+##### More industries
+
+- [Recruitment agent](https://www.bolna.ai/docs/agent-templates/recruitment-agent.md): Calls job candidates to run structured screening interviews, assess qualifications, and shortlist applicants at scale in English and Hindi.
+- [Lead qualification agent](https://www.bolna.ai/docs/agent-templates/lead-qualification-agent.md): Calls inbound leads immediately after signup, runs a structured qualification conversation, answers FAQs, and routes high-intent prospects to sales.
+- [Onboarding agent](https://www.bolna.ai/docs/agent-templates/onboarding-agent.md): Calls new users after sign-up to walk them through key product features, answer first-use questions, and confirm successful activation.
+- [Property tech agent](https://www.bolna.ai/docs/agent-templates/property-tech-agent.md): Calls property leads to identify whether each is an owner or broker, gathers key listing details, and scores the lead for sales follow-up.
+- [Weekend planner agent](https://www.bolna.ai/docs/agent-templates/weekend-planner-agent.md): Holds a friendly conversation with users to learn their preferences and suggest activities or destinations for weekend trips and vacations.
+
+### Deploy
+
+- [Deploy your voice agent](https://www.bolna.ai/docs/agents/deploy.md): Put a Bolna Voice AI agent in front of callers: get phone numbers, place outbound and batch calls, answer inbound calls, connect telephony, or embed web calls.
+- [A/B test voice agent prompts and versions](https://www.bolna.ai/docs/agents/ab-testing.md): A/B test a Bolna voice agent: run a prompt, voice or model change as an agent version on some calls, a batch or a workflow agent node, compare results, make the winner live.
+
+#### Phone numbers
+
+- [Buy phone numbers for your Bolna voice AI agents](https://www.bolna.ai/docs/buying-phone-numbers.md): Purchase dedicated US and Indian phone numbers from the Bolna dashboard — US numbers via Twilio, Indian numbers via Plivo or Vobiz, at $5/month each.
+- [How to get 140 & 160-series phone numbers in India](https://www.bolna.ai/docs/obtaining-regulated-phone-numbers.md): How to obtain regulated 140-series and 160-series phone numbers in India for Voice AI calling: DLT registration, required documents, and KYC steps.
+- [Truecaller verification for phone numbers](https://www.bolna.ai/docs/truecaller-verification.md): Verify phone numbers with Truecaller to display your business name with logo when making calls to improve answer rates and build trust with Bolna Voice agents.
+
+##### Phone number compliance
+
+- [Phone number compliance requirements for India - Bolna AI](https://www.bolna.ai/docs/compliance-application/introduction.md): Understand India phone number compliance requirements for Bolna AI. Learn about the required documents like CIN certificate, GST, and data security standards.
+- [Submit phone number compliance application](https://www.bolna.ai/docs/compliance-application/how-to-submit-guide.md): Bolna phone number compliance guide: step-by-step submission process, 12–24h review, and troubleshooting for fast approval.
+
+#### Outbound calls
+
+- [Make outbound calls using Bolna voice AI agents](https://www.bolna.ai/docs/outbound/making-calls.md): Make outbound Voice AI calls with Bolna using default or dedicated phone numbers. Integrate telephony providers and automate calls via dashboard and APIs.
+- [Automate and schedule calls using batches](https://www.bolna.ai/docs/outbound/batch-calling.md): Run batches from the Bolna dashboard or the Batch API: upload a CSV of contacts, schedule or run now, set auto-retry and monitor every call.
+- [Batch calling quickstart](https://www.bolna.ai/docs/quickstarts/batch.md): Run batch calls with the Bolna API: upload a CSV of recipients with per-row variables, schedule the batch, and fetch every call's result.
+- [Auto-retry for failed calls](https://www.bolna.ai/docs/outbound/auto-retry.md): Automatically retry Bolna calls that end with statuses like no-answer or busy after a configurable delay, using retry_config, to improve contact rates.
+- [Calling guardrails for outbound calls](https://www.bolna.ai/docs/outbound/calling-guardrails.md): Restrict when your Bolna Voice AI agent makes outbound calls: set allowed calling hours, auto-reschedule off-hours calls, and bypass guardrails via API.
+- [Hangup and disconnect Bolna voice AI calls](https://www.bolna.ai/docs/outbound/hangup-calls.md): Discover methods to disconnect live Bolna Voice AI calls. Implement time-based hangups, custom prompts, and personalized messages for seamless call termination.
+
+#### Workflows
+
+- [Workflows introduction](https://www.bolna.ai/docs/workflows/introduction.md): Build multi-step outreach sequences that combine voice agent calls, WhatsApp messages, API calls, waits and retries, driven entirely through the Bolna API.
+- [Workflow quickstart](https://www.bolna.ai/docs/workflows/quickstart.md): Create, publish and run your first Bolna workflow from the dashboard or with curl: a qualification call with an automatic retry ladder for unreachable contacts.
+- [Workflow campaigns](https://www.bolna.ai/docs/workflows/campaigns.md): Run a published workflow over thousands of contacts: create a campaign, upload entries as CSV or JSON, start it, and track progress with per-node reports.
+- [Graph agents vs workflows: which one to use](https://www.bolna.ai/docs/graph-agent/graph-agents-vs-workflows.md): Graph agents control what happens inside a single conversation; workflows orchestrate steps across calls and channels. Pick the right Bolna builder.
+
+##### Build a workflow
+
+- [Using the workflow editor](https://www.bolna.ai/docs/workflows/using-the-editor.md): A tour of the Bolna workflow editor: the canvas, toolbar, node catalog, validation, version history and import, for building workflows visually.
+- [Workflow nodes](https://www.bolna.ai/docs/workflows/nodes.md): Every workflow node type — start, agent, extraction, api, callback, time, retry, WhatsApp and end — with configuration, defaults, bounds and examples.
+- [Workflow callback node](https://www.bolna.ai/docs/workflows/callback.md): Pause a workflow execution until your own system POSTs to the node's callback URL, or a timeout elapses, then branch on what it sent.
+- [Pause a journey until your system responds](https://www.bolna.ai/docs/workflows/callback-guide.md): Build a workflow that calls a contact, waits for your system to confirm a payment via the callback node, and reads the result using only the Bolna API and curl.
+- [A/B test agent versions in workflows](https://www.bolna.ai/docs/workflows/ab-testing.md): Split an agent node's calls across saved versions of its agent by weight, see which version each contact got, and compare the versions on the campaign page.
+- [Workflow conditions and variables](https://www.bolna.ai/docs/workflows/conditions-and-variables.md): The expression language behind workflow branching: cases, comparison operators, arithmetic, logical combinators, the variable namespaces they read, the state.* values effects write, and the time variables.
+- [Send WhatsApp messages with AiSensy](https://www.bolna.ai/docs/workflows/aisensy-whatsapp.md): The built-in way to send WhatsApp from Bolna: link AiSensy once and any workflow step, before or after a call, sends an approved template. No Make.com needed.
+
+##### Workflow webhooks
+
+- [Workflow execution webhook](https://www.bolna.ai/docs/workflows/execution-webhook.md): Get a single POST to your server every time a workflow execution finishes, carrying the outcome and the full path the contact took through your workflow.
+- [Execution webhook payload](https://www.bolna.ai/docs/api-reference/workflow-webhooks/execution-terminal.md): The POST sent to a workflow's webhook URL once each execution finishes: how it ended, and every node the contact passed through.
+
+#### Inbound calls
+
+- [Handle inbound calls with Bolna voice AI agents](https://www.bolna.ai/docs/inbound/receiving-calls.md): Set up Bolna Voice AI agents to answer incoming calls. Assign phone numbers, configure settings via the dashboard or API, and enhance customer interactions.
+- [Inbound quickstart](https://www.bolna.ai/docs/quickstarts/inbound.md): Point a phone number at a Bolna agent so it answers incoming calls — list your numbers, link an agent, and test the call in a few minutes.
+- [Set up IVR for inbound calls in Bolna voice AI](https://www.bolna.ai/docs/inbound/ivr.md): Configure IVR menus to route inbound calls to different Bolna Voice AI agents. Support department routing, language selection, and data collection.
+- [DTMF (keypad input)](https://www.bolna.ai/docs/inbound/dtmf.md): Let callers enter digits on their phone keypad, such as a PIN or OTP, and have your Bolna voice agent read and respond to the input.
+- [Dynamically identify incoming callers](https://www.bolna.ai/docs/customizations/identify-incoming-callers.md): Use Bolna Voice AI agents to identify callers in real time via API, CSV, or Google Sheets and personalize calls with automatic user data injection.
+- [Block incoming callers by number or prefix](https://www.bolna.ai/docs/customizations/block-incoming-callers.md): Reject spam or unwanted inbound calls on Bolna Voice AI agents with your own blocklist of phone numbers and prefixes, using caller identification.
+
+#### Web calls
+
+- [Web Call SDK](https://www.bolna.ai/docs/developer-resources/sdks/web-call.md): Drop live, spoken conversations with a Bolna voice agent into any web page. One class, six events, no telephony expertise required.
+- [Web Call SDK starter templates](https://www.bolna.ai/docs/developer-resources/sdks/web-call-templates.md): Copy-paste starter templates for the Bolna Web Call SDK: a Next.js App Router route and a plain HTML page with a small Node backend.
+- [Web Call SDK API reference](https://www.bolna.ai/docs/developer-resources/sdks/web-call-api.md): Reference for the Bolna Web Call SDK: BolnaWebCall constructor options, start and stop methods, events, call states, error codes and the session object.
+- [Web calls in mobile apps and other backends](https://www.bolna.ai/docs/developer-resources/sdks/web-call-platforms.md): Bolna web call SDKs for React Native, Flutter, iOS and Android, plus copy-paste session routes for Node, Python, Go, Java, PHP, Ruby and C# backends.
+
+#### Telephony providers
+
+- [Explore telephony integrations with Bolna voice AI](https://www.bolna.ai/docs/supported-telephony-providers.md): Review the telephony providers compatible with Bolna agents, including Twilio and Plivo. Integrate seamlessly to initiate inbound and outbound Voice AI calls.
+- [Answer WhatsApp Voice Calls with Bolna Voice AI Agents](https://www.bolna.ai/docs/whatsapp.md): Connect your WhatsApp Business number to Bolna so a Voice AI agent answers the WhatsApp voice calls your customers place to it. No telephony provider account needed.
+
+##### Twilio
+
+- [Integrate Twilio with Bolna for enhanced calling](https://www.bolna.ai/docs/twilio.md): Leverage Twilio with Bolna to handle inbound and outbound calls seamlessly. Follow setup guides and connect your Twilio account for tailored experiences.
+- [Securely link your Twilio account to Bolna](https://www.bolna.ai/docs/twilio/connect-provider.md): Follow detailed steps to connect your Twilio account with Bolna. Enable the use of your Twilio phone numbers for both inbound and outbound Voice AI calls.
+- [Make outbound calls via Twilio with Bolna voice AI](https://www.bolna.ai/docs/twilio/outbound-calls.md): Set up Bolna Voice AI agents to place outbound calls through Twilio. Learn dashboard configurations and API methods for efficient call management.
+- [Using Twilio for inbound calls](https://www.bolna.ai/docs/twilio/receive-calls.md): How-to guide for configuring Twilio to route inbound calls to a Bolna voice agent, using either the dashboard webhook setup or the Inbound Agent API.
+- [Serving Twilio on prem](https://www.bolna.ai/docs/twilio/on-prem.md): How-to guide for deploying the Bolna Twilio app on your own infrastructure via Docker, so enterprises can connect Twilio securely to Bolna.
+
+##### Plivo
+
+- [Enhance call capabilities with Bolna's Plivo integration](https://www.bolna.ai/docs/plivo.md): Integrate Plivo with Bolna to manage outbound & inbound calls for India. Access setup guides for seamless Voice AI agent communication using your Plivo numbers.
+- [Link your Plivo account to Bolna for voice AI](https://www.bolna.ai/docs/plivo/connect-provider.md): Securely connect your Plivo account with Bolna. Enable your Voice AI agents to utilize Plivo phone numbers for managing inbound and outbound calls.
+- [Initiate outbound calls via Plivo with Bolna voice AI](https://www.bolna.ai/docs/plivo/outbound-calls.md): Configure Bolna Voice AI agents to make outbound calls through Plivo. Learn to set up calls using the dashboard and APIs for effective outreach.
+- [Using Plivo for inbound calls](https://www.bolna.ai/docs/plivo/receive-calls.md): How-to guide for configuring Plivo to route inbound calls to a Bolna voice agent by creating an XML Application and assigning it to a phone number.
+
+##### Exotel
+
+- [Exotel integration with Bolna voice AI](https://www.bolna.ai/docs/exotel.md): Connect Exotel with Bolna Voice AI for inbound and outbound calling. Configure multilingual phone automation for India & global markets. Complete setup guide.
+- [Connect your Exotel account to Bolna](https://www.bolna.ai/docs/exotel/connect-provider.md): Securely connect your Exotel account with Bolna. Enable your Voice AI agents to utilize Exotel phone numbers for managing inbound and outbound calls.
+- [Setup Exotel with Bolna for outbound calling](https://www.bolna.ai/docs/exotel/setup-app-for-outbound-calls.md): Create, setup and configure Exotel Application with your account for enabling Outbound calls with Bolna Voice AI Platform
+- [Setup Exotel with Bolna for inbound calling](https://www.bolna.ai/docs/exotel/setup-app-for-inbound-calls.md): Create, setup and configure Exotel Application with your account for enabling Inbound calls with Bolna Voice AI Platform
+- [Make outbound calls with Exotel and Bolna](https://www.bolna.ai/docs/exotel/outbound-calls.md): Set up & run outbound calling campaigns in India with Bolna Voice AI on Exotel. Follow this step-by-step guide for dashboard setup and seamless API integration.
+
+##### Vobiz
+
+- [Vobiz Integration: Make AI Outbound Calls with Vobiz](https://www.bolna.ai/docs/vobiz.md): Make AI outbound calls with Vobiz: connect your Vobiz account to Bolna, attach a Vobiz number to a voice agent, and place or receive calls across India.
+- [Link your Vobiz account to Bolna for voice AI](https://www.bolna.ai/docs/vobiz/connect-provider.md): Securely connect your Vobiz account with Bolna. Enable your Voice AI agents to utilize Vobiz phone numbers for managing inbound and outbound calls.
+- [Initiate outbound calls via Vobiz with Bolna voice AI](https://www.bolna.ai/docs/vobiz/outbound-calls.md): Configure Bolna Voice AI agents to make outbound calls through Vobiz. Learn to set up calls using the dashboard and APIs for effective outreach.
+
+#### SIP trunks
+
+- [SIP trunks: connect your own carrier to Bolna](https://www.bolna.ai/docs/sip-trunking/overview.md): Connect your own SIP carrier to Bolna with a SIP trunk, then answer and place AI agent calls on your own numbers at your own carrier rates.
+- [Connect your carrier to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/connect-carrier.md): Create a SIP trunk, give your carrier the values Bolna needs, add carrier IPs, gateways and numbers, then confirm the connection with a test call.
+- [Receive inbound calls on a SIP trunk](https://www.bolna.ai/docs/sip-trunking/inbound-calls.md): Assign Bolna agents to your SIP trunk numbers, set a default agent, and use the caller details each inbound call puts in recipient_data.
+- [Make outbound calls through a SIP trunk](https://www.bolna.ai/docs/sip-trunking/outbound-calls.md): Switch a Bolna agent to the SIP Trunk telephony provider and place calls, one at a time or in batches, from your own trunk numbers through your carrier.
+- [Transfer SIP trunk calls to a person](https://www.bolna.ai/docs/sip-trunking/call-transfer.md): How Transfer Call works on SIP trunk calls: the target is dialled through your own trunk, the caller hears ringback, and a failed transfer ends the call.
+- [SIP headers on SIP trunk calls](https://www.bolna.ai/docs/sip-trunking/sip-headers.md): Read P-Asserted-Identity, Diversion and custom X- headers from inbound SIP trunk calls as prompt variables, and send your own on outbound calls and transfers.
+- [Troubleshoot SIP trunk calls](https://www.bolna.ai/docs/sip-trunking/troubleshooting.md): Fix SIP trunk calls that are refused, fail to connect or have no audio: every SIP response Bolna sends your carrier, outbound errors and audio problems.
+
+##### Carrier guides
+
+- [SIP trunk carrier guides](https://www.bolna.ai/docs/sip-trunking/carriers.md): Step-by-step guides for connecting Acefone, Airtel, Plivo, Telnyx, Twilio, Vobiz and VoiceLink to Bolna with a SIP trunk, and the dashboard preset to pick for each carrier.
+- [Connect Acefone to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/acefone.md): Bring your Acefone numbers to Bolna: get the SIP trunk details from Acefone, create a Custom SIP trunk in Bolna and give Acefone the values to send calls.
+- [Connect Airtel to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/airtel.md): Bring your Airtel numbers to Bolna: get the SIP trunk details from Airtel, create a Custom SIP trunk in Bolna and give Airtel the values to send calls to Bolna.
+- [Connect Plivo to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/plivo.md): Bring your Plivo numbers to Bolna over Zentrunk: create inbound and outbound trunks in Plivo, then a Plivo SIP trunk in Bolna.
+- [Connect Telnyx to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/telnyx.md): Bring your Telnyx numbers to Bolna: create an FQDN SIP connection and an Outbound Voice Profile in Telnyx, then a Telnyx SIP trunk in Bolna.
+- [Connect Twilio to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/twilio.md): Bring your Twilio numbers to Bolna over Elastic SIP Trunking: set termination and origination on a Twilio trunk, then create a Twilio SIP trunk in Bolna.
+- [Connect Vobiz to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/vobiz.md): Bring your Vobiz numbers to Bolna over SIP: create inbound and outbound trunks in the Vobiz Console, then a Vobiz SIP trunk in Bolna.
+- [Connect VoiceLink to Bolna with a SIP trunk](https://www.bolna.ai/docs/sip-trunking/voicelink.md): Bring your VoiceLink numbers to Bolna: create a Custom SIP trunk with your VoiceLink credentials, point VoiceLink at Bolna, and route your number to the trunk.
+
+##### Legacy SIP trunks (deprecated)
+
+- [Bring your own SIP trunk to Bolna voice AI](https://www.bolna.ai/docs/sip-trunking/introduction.md): Connect your own SIP trunk to Bolna and use your existing telephony relationships and phone numbers for AI-powered inbound and outbound voice calls.
+- [SIP trunking for voice AI on Bolna](https://www.bolna.ai/docs/sip-trunking/tutorials/introduction.md): Learn what SIP trunking is, how it works, the benefits it offers, and how Bolna enables you to bring your own SIP trunk for AI-powered voice calls.
+- [Receive inbound calls via your SIP trunk](https://www.bolna.ai/docs/sip-trunking/byot-inbound-calls.md): Route incoming calls from your SIP trunk to Bolna AI agents. Map DID phone numbers to agents so calls are automatically answered.
+- [Custom SIP headers on inbound BYOT calls](https://www.bolna.ai/docs/sip-trunking/byot-inbound-headers.md): Map custom SIP headers like X-CALLERNO and X-UCID on inbound BYOT calls into agent prompt variables, and use one as the lookup key into your data source.
+- [Make outbound calls via your SIP trunk](https://www.bolna.ai/docs/sip-trunking/byot-outbound-calls.md): Place outbound calls from your own SIP trunk phone numbers using Bolna AI agents. Configure your agent and start calling through your trunk.
+
+###### Create a trunk
+
+- [Create a SIP trunk on Twilio for Bolna](https://www.bolna.ai/docs/sip-trunking/tutorials/twilio-setup.md): Step-by-step guide to creating an Elastic SIP Trunk on Twilio for inbound and outbound calling with Bolna Voice AI agents.
+- [Create a SIP trunk on Plivo for Bolna](https://www.bolna.ai/docs/sip-trunking/tutorials/plivo-setup.md): Step-by-step guide to creating inbound and outbound SIP trunks on Plivo Zentrunk, configured to work with Bolna Voice AI agents.
+
+###### Register on Bolna
+
+- [Set up your SIP trunk on Bolna](https://www.bolna.ai/docs/sip-trunking/byot-setup.md): Configure your SIP provider and register your SIP trunk on Bolna, from the dashboard or the API, to run Voice AI calls on your own telephony.
+- [SIP trunk API examples and field reference](https://www.bolna.ai/docs/sip-trunking/api-examples.md): Complete Create SIP Trunk API requests for Twilio and Plivo Elastic SIP trunks, with TLS and SDES media encryption, plus every trunk field and default.
+
+### Monitor
+
+- [Monitor your voice agent](https://www.bolna.ai/docs/agents/monitor.md): See what happened on every Bolna Voice AI call: call history, webhooks, the executions API, extractions, call and hangup statuses, and latency metrics.
+
+#### Call history & analytics
+
+- [Agent conversations, metrics & logs](https://www.bolna.ai/docs/agent-setup/call-history.md): Access Voice AI agent conversations, recordings, transcripts, and execution data. Monitor performance metrics, debug with logs, and export data for analysis.
+- [How to read the call analytics dashboard](https://www.bolna.ai/docs/agent-setup/call-analytics.md): See how your calls perform on Bolna: how many calls are completed, how many become real conversations, and the best day of the week and hour to call.
+- [Download call reports as CSV](https://www.bolna.ai/docs/agent-setup/reports.md): Export your Bolna Voice AI calls as a CSV by agent, batch or workflow campaign, track large exports on the Reports page, and download them from the list or from the email link.
+
+#### Latency
+
+- [Latency in real-time voice AI](https://www.bolna.ai/docs/concepts/latency.md): How Bolna measures and minimizes end-to-end latency in voice conversations, and what you can tune to improve response times.
+- [Understanding call latency metrics in Bolna voice AI](https://www.bolna.ai/docs/concepts/call-latencies.md): Analyze call latency across transcription, LLM, and synthesis in Bolna Voice AI. Identify bottlenecks and optimize response times.
+
+#### Webhooks & call status
+
+- [Receive Bolna voice AI call updates](https://www.bolna.ai/docs/post-call/polling-call-status-webhooks.md): Receive real-time call status updates from Bolna Voice AI using webhooks. Automate workflows, update CRM, and sync data with your systems.
+- [Execution payload reference](https://www.bolna.ai/docs/post-call/execution-payload.md): Every field in a Bolna call execution: status, termination reason, transcript, extracted data, telephony, cost, usage, latency and retries.
+- [Check Bolna voice AI webhook delivery health](https://www.bolna.ai/docs/post-call/webhook-delivery-health.md): See how many Bolna Voice AI webhook deliveries reached your server in the last 14 days, per agent or across all agents, and download the failed ones as a CSV.
+- [Fetch agent executions using APIs](https://www.bolna.ai/docs/fetch-agent-executions.md): Sample Python guide demonstrating how to query and paginate through agent executions, with support for filters, logging, and best practices.
+- [List of call statuses in Bolna voice AI](https://www.bolna.ai/docs/post-call/list-phone-call-status.md): Understand every call status in Bolna Voice AI, from queued to completed. Track successful, unanswered, and failed call states.
+- [Termination reasons](https://www.bolna.ai/docs/post-call/termination-reasons.md): What each termination_reason value means and what to do about it.
+- [List of call hangup statuses and codes in Bolna voice AI](https://www.bolna.ai/docs/post-call/list-phone-call-hangup-status.md): Explore all hangup statuses, provider codes, and termination reasons in Bolna Voice AI calls. Debug disconnections and improve reliability.
+
+#### Extractions
+
+- [Using extractions in Bolna dashboard](https://www.bolna.ai/docs/prompting/using-extractions.md): Learn how to create and manage extraction templates in the Bolna dashboard to capture structured data from call transcripts.
+- [Testing extractions](https://www.bolna.ai/docs/prompting/testing-extractions.md): Test Bolna extractions against sample or real call transcripts, read the test results, and refine prompts before deploying to production.
+- [Extraction output format and results](https://www.bolna.ai/docs/prompting/extraction-output.md): The JSON fields in every Bolna extraction result and how to read extracted_data via the API, webhooks, dashboard and batches.
+
+### Go live
+
+#### Launch checklist
+
+- [Production readiness checklist for voice AI agents](https://www.bolna.ai/docs/production/readiness-checklist.md): What to verify before a Bolna voice AI agent calls real customers: telephony, compliance, quality, observability, concurrency, cost and failure handling.
+- [Test a voice AI agent before calling real customers](https://www.bolna.ai/docs/production/test-before-calling-customers.md): A test plan for Bolna voice AI agents: browser tests, real phone calls, awkward cases, batch dry runs, and what to check in transcripts before launch.
+- [Control cost per call on Bolna voice AI](https://www.bolna.ai/docs/production/control-cost-per-call.md): Reduce Bolna voice AI spend without hurting quality: preferred models, shorter calls, fewer tokens, the right telephony and real cost per call.
+- [Handle failures and retries at scale](https://www.bolna.ai/docs/production/failures-and-retries-at-scale.md): Run large Bolna Voice AI campaigns: classify failures by status, set retry policy, respect guardrails and concurrency, and monitor batches efficiently.
+
+#### Troubleshooting
+
+- [Troubleshoot Bolna voice AI calls](https://www.bolna.ai/docs/troubleshooting/overview.md): Find the fix for common Bolna Voice AI call problems: interruptions, mishearing, choppy audio, failed or dropped calls, failed transfers and missing webhooks.
+- [Debugging runbook: find out why a call went wrong](https://www.bolna.ai/docs/troubleshooting/debugging-runbook.md): Step-by-step runbook for the Bolna Debugging page: triage any call by execution ID, read latency, transcript, extraction, execution and webhook logs, and fix the most common voice AI call problems.
+- [The agent interrupts or talks over the caller](https://www.bolna.ai/docs/troubleshooting/agent-interrupts-users.md): Fix a Bolna agent that cuts callers off, or won't stop talking when interrupted, by tuning endpointing, linear delay and the interruption threshold.
+- [Agent mishears names, numbers or Indian language words](https://www.bolna.ai/docs/troubleshooting/agent-mishears-words.md): Improve transcription accuracy on Bolna calls with keyword boosting, per-language transcriber choice and prompt-level confirmation patterns.
+- [Audio is choppy, robotic, or only one side can hear](https://www.bolna.ai/docs/troubleshooting/choppy-or-one-way-audio.md): Diagnose choppy, robotic or one-way audio on Bolna Voice AI calls across buffer size, telephony provider and SIP trunk configuration.
+- [Calls fail to connect or drop early](https://www.bolna.ai/docs/troubleshooting/calls-fail-or-drop-early.md): Diagnose Bolna calls that never connect or end too soon using call statuses, termination reasons, balance and guardrail checks, and silence-based termination.
+- [The call transfer did not work](https://www.bolna.ai/docs/troubleshooting/call-transfer-failed.md): Fix Bolna call transfers that never fire, fail to connect or drop the caller: tool descriptions, destination format, SIP URI support and provider limits.
+- [My webhook never arrived](https://www.bolna.ai/docs/troubleshooting/webhook-not-received.md): Debug missing Bolna Voice AI webhooks: IP whitelisting, endpoint reachability, which statuses fire, and how to fall back to polling the executions API.
+
+## OpenAPI Specs
+
+- [openapi](/docs/api-reference/openapi.yml)

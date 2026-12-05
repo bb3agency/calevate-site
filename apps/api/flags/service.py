@@ -241,8 +241,8 @@ def _lost_the_race(flag: str) -> ProblemError:
     return ProblemError.conflict(
         code="feature_flag_changed_concurrently",
         detail=(
-            f"The {flag} flag was changed by someone else while this request was being "
-            "prepared, so it was not applied."
+            f"The {flag} flag was changed by someone else while you were changing it, "
+            "so yours was not applied."
         ),
         remediation="Re-read the flag, check what it says now, and send the change again.",
     )

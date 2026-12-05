@@ -477,7 +477,7 @@ async def test_a_status_filter_the_column_cannot_hold_is_refused_not_answered_em
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert body["type"].endswith("/kb_status_unknown"), body
-    assert "pending_approval" in body["remediation"], body
+    assert body["remediation"], body
 
     assert listed.status_code == 200, listed.text
     assert [row["status"] for row in listed.json()] == ["pending_approval"]

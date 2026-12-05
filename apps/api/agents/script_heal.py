@@ -50,6 +50,7 @@ from apps.api.agents.script_structure import (
     without_echo_ways,
     without_judged_asks,
 )
+from apps.api.agents.turn_checks import IN_CALL_KINDS
 from apps.api.campaigns.script_history import REWRITE_RULES
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
@@ -292,6 +293,36 @@ async def call_fix_states(
     return out
 
 
+async def still_in_script(
+    session: AsyncSession,
+    *,
+    kind: HolderKind,
+    holder_id: UUID,
+    agent_id: UUID,
+    kinds: list[str],
+) -> set[str]:
+    """Those of `kinds` a line of the holder's saved script still causes (`mistake_kinds`):
+    the owner can have it fixed there. A behaviour during the call no line causes
+    (`turn_checks.IN_CALL_KINDS`) is never one, nor any kind of a hand-written script."""
+    wanted = {
+        k for k in kinds if k in script_checks.SCRIPT_FIXABLE_KINDS and k not in IN_CALL_KINDS
+    }
+    if not wanted:
+        return set()
+    raw = (
+        await session.execute(
+            text(f"SELECT script FROM {table_of(kind)} WHERE id = :hid"), {"hid": holder_id}
+        )
+    ).scalar()
+    if not raw:
+        return set()
+    script = CallScript.model_validate(raw)
+    if script.raw_override is not None or not script.stages:
+        return set()
+    lint = await holder_lint_context(session, kind, holder_id, agent_id)
+    return {k for k in wanted if kind_findings(script, lint, k)}
+
+
 __all__ = [
     "CHECKS_VERSION",
     "DEBOUNCE_S",
@@ -307,6 +338,7 @@ __all__ = [
     "pending",
     "queue_after_save",
     "queue_now",
+    "still_in_script",
     "table_of",
     "wired_ways_out",
 ]

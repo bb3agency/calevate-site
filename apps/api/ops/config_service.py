@@ -547,6 +547,19 @@ async def _version(session: AsyncSession) -> int:
     return (await read_sentinel(session)).version
 
 
+def _refuse_engine_outside_switch(key: str) -> None:
+    """The engine in use is changed on the engine switch screen, which checks that the new one
+    is ready, shows what moves and moves every agent (D-1097). Saved here it would leave each
+    agent on the engine it was on until somebody happened to edit it."""
+    if key != "engine":
+        return
+    raise ProblemError.conflict(
+        "engine_changed_on_its_own_screen",
+        "This is changed on the Switch engine screen.",
+        remediation="Open Switch engine: it checks the new engine and moves every agent.",
+    )
+
+
 async def set_value(
     session: AsyncSession,
     *,
@@ -555,11 +568,13 @@ async def set_value(
     note: str,
     actor_id: uuid.UUID,
     expected_revision: int,
+    through_switch: bool = False,
 ) -> WriteResult:
     """Store one setting, CONDITIONALLY on the revision the caller read.
 
     The caller MUST have step-up confirmed and MUST write the audit row on this same
-    session.
+    session. `through_switch` is the engine switch (`engine_switch_routes`), the one caller
+    that may write the engine in use.
 
     THIS USED TO BE AN UNCONDITIONAL UPSERT, and the comment that defended it said there
     was "no invariant spanning the two writes to protect". There is: the operator decided
@@ -587,6 +602,8 @@ async def set_value(
     that is actually in force, which is the honest answer to "why is this value here".
     """
     _refuse_unmanaged(key)
+    if not through_switch:
+        _refuse_engine_outside_switch(key)
     _refuse_env_shadowed(key)
     stored = await _gated_value(session, key, validated_value(key, value))
     # The lock comes FIRST — before the read whose result the precondition is checked
@@ -742,6 +759,7 @@ async def clear_value(
     this surface.
     """
     _refuse_unmanaged(key)
+    _refuse_engine_outside_switch(key)
     await _lock_key(session, key)
     current = await _current(session, key)
     await _refuse_stale(session, key, expected=expected_revision, current=current)

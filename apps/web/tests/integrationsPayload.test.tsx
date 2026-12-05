@@ -202,7 +202,7 @@ describe("the retained delivery body", () => {
     await renderClientPage(page, { ...routes({ "/v1/me": STAFF }) });
 
     // The delivery itself is still there — "did it arrive?" is staff's question too.
-    expect(await screen.findByText("delivered")).toBeTruthy();
+    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "View" })).toBeNull();
   });
 
@@ -287,7 +287,7 @@ describe("the payload offer when we could not check the permission", () => {
     });
 
     // The delivery log itself is unaffected — that read succeeded.
-    expect(await screen.findByText("delivered")).toBeTruthy();
+    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
     // The sentence is PRESENT. "No View button" is also true of a staff user, of an
     // empty log, and of a card that failed to render at all.
     expect(container.textContent).toContain(
@@ -305,7 +305,7 @@ describe("the payload offer when we could not check the permission", () => {
       ...routes({ "/v1/me": STAFF }),
     });
 
-    expect(await screen.findByText("delivered")).toBeTruthy();
+    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
     expect(container.textContent).not.toContain("open a delivered payload");
     expect(screen.queryByRole("button", { name: "View" })).toBeNull();
   });

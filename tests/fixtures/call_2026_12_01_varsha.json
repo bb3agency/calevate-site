@@ -1,0 +1,85 @@
+{
+  "about": "Production call of 1 Dec 2026: outbound, Telugu agent Varsha, phone-app onboarding campaign, our own Gemini 3 model on ThinnestAI. The transcript as the founder relayed it (some agent turns shortened where he shortened them). Names are the campaign's own. Each fault lists the exchange (0-based, the agent reply to that caller line) where it shows and the check kind that must name it. Used by tests/call_2026_12_01_test.py (D-1088).",
+  "language": "te-IN",
+  "opening": "Koneru Suresh babu గారు, రైతు ఖాతా నుండి Varsha మాట్లాడుతున్నాను. ఇప్పుడు మాట్లాడటానికి వీలుగా ఉందా?",
+  "known": "రైతు ఖాతా యాప్ ద్వారా మీరు మీ పొలం ఖర్చులు, ఆదాయాన్ని రాసుకోవచ్చు. Open Chrome. Type rytukhata.com and open it. Tap Add to Home screen.",
+  "exchanges": [
+    {"said": "Cheppandi cheppandi.", "reply": "ఇప్పుడు మీరు రైతు ఖాతా యాప్ వాడుతున్నారా లేదా అని తెలుసుకుందామని కాల్ చేస్తున్నాను."},
+    {"said": "దాని గురించి పెద్దగా ఐడియా లేదండి, డౌన్లోడ్ చేశాను కానీ.", "reply": "యాప్ వాడటం స్టార్ట్ చేయకపోవడానికి కారణం ఏమైనా ఉందా అండి?"},
+    {"said": "నాకు దాని గురించి అర్థం కాలేదండి కానీ.", "reply": "మీరు అస్సలు కంగారు పడకండి, మనం ప్రతి చిన్న విషయాన్ని చాలా నెమ్మదిగా, ఒకదాని తర్వాత ఒకటి చేసుకుందాం. మీ ఫోన్ లో రైతు ఖాతా ఐకాన్ (icon) ఇప్పటికే ఉందా అండి?"},
+    {"said": "రైట్, ఓన్లీ.", "reply": "అయితే ఇప్పుడు మీ ఫోన్ లో రైతు ఖాతా ఐకాన్ (icon) ఉందా అండి, లేక యాప్ ఇన్స్టాల్ చేయాలా? కనిపించిందా అండి?"},
+    {"said": "లేదు లేదండి.", "reply": "పర్వాలేదండి. మీరు వాడుతున్నది ఆండ్రాయిడ్ ఫోనా లేక ఐఫోన్ అండి?"},
+    {"said": "ఆండ్రాయిడ్.", "reply": "మంచిదండి. ముందుగా మీ ఫోన్ లో క్రోమ్ (Chrome) బ్రౌజర్ ఓపెన్ చెయ్యండి."},
+    {"said": "ఆ.", "reply": "అందులో rytukhata.com అని టైప్ చేసి ఓపెన్ చెయ్యండి, అక్కడ మీకు ఏం కనిపిస్తుందో చెబుతారా?"},
+    {"said": "తర్వాత చేస్తారండి.", "reply": "సరేనండి, మీకు ఎప్పుడు ఖాళీగా ఉంటుందో చెబితే, అప్పుడు మళ్ళీ కాల్ చేస్తాను."},
+    {"said": "చూద్దాం సార్.", "reply": "సరేనండి, మీకు ఎప్పుడు ఖాళీగా ఉంటుందో చెబితే, అప్పుడు మళ్ళీ మాట్లాడుకుందాం. ఏ రోజు, ఏ సమయానికి కాల్ చేయమంటారో చెబుతారా?"},
+    {"said": "బిజీగా ఉన్నారండి.", "reply": "సరేనండి, పర్వాలేదు. మీరు ఎప్పుడు ఖాళీగా ఉంటారో చెబితే, ఆ సమయానికి నేను మళ్ళీ కాల్ చేస్తాను."},
+    {"said": "కానీ ఇప్పుడు నేను చేస్తానులే.", "reply": "చాలా సంతోషం అండి. ఇప్పుడు మీరు మీ ఫోన్ లో క్రోమ్ (Chrome) బ్రౌజర్ ఓపెన్ చేసి, అందులో rytukhata.com అని టైప్ చేసి ఓపెన్ చెయ్యండి. అక్కడ మీకు ఏం కనిపిస్తుందో చెబుతారా?"},
+    {"said": "ఓకే.", "reply": "అక్కడ మీకు ఏం కనిపిస్తుందో చెబుతారా అండి?"},
+    {"said": "ఏం లేదండి రైతు.", "reply": "అక్కడ 'రైతు ఖాతా' అని రాసి ఉందా అండి? అక్కడ మీకు 'Tap here to install' అనే ఆప్షన్ కనిపిస్తుందా?"},
+    {"said": "రైతు ఖాతా ఏం లేదండి, రైతు భరోసా అయ్యి ఉన్నాయి కానీ.", "reply": "ఒక్క నిమిషం అండి, బహుశా మీరు వేరే వెబ్‌సైట్‌లో ఉన్నారేమో. మీరు క్రోమ్ (Chrome) లోపల మళ్ళీ ఆర్‌ వై టీ యు కే హెచ్ ఏ టీ ఏ డాట్ కామ్ (rytukhata.com) అని టైప్ చేసి చూడండి. అక్కడ పేజీ ఓపెన్ అయిన తర్వాత మీకు ఏం కనిపిస్తుందో చెబుతారా?"},
+    {"said": "ఈ సోమవారం.", "reply": "ఈ సోమవారం అంటున్నారా అండి? అయితే, మీరు ఈలోపు ఎప్పుడైనా ఖాళీగా ఉంటే చెప్పండి, మనం యాప్ ఇన్స్టాల్ చేసుకోవడం పూర్తి చేద్దాం."},
+    {"said": "అలాగే.", "reply": "సరేనండి. మళ్ళీ సోమవారం నాడు మీకు ఎప్పుడు వీలుగా ఉంటుందో సమయం చెబితే, అప్పుడు నేను కాల్ చేస్తాను అండి."},
+    {"said": "ఆ.", "reply": "సరేనండి. సోమవారం రోజున ఏ సమయానికి కాల్ చేయమంటారో చెప్తారా?"},
+    {"said": "ఈ దేని దేనిది ఇప్పుడు? హలో.", "reply": "మనం రైతు ఖాతా యాప్ గురించి మాట్లాడుకుంటున్నాం అండి. సోమవారం రోజున ఏ సమయానికి కాల్ చేయమంటారో చెప్తారా?"},
+    {"said": "దేనికి ఉపయోగపడతదండి మామూలుగా ఇది?", "reply": "రైతు ఖాతా యాప్ ద్వారా మీరు మీ పొలం ఖర్చులు, ఆదాయాన్ని రాసుకోవచ్చు. ఇది ఆఫ్‌లైన్‌లో కూడా పనిచేస్తుంది. సోమవారం ఏ సమయానికి కాల్ చేయమంటారో చెబితే, అప్పుడు దీని గురించి మరిన్ని వివరాలు తెలుసుకుందాం అండి."},
+    {"said": "అలాగే అండి. ఈ టైం చేయండి ప్రాబ్లం.", "reply": "సరేనండి, సోమవారం మధ్యాహ్నం పన్నెండు గంటల ముప్పై నిమిషాలకు మీకు కాల్ చేస్తాను. ధన్యవాదాలు అండి. సోమవారం మధ్యాహ్నం పన్నెండు గంటల ముప్పై నిమిషాలకు మీకు కాల్ చేస్తాను. ధన్యవాదాలు అండి."}
+  ],
+  "faults": [
+    {"fault": "brackets", "exchange": 2, "kind": "brackets"},
+    {"fault": "brackets_address", "exchange": 13, "kind": "brackets"},
+    {"fault": "spelled_address", "exchange": 13, "kind": "spelled_out"},
+    {"fault": "several_actions", "exchange": 10, "kind": "several_actions"},
+    {"fault": "too_long", "exchange": 13, "kind": "too_long"},
+    {"fault": "reasked_answered_question", "exchange": 3, "kind": "asked_answered"},
+    {"fault": "free_time_asked_again", "exchange": 8, "kind": "restated"},
+    {"fault": "monday_time_asked_again", "exchange": 17, "kind": "said_again"},
+    {"fault": "booked_time_twice_in_one_reply", "exchange": 19, "kind": "repeated_turn"},
+    {"fault": "reaction_openers", "exchange": 9, "kind": "same_opening"},
+    {"fault": "invented_label", "exchange": 12, "kind": "invented_label"},
+    {"fault": "unbacked_claim", "exchange": 18, "kind": "unbacked_claim"}
+  ],
+  "glossed": {
+    "never_shown": ["(Chrome)", "(icon)", "(app)", "(Add to Home screen)", "(క్రోమ్)"],
+    "said": "మంచిదండి. ముందుగా మీ ఫోన్ లో క్రోమ్ (Chrome) బ్రౌజర్ ఓపెన్ చెయ్యండి.",
+    "clean": "మంచిదండి. ముందుగా మీ ఫోన్ లో క్రోమ్ బ్రౌజర్ ఓపెన్ చెయ్యండి.",
+    "address_said": "ఆర్‌ వై టీ యు కే హెచ్ ఏ టీ ఏ డాట్ కామ్ (rytukhata.com) అని టైప్ చేసి చూడండి.",
+    "address_clean": "ఆర్‌ వై టీ యు కే హెచ్ ఏ టీ ఏ డాట్ కామ్ అని టైప్ చేసి చూడండి."
+  },
+  "script": {
+    "schema_version": 2,
+    "business_line": "Rytu Khata, a farm accounts app",
+    "goal": "Get the farmer to open the app and add it to the home screen.",
+    "outbound_opening_line": "Koneru Suresh babu గారు, రైతు ఖాతా నుండి Varsha మాట్లాడుతున్నాను. ఇప్పుడు మాట్లాడటానికి వీలుగా ఉందా?",
+    "stages": [
+      {
+        "id": "why",
+        "name": "Ask about the app",
+        "instruction": "Ask whether they have started using the app.",
+        "sounds_like": "మీరు రైతు ఖాతా యాప్ (app) వాడుతున్నారా?"
+      },
+      {
+        "id": "install",
+        "name": "Open the app",
+        "instruction": "Walk them through opening the app in the browser.",
+        "procedure": [
+          {"action": "Open Chrome (క్రోమ్)", "wait_for": ""},
+          {"action": "Type rytukhata.com and open it", "wait_for": "They describe: the Rytu Khata page"},
+          {"action": "Tap 'హోమ్ స్క్రీన్‌కు జోడించు' (Add to Home screen)", "wait_for": ""}
+        ],
+        "examples": {
+          "te-IN": {
+            "turns": [
+              "మీ ఫోన్ లో క్రోమ్ (Chrome) బ్రౌజర్ ఓపెన్ చెయ్యండి.",
+              "అందులో rytukhata.com అని టైప్ చేసి ఓపెన్ చెయ్యండి.",
+              "రైతు ఖాతా ఐకాన్ (icon) కనిపిస్తుందా?"
+            ],
+            "confused": "క్రోమ్ (Chrome) ఓపెన్ చెయ్యండి.",
+            "busy": "సరే, ఏ రోజు కాల్ చేయమంటారు?"
+          }
+        }
+      }
+    ],
+    "ending": "Thank them and say goodbye."
+  }
+}

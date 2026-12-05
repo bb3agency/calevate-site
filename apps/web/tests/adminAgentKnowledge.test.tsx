@@ -19,6 +19,7 @@ const WRITE = { allowed: true, refused: false, reason: null };
 
 const VIEW: AgentKnowledge = {
   agent_id: AGENT,
+  from_our_store: false,
   holders: [
     {
       kind: "line",

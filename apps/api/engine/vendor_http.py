@@ -269,6 +269,28 @@ def unreachable_error(exc: httpx.HTTPError) -> ProblemError:
     return error
 
 
+def unreadable_problem() -> ProblemError:
+    """`engine_bad_response`: the vendor answered and the answer cannot be used.
+
+    One wording for every shape that can be wrong, because the person who pressed the
+    button can do the same thing about each of them. What was wrong goes to the log, where
+    an operator can act on it, never into the body a client reads (D-679)."""
+    return ProblemError(
+        kind="dependency",
+        code="engine_bad_response",
+        title="Our phone service sent something we could not use",
+        detail="We could not finish this just now.",
+        failure_stage="CORE_LOGIC",
+    )
+
+
+def unreadable_answer(what: str) -> ProblemError:
+    """`unreadable_problem`, with what was wrong logged first. `what` describes a SHAPE
+    ("a created agent without its id"), never a value from the answer."""
+    log.warning("engine_unreadable_answer", extra={"what": what})
+    return unreadable_problem()
+
+
 def request_never_sent(exc: BaseException) -> bool:
     """Is this `engine_unreachable` from a transport failure raised before the request was
     written, so the vendor cannot have acted on it? False for anything else."""
@@ -466,7 +488,7 @@ class EngineRejectedError(ProblemError):
         super().__init__(
             kind="dependency",
             code="engine_rejected",
-            title="Voice engine rejected the request",
+            title="Our phone service could not do that",
             detail="The voice platform could not complete this operation.",
             failure_stage="CORE_LOGIC",
         )
@@ -539,8 +561,8 @@ class EngineRateLimitedError(ProblemError):
         super().__init__(
             kind="transient",
             code="engine_rate_limited",
-            title="Voice engine is rate limiting us",
-            detail="The voice platform is temporarily refusing new requests.",
+            title="Our phone lines are busy",
+            detail="Too many calls are starting at once just now.",
             remediation="The lines are busy. Try again in a minute.",
             failure_stage="CORE_LOGIC",
         )
@@ -727,10 +749,15 @@ def _throttle_details(response: httpx.Response) -> tuple[str | None, float | Non
     """`(limitType, retryAfter)` from a 429's error envelope, either one None when absent.
 
     ThinnestAI names the limit in the envelope's `code`; the older shape is
-    `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Anything else is no
-    information, and the ladder falls back to the header and its own backoff.
+    `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Bolna puts
+    `retry_after_seconds` at the top level while a number just bought is being activated
+    (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/calls/make.md`). Anything
+    else is no information, and the ladder falls back to the header and its own backoff.
     """
     envelope = _error_envelope(response)
+    stated = envelope.get("retry_after_seconds") if envelope is not None else None
+    if isinstance(stated, int | float) and not isinstance(stated, bool) and stated >= 0:
+        return None, float(stated)
     name = _vendor_error_name(envelope)
     if name is not None:
         # ThinnestAI: the code names the limit, and the wait is the `Retry-After` header.
@@ -882,13 +909,7 @@ async def _vendor_response(
                 "engine_response_too_large",
                 extra={"engine": engine, "route": route, "status": response.status_code},
             )
-            raise ProblemError(
-                kind="dependency",
-                code="engine_bad_response",
-                title="Voice engine returned an unreadable response",
-                detail="The voice platform answered with more data than we accept.",
-                failure_stage="CORE_LOGIC",
-            )
+            raise unreadable_problem()
         if response.status_code != THROTTLE_STATUS:
             break
         limit_type, body_retry_after = _throttle_details(response)
@@ -971,13 +992,7 @@ async def _vendor_response(
             "engine_redirect_response",
             extra={"engine": engine, "status": response.status_code, "route": route},
         )
-        raise ProblemError(
-            kind="dependency",
-            code="engine_bad_response",
-            title="Voice engine returned an unreadable response",
-            detail="The voice platform redirected the request instead of answering it.",
-            failure_stage="CORE_LOGIC",
-        )
+        raise unreadable_problem()
     if (
         absent_is_success
         and response.status_code == 404
@@ -1128,13 +1143,7 @@ async def vendor_request(
             "engine_non_json_success",
             extra={"engine": engine, "status": response.status_code, "route": route},
         )
-        raise ProblemError(
-            kind="dependency",
-            code="engine_bad_response",
-            title="Voice engine returned an unreadable response",
-            detail="The voice platform answered successfully with a body we could not read.",
-            failure_stage="CORE_LOGIC",
-        ) from None
+        raise unreadable_problem() from None
     return payload if isinstance(payload, dict) else {"data": payload}
 
 
@@ -1177,13 +1186,7 @@ async def vendor_audio_request(
             "engine_audio_unusable",
             extra={"engine": engine, "route": route, "bytes": len(body)},
         )
-        raise ProblemError(
-            kind="dependency",
-            code="engine_bad_response",
-            title="Voice engine returned an unreadable response",
-            detail="The voice platform answered without usable audio.",
-            failure_stage="CORE_LOGIC",
-        )
+        raise unreadable_problem()
     return body, content_type
 
 
@@ -1214,6 +1217,8 @@ __all__ = [
     "request_never_sent",
     "throttle_delay_s",
     "unreachable_error",
+    "unreadable_answer",
+    "unreadable_problem",
     "vendor_audio_request",
     "vendor_request",
 ]

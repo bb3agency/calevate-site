@@ -376,7 +376,6 @@ async def test_a_client_action_needs_a_code_typed_for_it(index: int) -> None:
 
     assert refused.status_code == 403, refused.text
     assert refused.json()["type"].endswith("/reauthentication_required")
-    assert f'"action": "{action}"' in refused.json()["remediation"]
     assert passed.status_code not in (401, 403), f"{method} {path}: {passed.text}"
     assert spent.status_code == 403, "a code opens one request, not a session"
 

@@ -491,12 +491,26 @@ async def test_an_inactive_route_is_refused(vendor: FakeThinnest) -> None:
     assert (await _post("handoff", ref, secret, {})).status_code == 401
 
 
-async def test_a_deployment_on_another_engine_refuses_after_the_credential(
+async def test_a_call_on_the_engine_being_left_keeps_its_tools(
     vendor: FakeThinnest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _t, _a, ref, secret = await _published(vendor)
+    """An operator switches engines while a call is running, and the agent's route is retired:
+    the caller still gets off the list. Once the call has ended the same request does nothing."""
+    tenant_id, _agent, ref, secret = await _published(vendor)
+    call_id, row = _live(ref, phone="919876511155")
+    vendor.live.append(row)
     monkeypatch.setattr(get_settings(), "engine", "fake")
-    assert (await _post("handoff", ref, secret, {})).status_code == 409
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE engine_agent_routes SET active = false WHERE engine_agent_ref = :r"),
+            {"r": ref},
+        )
+    answer = await _post("opt-out", ref, secret, {"reason": "stop"}, call_id=call_id)
+    assert answer.json()["status"] == "recorded"
+    vendor.live.clear()
+    other, _row = _live(ref, phone="919876511156")
+    late = await _post("opt-out", ref, secret, {"reason": "stop"}, call_id=other)
+    assert late.json()["status"] == "caller_not_matched"
 
 
 # --- the endpoint: identifying the call --------------------------------------------

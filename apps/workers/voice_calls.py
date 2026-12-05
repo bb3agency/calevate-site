@@ -1,0 +1,523 @@
+"""Settling the calls of our own loop: what the phone companies said, and what nobody said
+(D-1097).
+
+The loop's report settles an answered call (`api/worker/voice_service.record_report`). These
+jobs settle everything else:
+
+* `settle_carrier_event`: one callback. A call nobody picked up ends here. So does one that was
+  picked up and never reached the loop, which is an outage and is said so.
+* `sweep_voice_calls`: calls whose ending never came. Each is asked of the phone company, and
+  an answered one whose loop never reported is closed on the phone company's account of it: the
+  minutes are real, only the words are lost.
+* `prune_voice_calls`: the sealed half of a call is cleared three days after it settled, and the
+  row a month after. By then the client's own call, transcript and recording are the record.
+
+A settled call is handed to the pipeline every engine's calls go through.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final, cast
+from uuid import UUID
+
+from calevate_shared.events import CallStatus
+from calevate_shared.voice_session import CarrierName
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.core.alerting import alert
+from apps.api.core.logging import get_logger
+from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
+from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
+from apps.api.engine import voice_records as records
+from apps.api.engine.carriers import RING_SECONDS, CarrierEvent, carrier, read_event
+from apps.api.engine.voice_parts import earlier_report
+from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.reliability.engine_intake_keys import open_delivery
+from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
+from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
+from apps.workers.storage import object_exists, recording_key
+
+log = get_logger(__name__)
+
+#: How long the loop's report may take once the phone company says the call is over. The loop
+#: puts the recording away first, then tries its report for about five minutes
+#: (`apps/voice-worker/voice_worker/api_client.py`).
+REPORT_GRACE: Final = timedelta(minutes=10)
+#: How long a dial nothing was heard of is left before the phone company is asked.
+UNHEARD_AFTER: Final = timedelta(seconds=RING_SECONDS * 4)
+#: How long past its own limit a call is left before the phone company is asked.
+OVERRUN: Final = timedelta(minutes=5)
+#: The longest a call the phone company has no record of stays open.
+GIVE_UP_AFTER: Final = timedelta(minutes=15)
+SWEEP_CAP: Final = 1000
+PRUNE_CAP: Final = 2000
+CONTENT_KEPT: Final = timedelta(days=3)
+ROW_KEPT: Final = timedelta(days=30)
+
+#: Every minute divisible by two.
+SWEEP_MINUTES: Final = set(range(0, 60, 2))
+PRUNE_HOUR: Final = 21
+PRUNE_MINUTE: Final = 37
+
+
+# --- one callback ---------------------------------------------------------------------------
+
+
+def _opened(payload: Mapping[str, Any]) -> dict[str, Any]:
+    body = open_delivery(
+        payload["delivery"], engine=records.ENGINE, execution_id=str(payload["key_id"])
+    )
+    fields = json.loads(body)
+    return fields if isinstance(fields, dict) else {}
+
+
+async def settle_carrier_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    del ctx
+    inbox_row_id = payload.get("inbox_row_id")
+    try:
+        outcome = await _apply_callback(payload)
+    except Exception as exc:
+        if inbox_row_id:
+            async with untenanted_session() as session:
+                await mark_inbox_failed(
+                    session, row_id=UUID(str(inbox_row_id)), error=type(exc).__name__
+                )
+        # Nothing is lost by stopping here: the sweep asks the phone company about every call
+        # still open.
+        raise
+    if inbox_row_id:
+        async with untenanted_session() as session:
+            await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
+    return outcome
+
+
+async def _apply_callback(payload: Mapping[str, Any]) -> str:
+    name = cast("CarrierName", payload["carrier"])
+    fields = _opened(payload)
+    ref = str(payload.get("ref") or "")
+    if payload["kind"] == "person":
+        return await _apply_person(ref, fields)
+    event = read_event(name, fields)
+    if event is None:
+        return "unreadable"
+    found = records.parse_call_ref(ref) if ref else await records.find_call(event.carrier_call_id)
+    if found is None:
+        return await _unopened_caller(event) if event.terminal else "unknown"
+    return await apply_event(*found, event)
+
+
+#: What Exotel says of a person's leg when the caller is gone with it: they talked, and nothing
+#: follows in our flow, or the caller hung up on the ringing. After the rest they come back.
+_EXOTEL_OVER: Final = frozenset({"completed", "canceled"})
+#: `DialAction` words that mean the person answered.
+_PERSON_PICKED_UP: Final = frozenset({"answer", "connected"})
+
+
+def _all_in(row: CallRow) -> bool:
+    """Everything about a reported call is in: the caller's leg and, when one was asked for, the
+    person's. Their callbacks race each other, so whichever is last closes it; the sweep closes
+    one whose last never comes."""
+    return (
+        row.settled_at is None
+        and row.reported_at is not None
+        and row.carrier_over_at is not None
+        and (row.handed_over_at is None or row.person_heard_of)
+    )
+
+
+async def _close_whole(
+    session: AsyncSession, row: CallRow, *, seconds: int | None = None, recorded: bool = False
+) -> None:
+    """Settle a transferred call at the caller's whole leg, the person's part included: what the
+    client is billed for, as on a line the other engine rents us
+    (`thinnest-findings/mirror/snapshots/2026-11-26/pages/channels/phone-numbers.md`, "A
+    transferred call"). What our loop's part and each leg cost is `pipeline._transferred_line`."""
+    length = row.carrier_s or seconds
+    if length is None and row.answered_at is not None:
+        over = row.carrier_over_at or datetime.now(UTC)
+        length = max(0, round((over - row.answered_at).total_seconds()))
+    await _close(
+        session,
+        row,
+        status="completed",
+        cause=row.cause if row.reported_at is not None else "report_lost",
+        seconds=length or 0,
+        ended_at=row.carrier_over_at,
+        recorded=recorded,
+    )
+
+
+async def close_if_whole(session: AsyncSession, call_id: UUID) -> bool:
+    """Settle a transferred call once its last account is in. Asked after each of the three."""
+    row = await records.load_call(session, call_id, lock=True)
+    if row is None or not _all_in(row):
+        return False
+    await _close_whole(session, row)
+    return True
+
+
+async def _note_person(
+    session: AsyncSession, call_id: UUID, status: str | None, seconds: int | None
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET hand_over_status = COALESCE(:status, hand_over_status), "
+            "hand_over_s = COALESCE(:seconds, hand_over_s), updated_at = now() "
+            "WHERE id = :id AND handed_over_at IS NOT NULL"
+        ),
+        {"id": call_id, "status": status, "seconds": seconds},
+    )
+
+
+async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
+    """What became of the person a caller was put through to (`Dial` results,
+    `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`)."""
+    if not ref:
+        return "unknown"
+    tenant_id, call_id = records.parse_call_ref(ref)
+    status = str(fields.get("DialStatus") or fields.get("DialCallStatus") or "").lower() or None
+    if status is None and str(fields.get("DialAction") or "").lower() in _PERSON_PICKED_UP:
+        status = "completed"
+    # Exotel's count has the ringing in it: our cost of a person's leg is at most that much over.
+    stated = str(fields.get("DialBLegDuration") or fields.get("DialCallDuration") or "")
+    talked = int(stated) if stated.isdigit() and status not in records.PERSON_UNREACHED else None
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or str(fields.get("transfer") or "1") != str(len(row.facts().parts) + 1):
+            # Word of a transfer the caller has since come back from.
+            return "person:earlier"
+        await _note_person(session, call_id, status, talked)
+        if row.carrier == "exotel" and status in _EXOTEL_OVER:
+            await session.execute(
+                text(
+                    "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()) "
+                    "WHERE id = :id AND handed_over_at IS NOT NULL"
+                ),
+                {"id": call_id},
+            )
+        await close_if_whole(session, call_id)
+    return f"person:{status or 'heard'}"
+
+
+async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> str:
+    """What the phone company says about a call we hold, applied once and never backwards."""
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or row.carrier != event.carrier:
+            return "unknown"
+        if row.carrier_call_id not in (None, event.carrier_call_id) and row.opened_at is not None:
+            return "another_call"
+        if not event.terminal:
+            await _progress(session, row, event)
+            return "progress"
+        await session.execute(
+            text(
+                "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()), "
+                "carrier_s = COALESCE(carrier_s, :seconds), "
+                "carrier_call_id = COALESCE(carrier_call_id, :ccid), updated_at = now() "
+                "WHERE id = :id"
+            ),
+            {"id": call_id, "ccid": event.carrier_call_id, "seconds": event.duration_s or None},
+        )
+        if row.settled_at is not None:
+            return "already_settled"
+        if row.handed_over_at is not None and (event.person_status or event.person_s):
+            await _note_person(session, call_id, event.person_status or None, event.person_s)
+        if row.opened_at is None:
+            await _close_unopened(session, row, event)
+            return "closed"
+        if await close_if_whole(session, call_id):
+            return "closed_after_hand_over"
+    # The loop's report, or word of the person, is on its way, or the sweep takes over.
+    return "awaiting_report" if row.reported_at is None else "awaiting_person"
+
+
+async def _progress(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
+    if row.over or row.opened_at is not None:
+        return
+    await session.execute(
+        text(
+            "UPDATE voice_calls SET carrier_call_id = COALESCE(carrier_call_id, :ccid), "
+            "status = 'ringing', updated_at = now() WHERE id = :id AND status = 'queued'"
+        ),
+        {"id": row.id, "ccid": event.carrier_call_id},
+    )
+
+
+def _alarm_unanswered(row: CallRow) -> None:
+    alert(
+        "WORKER_TERMINAL",
+        "voice_loop_did_not_answer",
+        detail="somebody picked up, or rang in, and our call service never took the call: they "
+        "heard nothing. Check that it is running and reachable at its address, and that the "
+        "phone company can open a connection to it.",
+        episode="voice_loop_did_not_answer",
+        tenant_id=str(row.tenant_id),
+        call_id=str(row.id),
+    )
+
+
+async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
+    """A call the loop never took: nobody picked up, or somebody did and was refused, or met
+    silence. A refusal left its reason in `cause`, and only silence is an outage."""
+    connected = event.status == "completed"
+    refused = row.cause
+    if connected and not refused:
+        _alarm_unanswered(row)
+    await _close(
+        session,
+        row,
+        status="failed" if connected else event.status,
+        cause=refused or ("loop_unreachable" if connected else event.cause),
+    )
+
+
+async def _close(
+    session: AsyncSession,
+    row: CallRow,
+    *,
+    status: CallStatus,
+    cause: str,
+    seconds: int | None = None,
+    ended_at: datetime | None = None,
+    recorded: bool = False,
+) -> None:
+    if row.report_sealed is None and (before := earlier_report(row.facts().parts)) is not None:
+        # The caller came back and that part was never reported: the words before it are kept.
+        await session.execute(
+            text("UPDATE voice_calls SET report_sealed = CAST(:report AS jsonb) WHERE id = :id"),
+            {"id": row.id, "report": records.seal_report(before, row.id)},
+        )
+    done = await session.execute(
+        text(
+            "UPDATE voice_calls SET status = :status, cause = :cause, "
+            "duration_s = COALESCE(duration_s, :seconds), recorded = recorded OR :recorded, "
+            "ended_at = COALESCE(ended_at, :ended, now()), settled_at = now(), updated_at = now() "
+            "WHERE id = :id AND settled_at IS NULL"
+        ),
+        {
+            "id": row.id,
+            "status": status,
+            "cause": cause[:64],
+            "seconds": seconds,
+            "ended": ended_at,
+            "recorded": recorded,
+        },
+    )
+    if rowcount_of(done):
+        await queue_ingest(session, row)
+
+
+async def _unopened_caller(event: CarrierEvent) -> str:
+    """Somebody rang a client's number and our loop never saw the call. It is recorded, so the
+    client sees who rang and can ring back."""
+    if event.direction == "outbound" or not event.to_number:
+        return "unknown"
+    async with dialled_number_session(event.to_number) as session:
+        number = (
+            await session.execute(
+                text(
+                    "SELECT n.tenant_id, n.id FROM phone_numbers n "
+                    "WHERE n.e164 = :e AND n.released_at IS NULL"
+                ),
+                {"e": event.to_number},
+            )
+        ).first()
+    if number is None:
+        return "unknown"
+    tenant_id = UUID(str(number[0]))
+    call_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        found_answer = await answering(session, UUID(str(number[1])))
+        # An account being erased or closed records nothing more (`retention._WITHDRAW_ROUTES_SQL`),
+        # and a call nothing of ours could have answered has nobody to record it against.
+        if (
+            found_answer.refusal == "account_closed"
+            or found_answer.agent_id is None
+            or found_answer.ref is None
+        ):
+            return "unknown"
+        fresh = await records.insert_call(
+            session,
+            call_id=call_id,
+            tenant_id=tenant_id,
+            engine_agent_ref=found_answer.ref,
+            direction="inbound",
+            carrier=event.carrier,
+            carrier_call_id=event.carrier_call_id,
+            status="queued",
+            time_limit_s=0,
+            facts=CallFacts(person=event.from_number, ours=event.to_number),
+        )
+        if fresh:
+            await session.execute(
+                text("UPDATE voice_calls SET cause = :cause WHERE id = :id"),
+                {"id": call_id, "cause": found_answer.refusal or ""},
+            )
+            await record_inbound_call(
+                session,
+                tenant_id=tenant_id,
+                agent_id=found_answer.agent_id,
+                line_id=found_answer.line_id,
+                ref=found_answer.ref,
+                call_id=call_id,
+                person=event.from_number,
+                ours=event.to_number,
+                carrier_call_id=event.carrier_call_id,
+            )
+    if not fresh:
+        found = await records.find_call(event.carrier_call_id)
+        return "unknown" if found is None else await apply_event(*found, event)
+    return await apply_event(tenant_id, call_id, event)
+
+
+# --- what nobody told us --------------------------------------------------------------------
+
+
+def _due(row: CallRow, now: datetime) -> bool:
+    if row.opened_at is None:
+        return now - row.created_at >= UNHEARD_AFTER
+    if row.handed_over_at is not None and row.carrier_over_at is None:
+        return now - row.handed_over_at >= OVERRUN
+    if row.carrier_over_at is not None:
+        return now - row.carrier_over_at >= REPORT_GRACE
+    return now - row.opened_at >= timedelta(seconds=row.time_limit_s) + OVERRUN
+
+
+async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
+    """Every call still open past the time something should have been heard about it."""
+    del ctx
+    now = datetime.now(UTC)
+    wanted = await records.scan_calls("unsettled", since=now, cap=SWEEP_CAP)
+    by_tenant: dict[UUID, list[UUID]] = {}
+    for tenant_id, call_id in wanted:
+        by_tenant.setdefault(tenant_id, []).append(call_id)
+    closed = unreached = unreported = 0
+    for tenant_id, ids in by_tenant.items():
+        for row in await records.load_calls(tenant_id, ids):
+            if not _due(row, now):
+                continue
+            try:
+                outcome = await _settle_silent(row, now)
+            except Exception as exc:  # one call's phone company must not stop the rest
+                unreached += 1
+                log.warning(
+                    "voice_call_not_settled",
+                    extra={"call_id": str(row.id), "error": type(exc).__name__},
+                )
+                continue
+            closed += outcome != "open"
+            unreported += outcome == "unreported"
+    if unreported:
+        alert(
+            "WORKER_TERMINAL",
+            "voice_report_lost",
+            detail=f"{unreported} answered call(s) were never reported by our call service, so "
+            "their minutes are recorded and their transcripts are lost. Check whether it "
+            "restarted or ran out of memory while calls were live.",
+            episode="voice_report_lost",
+        )
+    if unreached:
+        alert(
+            "WORKER_DELIVERY",
+            "voice_calls_not_settled",
+            detail=f"{unreached} open call(s) could not be asked of the phone company; the next "
+            "sweep asks again.",
+            episode="voice_calls_not_settled",
+        )
+    return f"closed={closed} unreached={unreached}"
+
+
+async def _settle_silent(row: CallRow, now: datetime) -> str:
+    stated = await carrier(row.carrier).call(row.carrier_call_id) if row.carrier_call_id else None
+    if stated is not None and not stated.terminal:
+        if row.opened_at is not None and row.handed_over_at is None and row.carrier_call_id:
+            # Past the agent's own limit and nobody has taken the caller: the loop has hung, and
+            # the phone company's limit leaves room for a transfer, so it would not end this.
+            await carrier(row.carrier).hang_up(row.carrier_call_id)
+            log.warning("voice_call_hung_up_overrun", extra={"call_id": str(row.id)})
+        return "open"
+    if stated is None and now - row.created_at < GIVE_UP_AFTER:
+        # A dial whose answer was lost: its callback carries our id and may still be coming.
+        return "open"
+    if row.opened_at is None:
+        if stated is not None:
+            await apply_event(row.tenant_id, row.id, stated)
+            return "closed"
+        async with tenant_session(row.tenant_id) as session:
+            await _close(session, row, status="failed", cause=row.cause or "never_heard_of")
+        return "closed"
+    # Asked before the lock: a store that does not answer leaves the call for the next sweep.
+    uploaded = row.recorded or await object_exists(recording_key(row.tenant_id, row.id))
+    async with tenant_session(row.tenant_id) as session:
+        held = await records.load_call(session, row.id, lock=True)
+        if held is None or held.settled_at is not None:
+            return "closed"
+        seconds = stated.duration_s if stated is not None else None
+        if held.handed_over_at is not None or held.reported_at is not None:
+            await _close_whole(session, held, seconds=seconds, recorded=uploaded)
+            return "closed" if held.reported_at is not None else "unreported"
+        ended = stated.ended_at if stated is not None else None
+        ended = ended or held.carrier_over_at
+        if not seconds and ended is not None and held.answered_at is not None:
+            seconds = max(0, round((ended - held.answered_at).total_seconds()))
+        await _close(
+            session,
+            held,
+            status="completed",
+            cause="report_lost",
+            seconds=seconds or held.carrier_s or 0,
+            ended_at=ended,
+            recorded=uploaded,
+        )
+    return "unreported"
+
+
+# --- clearing -------------------------------------------------------------------------------
+
+
+async def prune_voice_calls(ctx: dict[str, Any]) -> str:
+    del ctx
+    now = datetime.now(UTC)
+    cleared = await _clear(
+        "clearable",
+        now - CONTENT_KEPT,
+        "UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now() "
+        "WHERE id = ANY(:ids)",
+    )
+    gone = await _clear("expired", now - ROW_KEPT, "DELETE FROM voice_calls WHERE id = ANY(:ids)")
+    return f"cleared={cleared} deleted={gone}"
+
+
+async def _clear(wanted: records.Wanted, before: datetime, statement: str) -> int:
+    done = 0
+    while True:
+        batch = await records.scan_calls(wanted, since=before, cap=PRUNE_CAP)
+        by_tenant: dict[UUID, list[UUID]] = {}
+        for tenant_id, call_id in batch:
+            by_tenant.setdefault(tenant_id, []).append(call_id)
+        for tenant_id, ids in by_tenant.items():
+            async with tenant_session(tenant_id) as session:
+                done += rowcount_of(await session.execute(text(statement), {"ids": ids})) or 0
+        if len(batch) < PRUNE_CAP:
+            return done
+
+
+__all__ = [
+    "CONTENT_KEPT",
+    "PRUNE_HOUR",
+    "PRUNE_MINUTE",
+    "REPORT_GRACE",
+    "ROW_KEPT",
+    "SWEEP_MINUTES",
+    "apply_event",
+    "close_if_whole",
+    "prune_voice_calls",
+    "settle_carrier_event",
+    "sweep_voice_calls",
+]

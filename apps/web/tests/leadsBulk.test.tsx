@@ -73,6 +73,7 @@ const AGENT: Agent = {
   recording_notice_line: "This call is being recorded.",
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
+  caller_memory_available: true,
   caller_memory_paused: false,
   caller_has_screen: false,
   purpose: "sales",
@@ -513,12 +514,12 @@ describe("the result is the server's answer, and a partial failure reads as one"
     expect(summary.textContent).toContain("1 lead changed");
     expect(summary.textContent).toContain("2 failed");
     expect(summary.textContent).toContain("of 3");
-    // THE ROWS, BY NAME where we hold one and by id where we do not — a filter-scoped
-    // batch can fail on a lead that is not on this page, and inventing a name for it
-    // would be worse than a truncated id.
+    // THE ROWS, BY NAME where we hold one — a filter-scoped batch can fail on a lead that
+    // is not on this page, which is said in those words rather than by its id.
     const named = within(summary);
     expect(named.getByText("Sita Devi")).toBeTruthy();
-    expect(named.getByText(/lead-999/)).toBeTruthy();
+    expect(named.getByText("A lead not on this page")).toBeTruthy();
+    expect(summary.textContent).not.toContain("lead-999");
     expect(summary.textContent).toContain("no longer on this account");
     // The one thing this must never be: a success.
     expect(container.textContent).not.toContain("All 3 leads changed");

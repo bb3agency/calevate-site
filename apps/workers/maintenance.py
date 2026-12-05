@@ -85,7 +85,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engine_for, get_engine
 from apps.api.ops.maintenance import (
     InFlight,
     MaintenanceWindow,
@@ -379,7 +379,8 @@ async def _speak_maintenance(window: MaintenanceWindow, budget: WalkBudget) -> E
             )
             try:
                 for ref in refs:
-                    await engine.override_call_script(
+                    # The engine each was made on: two while a switch is under way (D-1097).
+                    await engine_for(ref).override_call_script(
                         ref, opening_line=greeting, system_prompt=prompt
                     )
             except Exception:

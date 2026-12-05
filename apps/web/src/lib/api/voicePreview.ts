@@ -31,7 +31,7 @@ export type OpsPreviewQuery = operations["hosted_voice_preview_v1_ops_voices_hos
 /** The query string both routes take. Voice ids carry `:` and vendor alphabets. */
 export function previewUrl(path: string, voiceId: string): string {
   const query: ClientPreviewQuery & OpsPreviewQuery = { voice_id: voiceId };
-  return `${path}?voice_id=${encodeURIComponent(query.voice_id)}`;
+  return `${path}${path.includes("?") ? "&" : "?"}voice_id=${encodeURIComponent(query.voice_id)}`;
 }
 
 /**

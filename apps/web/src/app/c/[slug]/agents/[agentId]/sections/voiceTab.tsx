@@ -11,14 +11,13 @@
  */
 
 import Link from "next/link";
+import { languageLabel } from "@/lib/languageNames";
 
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { useSectionLink } from "@/components/console/settingsLayout";
 import type { Agent } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
 import { CopilotSurfaceScope } from "@/lib/copilot/registry";
-import { LANGUAGE_NAMES } from "@/lib/languageNames";
-import { lookup } from "@/lib/lookup";
 
 import { VoiceSection } from "./deliverySections";
 import { WHAT_IT_IS_ANCHOR } from "./agentSections";
@@ -26,7 +25,7 @@ import { WHAT_IT_IS_ANCHOR } from "./agentSections";
 export function VoiceTab({ agent, slug }: { agent: Agent; slug: string }) {
   const { href } = useClientRealm();
   const settings = useSectionLink("settings");
-  const name = (code: string) => lookup(LANGUAGE_NAMES, code) ?? code;
+  const name = (code: string) => languageLabel(code);
   const also = agent.reply_languages.slice(1).map(name);
   const settingsHref = `${settings?.href ?? href(`/c/${slug}/agents/${agent.id}?section=settings`)}#${WHAT_IT_IS_ANCHOR}`;
   return (

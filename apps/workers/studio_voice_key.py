@@ -35,6 +35,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.config import OWN_KEY_ENGINES
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, own_voice_key_ready
 from apps.api.core.alerting import alert
@@ -43,7 +44,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.ops.secret_service import resolve_secrets
@@ -73,10 +74,16 @@ async def _current_key() -> str | None:
 
 
 def hosting_engine() -> HostsVoices | None:
-    engine = get_engine()
-    if not isinstance(engine, HostsVoices) or engine.capabilities.is_ours("tts"):
-        return None
-    return engine
+    """The engine whose workspaces hold our key, selected or not: agents and calls left on it
+    after an engine switch still speak on that key (D-1097). An engine on our own keys has no
+    workspace and is named here because one whose own key is not read yet has no capabilities to
+    say so; `bolna_keys` installs ours there."""
+    for engine in engines_holding_credentials():
+        if engine.name in OWN_KEY_ENGINES:
+            continue
+        if isinstance(engine, HostsVoices) and not engine.capabilities.is_ours("tts"):
+            return engine
+    return None
 
 
 def _push_failed(code: str, *, where: str, tenant_id: str | None = None) -> None:

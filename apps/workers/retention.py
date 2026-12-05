@@ -108,6 +108,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.dnc_recall import enqueue_erasure_recall
 from apps.api.compliance.engine_content import (
+    DELETED_PER_CALL,
     deletes_call_content,
     queue_engine_content_deletion,
 )
@@ -120,6 +121,8 @@ from apps.api.compliance.engine_tenant_erasure import (
 )
 from apps.api.compliance.processor_erasure import (
     CONTACT_NOT_ASKED,
+    MANUAL_ERASURE_ENGINES,
+    MANUAL_ERASURE_SENTENCE,
     OWN_RUNTIME_ENGINES,
     VOICE_PLATFORM_CONTENT_AND_CONTACT_DELETION,
     VOICE_PLATFORM_CONTENT_AND_CONTACT_SENTENCE,
@@ -128,6 +131,7 @@ from apps.api.compliance.processor_erasure import (
     VOICE_PLATFORM_TENANT_CONTENT_SENTENCE,
     engine_held_call_refs,
     held_contact_erasures,
+    manual_erasure_refs,
     open_tasks_for_request,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
@@ -1080,6 +1084,7 @@ _ENGINE_CONTENT_DUE_SQL = f"""
 SELECT c.id FROM calls c
 WHERE c.engine_call_id IS NOT NULL AND c.engine_content_delete_requested_at IS NULL
   AND c.engine_call_id NOT LIKE :own_runtime_refs
+  AND c.engine_call_id ~ '{DELETED_PER_CALL}'
   AND {_CLOCK} < :cutoff
 ORDER BY {_CLOCK} LIMIT :batch
 """
@@ -2140,6 +2145,16 @@ CROSS JOIN LATERAL unnest(ARRAY[c.recording_url, c.transfer_recording_url]) AS k
 WHERE c.id = ANY(:ids) AND k.object_key IS NOT NULL
 """
 
+#: Calls of our own loop whose audio no pointer names (D-1097). The loop puts it at the call's
+#: fixed key before it reports, so one still being settled, or whose report was lost, may have
+#: audio `calls.recording_url` does not say. One already scheduled is not asked about again.
+_UNPOINTED_RECORDINGS_SQL = f"""
+SELECT c.id, v.settled_at IS NULL, {_CLOCK} + make_interval(days => :floor) AS lawful_at
+FROM calls c JOIN voice_calls v ON v.id = c.id
+WHERE c.id = ANY(:ids) AND c.recording_url IS NULL AND v.opened_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM recording_erasure_holds h WHERE h.call_id = c.id)
+"""
+
 # `ON CONFLICT DO NOTHING` on the (tenant_id, object_key) unique: a retried erasure — the
 # storage outage below rolls the whole transaction back and arq runs it again — must
 # re-record the same hold without failing on its own previous attempt. Nothing about a
@@ -2213,13 +2228,22 @@ async def _erase_recordings(
             {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS},
         )
     ).all()
-    if not rows:
+    unpointed = await session.execute(
+        text(_UNPOINTED_RECORDINGS_SQL), {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS}
+    )
+    found = [(row[0], row[1], row[2]) for row in rows]
+    for call_id, unsettled, lawful_at in unpointed.all():
+        key = storage.recording_key(tenant_id, UUID(str(call_id)))
+        # An unsettled call's audio may land after this, so its destruction is scheduled unseen.
+        if unsettled or await storage.object_exists(key):
+            found.append((call_id, key, lawful_at))
+    if not found:
         return 0, 0, None
 
     now = datetime.now(UTC)
     destroy_now: list[str] = []
     defer: list[tuple[UUID, str, datetime]] = []
-    for call_id, key, lawful_at in rows:
+    for call_id, key, lawful_at in found:
         if lawful_at <= now:
             destroy_now.append(str(key))
         else:
@@ -2692,6 +2716,21 @@ async def _erase_owner_alerts(
     return int(rowcount_of(held) or 0) + int(rowcount_of(sent) or 0)
 
 
+#: Our own loop's record of a call (D-1097): who was on it, what the dial carried and the
+#: loop's report, transcript included. The row stays as the call's times and cause until its
+#: own clock (`workers/voice_calls`); the sealed halves are the person's.
+_VOICE_CALL_ERASE_SQL = """
+UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now()
+WHERE id = ANY(:ids) AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
+"""
+
+
+async def _erase_voice_calls(session: AsyncSession, *, call_ids: Sequence[UUID]) -> None:
+    """`voice_calls.id` is the call's own `calls.id`, so the calls found are the rows."""
+    if call_ids:
+        await session.execute(text(_VOICE_CALL_ERASE_SQL), {"ids": list(call_ids)})
+
+
 #: Pip's activity log names the lead or call it acted on in `object_id`, and its sentence,
 #: arguments and Undo states can carry that person's name ("Change this lead's name to
 #: ..."). Redaction on write removes digits, not names, so the ids are the predicate. A
@@ -3147,6 +3186,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             # and why `destination_e164` is deliberately not touched.
             handoff_briefs_erased = await _erase_handoff_briefs(session, call_ids=list(calls))
             await _erase_team_alert_reasons(session, call_ids=list(calls))
+            await _erase_voice_calls(session, call_ids=list(calls))
             # Test cases saved from these calls hold the caller's lines (`teach/test_cases`),
             # a copy emptying the call does not reach. A test run that asked one of them
             # copied its lines into `scenarios` and `results`, so the run goes first, while
@@ -3505,6 +3545,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         engine_call_ids = engine_held_call_refs(
             str(row[0]) for row in vendor_call_ids if row[0] is not None
         )
+        # A platform that deletes no single call is asked in writing (D-1097): its own task,
+        # which only a person closes, and a proof that never says its copy is gone.
+        by_hand = manual_erasure_refs(str(row[0]) for row in vendor_call_ids if row[0] is not None)
         # THINNESTAI (D-798): EVERY CALL'S CONTENT IS ASKED DELETED, in whichever workspace
         # holds it, after this commits (the outbox job). The person's CONTACT is erased only
         # in the client's own workspace (D-691): `DELETE /contacts/{id}` acts on a whole
@@ -3539,6 +3582,12 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                         "subject": seal_subject(phone, request_id=request_id),
                     },
                 )
+        if by_hand:
+            proof["actions"]["voice_platform_by_hand"] = (
+                f"{len(by_hand)} call record(s) also held by a voice platform: "
+                f"{MANUAL_ERASURE_SENTENCE}"
+            )
+            proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
         # Calls carried on our own carrier before D-763, and that carrier's recordings of
         # them (D-668): quoted in the telephony task for the written request, the one
         # erasure path left for them now that no carrier client remains.
@@ -3569,6 +3618,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # cannot act on an engine's execution id, nor the engine on a carrier's call id.
         for processor, refs in (
             ("voice_engine", engine_call_ids),
+            ("voice_engine_manual", by_hand),
             ("telephony", carrier_call_ids),
         ):
             if refs:
@@ -3862,6 +3912,7 @@ async def _erase_tenant_calls(
         # person, for a client that no longer exists.
         counts["handoff_briefs_erased"] += await _erase_handoff_briefs(session, call_ids=call_ids)
         await _erase_team_alert_reasons(session, call_ids=call_ids)
+        await _erase_voice_calls(session, call_ids=call_ids)
 
         counts["webhook_bodies_erased"] += await _erase_delivery_bodies(
             session,
@@ -4173,6 +4224,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM go_live_guides"))
         await session.execute(text("DELETE FROM agent_test_copies"))
         await session.execute(text("DELETE FROM agent_engine_retirements"))
+        # What our own call loop holds for this client (D-1097): the agents with their
+        # scripts and the staff number they hand over to, and its call rows.
+        await session.execute(text("DELETE FROM voice_calls"))
+        await session.execute(text("DELETE FROM pipecat_agents"))
         # THE UPLOADED FILES, WHICH TWO COMMENTS ASSERTED THIS ARM ALREADY SWEPT AND WHICH
         # IT DID NOT (18 Sep 2026). `kb/uploads.py` said an orphaned object sat in the
         # tenant's own prefix "so an offboarding still sweeps it up" and `storage.py` said
@@ -4470,7 +4525,19 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # On ThinnestAI the task is not a written request (D-922): the platform deletes an
         # agent with its knowledge, a contact and a customer workspace on request, so
         # `erase_tenant_at_engine` does it after this commits and confirms the task.
-        own_engines = sorted(OWN_RUNTIME_ENGINES)
+        own_engines = sorted(OWN_RUNTIME_ENGINES | MANUAL_ERASURE_ENGINES)
+        by_hand = manual_erasure_refs(
+            str(ref)
+            for ref in (
+                await session.execute(
+                    text(
+                        "SELECT DISTINCT engine_agent_ref FROM engine_agent_routes "
+                        "WHERE tenant_id = :tid AND engine_agent_ref IS NOT NULL ORDER BY 1"
+                    ),
+                    {"tid": tenant_id},
+                )
+            ).scalars()
+        )
         engine_refs = [
             str(ref)
             for ref in (
@@ -4512,6 +4579,23 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 vendor_refs=engine_refs,
                 processors=("voice_engine",),
             )
+        if by_hand:
+            # The agents, not each call: deleting an agent there takes every call it ran.
+            await open_tasks_for_request(
+                session,
+                tenant_id=tenant_id,
+                request_ref=request_id,
+                request_kind="tenant",
+                subject_ref=None,
+                vendor_refs=by_hand,
+                processors=("voice_engine_manual",),
+            )
+            proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
+            proof["actions"]["voice_platform_by_hand"] = (
+                f"{len(by_hand)} agent(s) and every call they ran also held by a voice platform: "
+                "not confirmed deleted yet; a person asks for it and records the answer on the "
+                "erasure task"
+            )
         # OUR FORMER CARRIER (before D-763): every call it connected for this client, by its
         # own id. `carrier_call_id` is never cleared by an erasure arm, so it is still here.
         carrier_call_ids = [
@@ -4546,7 +4630,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # They quote nothing: neither keys its records on an id we hold, and the request
         # is "delete what you hold for this customer of ours". Ending an engagement is the
         # one moment that letter is both meaningful and answerable.
-        if engine_refs or carrier_call_ids or counts["calls_erased"]:
+        if engine_refs or by_hand or carrier_call_ids or counts["calls_erased"]:
             await open_tasks_for_request(
                 session,
                 tenant_id=tenant_id,

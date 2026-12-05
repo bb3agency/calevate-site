@@ -10,12 +10,16 @@
  * minute; `standard` / `premium` / `studio` are the voice bands it bills separately. Until a
  * key is attested its minutes are not sold and its voices show as unavailable.
  *
+ * An engine that runs on our own keys has no posted price for a whole minute, so its rows
+ * carry the vendors' published parts (`published_parts`) to add up from the invoices.
+ *
  * `inr_per_min` is an exact decimal STRING both ways and is never turned into a number.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { rereadEngineSteps } from "./engineSwitch";
 import { OPS_RATE_CARD_QUERY_KEY } from "./opsRateCard";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
@@ -61,6 +65,7 @@ export function useAttestEngineMinutePrice() {
       ),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: QUERY_KEY });
+      rereadEngineSteps(client);
       // An attested band changes which of the platform's voices can be used.
       void client.invalidateQueries({ queryKey: ["engine-catalogue"] });
     },

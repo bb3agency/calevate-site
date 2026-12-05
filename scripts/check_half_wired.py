@@ -511,12 +511,14 @@ def _definition_name_nodes(tree: ast.AST) -> set[int]:
     A decorator mentions the thing it wraps only in `@name.setter` shapes, but the
     walk below would otherwise count `@router.get(...)` on `def foo` as a reference to
     whatever `get` happens to name. Cheap, and it keeps the reference set to actual uses.
+    A bare `@name` is kept: it calls the function it names.
     """
     ids: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             for decorator in node.decorator_list:
-                ids.update(id(piece) for piece in ast.walk(decorator))
+                if not isinstance(decorator, ast.Name):
+                    ids.update(id(piece) for piece in ast.walk(decorator))
     return ids
 
 

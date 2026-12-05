@@ -734,7 +734,7 @@ async def test_a_removal_that_deletes_no_row_reports_not_found_rather_than_succe
 
     assert caught.value.status == 404
     assert caught.value.code == "not_found"
-    assert "dnc entry" in caught.value.detail.lower(), caught.value.detail
+    assert "do-not-call entry" in caught.value.detail.lower(), caught.value.detail
 
 
 async def test_a_customer_request_over_a_typed_entry_makes_it_undeletable() -> None:

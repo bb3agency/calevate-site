@@ -1,8 +1,8 @@
 /**
  * "What your agents remember" on Data rights (W7.3): the callers agents with memory on may
  * remember, read from this account's own calls, and Forget, which files the ordinary DPDP
- * erasure for that person by a call id (never a number). Clearing the voice platform's own
- * memory is not available yet, and the server says so (`engine_memory_clearable`).
+ * erasure for that person by a call id (never a number). The server says whether that clears
+ * everything an agent remembers of them (`engine_memory_clearable`).
  */
 
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from "@tanstack/react-query";

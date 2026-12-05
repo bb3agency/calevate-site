@@ -57,6 +57,7 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
   // is 0: an empty platform has nothing to sweep, and saying "no knowledge has drifted"
   // there is accurate and says nothing about whether the job is alive.
   const swept = read !== null && read.oldest_checked_at !== null;
+  const supported = read !== null && read.engine_supports_knowledge_base;
 
   return (
     <section aria-labelledby="kb-drift-heading" className="space-y-3">
@@ -92,24 +93,15 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
             because the two produce identical data and only one of them is a problem.
             `sweep_kb_drift` returns on its first line when the engine lacks the
             capability, so on such an engine it records nothing on every run, for ever, by
-            design. Every engine `Settings.engine` can name declares one today
-            (`calevate_shared.config.EngineName` — `thinnest`, `fake`; each adapter's
-            `*_CAPABILITIES.knowledge_base` is `True`), so this notice is currently
-            unreachable. It STAYS rather than being deleted:
-            the field is on the wire precisely so the screen reads the engine's own answer
-            instead of a value typed here, and a capability that flipped True once can flip
-            back. Before the field existed, the warning below
-            told an operator "the reconciliation job is not running" — permanently, about
-            a job running hourly at :23 and doing exactly the right thing. Found by
-            walking the console: the panel had counts and a null pulse, which is the same
-            shape a dead cron makes, and no way to tell them apart until the API grew
-            `engine_supports_knowledge_base`. */}
+            design: calls on those engines look things up in our own store. Before the field
+            existed, the warning below told an operator the job was not running, for ever, about
+            a job doing exactly the right thing. */}
         {read !== null && !read.engine_supports_knowledge_base && (
           <NoticeBox
             tone="neutral"
-            title="This engine has no built-in knowledge base"
+            title="Calls answer from our own store"
           >
-            <p>The counts below stay at zero. The configuration check beside this one watches the prompt.</p>
+            <p>The voice platform keeps no copy, so there is nothing to compare.</p>
           </NoticeBox>
         )}
 
@@ -122,7 +114,7 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
           </NoticeBox>
         )}
 
-        {read !== null && read.out_of_sync > 0 && (
+        {supported && read.out_of_sync > 0 && (
           <NoticeBox
             tone="warn"
             title={`${formatCount(read.out_of_sync)} of ${formatCount(read.live_agents)} engine agents hold knowledge we did not publish`}
@@ -139,7 +131,7 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
           </NoticeBox>
         )}
 
-        {read !== null && swept && read.out_of_sync === 0 && (
+        {supported && swept && read.out_of_sync === 0 && (
           <NoticeBox
             tone="ok"
             title="Every checked agent is answering from what we published"
@@ -152,7 +144,7 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
           </NoticeBox>
         )}
 
-        {read !== null && (
+        {supported && (
           <table className="w-full text-left text-meta">
             <caption className="sr-only">Engine agents by knowledge check</caption>
             <tbody>
@@ -194,7 +186,7 @@ export function KnowledgeDriftPanel({ drift }: { drift: KbDriftState }) {
           </table>
         )}
 
-        <AccountKnowledgeCheck />
+        {supported && <AccountKnowledgeCheck />}
       </div>
     </section>
   );

@@ -34,7 +34,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.processor_erasure import (
+    MANUAL_ERASURE_ENGINES,
     OWN_RUNTIME_ENGINES,
+    erased_by_hand,
     open_tasks_for_request,
 )
 from apps.api.core.envelope import seal_to_fields
@@ -90,7 +92,10 @@ async def developer_workspace_parties(session: AsyncSession) -> list[str]:
         {
             str(party)
             for handle, party in rows
-            if party and str(party).startswith("+") and tenant_of_pipecat_ref(str(handle)) is None
+            if party
+            and str(party).startswith("+")
+            and tenant_of_pipecat_ref(str(handle)) is None
+            and not erased_by_hand(str(handle))
         }
     )
 
@@ -112,7 +117,8 @@ async def queue_engine_tenant_erasure(
         str(ref)
         for ref in (
             await session.execute(
-                text(_AGENT_REFS_SQL), {"tid": tenant_id, "own": sorted(OWN_RUNTIME_ENGINES)}
+                text(_AGENT_REFS_SQL),
+                {"tid": tenant_id, "own": sorted(OWN_RUNTIME_ENGINES | MANUAL_ERASURE_ENGINES)},
             )
         ).scalars()
     ]

@@ -28,6 +28,7 @@ import {
 import { SettingRows } from "@/components/console/settingRow";
 import {
   agentOverrides,
+  callsFollow,
   formatPause,
   pauseLabel,
   platformVoice,
@@ -158,67 +159,75 @@ export function CallHandlingDefaultsRows({
           }}
           onSave={(next, done) => send("silence", next, done)}
         />
-        <FillerLinesRow
-          idPrefix={idPrefix}
-          hint={hint("filler", data.filler_lines)}
-          bounds={data.bounds}
-          inherited={platformVoice(data.bounds)}
-          canChange={canChange}
-          status={rowStatus("filler")}
-          waitingFor={waiting("filler")}
-          error={error("filler")}
-          own={data.filler_lines}
-          effective={data.filler_lines_effective}
-          onSave={(next, done) => send("filler", { filler_lines: next }, done)}
-        />
-        <FillerDelayRow
-          idPrefix={idPrefix}
-          effective={data.thinking_delay_ms_effective}
-          source={data.thinking_delay_ms === null ? "platform" : "organization"}
-          sourceHint={hint("filler-delay", data.thinking_delay_ms)}
-          own={data.thinking_delay_ms}
-          inheritLabel={`Calevate default: ${formatPause(data.bounds.platform_thinking_delay_ms)}`}
-          minMs={data.bounds.thinking_delay_min_ms}
-          maxMs={data.bounds.thinking_delay_max_ms}
-          canChange={canChange}
-          status={rowStatus("filler-delay")}
-          waitingFor={waiting("filler-delay")}
-          error={error("filler-delay")}
-          onSave={(next, done) => send("filler-delay", { thinking_delay_ms: next }, done)}
-        />
-        <BackgroundSoundRow
-          idPrefix={idPrefix}
-          hint={hint("sound", data.ambience, data.ambience_volume_pct)}
-          bounds={data.bounds}
-          inherited={platformVoice(data.bounds)}
-          canChange={canChange}
-          status={rowStatus("sound")}
-          waitingFor={waiting("sound")}
-          error={error("sound")}
-          own={{ ambience: data.ambience, ambience_volume_pct: data.ambience_volume_pct }}
-          effective={{
-            ambience: data.ambience_effective,
-            ambience_volume_pct: data.ambience_volume_pct_effective,
-          }}
-          onSave={(next, done) => send("sound", next, done)}
-        />
-        <ReaskRow
-          idPrefix={idPrefix}
-          effective={data.reask_after_ms_effective}
-          source={data.reask_after_ms === null ? "platform" : "organization"}
-          sourceHint={hint("reask", data.reask_after_ms)}
-          own={data.reask_after_ms}
-          inheritLabel={`Calevate default: ${reaskLabel(data.bounds.platform_reask_after_ms)}`}
-          minMs={data.bounds.reask_after_min_ms}
-          maxMs={data.bounds.reask_after_max_ms}
-          stepMs={data.bounds.reask_after_step_ms}
-          seedMs={data.bounds.platform_reask_after_ms}
-          canChange={canChange}
-          status={rowStatus("reask")}
-          waitingFor={waiting("reask")}
-          error={error("reask")}
-          onSave={(next, done) => send("reask", { reask_after_ms: next }, done)}
-        />
+        {callsFollow(data.bounds, "filler_lines") && (
+          <FillerLinesRow
+            idPrefix={idPrefix}
+            hint={hint("filler", data.filler_lines)}
+            bounds={data.bounds}
+            inherited={platformVoice(data.bounds)}
+            canChange={canChange}
+            status={rowStatus("filler")}
+            waitingFor={waiting("filler")}
+            error={error("filler")}
+            own={data.filler_lines}
+            effective={data.filler_lines_effective}
+            onSave={(next, done) => send("filler", { filler_lines: next }, done)}
+          />
+        )}
+        {callsFollow(data.bounds, "filler_lines") && (
+          <FillerDelayRow
+            idPrefix={idPrefix}
+            effective={data.thinking_delay_ms_effective}
+            source={data.thinking_delay_ms === null ? "platform" : "organization"}
+            sourceHint={hint("filler-delay", data.thinking_delay_ms)}
+            own={data.thinking_delay_ms}
+            inheritLabel={`Calevate default: ${formatPause(data.bounds.platform_thinking_delay_ms)}`}
+            minMs={data.bounds.thinking_delay_min_ms}
+            maxMs={data.bounds.thinking_delay_max_ms}
+            canChange={canChange}
+            status={rowStatus("filler-delay")}
+            waitingFor={waiting("filler-delay")}
+            error={error("filler-delay")}
+            onSave={(next, done) => send("filler-delay", { thinking_delay_ms: next }, done)}
+          />
+        )}
+        {callsFollow(data.bounds, "background_sound") && (
+          <BackgroundSoundRow
+            idPrefix={idPrefix}
+            hint={hint("sound", data.ambience, data.ambience_volume_pct)}
+            bounds={data.bounds}
+            inherited={platformVoice(data.bounds)}
+            canChange={canChange}
+            status={rowStatus("sound")}
+            waitingFor={waiting("sound")}
+            error={error("sound")}
+            own={{ ambience: data.ambience, ambience_volume_pct: data.ambience_volume_pct }}
+            effective={{
+              ambience: data.ambience_effective,
+              ambience_volume_pct: data.ambience_volume_pct_effective,
+            }}
+            onSave={(next, done) => send("sound", next, done)}
+          />
+        )}
+        {callsFollow(data.bounds, "reask") && (
+          <ReaskRow
+            idPrefix={idPrefix}
+            effective={data.reask_after_ms_effective}
+            source={data.reask_after_ms === null ? "platform" : "organization"}
+            sourceHint={hint("reask", data.reask_after_ms)}
+            own={data.reask_after_ms}
+            inheritLabel={`Calevate default: ${reaskLabel(data.bounds.platform_reask_after_ms)}`}
+            minMs={data.bounds.reask_after_min_ms}
+            maxMs={data.bounds.reask_after_max_ms}
+            stepMs={data.bounds.reask_after_step_ms}
+            seedMs={data.bounds.platform_reask_after_ms}
+            canChange={canChange}
+            status={rowStatus("reask")}
+            waitingFor={waiting("reask")}
+            error={error("reask")}
+            onSave={(next, done) => send("reask", { reask_after_ms: next }, done)}
+          />
+        )}
       </SettingRows>
       {unlisted > 0 && (
         <p className="text-meta text-ink-muted">

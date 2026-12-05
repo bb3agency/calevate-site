@@ -301,12 +301,10 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- f2b7c4e9d815 (D-865: the Telugu and Hindi AI sentence introduces the agent by name)
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
-  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest]
-    -- `EngineName` is `thinnest` and `fake` since D-763 (`calevate_shared.config.
-    -- SELECTABLE_ENGINES`, derived and never retyped; `agents/models.ENGINES`). The database
-    -- CHECK `ck_agents_engine_enum` still admits 'cartesia' and 'pipecat' until next
-    -- release's migration narrows it (hard rule 8); nothing writes them. 'bolna' left with
-    -- D-639; 'thinnest' returned with D-678 (migration f3a8c61d2e57).
+  status ENUM[draft,live,paused,archived], engine ENUM[fake,thinnest,bolna,pipecat]
+    -- `calevate_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
+    -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
+    -- 'cartesia', which nothing writes.
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
     -- stays, its calls and leads stay readable, and the agent can be restored to `paused`.
     -- `ck_agents_archived_at_matches_status` is an EQUIVALENCE, not an implication —
@@ -454,14 +452,30 @@ lead_call_holds(id, tenant_id, lead_id FK leads CASCADE, agent_id, source,
   -- Leads that arrived after hours on a "hold" plan (D-716); one open hold per lead
   -- (partial UNIQUE). Releasing books a `lead-release:` call back. No phone copied here.
   -- FORCEd RLS.
-pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id → agents RESTRICT,
-  variant_id → prompt_experiment_variants RESTRICT NULL, engine_agent_ref TEXT UNIQUE,
-  name, agent_config_version_id, resolved_config JSONB, created_at, updated_at)
-  -- NO LONGER WRITTEN (D-763); dropped next release. Our own engine's record of an agent
-  -- (D-592, migration e2f5a91c8d47), one per agent and per experiment arm
-  -- (ux_pipecat_agents_agent_variant, D-663). FORCEd tenant RLS until the drop.
+pipecat_agents(id, tenant_id → organizations RESTRICT, agent_id, holder TEXT DEFAULT '',
+  engine_agent_ref TEXT UNIQUE, name, resolved_config JSONB, tools JSONB DEFAULT '[]',
+  script_override JSONB NULL, created_at, updated_at)
+  -- What `ENGINE=pipecat`, our own call loop, holds for an agent (D-1097, migration
+  -- f7b1d9c3a5e8): the whole `AgentConfig`, its dump-excluded fields included, and no secret.
+  -- One row per holder (the agent, a line, a campaign, a test copy or an experiment arm);
+  -- `engine_agent_ref` is derived from tenant, agent and holder. `script_override` is what a
+  -- stopped agent says until its next publish. `agent_config_version_id` and `variant_id` are
+  -- not written. FORCEd RLS.
   -- `agent_config_versions` and `agent_config_attestations` (append-only) and
-  -- `pipecat_kb_objects` were written only for that engine too and go in the same release.
+  -- `pipecat_kb_objects` were written only for the loop D-763 removed.
+voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
+  carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
+  answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,
+  hand_over_status, hand_over_s, carrier_s, reported_at, carrier_over_at, settled_at,
+  dial_sealed JSONB NULL, report_sealed JSONB NULL, created_at, updated_at,
+  UNIQUE(carrier_call_id, carrier) WHERE carrier_call_id IS NOT NULL)
+  -- One call of our own loop (D-1097), written before the phone rings. The two numbers, what
+  -- the dial carried and the loop's report (transcript included) are sealed envelopes bound to
+  -- the call. A caller who comes back from a transfer nobody answered is the same row: the parts
+  -- already over are in `dial_sealed` (`engine/voice_parts`), the hand-over columns are the
+  -- latest try's, and `report_sealed` is in the end one report of them all (D-1098). `workers/voice_calls` clears them 3 days after the call settles and deletes the
+  -- row after 30; both erasures clear them at once. FORCEd RLS, plus a SELECT of the one call
+  -- `app.voice_call_key` names (`db/session.voice_call_session`).
 phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, series ENUM[140,160,standard],
   provider, engine_number_ref, dlt_status ENUM[pending,registered,blocked], purpose TEXT,
   engine_owned BOOL NOT NULL DEFAULT false, purchase_price_usd NUMERIC(12,4),
@@ -557,6 +571,9 @@ platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6
   -- the sealed recording an admin clone was made from (`voice-clone-samples/
   -- <sha256(voice_id)>`). LEGACY since D-797: no longer written; read only to delete the
   -- object with its clone. Dropped with the table above.
+platform_voice_catalog gains withdrawn_from JSONB NOT NULL DEFAULT '{}' (D-1098, migration
+  -- a6d1f8b3e5c7): which engines' own lists dropped the voice, and when. `withdrawn_at` now
+  -- means gone on every engine (a deleted clone).
 ```
 
 `extraction_schemas.fields` shape (validated by Pydantic on write). `reason` is the
@@ -1092,6 +1109,10 @@ usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_m
 --   ran the call is a column no reader can sum. THOUSANDS for `ai_assist_ktok_*`'s
 --   arithmetic: `unit_cost_paid` is NUMERIC(12,4) and `gpt-4o-mini` input at ~₹0.0000144 a
 --   token stores as 0.0000.
+-- INDEX ux_usage_events_tenant_call_backup UNIQUE (tenant_id, call_id, meta->>'backup',
+--   meta->>'unit') WHERE call_id IS NOT NULL AND unit_type = 'other' AND meta->>'kind' =
+--   'backup_provider' (d4a7e1c9b2f6): what a backup provider served on a call, once. Corrections
+--   are `other` rows with no such kind and stay unkeyed.
 -- INDEX ux_usage_events_tenant_call_ktok UNIQUE (tenant_id, call_id, unit_type)
 --   WHERE call_id IS NOT NULL AND unit_type IN ('llm_ktok_in','llm_ktok_out')
 --   (a3f1c6e82d47), on `ux_usage_events_tenant_call_kchars`' pattern.
@@ -1918,6 +1939,7 @@ audit_log  -- (defined in §9) exempt because the admin realm reads cross-tenant
 | `heal_fallback_phones` | tenant, FORCE RLS | The owner-set phone callers are handed to while an agent is held; one per client, an Indian mobile (CHECK). |
 | `agent_health_windows` | tenant, FORCE RLS | One agent's real calls in one fifteen-minute window: the seven signal counts, `score` NUMERIC(5,2), the agent's `baseline`, `deviating`. Kept fourteen days. |
 | `agent_mistake_fixes` (D-985, migration `c4e8a2f6d1b9`) | tenant, FORCE RLS | One automatic fix of one real-call mistake kind in one agent's script: `kind`, `state` fixing/live/fixed/rolled_back/needs_person, `ended_because`, `attempts`, `waits`, `incident_id`, the open `proposal_id`, `version_before`/`version_base`/`version_after`, `live_at`, `settled_at`, `undone_by` (a client user). One in progress per agent and kind (`uq_agent_mistake_fixes_active`). Ids, kinds, versions and times only. `found_by` call/script_check (D-989, migration `a9e4c7d2f5b1`): a real call showed the kind, or the sweep of live scripts found its cause first. The operator board reads it through `agent_mistake_fix_scan(since)`; the sweep lists due agents through `agent_script_check_due(n)` and records the live version it checked in `agents.script_checked_version` (both retired by D-1005; the column is unwritten). D-1005 (migration `f3b8d1a6c2e9`): `inbound_line_id`/`campaign_id` (`ON DELETE SET NULL`) name the line or campaign whose Pip draft holds the fix, state `proposed` (settled: the draft waits for the owner), ending `no_job` (the call was on neither). |
+| `agent_speech_heals` (D-1089, migration `d1f8a3c6e2b9`) | tenant, FORCE RLS | One block of rules the healer wrote into one agent's call rules (`voice.callInstructions`, after our call frame) from its own real calls: `kinds` (the speech-habit kinds it covers), `block` (the text), `habits` (the phrases and counts it was built from), `state` watching/fixed/rolled_back, `ended_because` came_back/worse, `baseline` and `outcome` (calls, per-kind call counts, other mistake rows, per-kind verdict), `previous_id`, `live_apply_run_id`, `applied_at`, `settled_at`. The newest watching or fixed row is the block in force (`agents/speech_heal.live_block`), so a rollback is settling the newest `rolled_back`. One watched per agent (`uq_agent_speech_heals_watching`). Quotes only the agent's own redacted words said on two or more calls, never a phrase holding a redaction mark, a lead's or list row's name, or AI/recording words. The operator board reads it through `agent_speech_heal_scan(since)` (kinds, states, counts; no words). |
 | `heal_proposals` | tenant, FORCE RLS | A behaviour change waiting for a person: `kind` rollback_prompt/review_knowledge/review_languages, `status`, `detail` (ids and numbers only); one pending per agent and kind. |
 | `agent_voice_history` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | Per agent and voice (`engine_voice_id`, our catalogue id): `first_good_at`, `last_good_at` (a call went through with no failure the caller heard) and `last_failed_at`. One row per (agent, voice). The healer's "last working voice". Ids and times only. |
 | `agent_voice_switches` (D-987, migration `d7f3a9c1e5b2`) | tenant, FORCE RLS | One move of an agent to a backup voice by the healer: `from_voice`/`to_voice`, `from_rung`/`to_rung` clear/studio, `reason` voice_failed/silent_call, `state` switched/restored/held/stood_down/undone/shadow, `probes_passed`, `switched_at`, `restored_at`, `settled_at`, `incident_id`. One `switched` per agent (`uq_agent_voice_switches_active`). |

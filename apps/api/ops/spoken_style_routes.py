@@ -47,7 +47,8 @@ from apps.api.ops import spoken_style_store as store
 
 router = APIRouter(prefix="/v1/ops/spoken-style", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 StyleOperator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 LanguageTag = Annotated[str, Path(max_length=16, pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 

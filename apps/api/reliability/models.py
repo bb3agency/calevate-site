@@ -170,6 +170,10 @@ class EngineAgentRoute(Base):
     #: campaign from it, and the dial gate reads this campaign's verdict alone.
     campaign_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: When this engine agent's holder moved to another engine (D-1097). It stays, active, only
+    #: to answer numbers its own engine holds; `agents/engine_moves` retires it once none are
+    #: left. NULL for an engine agent in use.
+    left_at: Mapped[datetime | None]
 
     # THE TWO DRIFT SWEEPS' RECORDS, declared here late (P4.3).
     #

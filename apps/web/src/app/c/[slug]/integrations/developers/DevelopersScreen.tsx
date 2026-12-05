@@ -39,6 +39,7 @@ import {
   type CreatedApiKey,
 } from "./api";
 import { PRESETS, SCOPE_WORDS, parseAddresses, presetScopes, type PresetId } from "./presets";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
   active: { label: "Working", tone: "ok" },
@@ -121,12 +122,12 @@ export function DevelopersScreen() {
                   <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
                     <span className="break-all">{key.name}</span>
                     <StatusPill tone={lookup(STATE, key.state)?.tone ?? "neutral"}>
-                      {lookup(STATE, key.state)?.label ?? key.state}
+                      {lookup(STATE, key.state)?.label ?? plainWords(key.state)}
                     </StatusPill>
                   </p>
                   <p className="text-meta text-ink-muted">
                     <span className="font-mono">{key.display_prefix}…</span> ·{" "}
-                    {key.scopes.map((s) => lookup(SCOPE_WORDS, s) ?? s).join(", ")}
+                    {key.scopes.map((s) => wordsFor(SCOPE_WORDS, s)).join(", ")}
                   </p>
                   <p className="text-meta text-ink-faint">
                     {key.state === "revoked" && key.revoked_at

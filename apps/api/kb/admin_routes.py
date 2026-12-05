@@ -57,6 +57,9 @@ class AgentKnowledgeOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     agent_id: UUID
+    #: Calls look things up in our own store, so the platform holds no copy to compare and
+    #: `holders` is empty.
+    from_our_store: bool
     #: Empty when no line, campaign or test copy carries the agent yet.
     holders: list[HolderKnowledgeOut]
 
@@ -93,6 +96,7 @@ async def admin_agent_knowledge(
         )
     return AgentKnowledgeOut(
         agent_id=view.agent_id,
+        from_our_store=view.from_our_store,
         holders=[
             HolderKnowledgeOut(
                 kind=holder.kind,

@@ -19,7 +19,6 @@ import { CallAudioPlayer } from "@/components/callAudioPlayer";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
-import { lookup } from "@/lib/lookup";
 import {
   useCampaignTestCalls,
   useEndCampaignTestCall,
@@ -29,6 +28,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 
 import { useRecordingLink } from "../calls/[callId]/transcriptAccess";
+import { wordsFor } from "@/lib/plainWords";
 
 const STATUS_WORDS: Record<string, string> = {
   queued: "Calling…",
@@ -40,9 +40,6 @@ const STATUS_WORDS: Record<string, string> = {
   voicemail: "Voicemail",
   failed: "Did not connect",
 };
-
-/** Still on the line: End call is offered. */
-const LIVE = ["queued", "ringing", "in_progress"];
 
 function length(seconds: number | null): string {
   if (seconds == null) return "";
@@ -154,8 +151,8 @@ function TestCallRow({
   // One End mutation serves every row, so its state counts only for the row it ended.
   const mine = end?.variables === call.call_id;
   const ending = mine && end?.isPending === true;
-  const live = end != null && LIVE.includes(call.status) && !(mine && end.isSuccess);
-  const words = lookup(STATUS_WORDS, call.status) ?? call.status;
+  const live = end != null && call.can_end && !(mine && end.isSuccess);
+  const words = wordsFor(STATUS_WORDS, call.status);
 
   return (
     <li className="py-3">
@@ -184,7 +181,7 @@ function TestCallRow({
               disabled={!canWrite || ending}
               title={refusal}
               onClick={() => end.mutate(call.call_id)}
-              aria-label={`End the test call of ${formatIST(call.placed_at)}`}
+              aria-label={`End call: test call of ${formatIST(call.placed_at)}`}
             >
               <PhoneOff aria-hidden className="h-3.5 w-3.5" />
               {ending ? "Ending…" : "End call"}

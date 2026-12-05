@@ -40,6 +40,13 @@ tokens our providers bill us separately (D-764). A minute on our model key alone
 is billed at the voice band's own rate (:21-24, :31-33), so it keeps that band's key. The key a
 vendor agent runs on, and the model of our key it answers with, are stamped on its route row
 (`engine_agent_routes.engine_rate_key`, `.engine_own_model`).
+
+ON OUR OWN KEYS (`OWN_KEY_ENGINES`: Bolna and our own call loop, D-1097) nobody posts a price
+for the whole minute, so the operator attests what one costs us per rung: `studio` is the Clear
+minute (line, fee or hosting, Sarvam's hearing and voice) and `byok_llm_voice` the Studio one
+(the same without a voice). The published parts are listed beside the rate to attest
+(`own_stack_costs`). Our model's tokens, and Cartesia's characters on Studio, are metered apart
+exactly as on ThinnestAI.
 """
 
 from __future__ import annotations
@@ -52,6 +59,7 @@ from types import MappingProxyType
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from calevate_shared.engine import CostBreakdown
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,12 +108,20 @@ PRICED_RATE_KEYS: Final[tuple[str, ...]] = (*ENGINE_RATE_KEYS, CARRIER_RATE_KEY)
 #: Engines metered by attested minute, and their billing pulse in seconds. ThinnestAI's
 #: 30-second pulse is FOUNDER-RELAYED (evaluation §2), the founder's call of 6 Oct 2026, and
 #: documented since (get-call.md:1283-1292, "30-second steps ... at half of this each").
-PULSE_SECONDS: Final[dict[str, int]] = {"thinnest": 30}
+#: Bolna rounds the phone line to whole minutes (`bolna-findings/snapshots/2026-12-02/pages/
+#: docs/pricing/call-pricing.md`, "Telephony provider") and bills its own fee by the duration,
+#: so one step for both can overstate a short call's cost and never understate it. Our own loop
+#: is stepped by the carrier: Plivo's pulse is 30 seconds (https://www.plivo.com/voice/pricing/
+#: in/, read 2 Dec 2026).
+PULSE_SECONDS: Final[dict[str, int]] = {
+    engine: 60 if engine == "bolna" else 30 for engine in sorted(SELECTABLE_ENGINES - {"fake"})
+}
 ATTESTED_MINUTE_ENGINES: Final = frozenset(PULSE_SECONDS)
 #: The carrier's block a carrier-only call is charged in, in seconds: 30 on ThinnestAI
 #: (get-call.md:1236-1243, "charged in 30-second blocks (₹0.19 each)"), so a 4-second call
-#: bills 30 seconds (ThinnestAI email of 18 Oct 2026). A length, not a price.
-CARRIER_BLOCK_SECONDS: Final[dict[str, int]] = {"thinnest": 30}
+#: bills 30 seconds (ThinnestAI email of 18 Oct 2026). A length, not a price. The others are
+#: `PULSE_SECONDS`' sources.
+CARRIER_BLOCK_SECONDS: Final[dict[str, int]] = dict(PULSE_SECONDS)
 
 
 def billed_step_seconds(engine: str, rate_key: str) -> int:
@@ -125,7 +141,37 @@ BYOK_LLM_VOICE_RATE_KEY: Final[EngineRateKey] = "byok_llm_voice"
 OWN_VOICE_RATE_KEYS: Final[frozenset[str]] = frozenset({"byok_voice", "byok_llm_voice"})
 
 #: Engines whose own voices are sold by band (D-687), keyed by the client rung map below.
-BAND_SOLD_ENGINES: Final = frozenset({"thinnest"})
+BAND_SOLD_ENGINES: Final = frozenset({"thinnest"}) | OWN_KEY_ENGINES
+
+
+def clear_rate_key(engine: str) -> Literal["premium", "studio"]:
+    """The voice band `engine`'s Clear minute is priced under. ThinnestAI sells two and the
+    console names the one we sell; an engine on our own keys has one Clear voice provider, and
+    its voices are listed under the same band so a voice and a route read alike everywhere."""
+    if engine in OWN_KEY_ENGINES:
+        return "studio"
+    return get_settings().thinnest_clear_voice_band
+
+
+def own_voice_rate_key(engine: str) -> EngineRateKey:
+    """The rate key of a voice of our own Cartesia key. An engine on our own keys always answers
+    on our model too, so its Studio minute has one key; ThinnestAI's starts as the voice-only one
+    and moves when our model is switched on (`agents/own_model.own_model_rate_key`)."""
+    return BYOK_LLM_VOICE_RATE_KEY if engine in OWN_KEY_ENGINES else BYOK_VOICE_RATE_KEY
+
+
+def base_rate_key(engine: str) -> EngineRateKey:
+    """The rate that opens `engine` for publishing, and what a call whose route carries no key
+    is metered at. An engine on our own keys has no minute without a voice, so it is Clear's."""
+    return clear_rate_key(engine) if engine in OWN_KEY_ENGINES else BASE_RATE_KEY
+
+
+def priced_rate_keys(engine: str) -> tuple[str, ...]:
+    """Every key a per-minute price may be attested for on `engine`."""
+    if engine in OWN_KEY_ENGINES:
+        return (clear_rate_key(engine), own_voice_rate_key(engine), CARRIER_RATE_KEY)
+    return PRICED_RATE_KEYS
+
 
 #: Engines paid from a prepaid wallet that charges a fee on each top-up.
 WALLET_TOPUP_ENGINES: Final = frozenset(WALLET_TOPUP_FEE_SUBJECTS)
@@ -209,9 +255,18 @@ def client_rungs(engine: str) -> Mapping[str, rates.VoiceTier] | None:
     other band is sold. The rate key is the one publish stamped on the route row from the
     chosen voice (`engine_agent_routes.engine_rate_key`), so the rung and the cost come from
     one fact.
+
+    On our own keys (D-1097) Clear is the Sarvam-voiced minute and Studio the Cartesia one.
     """
     if engine not in BAND_SOLD_ENGINES:
         return None
+    if engine in OWN_KEY_ENGINES:
+        return MappingProxyType(
+            {
+                clear_rate_key(engine): rates.VALUE_VOICE_TIER,
+                own_voice_rate_key(engine): rates.PREMIUM_VOICE_TIER,
+            }
+        )
     settings = get_settings()
     sold: dict[str, rates.VoiceTier] = {
         settings.thinnest_clear_voice_band: rates.VALUE_VOICE_TIER,
@@ -342,7 +397,7 @@ async def attest_engine_minute_price(
     `ops/model_pricing.attest_tts_price`'s contract, because it is the same act.
     """
     _require_engine(engine)
-    _require_rate_key(rate_key)
+    _require_rate_key(rate_key, keys=priced_rate_keys(engine))
     if inr_per_min <= 0:
         raise ProblemError(
             kind="validation",
@@ -444,6 +499,10 @@ class MinuteCost:
     client_rate_key: str = ""
     #: The model of our own key the call answered with (D-764); None on the engine's own.
     own_model: str | None = None
+    #: Minutes of phone line alone in `cost`, at the carrier's attested price: both legs of a
+    #: call after a person took it on our own account's line (D-1097).
+    line_minutes: Decimal = Decimal(0)
+    line_inr_per_min: Decimal | None = None
 
     @property
     def priced(self) -> bool:
@@ -498,6 +557,25 @@ async def _on_brought_number(session: AsyncSession, *, tenant_id: UUID, call_id:
     return brought is True
 
 
+@dataclass(frozen=True, slots=True)
+class TransferredLine:
+    """A call put through to a person on our own account's line: the engine's part is billed at
+    its minute, and after it the line runs on for two legs."""
+
+    #: How long the engine was on the call, the caller's whole leg, and the person's.
+    engine_s: Decimal
+    caller_s: Decimal
+    person_s: Decimal
+
+    def line_minutes(self, *, pulse_s: int) -> Decimal:
+        """Line minutes the engine's own do not already hold. The caller's leg is one call, so
+        it is stepped whole, not from where the engine left it."""
+        beyond = billed_minutes(self.caller_s, pulse_s=pulse_s) - billed_minutes(
+            self.engine_s, pulse_s=pulse_s
+        )
+        return max(beyond, Decimal(0)) + billed_minutes(self.person_s, pulse_s=pulse_s)
+
+
 async def engine_minute_cost(
     session: AsyncSession,
     *,
@@ -511,6 +589,7 @@ async def engine_minute_cost(
     engine_agent_ref: str | None = None,
     ran_keys: str | None = None,
     ran_voice_plan: str | None = None,
+    transferred: TransferredLine | None = None,
 ) -> MinuteCost:
     """This call's supplier cost at the rate attested for its vendor agent's rate key, or
     for the carrier's fee when it ended before the agent spoke (`carrier_only`).
@@ -535,12 +614,17 @@ async def engine_minute_cost(
     `byok_llm_voice`) a rented-number forward bills that set's flat price although no key
     is used (VENDOR-STATED, `docs/vendor/thinnest-replies-2026-10-12.md` §21.0, D-847). A
     brought-number forward is zero on every key set: it is answered and forwarded at one
-    instant, so it bills zero seconds (VENDOR-STATED, §25.0, D-852).
+    instant, so it bills zero seconds (VENDOR-STATED, §25.0, D-852). Both are ThinnestAI's
+    terms: on our own keys a forwarded call holds the carrier's line like any other.
 
     The whole minute is ONE leg (`platform_inr`): ThinnestAI sells telephony, speech and
-    model as one per-minute price (evaluation §2), so splitting it across our per-leg rows
-    would invent a breakdown nobody quoted. The wallet's top-up fee is added on top of the
-    attested rate (module docstring).
+    model as one per-minute price (evaluation §2), and on our own keys the operator attests one
+    figure for the rung, so splitting it across our per-leg rows would invent a breakdown nobody
+    quoted. The wallet's top-up fee is added on top of the attested rate (module docstring).
+
+    `transferred` adds the phone line's own minutes, at the carrier's attested price, for a call
+    a person took on our account's line. With no carrier price attested the whole call is
+    unpriced and names that key: a cost with two legs missing would read as complete.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
@@ -560,7 +644,7 @@ async def engine_minute_cost(
             {"e": engine, "cid": call_id, "tid": tenant_id, "ref": engine_agent_ref},
         )
     ).first()
-    route_key = str(stamped[0]) if stamped is not None and stamped[0] else BASE_RATE_KEY
+    route_key = str(stamped[0]) if stamped is not None and stamped[0] else base_rate_key(engine)
     own_model = str(stamped[1]) if stamped is not None and stamped[1] else None
     ran = rate_key_ran(ran_keys, ran_voice_plan)
     if (
@@ -575,6 +659,7 @@ async def engine_minute_cost(
         # A route unchanged since the call began keeps its key, so a key of ours gone at the
         # start still reads as a mismatch in the charge comparison.
         route_key = ran
+    forwarded = forwarded and engine not in OWN_KEY_ENGINES
     # The client's rung stays the agent's on every call.
     if carrier_only:
         rate_key = CARRIER_RATE_KEY
@@ -599,7 +684,16 @@ async def engine_minute_cost(
                 currency_stated=True,
             ),
         )
-    price = (await attested_minute_prices(session, engine=engine, at=at)).get(rate_key)
+    prices = await attested_minute_prices(session, engine=engine, at=at)
+    price = prices.get(rate_key)
+    line_minutes = (
+        transferred.line_minutes(pulse_s=billed_step_seconds(engine, CARRIER_RATE_KEY))
+        if transferred is not None
+        else Decimal(0)
+    )
+    line = prices.get(CARRIER_RATE_KEY) if line_minutes else None
+    if line_minutes and line is None and price is not None:
+        rate_key, price = CARRIER_RATE_KEY, None
     if price is None or fee is None:
         return MinuteCost(
             rate_key=rate_key,
@@ -609,8 +703,10 @@ async def engine_minute_cost(
             inr_per_min=None if price is None else price.inr_per_min,
             topup_fee=fee,
             cost=CostBreakdown(total_inr=Decimal(0), source_currency="INR", currency_stated=True),
+            line_minutes=line_minutes,
         )
-    total = cost_with_fee(minutes * price.inr_per_min, fee=fee)
+    line_inr = line_minutes * line.inr_per_min if line is not None else Decimal(0)
+    total = cost_with_fee(minutes * price.inr_per_min + line_inr, fee=fee)
     return MinuteCost(
         rate_key=rate_key,
         client_rate_key=route_key,
@@ -621,6 +717,8 @@ async def engine_minute_cost(
         cost=CostBreakdown(
             total_inr=total, platform_inr=total, source_currency="INR", currency_stated=True
         ),
+        line_minutes=line_minutes,
+        line_inr_per_min=line.inr_per_min if line is not None else None,
     )
 
 
@@ -646,12 +744,15 @@ __all__ = [
     "EngineMinutePrice",
     "EngineRateKey",
     "MinuteCost",
+    "TransferredLine",
     "WalletFee",
     "attest_engine_minute_price",
     "attested_minute_prices",
     "attested_rate_keys",
+    "base_rate_key",
     "billed_minutes",
     "billed_step_seconds",
+    "clear_rate_key",
     "client_rungs",
     "client_voice_tier",
     "cost_with_fee",
@@ -659,6 +760,8 @@ __all__ = [
     "engine_minute_is_billable",
     "forward_without_agent_rate_key",
     "minute_cost_rows",
+    "own_voice_rate_key",
+    "priced_rate_keys",
     "rate_key_ran",
     "record_engine_rate_key",
     "required_wallet_fee",

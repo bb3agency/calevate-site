@@ -301,7 +301,7 @@ def test_a_detail_about_a_reached_step_stands_on_a_call_that_stopped_later() -> 
     assert out.data == {"installation_status": "Successfully installed"}
     assert {"dashboard_status", "dashboard_seen", "interaction_outcome", "summary"} <= set(changed)
     assert "The app is now installed." in out.summary
-    assert out.summary.endswith('did not reach "Dashboard" or the step after it.')
+    assert out.summary.endswith("The call got as far as step 8, First entry.")
 
 
 def test_a_detail_about_an_unreached_step_saying_it_is_not_done_stays() -> None:

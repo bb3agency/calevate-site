@@ -1,0 +1,251 @@
+"""The phone-number accounts an operator gives a client a number from (D-1097).
+
+ThinnestAI rents numbers in each client's own workspace (`engine_numbers`). Bolna and our own
+call loop keep every client's numbers in ONE account of ours, so giving a client a number there
+is either recording one that account already holds and nobody uses, or buying a new one.
+
+Every account this deployment can reach is offered, not only the selected engine's: a client is
+given its number on the next engine BEFORE the switch to it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, cast
+from uuid import UUID
+
+from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from calevate_shared.config import EngineName
+from calevate_shared.engine import ProvisionedNumber
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.agents import service as agents_service
+from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
+from apps.api.campaigns.engine_numbers import is_platform_line
+from apps.api.campaigns.number_pricing import attested_price_inr
+from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.db.session import tenant_session
+from apps.api.engine import acting_on, engine_named, engines_holding_credentials
+from apps.api.engine.hosted_platform import (
+    engine_platform_label,
+    incoming_calls_blocked,
+    number_buying_place,
+)
+from apps.api.engine.thinnest_numbers import digits
+from apps.api.ops.trial_number import recorded_number_digits
+from apps.api.tenancy.engine_workspace import engine_has_workspaces
+
+log = get_logger(__name__)
+
+NOT_AUTHORIZED: Final = (
+    "New numbers can be bought here once our written permission to supply them is recorded."
+)
+NOT_SOLD: Final = "This platform sells no numbers."
+
+
+@dataclass(frozen=True, slots=True)
+class NumberAccount:
+    """One account of ours that holds phone numbers."""
+
+    engine: EngineName
+    label: str
+    #: New calls run here now. False: an engine we may move to, or are leaving.
+    in_use: bool
+    #: Why a new number cannot be bought from this screen, and what to do; None: it can.
+    buying_blocked: str | None
+    #: Why an incoming call would reach nobody yet; None: it would be answered.
+    answering_blocked: str | None
+
+
+def _buying_blocked(engine: EngineName) -> str | None:
+    if (place := number_buying_place(engine)) is not None:
+        return place
+    with acting_on(engine):
+        capability = number_provisioning_capability()
+    if capability.available:
+        return None
+    sells = engine_named(engine).capabilities.provisions(PURCHASABLE_SERIES)
+    return NOT_AUTHORIZED if sells else NOT_SOLD
+
+
+def number_accounts() -> list[NumberAccount]:
+    """The accounts a number can be given from, the one in use first. Reads no vendor."""
+    selected = get_settings().engine
+    return [
+        NumberAccount(
+            engine=cast("EngineName", engine.name),
+            label=engine_platform_label(engine),
+            in_use=engine.name == selected,
+            buying_blocked=_buying_blocked(cast("EngineName", engine.name)),
+            answering_blocked=incoming_calls_blocked(engine.name),
+        )
+        for engine in engines_holding_credentials()
+        if engine.name in ENGINE_NUMBER_PROVIDER and not engine_has_workspaces(engine.name)
+    ]
+
+
+def account_of(engine: str) -> NumberAccount:
+    """The account of `engine`, or a refusal naming what to do."""
+    found = next((a for a in number_accounts() if a.engine == engine), None)
+    if found is None:
+        raise ProblemError(
+            kind="validation",
+            code="number_account_not_reachable",
+            title="That phone-number account is not set up",
+            detail="This deployment has no key for the platform that holds these numbers.",
+            remediation="Add that platform's key in Platform configuration, then try again.",
+        )
+    return found
+
+
+async def free_numbers(engine: EngineName) -> list[ProvisionedNumber]:
+    """What the account holds that no client has and our own test calls do not ring from."""
+    held = await engine_named(engine).list_engine_numbers()
+    taken = await recorded_number_digits()
+    return [n for n in held if digits(n.e164) not in taken and not is_platform_line(n.e164)]
+
+
+@dataclass(frozen=True, slots=True)
+class ClientPrice:
+    """What the client pays for a number just given to it."""
+
+    #: None while no monthly price is set: nothing is charged until one is.
+    inr_per_month: Decimal | None
+    first_period: RentalOutcome | None
+
+
+async def price_from_today(
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID
+) -> ClientPrice:
+    """Charge the client for `number_id` from today at the price an operator set, in the
+    transaction that recorded it. With no price set nothing is charged, and the daily number
+    check charges it from its next renewal once one is (`engine_numbers.
+    price_recorded_number`)."""
+    price = await attested_price_inr(session)
+    if price is None:
+        return ClientPrice(inr_per_month=None, first_period=None)
+    recorded_at = (
+        await session.execute(
+            text(
+                "UPDATE phone_numbers SET client_inr_per_month = :inr, updated_at = now() "
+                "WHERE id = :id RETURNING created_at"
+            ),
+            {"inr": price.inr_per_month, "id": number_id},
+        )
+    ).scalar_one()
+    outcome = await collect_number_rental(
+        session,
+        tenant_id=tenant_id,
+        number_id=number_id,
+        recorded_at=recorded_at,
+        charged_from=None,
+        period_start=ist_date(recorded_at),
+        inr_per_month=price.inr_per_month,
+    )
+    return ClientPrice(inr_per_month=price.inr_per_month, first_period=outcome)
+
+
+async def record_held_number(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    provider: str,
+    e164: str,
+    series: str,
+    direction: str,
+    agent_id: UUID | None,
+    purpose: str | None,
+) -> UUID:
+    """Give this client a number our account already holds.
+
+    The handle and the rent are read from the account's own list: a hand-typed handle is the
+    value most likely to be wrong, and a number the account does not hold answers nobody."""
+    engine = engine_holding(provider)
+    assert engine is not None
+    if is_platform_line(e164):
+        raise ProblemError.conflict(
+            "engine_number_is_platform_line",
+            "Calevate's own test calls ring from this number, so it cannot be given to a client.",
+            remediation="Pick another number, or set a different test number first.",
+        )
+    listed = await engine_named(cast("EngineName", engine)).list_engine_numbers()
+    held = next((n for n in listed if n.e164 == e164), None)
+    if held is None:
+        raise ProblemError.business_rule(
+            "engine_number_not_held",
+            "This number is not in our account there.",
+            remediation="Buy or bring it there first, then record it here.",
+        )
+    # Every number in our account bills us unless the platform says somebody else rents it.
+    ours = held.engine_owned is not False
+    number_id = await agents_service.provision_number(
+        session,
+        tenant_id=tenant_id,
+        e164=e164,
+        series=series,
+        agent_id=agent_id,
+        provider=provider,
+        direction=direction,
+        purpose=purpose,
+        engine_number_ref=held.engine_number_ref,
+        engine_owned=ours,
+        monthly_rental_usd=held.monthly_rental_usd,
+    )
+    if ours:
+        await price_from_today(session, tenant_id=tenant_id, number_id=number_id)
+    log.info(
+        "account_number_recorded",
+        extra={"tenant_id": str(tenant_id), "number_id": str(number_id), "engine": engine},
+    )
+    return number_id
+
+
+async def put_on_first_line(
+    *, tenant_id: UUID, number_id: UUID, engine: str, direction: str
+) -> str | None:
+    """Put a number just given to the client on its first inbound line, since only a line answers
+    a number (D-1019), and say which. None for a number that only makes calls, or while the
+    client has no line yet.
+
+    A number on a platform new calls do not run on yet is answered there at once when the line
+    already works there (one agent being tried on it, or not moved off it). Otherwise it is put on
+    the line without telling that platform anything: nothing of this client's is there to answer
+    it until the switch, which makes the line there and routes its numbers."""
+    from apps.api.inbound import lines
+    from apps.api.inbound.publish import onto_first_line
+
+    if direction == "outbound":
+        return None
+    if engine == get_settings().engine:
+        line_id = await onto_first_line(tenant_id=tenant_id, number_id=number_id)
+    else:
+        async with tenant_session(tenant_id) as session:
+            line_id = await lines.first_line(session)
+            if line_id is not None:
+                await lines.assign_number(session, line_id, number_id)
+                if await agents_service.engine_of_holder(session, line_id=line_id) == engine:
+                    await agents_service.route_number(session, number_id=number_id)
+    if line_id is None:
+        return None
+    async with tenant_session(tenant_id) as session:
+        name = await session.scalar(
+            text("SELECT name FROM inbound_lines WHERE id = :lid"), {"lid": line_id}
+        )
+    return str(name) if name is not None else None
+
+
+__all__ = [
+    "ClientPrice",
+    "NumberAccount",
+    "account_of",
+    "free_numbers",
+    "number_accounts",
+    "price_from_today",
+    "put_on_first_line",
+    "record_held_number",
+]

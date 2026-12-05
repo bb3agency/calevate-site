@@ -24,6 +24,7 @@ import {
   type TestCall,
 } from "@/lib/api/trialCalls";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /** Said before a call that will ring from our test number because every calling setup is in use. */
 export const SETUPS_BUSY_NOTE =
@@ -131,9 +132,8 @@ const STATES: Record<TestCall["status"], State> = {
 export function testCallState(status: string): State {
   const known = lookup(STATES, status);
   if (known) return known;
-  const words = status.replace(/_/g, " ");
   return {
-    label: words.charAt(0).toUpperCase() + words.slice(1),
+    label: plainWords(status),
     tone: "neutral",
     sentence: "",
   };

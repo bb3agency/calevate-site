@@ -7,12 +7,6 @@ import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
 
 import { OUTCOME_DOT } from "./calls/callColumns";
 
-/** "needs_follow_up" → "Needs follow up": a server key in sentence case. */
-export function outcomeWords(outcome: string): string {
-  const words = outcome.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /**
  * The call log's dot colour for a call that ended with this key, so both screens agree. A
  * key that is not an outcome tag is a call status (`COALESCE(outcome_tag, status)`).

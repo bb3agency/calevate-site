@@ -1,0 +1,270 @@
+"""What was really said, heard and spent on one call, and what the model is told was said.
+
+THE MODEL AND THE TRANSCRIPT HOLD WHAT THE CALLER HEARD. Text leaves for the voice seconds
+before it is heard, and a caller who talks over the agent hears only part of it. Pipecat writes
+an agent's words into the conversation from its voice services' text frames, which for Sarvam
+means a whole reply as soon as its first sound arrives, so a reply cut off after two words was
+remembered as said. Here every piece of speech is one `Utterance` with the sound received for
+it and the sound played, and `cut` trims it to what was played before the next turn is
+answered. Where in the text the sound had got to is an ESTIMATE from its length, because
+Bulbul sends no word times and Cartesia's are not given for every language.
+
+Everything runs on the event loop's own thread, so nothing here is locked.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Final, Literal
+
+from calevate_shared.events import Speaker
+from calevate_shared.voice_session import CallSpend, ReportedTurn, TurnTiming
+from pipecat.processors.aggregators.llm_context import LLMContext
+
+from voice_worker.settings import BYTES_PER_SECOND
+
+#: Characters an agent speaks in a second, until this call has finished a sentence of its own
+#: to measure. ESTIMATE: 571 characters a call minute on our production calls with the agent
+#: speaking about two thirds of it (D-728).
+_CHARS_PER_SECOND: Final = 14.0
+#: Turns of one speaker closer together than this are one turn in the transcript.
+_SAME_TURN_MS: Final = 1500
+
+Kind = Literal["reply", "line", "filler"]
+
+
+@dataclass(slots=True)
+class Utterance:
+    """One unbroken piece of the agent's speech, from the text sent to the sound played."""
+
+    kind: Kind
+    interruptible: bool
+    #: Where it belongs in the conversation, so words said before a tool ran are not put after
+    #: the tool's answer.
+    anchor: int
+    text: str = ""
+    message: dict[str, Any] | None = None
+    received: int = 0
+    played: int = 0
+    #: The voice has sent all the sound it is going to send.
+    complete: bool = False
+    over: bool = False
+    started_ms: int | None = None
+    ended_ms: int | None = None
+
+
+@dataclass(slots=True)
+class _Heard:
+    text: str
+    start_ms: int
+    end_ms: int
+
+
+@dataclass(slots=True)
+class CallLedger:
+    context: LLMContext
+    answered_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    spend: CallSpend = field(default_factory=CallSpend)
+    interruptions: int = 0
+    timings: list[TurnTiming] = field(default_factory=list)
+    _began: float = field(default_factory=time.monotonic)
+    _speech: dict[str, Utterance] = field(default_factory=dict)
+    _playing: str = ""
+    _heard: list[_Heard] = field(default_factory=list)
+    _speech_began_ms: int | None = None
+    _turn_from_ms: int | None = None
+    _measured_chars: float = 0.0
+    _measured_seconds: float = 0.0
+
+    def now_ms(self) -> int:
+        return int((time.monotonic() - self._began) * 1000)
+
+    # -- the caller --------------------------------------------------
+
+    def caller_started(self) -> None:
+        self._speech_began_ms = self.now_ms()
+
+    def caller_said(self, text: str, ended_ms: int) -> None:
+        start = self._speech_began_ms if self._speech_began_ms is not None else ended_ms
+        self._speech_began_ms = None
+        self._heard.append(_Heard(text, max(0, min(start, ended_ms)), max(0, ended_ms)))
+
+    # -- one reply's delay --------------------------------------------------
+
+    def turn_began(self, caller_stopped_ms: int) -> None:
+        """The model was asked to answer; the delay counts from the caller's last sound."""
+        self._turn_from_ms = caller_stopped_ms
+        self.timings.append(TurnTiming(turn=len(self.timings)))
+
+    def first_token(self) -> None:
+        if self.timings and self._turn_from_ms is not None:
+            timing = self.timings[-1]
+            if timing.first_token_ms is None:
+                timing.first_token_ms = max(0, self.now_ms() - self._turn_from_ms)
+
+    def _first_sound(self, kind: Kind) -> None:
+        if self._turn_from_ms is None or not self.timings:
+            return
+        timing = self.timings[-1]
+        if timing.first_audio_ms is None:
+            timing.first_audio_ms = max(0, self.now_ms() - self._turn_from_ms)
+            timing.filler_first = kind == "filler"
+
+    # -- the agent's speech --------------------------------------------------
+
+    def anchor(self) -> int:
+        return len(self.context.messages)
+
+    def sent(self, key: str, text: str, *, kind: Kind, anchor: int, interruptible: bool) -> None:
+        """`text` was handed to the voice, which bills for it whether or not it is heard."""
+        self.spend.spoken_characters += len(text)
+        said = self._speech.get(key)
+        if said is None:
+            said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)
+            self._speech[key] = said
+        said.text = f"{said.text} {text.strip()}".strip()
+        if kind == "filler":
+            # A thinking sound is in the transcript and not in the conversation: the model
+            # reads it as an answer it has already begun.
+            return
+        if said.message is None:
+            said.message = {"role": "assistant", "content": said.text}
+            messages: list[Any] = self.context.messages
+            messages.insert(min(anchor, len(messages)), said.message)
+        else:
+            said.message["content"] = said.text
+
+    def received(self, key: str | None, size: int) -> None:
+        said = self._speech.get(key or "")
+        if said is not None:
+            said.received += size
+
+    def synthesis_done(self, key: str | None) -> None:
+        said = self._speech.get(key or "")
+        if said is not None:
+            said.complete = True
+
+    def playing(self, key: str | None) -> None:
+        """The carrier's end reached this speech. Kept by name: its text may still be waiting
+        for a socket to reopen, and is not here yet."""
+        self._playing = key or ""
+
+    def played(self, size: int) -> None:
+        said = self._speech.get(self._playing)
+        if said is None or said.over:
+            return
+        if said.started_ms is None:
+            said.started_ms = self.now_ms()
+            self._first_sound(said.kind)
+        said.played += size
+        said.ended_ms = self.now_ms()
+
+    def finished(self, key: str | None) -> None:
+        """Playback of this speech reached its end."""
+        said = self._speech.get(key or "")
+        if said is None or said.over or not said.played:
+            return
+        said.over = True
+        self._measured_chars += len(said.text)
+        self._measured_seconds += said.played / BYTES_PER_SECOND
+
+    def speech_open(self) -> bool:
+        """Anything sent to the voice that has not been played to its end or cut."""
+        return any(not said.over for said in self._speech.values())
+
+    def cut(self) -> None:
+        """The caller took the turn: keep only what they had heard of everything unfinished."""
+        for said in self._speech.values():
+            if said.over or not said.interruptible:
+                continue
+            said.over = True
+            whole = said.text
+            self._trim(said)
+            if said.text and said.text != whole:
+                self.interruptions += 1
+
+    def close(self) -> None:
+        """The line closed: whatever was playing is trimmed the same way, and no one
+        interrupted it."""
+        for said in self._speech.values():
+            if not said.over:
+                said.over = True
+                self._trim(said)
+
+    def take_unsaid(self) -> list[tuple[str, Kind, int]]:
+        """Speech the voice made no sound for (its text, kind and place), taken out of the
+        conversation so it can be said again."""
+        lost = [s for s in self._speech.values() if not s.over and not s.received]
+        words = [(s.text, s.kind, s.anchor) for s in lost]
+        for said in lost:
+            said.over = True
+            self._trim(said)
+        return words
+
+    def _trim(self, said: Utterance) -> None:
+        said.text = self._heard_part(said)
+        if said.message is None:
+            return
+        if said.text:
+            said.message["content"] = said.text
+            return
+        messages: list[Any] = self.context.messages
+        for index, message in enumerate(messages):
+            if message is said.message:
+                del messages[index]
+                break
+        said.message = None
+
+    def _heard_part(self, said: Utterance) -> str:
+        if not said.played:
+            return ""
+        if said.complete and said.received:
+            total = float(said.received)
+        else:
+            rate = (
+                self._measured_chars / self._measured_seconds
+                if self._measured_seconds >= 1
+                else _CHARS_PER_SECOND
+            )
+            total = max(float(said.received), len(said.text) / rate * BYTES_PER_SECOND)
+        if said.played >= total:
+            return said.text
+        upto = int(len(said.text) * said.played / total)
+        # Never half a word: the caller heard it begin, and the model cannot finish it.
+        head = said.text[:upto]
+        if upto < len(said.text) and not said.text[upto].isspace():
+            head = head[: head.rfind(" ") + 1]
+        return head.strip()
+
+    # -- the report --------------------------------------------------
+
+    def turns(self) -> list[ReportedTurn]:
+        rows: list[tuple[Speaker, str, int, int]] = [
+            ("caller", h.text, h.start_ms, h.end_ms) for h in self._heard
+        ]
+        rows += [
+            ("agent", s.text, s.started_ms, s.ended_ms or s.started_ms)
+            for s in self._speech.values()
+            if s.text and s.started_ms is not None
+        ]
+        rows.sort(key=lambda row: row[2])
+        turns: list[ReportedTurn] = []
+        for speaker, text, start, end in rows:
+            last = turns[-1] if turns else None
+            if (
+                last is not None
+                and last.speaker == speaker
+                and start - (last.end_ms or last.start_ms) <= _SAME_TURN_MS
+            ):
+                last.text = f"{last.text} {text}"[:8000]
+                last.end_ms = max(last.end_ms or 0, end)
+            else:
+                turns.append(
+                    ReportedTurn(speaker=speaker, text=text[:8000], start_ms=start, end_ms=end)
+                )
+        return turns[:2000]
+
+
+__all__ = ["CallLedger", "Kind", "Utterance"]

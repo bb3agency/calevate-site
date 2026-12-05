@@ -163,7 +163,7 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     ("example_value_verbatim", _set("OBJECT_STORE_BUCKET", "calevate-dev")),
     ("placeholder_value", _set("SARVAM_API_KEY", "your-key-here")),
     # A field a decision deleted: every process refuses to boot on it (D-639).
-    ("retired_env_key", _set("BOLNA_API_KEY", "a-leftover-vendor-key")),
+    ("retired_env_key", _set("BOLNA_LLM_CREDENTIAL_NAME", "a-leftover-vendor-key")),
     # The field's own default: every engine callback would point at the container.
     (
         "webhook_base_url_not_public",
@@ -229,14 +229,16 @@ def test_a_retired_key_is_reported_once_under_its_own_code(
 ) -> None:
     """`Settings()` refuses a retired key too; the gate must not report the same line a
     second time as `settings_unbuildable`, nor print the value behind it."""
-    monkeypatch.setenv("BOLNA_API_KEY", "leftover-vendor-secret")
+    monkeypatch.setenv("BOLNA_LLM_CREDENTIAL_NAME", "leftover-vendor-secret")
     assert settings_constructible() == []
     retired = [
         f
-        for f in evaluate(good_env() | {"BOLNA_API_KEY": "leftover-vendor-secret"}, None)
+        for f in evaluate(
+            good_env() | {"BOLNA_LLM_CREDENTIAL_NAME": "leftover-vendor-secret"}, None
+        )
         if f.code == "retired_env_key"
     ]
-    assert [f.keys for f in retired] == [("BOLNA_API_KEY",)]
+    assert [f.keys for f in retired] == [("BOLNA_LLM_CREDENTIAL_NAME",)]
     assert "D-639" in retired[0].message
     assert "leftover-vendor-secret" not in retired[0].render()
 
@@ -299,8 +301,8 @@ def test_placeholder_text_is_refused_even_locally() -> None:
     example = load_example()
     assert example is not None
     # A key that IS a `Settings` field: an unknown key carries no placeholder rule, so a
-    # deleted field here (D-231's `COHERE_API_KEY`, D-639's `BOLNA_API_KEY`) quietly stops
-    # the assertion below testing anything.
+    # deleted field here (D-231's `COHERE_API_KEY`) quietly stops the assertion below testing
+    # anything.
     env = dict(example) | {"CARTESIA_API_KEY": "<your-api-key>"}
     assert "placeholder_value" in {f.code for f in evaluate(env, example) if f.severity == REFUSE}
 

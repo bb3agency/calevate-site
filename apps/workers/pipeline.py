@@ -29,6 +29,7 @@ SLO: lead visible in the client dashboard under 2 minutes after hangup — measu
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -53,6 +54,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.events import (
     TERMINAL_STATUSES,
+    CallBackupUsage,
     CallInsights,
     CallLlmUsage,
     TranscriptTurn,
@@ -85,7 +87,7 @@ from apps.api.agents.call_rules import owner_rules
 from apps.api.agents.field_suggestions import queue_on_repeat
 from apps.api.agents.languages import platform_default_language
 from apps.api.agents.lead_fields import business_type_label
-from apps.api.agents.llm_models import resolve_llm_model
+from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.models import AgentPurpose
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_engine_call_id
 from apps.api.agents.turn_checks import claims_done
@@ -103,6 +105,7 @@ from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     TOPUP_FEE_META_KEY,
     MinuteCost,
+    TransferredLine,
     client_voice_tier,
     engine_minute_cost,
 )
@@ -126,6 +129,7 @@ from apps.api.billing.rates import (
     ROUNDING,
     VALUE_VOICE_TIER,
     VoiceTier,
+    billed_llm_name,
     cached_input_inr_per_unit,
     client_billed_minutes,
     client_billed_seconds,
@@ -148,6 +152,7 @@ from apps.api.billing.trials import TRIAL_COVERED_META_KEY, trial_covers
 from apps.api.billing.tts_speaking_rate import TTS_CHARACTERS_META_KEY, bump_speaking_rate
 from apps.api.billing.tts_volume import (
     CHARS_PER_KCHAR,
+    PLAN_BILLED_VOICE,
     PLAN_BILLED_VOICE_TIER,
     bump_cartesia_volume,
 )
@@ -176,13 +181,15 @@ from apps.api.core.logging import get_logger
 from apps.api.core.observability import set_span_attributes, span, tracing_enabled
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, get_engine, on_the_jobs_engine, sweeps_every_engine
+from apps.api.engine.acting import handle_pattern
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.forwarding.save_number import queue_if_booked
@@ -236,6 +243,7 @@ from apps.workers.engine_outage import (
     OutageStreak,
     engine_unavailable,
 )
+from apps.workers.engine_signals import record_call_problem
 from apps.workers.extraction import (
     MODEL_FAILURE,
     CallSetting,
@@ -568,6 +576,7 @@ def _ingest_target(payload: dict[str, Any]) -> tuple[str, str, Any]:
         ) from exc
 
 
+@on_the_jobs_engine
 async def ingest_engine_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Enqueued by the voice-runtime receiver and by the reconciliation poller.
 
@@ -688,6 +697,14 @@ async def _ingest_stages(
     call_id = await _upsert_call(
         tenant_id, agent_id, snapshot, agent_ref, placed_as=placed_call_id(engine, snapshot)
     )
+    if snapshot.problem is not None:
+        await record_call_problem(
+            tenant_id,
+            agent_id,
+            engine_call_id=snapshot.engine_call_id,
+            kind=snapshot.problem,
+            at=snapshot.ended_at,
+        )
 
     # WHEN THE RECORD IS READY: the engine settles its execution record after disconnect,
     # so terminal is not ready and `billable_ready` is (D-31).
@@ -1062,6 +1079,7 @@ async def _abandon_post_call(
     raise exc
 
 
+@on_the_jobs_engine
 async def run_post_call_pipeline(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """The heavy half, behind the retry ladder `WorkerSettings.max_tries` promises.
 
@@ -1134,14 +1152,20 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     vendor's OWN charge for the transferred leg is a different and still-open question —
     `handoff_attempts.leg_cost_reported` and OPERATIONS §2 gate 46c.
     """
-    # An engine that serves its own recording (ThinnestAI) names the address and the rules
-    # for fetching it; for that engine the snapshot's link is not used, because a call
-    # settled from the call list carries none. Every other engine is unchanged.
-    describe = getattr(get_engine(), "recording_source", None)
-    engine_source: EngineRecordingSource | None = describe(snapshot) if callable(describe) else None
+    # An engine that serves its own recording names the address and the rules for fetching
+    # it; for that engine the snapshot's link is not used, because a call settled from the
+    # call list carries none. It may do the same for the leg a person took. A leg the engine
+    # does not describe is fetched from the snapshot's link.
+    engine = get_engine()
+    describers = {
+        "call": getattr(engine, "recording_source", None),
+        "transfer": getattr(engine, "transfer_recording_source", None),
+    }
     outcomes: list[str] = []
     for leg, column in _RECORDING_LEGS:
-        if leg == "call" and callable(describe):
+        describe = describers[leg]
+        if callable(describe):
+            engine_source: EngineRecordingSource | None = describe(snapshot)
             outcomes.append(
                 await _copy_recording_once(
                     tenant_id,
@@ -1252,6 +1276,8 @@ async def _copy_recording_once(
             key = await copy_recording(
                 source_url=source_url, tenant_id=tenant_id, call_id=call_id, leg=leg
             )
+        elif engine_source.held:
+            key = await storage.seen_recording(source_url)
         else:
             key = await copy_recording(
                 source_url=source_url,
@@ -1924,7 +1950,11 @@ async def _run_post_call_stages(
         # transaction is one serialized unit rather than two.
         await lock_call_writes(session, call_id)
         await resolve_campaign_contact(
-            session, tenant_id=tenant_id, call_id=call_id, call_status=snapshot.status
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status=snapshot.status,
+            not_placed=snapshot.not_placed_reason,
         )
         # STEP 7b — Follow-ups (D-940): a run waiting on this call moves on, and a
         # "call ended" Follow-up may start. A job, once per call, after the outcome above is
@@ -2242,6 +2272,25 @@ async def _extract_stage(
             ),
             suggested,
         )
+        # A call-back time the caller named, as the day and time it resolves to: the booked
+        # call back's slot, else the day worked out from the call's date. After the booking
+        # above and after the moments, which check a value against the caller's own words.
+        async with tenant_session(tenant_id) as session:
+            booked = await reading_truth.load_booked_facts(session, tenant_id, call_id)
+        resolved = reading_truth.callback_times(
+            extraction.data,
+            spec,
+            booked,
+            asked=extraction.callback_requested,
+            requested_day=extraction.requested_callback_date,
+            requested_clock=extraction.requested_callback_time,
+        )
+        if resolved:
+            extraction = extraction.model_copy(update={"data": extraction.data | resolved})
+            log.info(
+                "extraction_callback_time_resolved",
+                extra={"call_id": str(call_id), "fields": sorted(resolved)},
+            )
         with span(
             "pipeline.extraction_persist",
             call_id=str(call_id),
@@ -2452,8 +2501,6 @@ def event_fields(data: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _json(value: Any) -> str:
-    import json
-
     return json.dumps(value, default=str)
 
 
@@ -4664,6 +4711,22 @@ def _owes_usage(snapshot: ExecutionSnapshot) -> bool:
     return snapshot.cost is not None or _metered_by_attested_minute(snapshot)
 
 
+def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> TransferredLine | None:
+    """The legs of a call a person took on our own account's line (D-1097), or None. The client
+    is billed the caller's whole leg, as on a line the engine rents us; this is what the part
+    after the engine left costs us. A person who was reached for a time nobody stated is
+    costed at the longest it can have been: the rest of the caller's leg."""
+    leg = snapshot.handoff
+    if leg is None or leg.engine_left_after_s is None:
+        return None
+    engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
+    if leg.duration_s is not None:
+        person_s = Decimal(leg.duration_s)
+    else:
+        person_s = Decimal(0) if leg.outcome == "unreached" else caller_s - engine_s
+    return TransferredLine(engine_s=engine_s, caller_s=caller_s, person_s=person_s)
+
+
 async def _engine_minute_cost(
     tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot
 ) -> MinuteCost:
@@ -4676,19 +4739,22 @@ async def _engine_minute_cost(
     unpriced means a rate was never attested or an agent outlived its withdrawal.
     """
     at = snapshot.ended_at or datetime.now(UTC)
+    seconds = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+    transferred = _transferred_line(snapshot, seconds)
     async with tenant_session(tenant_id) as session:
         priced = await engine_minute_cost(
             session,
             engine=snapshot.engine,
             tenant_id=tenant_id,
             call_id=call_id,
-            seconds=_billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id),
+            seconds=seconds if transferred is None else transferred.engine_s,
             at=at,
             carrier_only=snapshot.billing is not None and snapshot.billing.carrier_only,
             forwarded=snapshot.forwarded,
             engine_agent_ref=snapshot.engine_agent_ref,
             ran_keys=snapshot.billing.keys if snapshot.billing is not None else None,
             ran_voice_plan=snapshot.billing.voice_plan if snapshot.billing is not None else None,
+            transferred=transferred,
         )
     if not priced.priced:
         alert(
@@ -4782,6 +4848,77 @@ def _own_model_rows(
     ]
     if cached:
         rows.append((LLM_CACHED_UNIT_TYPE, Decimal(cached) / CACHED_TOKENS_PER_UNIT, cached_rate))
+    return rows
+
+
+#: `usage_events.meta.kind` of what a backup provider served on a call. An `other` row, not
+#: the leg's own unit: the ledger's unique keys admit one row per call and unit, and readers
+#: of `llm_ktok_in` and `tts_kchars` sample the agent's own model and voice. Written with the
+#: call's rows, under the same already-metered guard, and keyed once per backup and unit by
+#: `ux_usage_events_tenant_call_backup`.
+BACKUP_USAGE_META_KIND: Final = "backup_provider"
+
+#: The unit of a backup row's `qty` (its `meta.unit`), how much of it, and its price.
+_BackupRow = tuple[str, Decimal, Decimal | None]
+
+
+def _backup_model_rows(used: CallBackupUsage) -> list[_BackupRow]:
+    name = billed_llm_name(used.model)
+    tokens_out = Decimal(used.output_tokens) / _THOUSAND
+    if not llm_price_is_billable(name):
+        return [
+            ("ktok_in", Decimal(used.input_tokens) / _THOUSAND, None),
+            ("ktok_out", tokens_out, None),
+        ]
+    price = llm_inr_per_ktok(name)
+    cached_rate = cached_input_inr_per_unit(name)
+    cached = 0 if cached_rate is None else min(used.cached_input_tokens, used.input_tokens)
+    return [
+        ("ktok_in", Decimal(used.input_tokens - cached) / _THOUSAND, price["in"]),
+        ("10ktok_cached_in", Decimal(cached) / CACHED_TOKENS_PER_UNIT, cached_rate),
+        ("ktok_out", tokens_out, price["out"]),
+    ]
+
+
+async def _backup_rows(
+    session: AsyncSession,
+    used: CallBackupUsage,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    at: datetime,
+) -> list[_BackupRow]:
+    """What one backup cost us at the price an operator attested for it, or with no cost and an
+    alarm where none is: there is nowhere to attest a price for the hearing backup's audio, nor
+    for Sarvam's voice (`TTS_PROVIDERS`). The attested minute holds none of it, and the client
+    pays the same minute whoever served it."""
+    if used.component == "model":
+        rows = _backup_model_rows(used)
+    elif used.component == "voice":
+        price = (await attested_tts_prices(session, at=at)).get(used.provider)
+        rows = [
+            (
+                "kchars",
+                Decimal(used.characters) / CHARS_PER_KCHAR,
+                None if price is None else price.inr_per_1k_chars,
+            )
+        ]
+    else:
+        rows = [("audio_min", used.audio_seconds / Decimal(60), None)]
+    # A zero quantity reads as a whole leg at its unit price (`_ROW_COST_SQL`).
+    rows = [row for row in rows if row[1] > 0]
+    if any(cost is None for _unit, _qty, cost in rows):
+        alert(
+            "WORKER_TERMINAL",
+            "own_model_tokens_unpriced",
+            detail=(
+                f"{used.component} backup {used.provider}/{used.model} served part of this call "
+                "on our own key and has no attested price, so what it used was metered with no "
+                "cost. The margin on this call reads better than it is."
+            ),
+            call_id=str(call_id),
+            tenant_id=str(tenant_id),
+        )
     return rows
 
 
@@ -4981,7 +5118,12 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # nothing for it and reports nothing about it, so there is no token count to put a
         # rupee against and `rates.py` says at length why inventing one would be worse than
         # the gap. This is the identifier the gap will be closed WITH, not a charge.
-        llm = resolve_llm_model(agent_model=agent_model, organization_model=organization_model)
+        #
+        # Asked of the engine the call RAN on, not the one selected now: where the model is in
+        # the minute's price a client's earlier choice is neither stamped nor charged.
+        llm = resolve_call_model(
+            snapshot.engine, agent_model=agent_model, organization_model=organization_model
+        )
         # WHICH VOICE TIER THIS CALL SPOKE ON (D-547). One derivation, in `agents/voices`,
         # from the voice id the agent row carries: an agent cannot hold a Cartesia voice
         # and a Sarvam tier because the tier is not stored anywhere to disagree. An absent
@@ -5029,6 +5171,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             return 0
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+        transferred = _transferred_line(snapshot, duration_s)
         # The call's instant, read ONCE: the rows' `occurred_at`, the IST month the counters
         # and rates resolve at all use it. With no `ended_at`, a second clock read could fall
         # past IST midnight on the 1st and count the call into a month its own usage rows
@@ -5124,7 +5267,11 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # time is unrecoverable the day after.
                 "voice_tier": voice,
                 # D-454's model choice, stamped per row for the reason argued above.
-                "llm_model": llm.model,
+                "llm_model": (
+                    minute_cost.own_model
+                    if minute_cost is not None and minute_cost.own_model is not None
+                    else llm.model
+                ),
                 "llm_model_source": llm.source,
                 # An engine priced by attested minute (D-678): which rate, how many billed
                 # minutes after the pulse, and the figure — or `null` when it was unpriced.
@@ -5138,6 +5285,17 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                         "inr_per_min": str(minute_cost.inr_per_min)
                         if minute_cost.inr_per_min is not None
                         else None,
+                        # The phone line alone, after a person took the call (D-1097).
+                        **(
+                            {
+                                "line_minutes": str(minute_cost.line_minutes),
+                                "line_inr_per_min": str(minute_cost.line_inr_per_min)
+                                if minute_cost.line_inr_per_min is not None
+                                else None,
+                            }
+                            if minute_cost.line_minutes
+                            else {}
+                        ),
                         **(
                             {TOPUP_FEE_META_KEY: str(minute_cost.topup_fee)}
                             if minute_cost.topup_fee is not None
@@ -5224,8 +5382,34 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         spoken_kchars = sum(
             (qty for unit_type, qty, _ in rows if unit_type == "tts_kchars"), Decimal("0")
         )
+        ledger = [(unit_type, qty, unit_cost, meta) for unit_type, qty, unit_cost in rows]
+        for position, used in enumerate(snapshot.backup_usage):
+            served = {
+                **json.loads(meta),
+                "kind": BACKUP_USAGE_META_KIND,
+                # With the call and the unit, the row's key (`ux_usage_events_tenant_call_backup`).
+                "backup": position,
+                "backup_component": used.component,
+                "backup_provider": used.provider,
+                "backup_model": used.model,
+            }
+            backup_rows = await _backup_rows(
+                session, used, tenant_id=tenant_id, call_id=call_id, at=occurred_at
+            )
+            ledger.extend(
+                ("other", qty, unit_cost, _json({**served, "unit": unit}))
+                for unit, qty, unit_cost in backup_rows
+            )
+            if used.component == "voice" and used.provider == PLAN_BILLED_VOICE:
+                # Out of the plan's allotment like a Studio call's, with no Studio minute.
+                await bump_cartesia_volume(
+                    session,
+                    month=ist_billing_month(occurred_at),
+                    characters=Decimal(used.characters),
+                    call_minutes=Decimal(0),
+                )
 
-        for unit_type, qty, unit_cost in rows:
+        for unit_type, qty, unit_cost, row_meta in ledger:
             await session.execute(
                 text(
                     "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
@@ -5240,7 +5424,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                     "qty": qty,
                     "cost": unit_cost,
                     "at": occurred_at,
-                    "meta": meta,
+                    "meta": row_meta,
                 },
             )
 
@@ -5284,7 +5468,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 session,
                 month=ist_billing_month(occurred_at),
                 agent_chars=spoken_chars,
-                call_seconds=duration_s,
+                # A person's half of the call is not time the agent could have spoken in.
+                call_seconds=duration_s if transferred is None else transferred.engine_s,
             )
 
         # WHAT THE CLIENT OWES FOR THIS CALL, which is not what it cost us (P1.1/P1.3).
@@ -6420,7 +6605,7 @@ _EXPIRED_CALLS_SQL = (
     "WHERE COALESCE(c.started_at, c.created_at) <= now() - :horizon "
     "AND COALESCE(c.started_at, c.created_at) > now() - :horizon - :window "
     "AND c.status <> ALL(:terminal) "
-    "AND c.engine_call_id NOT LIKE :unconfirmed "
+    "AND c.engine_call_id NOT LIKE :unconfirmed AND c.engine_call_id ~ :handles "
     "AND NOT (CAST(c.id AS text) = ANY(CAST(:set_aside AS text[]))) "
     "ORDER BY COALESCE(c.started_at, c.created_at) LIMIT :cap"
 )
@@ -6459,6 +6644,8 @@ _OUTSTANDING_CALLS_SQL = (
     # path and `campaign_dispatch._reap_stuck_dialing`. The engine is asked about it by our
     # reference instead (`_UNCONFIRMED_DIALS_SQL`).
     "AND c.engine_call_id NOT LIKE :unconfirmed "
+    # Only the calls of the engine being asked: another's id means nothing to it (D-1097).
+    "AND c.engine_call_id ~ :handles "
     "ORDER BY began LIMIT :cap"
 )
 
@@ -6492,6 +6679,8 @@ _UNCONFIRMED_DIALS_SQL = (
     "SELECT c.id FROM calls c "
     "WHERE c.engine_call_id LIKE :unconfirmed AND c.status = 'queued' "
     "AND c.direction = 'outbound' AND c.created_at < now() - :after "
+    # Its own id is our placeholder, so the agent it rang through says which engine to ask.
+    "AND coalesce(c.engine_agent_ref, '') ~ :handles "
     "AND NOT (c.engine_call_id = ANY(CAST(:set_aside AS text[]))) "
     "AND NOT EXISTS (SELECT 1 FROM campaign_contacts cc "
     "  WHERE cc.last_call_id = c.id AND cc.status = 'dialing') "
@@ -6517,9 +6706,13 @@ async def _placed_call_handle(
     out from either: the client's agents from its own, a trial-line test call and an agent
     published before D-693 from ours. The search is by our own unique call id, so the
     developer workspace cannot answer with another client's call."""
+    async with tenant_session(tenant_id) as session:
+        agent_ref = await session.scalar(
+            text("SELECT engine_agent_ref FROM calls WHERE id = :id"), {"id": call_id}
+        )
     for scope in dict.fromkeys([await workspace_for_tenant(tenant_id), None]):
         with in_workspace(scope):
-            handle = await engine.find_placed_call(str(call_id))
+            handle = await engine.find_placed_call(str(call_id), agent_ref=agent_ref)
         if handle is not None:
             return handle
     return None
@@ -6552,6 +6745,7 @@ async def _settle_lost_dial(
     return bool(closed)
 
 
+@sweeps_every_engine
 async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     """Ask the engine about every call whose ending we never heard about.
 
@@ -6574,6 +6768,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     # An engine that cannot be asked about a dial by our reference leaves placeholder rows
     # alone: without that answer, closing one would be a guess about whether a person was rung.
     finder = engine if isinstance(engine, FindsPlacedCalls) else None
+    handles = handle_pattern(acting_engine_name())
     repaired = 0
     unreached = 0
     abandoned = 0
@@ -6592,7 +6787,10 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
     expired: list[tuple[UUID, UUID]] = []
     # Resumed after the last tenant a sweep finished, so a truncated sweep does not leave
     # the same tail of the ordering unprobed every half hour.
-    cursor = WalkCursor("outstanding_calls")
+    # One engine's walk must not move the place another's left off at.
+    cursor = WalkCursor(
+        "outstanding_calls" + ("" if engine.name == get_settings().engine else f":{engine.name}")
+    )
     for tenant_id in await cursor.order(await callable_tenants()):
         stopped = truncated or streak.stopped
         try:
@@ -6607,6 +6805,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                                 "horizon": OUTSTANDING_PROBE_HORIZON,
                                 "window": EXPIRED_REPORT_WINDOW,
                                 "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                                "handles": handles,
                                 "set_aside": reported,
                                 "cap": OUTSTANDING_PROBE_PER_TENANT,
                             },
@@ -6631,6 +6830,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                             "cap": OUTSTANDING_PROBE_PER_TENANT,
                             "set_aside": excluded,
                             "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
+                            "handles": handles,
                         },
                     )
                 ).all()
@@ -6643,6 +6843,7 @@ async def reconcile_outstanding_calls(ctx: dict[str, Any]) -> str:
                             {
                                 "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
                                 "after": UNCONFIRMED_DIAL_PROBE_AFTER,
+                                "handles": handles,
                                 "set_aside": excluded,
                                 "cap": UNCONFIRMED_DIAL_PROBE_PER_TENANT,
                             },
@@ -6987,6 +7188,7 @@ async def _listing_over_workspaces(
     )
 
 
+@sweeps_every_engine
 async def reconcile_executions(ctx: dict[str, Any]) -> str:
     """The guarantee of record (D-31), not a safety net.
 

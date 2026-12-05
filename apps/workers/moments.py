@@ -25,11 +25,13 @@ time at all still cannot carry a marker.
 
 ## PII
 
-A derived label names WHAT was captured, never the value (hard rule 6): the value is on the
+A derived label names WHAT was given, never the value (hard rule 6): the value is on the
 same screen under its own redaction. A model `field_captured` label is built here from the
 client's field label for the same reason. Other model labels are the model's words, written
 from the raw transcript, so they carry a raw and a redacted form and the redacted one is the
-default view (hard rule 5).
+default view (hard rule 5). They are stored as data (the read path files a suggestion by
+what its words say, `corrected_moment_kind`); the owner reads the kind's own sentence
+(`crm/service._moments_out`).
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ from calevate_shared.extraction import (
 )
 from calevate_shared.languages import LANGUAGES
 from calevate_shared.spoken_guard import reads_as_romanised
+
+from apps.api.crm.review_words import field_said
 
 #: What produced a marker. Selects the wording and the trust a reader places in it.
 MomentSource = Literal["derived", "model"]
@@ -336,10 +340,10 @@ def moment(
 
 
 def _field_label(key: str, field_labels: dict[str, str]) -> str:
-    # A blank client label falls back like a missing one: " captured" alone is a marker
-    # with no subject.
+    """The owner's sentence for a detail the caller gave ("Gave their phone type"), by the
+    client's label; a blank label falls back to the key in words."""
     name = " ".join((field_labels.get(key) or "").split())
-    return f"{name or key.replace('_', ' ').capitalize()} captured"
+    return field_said(name or key.replace("_", " ").capitalize())
 
 
 def derive_moments(
@@ -354,7 +358,7 @@ def derive_moments(
     """The markers provable from what the pipeline already has, in time order.
 
     `field_labels` maps an extraction key to the client's own label, so a marker reads
-    "Appointment slot captured", not "appointment_slot captured". `unheard` holds the
+    "Gave their appointment slot", not "appointment_slot captured". `unheard` holds the
     agent turns the caller probably spoke over (`calevate_shared.cut_off`): no marker is
     placed on one, because what the caller may not have heard is not a moment of the call.
 

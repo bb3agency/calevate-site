@@ -34,7 +34,13 @@ async def global_db() -> AsyncIterator[AsyncSession]:
     """No GUC: tenant tables yield ZERO rows. Only for genuinely global tables
     (users, admin_users, reserved_slugs, outbox/inbox/idempotency, platform_state).
     Never use this to 'see all tenants' — that is what the audited admin surface is
-    for, and it goes through its own explicit queries."""
+    for, and it goes through its own explicit queries.
+
+    A route whose write has to be seen at once takes it with `scope="function"`. Without it the
+    session commits after the response and its background tasks (FastAPI 0.118 onwards), so a
+    task that re-reads the saved value into this process reads the one before it, and so does a
+    screen that reads again on the answer. A commit that fails is then the error the caller sees.
+    """
     async with untenanted_session() as session:
         yield session
 

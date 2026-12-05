@@ -1055,9 +1055,9 @@ async def _plan_healer_attest(
 ) -> Plan:
     from apps.api.billing.engine_minutes import (
         ATTESTED_MINUTE_ENGINES,
-        PRICED_RATE_KEYS,
         attested_minute_prices,
         cost_with_fee,
+        priced_rate_keys,
         required_wallet_fee,
     )
     from apps.api.core.settings import get_settings
@@ -1069,8 +1069,10 @@ async def _plan_healer_attest(
     engine = get_settings().engine
     if engine not in ATTESTED_MINUTE_ENGINES:
         raise WriteRefusedError("this deployment's voice platform is not priced by the minute")
-    if parsed.rate_key not in PRICED_RATE_KEYS:
-        raise WriteRefusedError(f"the rate key must be one of {', '.join(PRICED_RATE_KEYS)}")
+    if parsed.rate_key not in priced_rate_keys(engine):
+        raise WriteRefusedError(
+            f"the rate key must be one of {', '.join(priced_rate_keys(engine))}"
+        )
     if not parsed.operator_typed_it:
         raise WriteRefusedError(
             "a rate is attested only from a figure the operator read in the voice platform's "

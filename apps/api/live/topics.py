@@ -107,6 +107,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # D-985: written by the healer as a script fix moves, read beside `call_mistakes` on the
     # agent's Training tab and the operator's board, so it moves the same screens.
     "agent_mistake_fixes": "calls",
+    # D-1089: the healer's speech-habit blocks, read beside them on the same screens.
+    "agent_speech_heals": "calls",
     "kb_sources": "knowledge",
     "kb_documents": "knowledge",
     "kb_uploads": "knowledge",
@@ -162,10 +164,12 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "engine_agent_routes": "agents",
     "engine_voice_clone_copies": "agents",
     "pipecat_agents": "agents",
+    "voice_calls": "calls",
     "extraction_schemas": "agents",
     "action_tools": "agents",
     "action_invocations": "agents",
     "live_apply_runs": "agents",
+    "agent_voice_moves": "agents",
     # numbers
     "phone_numbers": "numbers",
     # A request for more calls at once: the client's tile, its bell and the operators' bell.
@@ -252,6 +256,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "platform_list_rate_cancellations": "platform",
     "platform_list_rates": "platform",
     "platform_maintenance_windows": "platform",
+    # The operator's engine switch (D-1097), beside the other platform controls.
+    "engine_switch_runs": "platform",
     "platform_model_prices": "platform",
     "platform_secrets": "platform",
     "platform_settings": "platform",

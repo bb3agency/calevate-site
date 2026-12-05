@@ -24,7 +24,7 @@ reasoning that exempts an owner's test call to their own number (`autodialer.a2p
 Whether TRAI reads it the same way is not settled: OPERATIONS gate F-6.
 
 HOW IT RUNS. Leg 1 rings from the shared trial number, leg 2 (when an operator has chosen a
-second number) from that one, each placed by its own developer-workspace agent
+second number) from that one, each placed by an agent of ours made for it
 (`engine/forwarding_probe.py`). They share the trial number's one line with free-trial calls,
 so the trial line lock (`agents.service.TRIAL_LINE_LOCK_KEY`) is taken and both kinds of
 use are counted. The forwarded arrival is seen twice, and the larger count wins because the
@@ -51,15 +51,20 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.engine_minutes import (
-    BASE_RATE_KEY,
     PULSE_SECONDS,
     attested_minute_prices,
+    base_rate_key,
     billed_minutes,
     cost_with_fee,
     wallet_topup_fee,
 )
 from apps.api.billing.models import FORWARDING_TEST_UNIT_TYPE
-from apps.api.billing.rates import MONEY_Q, ROUNDING
+from apps.api.billing.rates import (
+    MONEY_Q,
+    ROUNDING,
+    llm_inr_per_ktok,
+    llm_price_is_billable,
+)
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.context import Principal
@@ -71,8 +76,8 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_TODAY_SQL, IST_ZONE
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
-from apps.api.engine.forwarding_probe import PlacesForwardingTests
+from apps.api.engine import engine_for, get_engine
+from apps.api.engine.forwarding_probe import ForwardingLegReport, PlacesForwardingTests
 from apps.api.forwarding.service import (
     platform_caller_numbers,
     published_numbers,
@@ -95,8 +100,6 @@ LEG_HORIZON: Final = timedelta(minutes=10)
 SETTLE_JOB: Final = "settle_forwarding_test"
 HANG_UP_JOB: Final = "hang_up_forwarding_test"
 
-ENGINES: Final = frozenset({"thinnest"})
-
 Finding = Literal["caller_shown", "business_number_shown", "other_number_shown"]
 
 
@@ -105,11 +108,8 @@ def _refuse(code: str, title: str, remediation: str) -> ProblemError:
 
 
 def forwarding_calls_ready() -> bool:
-    settings = get_settings()
-    return (
-        settings.engine in ENGINES
-        and settings.trial_caller_number is not None
-        and isinstance(get_engine(), PlacesForwardingTests)
+    return get_settings().trial_caller_number is not None and isinstance(
+        get_engine(), PlacesForwardingTests
     )
 
 
@@ -343,7 +343,7 @@ async def place_legs(tenant_id: UUID, test_id: UUID, *, to_e164: str) -> None:
         try:
             if source is None:
                 raise _refuse("forwarding_test_unavailable", "No number to call from.", "Later.")
-            agent_ref = await engine.converge_forwarding_test_agent(int(leg))
+            agent_ref = await engine.converge_forwarding_test_agent(int(leg), tenant_id=tenant_id)
             number = "".join(ch for ch in source if ch.isdigit())
             if not await lend_platform_line(number, agent_ref):
                 raise _refuse("trial_line_unavailable", "The test line is not ready.", "Later.")
@@ -615,9 +615,6 @@ async def meter_test_arrival(
 
 async def hang_up_legs(tenant_id: UUID, test_id: UUID) -> int:
     """End every leg of the test that is still on the line. Idempotent."""
-    engine = get_engine()
-    if not isinstance(engine, PlacesForwardingTests):
-        return 0
     async with untenanted_session() as session:
         rows = (
             await session.execute(
@@ -630,6 +627,10 @@ async def hang_up_legs(tenant_id: UUID, test_id: UUID) -> int:
         ).all()
     ended = 0
     for (handle,) in rows:
+        # The leg's own engine: after a switch it is still ended and settled there (D-1097).
+        engine = engine_for(str(handle))
+        if not isinstance(engine, PlacesForwardingTests):
+            continue
         try:
             await engine.hang_up_forwarding_leg(str(handle))
             ended += 1
@@ -641,24 +642,39 @@ async def hang_up_legs(tenant_id: UUID, test_id: UUID) -> int:
     return ended
 
 
-async def _price_leg_seconds(
-    session: AsyncSession, seconds: int, at: datetime
+def _model_inr(report: ForwardingLegReport) -> Decimal | None:
+    """What the leg spent on our own model key, every input token at the uncached rate. None
+    when the model has no attested price."""
+    usage, model = report.llm_usage, report.llm_model
+    if usage is None or model is None:
+        return Decimal(0)
+    if not llm_price_is_billable(model):
+        return None
+    price = llm_inr_per_ktok(model)
+    return (
+        Decimal(usage.input_tokens or 0) * price["in"]
+        + Decimal(usage.output_tokens or 0) * price["out"]
+    ) / 1000
+
+
+async def _price_leg(
+    session: AsyncSession, report: ForwardingLegReport, *, engine: str, at: datetime
 ) -> tuple[Decimal, Decimal | None]:
-    """Minutes and their cost at the attested default-voice rate with the top-up fee.
-    None when the rate is unattested: the minute is unpriced, not free."""
-    engine = get_settings().engine
-    minutes = billed_minutes(Decimal(seconds), pulse_s=PULSE_SECONDS.get(engine, 60))
-    price = (await attested_minute_prices(session, engine=engine, at=at)).get(BASE_RATE_KEY)
+    """Minutes and their cost: the engine's attested default-voice rate with the top-up fee,
+    and our own model where the leg ran on it. None when a price is unattested: the minute is
+    unpriced, not free."""
+    minutes = billed_minutes(Decimal(report.seconds or 0), pulse_s=PULSE_SECONDS.get(engine, 60))
+    price = (await attested_minute_prices(session, engine=engine, at=at)).get(base_rate_key(engine))
     fee = await wallet_topup_fee(session, engine=engine, at=at)
-    if price is None or fee is None:
+    model = _model_inr(report)
+    if price is None or fee is None or model is None:
         return minutes, None
-    return minutes, cost_with_fee(minutes * price.inr_per_min, fee=fee)
+    return minutes, cost_with_fee(minutes * price.inr_per_min, fee=fee) + model
 
 
 async def settle_test(tenant_id: UUID, test_id: UUID) -> str:
     """Read each leg back, hang up any still live, meter our legs, and record the verdict on
     the test and its line. CAS on `ringing`, so a second run settles nothing twice."""
-    engine = get_engine()
     await hang_up_legs(tenant_id, test_id)
     async with untenanted_session() as session:
         legs = (
@@ -671,19 +687,20 @@ async def settle_test(tenant_id: UUID, test_id: UUID) -> str:
             )
         ).all()
     answered_any = False
-    leg_seconds: list[tuple[int, int]] = []
+    connected: list[tuple[int, str, ForwardingLegReport]] = []
     for leg_id, leg, handle in legs:
         seconds: int | None = None
         answered: bool | None = None
-        if handle and isinstance(engine, PlacesForwardingTests):
+        engine = engine_for(str(handle)) if handle else None
+        if engine is not None and isinstance(engine, PlacesForwardingTests):
             try:
                 report = await engine.read_forwarding_leg(str(handle))
                 seconds, answered = report.seconds, report.answered
+                if seconds:
+                    connected.append((int(leg), engine.name, report))
             except ProblemError as exc:
                 log.warning("forwarding_test_leg_unread", extra={"code": exc.code})
         answered_any = answered_any or bool(answered)
-        if seconds:
-            leg_seconds.append((int(leg), seconds))
         async with tenant_session(tenant_id) as session:
             await session.execute(
                 text(
@@ -721,8 +738,8 @@ async def settle_test(tenant_id: UUID, test_id: UUID) -> str:
         )
         cost = Decimal(0)
         now = datetime.now(UTC)
-        for leg, seconds in leg_seconds:
-            minutes, leg_cost = await _price_leg_seconds(session, seconds, now)
+        for leg, engine_name, report in connected:
+            minutes, leg_cost = await _price_leg(session, report, engine=engine_name, at=now)
             await session.execute(
                 text(
                     "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "

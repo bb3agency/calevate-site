@@ -83,6 +83,8 @@ SESSION_OPENERS: Final[frozenset[str]] = frozenset(
         "invite_session",
         "ingest_config_session",
         "whatsapp_waba_session",
+        "dialled_number_session",
+        "voice_call_session",
         "credential_session",
         "api_key_session",
         "admin_session",

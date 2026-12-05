@@ -269,6 +269,18 @@ async def test_a_full_workspace_rings_the_plain_test_from_the_shared_line_and_sa
     assert (blocked.status, blocked.blocked_rule) == ("blocked", "engine_agent_allowance_full")
 
 
+async def test_a_trial_test_call_is_not_rung_while_the_shared_number_is_not_ready(
+    line: Line,  # noqa: F811
+    dials: _Dials,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id, principal = await _account(line)
+    monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: False)
+    blocked = await _place(tenant_id, agent_id, principal)
+    assert (blocked.status, blocked.blocked_rule) == ("blocked", trial_calls.NOT_READY_RULE)
+    assert dials.calls == [] and dials.refreshed == []
+
+
 async def test_another_refusal_of_the_client_copy_is_not_a_fallback(
     line: Line,  # noqa: F811
     dials: _Dials,
@@ -365,8 +377,8 @@ async def test_try_chat_without_an_engine_agent_talks_to_the_business_copy(
         seen.append((engine_agent_ref, session))
         return _turn()
 
-    monkeypatch.setattr(try_chat, "RunsTestChat", object)
-    monkeypatch.setattr(tc, "RunsTestChat", object)
+    monkeypatch.setattr(try_chat, "chat_engine", lambda engine=None: engine or object())
+    monkeypatch.setattr(tc, "chat_engine", lambda engine: engine)
     monkeypatch.setattr(try_chat, "require_ai_assist", _nothing)
     monkeypatch.setattr(try_chat, "send_test_message", _send)
     async with tenant_session(tenant_id) as session:
@@ -392,7 +404,7 @@ async def test_a_draft_with_no_engine_agent_is_not_testable_and_a_ready_one_is(
 ) -> None:
     tenant_id, agent_id = await _tenant_with_published_agent()
     await _drop_own_ref(tenant_id, agent_id)
-    monkeypatch.setattr(tc, "RunsTestChat", object)
+    monkeypatch.setattr(tc, "chat_engine", lambda engine: engine)
     async with tenant_session(tenant_id) as session:
         assert (await tc.readiness(session, agent_id)).available
         await session.execute(

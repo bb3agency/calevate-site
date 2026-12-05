@@ -776,7 +776,7 @@ export function OpeningWaitRow(props: RowProps<number> & { minMs: number; maxMs:
   );
 }
 
-const FILLER_DELAY_LINE = "If an answer is slow, your agent says a line after this.";
+const FILLER_DELAY_LINE = "How long before your agent fills a slow answer.";
 
 const FILLER_DELAY_INFO =
   "Short: the caller hears a line sooner while the agent looks something up. Long: fewer " +

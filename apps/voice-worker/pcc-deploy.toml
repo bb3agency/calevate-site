@@ -1,0 +1,27 @@
+# The call loop on Pipecat Cloud, in Mumbai. Run from the repository root:
+#
+#   pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml
+#
+# Keys: own-loop-findings/2026-12-02/pipecat/pipecat-cloud_fundamentals_deploy.md and
+# pipecat-cloud_guides_regions.md. Never applied: it waits for our account there.
+
+agent_name = "calevate-voice-worker"
+# WORKER_API_BASE_URL and WORKER_API_TOKEN, and nothing else: a call's provider keys arrive with
+# the call. A secret set belongs to a region, so it is made in this one.
+secret_set = "calevate-voice-worker-secrets"
+agent_profile = "agent-1x"
+region = "ap-south"
+# Their Mumbai machines are arm64. The base image in the Dockerfile carries both.
+architecture = "arm64"
+# The stream address carries our own signed claim, which the API checks before a call is opened.
+websocket_auth = "none"
+
+[scaling]
+	# One instance takes one call. With none waiting, the next caller hears the line ring while
+	# one starts; raise both with the calls expected at once.
+	min_agents = 1
+	max_agents = 10
+
+[build]
+	context_dir = "."
+	dockerfile = "apps/voice-worker/Dockerfile"

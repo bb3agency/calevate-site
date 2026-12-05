@@ -163,6 +163,9 @@ def test_every_engine_in_the_webhook_auth_table_is_an_engine_we_ship() -> None:
         "fake-deployed",
         # D-678: the ThinnestAI control-plane adapter, which signs its deliveries.
         "thinnest",
+        # D-1097: neither vendor signs, so the secret in our own address proves a delivery.
+        "bolna",
+        "pipecat",
     }
     assert set(WEBHOOK_AUTH_BY_ENGINE) == shipped
     assert WEBHOOK_AUTH_BY_ENGINE["thinnest"] == "hmac"

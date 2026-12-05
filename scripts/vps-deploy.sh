@@ -58,8 +58,10 @@
 #   --dry-run             resolve and print the plan; touch nothing
 #   -h, --help            this text
 #
-# Components: api  voice-runtime  workers  workers-bulk  web  nginx
+# Components: api  voice-runtime  workers  workers-bulk  voice-worker  web  nginx
 #   `workers` also deploys `workers-bulk` (D-929): one release, both queues served.
+#   `voice-worker` is our own call loop. It exists only on a server that holds `.env.voice`
+#   (compose.voice.yml); there, naming `api` also deploys it when it changed.
 
 set -Eeuo pipefail
 
@@ -147,7 +149,11 @@ IMAGE_KEEP=${IMAGE_KEEP:-5}
 NGINX_STAGING_ROOT=${NGINX_STAGING_ROOT:-/var/lib/calevate/nginx-staging}
 NGINX_APPLY=${NGINX_APPLY:-/usr/local/sbin/calevate-nginx-apply}
 
-readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk web nginx)
+# The call loop's image, named as `compose.voice.yml` names it and tagged the same way.
+VOICE_COMPOSE_FILE=${VOICE_COMPOSE_FILE:-compose.voice.yml}
+VOICE_IMAGE_REPO=${VOICE_IMAGE_REPO:-calevate/voice-worker}
+
+readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk voice-worker web nginx)
 
 # Set by `run_migrations` when it recognised a rollback and left the schema alone. Declared
 # here because `set -u` is on and the summary reads it whether or not migrations ran.
@@ -195,7 +201,7 @@ CHECKOUT_SHA=""
 SELECTED=()
 WEB_BUILD=""
 
-usage() { sed -n '2,57p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,63p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -230,6 +236,13 @@ done
 cd "$ROOT"
 
 compose() { docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" "$@"; }
+# No `-p`: the file names its own project, which a deploy of this one must never reach.
+voice_compose() { docker compose -f "$VOICE_COMPOSE_FILE" "$@"; }
+
+# Does this server run the call loop itself? Its environment file, which only a human places, is
+# the answer: a server without it has nothing to deploy, and a container that is down for a moment
+# does not change what the server is for.
+voice_worker_here() { [[ -f "$ROOT/.env.voice" ]]; }
 
 # --- 1. preflight -------------------------------------------------------------------
 # Everything here is a refusal, not a fix. A deploy script that repairs its own
@@ -523,6 +536,18 @@ preflight_plan() {
   # starter box (§2b); a value above the host's vCPU silently costs ack latency, the one
   # budget hard rule 3 spends. A refusal, not a warning: the honest fix is fewer workers
   # and a lower supported concurrency, and it is one environment variable.
+  if in_plan voice-worker; then
+    [[ -f "$ROOT/$VOICE_COMPOSE_FILE" ]] || die "missing $ROOT/$VOICE_COMPOSE_FILE"
+    # By NAME and never by value, like the object store's above.
+    local voice_key voice_missing=()
+    for voice_key in WORKER_API_BASE_URL WORKER_API_TOKEN; do
+      grep -qE "^${voice_key}=." "$ROOT/.env.voice" || voice_missing+=("$voice_key")
+    done
+    (( ${#voice_missing[@]} == 0 )) || die \
+      "the call loop's settings are missing from .env.voice: ${voice_missing[*]}.
+     runbooks/voice-worker.md says where each value comes from."
+  fi
+
   if in_plan voice-runtime; then
     # THE VALUE THIS CHECK READS MUST BE THE VALUE THE CONTAINER GETS, and it was not.
     # `compose.prod.yml` interpolates `${VOICE_RUNTIME_WORKERS:-1}`, and compose resolves
@@ -693,7 +718,12 @@ components_for_paths() {
       infra/nginx/*)
         hit[nginx]=1 ;;
       # Shared foundations: every python service is built from them.
-      uv.lock|pyproject.toml|Dockerfile|compose.prod.yml|packages/shared/*|apps/__init__.py)
+      # The call loop is built from the shared package too, and has a lock of its own.
+      packages/shared/*)
+        hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1; hit[voice-worker]=1 ;;
+      apps/voice-worker/*|compose.voice.yml)
+        hit[voice-worker]=1 ;;
+      uv.lock|pyproject.toml|Dockerfile|compose.prod.yml|apps/__init__.py)
         hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
       # `apps/api/core` is a LIBRARY, imported by voice-runtime (see its module
       # docstring). Sharing library code is not deploy coupling; pretending it is not
@@ -702,8 +732,9 @@ components_for_paths() {
         hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
       # The rest of what voice-runtime loads from apps/api: the session, uuid7 and the
       # inbox claim. The set is ALLOWED_APPS_MODULES in
-      # tests/voice_runtime_import_surface_test.py, which this arm must keep naming.
-      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py)
+      # tests/voice_runtime_import_surface_test.py; tests/deploy_swap_gates_test.py asks this
+      # function about every module in it.
+      apps/api/__init__.py|apps/api/db/__init__.py|apps/api/db/base.py|apps/api/db/result.py|apps/api/db/session.py|apps/api/reliability/__init__.py|apps/api/reliability/service.py|apps/api/reliability/engine_intake_keys.py|apps/api/reliability/call_claims.py)
         hit[api]=1; hit[voice-runtime]=1; hit[workers]=1; hit[workers-bulk]=1 ;;
       apps/voice-runtime/*)
         hit[voice-runtime]=1 ;;
@@ -746,6 +777,15 @@ last_deployed_sha() {
   fi
 }
 
+# Drops the call loop from a list of components on a server that does not run it, so it is
+# neither deployed there nor counted as waiting to be.
+on_this_host() {
+  local component
+  while IFS= read -r component; do
+    if [[ "$component" != voice-worker ]] || voice_worker_here; then printf '%s\n' "$component"; fi
+  done
+}
+
 # Components whose inputs differ between the last recorded deploy and HEAD — every
 # component when there is no usable record, because guessing a subset from an unknown
 # baseline would silently skip a service.
@@ -753,9 +793,21 @@ components_since_last_deploy() {
   local last
   last=$(last_deployed_sha)
   if [[ -z "$last" ]]; then
-    printf '%s\n' "${ALL_COMPONENTS[@]}"
+    printf '%s\n' "${ALL_COMPONENTS[@]}" | on_this_host
   else
-    git -C "$ROOT" diff --name-only "$last" HEAD | components_for_paths
+    git -C "$ROOT" diff --name-only "$last" HEAD | components_for_paths | on_this_host
+  fi
+}
+
+# The call loop changed and this server does not run it. Said once, because the loop may be on
+# Pipecat Cloud, which nothing here can deploy or ask.
+note_loop_elsewhere() {
+  local last
+  voice_worker_here && return 0
+  last=$(last_deployed_sha)
+  [[ -n "$last" ]] || return 0
+  if git -C "$ROOT" diff --name-only "$last" HEAD | components_for_paths | grep -x voice-worker >/dev/null; then
+    warn "the call loop (apps/voice-worker) changed and does not run on this server. If calls use it on Pipecat Cloud, deploy it there too: pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml"
   fi
 }
 
@@ -763,7 +815,7 @@ resolve_plan() {
   step "resolve plan"
   case "$MODE" in
     explicit) PLAN=("${SELECTED[@]}") ;;
-    all)      PLAN=("${ALL_COMPONENTS[@]}") ;;
+    all)      mapfile -t PLAN < <(printf '%s\n' "${ALL_COMPONENTS[@]}" | on_this_host) ;;
     changed)
       local last
       last=$(last_deployed_sha)
@@ -783,6 +835,21 @@ resolve_plan() {
   if in_plan workers && ! in_plan workers-bulk; then
     PLAN+=(workers-bulk)
   fi
+
+  if in_plan voice-worker && ! voice_worker_here; then
+    die "this server does not run the call loop: there is no $ROOT/.env.voice.
+     To run it here: runbooks/voice-worker.md. On Pipecat Cloud it is deployed with
+       pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml"
+  fi
+  # The command already typed for a release (`api voice-runtime workers web`) carries the loop
+  # when it changed, so the two halves of a call do not stay a release apart by omission. Its
+  # calls finish on the old one, so this costs no call. Not `grep -q`: it stops reading at the
+  # match, and under `pipefail` the writer it cuts off would turn a match into "no".
+  if in_plan api && ! in_plan voice-worker && voice_worker_here \
+     && components_since_last_deploy | grep -x voice-worker >/dev/null; then
+    PLAN+=(voice-worker)
+  fi
+  note_loop_elsewhere
 
   if (( ${#PLAN[@]} == 0 )); then
     log "nothing to deploy — HEAD is already live. (Use --all to force.)"
@@ -856,6 +923,17 @@ build_images() {
     log "building $service"
     compose build "$service"
   done
+}
+
+# The call loop's image, from its own lock and its own Dockerfile target.
+build_voice_image() {
+  local ref="$VOICE_IMAGE_REPO:$CALEVATE_IMAGE_TAG"
+  step "build voice-worker"
+  if docker image inspect "$ref" >/dev/null 2>&1; then
+    log "$ref already exists — reusing it (this is what makes a rollback fast)"
+    return 0
+  fi
+  voice_compose build voice-a
 }
 
 # --- 5. the environment the NEW image will actually see ------------------------------
@@ -1118,6 +1196,52 @@ swap_service() {
   wait_healthy "$service"
 }
 
+# Which port each of `compose.voice.yml`'s two services answers on.
+voice_port() { if [[ "$1" == voice-a ]]; then echo 8200; else echo 8201; fi; }
+
+# A loop that is finishing its calls answers 503, so this is "would it take a call".
+voice_takes_calls() {
+  curl -fsS --max-time 5 "http://127.0.0.1:$(voice_port "$1")/healthz" >/dev/null 2>&1
+}
+
+start_voice() {
+  local service=$1 attempt
+  step "start $service"
+  # If this one is still finishing calls from the deploy before, compose waits for it.
+  voice_compose up -d --no-build --no-deps "$service"
+  for (( attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++ )); do
+    if voice_takes_calls "$service"; then log "$service takes calls"; return 0; fi
+    sleep "$HEALTH_INTERVAL_S"
+  done
+  die "$service never became healthy on port $(voice_port "$service"). A loop that was running
+     before this deploy still is, and still answers calls.
+     Logs:  docker compose -f $VOICE_COMPOSE_FILE logs --tail=200 $service
+     Then:  runbooks/voice-worker.md"
+}
+
+# NOT `swap_service`. That recreates a container in place, and a call is a socket held by the
+# container: the calls on it would end, and new ones would be refused while it was away. The new
+# loop starts beside the old one and nginx sends calls to whichever takes them
+# (infra/nginx/voice.conf.template). SIGTERM makes the old one refuse new calls, finish the ones
+# it has and leave; Docker does not restart a container it was asked to signal. The deploy does
+# not wait for it, because a call may last longer than anyone should hold the host lock.
+deploy_voice() {
+  local old new
+  if voice_takes_calls voice-a && voice_takes_calls voice-b; then
+    log "both loops are running (more calls than one process carries): one at a time, each
+     waiting for its calls to end"
+    start_voice voice-a
+    start_voice voice-b
+    return 0
+  fi
+  if voice_takes_calls voice-a; then old=voice-a; new=voice-b; else old=voice-b; new=voice-a; fi
+  start_voice "$new"
+  if [[ -n "$(voice_compose ps -q --status running "$old")" ]]; then
+    voice_compose kill -s SIGTERM "$old"
+    log "$old takes no new calls and leaves when its own have ended"
+  fi
+}
+
 deploy_web() {
   step "deploy web (pm2)"
   # Next.js runs on the host under pm2, not in Compose (DEPLOYMENT §1). `next build`
@@ -1269,6 +1393,16 @@ render_nginx() {
   # only valid there, which is the whole reason the origin decision could not stay in
   # `snippets/calevate-origin.conf` (see that file, and origin-trust.conf.template).
   envsubst "$subst" < "$ROOT/infra/nginx/origin-trust.conf.template"  > "$staging/calevate-origin-trust.conf"
+  # Only where the call loop runs: its name needs a DNS record and a place on the certificate
+  # that no other server has.
+  if voice_worker_here; then
+    if [[ -r "$leaf" ]] && command -v openssl >/dev/null \
+       && ! openssl x509 -checkhost "voice.$ROOT_DOMAIN" -noout -in "$leaf" | grep -q 'does match'; then
+      die "the certificate at $leaf does not cover voice.$ROOT_DOMAIN, so every call to our own
+     loop would be refused at the edge. Add the name to it (runbooks/voice-worker.md)."
+    fi
+    envsubst "$subst" < "$ROOT/infra/nginx/voice.conf.template" > "$staging/calevate-voice.conf"
+  fi
 
   # An unsubstituted placeholder means a variable was added to a template and not to the
   # list above. nginx would accept the literal `${FOO}` in many positions and fail in
@@ -1425,6 +1559,7 @@ post_deploy_prune() {
   # just created.
   reclaim_routine "$COMPOSE_PROJECT"
   reclaim_app_image_tags "$IMAGE_REPO" "$IMAGE_KEEP"
+  if voice_worker_here; then reclaim_app_image_tags "$VOICE_IMAGE_REPO" "$IMAGE_KEEP"; fi
 }
 
 summary() {
@@ -1505,6 +1640,7 @@ fi
 sweep_tombstones
 reclaim_disk
 build_images
+if in_plan voice-worker; then build_voice_image; fi
 if [[ -n "$(python_services_in_plan)" ]]; then
   verify_bootstrap_env
   run_migrations
@@ -1559,6 +1695,10 @@ if (( ${#settle[@]} )); then wait_settled "${settle[@]}"; fi
 for component in api voice-runtime; do
   if in_plan "$component"; then swap_service "$component"; fi
 done
+
+# After the api and the receiver it talks to. Each side ignores what it does not know in what it
+# is sent (`calevate_shared.voice_session`), so the order is a preference and not a need.
+if in_plan voice-worker; then deploy_voice; fi
 
 if in_plan web; then deploy_web; fi
 

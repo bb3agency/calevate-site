@@ -39,6 +39,8 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
+import { SpeechFixes } from "./SpeechFixes";
+
 const STATE_LABELS: Record<PlatformMistakeState, string> = {
   back: "Back after the fix",
   fixing: "Not fixed yet",
@@ -221,6 +223,7 @@ export function CallMistakesScreen() {
         </Section>
       )}
       {access.refused ? null : <ScriptFixes />}
+      {access.refused ? null : <SpeechFixes />}
       {fixing ? <MarkFixedDialog mistake={fixing} onClose={() => setFixing(null)} /> : null}
     </div>
   );

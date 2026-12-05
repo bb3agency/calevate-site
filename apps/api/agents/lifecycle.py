@@ -67,6 +67,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,6 +94,7 @@ from apps.api.agents.own_model import refuse_own_model_choice
 from apps.api.agents.service import (
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     publish_agent,
+    publishes_where_it_works,
     refuse_call_cap_out_of_range,
     retire_in_call_actions,
     route_inbound_numbers,
@@ -530,11 +532,17 @@ async def _check_engine_choice(
         session,
         get_engine(),
         voice_id=voice[1] if voice[0] else held[0],
-        model_id=model[1] if model[0] else held[1],
+        # The held model is the engine's own only where the engine has models of its own.
+        model_id=model[1]
+        if model[0]
+        else None
+        if get_engine().name in OWN_KEY_ENGINES
+        else held[1],
         held_voice_id=held[0],
     )
 
 
+@publishes_where_it_works
 async def update_agent(
     session: AsyncSession,
     *,

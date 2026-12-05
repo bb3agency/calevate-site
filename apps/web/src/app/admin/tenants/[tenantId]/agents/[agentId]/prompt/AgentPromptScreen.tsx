@@ -278,6 +278,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
                     agentId={agentId}
                     slug={slug}
                     write={write}
+                    engine={agent?.engine ?? undefined}
                     pending={pending.data}
                     hasAScript={history.data === undefined ? undefined : history.data.length > 0}
                     isLoading={tenant.isLoading || pending.isLoading || history.isLoading}

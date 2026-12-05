@@ -7,6 +7,7 @@ import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import type { AttentionItem, AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { lookup } from "@/lib/lookup";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * Per-kind label, dot, action and urgency. Plain words, not system nouns ("Call blocked",
@@ -39,6 +40,13 @@ export const KIND_COPY: Record<AttentionKind, { label: string; dot: string; acti
   rights_request_due: { label: "Customer data request due", dot: "bg-warn", action: "Answer it", rank: 2 },
 };
 
+/** Where one cause of a kind has a fix of its own, the words its button says. */
+const RULE_ACTION: Record<string, string> = {
+  number_not_on_carrier: "Get a number",
+  a2p_declaration_missing: "Confirm the number",
+  a2p_number_undeclared: "Confirm the number",
+};
+
 /** Most urgent first, newest first within one kind. An unknown kind sorts after the known ones. */
 export function byUrgency(items: AttentionItem[]): AttentionItem[] {
   const rank = (item: AttentionItem) => lookup(KIND_COPY, item.kind)?.rank ?? Object.keys(KIND_COPY).length;
@@ -65,7 +73,7 @@ export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
     <>
       <span className="inline-flex items-center gap-1.5 text-meta text-ink-muted">
         <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${copy?.dot ?? "bg-ink-faint"}`} />
-        {copy ? kindLabel(item.kind, stageLabel) : item.kind.replace(/_/g, " ")}
+        {copy ? kindLabel(item.kind, stageLabel) : plainWords(item.kind)}
         <span aria-hidden>·</span>
         <span className="whitespace-nowrap font-semibold text-ink">{formatIST(item.occurred_at)}</span>
       </span>
@@ -92,7 +100,7 @@ export function Row({ item, to }: { item: AttentionItem; to: string | null }) {
           it (one target per row), so it is not a second control. */}
       {to && copy && (
         <span className={`${SECONDARY_BUTTON_SM} pointer-events-none self-start sm:self-center`}>
-          {copy.action}
+          {lookup(RULE_ACTION, item.rule ?? "") ?? copy.action}
           <ChevronRight aria-hidden className="h-3.5 w-3.5" />
         </span>
       )}

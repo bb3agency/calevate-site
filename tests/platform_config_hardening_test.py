@@ -314,7 +314,7 @@ def test_the_webhook_url_reaches_live_agents_and_the_engine_needs_an_operator() 
     assert pc.applies_rule("webhook_base_url").applies == pc.LIVE_AGENTS
     engine = pc.applies_rule("engine")
     assert engine.applies == pc.OPERATOR_STEP
-    assert "publish" in (engine.caveat or "").lower()
+    assert "switch engine" in (engine.caveat or "").lower()
 
 
 def test_a_string_field_with_a_pattern_is_not_rendered_as_money() -> None:

@@ -193,6 +193,25 @@ async def test_redis_outage_fails_towards_recording(monkeypatch: Any) -> None:
 #: client's tenant-scoped rows — otherwise the entry is an exemption for exactly the case
 #: SEC-COMP §5 asks the ledger to hold.
 _NOT_A_PER_TENANT_READ: dict[str, str] = {
+    # The five below name an ENGINE in the path, not a client (D-1097). Founder, 3 Dec 2026:
+    # opening them is not logged, though two show client names beside an agent or a number.
+    "GET /v1/admin/numbers/accounts/{engine}/held": (
+        "numbers our own account holds there and NO client has, read live from the platform"
+    ),
+    "GET /v1/ops/engine-setup/{engine}/voices": (
+        "that engine's voices in the platform catalogue, which belongs to no tenant"
+    ),
+    "GET /v1/ops/engine-setup/{engine}/voices/sample": (
+        "one catalogue voice speaking our own sample sentence on our own key"
+    ),
+    "GET /v1/ops/engine-setup/{engine}/agents": (
+        "which agents work on that engine, across clients: agent and client names, as the "
+        "client directory shows, and nothing said on a call"
+    ),
+    "GET /v1/ops/engine-setup/{engine}/left": (
+        "what our records still hold on an engine that closed, across clients: names, numbers "
+        "and counts, and nothing said on a call"
+    ),
     "GET /v1/ops/spoken-style/{language}": (
         "the path names a LANGUAGE, not a client: it reads the platform's spoken-style "
         "word list and its review history (D-744), which belong to no tenant"

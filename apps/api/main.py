@@ -227,6 +227,7 @@ def _mount_routers(application: FastAPI) -> None:
         global_router as global_dnc_router,
     )
     from apps.api.compliance.outbound_pledge_routes import router as outbound_pledge_router
+    from apps.api.compliance.processor_erasure_routes import router as vendor_deletions_router
     from apps.api.compliance.registration_routes import router as dlt_registration_router
     from apps.api.compliance.rights_desk_routes import router as rights_desk_router
     from apps.api.compliance.tenant_erasure_routes import router as tenant_erasure_router
@@ -278,6 +279,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.engine_minute_routes import cost_router as ops_cost_attestations_router
     from apps.api.ops.engine_minute_routes import router as ops_engine_minute_prices_router
     from apps.api.ops.engine_model_band_routes import router as ops_engine_model_bands_router
+    from apps.api.ops.engine_setup_routes import router as ops_engine_setup_router
+    from apps.api.ops.engine_switch_routes import router as ops_engine_switch_router
     from apps.api.ops.fx_routes import router as ops_fx_router
     from apps.api.ops.hosted_voice_routes import router as ops_hosted_voice_router
     from apps.api.ops.in_call_data_use_routes import router as ops_in_call_data_use_router
@@ -314,6 +317,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.whatsapp.routes import router as whatsapp_router
     from apps.api.worker.engine_actions import router as engine_actions_router
     from apps.api.worker.engine_lookups import router as engine_lookups_router
+    from apps.api.worker.voice_routes import router as voice_worker_router
 
     application.include_router(tenancy_router)
     # D-170's first-party authentication. Mounted unconditionally and gated per request by
@@ -480,6 +484,9 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(engine_actions_router)
     # The caller lookup the same engine asks before its agent answers (D-716).
     application.include_router(engine_lookups_router)
+    # Our own call loop's door (D-1097), under the same prefix: it authenticates with its
+    # one standing secret, and the call with a claim we signed.
+    application.include_router(voice_worker_router)
     # The in-app AI copilot (`apps/api/copilot/`). Its own literal `/v1/copilot` prefix,
     # which collides with nothing above, so mount order is not load-bearing here — unlike
     # `engine_catalogue_router`, whose literal segment lives under `/v1/agents/`.
@@ -690,6 +697,9 @@ def _mount_routers(application: FastAPI) -> None:
     # Whether the voice engine is answering: the operator panel, and the client read behind
     # the "calls are paused" banner and the paused test-call button.
     application.include_router(ops_engine_health_router)
+    application.include_router(ops_engine_switch_router)
+    application.include_router(ops_engine_setup_router)
+    application.include_router(vendor_deletions_router)
     application.include_router(phone_service_router)
     # The per-minute ENGINE price (D-678): an engine that reports no cost per call is
     # metered only at a rate an operator attested (`billing/engine_minutes.py`).

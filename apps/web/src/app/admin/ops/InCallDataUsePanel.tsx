@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { BadgeCheck, ShieldCheck, TriangleAlert } from "lucide-react";
 
+import { PanelFrame } from "@/app/admin/ops/PanelFrame";
 import { AttestForm } from "@/app/admin/ops/DashboardDataUsePanel";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
-import { Section } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import { providerLabel } from "@/lib/api/llmModels";
 import { useAttestInCallDataUse, useInCallDataUse, type InCallDataUse } from "@/lib/api/opsInCallDataUse";
@@ -20,7 +20,14 @@ type Access = { allowed: boolean; reason: string | null };
  * beside it, with its own statement and step-up; our own model's checklist reads this one.
  * Loading, unreadable, forbidden and read, as the dashboard panel renders them.
  */
-export function InCallDataUsePanel({ access }: { access: Access }) {
+export function InCallDataUsePanel({
+  access,
+  titled = true,
+}: {
+  access: Access;
+  /** False where the step around it already says what it is. */
+  titled?: boolean;
+}) {
   const query = useInCallDataUse();
 
   if (isForbidden(query.error)) {
@@ -37,8 +44,8 @@ export function InCallDataUsePanel({ access }: { access: Access }) {
   }
 
   return (
-    <Section
-      title="In-call data use"
+    <PanelFrame
+      title={titled ? "In-call data use" : null}
       description="Our own model stays off until its vendor terms are recorded here."
       info={
         <p>
@@ -49,7 +56,6 @@ export function InCallDataUsePanel({ access }: { access: Access }) {
         </p>
       }
     >
-      <div className="space-y-4">
         {query.error != null && <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />}
         {query.error == null && !query.data && <Skeleton rows={2} label="Reading the in-call attestation" />}
         {query.data && (
@@ -61,8 +67,7 @@ export function InCallDataUsePanel({ access }: { access: Access }) {
             ))}
           </ul>
         )}
-      </div>
-    </Section>
+    </PanelFrame>
   );
 }
 

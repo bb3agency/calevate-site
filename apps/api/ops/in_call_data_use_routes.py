@@ -44,7 +44,8 @@ from apps.api.ops.model_pricing import (
 
 router = APIRouter(prefix="/v1/ops/in-call-data-use", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 DataUseOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 ProviderId = Annotated[str, Path(max_length=48, pattern=r"^[a-z][a-z0-9_]*$")]
 

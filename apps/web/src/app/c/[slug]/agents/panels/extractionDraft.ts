@@ -114,7 +114,20 @@ export function blankRow(): DraftRow {
 /** The key a row will actually be saved under: derived from the label for an untouched new row. */
 export function effectiveKey(row: DraftRow): string {
   if (!row.isNew) return row.key;
-  return row.keyTouched ? row.key : slugifyKey(row.label);
+  if (row.keyTouched) return row.key;
+  // A name with no Latin letters (a Telugu label) slugs to nothing, and the owner never sees
+  // the key, so it is derived from the name instead of refusing a name they cannot change.
+  return slugifyKey(row.label) || (row.label.trim() ? `detail_${nameHash(row.label.trim())}` : "");
+}
+
+/** A short, stable base-36 digest of a name (FNV-1a), so the same name keeps the same key. */
+function nameHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const ch of text) {
+    hash ^= ch.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 /** Draft rows → the wire list a PUT carries. `enum_values` is null for every non-enum type. */
@@ -157,7 +170,7 @@ export function canonical(fields: AgentExtractionField[]): string {
  */
 export function clientValidationError(rows: DraftRow[]): string | null {
   if (rows.some((row) => row.isNew && !KEY_RE.test(effectiveKey(row)))) {
-    return "An id must start with a letter, then letters, numbers or _.";
+    return "Give every detail a name.";
   }
   if (rows.some((row) => row.type === "enum" && parseEnumValues(row.enumText).length === 0)) {
     return "A “one of a set list” variable needs at least one option.";

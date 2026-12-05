@@ -272,8 +272,12 @@ class PgVectorRetriever:
         max_k=20,
     )
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, words_only: bool = False) -> None:
+        """`words_only` asks no model for the question's meaning and ranks on its words alone:
+        weaker, free, and answered in the time of one indexed read (the in-call search's
+        second answer, `worker/in_call_knowledge`)."""
         self._session = session
+        self._words_only = words_only
 
     async def _question_vector(self, request: RetrievalRequest) -> list[float] | None:
         """The question as a vector, metered under this surface's own feature name.
@@ -305,7 +309,7 @@ class PgVectorRetriever:
         if missing is not None and not request.allow_degrade:
             require_tier(request.tier, provider=self)
 
-        vector = await self._question_vector(request)
+        vector = None if self._words_only else await self._question_vector(request)
         # `SET LOCAL`, inside the caller's transaction, for the pooled-connection reason in
         # the module docstring. It reverts at COMMIT or ROLLBACK whichever way this goes.
         await self._session.execute(text(f"SET LOCAL hnsw.ef_search = {_EF_SEARCH}"))

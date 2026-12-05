@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_NUMBERS } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { CALL_WORDS } from "./fixtures/callWords";
@@ -143,6 +144,8 @@ import ClientRealmLayout from "@/app/c/[slug]/layout";
 import DashboardPage from "@/app/c/[slug]/page";
 import PerformancePage from "@/app/c/[slug]/performance/page";
 import QualityPage from "@/app/c/[slug]/quality/page";
+import EngineSetupPage from "@/app/admin/ops/engine/[engine]/page";
+import EngineSwitchPage from "@/app/admin/ops/engine/page";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import QaSamplingPage from "@/app/admin/qa-sampling/page";
 import QaSampleReviewPage from "@/app/admin/qa-sampling/[sampleId]/page";
@@ -866,6 +869,7 @@ const AGENT = {
   recording_notice_line: "This call is being recorded.",
   caller_memory_notice_line: "I keep a short note of what you ask about.",
   caller_memory_enabled: false,
+  caller_memory_available: true,
   recording_notice_enabled: true,
   opening_line:
     "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.",
@@ -946,6 +950,7 @@ const AGENT_MISTAKE = {
   state: "back",
 } as const;
 const AGENT_MISTAKES = {
+  shown: 3,
   window_days: 30,
   items: [
     AGENT_MISTAKE,
@@ -2571,8 +2576,12 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         // On a turn that is on screen, so the card and its jump button are swept.
         mistakes: [
+          { kind: "brackets", label: "Read out something in brackets", instead: "Say each name once.", turn_idx: 0, fix: "in_script" },
           { kind: "said_again", label: "Said the same line again", instead: "Ask once in other words.", turn_idx: 0, fix: "told" },
+          { kind: "too_long", label: "Said too much in one turn", instead: "Say one or two short sentences.", turn_idx: 0, fix: "told" },
         ],
+        mistakes_shown: 2,
+        mistakes_script: { kind: "campaign", id: "camp-1", name: "App set-up" },
         // "Where the call got to", a done step jumping to a turn on screen, so it is swept too.
         steps: [
           { step: 1, name: "Remembers the app", state: "reached", turn_idx: 0 },
@@ -3310,7 +3319,7 @@ const CLIENT_SCREENS: Screen[] = [
       [`/v1/campaigns/${CAMPAIGN.id}/notes`]: notesFixture(),
       [`/v1/campaigns/${CAMPAIGN.id}/team-alert`]: jobTeamAlert("campaign", CAMPAIGN.id),
       [`/v1/campaigns/${CAMPAIGN.id}/test-calls`]: [
-        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },
+        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false, can_end: false },
       ],
       [`/v1/campaigns/${CAMPAIGN.id}/test-numbers`]: { numbers: ["+919876543210"] },
       // People: nobody left out of this campaign (W6.2).
@@ -3392,9 +3401,10 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/calls/call-2": {
         steps: [{ step: 1, name: "Greets", state: "reached", turn_idx: 1 }],
         mistakes: [{ kind: "said_again", label: "Said the same line again", instead: "", turn_idx: 3, fix: "told" }],
+        mistakes_shown: 3,
       },
       [`/v1/inbound-lines/${INBOUND_LINE.id}/test-calls`]: [
-        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false },
+        { call_id: "call-2", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: false, can_end: false },
       ],
       "/v1/agents": [AGENT],
       "/v1/kb/notes": {
@@ -4518,7 +4528,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     gender: null,
     languages: ["te-IN", "hi-IN", "en-IN"],
     description: "Warm and calm",
-    language_note: "Speaks the agent's language, with an accent: Telugu.",
+    language_note: "Its own language is Telugu. It speaks others with that accent.",
     state: "enabled",
     added: true,
     offered: true,
@@ -4954,6 +4964,34 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
+    // The engine switch (D-1097) with the most on it: the engine in use not answering, a
+    // paused run with an agent it could not move, one engine ready and one that is not.
+    file: "admin/ops/engine/page.tsx",
+    realm: "admin",
+    element: () => <EngineSwitchPage />,
+    routes: {
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
+    },
+  },
+  {
+    file: "admin/ops/engine/[engine]/page.tsx",
+    realm: "admin",
+    element: () => <EngineSetupPage params={Promise.resolve({ engine: "pipecat" })} />,
+    routes: {
+      "/v1/admin/me": {
+        ...ADMIN_ME,
+        permissions: [...ADMIN_ME.permissions, "platform:config", "platform:secrets"],
+      },
+      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-setup/pipecat/voices": SETUP_VOICES,
+      "/v1/ops/engine-setup/pipecat/agents": SETUP_AGENTS,
+      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, documents: 1, numbers: 1, numbers_in_use: 1 },
+      "/v1/ops/config": OPS_CONFIG,
+      "/v1/ops/secrets": OPS_SECRETS,
+    },
+  },
+  {
     // PLANNED MAINTENANCE. Swept in the state an operator opens it in most often — a
     // window already DRAINING — because that is the state with the most on the screen:
     // the live counts, the deadline, the amendment form and both stop buttons. An
@@ -5045,6 +5083,11 @@ const ADMIN_SCREENS: Screen[] = [
     routes: {
       "/v1/admin/me": ADMIN_ME,
       "/v1/ops/platform": PLATFORM,
+      "/v1/ops/vendor-deletions": {
+        waiting: [{ task_id: "task-1", tenant_id: "t1", client: "Acme Motors", processor: "voice_engine_manual", holder: "Bolna", scope: "one_person", ask: "Please delete these calls.", vendor_refs: ["exec_one"], status: "open", opened_at: "2026-12-01T06:00:00Z", due_at: "2026-12-31T06:00:00Z", requested_at: null, vendor_reference: null, answered_at: null, note: null }],
+        answered: [],
+        answered_shown_days: 90,
+      },
       // The voice platform's business details (D-691), in the state that renders the most:
       // a rejected application with its review note.
       "/v1/admin/numbers/engine/business-details": {
@@ -5099,8 +5142,8 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-minute-prices": {
         as_of: "2026-10-02T06:30:00Z",
         prices: [
-          { engine: "thinnest", rate_key: "platform", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: null },
-          { engine: "thinnest", rate_key: "standard", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "plan page, 1 Oct 2026", billable: true, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: "2.0472" },
+          { engine: "thinnest", rate_key: "platform", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
+          { engine: "thinnest", rate_key: "standard", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "plan page, 1 Oct 2026", billable: true, billed_in_seconds: 30, sold_as: null, topup_fee_percent: "2.36", inr_per_min_with_fee: "2.0472", published_parts: [], published_total_inr: null },
         ],
         costs: [
           { subject: "thinnest_topup_fee", label: "ThinnestAI wallet top-up fee", unit: "percent", value: "2.36", effective_from: "1970-01-01T00:00:00Z", attested_at: "2026-10-20T00:00:00Z", source_note: "ThinnestAI email, 12 Oct 2026" },
@@ -5280,6 +5323,7 @@ const ADMIN_SCREENS: Screen[] = [
           { kind: "opened_again", label: "Greeted the caller again in the middle of the call", calls_7d: 0, calls_30d: 1, accounts_30d: 1, calls_since_fix: 0, last_seen_at: "2026-08-01T04:30:00Z", fixed_at: "2026-08-05T04:30:00Z", fix_note: "Greet once.", fixed_by: null, state: "fixed" },
         ],
       },
+      "/v1/ops/call-mistakes/speech-heals?limit=101": { window_days: 30, items: [] },
       "/v1/ops/call-mistakes/fixes?limit=101": {
         window_days: 30,
         items: [
@@ -5586,6 +5630,7 @@ const ADMIN_SCREENS: Screen[] = [
       // page and therefore the only thing with a label for axe to judge.
       // A voice platform that rents numbers in its own console (D-678), so the panel that
       // lists them and its steps is part of what axe judges.
+      "/v1/admin/numbers/accounts": [],
       "/v1/admin/numbers/tenants/t1/engine": {
         managed_in_engine_console: true,
         platform: "ThinnestAI",
@@ -6020,6 +6065,7 @@ const ADMIN_SCREENS: Screen[] = [
         model: "sonic-2",
         dictionary_id: null,
         options: {
+          not_followed: [],
           speed_min: "0.6",
           speed_max: "1.5",
           speed_step: "0.01",

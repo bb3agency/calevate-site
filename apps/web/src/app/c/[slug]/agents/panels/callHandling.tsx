@@ -39,6 +39,7 @@ import { GiveCallersTimeRow } from "@/components/giveCallersTimeRow";
 import { SettingRows } from "@/components/console/settingRow";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import {
+  callsFollow,
   inheritLabels,
   openingWaitMs,
   othersWithOwn,
@@ -99,6 +100,8 @@ export function AgentCallHandlingRows({
   }
   const data = state.data;
   const labels = inheritLabels(data);
+  // Where calls always open at once, the row says so and offers nothing to change.
+  const waits = callsFollow(data.bounds, "waits_for_hello");
   const calevate = platformLabels(data.bounds);
   // Without the account read there is no count to state, so "All my agents" waits for it
   // rather than offering a change whose reach it cannot say.
@@ -158,15 +161,15 @@ export function AgentCallHandlingRows({
           onSave={(next, done, scope) => send("hang-up", { end_call_on_finish: next }, done, scope)}
         />
         <OpeningWaitsRow
-          on={data.opening_waits_for_caller}
+          on={waits && data.opening_waits_for_caller}
           waitMs={openingWaitMs(data)}
-          canChange={write.allowed}
+          canChange={write.allowed && waits}
           status={rowStatus("opening")}
           waitingFor={waiting("opening")}
           error={failed("opening")}
           onSave={(next, done) => send("opening", { opening_waits_for_caller: next }, done, "agent")}
         />
-        {data.opening_waits_for_caller && data.bounds.opening_wait_available && (
+        {waits && data.opening_waits_for_caller && data.bounds.opening_wait_available && (
           <OpeningWaitRow
             idPrefix={`agent-${agentId}`}
             effective={openingWaitMs(data)}
@@ -201,40 +204,44 @@ export function AgentCallHandlingRows({
             save.mutate({ scope, changes }, { onSuccess: done });
           }}
         />
-        <FillerDelayRow
-          idPrefix={`agent-${agentId}`}
-          effective={data.thinking_delay_ms_effective}
-          source={data.thinking_delay_ms_source}
-          own={data.thinking_delay_ms}
-          inheritLabel={labels.fillerDelay}
-          minMs={data.bounds.thinking_delay_min_ms}
-          maxMs={data.bounds.thinking_delay_max_ms}
-          canChange={write.allowed}
-          status={rowStatus("filler-delay")}
-          waitingFor={waiting("filler-delay")}
-          error={failed("filler-delay")}
-          scope={offer("filler-delay", calevate.fillerDelay)}
-          onSave={(next, done, scope) =>
-            send("filler-delay", { thinking_delay_ms: next }, done, scope)
-          }
-        />
-        <ReaskRow
-          idPrefix={`agent-${agentId}`}
-          effective={data.reask_after_ms_effective}
-          source={data.reask_after_ms_source}
-          own={data.reask_after_ms}
-          inheritLabel={labels.reask}
-          minMs={data.bounds.reask_after_min_ms}
-          maxMs={data.bounds.reask_after_max_ms}
-          stepMs={data.bounds.reask_after_step_ms}
-          seedMs={data.bounds.platform_reask_after_ms}
-          canChange={write.allowed}
-          status={rowStatus("reask")}
-          waitingFor={waiting("reask")}
-          error={failed("reask")}
-          scope={offer("reask", calevate.reask)}
-          onSave={(next, done, scope) => send("reask", { reask_after_ms: next }, done, scope)}
-        />
+        {callsFollow(data.bounds, "filler_lines") && (
+          <FillerDelayRow
+            idPrefix={`agent-${agentId}`}
+            effective={data.thinking_delay_ms_effective}
+            source={data.thinking_delay_ms_source}
+            own={data.thinking_delay_ms}
+            inheritLabel={labels.fillerDelay}
+            minMs={data.bounds.thinking_delay_min_ms}
+            maxMs={data.bounds.thinking_delay_max_ms}
+            canChange={write.allowed}
+            status={rowStatus("filler-delay")}
+            waitingFor={waiting("filler-delay")}
+            error={failed("filler-delay")}
+            scope={offer("filler-delay", calevate.fillerDelay)}
+            onSave={(next, done, scope) =>
+              send("filler-delay", { thinking_delay_ms: next }, done, scope)
+            }
+          />
+        )}
+        {callsFollow(data.bounds, "reask") && (
+          <ReaskRow
+            idPrefix={`agent-${agentId}`}
+            effective={data.reask_after_ms_effective}
+            source={data.reask_after_ms_source}
+            own={data.reask_after_ms}
+            inheritLabel={labels.reask}
+            minMs={data.bounds.reask_after_min_ms}
+            maxMs={data.bounds.reask_after_max_ms}
+            stepMs={data.bounds.reask_after_step_ms}
+            seedMs={data.bounds.platform_reask_after_ms}
+            canChange={write.allowed}
+            status={rowStatus("reask")}
+            waitingFor={waiting("reask")}
+            error={failed("reask")}
+            scope={offer("reask", calevate.reask)}
+            onSave={(next, done, scope) => send("reask", { reask_after_ms: next }, done, scope)}
+          />
+        )}
       </SettingRows>
     </div>
   );

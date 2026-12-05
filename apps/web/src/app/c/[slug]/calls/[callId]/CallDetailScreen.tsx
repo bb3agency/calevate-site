@@ -455,7 +455,7 @@ export function CallDetailScreen({
             }
           />
           <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
-          <CardBoundary name="Captured details">
+          <CardBoundary name="What they told you">
             <CapturedDetails detail={detail} />
           </CardBoundary>
           <CardBoundary name="Team notes">
@@ -541,7 +541,12 @@ export function CallDetailScreen({
           )}
           {mistakes.length > 0 && (
             <CardBoundary name="Mistakes on this call">
-              <CallMistakesCard mistakes={mistakes} turnsOnScreen={new Set(turns.map((turn) => turn.idx))} />
+              <CallMistakesCard
+                mistakes={mistakes}
+                shown={detail.mistakes_shown}
+                script={detail.mistakes_script}
+                turnsOnScreen={new Set(turns.map((turn) => turn.idx))}
+              />
             </CardBoundary>
           )}
           {moments.length > 0 && (

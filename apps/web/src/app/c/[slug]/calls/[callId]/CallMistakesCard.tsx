@@ -1,41 +1,63 @@
 "use client";
 
+import { useId, useState } from "react";
+
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { callMistakeFix, type CallMistake } from "@/lib/api/callMistakes";
+import { AskAssistant } from "@/components/copilot/AskAssistant";
+import {
+  AGENT_SPEECH_LINE,
+  callMistakeFix,
+  fixInScriptPrompt,
+  isAgentSpeech,
+  type CallMistake,
+} from "@/lib/api/callMistakes";
+import type { components } from "@/lib/api/schema";
+
+type FixScript = components["schemas"]["CallFixScriptOut"];
 
 /**
- * "What went wrong on this call" (D-949): the mistakes the agent made on this call, each one
- * we fix, so no row asks the owner to act. Each says what was done since: the script it was
- * spoken from fixed by Pip, being fixed, or else that our team has been told. A row whose
- * transcript line is on screen jumps to it. Hidden when empty (the screen decides).
+ * "What went wrong on this call" (D-949, D-1091): the few mistakes most worth the owner's
+ * attention (the server's order and count: one a line of the call's script still causes
+ * first, with "Fix in script", then the most serious and most frequent), the rest behind
+ * "Show all". A mistake no script line causes is how the agent speaks, which our team fixes:
+ * the card says so once, not beside each row. A row whose transcript line is on screen jumps
+ * to it. Hidden when empty (the screen decides).
  */
 export function CallMistakesCard({
   mistakes,
+  shown,
+  script,
   turnsOnScreen,
 }: {
   mistakes: readonly CallMistake[];
+  /** How many rows show before "Show all" (`CallDetailOut.mistakes_shown`). */
+  shown: number;
+  /** Where an `in_script` mistake is fixed (`CallDetailOut.mistakes_script`). */
+  script: FixScript | null;
   /** The transcript turns being shown, by `idx`: a row can only jump to one of these. */
   turnsOnScreen: ReadonlySet<number>;
 }) {
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  const visible = all ? mistakes : mistakes.slice(0, Math.max(1, shown));
+  const more = mistakes.length > visible.length || all;
+  const ours = mistakes.some((m) => isAgentSpeech(m.fix));
+
   return (
     <Section title="What went wrong on this call">
-      <ul
-        className="mt-1 divide-y divide-line"
-        aria-label="What went wrong on this call"
-      >
-        {mistakes.map((mistake) => {
+      <ul id={listId} className="mt-1 divide-y divide-line" aria-label="What went wrong on this call">
+        {visible.map((mistake) => {
           const fix = callMistakeFix(mistake.fix);
           return (
             <li
               key={`${mistake.kind}-${mistake.turn_idx}`}
-              className="py-2.5 first:pt-0"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 first:pt-0"
             >
-              <p className="text-body text-ink [overflow-wrap:anywhere]">
+              <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
                 {mistake.label}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
-                <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {turnsOnScreen.has(mistake.turn_idx) ? (
                   <button
                     type="button"
@@ -46,11 +68,33 @@ export function CallMistakesCard({
                     Show where
                   </button>
                 ) : null}
+                {mistake.fix === "in_script" && script ? (
+                  <AskAssistant
+                    label="Fix in script"
+                    prompt={fixInScriptPrompt(script, mistake.label)}
+                  />
+                ) : fix ? (
+                  <StatusPill tone={fix.tone}>{fix.words}</StatusPill>
+                ) : null}
               </div>
             </li>
           );
         })}
       </ul>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {ours ? <p className="text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p> : <span />}
+        {more ? (
+          <button
+            type="button"
+            className={`${TEXT_ACTION_SM} -mx-2`}
+            aria-expanded={all}
+            aria-controls={listId}
+            onClick={() => setAll((current) => !current)}
+          >
+            {all ? "Show fewer" : `Show all ${mistakes.length}`}
+          </button>
+        ) : null}
+      </div>
     </Section>
   );
 }

@@ -1,0 +1,807 @@
+"""The phone carriers our own call loop dials and answers on: Plivo and Exotel (D-1097).
+
+`ENGINE=pipecat` needs four things of a carrier: place a call whose audio goes to our loop,
+send a ringing number's audio there too, end a call, and rent and route numbers. Each carrier
+class here is those four and nothing else, so which one a deployment uses is the console
+setting `carrier` and no caller knows.
+
+VERIFIED-VENDOR-DOCS, read 2 Dec 2026, under `own-loop-findings/2026-12-02/`: Plivo
+`plivo/voice_api_calls.md`, `plivo/numbers_*.md`, `plivo/account_api_application.md`;
+Exotel `exotel/agentstream_connect-voice-ai.md`, `exotel/voice-v1_api-reference_*.md`,
+`exotel/exophones_api-reference_*.md`.
+
+WHO HANGS UP. Both carriers end a call when its audio stream closes: Plivo because
+`keepCallAlive` holds the call for the stream and nothing follows it in the document
+(`plivo/voice-agents_audio-streaming_xml_stream.md`, "Keep Call Alive"), Exotel because the
+stream is the whole call. So the loop needs no carrier credential: it closes its socket.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any, Final, Protocol
+from urllib.parse import quote
+
+import httpx
+from calevate_shared.engine import (
+    E164,
+    AvailableNumber,
+    NumberSearch,
+    NumberSpec,
+    ProvisionedNumber,
+)
+from calevate_shared.events import CallDirection, CallStatus
+from calevate_shared.voice_session import CarrierName
+from redis.exceptions import RedisError
+
+from apps.api.core.errors import ProblemError
+from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
+from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.reliability.call_claims import (
+    callback_address,
+    hand_over_address,
+    hand_over_claim,
+    placed_claim,
+    stream_address,
+    waiting_transfer_key,
+)
+from apps.api.reliability.engine_intake_keys import sign_call_claim
+
+#: How long a dialled phone rings before it counts as unanswered.
+RING_SECONDS: Final = 30
+#: How long a transfer left for the phone company to collect is kept. It asks as soon as our
+#: stream has closed.
+TRANSFER_WAITS_S: Final = 60
+
+
+@dataclass(frozen=True, slots=True)
+class CarrierEvent:
+    """What a carrier said about one call, in our words."""
+
+    carrier: CarrierName
+    carrier_call_id: str
+    status: CallStatus
+    terminal: bool
+    direction: CallDirection | None = None
+    from_number: str = ""
+    to_number: str = ""
+    #: Set only where the carrier states the zone: a bare clock time is nobody's instant.
+    answered_at: datetime | None = None
+    ended_at: datetime | None = None
+    duration_s: int | None = None
+    cause: str = ""
+    #: What became of the person a caller was put through to, where the call's own account has it.
+    person_status: str = ""
+    person_s: int | None = None
+
+
+def _instant(value: object) -> datetime | None:
+    """Plivo's call record states its offset ("2022-10-12 21:57:47+05:30"); its callbacks and
+    every Exotel time state none, so those are not read as instants."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return parsed.astimezone(UTC) if parsed.tzinfo else None
+
+
+def _seconds(value: object) -> int | None:
+    text = str(value).strip() if value is not None else ""
+    return int(text) if text.isdigit() else None
+
+
+def _usd(value: object) -> Decimal | None:
+    """Plivo's `monthly_rental_rate`, "Monthly rental fee in USD" (`plivo/numbers_phone-
+    numbers.md`); None when the row states none."""
+    try:
+        return None if value is None else Decimal(str(value))
+    except InvalidOperation:
+        return None
+
+
+def _digits(e164: str) -> str:
+    return "".join(ch for ch in e164 if ch.isdigit())
+
+
+def plus(number: object) -> str:
+    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0."""
+    digits = _digits(str(number or ""))
+    if not digits:
+        return ""
+    if digits.startswith("0") and len(digits) == 11:
+        digits = f"91{digits[1:]}"
+    elif len(digits) == 10:
+        digits = f"91{digits}"
+    return f"+{digits}"
+
+
+#: `CallStatus` on a Plivo callback (`plivo/voice_api_calls.md`), and Exotel's `Status`
+#: (`exotel/agentstream_connect-voice-ai.md`).
+_STATUSES: Final[dict[str, CallStatus]] = {
+    "queued": "queued",
+    "ringing": "ringing",
+    "in-progress": "in_progress",
+    "answered": "in_progress",
+    "completed": "completed",
+    "busy": "busy",
+    "no-answer": "no_answer",
+    "timeout": "no_answer",
+    "cancel": "failed",
+    "canceled": "failed",
+    "failed": "failed",
+}
+_OVER: Final = frozenset({"completed", "busy", "no_answer", "failed", "voicemail"})
+
+
+#: What Plivo's `HangupCauseName` says about a call nobody talked on
+#: (`plivo/voice_troubleshooting_hangup-causes.md`). Any other cause leaves the status as is.
+_PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
+    "busy line": "busy",
+    "busy everywhere": "busy",
+    "rejected": "busy",
+    "declined": "busy",
+    "no answer": "no_answer",
+    "ring timeout reached": "no_answer",
+    "destination out of service": "no_answer",
+}
+
+
+def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
+    """Plivo ends every call as `completed`, the unanswered ones too, and says what happened
+    in the cause."""
+    named = _PLIVO_CAUSES.get(cause.strip().lower())
+    if named is not None:
+        return named
+    return "no_answer" if stated == "completed" else stated
+
+
+def _direction(value: object) -> CallDirection | None:
+    word = str(value or "").lower()
+    if word.startswith("inbound"):
+        return "inbound"
+    return "outbound" if word.startswith("outbound") else None
+
+
+def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent | None:
+    """One status callback; None when it names no call or no status we know."""
+    person: tuple[str, int | None] = ("", None)
+    if carrier == "plivo":
+        call_id = str(fields.get("CallUUID") or fields.get("RequestUUID") or "")
+        status = _STATUSES.get(str(fields.get("CallStatus") or "").lower())
+        duration = _seconds(fields.get("Duration")) or _seconds(fields.get("BillDuration"))
+        cause = str(fields.get("HangupCauseName") or fields.get("HangupCause") or "")
+        if status in _OVER and not duration and not fields.get("AnswerTime"):
+            status = _plivo_unanswered(cause, status)
+        ended = None
+    else:
+        call_id = str(fields.get("CallSid") or "")
+        status = _STATUSES.get(str(fields.get("Status") or fields.get("CallStatus") or "").lower())
+        duration, person = _exotel_duration(fields), _exotel_person(fields)
+        cause, ended = "", None
+    if not call_id or status is None:
+        return None
+    return CarrierEvent(
+        carrier=carrier,
+        carrier_call_id=call_id,
+        status=status,
+        terminal=status in _OVER,
+        direction=_direction(fields.get("Direction")),
+        from_number=plus(fields.get("From") or fields.get("CallFrom")),
+        to_number=plus(fields.get("To") or fields.get("CallTo")),
+        ended_at=ended,
+        duration_s=duration,
+        cause=cause[:64],
+        person_status=person[0],
+        person_s=person[1],
+    )
+
+
+def _exotel_legs(fields: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    legs = fields.get("Legs")
+    return [
+        leg.get("Leg", leg)
+        for leg in (legs if isinstance(legs, list) else ())
+        if isinstance(leg, dict)
+    ]
+
+
+def _exotel_person(fields: Mapping[str, Any]) -> tuple[str, int | None]:
+    """What became of the person a caller was put through to: the call's second leg."""
+    legs = _exotel_legs(fields)
+    if len(legs) < 2:
+        return "", None
+    return str(legs[1].get("Status") or "").lower(), _seconds(legs[1].get("OnCallDuration"))
+
+
+def _exotel_duration(fields: Mapping[str, Any]) -> int | None:
+    """The answered seconds of the caller's leg. `ConversationDuration` is the time BOTH parties
+    were connected (`exotel/voice-v1_api-reference_status-callback.md`): nothing on some calls
+    into a stream, and only the person's part of a call that was put through."""
+    legs = _exotel_legs(fields)
+    if len(legs) > 1 and (own := _seconds(legs[0].get("OnCallDuration"))):
+        return own
+    talked = _seconds(fields.get("ConversationDuration"))
+    for leg in legs:
+        talked = talked or _seconds(leg.get("OnCallDuration"))
+    return talked or _seconds(fields.get("Duration")) or _seconds(fields.get("DialCallDuration"))
+
+
+class Carrier(Protocol):
+    name: CarrierName
+    #: How many times one caller can be put through, whatever the console allows.
+    most_transfers: int
+    #: The caller is moved by our loop closing its stream, and not by a request.
+    moves_on_close: bool
+
+    @property
+    def hands_over(self) -> bool:
+        """A live caller can be put through to a person's phone."""
+        ...
+
+    def ready(self) -> bool: ...
+
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
+        """`movable`: this caller may be put through to a person, so the call must be placed in a
+        way that allows it."""
+        ...
+
+    async def hang_up(self, carrier_call_id: str) -> bool: ...
+
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+    ) -> None: ...
+
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """The carrier's own record of a call, live or over; None when it holds none."""
+        ...
+
+    async def ping(self) -> None:
+        """Raises unless the carrier answers our account."""
+        ...
+
+    async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]: ...
+
+    async def buy(self, spec: NumberSpec) -> ProvisionedNumber: ...
+
+    async def release(self, e164: E164, ref: str) -> None: ...
+
+    async def numbers(self) -> Sequence[ProvisionedNumber]: ...
+
+    async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None: ...
+
+
+def _not_ready(name: str, *keys: str) -> ProblemError:
+    return ProblemError(
+        kind="dependency",
+        code="carrier_not_configured",
+        title="The phone line is not connected",
+        detail=f"Our {name} account is not set up here: {', '.join(keys)} missing.",
+        remediation=f"Add the {name} details to the account keys, then try again.",
+    )
+
+
+def _unusable(what: str) -> ProblemError:
+    return ProblemError(
+        kind="dependency",
+        code="engine_bad_response",
+        title="The phone company returned an unusable answer",
+        detail=what,
+        failure_stage="CORE_LOGIC",
+    )
+
+
+class _Http:
+    def __init__(self, client: httpx.AsyncClient | None) -> None:
+        self._given = client
+        self._client: httpx.AsyncClient | None = client
+        self._auth: tuple[str, str] | None = None
+
+    def for_auth(self, base: str, auth: tuple[str, str]) -> httpx.AsyncClient:
+        if self._given is not None:
+            return self._given
+        if self._client is None or self._auth != auth:
+            # A key saved in the console reaches the next call without a restart.
+            self._client = httpx.AsyncClient(base_url=base, auth=auth, timeout=REQUEST_TIMEOUT_S)
+            self._auth = auth
+        return self._client
+
+
+class PlivoCarrier:
+    name: CarrierName = "plivo"
+    hands_over = True
+    most_transfers = 3
+    moves_on_close = False
+
+    _BASE: Final = "https://api.plivo.com"
+    #: The one voice application our numbers point at; made on first use, found by name.
+    _APPLICATION: Final = "calevate-calls"
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._http = _Http(client)
+
+    def ready(self) -> bool:
+        cfg = get_settings()
+        return bool(cfg.plivo_auth_id and cfg.plivo_auth_token)
+
+    async def _request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
+        cfg = get_settings()
+        if not cfg.plivo_auth_id or not cfg.plivo_auth_token:
+            raise _not_ready("Plivo", "PLIVO_AUTH_ID", "PLIVO_AUTH_TOKEN")
+        return await vendor_request(
+            self._http.for_auth(self._BASE, (cfg.plivo_auth_id, cfg.plivo_auth_token)),
+            method,
+            f"/v1/Account/{cfg.plivo_auth_id}{path}",
+            engine="pipecat",
+            route=f"plivo:{route}",
+            **kwargs,
+        )
+
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
+        base = get_settings().webhook_base_url
+        answered = await self._request(
+            "POST",
+            "/Call/",
+            route="/Call/",
+            json={
+                "from": _digits(caller_id),
+                "to": _digits(to),
+                "answer_url": callback_address(base, "plivo", "answer", ref=ref),
+                "answer_method": "POST",
+                "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
+                "hangup_method": "POST",
+                "ring_timeout": RING_SECONDS,
+                "time_limit": time_limit_s,
+            },
+        )
+        call_id = answered.get("request_uuid")
+        if isinstance(call_id, list):
+            call_id = call_id[0] if call_id else None
+        if not isinstance(call_id, str) or not call_id:
+            raise _unusable("The phone company accepted a call without naming it.")
+        return call_id
+
+    async def hang_up(self, carrier_call_id: str) -> bool:
+        """End a call that is ringing or live; False when it was already over. A dial still
+        queued is cancelled through its request (`voice_api_calls.md`, "Cancel a Request")."""
+        safe = quote(carrier_call_id, safe="")
+        if not safe:
+            # "If call_uuid is not specified, all ongoing calls in the account will be
+            # disconnected" (`plivo/voice_api_calls.md`, "Hang Up a Call").
+            raise ValueError("a call is hung up by its id")
+        for path in (f"/Call/{safe}/", f"/Request/{safe}/"):
+            try:
+                await self._request("DELETE", path, route=path.replace(safe, "{id}"))
+            except EngineRejectedError as exc:
+                if not exc.object_absent:
+                    raise
+            else:
+                return True
+        return False
+
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+    ) -> None:
+        """Move the caller's leg to a document that dials the person."""
+        address = hand_over_address(
+            get_settings().webhook_base_url,
+            "plivo",
+            ref=ref,
+            to=to,
+            caller_id=caller_id,
+            number=number,
+        )
+        safe = quote(carrier_call_id, safe="")
+        await self._request(
+            "POST",
+            f"/Call/{safe}/",
+            route="/Call/{id}/",
+            json={"legs": "aleg", "aleg_url": address, "aleg_method": "POST"},
+        )
+
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """The call record of one that is over, else the live call ("Retrieve a Call" and
+        "Retrieve a Live Call", `plivo/voice_api_calls.md`)."""
+        safe = quote(carrier_call_id, safe="")
+        record = await self._request(
+            "GET", f"/Call/{safe}/", route="/Call/{id}/", absent_is_success=True
+        )
+        if record.get("call_uuid"):
+            duration = _seconds(record.get("call_duration"))
+            cause = str(record.get("hangup_cause_name") or "")
+            answered = _instant(record.get("answer_time")) is not None or bool(duration)
+            status: CallStatus = "completed" if answered else _plivo_unanswered(cause, "completed")
+            return CarrierEvent(
+                carrier="plivo",
+                carrier_call_id=carrier_call_id,
+                status=status,
+                terminal=True,
+                direction=_direction(record.get("call_direction")),
+                from_number=plus(record.get("from_number")),
+                to_number=plus(record.get("to_number")),
+                answered_at=_instant(record.get("answer_time")),
+                ended_at=_instant(record.get("end_time")),
+                duration_s=duration,
+                cause=cause[:64],
+            )
+        live = await self._request(
+            "GET",
+            f"/Call/{safe}/",
+            route="/Call/{id}/?status=live",
+            params={"status": "live"},
+            absent_is_success=True,
+        )
+        if not live.get("call_uuid"):
+            return None
+        return CarrierEvent(
+            carrier="plivo",
+            carrier_call_id=carrier_call_id,
+            status=_STATUSES.get(str(live.get("call_status") or "").lower(), "in_progress"),
+            terminal=False,
+            direction=_direction(live.get("direction")),
+            from_number=plus(live.get("from")),
+            to_number=plus(live.get("to")),
+        )
+
+    async def ping(self) -> None:
+        await self._request("GET", "/", route="/")
+
+    async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
+        params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
+        if query.pattern:
+            params["pattern"] = query.pattern
+        found = await self._request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
+        return [
+            AvailableNumber(
+                e164=plus(row.get("number")),
+                provider="plivo",
+                region=str(row.get("city") or row.get("region") or "") or None,
+                monthly_price_usd=_usd(row.get("monthly_rental_rate")),
+            )
+            for row in found.get("objects") or ()
+            if isinstance(row, dict) and row.get("voice_enabled") and not row.get("restriction")
+        ]
+
+    async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
+        """An Indian number is rented under an accepted business application; with none named
+        Plivo takes the account's own (`numbers_phone-numbers.md`, "Compliance Errors")."""
+        assert spec.e164 is not None
+        number = _digits(spec.e164)
+        await self._request(
+            "POST",
+            f"/PhoneNumber/{number}/",
+            route="/PhoneNumber/{number}/",
+            json={"app_id": await self._application()},
+        )
+        return ProvisionedNumber(
+            e164=spec.e164, provider="plivo", engine_number_ref=number, engine_owned=True
+        )
+
+    async def release(self, e164: E164, ref: str) -> None:
+        number = _digits(e164)
+        await self._request(
+            "DELETE", f"/Number/{number}/", route="/Number/{number}/", absent_is_success=True
+        )
+
+    async def numbers(self) -> Sequence[ProvisionedNumber]:
+        held: list[ProvisionedNumber] = []
+        offset = 0
+        while True:
+            page = await self._request(
+                "GET", "/Number/", route="/Number/", params={"limit": 20, "offset": offset}
+            )
+            rows = [r for r in page.get("objects") or () if isinstance(r, dict)]
+            held.extend(
+                ProvisionedNumber(
+                    e164=plus(row.get("number")),
+                    provider="plivo",
+                    engine_number_ref=_digits(str(row.get("number"))),
+                    monthly_rental_usd=_usd(row.get("monthly_rental_rate")),
+                    engine_owned=True,
+                )
+                for row in rows
+                if row.get("voice_enabled")
+            )
+            offset += len(rows)
+            total = (page.get("meta") or {}).get("total_count")
+            if not rows or not isinstance(total, int) or offset >= total:
+                return held
+
+    async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
+        number = _digits(e164)
+        await self._request(
+            "POST",
+            f"/Number/{number}/",
+            route="/Number/{number}/",
+            json={"app_id": await self._application() if on else None},
+        )
+
+    async def _application(self) -> str:
+        """The application whose answer address is ours, its addresses brought up to date."""
+        base = get_settings().webhook_base_url
+        wanted = {
+            "answer_url": callback_address(base, "plivo", "answer"),
+            "answer_method": "POST",
+            "hangup_url": callback_address(base, "plivo", "hangup"),
+            "hangup_method": "POST",
+        }
+        page = await self._request(
+            "GET",
+            "/Application/",
+            route="/Application/",
+            params={"app_name": self._APPLICATION, "limit": 20},
+        )
+        for row in page.get("objects") or ():
+            if isinstance(row, dict) and row.get("app_name") == self._APPLICATION:
+                app_id = str(row.get("app_id"))
+                if any(row.get(k) != v for k, v in wanted.items()):
+                    await self._request(
+                        "POST",
+                        f"/Application/{app_id}/",
+                        route="/Application/{id}/",
+                        json=wanted,
+                    )
+                return app_id
+        made = await self._request(
+            "POST",
+            "/Application/",
+            route="/Application/",
+            json={"app_name": self._APPLICATION, **wanted},
+        )
+        app_id = made.get("app_id")
+        if not app_id:
+            raise _unusable("The phone company made an application without naming it.")
+        return str(app_id)
+
+
+class ExotelCarrier:
+    name: CarrierName = "exotel"
+    #: Our flow is drawn once by hand and has one Connect step, with one Voicebot step after it
+    #: (`runbooks/carriers.md`).
+    most_transfers = 1
+    moves_on_close = True
+
+    @property
+    def hands_over(self) -> bool:
+        """Only a call in a flow can be put through: when our Voicebot step's stream closes "the
+        call flow proceeds to the next applet", which is a Connect step that asks us who to ring
+        (`own-loop-findings/2026-12-03/exotel/`). A flow made without that step would end the call
+        there, and no API of Exotel's reads a flow, so an operator says it is drawn."""
+        cfg = get_settings()
+        return bool(cfg.exotel_flow_transfers and (cfg.exotel_flow_id or "").strip())
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._http = _Http(client)
+
+    def ready(self) -> bool:
+        cfg = get_settings()
+        return bool(cfg.exotel_account_sid and cfg.exotel_api_key and cfg.exotel_api_token)
+
+    async def _request(
+        self, method: str, path: str, *, route: str, version: str = "v1/Accounts", **kwargs: Any
+    ) -> Any:
+        cfg = get_settings()
+        if not (cfg.exotel_account_sid and cfg.exotel_api_key and cfg.exotel_api_token):
+            raise _not_ready("Exotel", "EXOTEL_ACCOUNT_SID", "EXOTEL_API_KEY", "EXOTEL_API_TOKEN")
+        return await vendor_request(
+            self._http.for_auth(
+                f"https://{cfg.exotel_api_host}", (cfg.exotel_api_key, cfg.exotel_api_token)
+            ),
+            method,
+            f"/{version}/{cfg.exotel_account_sid}{path}",
+            engine="pipecat",
+            route=f"exotel:{route}",
+            **kwargs,
+        )
+
+    async def dial(
+        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+    ) -> str:
+        """Straight into our stream, or through the flow that can also put a caller through. A
+        call in a flow is known by the phone company's own id when its stream opens, and Exotel
+        refuses `StatusCallbackEvents` on one, so it says only how the call ended
+        (`exotel/connect-voice-ai-with-flow-api.md`)."""
+        cfg = get_settings()
+        way: dict[str, Any] = (
+            {
+                "Url": f"https://my.exotel.com/{cfg.exotel_account_sid}/exoml/start_voice/"
+                f"{cfg.exotel_flow_id}"
+            }
+            if movable
+            else {
+                "StreamUrl": stream_address(
+                    cfg, "exotel", claim=placed_claim(ref), sample_rate=8000
+                ),
+                "StreamType": "bidirectional",
+                "StatusCallbackEvents[]": ["answered", "terminal"],
+            }
+        )
+        answered = await self._request(
+            "POST",
+            "/Calls/connect",
+            route="/Calls/connect",
+            data={
+                "From": to,
+                "CallerId": caller_id,
+                "TimeLimit": str(time_limit_s),
+                "CustomField": ref[:128],
+                "StatusCallback": callback_address(
+                    cfg.webhook_base_url, "exotel", "status", ref=ref
+                ),
+                **way,
+            },
+        )
+        call_id = (answered.get("Call") or {}).get("Sid")
+        if not isinstance(call_id, str) or not call_id:
+            raise _unusable("The phone company accepted a call without naming it.")
+        return call_id
+
+    async def hang_up(self, carrier_call_id: str) -> bool:
+        """Exotel documents no way to end one of these calls from outside; closing the stream
+        ends a live one, and a ringing one stops at its ring limit."""
+        return False
+
+    async def hand_over(
+        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+    ) -> None:
+        """Leave who to ring where the flow's Connect step asks for it, the moment our loop closes
+        its stream (`voice-runtime/carrier_routes.exotel_hand_over`). The number is hidden in the
+        claim, as it is in an address."""
+        claim = hand_over_claim(ref, to=to, caller_id=caller_id)
+        try:
+            await get_redis().set(
+                waiting_transfer_key(carrier_call_id),
+                f"{claim}.{sign_call_claim(claim)}",
+                ex=TRANSFER_WAITS_S,
+            )
+        except RedisError as exc:
+            raise ProblemError(
+                kind="dependency",
+                code="carrier_transfer_not_left",
+                title="The caller could not be put through",
+                detail="The transfer could not be left for the phone company to collect.",
+            ) from exc
+
+    async def call(self, carrier_call_id: str) -> CarrierEvent | None:
+        """`GET /v1/Accounts/{sid}/Calls/{CallSid}.json?details=true`
+        (`exotel/voice-v1_api-reference_call-details.md`)."""
+        found = await self._request(
+            "GET",
+            f"/Calls/{quote(carrier_call_id, safe='')}.json",
+            route="/Calls/{sid}.json",
+            params={"details": "true"},
+            absent_is_success=True,
+        )
+        row = found.get("Call")
+        if not isinstance(row, dict) or not row.get("Sid"):
+            return None
+        details = row.get("Details")
+        details = details if isinstance(details, dict) else {}
+        event = read_event(
+            "exotel", {**details, **row, "CallSid": row["Sid"], "Status": row.get("Status")}
+        )
+        if event is None:
+            raise _unusable("The phone company described a call in a status we do not know.")
+        return event
+
+    async def ping(self) -> None:
+        await self.numbers()
+
+    async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
+        params = {"Contains": query.pattern} if query.pattern else {}
+        found = await self._request(
+            "GET",
+            f"/AvailablePhoneNumbers/{query.country}/Landline",
+            route="/AvailablePhoneNumbers/{country}/{type}",
+            version="v2_beta/Accounts",
+            params=params,
+        )
+        return [
+            AvailableNumber(
+                e164=plus(row.get("phone_number")),
+                provider="exotel",
+                region=str(row.get("region") or "") or None,
+            )
+            for row in found.get("data") or ()
+            if isinstance(row, dict) and row.get("phone_number")
+        ]
+
+    async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
+        bought = await self._request(
+            "POST",
+            "/IncomingPhoneNumbers",
+            route="/IncomingPhoneNumbers",
+            version="v2_beta/Accounts",
+            data={"PhoneNumber": spec.e164},
+        )
+        ref = bought.get("sid")
+        if not isinstance(ref, str) or not ref:
+            raise _unusable("The number was bought without an identifier. Do not buy it again.")
+        return ProvisionedNumber(
+            e164=plus(bought.get("phone_number")) or str(spec.e164),
+            provider="exotel",
+            engine_number_ref=ref,
+            engine_owned=True,
+        )
+
+    async def release(self, e164: E164, ref: str) -> None:
+        await self._request(
+            "DELETE",
+            f"/IncomingPhoneNumbers/{quote(ref, safe='')}",
+            route="/IncomingPhoneNumbers/{sid}",
+            version="v2_beta/Accounts",
+            absent_is_success=True,
+        )
+
+    async def numbers(self) -> Sequence[ProvisionedNumber]:
+        found = await self._request(
+            "GET",
+            "/IncomingPhoneNumbers",
+            route="/IncomingPhoneNumbers",
+            version="v2_beta/Accounts",
+        )
+        return [
+            ProvisionedNumber(
+                e164=plus(row.get("phone_number")),
+                provider="exotel",
+                engine_number_ref=str(row["sid"]),
+                engine_owned=True,
+            )
+            for row in found.get("data") or found.get("incoming_phone_numbers") or ()
+            if isinstance(row, dict) and row.get("sid") and row.get("phone_number")
+        ]
+
+    async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
+        """Point the number at the flow whose Voicebot step asks us for the stream address.
+        That one flow is made by hand once, because Exotel has no API that makes it."""
+        flow = (get_settings().exotel_flow_id or "").strip()
+        if on and not flow:
+            raise _not_ready("Exotel", "EXOTEL_FLOW_ID")
+        await self._request(
+            "PUT",
+            f"/IncomingPhoneNumbers/{quote(ref, safe='')}",
+            route="/IncomingPhoneNumbers/{sid}",
+            version="v2_beta/Accounts",
+            data={"VoiceUrl": f"https://my.exotel.com/exoml/start/{flow}" if on else ""},
+        )
+
+
+_CARRIERS: dict[CarrierName, Carrier] = {}
+
+
+def carrier(name: CarrierName | None = None) -> Carrier:
+    """The carrier our loop uses, or one named by a call made on it."""
+    wanted = name or get_settings().carrier
+    if wanted not in _CARRIERS:
+        _CARRIERS[wanted] = PlivoCarrier() if wanted == "plivo" else ExotelCarrier()
+    return _CARRIERS[wanted]
+
+
+def install_carrier(instance: Carrier | None) -> None:
+    """Test seam: a carrier over a mock transport, or none."""
+    _CARRIERS.clear()
+    if instance is not None:
+        _CARRIERS[instance.name] = instance
+
+
+__all__ = [
+    "RING_SECONDS",
+    "Carrier",
+    "CarrierEvent",
+    "ExotelCarrier",
+    "PlivoCarrier",
+    "callback_address",
+    "carrier",
+    "install_carrier",
+    "plus",
+    "read_event",
+]

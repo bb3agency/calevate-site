@@ -41,7 +41,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, on_the_jobs_engine
 from apps.api.engine.thinnest_workspace import in_workspace
 from apps.api.forwarding.service import published_numbers
 from apps.api.healer.playbooks import AGENT_VOICE_FAILED
@@ -231,6 +231,7 @@ async def _abandon(payload: dict[str, Any], exc: Exception, attempt: int) -> NoR
     raise exc
 
 
+@on_the_jobs_engine
 async def ingest_engine_opt_out(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """File a `contact.opted_out` delivery on the hearing client's do-not-call list."""
     attempt = job_try(ctx)
@@ -301,6 +302,7 @@ async def _notice(payload: dict[str, Any]) -> str:
     return notice.kind
 
 
+@on_the_jobs_engine
 async def ingest_engine_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Normalise, attribute and record one `lead.captured` / `conversation.escalated`.
 
@@ -513,6 +515,23 @@ async def _problem(payload: dict[str, Any]) -> str:
     return problem.kind
 
 
+async def record_call_problem(
+    tenant_id: UUID, agent_id: UUID, *, engine_call_id: str, kind: str, at: datetime | None
+) -> None:
+    """A problem a finished call's own record names, for the engines that send none while the
+    call is live. Filed once however often the call is read again, and the operator's alarm
+    about the failed provider is the adapter's."""
+    first = await _file_signal(
+        _Route(tenant_id=tenant_id, agent_id=agent_id, rate_key=None),
+        engine_call_id=engine_call_id,
+        kind=kind,
+        occurred_at=at,
+    )
+    if first and kind == "voice_failed":
+        await on_caller_heard_failure(tenant_id, agent_id, trigger=AGENT_VOICE_FAILED, at=at)
+
+
+@on_the_jobs_engine
 async def ingest_engine_problem(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """File one `call.problem` on its call, and alarm the kinds an operator must act on."""
     attempt = job_try(ctx)
@@ -534,4 +553,5 @@ __all__ = [
     "ingest_engine_notice",
     "ingest_engine_opt_out",
     "ingest_engine_problem",
+    "record_call_problem",
 ]

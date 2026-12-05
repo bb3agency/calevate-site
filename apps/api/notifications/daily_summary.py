@@ -152,7 +152,7 @@ async def build_summary(
     """The day's figures, under the client's own RLS session."""
     org = (await session.execute(_ORG_SQL)).first()
     if org is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     binds = _bounds(day)
     answered, missed = (await session.execute(_CALLS_SQL, binds)).one()
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
@@ -251,7 +251,7 @@ def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
 async def read_switch(session: AsyncSession) -> bool:
     row = (await session.execute(_ORG_SQL)).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return bool(row[2])
 
 
@@ -266,7 +266,7 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
         )
     ).first()
     if current is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     if bool(current[0]) is enabled:
         return False
     await session.execute(
@@ -286,7 +286,7 @@ async def read_slot(session: AsyncSession) -> Slot:
         )
     ).scalar_one_or_none()
     if value is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return "morning" if value == "morning" else "evening"
 
 

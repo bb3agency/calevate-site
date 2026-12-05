@@ -98,17 +98,15 @@ class _AppDotEnvSource(DotEnvSettingsSource):
 #: stops before the swap rather than crash-looping after it.
 RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
     {
-        # D-639 deleted the Bolna engine adapter and these five fields with it.
-        "BOLNA_API_KEY": "D-639",
+        # D-639 deleted the first Bolna adapter; D-1097 brought the engine back without
+        # these (`BOLNA_API_KEY` is a setting again).
         "BOLNA_CALLER_DATA_TOKEN": "D-639",
         "BOLNA_LLM_CREDENTIAL_NAME": "D-639",
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
-        "BOLNA_WEBHOOK_SOURCE_IPS": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
         # D-763 deleted these settings with the code that read them.
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
-        "CARRIER": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
         "CARRIER_RECORDING_ENABLED": "D-763",
@@ -118,8 +116,6 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "PIPECAT_STREAM_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_TOKEN": "D-763",
-        "PLIVO_AUTH_ID": "D-763",
-        "PLIVO_AUTH_TOKEN": "D-763",
         "VOBIZ_API_BASE_URL": "D-763",
         "VOBIZ_AUTH_ID": "D-763",
         "VOBIZ_AUTH_TOKEN": "D-763",
@@ -203,15 +199,22 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
 
 
 Environment = Literal["local", "staging", "prod"]
-# `thinnest` is the ThinnestAI control-plane engine (D-678, `docs/THINNEST-INTEGRATION.md`);
-# D-31's earlier retirement of that vendor predates any adapter and is superseded.
+# `thinnest` is the ThinnestAI control-plane engine (D-678, `docs/THINNEST-INTEGRATION.md`),
+# which its vendor switches off on 31 Dec 2026. `bolna` is Bolna's hosted agents and
+# `pipecat` our own call loop (`apps/voice-worker`) on a phone carrier (D-1097). An
+# operator switches between them in the console; calls and agents made on one engine keep
+# answering to it (`engine_scope.engine_of_handle`).
 # `fake` runs the whole pipeline offline for local work and tests.
 #
 # THE ONE DEFINITION OF WHAT `ENGINE=` MAY BE (D-103). It is a `Literal` because pydantic
 # validates the setting against it and mypy checks every comparison against it, and
 # neither can be done with a runtime set — so this is the one spelling of these names on
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
-EngineName = Literal["fake", "thinnest"]
+EngineName = Literal["fake", "thinnest", "bolna", "pipecat"]
+
+#: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
+#: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
+OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset({"bolna", "pipecat"})
 
 #: The same set as a value, for the callers that need to CHECK membership rather than
 #: annotate a field — `get_args` on the Literal, never a second tuple beside it.
@@ -466,6 +469,76 @@ class Settings(BaseSettings):
     thinnest_api_base_url: str = Field(
         default="https://app.thinnest.ai/api/v1", max_length=512, pattern=r"^https?://\S+$"
     )
+    #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
+    #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
+    #: switched to.
+    bolna_api_key: str | None = Field(default=None, max_length=256)
+    #: The addresses Bolna sends webhooks and in-call tool requests from, comma separated
+    #: (VERIFIED-VENDOR-DOCS, `bolna-findings/snapshots/2026-12-02/pages/docs/post-call/
+    #: polling-call-status-webhooks.md`). Bolna does not sign a delivery, so these and the
+    #: secret in the webhook address are what prove one.
+    bolna_webhook_source_ips: str = Field(
+        default="13.203.39.153,13.126.9.249,13.202.133.53", max_length=512
+    )
+    #: The phone carrier Bolna runs our agents' audio on (`tools_config.input/output.provider`).
+    bolna_telephony_provider: Literal["plivo", "exotel", "trunk"] = "plivo"
+    #: Our account's simultaneous-call limit at Bolna (`GET /user/me`, `concurrency.max`;
+    #: `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`). The default
+    #: is the published paid-account starting figure.
+    bolna_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
+    #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
+    bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
+    #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
+    carrier: Literal["plivo", "exotel"] = "plivo"
+    plivo_auth_id: str | None = Field(default=None, max_length=64)
+    plivo_auth_token: str | None = Field(default=None, max_length=128)
+    exotel_account_sid: str | None = Field(default=None, max_length=64)
+    exotel_api_key: str | None = Field(default=None, max_length=128)
+    exotel_api_token: str | None = Field(default=None, max_length=128)
+    #: Exotel's API host for our account's region (`api.in.exotel.com` is Mumbai).
+    exotel_api_host: str = Field(
+        default="api.in.exotel.com", max_length=64, pattern=r"^[a-z0-9.-]+\.exotel\.com$"
+    )
+    #: The Exotel flow an answering number runs: one Voicebot step whose address is
+    #: `<webhook base>/hooks/v1/carrier/exotel/answer`. Made once by hand in Exotel's console,
+    #: because its API makes none.
+    exotel_flow_id: str | None = Field(default=None, max_length=32, pattern=r"^\d+$")
+    #: That flow has the steps that put a caller through to a person and bring them back
+    #: (`runbooks/carriers.md`). Off, a caller on an Exotel line is offered a call-back instead.
+    exotel_flow_transfers: bool = False
+    #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
+    pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
+    #: How long a caller and the person they were put through to may talk. The carrier ends
+    #: the call there; the agent's own limit has ended the agent's part long before.
+    hand_over_max_minutes: int = Field(default=120, ge=5, le=240)
+    #: How many times one caller may be put through. After one that nobody picks up the caller
+    #: comes back to the agent, and each try is half a minute of ringing to them.
+    hand_over_tries: int = Field(default=1, ge=1, le=3)
+    #: Where a phone call's audio is streamed: our call loop's public `wss://` address. On
+    #: Pipecat Cloud it is the regional gateway (`wss://ap-south.api.pipecat.daily.co`), on our
+    #: own server its own name. Read when a call is answered, so a change moves the next call.
+    voice_worker_stream_url: str | None = Field(
+        default=None, max_length=255, pattern=r"^wss://[^\s?]+$"
+    )
+    #: Pipecat Cloud's name for our deployed loop (`<agent>.<organization>`), sent as
+    #: `_pipecatCloudServiceHost` so the gateway starts it. Empty on our own server.
+    voice_worker_service_host: str = Field(
+        default="", max_length=128, pattern=r"^([a-z0-9-]+\.[a-z0-9-]+)?$"
+    )
+    #: The secret the call loop presents on every request to our API, and the key the
+    #: one-call tokens are signed with. Console-managed; set the same value as the loop's
+    #: `WORKER_API_TOKEN`.
+    voice_worker_api_token: str | None = Field(default=None, min_length=32, max_length=256)
+    #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
+    #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
+    own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
+    own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
+    own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
+    #: Earlier calls with a caller an agent that remembers them is told about, where the engine
+    #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
+    #: every turn of the call.
+    caller_memory_calls_recalled: int = Field(default=3, ge=1, le=10)
     #: The developer workspace runs on ALL THREE of its own keys (full BYOK, scope `all`): our
     #: speech-to-text, language-model and voice accounts. NOT the Studio tier, which is our
     #: Cartesia key alone, switched on per client workspace (D-717). ThinnestAI sets full
@@ -758,6 +831,9 @@ class Settings(BaseSettings):
     #: synthesis; once reached, a Studio test call is refused and Clear ones go on. 0 refuses
     #: every Studio test call.
     trial_studio_minutes: int = Field(default=15, ge=0, le=1000)
+    #: A caller who names a call-back day but no time is offered this call's own time of day
+    #: on that day, rounded up to this many minutes (`calling_window.offer_on_day`, D-1088).
+    callback_offer_round_minutes: int = Field(default=30, ge=1, le=60)
     #: The name of the agent a new account starts with: the free trial's agent and the paid
     #: tiers' starter agent (founder, 16 Nov 2026; `agents/default_agent`). No full stop or
     #: line break, so `first_run/names.identity_with_name` can find it again in the script.
@@ -801,7 +877,7 @@ class Settings(BaseSettings):
     #: client's account: an agent made there speaks a language not yet signed off.
     staged_language_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     #: The second platform number the forwarding test rings from (D-746), so two calls can
-    #: reach a client's published number at once. Held in the developer workspace like the
+    #: reach a client's published number at once. Held in our own account like the
     #: shared trial number; unset, a test places one call and reports concurrency untested.
     forwarding_test_second_number: str | None = Field(
         default=None, max_length=13, pattern=r"^\+91\d{10}$"
@@ -1596,10 +1672,30 @@ class Settings(BaseSettings):
     call_mistake_fix_wait_minutes: int = Field(default=30, ge=1, le=1440)
     # Looks a fix may wait through before a person is asked.
     call_mistake_fix_max_waits: int = Field(default=48, ge=1, le=1000)
+    # Fixing an agent's speech habits in its call rules (D-1089, playbook `speech_habit_fix`).
+    # Each is read on every run of the hourly sweep and of each agent's step.
+    # Calls a habit must show on, since the agent's block in force went in, before the
+    # agent's block is written again with it.
+    speech_heal_min_calls: int = Field(default=2, ge=1, le=50)
+    # Calls after a block goes in that decide whether it held.
+    speech_heal_watch_calls: int = Field(default=8, ge=2, le=100)
+    # Of those calls, the most that may still show a habit for it to count as fixed.
+    speech_heal_fixed_max_calls: int = Field(default=1, ge=0, le=50)
+    # How far the agent's other mistakes may rise, per 100 calls, before the block is put
+    # back as making the agent worse.
+    speech_heal_worse_per_100_calls: int = Field(default=50, ge=0, le=1000)
+    # The longest block, in characters. The call rules it joins hold 4,000 at most
+    # (`engine/thinnest.CALL_INSTRUCTIONS_MAX_CHARS`) and our frame is about 1,000 of them.
+    speech_heal_block_max_chars: int = Field(default=600, ge=200, le=1500)
+    # The agent's newest calls read for the words of its habits.
+    speech_heal_calls_read: int = Field(default=20, ge=2, le=100)
     # The same checks before any call hears the mistake (D-989).
     # Repair rounds Pip may spend on a script it wrote, after its first draft, on the lines
     # the call-mistake checks still find. 0 checks and reports without repairing.
     script_mistake_repair_passes: int = Field(default=2, ge=0, le=5)
+    # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
+    # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
+    call_mistakes_shown: int = Field(default=3, ge=1, le=10)
     # Targeted repairs Pip may ask for when its edit of a script breaks a rule or comes back
     # in the wrong shape, before the parts still broken are put back as the owner had them.
     script_edit_repair_rounds: int = Field(default=2, ge=1, le=5)
@@ -2349,6 +2445,15 @@ def email_sender(settings: Settings, purpose: EmailPurpose) -> str:
     return own or (settings.notifications_from or "").strip()
 
 
+def source_addresses(settings: Settings, engine: str) -> frozenset[str]:
+    """The addresses an engine that signs nothing sends from; empty when it publishes none."""
+    if engine != "bolna":
+        return frozenset()
+    return frozenset(
+        part.strip() for part in settings.bolna_webhook_source_ips.split(",") if part.strip()
+    )
+
+
 __all__ = [
     "EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON",
     "EMAIL_PROVIDER_RESEND",
@@ -2371,4 +2476,5 @@ __all__ = [
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",
+    "source_addresses",
 ]

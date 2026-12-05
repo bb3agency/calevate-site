@@ -48,7 +48,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import get_engine, sweeps_every_engine
 
 log = get_logger(__name__)
 
@@ -68,6 +68,7 @@ def _retry_after(attempt: int) -> float:
     return jittered_delay_s(30 * 2 ** (attempt - 1))
 
 
+@sweeps_every_engine
 async def refresh_voice_catalogue(ctx: dict[str, Any]) -> str:
     """Read the engine's voice list, cache it, and install it in THIS process.
 

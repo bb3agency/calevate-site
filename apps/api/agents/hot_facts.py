@@ -661,6 +661,7 @@ async def recompute_agent(
         },
     )
     if is_published(agent[0]):
+        # Where the agent is: what it knows changed, not its engine (D-1097).
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         return "republished"
     return "changed"

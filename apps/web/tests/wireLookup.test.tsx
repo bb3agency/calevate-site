@@ -16,6 +16,7 @@ import {
 import { hasKey, lookup } from "@/lib/lookup";
 
 import { renderClientPage } from "./harness";
+import { plainWords } from "@/lib/plainWords";
 
 /**
  * Every screen that looks a WIRE STRING up in a copy table, asked the one question a
@@ -228,8 +229,7 @@ describe("StatusBadge with a status off the wire", () => {
       expect(span?.getAttribute("data-tone"), inherited).toBe("neutral");
       // The status itself is still printed: a value we have no colour for is exactly
       // the one worth reading.
-      const words = inherited.replace(/_/g, " ");
-      expect(span?.textContent, inherited).toBe(words.charAt(0).toUpperCase() + words.slice(1));
+      expect(span?.textContent, inherited).toBe(plainWords(inherited));
       unmount();
     }
   });

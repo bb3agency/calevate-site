@@ -1,0 +1,99 @@
+# Switching the voice engine
+
+`ENGINE` decides where NEW work goes: `thinnest`, `bolna` or `pipecat` (our own call loop). Changing
+it moves nothing that already exists (D-1097, TRD §5.0):
+
+- a call in progress finishes, is recorded and is billed on the engine it started on;
+- a live agent keeps answering on the engine that made it until it is moved;
+- a phone number stays with the engine or carrier that rents it.
+
+**Dates.** ThinnestAI switches off on 31 Dec 2026. After that an agent still on it answers nobody.
+The whole way there, accounts and first calls included, is one page: `new-engine-go-live.md`.
+
+## 1. Get the new engine ready
+
+Do all of this while the old engine is still carrying calls. Ops console, **Switch engine**, then **Set up**
+beside the engine. Each thing it needs is a step on that page, with the keys and settings that finish it.
+`bolna.md`, `carriers.md` and `voice-worker.md` say where each value comes from. The call loop's shared
+secret is ours: **Make one** on its row, copy it, and put it on the loop's server too.
+
+1. **Account key or phone carrier, and where our call loop runs.** Press Test before saving a key.
+2. **Hearing, thinking and voice keys.** `gemini_api_key` and `cartesia_api_key` are the ones used today.
+3. **What Google may do with callers' speech.** On both new engines every call is answered through that key.
+4. **Language model.** The model calls answer with needs its price. Publishing refuses one without, so
+   every agent would be left behind.
+5. **Our address for call results.** Both addresses are public `https://` ones. On the server,
+   `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
+6. **Price per minute.** Under each rate the vendors' published parts are listed with their price pages: add
+   up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
+   published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
+   speaks can be costed. The number rent is on Platform configuration, Per-minute rates.
+7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
+   speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
+
+Then press **Check now**: it asks each account whether it answers.
+
+**The rate card** (Billing and pricing) is judged at the engine in use, so look again after the switch.
+Published parts put Clear on Bolna near ₹3.85 a minute before our model. **How many calls at once** is the
+smallest of what the engine's vendor, the carrier, Sarvam and Cartesia allow.
+
+## 2. Prove it on one test agent
+
+On the same page, **Try it with one agent** moves one agent there and leaves every other where it is.
+Choose one of our own account, run OPERATIONS §2 gates E-1 to E-3 on it, then **Move back**. Until
+then it stays there: saving it, publishing it, a repair or a test call never moves it back by itself. Do not move a client's agent on the
+strength of passing tests: the tests use doubles of every vendor.
+
+## 3. The law
+
+The public sub-processor, privacy and DPA pages change on the day of the switch, not before and not
+after. The text is in `docs/legal/DRAFT-engine-switch.md`, with what has to be decided first.
+
+## 4. Switch
+
+Use **Ops, Switch engine**. It shows what each engine still lacks, what will move, and which numbers
+will not answer on the new engine. Start it, and watch the list: agents move one at a time, each made
+and checked on the new engine before the old one is retired. A failure leaves that agent where it
+was, working, with the reason beside it and a retry.
+
+**Numbers are the part that needs a person.** A number rented by ThinnestAI cannot answer an agent
+on Bolna or on our loop. Rent a replacement, have the client publish it or forward the old one to it,
+and only then let the old number go. A campaign whose number stayed behind calls from another of the
+client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
+client's Needs attention, and goes on by itself once the client has one. The switch screen keeps
+listing every number still **to replace**, each with **Add a number**, until none is left.
+
+**The client then confirms the new number** (Verify your business, Calling numbers). Until it does, every
+call it would place is refused by law (D-941); its campaign and Needs attention say so, with the button.
+
+**Voices.** Each engine lists its own share of Sarvam's voices. The preview reads that list first and
+names every agent whose voice changes; one on a voice the new engine lacks is given the nearest.
+
+## 5. Watch the first hour
+
+- Calls arrive and finish: the Calls list, and `runbooks/calls-stopped.md` if they do not.
+- Call results land within a few minutes. `GET /healthz/ready` is green on api and voice-runtime.
+- No `engine_minute_rate_unattested` alarm. One means a rate from step 1.6 is missing: record it, and
+  know that the calls already metered keep no cost.
+- Listen to two recordings from start to end.
+
+## 6. Going back
+
+Switch to the old engine on the same screen. New work goes there at once, and agents already moved are
+moved back the same way. Nothing has to be undone by hand, and an agent's old Clear voice returns with
+it. **After 31 Dec 2026 ThinnestAI is not somewhere to go back to**: the way back is the other new
+engine, so keep its keys, rates and one test agent ready.
+
+## 7. When the old engine is gone for good
+
+After its last day, or once our account there is closed, what moved agents left behind can never be
+cleared up by asking it. Move every agent first, then open that engine's **Set up** page and press
+**This engine is gone**. It first says how many of its numbers clients still use: replace those before you go on. It closes what is left in our records (agents, knowledge copies, numbers) and
+clients stop paying for those numbers. The vendor is not told: give up any number it still rents us in its
+own console first. Removing its key alone also stops the number charges, but leaves the records.
+
+## 8. If the engine in use goes down
+
+There is no automatic switch, because moving every client on a vendor's ten-minute outage does more
+harm than the outage. The outage alarm names the engine. Check the vendor's status page, and if it
+will be hours, do section 4 with the engine you kept ready.

@@ -41,7 +41,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_for, get_engine
 from apps.workers.engine_delivery import post_call_truth
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
@@ -111,7 +111,9 @@ PAST_DELETION_DAYS: Final = 3
 #:   Every agent is published with `recordCalls: true`, so every connected call has one,
 #:   except one a number forward put through to a phone (`forwarded_to_phone`): no agent
 #:   takes it, so the platform never records it (D-835).
-#: * A `pipecat:` ref is a call our former runtime ran: no platform holds a copy to fetch.
+#: * A call of our own loop (a `pipecat:` ref) has a copy to point at only when its record says
+#:   one was put away (`voice_calls.recorded`); a call of the runtime removed by D-763 has no
+#:   such record, and no platform holds its audio.
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because
 #:   an erasure cleared it, not because a copy is missing.
@@ -135,7 +137,8 @@ WITH missing AS (
     AND NOT c.forwarded_to_phone
     AND c.engine_content_deleted_at IS NULL
     AND c.erased_subject_ref IS NULL
-    AND c.engine_call_id NOT LIKE :own_runtime_refs
+    AND (c.engine_call_id NOT LIKE :own_runtime_refs OR EXISTS (
+      SELECT 1 FROM voice_calls v WHERE v.id = c.id AND v.recorded))
     AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id)
 )
 SELECT m.id, m.ended, m.ended + make_interval(days => m.keep_days) AS deletes_at
@@ -203,7 +206,8 @@ SELECT c.engine_call_id,
   c.recording_url IS NOT NULL,
   c.engine_content_deleted_at IS NOT NULL,
   c.erased_subject_ref IS NOT NULL
-    OR EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id)
+    OR EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id),
+  EXISTS (SELECT 1 FROM voice_calls v WHERE v.id = c.id AND v.recorded)
 FROM calls c
 WHERE c.id = :id
 """
@@ -222,7 +226,7 @@ async def recopy_target(session: AsyncSession, call_id: UUID) -> RecopyTarget:
     row = (await session.execute(text(_RECOPY_TARGET_SQL), {"id": call_id})).first()
     if row is None:
         return RecopyTarget("", "call_not_found")
-    engine_call_id, status, held, content_deleted, erased = row
+    engine_call_id, status, held, content_deleted, erased, put_away = row
     refusal: RecopyRefusal | None = None
     if erased:
         refusal = "erased"
@@ -232,7 +236,7 @@ async def recopy_target(session: AsyncSession, call_id: UUID) -> RecopyTarget:
         refusal = "already_copied"
     elif status != "completed" or not engine_call_id:
         refusal = "not_connected"
-    elif str(engine_call_id).startswith(f"{PIPECAT_REF_PREFIX}:"):
+    elif str(engine_call_id).startswith(f"{PIPECAT_REF_PREFIX}:") and not put_away:
         refusal = "own_runtime"
     return RecopyTarget("" if refusal else str(engine_call_id), refusal)
 
@@ -268,13 +272,14 @@ async def recopy_call_recording(ctx: dict[str, Any], payload: dict[str, Any]) ->
         return target.refusal
     attempt = job_try(ctx)
     try:
-        snapshot = await post_call_truth(
-            get_engine(),
-            tenant_id=tenant_id,
-            call_id=call_id,
-            execution_id=target.engine_call_id,
-            delivery=None,
-        )
+        with acting_for(target.engine_call_id):
+            snapshot = await post_call_truth(
+                get_engine(),
+                tenant_id=tenant_id,
+                call_id=call_id,
+                execution_id=target.engine_call_id,
+                delivery=None,
+            )
     except Exception as exc:
         # arq retries only an `arq.Retry`; anything else would end the job on its first try.
         if _is_transient(exc) and attempt < WORKER_MAX_TRIES:
@@ -288,7 +293,9 @@ async def recopy_call_recording(ctx: dict[str, Any], payload: dict[str, Any]) ->
             },
         )
         raise
-    return await _copy_recordings(tenant_id, call_id, snapshot)
+    # The copy too: an engine that keeps the recording says where and how to fetch it.
+    with acting_for(target.engine_call_id):
+        return await _copy_recordings(tenant_id, call_id, snapshot)
 
 
 async def _request_recopies(found: list[tuple[UUID, MissingCopy]]) -> tuple[int, int, int]:

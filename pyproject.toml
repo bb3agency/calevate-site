@@ -149,7 +149,9 @@ source_modules = [
     "apps.workers",
 ]
 forbidden_modules = [
+    "apps.api.engine.bolna",
     "apps.api.engine.fake",
+    "apps.api.engine.pipecat",
     "apps.api.engine.thinnest",
 ]
 # DIRECT imports only. The factory in `apps.api.engine` obviously imports the adapters —
@@ -196,7 +198,7 @@ src = ["apps", "packages"]
 #
 # `thinnest-findings` (the ThinnestAI docs mirror, D-678) is hash-pinned the same way and
 # excluded for the same reason.
-extend-exclude = ["alembic/versions", "bolna-findings", "docs/evidence", "thinnest-findings"]
+extend-exclude = ["alembic/versions", "bolna-findings", "docs/evidence", "own-loop-findings", "thinnest-findings"]
 # `extend-exclude` alone is NOT enough, and the difference is the whole defect. Ruff
 # honours exclusions during directory traversal but IGNORES them for paths handed to it
 # explicitly on the command line — and `.pre-commit-config.yaml` runs `ruff-format` as a
@@ -247,6 +249,9 @@ strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 mypy_path = "packages/shared/src"
+# The call loop is a project of its own with its own environment and its own mypy run
+# (`apps/voice-worker/pyproject.toml`, `.github/workflows/voice-worker.yml`).
+exclude = ["^apps/voice-worker/"]
 
 # `mypy apps packages` is the typed surface; `tests/` is not in it. A few in-package tests
 # (apps/api/copilot/*_test.py) import shared fixtures from `tests/`, and following those

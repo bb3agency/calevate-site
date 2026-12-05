@@ -349,7 +349,7 @@ async def test_lead_detail_shows_captured_values_only_when_unmasked() -> None:
         "lead_detail", args, context=_context(tenant_id, unmasked=False), registry=registry
     )
 
-    assert "city: Guntur" in unmasked and NUMBER in unmasked
+    assert "City: Guntur" in unmasked and NUMBER in unmasked
     assert "Guntur" not in masked and NUMBER not in masked
 
 

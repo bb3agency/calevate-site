@@ -23,7 +23,7 @@ from apps.api.main import app as api_app
 from apps.api.reliability.engine_actions import (
     ACTION_NAMES,
     CLIENT_DESCRIPTION_SUFFIX,
-    THINNEST_CLIENT_ACTIONS_MAX,
+    client_actions_max,
     retire_agent_actions,
     sync_client_actions_now,
 )
@@ -143,7 +143,7 @@ async def test_more_actions_than_the_agent_may_carry_is_refused_by_name(
     vendor: FakeThinnest,
 ) -> None:
     tenant_id, agent_id, ref, _secret = await _published(vendor)
-    for n in range(THINNEST_CLIENT_ACTIONS_MAX + 1):
+    for n in range(client_actions_max("thinnest") + 1):
         await _add_tool(tenant_id, agent_id, f"tool_number_{n}")
     with pytest.raises(ProblemError) as caught:
         await _ensure(tenant_id, ref)

@@ -48,6 +48,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Literal, cast, get_args
 from urllib.parse import quote, urlsplit
+from uuid import UUID
 
 import httpx
 from calevate_shared.call_script import (
@@ -200,6 +201,7 @@ from apps.api.engine.vendor_http import (
     EngineRateLimitedError,
     EngineRejectedError,
     recipient_opted_out_error,
+    unreadable_answer,
     vendor_audio_request,
     vendor_request,
 )
@@ -1313,13 +1315,8 @@ def agent_allowance_used(route: str) -> ProblemError:
     )
 
 
-def _bad_response(detail: str) -> ProblemError:
-    return ProblemError(
-        kind="dependency",
-        code="engine_bad_response",
-        title="Voice engine returned an unusable response",
-        detail=detail,
-    )
+def _bad_response(what: str) -> ProblemError:
+    return unreadable_answer(what)
 
 
 def _dial_precondition_failed(
@@ -2649,8 +2646,7 @@ class ThinnestEngine:
             # create-agent.md:760-768). Always stated, so a console edit reads as drift.
             "maxReplyTokens": cfg.max_reply_tokens,
             # Stated so a change of the vendor's 0.3 default cannot move it: the console's
-            # `thinnest_agent_temperature_tenths`, or Google's default on our own Gemini 3
-            # model (`call_temperature`).
+            # `thinnest_agent_temperature_tenths` (`call_temperature`).
             "temperature": call_temperature(cfg),
         }
         if cfg.engine_own_rules:
@@ -2924,7 +2920,7 @@ class ThinnestEngine:
 
     # --- the forwarding verification call (D-746) --------------------------------------
 
-    async def converge_forwarding_test_agent(self, leg: int) -> str:
+    async def converge_forwarding_test_agent(self, leg: int, *, tenant_id: UUID) -> str:
         """The developer-workspace agent that places test leg `leg` (1 or 2), made once and
         found by its fixed name. Voice is switched on so it may call out; it is never a
         number's answering agent, so it answers nothing. `byok: off` for the trial line's
@@ -4693,7 +4689,7 @@ class ThinnestEngine:
         call = data if "event" in document and isinstance(data, dict) else document
         return wire_str(call.get("reference"))
 
-    async def find_placed_call(self, reference: str) -> str | None:
+    async def find_placed_call(self, reference: str, *, agent_ref: str | None = None) -> str | None:
         """The call we placed under `reference` (our `calls.id`), in the ambient workspace,
         or None when the platform holds none.
 

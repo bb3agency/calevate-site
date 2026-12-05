@@ -111,13 +111,11 @@ TENANT_TABLES = [
     # append-only (see APPEND_ONLY_TABLES).
     "agent_config_versions",
     "agent_config_attestations",
-    # THE FORMER OWNED RUNTIME'S OWN AGENT RECORD, no longer written (D-592, migration
-    # `e2f5a91c8d47`): what a rented vendor would hold for us — the handle, the config
-    # version last published to it and the resolved `AgentConfig` it was published from.
-    # Tenant-scoped with the plain FORCEd policy and NO exemption: every read of it is
-    # per-agent and therefore per-tenant, and the account-wide question belongs to
-    # `pipecat_kb_objects`, which carries the exemption and none of the content.
+    # Our own call loop's side of `ENGINE=pipecat` (D-1097, migration f7b1d9c3a5e8): what a
+    # vendor would hold for us. One agent record per holder with the whole `AgentConfig`, and
+    # one row per call, what it says about a person sealed.
     "pipecat_agents",
+    "voice_calls",
     # A/B script testing (ROADMAP M3, migration b3c8f27d41ae): the experiment, its two
     # arms, and the arm each call actually ran.
     "prompt_experiments",
@@ -474,6 +472,10 @@ TENANT_TABLES = [
     # kinds, version numbers and times. FORCE-RLS'd; NOT append-only, a fix moves through
     # its states on one row and its steps are in `heal_actions`.
     "agent_mistake_fixes",
+    # The healer's speech-habit blocks in one agent's call rules (D-1089): the agent's own
+    # redacted words said on two or more calls, no lead's name. FORCE-RLS'd; NOT
+    # append-only, a block moves watching -> fixed / rolled_back on one row.
+    "agent_speech_heals",
     # What the in-app copilot remembers, per tenant AND per user (migration d4a9c17e6b02).
     # Tenant data of a shape nothing else here holds: prose a client's own STAFF typed about
     # their own console, plus the facts a background worker distilled out of it. Redacted on
@@ -550,6 +552,9 @@ TENANT_TABLES = [
     # FORCE-RLS'd; NOT append-only, a switch moves through its states on one row.
     "agent_voice_history",
     "agent_voice_switches",
+    # Which voice stands in for an agent's own after an engine switch (D-1097). Voice ids only;
+    # FORCE-RLS'd; NOT append-only, a pair used again moves its `updated_at`.
+    "agent_voice_moves",
     # What a campaign works from (D-992): its documents, links and notes, including notes
     # learned from its own calls. FORCE-RLS'd; archived, never deleted. Retired by
     # `campaign_sources`, the sources a campaign picks from What your agents know (ids only).
@@ -1134,6 +1139,14 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "walks every client and would let a client's session read the operator's apply "
         "history. No personal data: ids, setting keys, counts, our refusal codes and an "
         "agent's display name."
+    ),
+    "engine_switch_runs": (
+        "platform-scoped, admin realm only (D-1097). One switch of the deployment's voice "
+        "engine and the walk that moves every client's agents across. It carries no tenant_id "
+        "because the engine is one platform fact and the walk crosses every client from an "
+        "untenanted worker session; each agent is moved under its own tenant session. No "
+        "personal data: engine names, counts, and for an agent that could not be moved its "
+        "ids, its display name and our own refusal code and words."
     ),
     "platform_alerts": (
         "platform-scoped, admin realm only (D-591). ONE EPISODE OF ONE ALARM: what "

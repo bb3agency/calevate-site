@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
 
+from calevate_shared.config import OWN_KEY_ENGINES
 from fastapi import APIRouter, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,15 +39,25 @@ from apps.api.billing.cost_attestations import (
 )
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    PRICED_RATE_KEYS,
+    CARRIER_RATE_KEY,
     EngineMinutePrice,
     attest_engine_minute_price,
     attested_minute_prices,
     billed_step_seconds,
+    clear_rate_key,
     client_rungs,
     cost_with_fee,
+    priced_rate_keys,
 )
-from apps.api.billing.rates import VOICE_TIER_LABELS
+from apps.api.billing.floor_inputs import floor_inputs
+from apps.api.billing.own_stack_costs import (
+    READ_ON,
+    MinutePart,
+    carrier_parts,
+    minute_parts,
+    parts_total,
+)
+from apps.api.billing.rates import MONEY_Q, ROUNDING, VOICE_TIER_LABELS, FloorInputs
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -54,12 +65,14 @@ from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import HAS_UTC_INSTANT
+from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 
 router = APIRouter(prefix="/v1/ops/engine-minute-prices", tags=["ops"])
 cost_router = APIRouter(prefix="/v1/ops/cost-attestations", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 PriceOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[str, Path(max_length=32, pattern=r"^[a-z][a-z0-9_-]*$")]
 RateKeyId = Annotated[str, Path(max_length=32, pattern=r"^[a-z][a-z0-9_]*$")]
@@ -78,6 +91,20 @@ def engine_minute_confirmation(engine: str, rate_key: str) -> str:
 def cost_confirmation(subject: str) -> str:
     """The step-up string for one cost input, bound to its subject."""
     return f"attest_cost:{subject}"
+
+
+class MinutePartOut(BaseModel):
+    """One vendor's published part of a minute on an engine that runs on our own keys."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str
+    #: The figure as the vendor states it.
+    published: str
+    #: That figure as rupees for one call minute, at today's dollar and our agents' speaking rate.
+    inr_per_min: str
+    source: str
+    note: str | None
 
 
 class EngineMinutePriceOut(BaseModel):
@@ -108,6 +135,12 @@ class EngineMinutePriceOut(BaseModel):
     #: Studio by default, and our own-key voice minutes are sold, D-688, D-792; the platform
     #: rate is still attested, because it opens the engine at all).
     sold_as: str | None
+    #: The vendors' published parts this rate has to cover, on an engine that runs on our own
+    #: keys (`own_stack_costs`); empty on one that posts a price for the whole minute. Shown
+    #: beside the box so an operator knows what to add up from the invoices. Never metered.
+    published_parts: list[MinutePartOut]
+    #: Those parts added up, in rupees a minute; null when there are none.
+    published_total_inr: str | None
 
 
 class CostAttestationOut(BaseModel):
@@ -129,6 +162,10 @@ class EngineMinutePricesOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     prices: list[EngineMinutePriceOut]
+    #: The engine new work goes to. The others' rates are recorded before a switch to them.
+    engine_in_use: str
+    #: The day the published parts were read on their vendors' pages.
+    parts_read_on: str
     #: Every cost input (D-840), attested or not, in `COST_SUBJECTS` order.
     costs: list[CostAttestationOut]
     as_of: str
@@ -185,9 +222,26 @@ def _engine_fee(engine: str, costs: dict[str, AttestedCost]) -> Decimal | None:
     return None if found is None else found.value
 
 
+def _parts(engine: str, rate_key: str, inputs: FloorInputs | None) -> tuple[MinutePart, ...]:
+    if engine not in OWN_KEY_ENGINES or inputs is None:
+        return ()
+    if rate_key == CARRIER_RATE_KEY:
+        return carrier_parts(engine)
+    return minute_parts(engine, clear=rate_key == clear_rate_key(engine), inputs=inputs)
+
+
+def _rupees(value: Decimal) -> str:
+    return str(value.quantize(MONEY_Q, rounding=ROUNDING))
+
+
 def _row(
-    engine: str, rate_key: str, price: EngineMinutePrice | None, fee: Decimal | None = None
+    engine: str,
+    rate_key: str,
+    price: EngineMinutePrice | None,
+    fee: Decimal | None = None,
+    inputs: FloorInputs | None = None,
 ) -> EngineMinutePriceOut:
+    parts = _parts(engine, rate_key, inputs)
     return EngineMinutePriceOut(
         engine=engine,
         rate_key=rate_key,
@@ -204,6 +258,17 @@ def _row(
         billable=price is not None,
         billed_in_seconds=billed_step_seconds(engine, rate_key),
         sold_as=_sold_as(engine, rate_key),
+        published_parts=[
+            MinutePartOut(
+                label=part.label,
+                published=part.published,
+                inr_per_min=_rupees(part.inr_per_min),
+                source=part.source,
+                note=part.note,
+            )
+            for part in parts
+        ],
+        published_total_inr=_rupees(parts_total(parts)) if parts else None,
     )
 
 
@@ -273,9 +338,14 @@ async def list_engine_minute_prices(
     for engine in sorted(ATTESTED_MINUTE_ENGINES):
         attested = await attested_minute_prices(session, engine=engine, at=at)
         fee = _engine_fee(engine, costs)
-        rows.extend(_row(engine, key, attested.get(key), fee) for key in PRICED_RATE_KEYS)
+        inputs = await floor_inputs(session, engine=engine, at=at)
+        rows.extend(
+            _row(engine, key, attested.get(key), fee, inputs) for key in priced_rate_keys(engine)
+        )
     return EngineMinutePricesOut(
         prices=rows,
+        engine_in_use=get_settings().engine,
+        parts_read_on=READ_ON.isoformat(),
         costs=[_cost_row(subject, costs.get(subject)) for subject in COST_SUBJECTS],
         as_of=at.isoformat(),
     )
@@ -288,7 +358,9 @@ async def list_engine_minute_prices(
     summary="Attest one engine rate per billed minute (step-up confirmed, audited)",
     description=(
         "Records the voice platform's posted rate per billed minute, before its wallet top-up "
-        "fee, as a NEW effective-dated row. We add the attested fee when metering (each row's "
+        "fee, as a NEW effective-dated row. On an engine that runs on our own keys the figure is "
+        "what a minute of that rung costs us across its vendors, which `published_parts` lists. "
+        "We add the attested fee when metering (each row's "
         "`topup_fee_percent` says what is added, and `inr_per_min_with_fee` is the figure "
         "metered). Requires `X-Confirm-Action: attest_engine_minute_price:<engine>:<rate_key>`. "
         "Until a rate exists, minutes on it are not offered and any that run are metered with "
@@ -334,7 +406,7 @@ async def attest_engine_minute(
     now = datetime.now(UTC)
     current = (await attested_minute_prices(session, engine=engine, at=now)).get(rate_key)
     fee = _engine_fee(engine, await attested_costs(session, at=now))
-    return _row(engine, rate_key, current, fee)
+    return _row(engine, rate_key, current, fee, await floor_inputs(session, engine=engine, at=now))
 
 
 @cost_router.post(

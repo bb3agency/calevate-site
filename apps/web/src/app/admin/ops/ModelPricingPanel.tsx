@@ -13,6 +13,7 @@ import { WriteFailure } from "@/app/admin/writeFailure";
 import { BadgeCheck, Save, TriangleAlert } from "lucide-react";
 
 import { lookup } from "@/lib/lookup";
+import { withoutPadding } from "@/lib/numberDisplay";
 import {
   FIELD,
   FIELD_HINT,
@@ -223,6 +224,58 @@ export function neededPriceLine(price: ModelPrice): string | null {
 export function needsPriceFirst(prices: readonly ModelPrice[]): ModelPrice[] {
   const waiting = prices.filter((price) => neededPriceLine(price) !== null);
   return [...waiting, ...prices.filter((price) => neededPriceLine(price) === null)];
+}
+
+/**
+ * The price of the one model calls answer with, on an engine's set-up page (D-1097). Not a
+ * `ModelPriceRow`: its verdict is about what clients may choose, and clients choose none of
+ * the models that run on our own key.
+ */
+export function ModelPriceForCalls({
+  model,
+  access,
+}: {
+  model: string;
+  access: { allowed: boolean; reason: string | null };
+}) {
+  const query = useModelPrices();
+  const [open, setOpen] = useState(false);
+  if (query.error !== null) {
+    return <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />;
+  }
+  if (!query.data) return <Skeleton rows={2} label="Reading the price" />;
+  const price = query.data.prices.find((row) => row.model === model);
+  if (price === undefined) return null;
+  const known = price.price_attested || price.reference_verified;
+  const input = price.input_usd_per_mtok ?? price.reference_input_usd_per_mtok;
+  const output = price.output_usd_per_mtok ?? price.reference_output_usd_per_mtok;
+  return (
+    <section aria-labelledby="calls-model-price" className="space-y-3">
+      <div>
+        <h3 id="calls-model-price" className="text-body font-semibold text-ink">
+          What it costs us
+        </h3>
+        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
+          {known
+            ? `US$${withoutPadding(input)} in and US$${withoutPadding(output)} out for a million tokens.`
+            : "Not recorded. Type what your Google invoice or Google's price page says."}
+        </p>
+      </div>
+      {open ? (
+        <AttestForm price={price} onDone={() => setOpen(false)} />
+      ) : (
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={!access.allowed}
+          title={access.reason ?? undefined}
+          onClick={() => setOpen(true)}
+        >
+          {known ? "Change the price" : "Enter the price"}
+        </button>
+      )}
+    </section>
+  );
 }
 
 /** The one-line "can customers use this?" verdict, and the tone it renders in. */

@@ -48,6 +48,7 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     openai_base_url,
 )
+from calevate_shared.engine_scope import vendor_id
 from calevate_shared.events import TERMINAL_STATUSES, CallQuality, CallStatus, CallTimeline
 from calevate_shared.model_lifecycle import TTS_MODEL_LIFECYCLE
 
@@ -136,7 +137,14 @@ def _agent_config(
         # ThinnestAI refuses an agent that does not state whether it speaks on our voice key
         # (D-727); production always states it (`agents/service._engine_voice_fields`).
         engine_own_voice_key=False if engine.name == "thinnest" else None,
+        # The engines on our own keys refuse an agent whose voice is not one of theirs;
+        # production always sets one (`agents/engine_choice`).
+        engine_voice_id=OWN_KEYS_VOICE if engine.name in ("bolna", "pipecat") else None,
     )
+
+
+#: A Clear voice both of those engines speak, in every language.
+OWN_KEYS_VOICE = "sarvam-v3-priya"
 
 
 #: A customer workspace id in ThinnestAI's `org_…` shape, for the adapter that needs one.
@@ -1202,7 +1210,7 @@ async def test_webhook_verification_reports_its_method(engine: VoiceEngine) -> N
     """An adapter may not dress an unsigned event up as verified. `method` is how the
     receiver knows whether it holds proof (`hmac`) or nothing (`none`)."""
     verdict = engine.verify_webhook({}, b"{}", KNOWN_SOURCE_IP)
-    assert verdict.method in ("hmac", "none")
+    assert verdict.method in ("hmac", "shared_secret", "none")
     if not verdict.ok:
         assert verdict.reason
 
@@ -1226,7 +1234,7 @@ async def test_a_claimed_verification_method_actually_rejects_somebody(
     stranger = engine.verify_webhook({}, b"{}", UNKNOWN_SOURCE_IP)
     claimed = engine.verify_webhook({}, b"{}", KNOWN_SOURCE_IP).method
 
-    if claimed == "hmac":
+    if claimed in ("hmac", "shared_secret"):
         assert not stranger.ok, (
             f"this adapter claims `{claimed}` verification but accepts an unknown caller"
         )
@@ -1250,11 +1258,13 @@ async def test_webhook_parses_into_our_event(engine: VoiceEngine) -> None:
             "to_number": "+911140000000",
         }
     )
-    assert event.call_id == "exec_abc123"
+    # An engine whose handles carry its name files the same id under it (D-1097).
+    assert vendor_id(event.call_id) == "exec_abc123"
     assert event.engine == engine.name
     assert event.status in VALID_STATUSES
     assert event.tenant_id is None and event.agent_id is None
-    assert event.engine_agent_ref == "agent_xyz"
+    assert event.engine_agent_ref is not None
+    assert vendor_id(event.engine_agent_ref) == "agent_xyz"
     # Direction decides which obligations attach — DNC, calling hours, 140/160 series.
     # An adapter that hard-codes it is a compliance decision made by accident.
     assert event.direction == "inbound", "the payload says inbound; the event must too"
@@ -1392,7 +1402,8 @@ async def test_a_payload_may_not_name_its_own_tenant_or_its_own_engine(
     )
     # The VENDOR's ref still arrives: it is the only thing in the body we do read, and it
     # is read as a lookup key rather than as an answer.
-    assert event.engine_agent_ref == "agent_xyz"
+    assert event.engine_agent_ref is not None
+    assert vendor_id(event.engine_agent_ref) == "agent_xyz"
 
 
 async def test_a_status_that_is_not_even_a_string_is_not_a_success(engine: VoiceEngine) -> None:
@@ -2431,7 +2442,11 @@ CONFORMANCE_CALLER_ID = "+911160000001"
 #: engine_number_ref` stores whatever the vendor issued and hands it straight back, and
 #: OPERATIONS §2 gate 25 is open on what that string even looks like.
 LINKED_NUMBER = ProvisionedNumber(
-    e164="+911160000001", provider="thinnest", engine_number_ref="num_known_to_engine", series="160"
+    e164="+911160000001",
+    provider="thinnest",
+    # An id in the form every platform we know uses, so a stand-in that checks the form takes it.
+    engine_number_ref="0d1f6c7e-0000-4000-8000-0000000000aa",
+    series="160",
 )
 UNLINKED_NUMBER = ProvisionedNumber(
     e164="+911160000002", provider="thinnest", engine_number_ref=None, series="160"
@@ -3010,7 +3025,7 @@ async def test_a_throttled_vendor_is_retried_rather_than_reported_as_a_failure(
         attempts.append(request.url.path)
         if len(attempts) == 1:
             return httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "slow down"})
-        return httpx.Response(200, json={})
+        return httpx.Response(200, json={"id": LADDER_CALL_ID, "status": "completed"})
 
     await ladder(handler).get_execution(LADDER_CALL_ID)
 

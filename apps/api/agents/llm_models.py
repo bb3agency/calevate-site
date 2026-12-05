@@ -119,6 +119,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
 
+from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.rates import (
     PRICED_LLM_MODELS,
     is_surchargeable_llm_model,
@@ -840,6 +841,18 @@ def resolve_llm_model(
     return ResolvedLlmModel(model=platform_default_model(), source="platform")
 
 
+def resolve_call_model(
+    engine: str | None, *, agent_model: str | None, organization_model: str | None
+) -> ResolvedLlmModel:
+    """The model as it counts for a call on `engine`: what a client is shown, stamped and
+    charged for. Where the model is part of the minute's price (D-750, D-1097) a tier chosen
+    before, or on another engine, changes neither the call nor the bill, so nobody on the
+    client's side has chosen one."""
+    if engine in ATTESTED_MINUTE_ENGINES:
+        return resolve_llm_model(agent_model=None, organization_model=None)
+    return resolve_llm_model(agent_model=agent_model, organization_model=organization_model)
+
+
 def every_selectable_model_is_priced() -> bool:
     """Is every model this repository permits one it can also put a rupee REFERENCE on?
 
@@ -994,9 +1007,7 @@ def validate_llm_model(
             f"{value!r} is not a language model this platform runs. The models you can "
             f"choose are: {permitted}."
         ),
-        remediation=(
-            f"Choose one of {permitted}, or send null to fall back to the account default."
-        ),
+        remediation=f"Choose one of {permitted}, or clear it to use the account default.",
         fields=[{"name": field, "reason": "not one of the available language models"}],
     )
 

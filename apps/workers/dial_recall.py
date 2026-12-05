@@ -45,7 +45,8 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.engine import RecallOutcome
+from calevate_shared.engine import RecallOutcome, VoiceEngine
+from calevate_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,8 +56,9 @@ from apps.api.core.alerting import alert
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name, engine_named, get_engine
 from apps.workers.campaign_dispatch import settle_recalled_contact
 
 log = get_logger(__name__)
@@ -177,6 +179,13 @@ async def _stamp_recalled(
         )
 
 
+def engine_of_dial(dial: QueuedDial, engine: VoiceEngine) -> VoiceEngine:
+    """The engine that holds this dial: `engine`, or another one calls are still going out on
+    after a switch (D-1097). A halt must reach both."""
+    issuer = engine_of_handle(dial.engine_call_id, selected=get_settings().engine)
+    return engine if issuer == acting_engine_name() else engine_named(issuer)
+
+
 async def _recall() -> str:
     """One run: pull back every queued dial the engine will let us pull back."""
     engine = get_engine()
@@ -214,7 +223,7 @@ async def _recall() -> str:
     unreachable: list[UUID] = []
     for dial in dials:
         try:
-            outcome = await engine.end_call(dial.engine_call_id)
+            outcome = await engine_of_dial(dial, engine).end_call(dial.engine_call_id)
         except Exception as exc:
             # ONE DIAL'S FAILURE IS NOT THE RUN'S — `report_stalled_pipeline`'s argument,
             # and sharper here: the loop is what stops phones ringing, and abandoning it

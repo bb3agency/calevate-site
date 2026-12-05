@@ -51,6 +51,7 @@ import { OPS_IN_CALL_DATA_USE_PATH } from "@/lib/api/opsInCallDataUse";
 import { OPS_FX_RATE_PATH, type FxRate } from "@/lib/api/opsFxRate";
 import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
 import { WORKSPACE_PATHS } from "@/lib/api/engineWorkspaces";
+import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { ENGINE_BUSINESS_DETAILS_PATH } from "@/lib/api/numbers";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
@@ -214,6 +215,8 @@ function routes(
     [ENGINE_BUSINESS_DETAILS_PATH]: NO_BUSINESS_DETAILS,
     // Likewise the client-workspaces summary (D-693): no per-client workspaces here.
     [WORKSPACE_PATHS.summary]: NO_WORKSPACES,
+    // Nothing an erasure left for a person to ask a vendor for.
+    [VENDOR_DELETIONS_PATH]: { waiting: [], answered: [], answered_shown_days: 90 },
     ...extra,
   };
 }
@@ -257,7 +260,7 @@ function configRoutes(
     // The rate-card panel shares this screen too, and is stubbed for the same reason.
     [OPS_RATE_CARD_PATH]: OPS_RATE_CARD,
     // The voice-engine section mounts the engine minute-price panel.
-    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], as_of: "2026-10-07T06:30:00Z" },
+    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "thinnest", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     [OPS_SECRETS_PATH]: secretsList(),
     [`${OPS_SECRETS_PATH}/kek`]: kekState(),
     ...extra,
@@ -412,6 +415,7 @@ const SECRETS_FIXTURE: SecretsList = {
       created_by: "Ops",
       shadowed_by_env: false,
       testable: true,
+      ours_also_goes: null,
       applies: "on_restart",
       caveat: "the engine adapter captures this key at construction (D-101)",
     },
@@ -427,6 +431,7 @@ const SECRETS_FIXTURE: SecretsList = {
       created_by: null,
       shadowed_by_env: true,
       testable: true,
+      ours_also_goes: null,
       applies: "live",
       caveat: null,
     },
@@ -1906,7 +1911,7 @@ describe("what the voice platform is answering from", () => {
       ),
     );
 
-    await screen.findByText("This engine has no built-in knowledge base");
+    await screen.findByText("Calls answer from our own store");
     // The alarm must be GONE, not merely joined: two notices where one says "nothing to
     // do" and the other says "nobody is watching" is worse than either alone.
     expect(container.textContent).not.toContain(
@@ -2878,6 +2883,49 @@ describe("the platform configuration panel", () => {
     expect(within(disclosure as HTMLElement).getByText("thinnest_byok_enabled")).toBeTruthy();
   });
 
+  it("opens the fold for a link straight to a setting only another engine reads", async () => {
+    openSection("voice-engine&setting=thinnest_byok_enabled");
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, {
+        [OPS_CONFIG_PATH]: configList({
+          fields: [
+            configField({
+              key: "engine",
+              env_var: "ENGINE",
+              value: "fake",
+              default: "fake",
+              kind: "enum",
+              options: [
+                labelled("thinnest", "ThinnestAI"),
+                labelled("fake", "Test engine"),
+              ],
+              control: control("select", { risk: "high", risk_reason: "Every call moves." }),
+              ...placed("voice-engine", "engine", "Active voice engine"),
+            }),
+            configField({
+              key: "thinnest_byok_enabled",
+              env_var: "THINNEST_BYOK_ENABLED",
+              value: false,
+              default: false,
+              kind: "boolean",
+              engine_scope: "Used only when the voice engine is ThinnestAI.",
+              control: control("switch"),
+              used_by_current_engine: false,
+              ...placed("voice-engine", "thinnest", "ThinnestAI runs on our own keys (BYOK)"),
+            }),
+          ],
+        }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Not used by the current engine" }).closest("details")?.open,
+      ).toBe(true),
+    );
+  });
+
   it("searches across every section and narrows to settings that differ from default", async () => {
     openSection("billing");
     renderAdminPage(
@@ -3504,15 +3552,56 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
   });
 });
 
+const GEMINI_ROW = {
+  ...SECRETS_FIXTURE.secrets[0],
+  key: "gemini_api_key",
+  env_var: "GEMINI_API_KEY",
+  last_four: "a1b2",
+};
+
+describe("a first key", () => {
+  beforeEach(() => openSection("credentials"));
+  const fresh = (over: Partial<SecretsList["secrets"][number]>) => ({
+    [OPS_SECRETS_PATH]: secretsList({
+      secrets: [
+        { ...GEMINI_ROW, installed: false, version: 0, versions: 0, last_four: "", created_at: null, created_by: null, ...over },
+      ],
+    }),
+  });
+
+  it("is stored without typing its name, since it replaces nothing", async () => {
+    const { calls } = renderAdminPage(<OpsConfigPage />, {
+      ...configRoutes(SUPERADMIN, fresh({})),
+      [`PUT ${OPS_SECRETS_PATH}/gemini_api_key`]: { ...GEMINI_ROW },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key" } });
+    const form = screen.getByLabelText(/^Key/).closest("form");
+    if (!form) throw new Error("the form did not open");
+    expect(within(form).queryByText(/to confirm/)).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Install" }));
+    await waitFor(() => {
+      const sent = calls.find((r) => r.method === "PUT" && r.path.endsWith("/gemini_api_key"));
+      expect(JSON.parse(sent?.body ?? "null")).toEqual({ value: "AIza-first-key", reason: "First set-up" });
+    });
+  });
+
+  it("of our own making is made here, and says where else it goes", async () => {
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, fresh({ testable: false, ours_also_goes: "Put the same value on the server." })),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Install Gemini API Key" }));
+    expect(screen.queryByRole("button", { name: /Test with the vendor/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make one" }));
+    expect((screen.getByLabelText(/^Key/) as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/);
+    expect(screen.getByRole("button", { name: /Copy new value/ })).toBeTruthy();
+    expect(screen.getByText(/Put the same value on the server/)).toBeTruthy();
+  });
+});
+
 describe("removing a credential", () => {
   beforeEach(() => openSection("credentials"));
-
-  const GEMINI_ROW = {
-    ...SECRETS_FIXTURE.secrets[0],
-    key: "gemini_api_key",
-    env_var: "GEMINI_API_KEY",
-    last_four: "a1b2",
-  };
 
   it("offers a quiet Remove that confirms the consequence, the typed key and the bound header", async () => {
     const { calls, container } = renderAdminPage(
@@ -3595,7 +3684,7 @@ describe("removing a credential", () => {
     await screen.findByText("gemini_api_key");
     expect(container.textContent).toMatch(/Removed .* by Ops \(version 3 of 3\)/);
     expect(container.textContent).not.toContain("never stored one here");
-    expect(screen.getAllByRole("button", { name: "Install" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Install Gemini API Key" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });

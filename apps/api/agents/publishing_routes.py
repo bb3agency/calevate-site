@@ -259,7 +259,8 @@ class EngineStateOut(Strict):
     """
 
     agent_id: UUID
-    engine: str
+    #: The engine and its handle, for an operator. Null to a client: both name a provider (D-679).
+    engine: str | None
     engine_agent_ref: str | None
     checked: bool
     state: str
@@ -612,8 +613,8 @@ async def engine_state(agent_id: UUID, principal: PublishingReader) -> EngineSta
     refs = read.refs or ((drift.engine_agent_ref,) if drift.engine_agent_ref else ())
     return EngineStateOut(
         agent_id=UUID(drift.agent_id),
-        engine=drift.engine,
-        engine_agent_ref=drift.engine_agent_ref,
+        engine=drift.engine if principal.realm == "admin" else None,
+        engine_agent_ref=drift.engine_agent_ref if principal.realm == "admin" else None,
         checked=drift.checked,
         state=drift.state,
         in_sync=drift.in_sync,
@@ -633,13 +634,15 @@ async def _answers_also_on(agent_id: UUID, refs: tuple[str, ...]) -> list[str] |
     """Where else the engine says any of these engine agents answers (drift the settings
     sweep repairs, D-753), or None when it cannot say for one of them."""
     from apps.api.agents.engine_settings import ReportsAnswerSurfaces
-    from apps.api.engine import get_engine
+    from apps.api.engine import engine_for
 
-    engine = get_engine()
-    if not refs or not isinstance(engine, ReportsAnswerSurfaces):
+    if not refs:
         return None
     found: list[str] = []
     for ref in refs:
+        engine = engine_for(ref)
+        if not isinstance(engine, ReportsAnswerSurfaces):
+            return None
         try:
             surfaces = await engine.answer_surfaces(ref)
         except ProblemError:

@@ -45,13 +45,15 @@ from calevate_shared.cut_off import likely_cut_off_rows
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import call_rules, hot_facts, mistake_fixes, turn_checks
+from apps.api.agents import call_rules, hot_facts, mistake_fixes, speech_heal, turn_checks
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm.step_progress import StepProgress, holder_script
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine.hosted_platform import runs_our_call_rules
 from apps.api.insights import detection
 
 log = get_logger(__name__)
@@ -417,6 +419,32 @@ LESSONS["changed_place"] = Lesson(
     "Say where something is only when your steps or information say it; otherwise ask what "
     "they see on the screen.",
 )
+# --- The production call of 1 Dec 2026 (D-1088) ---------------------------------------
+LESSONS["spelled_out"] = Lesson(
+    "Spelled a word letter by letter unasked",
+    "Say a web address or a name once, as its words read; spell it only when asked.",
+    "engine.ADDRESS_RULE",
+)
+LESSONS["asked_answered"] = Lesson(
+    "Asked an answered question again",
+    "Take the caller's answer, or ask what they meant in new words.",
+    "engine.TURN_START_REMINDER",
+)
+LESSONS["restated"] = Lesson(
+    "Said its last point again in other words",
+    "Take what the caller said and move on, or close politely.",
+    "engine.TURN_START_REMINDER",
+)
+LESSONS["invented_label"] = Lesson(
+    "Named a button nothing gave it",
+    "Name only what the steps give; otherwise ask what they see on the screen.",
+    "engine.WALK_THROUGH_REMINDER; SCREEN_PLACE_RULE",
+)
+LESSONS["unbacked_claim"] = Lesson(
+    "Said something about the business that its facts do not say",
+    "Say only what the facts or the caller said; otherwise say the team will confirm.",
+    "BUSINESS FACTS",
+)
 LESSONS["ignored_change"] = Lesson(
     "Carried on when the caller changed an earlier choice",
     "Go back and change it as they asked, then go on from where you were.",
@@ -462,6 +490,7 @@ async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) 
 
 
 assert set(LESSONS) <= set(turn_checks.SOUND_KINDS | turn_checks.JOB_KINDS)
+assert set(LESSONS) >= speech_heal.HABIT_KINDS
 
 #: How far back the owner's list and the admin roll-up look.
 WINDOW_DAYS: Final = 30
@@ -552,6 +581,12 @@ def _replies(
             reply.append(words)
     close()
     return " ".join(opening), replies, cut_first, " ".join(said)
+
+
+def agent_replies(turns: Sequence[SpokenTurn], unheard: Iterable[int] = ()) -> list[str]:
+    """The agent's replies after its opening, each one line, as `mistakes_in` reads them."""
+    _opening, replies, _cut, _trailing = _replies(turns, frozenset(unheard))
+    return [r.exchange.reply for r in replies]
 
 
 def mistakes_in(
@@ -793,7 +828,11 @@ def _state(fixed_at: datetime | None, last_seen: datetime | None) -> State:
 #: campaign for the owner (`script_proposed`), the call was on neither so there is no script
 #: to fix (`no_job`), or with our team (no line of the script causes it, or the fix could
 #: not be made). A fix the healer put live itself before D-1005 reads live, held, put back
-#: or undone by the owner.
+#: or undone by the owner. A speech habit no script fix holds is the agent's own fix
+#: (D-1089, `agents/speech_heal`): waiting for it to show on enough calls (`agent_pending`),
+#: about to be written (`agent_fixing`), in the agent's call rules and watched
+#: (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
+#: (`agent_rolled_back`).
 AgentState = Literal[
     "fixing",
     "fixed",
@@ -806,6 +845,11 @@ AgentState = Literal[
     "script_rolled_back",
     "script_undone",
     "with_team",
+    "agent_pending",
+    "agent_fixing",
+    "agent_watching",
+    "agent_fixed",
+    "agent_rolled_back",
 ]
 
 _SCRIPT_STATES: Final[dict[str, AgentState]] = {
@@ -820,16 +864,60 @@ _SCRIPT_STATES: Final[dict[str, AgentState]] = {
 _AGENT_ORDER: Final[dict[AgentState, int]] = {
     "back": 0,
     "script_rolled_back": 1,
-    "script_proposed": 2,
-    "with_team": 3,
-    "fixing": 4,
-    "script_fixing": 5,
-    "no_job": 6,
-    "script_live": 7,
-    "script_undone": 8,
-    "script_fixed": 9,
-    "fixed": 10,
+    "agent_rolled_back": 2,
+    "script_proposed": 3,
+    "with_team": 4,
+    "fixing": 5,
+    "script_fixing": 6,
+    "agent_fixing": 7,
+    "agent_pending": 8,
+    "no_job": 9,
+    "script_live": 10,
+    "agent_watching": 11,
+    "script_undone": 12,
+    "script_fixed": 13,
+    "agent_fixed": 14,
+    "fixed": 15,
 }
+
+#: How long a habit on enough calls reads as about to be fixed in the agent: two runs of the
+#: hourly sweep (`workers/speech_heal`). Past it with no block, the sweep found no words to
+#: write, and the kind reads as our team's again.
+SPEECH_FIXING_GRACE: Final = timedelta(hours=2)
+#: The states a speech-habit fix may stand in for: no script fix holds the kind.
+_HANDED_OVER: Final = frozenset({"with_team", "no_job", "fixing", "back"})
+_HEAL_STATES: Final[dict[str, AgentState]] = {
+    "watching": "agent_watching",
+    "fixed": "agent_fixed",
+    "rolled_back": "agent_rolled_back",
+}
+
+
+def speech_state(
+    kind: str,
+    state: AgentState,
+    heals: Sequence[speech_heal.Heal],
+    calls: Sequence[datetime],
+    *,
+    now: datetime,
+) -> tuple[AgentState, speech_heal.Heal | None] | None:
+    """Where the agent's own speech-habit fix of `kind` stands, when it decides the kind:
+    a habit kind no script fix holds. `calls` are when the calls showing it started."""
+    if kind not in speech_heal.HABIT_KINDS or state not in _HANDED_OVER:
+        return None
+    heal = speech_heal.heal_for_kind(heals, kind)
+    if heal is not None:
+        return _HEAL_STATES[heal.state], heal
+    settings = get_settings()
+    if not runs_our_call_rules(settings.engine):
+        return None
+    current = speech_heal.in_force(heals)
+    since = [at for at in calls if current is None or at > current.applied_at]
+    if len(since) < settings.speech_heal_min_calls:
+        return "agent_pending", None
+    if since and now - max(since) <= SPEECH_FIXING_GRACE:
+        return "agent_fixing", None
+    return None
 
 
 def _agent_state(
@@ -940,6 +1028,11 @@ async def agent_mistakes(
     }
     own = {kind: fix for kind, fix in own.items() if kind in seen or kind in early}
     current = await mistake_fixes.live_version(session, agent_id) if own else (None, None)
+    heals = (
+        await speech_heal.heals_of(session, agent_id, since=since)
+        if speech_heal.HABIT_KINDS & seen.keys()
+        else []
+    )
     listed: dict[str, list[tuple[UUID, datetime]]] = {**seen, **{k: [] for k in sorted(early)}}
     out = []
     for kind, calls in listed.items():
@@ -948,6 +1041,20 @@ async def agent_mistakes(
         fixed_at = script_fixed_at if fix is not None else fixes.get(kind)
         last_call, last_seen = calls[0] if calls else (None, None)
         holder, holder_name, waiting = await _fix_holder(session, fix)
+        state = _agent_state(fix, fixes.get(kind), last_seen)
+        clean = (
+            await _clean_calls(session, agent_id, kind, script_fixed_at)
+            if script_fixed_at is not None
+            else 0
+        )
+        speech = speech_state(
+            kind, state, heals, [at for _c, at in calls], now=now or datetime.now(UTC)
+        )
+        if speech is not None:
+            state, heal = speech
+            if heal is not None:
+                fixed_at = heal.applied_at
+                clean = await _clean_calls(session, agent_id, kind, heal.applied_at)
         out.append(
             AgentMistake(
                 kind=kind,
@@ -958,13 +1065,9 @@ async def agent_mistakes(
                 last_seen_at=last_seen,
                 last_call_id=last_call,
                 fixed_at=fixed_at,
-                state=_agent_state(fix, fixes.get(kind), last_seen),
+                state=state,
                 fix_live_at=script_fixed_at,
-                clean_calls=(
-                    await _clean_calls(session, agent_id, kind, script_fixed_at)
-                    if script_fixed_at is not None
-                    else 0
-                ),
+                clean_calls=clean,
                 can_undo=(
                     fix is not None
                     and fix.state in ("live", "fixed")
@@ -1000,6 +1103,36 @@ async def call_mistakes(session: AsyncSession, call_id: UUID) -> list[CallMistak
         for k, i in rows
         if k in LESSONS
     ]
+
+
+async def agent_kind_calls(
+    session: AsyncSession, call_id: UUID, kinds: Collection[str], *, now: datetime | None = None
+) -> dict[str, int]:
+    """For each of `kinds`, the calls of this call's agent that showed it in the last
+    `WINDOW_DAYS`: how often it happens, which a single call cannot say (a call holds a kind
+    once)."""
+    if not kinds:
+        return {}
+    since = (now or datetime.now(UTC)) - timedelta(days=WINDOW_DAYS)
+    rows = await session.execute(
+        text(
+            "SELECT m.kind, count(*) FROM call_mistakes m "
+            "WHERE m.agent_id = (SELECT agent_id FROM call_mistakes WHERE call_id = :c LIMIT 1) "
+            "AND m.call_started_at >= :since AND m.kind = ANY(:kinds) GROUP BY m.kind"
+        ),
+        {"c": call_id, "since": since, "kinds": list(kinds)},
+    )
+    return {str(k): int(n) for k, n in rows}
+
+
+def call_rank(
+    kind: str, *, owner_fixes: bool, calls: int, turn_idx: int
+) -> tuple[int, int, int, int]:
+    """Where a mistake stands on its call page, most worth the owner's attention first: one
+    the owner can fix in their script, then a fail of the call's job (`turn_checks.JOB_KINDS`)
+    before a note on how it sounded, then the one this agent shows on most calls, then call
+    order."""
+    return (0 if owner_fixes else 1, 0 if kind in turn_checks.JOB_KINDS else 1, -calls, turn_idx)
 
 
 @dataclass(frozen=True, slots=True)

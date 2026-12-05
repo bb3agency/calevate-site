@@ -165,3 +165,27 @@ def test_the_worker_has_a_memory_ceiling_inside_what_the_starter_can_spare() -> 
         _defaults()["WORKERS_BULK_MEM_LIMIT"]
     )
     assert both <= spare - 512, both
+
+
+#: `scripts/load_voice_worker.py`, one process at 10 calls (docs/VOICE-WORKER.md, "How many calls").
+MEASURED_LOOP_AT_TEN_CALLS_MIB = 145
+
+
+def test_the_starters_call_loop_fits_beside_everything_else() -> None:
+    """Two run during a deploy, and the loop must not be what the host's OOM killer is for."""
+    text = (COMPOSE.parent / "compose.voice.yml").read_text(encoding="utf-8")
+    defaults = dict(re.findall(r"\$\{([A-Z_]+):-([^}]+)\}", text))
+    # What a shared CPU carried without a gap; 20 broke up at an ordinary share.
+    assert int(defaults["VOICE_MAX_CALLS"]) <= 10
+    assert _mib(defaults["VOICE_MEM_LIMIT"]) >= 2 * MEASURED_LOOP_AT_TEN_CALLS_MIB
+    resident = sum(_memory_ceilings_mib().values()) + sum(MEASURED_IDLE_RSS_MIB.values())
+    assert STARTER_RAM_MIB - resident >= 2 * MEASURED_LOOP_AT_TEN_CALLS_MIB + 256
+
+
+def test_the_call_loop_is_ahead_of_the_rest_when_the_cpu_is_short() -> None:
+    """Speech that is late is broken. Docker's own default share is 1024."""
+    voice = yaml.safe_load((COMPOSE.parent / "compose.voice.yml").read_text(encoding="utf-8"))
+    services = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
+    others = [int(svc.get("cpu_shares", 1024)) for svc in services.values()]
+    for service in voice["services"].values():
+        assert int(service["cpu_shares"]) > max(others)

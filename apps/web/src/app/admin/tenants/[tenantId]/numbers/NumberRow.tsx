@@ -41,6 +41,7 @@ import {
   type TenantNumberCost,
 } from "@/lib/api/numbers";
 import { useWorkspaceForget } from "@/lib/api/engineWorkspaces";
+import { withoutPadding } from "@/lib/numberDisplay";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 import { StatusPill } from "@/components/admin/kit";
@@ -66,7 +67,8 @@ export function NumberRow({
   agents: Agent[] | undefined;
   agentsFailed: boolean;
   canWrite: boolean;
-  onRelease: () => void;
+  /** Take it off this client: kept in our account, or given up for good. */
+  onRelease: (keep: boolean) => void;
 }) {
   const attach = useSetNumberAgent(tenantId);
   const link = useSetNumberEngineRef(tenantId);
@@ -93,10 +95,13 @@ export function NumberRow({
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
           {number.engine_owned && number.monthly_rental_usd
-            ? ` · $${number.monthly_rental_usd} / month`
+            ? ` · $${withoutPadding(number.monthly_rental_usd)} / month`
             : ""}
           {number.released ? " · released — no longer charged" : ""}
         </span>
+        {!number.released && number.held_by && !number.usable_now && (
+          <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
+        )}
         {number.platform_held && (
           <StatusPill tone="warn">Calevate&apos;s number, not moved yet</StatusPill>
         )}
@@ -129,11 +134,17 @@ export function NumberRow({
               label={formatPhone(number.e164)}
               items={[
                 {
+                  id: "take-back",
+                  label: "Take it back",
+                  icon: <FileX aria-hidden className="h-4 w-4" />,
+                  onSelect: () => onRelease(true),
+                },
+                {
                   id: "release",
                   label: "Give it up for good",
                   tone: "danger",
                   icon: <PhoneOff aria-hidden className="h-4 w-4" />,
-                  onSelect: onRelease,
+                  onSelect: () => onRelease(false),
                 },
               ]}
             />
@@ -172,6 +183,12 @@ export function NumberRow({
                 ? (number.silent_reason ?? `Set to ${number.agent_name}, but nothing answers it.`)
                 : "No agent answers this number. A call to it reaches nobody — publishing an agent will report success and this phone will not ring."}
           </p>
+          {number.held_by && !number.usable_now && (
+            <p className="text-meta text-ink-muted">
+              Calls run elsewhere now, so nobody can call out from it. It rings only while{" "}
+              {number.held_by} answers it.
+            </p>
+          )}
           {attach.error && <ProblemNotice error={attach.error} />}
           {agentsFailed ? (
             <p className="text-meta text-ink-muted">

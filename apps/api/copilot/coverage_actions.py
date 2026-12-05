@@ -97,7 +97,7 @@ async def _org_model(session: AsyncSession) -> str | None:
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Organization")
+        raise ProblemError.not_found("Business")
     return None if row[0] is None else str(row[0])
 
 

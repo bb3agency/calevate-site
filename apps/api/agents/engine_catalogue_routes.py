@@ -269,7 +269,7 @@ async def engine_catalogue(
     principal: CatalogueReader, agent_id: Annotated[UUID | None, Query()] = None
 ) -> EngineCatalogueOut:
     engine = get_engine()
-    if not isinstance(engine, HostsVoices) or not isinstance(engine, HoldsCatalogue):
+    if not isinstance(engine, HostsVoices):
         return EngineCatalogueOut(
             available=False,
             complete=True,
@@ -300,7 +300,7 @@ async def engine_catalogue(
     # the client realm does not read the engine's model list at all.
     catalogue = (
         EngineCatalogue(models=[], complete=True)
-        if is_client
+        if is_client or not isinstance(engine, HoldsCatalogue)
         else with_recorded_bands(await engine.read_catalogue(), bands)
     )
     models = offered_models(

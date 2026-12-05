@@ -15,9 +15,10 @@ message in the transaction that saved the change. Three jobs carry it out:
   without progress (a worker restart, a lost continuation, a maintenance window). It is
   what makes the outbox's at-least-once delivery enough.
 
-Which agents: the active engine's routes (`engine_agent_routes`, readable from an untenanted
-session), each confirmed live or ready (D-838, D-876) under its own tenant session before it
-is touched.
+Which agents: the routes of every engine in reach (`engine_agent_routes`, readable from an
+untenanted session; two engines while a switch is under way), each confirmed live or ready
+(D-838, D-876) under its own tenant session before it is touched, and converged on the engine
+it is on.
 """
 
 from __future__ import annotations
@@ -50,8 +51,9 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import refresh
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import repin_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import get_engine
+from apps.api.engine import engines_holding_credentials
 from apps.api.engine.answering import still_not_answering
 from apps.api.ops.spoken_style_store import refresh_spoken_style
 from apps.workers.engine_outage import engine_unavailable
@@ -62,7 +64,9 @@ log = get_logger(__name__)
 RETRY_AFTER_S: Final = (30, 120, 600)
 #: A maintenance window refuses every publish until it closes; look again after this.
 MAINTENANCE_DEFER_S: Final = 600
-#: A run whose lease lapsed this long ago with nothing moving is resumed.
+#: A run whose lease lapsed this long ago with nothing moving is resumed. One that never started
+#: is judged by its age: every save it absorbs writes `updated_at`, so on a busy day a run whose
+#: first message was lost would look fresh for ever and hold every client's change with it.
 STALE_AFTER_S: Final = 120
 #: How often `resume_live_apply` runs (`workers/settings.py` registers it on this cadence).
 RESUME_INTERVAL_S: Final = 300
@@ -77,7 +81,7 @@ _CLAIM: Final = text(
 )
 
 _ROUTES: Final = (
-    "FROM engine_agent_routes WHERE active AND engine = :engine AND agent_id IS NOT NULL "
+    "FROM engine_agent_routes WHERE active AND engine = ANY(:engines) AND agent_id IS NOT NULL "
     "AND (CAST(:tid AS uuid) IS NULL OR tenant_id = CAST(:tid AS uuid)) "
     "AND (CAST(:aid AS uuid) IS NULL OR agent_id = CAST(:aid AS uuid))"
 )
@@ -188,21 +192,27 @@ async def _queue_retry(run_id: UUID, *, tenant_id: UUID, agent_id: UUID) -> None
         await queue_agent_retry(session, run_id, tenant_id=tenant_id, agent_id=agent_id)
 
 
+async def read_what_was_saved() -> None:
+    """The settings and the founder's spoken style (D-744) as stored now, for a job a save queued:
+    it must publish the saved value. Forced, because the shared version number a plain `refresh`
+    compares can itself be some seconds old. Call it before anything else is read: the job's
+    settings are pinned when it starts (`workers.settings`), and are pinned again here."""
+    await refresh(force=True)
+    repin_settings()
+    await refresh_spoken_style()
+
+
 async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Walk one batch of a run. Idempotent: converging an agent twice changes nothing."""
     del ctx
     run_id = UUID(str(payload["run_id"]))
-    # The worker may not yet have re-read a setting saved a second ago; the walk must
-    # publish the saved value, not this process's last poll of it. The same for the
-    # founder's published spoken style (D-744), which is not a setting.
-    await refresh()
-    await refresh_spoken_style()
-    engine = get_engine().name
+    await read_what_was_saved()
+    engines = [engine.name for engine in engines_holding_credentials()]
     async with untenanted_session() as session:
         run = (await session.execute(_CLAIM, {"id": run_id, "lease": LEASE_S})).first()
         if run is None:
             return "not_claimed"
-        params = {**_ids(run), "engine": engine}
+        params = {**_ids(run), "engines": engines}
         if run[5] is None:
             total = int((await session.execute(_COUNT, params)).scalar() or 0)
             await session.execute(
@@ -305,10 +315,7 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
     attempt = job_try(ctx)
-    # The walk's reason (`apply_live_settings`): the first try is dispatched at once, often
-    # to a worker whose poll has not yet read the setting or spoken style just saved.
-    await refresh()
-    await refresh_spoken_style()
+    await read_what_was_saved()
     try:
         outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
     except Exception as exc:
@@ -362,7 +369,8 @@ async def resume_live_apply(ctx: dict[str, Any]) -> str:
                     text(
                         "SELECT id FROM live_apply_runs WHERE status IN ('pending', 'running') "
                         "AND walked_at IS NULL AND (lease_until IS NULL OR lease_until < now()) "
-                        "AND updated_at < now() - make_interval(secs => :stale) "
+                        "AND CASE status WHEN 'pending' THEN created_at ELSE updated_at END "
+                        "< now() - make_interval(secs => :stale) "
                         "ORDER BY created_at LIMIT 50"
                     ),
                     {"stale": STALE_AFTER_S},

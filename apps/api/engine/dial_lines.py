@@ -10,8 +10,10 @@ The count itself is a database question answered inside the dial's intent transa
 this module holds the arithmetic and the horizon so the dispatch tick's budget and the dial
 gate agree.
 
-AN ENGINE WITH ITS OWN CALL CEILING (`engine_concurrency_cap`, ThinnestAI) uses that
-ceiling as the account's lines. Its inbound calls are invisible to us until they end, so
+AN ENGINE WITH ITS OWN CALL CEILING (`engine_concurrency_cap`: every real engine) uses that
+ceiling as the account's lines, and only calls on that engine count against it: after an
+engine switch, calls still running on the old one hold its lines and none of the new one's.
+Its inbound calls are invisible to us until they end, so
 the pool is counted from our outbound rows, and a `429` holds the dials its limit covers
 (the account's, one workspace's or one number's) off for the vendor's `Retry-After`
 (`start_dial_backoff`) instead of being re-asked once per claimed contact. An engine with
@@ -33,7 +35,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine import get_engine
+from apps.api.engine import acting_engine_name
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
     ThrottleScope,
@@ -79,16 +81,18 @@ def inbound_line_reserve(concurrency: int, reserved_lines: int | None, ratio: fl
 
 
 def engine_concurrency_cap(settings: Settings | None = None) -> int | None:
-    """The simultaneous-call ceiling of an engine that runs calls on ITS OWN account, or
-    None when the engine has none we hold.
+    """The simultaneous-call ceiling of the account the acting engine runs calls on, or None
+    when the engine has none we hold (the fake).
 
-    ThinnestAI places and answers calls on its own numbers; its workspace has its own
-    ceiling, inbound and outbound together
-    (`thinnest-findings/mirror/pages/api-reference/place-call.md:333-336`).
+    Inbound and outbound together on every one of them: ThinnestAI's workspace
+    (`thinnest-findings/mirror/pages/api-reference/place-call.md:333-336`), Bolna's account
+    (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`) and, for our
+    own loop, the phone carrier's account. Each is the setting named after its engine
+    (`thinnest_`, `bolna_` and `pipecat_max_concurrent_calls`).
     """
-    if get_engine().name != "thinnest":
-        return None
-    return (settings or get_settings()).thinnest_max_concurrent_calls
+    cfg = settings or get_settings()
+    cap = getattr(cfg, f"{acting_engine_name()}_max_concurrent_calls", None)
+    return None if cap is None else int(cap)
 
 
 def outbound_line_pool(settings: Settings | None = None) -> int:
@@ -146,7 +150,7 @@ class DialOrigin:
 def _backoff_key(
     scope: ThrottleScope = ThrottleScope.ACCOUNT, origin: DialOrigin | None = None
 ) -> str | None:
-    base = f"{ENGINE_BACKOFF_KEY_PREFIX}:{get_engine().name}"
+    base = f"{ENGINE_BACKOFF_KEY_PREFIX}:{acting_engine_name()}"
     if scope is ThrottleScope.ACCOUNT:
         return base
     if origin is None:
@@ -173,7 +177,7 @@ async def _held_scope(origin: DialOrigin | None) -> tuple[ThrottleScope, float] 
             if key is not None and (remaining := await _remaining_s(key)) > 0:
                 return scope, remaining
     except Exception:
-        log.warning("engine_dial_backoff_unavailable", extra={"engine": get_engine().name})
+        log.warning("engine_dial_backoff_unavailable", extra={"engine": acting_engine_name()})
     return None
 
 
@@ -206,7 +210,7 @@ async def start_dial_backoff(
     (a number's cap on a dial that named no number). A longer one already running is never
     shortened."""
     key = _backoff_key(scope, origin)
-    engine = get_engine().name
+    engine = acting_engine_name()
     if key is None:
         log.warning("engine_dial_backoff_unscoped", extra={"engine": engine, "scope": scope})
         return 0.0
@@ -238,8 +242,8 @@ def engine_backoff_refusal() -> ProblemError:
     return ProblemError(
         kind="transient",
         code="engine_rate_limited",
-        title="Voice engine is rate limiting us",
-        detail="The voice platform is temporarily refusing new requests.",
+        title="Our phone lines are busy",
+        detail="Too many calls are starting at once just now.",
         remediation="The lines are busy. Try again in a minute.",
         failure_stage="CORE_LOGIC",
     )

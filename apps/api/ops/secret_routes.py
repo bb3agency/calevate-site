@@ -58,7 +58,7 @@ the exception to "shown and dead").
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -90,7 +90,8 @@ from apps.api.reliability.service import enqueue_outbox_once
 
 router = APIRouter(prefix="/v1/ops/secrets", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 SecretOperator = Annotated[Principal, Depends(requires("platform:secrets", realm="admin"))]
 
 SecretKey = Annotated[str, Path(max_length=64, pattern=r"^[a-z][a-z0-9_]*$")]
@@ -146,6 +147,9 @@ class SecretOut(BaseModel):
     #: True when this build can ask the vendor whether a candidate works. False means
     #: `/test` will answer `no_probe` rather than a green tick.
     testable: bool
+    #: For a value we make ourselves rather than collect from a vendor: where the same value has
+    #: to be put as well. Null for a vendor's own key.
+    ours_also_goes: str | None
     #: WHEN A ROTATION ACTUALLY REACHES THE CODE THAT USES THIS CREDENTIAL.
     #:
     #: `live` for most, and `on_restart` for the ones a process captures once, so a key
@@ -193,9 +197,9 @@ class SecretTestIn(BaseModel):
 class SecretTestOut(BaseModel):
     """The vendor's verdict, in OUR vocabulary.
 
-    `outcome` is one of `accepted` / `rejected` / `unreachable` / `no_probe`, and the
-    last two are deliberately NOT collapsed into a failure: "we could not check this" and
-    "the vendor said no" send an operator to different systems.
+    `outcome` is one of `accepted` / `rejected` / `unreachable` / `incomplete` /
+    `no_probe`, and the last three are deliberately NOT collapsed into a failure: "we could
+    not check this" and "the vendor said no" send an operator to different systems.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -221,6 +225,17 @@ class SecretTestOut(BaseModel):
     candidate_last_four: str
 
 
+#: The stored values no vendor issues: we make one and put it in both places.
+_OURS_ALSO_GOES: Final[dict[str, str]] = {
+    "voice_worker_api_token": (
+        "Put the same value on the call loop's server as WORKER_API_TOKEN, then restart the loop."
+    ),
+    "whatsapp_webhook_verify_token": (
+        "Put the same value in Meta's app dashboard: WhatsApp, Configuration, Verify token."
+    ),
+}
+
+
 def _out(record: SecretRecord, *, testable: bool) -> SecretOut:
     return SecretOut(
         key=record.key,
@@ -234,6 +249,7 @@ def _out(record: SecretRecord, *, testable: bool) -> SecretOut:
         created_by=record.created_by,
         shadowed_by_env=record.shadowed_by_env,
         testable=testable,
+        ours_also_goes=_OURS_ALSO_GOES.get(record.key),
         applies=record.applies,
         caveat=record.caveat,
     )
@@ -331,6 +347,12 @@ PUSH_OWN_MODEL_KEY_JOB = "push_own_model_key"
 #: The Sarvam voice key the voice comparison speaks on (D-946), and its rotation job.
 COMPARISON_VOICE_SECRET = "sarvam_voice_api_key"
 PUSH_COMPARISON_VOICE_KEY_JOB = "push_voice_comparison_key"
+#: The keys Bolna's calls run on, which its account holds, and its own, which says which account
+#: that is. Saving any of them puts ours there (D-1097, `apps/workers/bolna_keys.py`).
+BOLNA_HELD_SECRETS = frozenset(
+    {"bolna_api_key", STUDIO_VOICE_SECRET, OWN_MODEL_SECRET, COMPARISON_VOICE_SECRET}
+)
+PUSH_BOLNA_KEYS_JOB = "push_bolna_keys"
 
 
 @router.put(
@@ -431,6 +453,13 @@ async def set_secret_route(
             job=PUSH_COMPARISON_VOICE_KEY_JOB,
             payload={"version": record.version},
             dedupe_key=f"comparison-voice-key:{record.version}",
+        )
+    if key in BOLNA_HELD_SECRETS:
+        await enqueue_outbox_once(
+            session,
+            job=PUSH_BOLNA_KEYS_JOB,
+            payload={"key": key, "version": record.version},
+            dedupe_key=f"bolna-keys:{key}:{record.version}",
         )
     tasks.add_task(propagate)
     # Which LLM legs hold a key decides which models are offered; refresh it here rather

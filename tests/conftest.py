@@ -995,6 +995,15 @@ class FakeS3:
             raise ClientError({"Error": {"Code": "NoSuchKey", "Message": "gone"}}, "GetObject")
         return {"Body": io.BytesIO(self.objects[Key])}
 
+    def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+        self._check()
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": "404", "Message": "gone"}}, "HeadObject")
+        return {"ContentLength": len(self.objects[Key])}
+
+    def generate_presigned_url(self, operation: str, **_: Any) -> str:
+        return f"https://store.example.test/{operation}"
+
     def delete_objects(self, *, Bucket: str, Delete: dict[str, Any]) -> dict[str, Any]:
         self._check()
         for item in Delete["Objects"]:
@@ -1185,6 +1194,21 @@ async def _engine_dial_hold_is_cleared() -> AsyncIterator[None]:
     except Exception:
         # No Redis in this test's world: nothing was held either.
         return
+
+
+# A save queues a live apply, and one left pending for the whole platform absorbs every later
+# client's save (`live_apply.queue_live_apply`). Nothing walks a run here unless a test does, so
+# one module's leftover would decide what another module's save appears to have done.
+@pytest.fixture(scope="module", autouse=True)
+async def _platform_live_applies_are_closed() -> AsyncIterator[None]:
+    yield
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE live_apply_runs SET status = 'superseded' "
+                "WHERE scope = 'platform' AND status = 'pending'"
+            )
+        )
 
 
 # --- engine-hosted voices (D-687) ---------------------------------------------------------

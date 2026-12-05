@@ -48,12 +48,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import lifecycle
+from apps.api.agents.service import engine_of_agent
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.engine import on_engine
 from apps.api.engine.voice_provider_status import own_voice_provider_status
 from apps.api.healer import incidents, ledger, protection
 from apps.api.healer import voice as voices
@@ -829,6 +831,13 @@ async def voice_fallback(incident: Incident) -> None:
     assert incident.tenant_id is not None and incident.agent_id is not None
     async with tenant_session(incident.tenant_id) as session:
         switch = await switch_for(session, incident.id)
+        engine = await engine_of_agent(session, agent_id=incident.agent_id)
+    # The backup voice must be one the agent's own engine speaks (D-1097).
+    with on_engine(engine):
+        await _step(incident, switch)
+
+
+async def _step(incident: Incident, switch: Switch | None) -> None:
     if incident.state == "escalated":
         await _held(incident, switch)
         return

@@ -115,6 +115,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # is nothing for an operator to do. A wall of these on the console is a signal
     # (someone is hammering us); one of them is not.
     "rate_limited": "record",
+    "test_chat_not_answered": "record",
     # An account spent its day of API-placed calls (D-1047): the budget working.
     "api_daily_call_budget": "record",
     # The limiter could not reach Redis on a spend or bulk route and refused rather than let
@@ -197,6 +198,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-985: the healer could not fix a mistake in a script. One agent's quality, not an
     # outage: work, never a page.
     "call_mistake_fix_needs_person": "attention",
+    # D-1089: a speech-habit block in one agent's call rules did not hold and was put back.
+    # One agent's quality, already reverted: work, never a page.
+    "speech_habit_fix_rolled_back": "attention",
+    # D-1089: the hourly speech-habit sweep failed every try. No agent's calls changed;
+    # habits wait for the next hour: work, not an outage.
+    "speech_habit_sweep_abandoned": "attention",
     # D-1034: Pip's background rewrite of a client's company training failed its grounding
     # review or would not fit the box. The previous training stays live: work, not an outage.
     "company_training_not_saved": "attention",
@@ -320,6 +327,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A line or campaign left on its previous config while its agent's change went out:
     # after a notice switch, its calls may say a notice that is off or miss one that is on.
     "holder_republish_failed": "attention",
+    # An engine switch stopped itself because the new engine does not answer (D-1097). Every
+    # agent not moved still works on its old engine; a person resumes or goes back.
+    "engine_switch_paused": "page",
+    # Callers of one number still on a moved agent's old engine hear its previous script.
+    "left_engine_agent_not_refreshed": "attention",
     # An agent's own engine agent the adoption job could not hand over (D-1019): its legacy
     # paths keep working, so an operator acts on it during the day.
     "agent_engine_agent_held": "attention",
@@ -364,6 +376,17 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "credit_lapse_notice_promise_failed": "attention",
     "credit_lapse_notice_no_billing_email": "attention",
     "engine_agent_unmapped": "attention",
+    # Our own call loop (D-1097). The first two mean callers are hearing nothing or a busy tone
+    # now; a call on the wrong instructions may not be able to say it is an AI (hard rule 5).
+    "voice_call_not_answerable": "page",
+    "voice_loop_did_not_answer": "page",
+    "voice_prompt_mismatch": "page",
+    "voice_provider_failed": "page",
+    "voice_session_slow": "page",
+    "voice_call_refused": "attention",
+    "voice_report_lost": "attention",
+    "voice_recording_lost": "attention",
+    "voice_calls_not_settled": "attention",
     # The call has NO ROW: no lead, no transcript, no usage event. Unrecoverable.
     "engine_ingest_abandoned": "page",
     # Every client's live agent is unwatched, so hard rule 5's "verified against the
@@ -470,6 +493,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_hold_notice_undelivered": "attention",
     "engine_business_details_submit_failed": "attention",
     "engine_agent_retire_failed": "attention",
+    # Nothing is lost while the agent stands; its call has not reached us.
+    "engine_agent_calls_not_kept": "attention",
     # D-859. A paying client's agent left in our developer workspace keeps working there, so
     # nothing a caller hears is broken: attention. The plan's agent allowance refusing a new
     # agent stops a client getting an agent ready, which an operator lifts in the day.
@@ -535,6 +560,32 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
+    # Our own provider keys run every call on Bolna and on our own loop (D-1097).
+    "engine_own_key_failed": "page",
+    "carrier_not_configured": "page",
+    "carrier_transfer_not_left": "attention",
+    "voice_worker_not_configured": "page",
+    # D-1098. Asked of the loop itself, before a caller finds out.
+    "voice_loop_down": "page",
+    "voice_loop_secret_refused": "page",
+    "voice_loop_full": "page",
+    # D-1097. An agent saved without its backup models still takes calls.
+    "engine_backups_refused": "attention",
+    # Two changes to one agent at once; the second is refused and its caller tries again.
+    "engine_agent_busy": "record",
+    # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
+    # its rates, until the old one is revoked.
+    "bolna_keys_not_installed": "page",
+    "bolna_keys_missing": "attention",
+    # The call still ran, on Bolna's account and its bill.
+    "engine_own_key_not_used": "attention",
+    # Calls still run; with nothing left every one is refused, which pages on its own.
+    "bolna_wallet_low": "attention",
+    "bolna_call_limit_lower": "attention",
+    "bolna_keys_repaired": "attention",
+    # An engine stopped saying which call a tool request is about, so no opt-out and no booking
+    # is done on any of its calls.
+    "engine_action_call_unnamed": "page",
     # D-690. One calling number used its daily allowance: nothing rang, contacts wait for
     # tomorrow or another number, nothing is lost.
     "engine_number_daily_limit": "attention",

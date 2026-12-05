@@ -58,7 +58,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.reliability.service import enqueue_outbox
-from apps.workers.dial_recall import QueuedDial, close_called_off_dial
+from apps.workers.dial_recall import QueuedDial, close_called_off_dial, engine_of_dial
 from apps.workers.retention import CALLBACK_ERASED_REASON
 
 log = get_logger(__name__)
@@ -161,10 +161,10 @@ async def _stop_dials(
     rung: list[UUID] = []
     for dial in dials:
         try:
-            if unrung_only and not await _has_not_rung(engine, dial):
+            if unrung_only and not await _has_not_rung(engine_of_dial(dial, engine), dial):
                 rung.append(dial.call_id)
                 continue
-            outcome = await engine.end_call(dial.engine_call_id)
+            outcome = await engine_of_dial(dial, engine).end_call(dial.engine_call_id)
         except Exception as exc:
             # ONE DIAL'S FAILURE IS NOT THE RUN'S, `dial_recall`'s argument: abandoning the
             # loop at the first refusal leaves the rest queued and reports a number that

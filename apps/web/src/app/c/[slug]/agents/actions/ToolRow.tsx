@@ -40,9 +40,10 @@ import {
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
+import { plainWords, wordsFor } from "@/lib/plainWords";
 
 import { ActionForm } from "./ActionForm";
-import { humanName, jobFor } from "./jobs";
+import { jobFor } from "./jobs";
 import { KINDS, LEAD_FIELD_PREFIX } from "./params";
 import { useSwitchOnWithheld, useWithheldFromViewAs } from "./viewAsWithheld";
 
@@ -71,11 +72,11 @@ export function ToolRow({
   // A kind this build has no form for is listed and removable, never offered for editing.
   const editableKind = KINDS.find((k) => k === tool.kind);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
-  const title = humanName(tool.name);
-  const job = jobFor(tool.kind)?.title ?? lookup(ACTION_KIND_LABELS, tool.kind) ?? tool.kind;
+  const title = plainWords(tool.name);
+  const job = jobFor(tool.kind)?.title ?? wordsFor(ACTION_KIND_LABELS, tool.kind);
   const provider =
     tool.provider && tool.kind !== "calendar"
-      ? (lookup(PROVIDER_LABELS, tool.provider) ?? tool.provider)
+      ? wordsFor(PROVIDER_LABELS, tool.provider)
       : null;
   const meta = [job, provider, tool.trigger === "after_call" ? "after the call" : null]
     .filter(Boolean)
@@ -324,10 +325,10 @@ export function RunsPanel({
           {runs.data.map((run) => (
             <li key={`${run.at}-${run.status}`} className="flex flex-wrap justify-between gap-2 py-1.5">
               <span className="text-ink">
-                {lookup(RUN_STATUS_LABELS, run.status) ?? run.status.replace(/_/g, " ")}
+                {wordsFor(RUN_STATUS_LABELS, run.status)}
               </span>
               <span className="text-ink-muted">
-                {lookup(RUN_SOURCE_LABELS, run.source) ?? run.source} · {formatIST(run.at)}
+                {wordsFor(RUN_SOURCE_LABELS, run.source)} · {formatIST(run.at)}
                 {run.duration_ms !== null ? ` · ${formatDecimal(run.duration_ms / 1000)} s` : ""}
               </span>
             </li>

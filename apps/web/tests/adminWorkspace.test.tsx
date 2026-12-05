@@ -91,6 +91,7 @@ function routes(own: TenantWorkspace, extra: Routes = {}): Routes {
       capped: false,
       holds: [],
     } satisfies TenantSummary,
+    "/v1/admin/numbers/accounts": [],
     [COSTS_PATH]: [],
     [ENGINE_PATH]: {
       managed_in_engine_console: true,

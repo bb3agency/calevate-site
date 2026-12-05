@@ -70,6 +70,7 @@ from apps.api.billing.credit_packs import (
     card_refusals,
     deployment_engine,
 )
+from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.list_rates import (
     CARD_NOTICE_DAYS,
@@ -161,7 +162,8 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/config", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+#: Commits before the response and its tasks (`core/deps.global_db`).
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 #: The TENANT-DIRECTORY session, for the one question on this module that is about
 #: clients rather than about the platform: how many of them a rate card would have to be
 #: announced to. `organizations` is the tenant root and FORCEs RLS, so `global_db` returns
@@ -932,7 +934,7 @@ def _write_out(response: Response, result: WriteResult, tasks: BackgroundTasks) 
     """The response, and the propagation, in the only order that is correct.
 
     THE ORDERING PROBLEM, stated because it is easy to get backwards. The row is written
-    on a transaction that has NOT committed — `global_db` commits when the request ends —
+    on a transaction that has NOT committed — it commits when the handler returns —
     so refreshing the process snapshot here would read the state from before this write
     and report the old value back to the operator who just changed it. Two consequences:
 
@@ -940,7 +942,7 @@ def _write_out(response: Response, result: WriteResult, tasks: BackgroundTasks) 
       process's settings with this write applied. It is what the platform will be running
       one commit from now, and it is the honest thing to show the person who asked for it.
     * `propagate()` runs as a BACKGROUND TASK, which FastAPI executes after the response
-      is sent and therefore after the dependency's transaction has committed. It rebuilds
+      is sent, and `GlobalSession` commits before that. It rebuilds
       this process's snapshot for real and publishes the new version to Redis so peers
       pick it up on their next poll rather than waiting for the cached sentinel to expire.
 
@@ -1821,12 +1823,13 @@ def _cells_out(
         card, own_model_prompt_tokens=own_model_prompt_tokens, inputs=inputs
     ):
         gateway = gateway_fee_inr_per_min(verdict.rate, inputs)
-        # Clear has no monthly fee. On ThinnestAI its minute is the band price, so its
-        # average minute IS the next one; the base engine prices it per character at the
+        # Clear has no monthly fee. On an engine priced by attested minute its floor is
+        # already struck at the live inputs, so its average minute IS the next one; the base
+        # engine prices it per character at the
         # fleet's measured speaking rate rather than the frozen assumption (D-557).
         clear_cost = (
             verdict.cost
-            if studio.engine == "thinnest"
+            if studio.engine in ATTESTED_MINUTE_ENGINES
             else (clear.inr_per_min + gateway).quantize(MONEY_Q, rounding=ROUNDING)
         )
         at_volume_cost = _volume_cost(voice, studio.cost_per_min(gateway), clear_cost)
@@ -1906,7 +1909,7 @@ def _cartesia_volume_out(
         )
     overages = [plan.overage_inr_per_character(usd_inr) * cpm for plan in CARTESIA_PLANS]
     floor = (studio.minute_inr + max(overages)).quantize(MONEY_Q, rounding=ROUNDING)
-    frozen = studio.engine != "thinnest"
+    frozen = studio.engine not in ATTESTED_MINUTE_ENGINES
     return CartesiaVolumeOut(
         month=volume.month,
         measured_call_minutes=str(volume.call_minutes),

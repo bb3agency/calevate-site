@@ -92,7 +92,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     gender: null,
     languages: ["te-IN", "hi-IN", "en-IN"],
     description: "Warm and calm",
-    language_note: "Speaks the agent's language, with an accent: Telugu.",
+    language_note: "Its own language is Telugu. It speaks others with that accent.",
     state: "enabled",
     added: true,
     offered: true,
@@ -169,6 +169,8 @@ const PERSON_CLONE = voice({
 function hosted(over: Partial<HostedVoices> = {}): HostedVoices {
   return {
     available: true,
+    platform: "ThinnestAI",
+    own_keys: false,
     scope: "added",
     voices: [voice(), CLONE, STOCK_NO_PREVIEW, STUDIO],
     cached: 37,
@@ -626,7 +628,7 @@ describe("adding voices", () => {
     expect(within(within(drawer).getByRole("list", { name: "Found voice" })).getByRole("checkbox", { name: /Tara/ })).toBeTruthy();
 
     fireEvent.change(field, { target: { value: "a0e99841-not-listed" } });
-    const missing = within(drawer).getByText(/isn.t in the last list the voice platform returned/);
+    const missing = within(drawer).getByText(/isn.t in the last list we read/);
     // The list lags a fresh clone by about 10 minutes (thinnest-replies §35).
     expect(missing.textContent).toMatch(/about 10 minutes/);
   });

@@ -83,6 +83,10 @@ class FactSlot:
     #: The caller-question topic it answers (`teach/questions.TOPIC_QUESTIONS`), so a
     #: caller's question and this slot are asked once, under one key; None for its own.
     topic: str | None
+    #: The capabilities (`tenancy/business_copy.CAPABILITY_KEYS`) any one of which makes the
+    #: fact apply: Questions to answer leaves it out once every one is judged False (a place
+    #: served means nothing to an app with no premises, orders or visits). Empty: always asked.
+    needs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +126,9 @@ def _fact_slots(key: str, raw: Any) -> tuple[FactSlot, ...]:
         if topic is not None and not _KEY.fullmatch(str(topic)):
             raise ValueError(f"verticals.json: {key}.facts.{slot_key} has a bad topic")
         where = f"{key}.facts.{slot_key}"
+        needs = tuple(str(n) for n in item.get("needs") or ())
+        if not all(_KEY.fullmatch(n) for n in needs):
+            raise ValueError(f"verticals.json: {where} has a bad need")
         slots.append(
             FactSlot(
                 key=slot_key,
@@ -129,6 +136,7 @@ def _fact_slots(key: str, raw: Any) -> tuple[FactSlot, ...]:
                 hint=_text(item.get("hint"), FACT_HINT_MAX, f"{where}.hint"),
                 question=_text(item.get("question"), FACT_QUESTION_MAX, f"{where}.question"),
                 topic=None if topic is None else str(topic),
+                needs=needs,
             )
         )
     if len({s.key for s in slots}) != len(slots):

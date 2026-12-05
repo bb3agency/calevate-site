@@ -75,9 +75,11 @@ from apps.api.core.rbac import Permission, role_has
 from apps.api.crm import lead_search
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
+from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.models import CALL_STATUSES
 from apps.api.crm.performance import performance
 from apps.api.crm.schemas import CallLensIn, LeadLensIn, LeadOut, LeadStatus
+from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.store import search_store, undelivered_source_ids
@@ -649,7 +651,21 @@ async def _business_snapshot(
     return _clean(" ".join(lines))
 
 
-def _lead_line(lead: LeadOut) -> str:
+def _stage_counts(counts: Mapping[str, int], stages: Mapping[str, str]) -> str:
+    """A per-stage breakdown under the business's own stage names (D-1067)."""
+    return ", ".join(f"{stage_name(key, stages)} {n}" for key, n in counts.items())
+
+
+def _stage_filter_note(stages: Mapping[str, str]) -> str:
+    """The filter value behind each stage the business renamed, for a narrower lookup;
+    empty while every stage reads by the platform's name, whose key is its own word."""
+    if not stages:
+        return ""
+    pairs = ", ".join(f"{name} = status {key}" for key, name in stages.items())
+    return f"\n(Lookup filter only, never shown to the person: {pairs}.)"
+
+
+def _lead_line(lead: LeadOut, stages: Mapping[str, str]) -> str:
     """ONE rendering of a lead row, shared by every tool that lists leads.
 
     Two tools now answer with leads (`leads_search` and `leads_semantic_search`) and a
@@ -664,7 +680,9 @@ def _lead_line(lead: LeadOut) -> str:
         part
         for part in (
             f"- {lead.name or 'unnamed'}",
-            lead.status,
+            stage_name(lead.status, stages),
+            # A test call is the owner trying their own agent, never a person to follow up.
+            "from the owner's own test call" if lead.source == "test_call" else None,
             f"{lead.call_count} call(s)",
             lead.phone_e164,
             f"updated {ist_date(lead.updated_at)}",
@@ -704,6 +722,7 @@ async def _leads_search(
     except ProblemError as problem:
         return _clean(f"Not looked up: {problem.detail} {problem.remediation or ''}".strip())
     asked = scope.status
+    stages = await stage_labels(session)
     narrowed = lens.model_dump(exclude_defaults=True).keys() - {"status"}
     page = await crm_service.list_leads_page(
         session,
@@ -720,18 +739,18 @@ async def _leads_search(
         (
             ResultRow(
                 title=lead.name or "No name",
-                subtitle=f"{lead.status} · {lead.call_count} call(s)",
+                subtitle=f"{stage_name(lead.status, stages)} · {lead.call_count} call(s)",
                 href=f"/c/{{slug}}/leads/{lead.id}",
             )
             for lead in page.items
         ),
         total=page.total,
     )
-    lines = [_lead_line(lead) for lead in page.items]
-    label = f"leads{f' with status {asked}' if asked else ''}"
+    lines = [_lead_line(lead, stages) for lead in page.items]
+    label = f"leads{f' at the stage {stage_name(asked, stages)}' if asked else ''}"
     if narrowed:
         held = sum(page.status_counts.values())
-        breakdown = ", ".join(f"{name} {count}" for name, count in page.status_counts.items())
+        breakdown = _stage_counts(page.status_counts, stages)
         if held == 0:
             return "No leads match these filters."
         return _clean(
@@ -765,12 +784,13 @@ async def _leads_search(
                 ),
             )
         )
-    breakdown = ", ".join(f"{name} {count}" for name, count in page.status_counts.items())
+    breakdown = _stage_counts(page.status_counts, stages)
     # Every person called or calling has a row here, so the total is people, not leads
     # (`crm/lead_definition`); the statuses say which of them are leads.
     header = (
-        f"This account has {held} person(s) on record ({breakdown}); those interested, hot "
-        "or won are its leads."
+        f"This account has {held} person(s) on record ({breakdown}); those "
+        f"{stage_name('interested', stages)}, {stage_name('hot', stages)} or "
+        f"{stage_name('won', stages)} are its leads."
     )
     return _clean(
         f"{header}\n"
@@ -783,11 +803,12 @@ async def _leads_search(
             # leads is provably the FILTER matching nothing and is said as such.
             nothing=_nothing(
                 "leads",
-                matching=f"with status {asked}" if asked else "on this page",
+                matching=f"at the stage {stage_name(asked, stages)}" if asked else "on this page",
                 account_has_any=True,
             ),
         )
         + (_handle_line(lens, page.total) if asked else "")
+        + _stage_filter_note(stages)
     )
 
 
@@ -1400,7 +1421,7 @@ async def _leads_semantic_search(
                 "across every status may find some."
             )
         return _NO_LEADS_MATCHED
-    lines = [_lead_line(lead) for lead in found.leads]
+    lines = [_lead_line(lead, await stage_labels(session)) for lead in found.leads]
     # `total` is the number the STORE ranked, so "showing 5 of 12" is true of the search
     # rather than of the account — and `exhausted` is the only case where even that is a
     # floor, which `_listing` cannot know and this sentence says out loud.
