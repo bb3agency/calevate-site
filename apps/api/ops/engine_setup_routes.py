@@ -535,6 +535,7 @@ async def move_one_agent(
             "A switch is already moving agents.",
             remediation="Wait for it to finish, then move this agent.",
         )
+    switch.require_switchable(engine)
     if engine != get_settings().engine:
         switch.require_ready(await switch.readiness(session, engine))
     moved = await switch.move_one(tenant_id=payload.tenant_id, agent_id=payload.agent_id, to=engine)

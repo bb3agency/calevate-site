@@ -182,6 +182,18 @@ def gives_address(cfg: Settings, engine: EngineName) -> bool:
     return engine == "pipecat" and cfg.carrier == "exotel"
 
 
+def require_switchable(engine: EngineName) -> None:
+    """Refuse moving work to an engine that may not be chosen here. The test double holds
+    every credential and has no voices to price, so its readiness passes anywhere: without
+    this a switch, or one agent's move, would send real clients' calls to it."""
+    if engine not in switchable_engines():
+        raise ProblemError.business_rule(
+            "engine_not_switchable",
+            f"{ENGINE_LABELS[engine]} cannot carry real calls.",
+            remediation="Choose ThinnestAI, Bolna or our own call loop.",
+        )
+
+
 def require_ready(found: EngineReadiness) -> None:
     """Refuse an act that needs the engine ready, naming everything still missing."""
     if not found.ready:
@@ -897,6 +909,7 @@ __all__ = [
     "queue_walk",
     "readiness",
     "require_ready",
+    "require_switchable",
     "retry_failed",
     "set_paused",
     "standing",
