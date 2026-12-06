@@ -147,6 +147,17 @@ async def test_a_call_that_breaks_leaves_the_others_alone(stand: Stand) -> None:
     assert said_by(await report_of(well), "agent")[-1] == "Still here."
 
 
+async def test_a_call_that_could_not_be_put_together_lets_the_caller_go_before_its_report(
+    stand: Stand,
+) -> None:
+    bad, broken = stand.call(voice="cartesia", keys={"cartesia": None})
+    broken.report_failures = 3
+    phone = await stand.phone(bad)
+    await asyncio.wait_for(phone.closed.wait(), 2)
+    assert not broken.reports, "the caller is not held on a silent line while the API is asked"
+    assert (await report_of(broken))["end_reason"] == "provider_failed"
+
+
 async def test_exotels_stop_ends_the_call_with_the_socket_open(stand: Stand) -> None:
     key, call = stand.call()
     phone = await stand.phone(key, "exotel")

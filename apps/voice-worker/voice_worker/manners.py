@@ -207,6 +207,12 @@ class Conductor:
         else:
             self._silent_from = self._last_sound
 
+    @property
+    def closing(self) -> bool:
+        """The last line has been asked for. A reply the model writes after it, such as one a
+        tool's late answer started, is not said: the caller has been told the call is over."""
+        return self._closing_at is not None
+
     def takes_turns(self) -> bool:
         """Whether what the caller says is answered: not while the line is closing or the call
         is being put through."""

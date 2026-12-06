@@ -88,13 +88,18 @@ class LeakCheck:
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
         # English only: the rules are written in it, and a run in another language is one of
         # the example lines the agent is shown so that it will speak like them.
+        # The opening is quoted in the prompt (START OF THE CALL) as `quoted_client_words`
+        # renders it: one line, straight quotes swapped, a caller's name as a mark. The session
+        # holds it filled in, so the two rarely match as text; their runs of words are taken
+        # out instead, because the opening carries the AI and recording notices, which the
+        # agent must be free to say again when asked (hard rule 5).
         self._rules = {
-            run
-            for part in parts
-            for run in _runs(part.replace(first_words, "\n") if first_words else part)
-            if all(word.isascii() for word in run)
-        }
-        self._names = tuple(tool_names)
+            run for part in parts for run in _runs(part) if all(word.isascii() for word in run)
+        } - set(_runs(first_words))
+        # A business may name an action with one plain word (`book`, `menu`: the API's rule is
+        # `^[a-z][a-z0-9_]{2,39}$`). Such a name is also everyday speech, and looking for it
+        # inside every sentence dropped "I can book that for you" without a sound.
+        self._names = tuple(name for name in tool_names if not name.isalpha())
 
     def recites(self, sentence: str) -> bool:
         return any(run in self._rules for run in _runs(sentence))
@@ -120,6 +125,7 @@ class SpokenGuard(FrameProcessor):
         on_start: Callable[[], int],
         on_speech: Callable[[int], None],
         on_end: Callable[[int, bool, bool], Awaitable[None]],
+        closing: Callable[[], bool],
     ) -> None:
         super().__init__(name="spoken-guard")
         self._ledger = ledger
@@ -129,6 +135,7 @@ class SpokenGuard(FrameProcessor):
         self._on_start = on_start
         self._on_speech = on_speech
         self._on_end = on_end
+        self._closing = closing
         self._sentences = SimpleTextAggregator(language=language.split("-")[0])
         self._reply: int | None = None
         self._anchor = 0
@@ -164,7 +171,7 @@ class SpokenGuard(FrameProcessor):
         await self.push_frame(frame, direction)
 
     async def _release(self, written: str) -> None:
-        if self._reply is None or self._silenced:
+        if self._reply is None or self._silenced or self._closing():
             return
         if self._leak.recites(written):
             logger.bind(words=len(written.split())).warning("reply_recited_rules")

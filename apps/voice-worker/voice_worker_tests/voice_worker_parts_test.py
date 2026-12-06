@@ -16,6 +16,8 @@ from calevate_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
+    START_OF_CALL_HEADER,
+    quoted_client_words,
 )
 from calevate_shared.languages import offered_language_tags, staged_language_tags
 from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
@@ -127,6 +129,24 @@ def test_the_rules_are_not_recited_and_the_business_and_the_truth_may_be() -> No
     assert leak.names_our_parts("I will use book_visit for that.")
     assert leak.names_our_parts("The field is caller_phone.")
     assert not leak.names_our_parts("Write to us at my_shop@mail.in about it.")
+
+
+def test_an_action_named_with_an_everyday_word_does_not_silence_the_word() -> None:
+    leak = LeakCheck(HELD, "Hello.", ["book", "menu", "book_visit"])
+    assert not leak.names_our_parts("I can book a visit and read you the menu.")
+    assert leak.names_our_parts("I will use book_visit for that.")
+
+
+def test_the_opening_and_its_notices_may_be_said_again_as_the_prompt_quotes_them() -> None:
+    notice = "I am an AI assistant and this call is recorded so that we can serve you better."
+    written = f'Namaste {{{{lead_name}}}}, this is "Priya" from Sri Homes.\n{notice}'
+    held = (
+        f"{RULES}\n{START_OF_CALL_HEADER}\nAlready said for you as your first turn: "
+        f'"{quoted_client_words(written)}".\n{PLATFORM_RULES_TAIL_HEADER}\n{TRUTH}'
+    )
+    leak = LeakCheck(held, f'Namaste Ravi, this is "Priya" from Sri Homes.\n{notice}', [])
+    assert not leak.recites(notice)
+    assert leak.recites(RULES)
 
 
 # -- what was heard ----------------------------------------------------------------------------
