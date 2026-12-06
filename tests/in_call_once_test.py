@@ -314,3 +314,48 @@ async def test_the_per_call_message_cap_still_applies_to_new_requests(
         for i in range(3)
     ]
     assert statuses == ["delivered", "delivered", "limit_reached"]
+
+
+async def test_a_refusal_that_sent_nothing_does_not_spend_the_per_call_message_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an attempt our own gate refused (the caller not yet asked, a template value
+    missing) counts against `PER_CALL_LIMITS`, so the agent's proper try is answered
+    `limit_reached`, whose sentence tells the caller a message was sent when none was."""
+    tool = _Tool("whatsapp")
+    outcomes = iter(
+        [
+            ExecutionResult(ok=False, payload={}, status="consent_not_asked"),
+            ExecutionResult(ok=False, payload={}, status="missing_template_value"),
+            ExecutionResult(ok=True, payload={}, status="delivered"),
+            ExecutionResult(ok=False, payload={}, status="http_500"),
+            ExecutionResult(ok=True, payload={}, status="delivered"),
+        ]
+    )
+
+    async def in_call_tool(_session: Any, *, agent_id: uuid.UUID, name: str) -> _Tool:
+        return tool
+
+    async def execute_action(_session: Any, **kwargs: Any) -> ExecutionResult:
+        return next(outcomes)
+
+    monkeypatch.setattr(in_call, "in_call_tool", in_call_tool)
+    monkeypatch.setattr(in_call, "execute_action", execute_action)
+    call = CallFacts(call_ref=_ref(), caller_e164="+919876500003", direction="inbound")
+    tenant, agent = uuid.uuid4(), uuid.uuid4()
+    statuses = [
+        (
+            await in_call.run_in_call_action(
+                tenant_id=tenant, agent_id=agent, name="wa", args={"t": str(i)}, call=call
+            )
+        ).status
+        for i in range(5)
+    ]
+    # A vendor failure may still have reached the caller, so it keeps its place in the cap.
+    assert statuses == [
+        "consent_not_asked",
+        "missing_template_value",
+        "delivered",
+        "http_500",
+        "limit_reached",
+    ]
