@@ -621,6 +621,20 @@ async def test_only_our_loop_is_listened_to(
         assert answer.status_code == 401, path
 
 
+async def test_a_stranger_is_refused_before_any_body_is_read(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """A body that does not parse is still a 401 without our secret: a 422 would describe the
+    shape of a session request and a call report to whoever asked."""
+    handle = await dial(place)
+    for path in ("open", f"{handle}/end"):
+        answer = await loop.post(
+            f"{SESSIONS_PATH}/{path}", json={"nonsense": 1}, headers={"Authorization": ""}
+        )
+        assert answer.status_code == 401, path
+        assert "carrier" not in answer.text
+
+
 async def test_nothing_is_accepted_while_no_secret_is_set(
     carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
