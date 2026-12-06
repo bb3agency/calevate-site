@@ -352,6 +352,24 @@ async def test_an_agent_we_do_not_hold_gets_blanks_and_the_call_goes_ahead(
     assert answer.status_code == 200 and answer.json()["lead_name"] == ""
 
 
+async def test_an_id_already_carrying_our_prefix_gets_blanks_not_a_500(
+    vendor: BolnaDouble,
+) -> None:
+    tenant_id, agent_id, ref, _secret = await _published(vendor)
+    # `_ask` strips one prefix, so this sends `bolna:<id>` as the agent id.
+    answer = await _ask(f"bolna:{ref}", "+919876512210")
+    assert answer.status_code == 200 and answer.json()["lead_name"] == ""
+    transport = httpx.ASGITransport(app=api_app, client=("127.0.0.1", 44444))
+    async with httpx.AsyncClient(transport=transport, base_url="http://api") as raw:
+        doubled_call = await raw.get(
+            f"/v1/worker/engine-lookups/bolna?contact_number=+919876512210"
+            f"&agent_id={vendor_id(ref)}&execution_id=bolna:x",
+            headers={"Authorization": f"Bearer {engine_callback_secret('bolna')}"},
+        )
+    assert doubled_call.status_code == 200
+    _ = (tenant_id, agent_id)
+
+
 # --- what Bolna posts ----------------------------------------------------------------------
 
 
