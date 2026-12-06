@@ -19,6 +19,8 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
+  formatCountOf,
   formatIST,
   type NoticeTone,
 } from "@/components/ui";
@@ -137,7 +139,7 @@ export function DevelopersScreen() {
                   </p>
                   {key.health.requests_24h > 0 && (
                     <p className="text-meta text-ink-faint">
-                      {`Last 24 hours: ${key.health.requests_24h} requests, ${key.health.failed_24h} refused`}
+                      {`Last 24 hours: ${formatCountOf(key.health.requests_24h, "request")}, ${formatCount(key.health.failed_24h)} refused`}
                       {key.health.last_rate_limited_at
                         ? ` · Slowed down ${formatIST(key.health.last_rate_limited_at)}`
                         : ""}
@@ -354,7 +356,11 @@ function MakeKeyDrawer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // The drawer stays mounted between openings, so a refusal would greet the next one.
+        create.reset();
+        onClose();
+      }}
       title="Make an API key"
       description="We will ask for the code we email you."
       formId={formId}
