@@ -4758,8 +4758,10 @@ def _own_model_rows(
             call_id=str(call_id),
             tenant_id=str(tenant_id),
         )
-        unpriced = [("llm_ktok_in", tokens_in, None)]
-        return unpriced + ([("llm_ktok_out", tokens_out, None)] if tokens_out else [])
+        unpriced: list[tuple[str, Decimal, Decimal | None]] = [("llm_ktok_in", tokens_in, None)]
+        if tokens_out:
+            unpriced.append(("llm_ktok_out", tokens_out, None))
+        return unpriced
     price = llm_inr_per_ktok(model)
     total_in = usage.input_tokens or 0
     cached_rate = cached_input_inr_per_unit(model) if usage.cached_input_tokens else None
