@@ -265,6 +265,11 @@ _STILL_CLAIMED = "status = 'dialing'"
 #: The same CAS for a contact settled while it waits, unclaimed (`_exhaust_spent_waiting`).
 _STILL_WAITING = "status = 'pending'"
 
+#: A claimed contact the owner switched off before its dial. Refunded like any refusal
+#: about us; switched off, it is not claimed again until it is put back.
+CONTACT_LEFT_OUT_RULE: Final = "contact_left_out"
+_STILL_INCLUDED_SQL = text("SELECT included FROM campaign_contacts WHERE id = :id")
+
 
 class ContactNoLongerClaimedError(Exception):
     """The contact was settled by another writer between the claim and the dial."""
@@ -1209,6 +1214,12 @@ async def _dispatch_for_campaign(
             )
             if stopped is not None:
                 await _refuse_contact(session, contact_id, rule=stopped, prior=prior)
+                blocked += 1
+                continue
+            # The person's own switch, for the same reason: the owner may leave someone out
+            # (`controls.leave_out`, `set_included`) while the batch claimed before it rings.
+            if not (await session.execute(_STILL_INCLUDED_SQL, {"id": contact_id})).scalar():
+                await _refuse_contact(session, contact_id, rule=CONTACT_LEFT_OUT_RULE, prior=prior)
                 blocked += 1
                 continue
 
