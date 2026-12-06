@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from voice_worker.lines import line_for
+
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
 from voice_worker_tests.doubles import NOBODY_FREE, Reply
 
@@ -281,3 +283,27 @@ async def test_the_audio_so_far_is_never_replaced_by_the_end_alone(stand: Stand)
     await phone.hang_up()
     report = await report_of(call, limit_s=25)
     assert report["recorded"] is False and call.recording == b""
+
+
+async def test_a_tool_that_answers_after_the_last_line_is_not_spoken_over_it(
+    stand: Stand,
+) -> None:
+    key, call = with_tools(
+        stand,
+        Reply(calls=[("book_visit", {"day": "Friday"})]),
+        "It is booked for Friday.",
+        words=("come on friday",),
+    )
+    call.tool_wait_s = 2.5
+    call.tool_answers["book_visit"] = {"status": "booked", "say": "Booked for Friday."}
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    while not call.tools:
+        await asyncio.sleep(0.05)
+    (live,) = stand.board.live
+    await live.conductor.finish("shut_down", "trouble")
+    await asyncio.wait_for(phone.closed.wait(), 20)
+    report = await report_of(call)
+    assert report["end_reason"] == "shut_down"
+    assert said_by(report, "agent") == [OPENING, line_for("trouble", "te-IN")]

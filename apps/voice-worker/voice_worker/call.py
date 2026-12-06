@@ -178,6 +178,7 @@ class Call:
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
             on_end=conductor.reply_ended,
+            closing=lambda: conductor.closing,
         )
         worker = PipelineWorker(
             Pipeline(
