@@ -2631,6 +2631,37 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
     if not snapshot.transcript:
         return ""
     async with tenant_session(tenant_id) as session:
+        # A turn whose speaker or words differ from the stored one is a turn of a different
+        # reading, so it is replaced rather than updated in place: the fresh row has no
+        # `text_en` (an English line for words nobody now says), and its new `created_at`
+        # is what tells `_settled_extraction` that the stored reading read other words.
+        replaced = rowcount_of(
+            await session.execute(
+                text(
+                    "DELETE FROM transcript_turns t USING unnest(CAST(:idxs AS int[]), "
+                    "CAST(:speakers AS text[]), CAST(:texts AS text[])) AS n(idx, speaker, words) "
+                    "WHERE t.tenant_id = :tid AND t.call_id = :cid AND t.idx = n.idx "
+                    "AND (t.speaker, t.text) IS DISTINCT FROM (n.speaker, n.words)"
+                ),
+                {
+                    "tid": tenant_id,
+                    "cid": call_id,
+                    "idxs": [turn.idx for turn in snapshot.transcript],
+                    "speakers": [turn.speaker for turn in snapshot.transcript],
+                    "texts": [turn.text for turn in snapshot.transcript],
+                },
+            )
+        )
+        if replaced:
+            # A call already translated would otherwise send its replaced turns to nobody
+            # (`_record_reading` asks nothing of a `ready` call).
+            await session.execute(
+                text(
+                    "UPDATE calls SET translation_state = 'pending', updated_at = now() "
+                    "WHERE id = :cid AND tenant_id = :tid AND translation_state = 'ready'"
+                ),
+                {"cid": call_id, "tid": tenant_id},
+            )
         for turn in snapshot.transcript:
             redacted = redact(turn.text)
             await session.execute(
@@ -3471,8 +3502,10 @@ async def _record_reading(
     pass_key: str | None = None
     if pending_turns or summaries_due:
         # What the pass owes, as a key: a re-drive owing the same work queues nothing new,
-        # and one owing more (turns that arrived later) queues its own job.
-        owed = ",".join(str(idx) for idx, _ in pending_turns)
+        # and one owing more (turns that arrived later) queues its own job. The words are in
+        # the key too: a re-drive whose reading replaced the turns owes the same indices
+        # again, and an index-only key would dedupe that onto the job already spent.
+        owed = "\x1f".join(f"{idx}\x1e{body}" for idx, body in pending_turns)
         pass_key = sha256(
             f"{owed}|{bool(english)}|{bool(local)}|{local[:64]}".encode()
         ).hexdigest()[:16]
