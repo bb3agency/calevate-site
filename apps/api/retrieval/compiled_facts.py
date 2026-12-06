@@ -210,6 +210,14 @@ def facts_of(block: str) -> list[str]:
     ]
 
 
+#: The version the engine was last sent, which is what a caller hears: the applied pointer,
+#: or the draft pointer where the two have never diverged (`prompts.insert_prompt_version`).
+#: Not `system_prompt_id` alone: a T0 recompile behind a staged script edit lands only in
+#: the draft (`agents/t0.recompile_t0`), so the draft can hold a block no caller hears yet
+#: while the live one still holds a withdrawn fact.
+_SPOKEN_PROMPT: Final = "COALESCE(a.live_prompt_id, a.system_prompt_id)"
+
+
 class CompiledFactsRetriever:
     """The T0 adapter. Constructed with the caller's tenant-scoped session.
 
@@ -243,7 +251,7 @@ class CompiledFactsRetriever:
             await self._session.execute(
                 text(
                     "SELECT a.id, a.name, pv.compiled_t0_context "
-                    "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
+                    f"FROM agents a JOIN prompt_versions pv ON pv.id = {_SPOKEN_PROMPT} "
                     "WHERE a.tenant_id = :tid AND a.status = 'live' "
                     "AND pv.compiled_t0_context IS NOT NULL "
                     # CAST, AND IT IS NOT DECORATION: an untyped placeholder inside
@@ -409,9 +417,9 @@ class CompiledFactsRetriever:
             await self._session.execute(
                 text(
                     "SELECT count(*), coalesce(md5(string_agg("
-                    "  CAST(a.id AS text) || '=' || CAST(a.system_prompt_id AS text) "
+                    f"  CAST(a.id AS text) || '=' || CAST({_SPOKEN_PROMPT} AS text) "
                     "  || '=' || a.name, ',' ORDER BY a.id)), '') "
-                    "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
+                    f"FROM agents a JOIN prompt_versions pv ON pv.id = {_SPOKEN_PROMPT} "
                     "WHERE a.tenant_id = :tid AND a.status = 'live' "
                     # `_live_blocks`' predicate exactly, casts included: the epoch must
                     # stamp the scope the answer came from.

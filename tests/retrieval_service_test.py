@@ -143,7 +143,10 @@ async def _point_at_new_block(tenant_id: uuid.UUID, agent_id: uuid.UUID, block: 
             {"p": version_id, "t": tenant_id, "a": agent_id, "block": block},
         )
         await session.execute(
-            text("UPDATE agents SET status = 'live', system_prompt_id = :p WHERE id = :a"),
+            text(
+                "UPDATE agents SET status = 'live', system_prompt_id = :p, live_prompt_id = :p "
+                "WHERE id = :a"
+            ),
             {"p": version_id, "a": agent_id},
         )
 
