@@ -194,3 +194,40 @@ async def test_no_agent_is_tried_while_a_switch_is_moving_agents(
             json={"tenant_id": str(UUID(int=1)), "agent_id": str(UUID(int=2))},
         )
     assert answer.status_code == 409 and "engine_switch_open" in answer.json()["type"]
+
+
+async def test_no_real_client_is_sent_to_the_test_engine(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fake holds every credential and has no voices to price, so it reads as ready wherever
+    its readiness is asked: the switch and the one-agent move refuse it by name."""
+
+    async def ready(_session: Any, engine: str) -> engine_switch.EngineReadiness:
+        return engine_switch.EngineReadiness(engine=engine, label=engine, checks=())  # type: ignore[arg-type]
+
+    async def no_run(_session: Any) -> None:
+        return None
+
+    monkeypatch.setattr(engine_switch, "readiness", ready)
+    monkeypatch.setattr(engine_switch, "latest_run", no_run)
+    _select(monkeypatch, "bolna")
+    headers = await _operator()
+    before = await account.refs()
+    async with _client() as http:
+        switched = await http.post(
+            "/v1/ops/engine-switch",
+            headers={**headers, "X-Confirm-Action": "switch_engine:fake"},
+            json={"to": "fake", "reason": "trying the double"},
+        )
+        moved = await http.post(
+            f"{BASE}/fake/agents",
+            headers={**headers, "X-Confirm-Action": setup.move_one_confirmation("fake")},
+            json={"tenant_id": str(account.tenant_id), "agent_id": str(account.agent_id)},
+        )
+    for answer in (switched, moved):
+        assert answer.status_code == 422, answer.text
+        assert "engine_not_switchable" in answer.json()["type"]
+    assert get_settings().engine == "bolna"
+    assert await account.refs() == before

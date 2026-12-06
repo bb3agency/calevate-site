@@ -661,6 +661,43 @@ async def test_one_engines_failing_sweep_does_not_stop_the_other(
     assert sorted(seen) == ["bolna", "pipecat"]
 
 
+async def test_the_hourly_pass_reaches_every_left_engine_agent_past_its_budget(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An engine agent kept because it still answers a number stays active, so a pass that
+    always asked about the oldest few would never reach the ones behind them."""
+    mine = sorted(f"pipecat:{uuid.uuid4()}" for _ in range(3))
+    async with tenant_session(account.tenant_id) as session:
+        for ref in mine:
+            await session.execute(
+                text(
+                    "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
+                    "agent_id, active, left_at, created_at, updated_at) VALUES ('pipecat', :r, "
+                    ":t, :a, true, now() - interval '2 hours', now(), now())"
+                ),
+                {"r": ref, "t": account.tenant_id, "a": account.agent_id},
+            )
+    async with untenanted_session() as session:
+        waiting = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM engine_agent_routes "
+                    "WHERE active AND left_at < now() - interval '1 hour'"
+                )
+            )
+        ).scalar_one()
+    queued: set[str] = set()
+
+    async def enqueue(_job: str, payload: dict[str, Any], **_kw: Any) -> None:
+        queued.add(str(payload["old_ref"]))
+
+    monkeypatch.setattr(walk, "enqueue", enqueue)
+    monkeypatch.setattr(walk, "LEFT_SWEEP_BUDGET", 2)
+    for _ in range(waiting // 2 + 1):
+        await walk.settle_left_engine_agents({})
+    assert set(mine) <= queued
+
+
 # --- the walk ------------------------------------------------------------------------------
 
 
