@@ -8,6 +8,7 @@ assertion is scoped to its own ids; nothing counts rows globally.
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -725,6 +726,41 @@ async def test_a_notice_another_tick_is_sending_is_skipped_not_sent_twice() -> N
         )
         assert await asyncio.wait_for(healer._notify_tenant(tenant_id), timeout=10) == 0
     assert await _notice_state(row_id, tenant_id) == (None, None, None)
+
+
+async def test_accounts_whose_notices_wait_do_not_hold_every_slot_of_a_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.workers import healer
+
+    mine = []
+    for n in range(2):
+        tenant_id, agent_id, _slug = await _org(f"noticewalk{n}")
+        await _seed(tenant_id, agent_id)
+        mine.append(tenant_id)
+    reached: list[UUID] = []
+
+    async def notify_tenant(tenant_id: UUID, _failures: Any = None) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(healer, "_notify_tenant", notify_tenant)
+    monkeypatch.setattr(healer, "NOTICE_BATCH", 1)
+    async with untenanted_session() as session:
+        waiting = len(
+            (
+                await session.execute(
+                    text(
+                        "SELECT DISTINCT tenant_id FROM heal_client_incidents WHERE "
+                        "notified_at IS NULL OR (state = 'resolved' AND restored_notified_at "
+                        "IS NULL AND notified_by IS DISTINCT FROM 'dashboard')"
+                    )
+                )
+            ).all()
+        )
+    for _ in range(waiting + 1):
+        await healer._deliver_client_notices(Counter())
+    assert set(mine) <= set(reached)
 
 
 def _unused(_: Any) -> None:  # pragma: no cover - keeps the import list honest for mypy
