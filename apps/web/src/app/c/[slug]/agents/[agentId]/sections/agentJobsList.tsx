@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { ChevronRight, Phone, PhoneIncoming } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
@@ -179,6 +179,7 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
   const router = useRouter();
   const create = useCreateInboundLine(session);
   const feedback = useActionFeedback(create, { errorDisplay: "inline" });
+  const onePress = useOnePress();
   const write = useWriteAccess(session, "org:manage", "give this agent a job");
   const calls = agent.direction !== "inbound";
   const answers = agent.direction !== "outbound";
@@ -203,9 +204,11 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
             disabled={!write.allowed || create.isPending}
             title={write.reason ?? undefined}
             onClick={() =>
-              create.mutate(
-                { agent_id: agent.id },
-                { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)) },
+              onePress((release) =>
+                create.mutate(
+                  { agent_id: agent.id },
+                  { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)), onError: release },
+                ),
               )
             }
           >

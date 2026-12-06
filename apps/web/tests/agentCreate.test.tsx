@@ -286,6 +286,21 @@ describe("what the form promises about the agent it is about to build", () => {
     // The flow is gone: a second press would build a second agent nobody asked for.
     expect(screen.queryByRole("button", { name: /Build this agent/ })).toBeNull();
   });
+
+  it("makes one Inbound line when New Inbound line is pressed twice at once", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({ "POST /v1/agents": created(), "POST /v1/inbound-lines": { id: "line-1" } }),
+    );
+    await buildNamed("Front desk");
+    const make = await screen.findByRole("button", { name: /New Inbound line/ });
+    fireEvent.click(make);
+    fireEvent.click(make);
+    const made = () => calls.filter((c) => c.method === "POST" && c.path === "/v1/inbound-lines");
+    await waitFor(() => expect(made().length).toBeGreaterThan(0));
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(made()).toHaveLength(1);
+  });
 });
 
 describe("the call cap is the server's, or it is not offered", () => {

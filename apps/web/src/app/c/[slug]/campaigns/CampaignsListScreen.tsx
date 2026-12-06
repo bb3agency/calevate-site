@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Archive, ArchiveRestore, Copy, Pause, Play, Plus, Trash2 } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { SearchField } from "@/components/arc/search-field";
 import { EmptySketch } from "@/components/console/emptySketch";
@@ -670,6 +670,7 @@ function DuplicateButton({
   const { session, href } = useClientRealm();
   const router = useRouter();
   const duplicate = useDuplicateCampaign(session, campaign.id);
+  const onePress = useOnePress();
   const feedback = useActionFeedback(duplicate, {
     errorTitle: "Could not copy this campaign",
     successToast: "Copy made as a new draft",
@@ -682,9 +683,11 @@ function DuplicateButton({
       status={feedback.status}
       successLabel="Copied"
       onClick={() =>
-        duplicate.mutate(
-          { with_unreached: false },
-          { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}`)) },
+        onePress((release) =>
+          duplicate.mutate(
+            { with_unreached: false },
+            { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}`)), onError: release },
+          ),
         )
       }
       aria-label={`Duplicate ${campaign.name}`}

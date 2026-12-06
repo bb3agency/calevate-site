@@ -217,6 +217,24 @@ describe("the inbound list", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "POST", "/v1/inbound-lines")).toEqual({ agent_id: OTHER_AGENT_ID });
   });
+
+  it("starts one line when Start the line is pressed twice at once", async () => {
+    const rendered = await renderClientPage(listPage(), {
+      "/v1/me": ME,
+      "/v1/inbound-lines": { lines: [] },
+      "/v1/agents": AGENTS,
+      "POST /v1/inbound-lines": line(),
+    });
+    await screen.findByText("No inbound lines yet.");
+    fireEvent.click(screen.getByRole("button", { name: "New line" }));
+    await screen.findByLabelText("Whose voice answers?");
+    const start = screen.getByRole("button", { name: "Start the line" });
+    fireEvent.click(start);
+    fireEvent.click(start);
+    await waitFor(() => expect(writes(rendered.calls).length).toBeGreaterThan(0));
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(writes(rendered.calls)).toHaveLength(1);
+  });
 });
 
 describe("one inbound line", () => {

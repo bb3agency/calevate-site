@@ -230,6 +230,23 @@ function flightKey(vars: unknown): string | null {
   }
 }
 
+/**
+ * For a press that makes something and then opens it: the first press holds every later one
+ * until `release` is called (on a refusal), so neither a second press in the same tick nor one
+ * while the new page is opening makes a second thing. `run` above drops only an identical
+ * press still in flight, and the button is pressable again the moment the write succeeds.
+ */
+export function useOnePress(): (press: (release: () => void) => void) => void {
+  const held = useRef(false);
+  return useCallback((press) => {
+    if (held.current) return;
+    held.current = true;
+    press(() => {
+      held.current = false;
+    });
+  }, []);
+}
+
 export function useActionFeedback<TData, TError, TVars, TContext>(
   mutation: UseMutationResult<TData, TError, TVars, TContext>,
   options: ActionFeedbackOptions<TData, TVars>,

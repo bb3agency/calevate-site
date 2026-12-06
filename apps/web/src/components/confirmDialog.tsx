@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ModalDialog } from "./modalDialog";
 import { ActionButton, type FeedbackStatus } from "./arc/feedback";
@@ -84,7 +84,14 @@ export function ConfirmDialog({
   /** The consequence, in the client's own terms. Rendered as the dialog's description. */
   children: ReactNode;
 }) {
-  const shown: FeedbackStatus = status ?? (pending ? "pending" : "idle");
+  // A refusal from an earlier opening belongs to a try the person already closed; shown again,
+  // it reads as the answer to a press they have not made. Each caller mounts the dialog per
+  // opening, so what is there at mount is that earlier try's, and a new press brings a new one.
+  const [earlier] = useState(() => error);
+  const stale = earlier != null && Object.is(error, earlier);
+  const fresh = stale ? null : error;
+  const given: FeedbackStatus = status ?? (pending ? "pending" : "idle");
+  const shown: FeedbackStatus = given === "error" && stale ? "idle" : given;
   return (
     <ModalDialog
       title={title}
@@ -112,9 +119,9 @@ export function ConfirmDialog({
         </>
       }
     >
-      {error != null && (
+      {fresh != null && (
         <div className="mt-3">
-          <ProblemNotice error={error} />
+          <ProblemNotice error={fresh} />
         </div>
       )}
     </ModalDialog>

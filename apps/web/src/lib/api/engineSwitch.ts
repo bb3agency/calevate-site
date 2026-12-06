@@ -85,6 +85,7 @@ function useSettled() {
 }
 
 export function useStartSwitch() {
+  const client = useQueryClient();
   const settle = useSettled();
   return useMutation({
     mutationFn: ({ to, reason }: { to: EngineName; reason: string }) =>
@@ -93,7 +94,11 @@ export function useStartSwitch() {
         { method: "POST", body: { to, reason }, confirmAction: switchConfirmation(to) },
         "Switching the voice engine.",
       ),
-    onSuccess: settle,
+    onSuccess: (state) => {
+      settle(state);
+      // Which numbers need replacing is measured against the engine in use, which just changed.
+      void client.invalidateQueries({ queryKey: [...ENGINE_SWITCH_QUERY_KEY, "numbers"] });
+    },
   });
 }
 
