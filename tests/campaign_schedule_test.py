@@ -263,6 +263,37 @@ async def _status(tenant_id: uuid.UUID, campaign_id: uuid.UUID) -> tuple[str, An
     return str(row[0]), row[1]
 
 
+async def _scheduled_due(
+    tenant_id: uuid.UUID, campaign_id: uuid.UUID, start_at: datetime
+) -> DueSchedule:
+    """The due start as the tick builds it: the occurrence key is the stored `start_at`
+    spelling, which `fire_schedule` claims the row by. `start_at` is the instant the test
+    judges GRACE against."""
+    _status_now, stored = await _status(tenant_id, campaign_id)
+    return DueSchedule(
+        campaign_id=campaign_id, start_at=start_at, occurrence_key=str(stored["start_at"])
+    )
+
+
+async def _schedule_now(tenant_id: uuid.UUID, campaign_id: uuid.UUID) -> DueSchedule:
+    """Schedule the campaign and rewind its start to now, so the tick would read it due."""
+    start = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        await schedule_campaign(
+            session,
+            tenant_id=tenant_id,
+            campaign_id=campaign_id,
+            start_at=start + timedelta(minutes=5),
+        )
+        await session.execute(
+            text("UPDATE campaigns SET schedule = CAST(:s AS jsonb) WHERE id = :c"),
+            {"s": f'{{"kind": "one_time", "start_at": "{start.isoformat()}"}}', "c": campaign_id},
+        )
+    async with tenant_session(tenant_id) as session:
+        (due,) = await due_schedules(session, now=datetime.now(UTC))
+    return due
+
+
 async def _launch_audit_count(tenant_id: uuid.UUID, campaign_id: uuid.UUID) -> int:
     async with tenant_session(tenant_id) as session:
         return int(
@@ -460,12 +491,9 @@ async def test_a_campaign_started_at_night_becomes_running_and_dials_nobody(
         await schedule_campaign(
             session, tenant_id=tenant_id, campaign_id=campaign_id, start_at=now + timedelta(hours=1)
         )
-        outcome = await fire_schedule(
-            session,
-            tenant_id=tenant_id,
-            due=DueSchedule(campaign_id=campaign_id, start_at=now),
-            now=now,
-        )
+    due = await _scheduled_due(tenant_id, campaign_id, now)
+    async with tenant_session(tenant_id) as session:
+        outcome = await fire_schedule(session, tenant_id=tenant_id, due=due, now=now)
     assert outcome == "fired"
 
     await dispatch_campaign_tick({})
@@ -672,7 +700,7 @@ async def test_a_start_blocked_past_its_grace_window_gives_up_and_returns_to_dra
         await _require_digilocker(session, tenant_id)
 
     start_at = datetime.now(UTC) + timedelta(minutes=5)
-    due = DueSchedule(campaign_id=campaign_id, start_at=start_at)
+    due = await _scheduled_due(tenant_id, campaign_id, start_at)
     async with tenant_session(tenant_id) as session:
         assert (
             await fire_schedule(
@@ -776,6 +804,40 @@ async def test_the_tick_counts_a_lost_race_as_zero_starts_rather_than_dying(
     # And the tick did not take the campaign with it: the transaction rolled back, so
     # the campaign is exactly as the winner would have left it — here, still waiting.
     assert (await _status(tenant_id, campaign_id))[0] == "scheduled"
+
+
+@pytest.mark.parametrize("change", ["unscheduled", "stopped", "moved"])
+async def test_a_start_changed_after_the_tick_read_it_as_due_does_not_fire(change: str) -> None:
+    """The tick reads the due starts, then makes each campaign's engine agent (a platform
+    round trip), then fires. A client who cancels the start (back to draft), stops the
+    campaign, or moves the start to tomorrow inside that gap must not see it start:
+    `launch_campaign`'s CAS starts a draft or a stopped campaign too, so the fire has to
+    re-read the start it was handed."""
+    tenant_id, _, campaign_id = await _ready_campaign()
+    due = await _schedule_now(tenant_id, campaign_id)
+    async with tenant_session(tenant_id) as session:
+        if change == "unscheduled":
+            await unschedule_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
+        elif change == "stopped":
+            from apps.api.campaigns.controls import stop_campaign
+
+            assert await stop_campaign(session, campaign_id=campaign_id)
+        else:
+            await schedule_campaign(
+                session,
+                tenant_id=tenant_id,
+                campaign_id=campaign_id,
+                start_at=datetime.now(UTC) + timedelta(days=1),
+            )
+    before = await _status(tenant_id, campaign_id)
+
+    async with tenant_session(tenant_id) as session:
+        outcome = await fire_schedule(session, tenant_id=tenant_id, due=due, now=datetime.now(UTC))
+
+    assert outcome == "raced"
+    assert await _status(tenant_id, campaign_id) == before
+    assert before[0] != "running"
+    assert await _launch_audit_count(tenant_id, campaign_id) == 0
 
 
 # ------------------------------------------------------------ the tick end to end
@@ -1024,13 +1086,9 @@ async def test_progress_says_when_a_scheduled_campaign_starts_and_why_it_has_not
 
     async with tenant_session(tenant_id) as session:
         await _require_digilocker(session, tenant_id)
+    due = await _scheduled_due(tenant_id, campaign_id, start)
     async with tenant_session(tenant_id) as session:
-        await fire_schedule(
-            session,
-            tenant_id=tenant_id,
-            due=DueSchedule(campaign_id=campaign_id, start_at=start),
-            now=start + timedelta(minutes=1),
-        )
+        await fire_schedule(session, tenant_id=tenant_id, due=due, now=start + timedelta(minutes=1))
         progress = await service.campaign_progress(session, campaign_id)
     assert progress["schedule_blocked_rules"] == ["kyc_digilocker_required"]
 
@@ -1042,12 +1100,9 @@ async def test_a_running_campaign_does_not_advertise_a_start_that_already_happen
         await schedule_campaign(
             session, tenant_id=tenant_id, campaign_id=campaign_id, start_at=start
         )
-        await fire_schedule(
-            session,
-            tenant_id=tenant_id,
-            due=DueSchedule(campaign_id=campaign_id, start_at=start),
-            now=start + timedelta(minutes=1),
-        )
+    due = await _scheduled_due(tenant_id, campaign_id, start)
+    async with tenant_session(tenant_id) as session:
+        await fire_schedule(session, tenant_id=tenant_id, due=due, now=start + timedelta(minutes=1))
         progress = await service.campaign_progress(session, campaign_id)
     assert progress["status"] == "running"
     assert progress["scheduled_start_at"] is None
@@ -1108,15 +1163,11 @@ async def test_a_lost_cas_propagates_so_the_caller_can_roll_its_transaction_back
     async def _cas_lost(*_a: object, **_k: object) -> None:
         raise InvalidStatusTransitionError("campaign", "non-draft", "running")
 
+    due = await _schedule_now(tenant_id, campaign_id)
     monkeypatch.setattr(scheduling, "launch_campaign", _cas_lost)
     async with tenant_session(tenant_id) as session:
         with pytest.raises(InvalidStatusTransitionError):
-            await fire_schedule(
-                session,
-                tenant_id=tenant_id,
-                due=DueSchedule(campaign_id=campaign_id, start_at=start),
-                now=start,
-            )
+            await fire_schedule(session, tenant_id=tenant_id, due=due, now=start)
 
 
 async def test_a_refusal_that_is_not_the_gate_is_not_dressed_up_as_one(
@@ -1131,15 +1182,11 @@ async def test_a_refusal_that_is_not_the_gate_is_not_dressed_up_as_one(
     async def _something_else(*_a: object, **_k: object) -> None:
         raise ProblemError.not_found("Campaign")
 
+    due = await _schedule_now(tenant_id, campaign_id)
     monkeypatch.setattr(scheduling, "launch_campaign", _something_else)
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as excinfo:
-            await fire_schedule(
-                session,
-                tenant_id=tenant_id,
-                due=DueSchedule(campaign_id=campaign_id, start_at=start),
-                now=start,
-            )
+            await fire_schedule(session, tenant_id=tenant_id, due=due, now=start)
     assert excinfo.value.status == 404
 
 
