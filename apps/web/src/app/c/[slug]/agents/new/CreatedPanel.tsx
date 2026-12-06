@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -30,6 +30,7 @@ export function GiveItAJob({ agentId, slug }: { agentId: string; slug: string })
   const createLine = useCreateInboundLine(session);
   const lineFeedback = useActionFeedback(createLine, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", "give this agent a job");
+  const onePress = useOnePress();
 
   return (
     <div className="space-y-3">
@@ -41,9 +42,11 @@ export function GiveItAJob({ agentId, slug }: { agentId: string; slug: string })
           disabled={!write.allowed}
           title={write.reason ?? undefined}
           onClick={() =>
-            createLine.mutate(
-              { agent_id: agentId },
-              { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)) },
+            onePress((release) =>
+              createLine.mutate(
+                { agent_id: agentId },
+                { onSuccess: (line) => router.push(href(`/c/${slug}/inbound/${line.id}`)), onError: release },
+              ),
             )
           }
         >
