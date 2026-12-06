@@ -70,7 +70,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
-from apps.api.core.ratelimit import LimitProfile, bucket_subject, consume
+from apps.api.core.ratelimit import LimitProfile, address_bucket, bucket_subject, consume
 from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
@@ -385,7 +385,7 @@ async def assert_signup_quota(*, user_id: UUID, ip: str | None) -> None:
     await _consume("user", str(user_id), SIGNUPS_PER_USER_PER_HOUR)
     if ip is None:
         log.warning("signup_ip_unresolved")
-    await _consume("ip", ip or "unknown", SIGNUPS_PER_IP_PER_HOUR)
+    await _consume("ip", address_bucket(ip) or "unknown", SIGNUPS_PER_IP_PER_HOUR)
 
 
 async def create_self_serve_tenant(

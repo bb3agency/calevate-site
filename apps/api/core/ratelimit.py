@@ -43,6 +43,7 @@ pattern cannot leave a cost weight silently inert.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 import time
 from dataclasses import dataclass
@@ -523,6 +524,36 @@ def bucket_subject(raw: str | None) -> str:
     return candidate
 
 
+#: The IPv6 prefix one caller is counted as. A /64 is the smallest network an ISP hands a
+#: subscriber (RFC 6177 §2, RFC 7421), so one person can rotate through 2^64 source
+#: addresses at will; counting each address apart gave every IPv6 caller an unlimited number
+#: of per-address buckets. Cloudflare passes the visitor's IPv6 address in `CF-Connecting-IP`
+#: unless Pseudo IPv4 is switched on, and it is off by default
+#: (developers.cloudflare.com/network/pseudo-ipv4, VENDOR-PUBLISHED, read 6 Dec 2026).
+IPV6_CALLER_PREFIX = 64
+
+
+def address_bucket(address: str | None) -> str | None:
+    """The caller an ADDRESS stands for, for a per-address limit: an IPv4 address as it is,
+    an IPv6 address as its /64 network, an IPv4-mapped IPv6 address as its IPv4 address.
+
+    For limiters only. An audit row keeps the exact address (`core/auth.client_request_ip`);
+    this is the unit a limit is counted in. None and anything unparseable pass through
+    unchanged, so each caller keeps its own refusal for those."""
+    if address is None:
+        return None
+    try:
+        parsed = ipaddress.ip_address(address.strip())
+    except ValueError:
+        return address
+    if isinstance(parsed, ipaddress.IPv6Address):
+        if parsed.ipv4_mapped is not None:
+            return str(parsed.ipv4_mapped)
+        network = ipaddress.IPv6Network((parsed, IPV6_CALLER_PREFIX), strict=False)
+        return str(network.network_address)
+    return str(parsed)
+
+
 def fingerprint(value: str) -> str:
     """A stable pseudonym for a LIVE CREDENTIAL, and for nothing else.
 
@@ -733,6 +764,7 @@ __all__ = [
     "Decision",
     "LimitProfile",
     "Rule",
+    "address_bucket",
     "bucket_subject",
     "consume",
     "fingerprint",

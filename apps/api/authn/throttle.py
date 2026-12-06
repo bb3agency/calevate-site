@@ -300,8 +300,10 @@ def password_key(realm: str, subject_id: UUID, source: str | None) -> str:
     """The (account, source) counter. The source is fingerprinted through the code key so
     Redis never holds a list of client addresses beside account ids (hard rule 6)."""
     from apps.api.authn.codes import code_fingerprint
+    from apps.api.core.ratelimit import address_bucket
 
-    where = code_fingerprint(source or "unknown", domain="password-source").hex()[:32]
+    caller = address_bucket(source) or "unknown"
+    where = code_fingerprint(caller, domain="password-source").hex()[:32]
     return f"{_key(PASSWORD_BUDGET, realm, subject_id)}:{where}"
 
 

@@ -64,6 +64,7 @@ from apps.api.core.loadshed import (
 )
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import (
+    address_bucket,
     bucket_subject,
     consume,
     fingerprint,
@@ -690,7 +691,7 @@ class RateLimitMiddleware:
         peer = (scope.get("client") or ("", 0))[0]
         resolved = client_ip(peer, headers, app_env=get_settings().app_env)
         if resolved is not None:
-            return f"ip:{bucket_subject(resolved)}"
+            return f"ip:{bucket_subject(address_bucket(resolved))}"
         alert(
             "ROUTE_HANDLER",
             "client_ip_unresolved",
