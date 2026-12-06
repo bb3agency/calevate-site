@@ -2146,10 +2146,12 @@ async def _exhaust_contact(
 #: Waiting contacts whose tries are already spent under the campaign's retry policy as it
 #: stands now: the tries can be lowered on a started campaign (`controls.STARTED_EDITABLE`),
 #: and only a failed try compares them. The claim skips these; this ends them, or the
-#: campaign would hold them `pending` and never complete.
+#: campaign would hold them `pending` and never complete. Bounded per visit, because each
+#: one queues its escalation inside the claiming transaction; the rest wait for the next.
+SPENT_WAITING_PER_VISIT: Final = 100
 _SPENT_WAITING_SQL = text(
     "SELECT id FROM campaign_contacts WHERE campaign_id = :cid AND status = 'pending' "
-    "AND included AND attempts >= :max_attempts ORDER BY id FOR UPDATE SKIP LOCKED"
+    "AND included AND attempts >= :max_attempts ORDER BY id LIMIT :cap FOR UPDATE SKIP LOCKED"
 )
 
 
@@ -2162,7 +2164,8 @@ async def _exhaust_spent_waiting(
     spent = (
         (
             await session.execute(
-                _SPENT_WAITING_SQL, {"cid": campaign_id, "max_attempts": max_attempts}
+                _SPENT_WAITING_SQL,
+                {"cid": campaign_id, "max_attempts": max_attempts, "cap": SPENT_WAITING_PER_VISIT},
             )
         )
         .scalars()

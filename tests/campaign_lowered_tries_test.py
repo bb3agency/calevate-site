@@ -139,3 +139,33 @@ async def test_a_person_with_tries_left_still_waits_for_the_dial() -> None:
 
     status, attempts, escalations = await _contact(tenant_id, contact_id)
     assert (status, attempts, escalations) == ("pending", 1, 0)
+
+
+async def test_spent_contacts_are_ended_a_bounded_number_per_visit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each one queues its escalation in the claiming transaction, so a long list spent at
+    once is worked through over visits rather than in one."""
+    tenant_id, campaign_id, first = await _waiting_contact("lowered-bound", attempts=3)
+    async with tenant_session(tenant_id) as session:
+        second = (
+            await session.execute(
+                text(
+                    "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, "
+                    "status, attempts, created_at, updated_at) VALUES (gen_random_uuid(), :t, "
+                    ":c, '+919000000043', 'pending', 3, now(), now()) RETURNING id"
+                ),
+                {"t": tenant_id, "c": campaign_id},
+            )
+        ).scalar_one()
+    contacts = (first, UUID(str(second)))
+    policy = await _lower_tries(tenant_id, campaign_id, 2)
+    monkeypatch.setattr(campaign_dispatch, "SPENT_WAITING_PER_VISIT", 1)
+
+    await campaign_dispatch._settle_out_of_hours(tenant_id, campaign_id, policy)
+    after_one = sorted([(await _contact(tenant_id, c))[0] for c in contacts])
+    await campaign_dispatch._settle_out_of_hours(tenant_id, campaign_id, policy)
+    after_two = [(await _contact(tenant_id, c))[0] for c in contacts]
+
+    assert after_one == ["failed", "pending"]
+    assert after_two == ["failed", "failed"]
