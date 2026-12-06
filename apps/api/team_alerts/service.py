@@ -70,6 +70,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import label_or_key, shown_or
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.notifications import preferences
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.api.team_alerts.models import MAX_ADDRESS_CHARS, WHATSAPP_SLOTS
 from apps.workers.redaction import redact
@@ -1008,6 +1009,30 @@ async def owner_after_team_failed(
     }
     dedupe_key = f"{key}:team-failed:{alert_id}"
     if whatsapp:
+        # The WhatsApp job sends without asking the alert gate (its normal caller asked it
+        # before queueing, `notifications._owner_whatsapp`), so it is asked here under the
+        # leg's own key: a switched-off cell stays off, and quiet hours hold it for the
+        # release sweep, which queues the leg under its first key, never used while held.
+        # `released` is queued like `send`: the leg the release queued may have stood down
+        # for this team alert, and the job's own delivered check stops a second message.
+        from apps.workers.notifications import HOT_LEAD_SUBJECT
+
+        decision = await preferences.gate(
+            session,
+            tenant_id=tenant_id,
+            kind="hot_lead",
+            channel="whatsapp",
+            dedupe_key=key,
+            title=HOT_LEAD_SUBJECT,
+            href=f"/leads/{lead_id}",
+            ref={
+                "lead_id": str(lead_id),
+                "call_id": str(call_id),
+                "triggers": payload["triggers"],
+            },
+        )
+        if decision not in ("send", "released"):
+            return False
         queued = await enqueue_outbox_once(
             session, job=OWNER_WHATSAPP_JOB, payload=payload, dedupe_key=dedupe_key
         )
