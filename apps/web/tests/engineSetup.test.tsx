@@ -11,7 +11,7 @@ import {
 import type { EngineSwitch } from "@/lib/api/engineSwitch";
 
 import { ENGINE_SWITCH, SETUP_AGENTS, SETUP_VOICES, SWITCH_PREVIEW } from "./engineSwitchFixture";
-import { renderAdminPage } from "./harness";
+import { problem, renderAdminPage } from "./harness";
 
 /**
  * Getting one engine ready (D-1097). `tests/engine_setup_routes_test.py` owns what each write
@@ -248,6 +248,29 @@ describe("the engine set-up page", () => {
     await waitFor(() => {
       expect(calls.some((r) => r.method === "POST" && r.path.endsWith("/gone"))).toBe(true);
     });
+  });
+
+  it("opens the close dialog again without the refusal of the try that was cancelled", async () => {
+    await open({
+      "/v1/ops/engine-switch": NOT_READY,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      [`${BASE}/left`]: { working: 0, routes: 2, documents: 0, numbers: 1, numbers_in_use: 0 },
+      [`POST ${BASE}/gone`]: problem(409, { title: "Agents still answer there", status: 409 }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "This engine is gone" }));
+    const first = await screen.findByRole("dialog", { name: /gone for good/ });
+    fireEvent.click(within(first).getByRole("button", { name: "Close its records" }));
+    expect(await within(first).findByText("Agents still answer there")).toBeTruthy();
+    fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "This engine is gone" }));
+    const again = await screen.findByRole("dialog", { name: /gone for good/ });
+    expect(within(again).queryByText("Agents still answer there")).toBeNull();
+    expect(
+      within(again).getByRole("button", { name: /Close its records/ }).getAttribute("data-status"),
+    ).toBe("idle");
   });
 
   it("does not close an engine agents still work on", async () => {
