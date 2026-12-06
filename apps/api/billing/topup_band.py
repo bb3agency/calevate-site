@@ -16,10 +16,21 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Final
 
+from calevate_shared.config import Settings
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
+from apps.api.core.platform_config import typed_value
+from apps.api.core.settings import env_declares, get_settings
 
 _MIN_KEY: Final = "wallet_topup_min_inr"
+_MAX_KEY: Final = "wallet_topup_max_inr"
+
+#: One lock for BOTH keys. The console's own lock is per key, so a save of the floor and a
+#: save of the ceiling never wait for each other: each would check the other's old value,
+#: both would land, and the band would be inverted with no save refused.
+_BAND_LOCK: Final = "platform_config:wallet_topup_band"
 
 
 def topup_min_inr() -> Decimal:
@@ -32,12 +43,31 @@ def topup_max_inr() -> Decimal:
     return get_settings().wallet_topup_max_inr
 
 
-def assert_band_holds(key: str, stored: Any) -> None:
+async def _stored_limit(session: AsyncSession, key: str) -> Decimal:
+    """The other limit as committed now: its console row, or the environment or default
+    when it has none. Not `get_settings()`, which is this process's last refresh and can
+    predate a save another process has just committed."""
+    row = (
+        await session.execute(text("SELECT value FROM platform_settings WHERE key = :k"), {"k": key})
+    ).first()
+    if row is not None and not env_declares(key):
+        typed = typed_value(key, row[0])
+        if typed is not None:
+            return Decimal(str(typed))
+    return Decimal(str(getattr(Settings(), key)))
+
+
+async def assert_band_holds(session: AsyncSession, key: str, stored: Any) -> None:
     """A console save that would put the floor above the ceiling is refused, so no amount
     is ever both too small and too large. `stored` is the validated JSON form (a decimal
-    string)."""
+    string). Holds the band's lock until the caller's transaction, which writes the row,
+    ends."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": _BAND_LOCK}
+    )
     value = Decimal(str(stored))
-    low, high = (value, topup_max_inr()) if key == _MIN_KEY else (topup_min_inr(), value)
+    other = await _stored_limit(session, _MAX_KEY if key == _MIN_KEY else _MIN_KEY)
+    low, high = (value, other) if key == _MIN_KEY else (other, value)
     if low > high:
         raise ProblemError.business_rule(
             "topup_band_inverted",

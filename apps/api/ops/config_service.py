@@ -670,7 +670,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
     if key in ("wallet_topup_min_inr", "wallet_topup_max_inr"):
         from apps.api.billing.topup_band import assert_band_holds
 
-        assert_band_holds(key, stored)
+        await assert_band_holds(session, key, stored)
     # A staged agent language may be offered only once its sentences are reviewed, its test
     # call checked and ThinnestAI has confirmed it (D-855).
     if key == "staged_agent_languages_enabled":
