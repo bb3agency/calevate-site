@@ -302,9 +302,8 @@ def password_key(realm: str, subject_id: UUID, source: str | None) -> str:
     from apps.api.authn.codes import code_fingerprint
     from apps.api.core.ratelimit import address_bucket
 
-    where = code_fingerprint(
-        address_bucket(source) or "unknown", domain="password-source"
-    ).hex()[:32]
+    caller = address_bucket(source) or "unknown"
+    where = code_fingerprint(caller, domain="password-source").hex()[:32]
     return f"{_key(PASSWORD_BUDGET, realm, subject_id)}:{where}"
 
 
