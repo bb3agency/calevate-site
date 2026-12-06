@@ -341,4 +341,19 @@ describe("a page that loses its rows", () => {
       window.history.replaceState(null, "", "/");
     }
   });
+
+  it("makes one copy when Duplicate is pressed twice at once", async () => {
+    const { calls } = await renderClientPage(listPage(), {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([CAMPAIGN]),
+      [`POST /v1/campaigns/${CAMPAIGN_ID}/duplicate`]: { id: "0192f0aa-2222-7000-8000-000000000099" },
+    });
+    const duplicate = await screen.findByRole("button", { name: `Duplicate ${CAMPAIGN.name}` });
+    fireEvent.click(duplicate);
+    fireEvent.click(duplicate);
+    const copies = () => calls.filter((c) => c.method === "POST" && c.path.endsWith("/duplicate"));
+    await vi.waitFor(() => expect(copies().length).toBeGreaterThan(0));
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(copies()).toHaveLength(1);
+  });
 });
