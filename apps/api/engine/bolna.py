@@ -80,6 +80,7 @@ from calevate_shared.engine import (
     RecallOutcome,
     WebhookVerdict,
     call_temperature,
+    carries_confidentiality_rule,
     carries_truthful_answer_floor,
     compose_engine_prompt,
     compose_first_utterance,
@@ -669,9 +670,14 @@ def _moved(wanted: Mapping[str, Any], held: Mapping[str, Any]) -> list[str]:
 
 
 def _keeps_the_answers(document: Mapping[str, Any]) -> bool:
-    """Does its prompt still carry hard rule 5's truthful answers?"""
+    """Does its prompt still carry hard rule 5's truthful answers and the D-674 confidentiality
+    rule? The publish read-back scores only the answering version, so this is the one check
+    on the words every placed call runs on."""
     prompt = _mapping(_mapping(document.get("agent_prompts")).get("task_1")).get("system_prompt")
-    return isinstance(prompt, str) and carries_truthful_answer_floor(wire_text(prompt))
+    if not isinstance(prompt, str):
+        return False
+    words = wire_text(prompt)
+    return carries_truthful_answer_floor(words) and carries_confidentiality_rule(words)
 
 
 def wire_text(words: str) -> str:
@@ -1449,7 +1455,7 @@ class BolnaEngine:
         """The settings that moved since our last save, in the version that answers and in the
         one that places calls (`apps/api/agents/engine_settings.py`). The answering version's
         words are `verify_publish`'s; nothing else reads the placing one, so it is listed whole
-        when it is gone or has lost the truthful answers."""
+        when it is gone or has lost the truthful answers or the confidentiality rule."""
         raw = vendor_id(ref)
         # Neither its name nor a backup is compared, so Bolna's voices are not listed for it.
         voice = _AgentVoice(spoken=_spoken(cfg), name="")
@@ -1470,7 +1476,7 @@ class BolnaEngine:
     ) -> None:
         """Both versions saved again with our settings and the words they already hold: a save
         replaces the whole document (`agent/v2/update.md`), and the script is a publish's. The
-        placing version gets our words too where it has lost the truthful answers."""
+        placing version gets our words too where it has lost either."""
         raw = vendor_id(ref)
         voice = await self._agent_voice(cfg)
         async with writing_agent("bolna", raw):

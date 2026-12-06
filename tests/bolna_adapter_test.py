@@ -34,6 +34,7 @@ from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import bolna_keys
 from calevate_shared.engine import (
+    CONFIDENTIALITY_MARKER,
     AgentConfig,
     CallContext,
     HandoffSpec,
@@ -229,6 +230,23 @@ async def test_the_version_that_places_calls_gets_the_truthful_answers_back() ->
     vendor.versions[raw] = []
     assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
     await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert await engine.settings_drift(ref, _cfg()) == []
+
+
+async def test_the_version_that_places_calls_gets_the_confidentiality_rule_back() -> None:
+    """Every placed call runs on this version and the publish read-back never sees it, so a
+    prompt that kept the truthful answers but lost D-674's rule is drift, and repaired."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    ref = await engine.create_agent(_cfg())
+    raw = vendor_id(ref)
+    prompts = vendor.placed(raw)["body"]["agent_prompts"]["task_1"]
+    ours = prompts["system_prompt"]
+    assert CONFIDENTIALITY_MARKER in ours
+    prompts["system_prompt"] = ours.replace(CONFIDENTIALITY_MARKER, "")
+    assert await engine.settings_drift(ref, _cfg()) == ["placed_calls"]
+    await engine.repair_settings(ref, _cfg(), ["placed_calls"])
+    assert vendor.placed(raw)["body"]["agent_prompts"]["task_1"]["system_prompt"] == ours
     assert await engine.settings_drift(ref, _cfg()) == []
 
 
