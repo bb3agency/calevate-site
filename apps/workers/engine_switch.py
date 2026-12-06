@@ -47,6 +47,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, known_engine
 from apps.api.ops.engine_switch import move_one, queue_walk
 from apps.workers.engine_outage import engine_unavailable
+from apps.workers.fleet_walk import WalkCursor
 from apps.workers.live_apply import read_what_was_saved
 
 log = get_logger(__name__)
@@ -64,6 +65,7 @@ RESUME_INTERVAL_S: Final = 300
 MAINTENANCE_DEFER_S: Final = 600
 #: Left engine agents asked about per hourly pass.
 LEFT_SWEEP_BUDGET: Final = 100
+LEFT_SWEEP_WALK: Final = "settle-left-engine-agents"
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 
 _CLAIM: Final = text(
@@ -309,17 +311,25 @@ async def settle_left_engine_agents(ctx: dict[str, Any]) -> str:
     """Ask again, every hour, whether what moved holders left on another engine can go: its
     call has ended, its number was given up, or the engine answers again."""
     del ctx
+    # Each pass starts after the last one it asked about and wraps round. Oldest first would
+    # ask about the same agents every hour: one kept because it still answers a number stays
+    # active, so past `LEFT_SWEEP_BUDGET` of those nothing behind them was ever retired.
+    cursor = WalkCursor(LEFT_SWEEP_WALK)
+    after = await cursor.last()
     async with untenanted_session() as session:
         left = (
             await session.execute(
                 text(
                     "SELECT tenant_id, agent_id, engine_agent_ref, engine "
                     "FROM engine_agent_routes WHERE active AND left_at < now() - interval "
-                    "'1 hour' ORDER BY left_at LIMIT :n"
+                    "'1 hour' ORDER BY COALESCE(engine_agent_ref <= CAST(:after AS text), false), "
+                    "engine_agent_ref LIMIT :n"
                 ),
-                {"n": LEFT_SWEEP_BUDGET},
+                {"n": LEFT_SWEEP_BUDGET, "after": after},
             )
         ).all()
+    if left:
+        await cursor.reached_key(str(left[-1][2]))
     hour = int(time.time()) // 3600
     queued = 0
     for tenant_id, agent_id, ref, engine in left:
