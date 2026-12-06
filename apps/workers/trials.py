@@ -58,6 +58,7 @@ from apps.api.billing.trials import (
     TRIAL_EXPIRED,
     TrialState,
     end_trial,
+    lock_tenant_trial,
     mark_erasure_filed,
     read_trial,
     trial_seconds_used,
@@ -124,6 +125,9 @@ async def close_if_minutes_used(tenant_id: UUID, *, now: datetime) -> bool:
     """End a running trial whose free minutes are used. The hourly trial-notice sweep asks
     this so the client hears within the hour rather than at the next daily tick."""
     async with tenant_session(tenant_id) as scoped:
+        # Before the read, or a trial a payment is converting reads active and `end_trial`
+        # refuses this tick `no_open_trial`.
+        await lock_tenant_trial(scoped, tenant_id)
         trial = await read_trial(scoped, tenant_id=tenant_id)
         if trial is None or not trial.is_active(at=now):
             return False
@@ -137,6 +141,7 @@ async def _close_if_expired(tenant_id: UUID, *, now: datetime) -> bool:
     reaches for a wider role to see a client's rows (hard rule 1).
     """
     async with tenant_session(tenant_id) as scoped:
+        await lock_tenant_trial(scoped, tenant_id)  # `close_if_minutes_used`'s reason
         trial = await read_trial(scoped, tenant_id=tenant_id)
         if trial is None or trial.status != TRIAL_ACTIVE:
             return False
