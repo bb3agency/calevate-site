@@ -318,8 +318,9 @@ async def test_a_meaning_search_that_fails_after_the_caller_was_answered_is_logg
     assert answer["status"] == "nothing_found"
 
     released.set()
-    while in_call_knowledge._finishing:
-        await asyncio.sleep(0.01)
+    loop = asyncio.get_running_loop()
+    ours = [t for t in in_call_knowledge._finishing if t.get_loop() is loop]
+    await asyncio.gather(*ours, return_exceptions=True)
     # Other tests' abandoned searches may finish inside this one: only ours is counted.
     failed = [
         r
