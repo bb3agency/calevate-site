@@ -105,10 +105,11 @@ def _start(
 async def _answer(task: asyncio.Task[RetrievalResult], within: float) -> RetrievalResult | None:
     """The search's result inside `within` seconds; None when it is late or failed (the
     failure is logged by `_start`'s callback)."""
-    try:
-        return await asyncio.wait_for(asyncio.shield(task), timeout=within)
-    except Exception:  # late or failed: neither must be what the caller hears
+    # `asyncio.wait` neither raises the search's failure nor cancels it when time runs out.
+    done, _ = await asyncio.wait({task}, timeout=within)
+    if not done or task.cancelled() or task.exception() is not None:
         return None
+    return task.result()
 
 
 def _facts(result: RetrievalResult) -> str:
