@@ -88,12 +88,17 @@ class LeakCheck:
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
         # English only: the rules are written in it, and a run in another language is one of
         # the example lines the agent is shown so that it will speak like them.
+        # The opening is quoted in the prompt (START OF THE CALL) as `quoted_client_words`
+        # renders it: one line, straight quotes swapped, a caller's name as a mark. The session
+        # holds it filled in, so the two rarely match as text; their runs of words are taken
+        # out instead, because the opening carries the AI and recording notices, which the
+        # agent must be free to say again when asked (hard rule 5).
         self._rules = {
             run
             for part in parts
-            for run in _runs(part.replace(first_words, "\n") if first_words else part)
+            for run in _runs(part)
             if all(word.isascii() for word in run)
-        }
+        } - set(_runs(first_words))
         self._names = tuple(tool_names)
 
     def recites(self, sentence: str) -> bool:
