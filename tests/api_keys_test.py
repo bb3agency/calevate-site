@@ -190,6 +190,47 @@ async def test_a_bound_key_sees_only_its_agents_numbers_and_calls_only_their_lea
         ).scalar_one() == 0
 
 
+async def test_a_bound_key_cannot_book_a_follow_up_another_agent_would_place() -> None:
+    """FAILS IF: `POST /api/v1/calls` with `follow_up_of` and `at` books the call-back with
+    the agent `contact_agent` picks (the lead's own) after checking only the earlier call's
+    agent, so a key bound to one agent has another ring the person."""
+    from tests.lead_dial_routes_test import _finished_call, _lead
+    from tests.one_call_test import _tomorrow_late_morning
+
+    tenant_id, agent_id, slug, headers = await _dialable_tenant()
+    other, _schema = await add_receptionist_for_tests(
+        tenant_id, name="Second", vertical_template="retail"
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'outbound', status = 'live' WHERE id = :a"),
+            {"a": other},
+        )
+    their_lead, phone = await _lead(tenant_id, other)
+    call_id = await _finished_call(tenant_id, agent_id, their_lead, phone)
+    bound = bearer(await make_key(headers, slug, agent_ids=[str(agent_id)]))
+    async with _client() as http:
+        response = await http.post(
+            "/api/v1/calls",
+            json={
+                "follow_up_of": str(call_id),
+                "agent_id": str(agent_id),
+                "at": _tomorrow_late_morning().isoformat(),
+            },
+            headers={**bound, "Idempotency-Key": f"k-{uuid.uuid4()}"},
+        )
+    assert response.status_code == 403, response.text
+    assert response.json()["type"].endswith("api_key_agent_refused")
+    async with tenant_session(tenant_id) as session:
+        booked = (
+            await session.execute(
+                text("SELECT count(*) FROM scheduled_callbacks WHERE lead_id = :l"),
+                {"l": their_lead},
+            )
+        ).scalar_one()
+    assert booked == 0
+
+
 async def test_a_revoked_or_expired_key_is_refused_on_its_next_request() -> None:
     tenant_id, _agent, slug, headers = await _dialable_tenant()
     revoked = await make_key(headers, slug)
