@@ -4719,12 +4719,18 @@ def _own_model_rows(
     the uncached remainder, because the prompt-size floor samples a call by that row
     (`billing/own_model_prompt`). A model with no billable price meters its tokens with no
     cost and alarms, as an unattested minute does; a call the engine counted no tokens for
-    (a missed call, a forward) writes nothing.
+    (a missed call, a forward, our loop's call the caller left during its opening, which
+    reports zeros rather than nothing) writes nothing.
+
+    No other row is written at a quantity of zero either: `_ROW_COST_SQL` reads a zero-qty
+    row as a whole-leg row, so `llm_ktok_out` at no tokens would cost the call a thousand
+    tokens' price. `llm_ktok_in` stays for the sampler when the cache served all of the
+    input, at no cost, which is what an empty remainder costs.
 
     Logs the counts (`own_model_call_metered`) so an operator can read the in-call cache hit
     rate; the same counts are in every row's meta (`llm_input_tokens`,
     `llm_cached_input_tokens`)."""
-    if usage is None or (usage.input_tokens is None and usage.output_tokens is None):
+    if usage is None or not (usage.input_tokens or usage.output_tokens):
         return []
     log.info(
         "own_model_call_metered",
@@ -4752,15 +4758,18 @@ def _own_model_rows(
             call_id=str(call_id),
             tenant_id=str(tenant_id),
         )
-        return [("llm_ktok_in", tokens_in, None), ("llm_ktok_out", tokens_out, None)]
+        unpriced = [("llm_ktok_in", tokens_in, None)]
+        return unpriced + ([("llm_ktok_out", tokens_out, None)] if tokens_out else [])
     price = llm_inr_per_ktok(model)
     total_in = usage.input_tokens or 0
     cached_rate = cached_input_inr_per_unit(model) if usage.cached_input_tokens else None
     cached = min(usage.cached_input_tokens or 0, total_in) if cached_rate is not None else 0
+    uncached = Decimal(total_in - cached) / _THOUSAND
     rows: list[tuple[str, Decimal, Decimal | None]] = [
-        ("llm_ktok_in", Decimal(total_in - cached) / _THOUSAND, price["in"]),
-        ("llm_ktok_out", tokens_out, price["out"]),
+        ("llm_ktok_in", uncached, price["in"] if uncached else Decimal(0))
     ]
+    if tokens_out:
+        rows.append(("llm_ktok_out", tokens_out, price["out"]))
     if cached:
         rows.append((LLM_CACHED_UNIT_TYPE, Decimal(cached) / CACHED_TOKENS_PER_UNIT, cached_rate))
     return rows
