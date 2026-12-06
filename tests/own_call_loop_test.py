@@ -51,7 +51,12 @@ from apps.api.engine.thinnest_actions import (
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
 from apps.api.reliability import call_claims
-from apps.api.reliability.call_claims import came_back_claim, inbound_claim, placed_claim
+from apps.api.reliability.call_claims import (
+    came_back_claim,
+    hand_over_claim,
+    inbound_claim,
+    placed_claim,
+)
 from apps.api.reliability.engine_actions import KNOWLEDGE_ACTION_NAME, _store_secret
 from apps.api.reliability.engine_intake_keys import seal_delivery, sign_call_claim
 from apps.api.worker import voice_service as service
@@ -616,6 +621,20 @@ async def test_only_our_loop_is_listened_to(
         assert answer.status_code == 401, path
 
 
+async def test_a_stranger_is_refused_before_any_body_is_read(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """A body that does not parse is still a 401 without our secret: a 422 would describe the
+    shape of a session request and a call report to whoever asked."""
+    handle = await dial(place)
+    for path in ("open", f"{handle}/end"):
+        answer = await loop.post(
+            f"{SESSIONS_PATH}/{path}", json={"nonsense": 1}, headers={"Authorization": ""}
+        )
+        assert answer.status_code == 401, path
+        assert "carrier" not in answer.text
+
+
 async def test_nothing_is_accepted_while_no_secret_is_set(
     carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -643,6 +662,19 @@ async def test_a_forged_or_moved_claim_opens_nothing(place: Place, loop: httpx.A
     )
     assert await asked(carrier_call_id="somebody-elses") == "claim_not_ours"
     assert (await records.read_call(theirs)).opened_at is None
+
+
+async def test_a_hand_over_claim_opens_no_stream(place: Place, loop: httpx.AsyncClient) -> None:
+    """The address that dials the person carries a claim we signed, naming the call; it is not
+    a stream's, and opening one with it would give a stranger who read it the call's agent."""
+    handle = await dial(place)
+    row = await records.read_call(handle)
+    call = row.carrier_call_id or ""
+    moved = hand_over_claim(handle, to=STAFF, caller_id=place.e164)
+    with alert_scope() as raised:
+        answer = (await loop.post(f"{SESSIONS_PATH}/open", json=_signed(moved, call))).json()
+    assert answer["reason"] == "claim_not_ours" and raised == ["voice_call_refused"]
+    assert (await records.read_call(handle)).opened_at is None
 
 
 async def test_an_old_claim_opens_no_new_call_but_still_reopens_its_own(

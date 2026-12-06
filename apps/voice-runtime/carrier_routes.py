@@ -301,7 +301,13 @@ async def plivo_hand_over(
     started = time.perf_counter()
     _admit(request, "plivo")
     who = read_claim(claim, signature)
-    if who is None or who.engine_call_id != ref or not who.fresh() or not who.to_number:
+    if (
+        who is None
+        or not who.hands_over
+        or who.engine_call_id != ref
+        or not who.fresh()
+        or not who.to_number
+    ):
         log.warning("carrier_hand_over_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
     base = get_settings().webhook_base_url

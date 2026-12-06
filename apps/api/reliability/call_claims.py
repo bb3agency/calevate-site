@@ -75,6 +75,8 @@ class CallClaim:
     to_number: str = ""
     #: The caller is returning from a transfer nobody picked up.
     came_back: bool = False
+    #: Who a live caller is being put through to: the document that dials them, never a stream.
+    hands_over: bool = False
 
     def fresh(self, now: float | None = None) -> bool:
         age = (time.time() if now is None else now) - self.written_at
@@ -213,6 +215,7 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
         carrier_call_id="" if kind == _HAND_OVER else named,
         from_number=from_number,
         to_number=to_number,
+        hands_over=kind == _HAND_OVER,
     )
 
 
