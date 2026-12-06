@@ -82,6 +82,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.billing.rates import llm_price_is_billable
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.retrieval.capabilities import require_tier
@@ -349,6 +350,16 @@ class SupermemoryRetriever:
         missing = self.capabilities.serves(request.tier)
         if missing is not None and not request.allow_degrade:
             require_tier(request.tier, provider=self)
+
+        if not await account_content_may_reach_models(
+            self._session, tenant_id=request.tenant_id
+        ):
+            # Box 3 embeds the question on a model provider, so an account whose owner has
+            # not turned Pip on is answered from our own store (whose dense arm asks the
+            # same question, `embedding.embed_query_vector`). Its content never reached
+            # box 3 either: ingestion is gated the same way.
+            log.info("supermemory_skipped_no_consent", extra={"tenant_id": str(request.tenant_id)})
+            return await self._fallback.retrieve(request)
 
         scope = TenantScope.for_request(request)
         try:
