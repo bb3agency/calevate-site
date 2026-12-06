@@ -48,7 +48,9 @@ async def _stored_limit(session: AsyncSession, key: str) -> Decimal:
     when it has none. Not `get_settings()`, which is this process's last refresh and can
     predate a save another process has just committed."""
     row = (
-        await session.execute(text("SELECT value FROM platform_settings WHERE key = :k"), {"k": key})
+        await session.execute(
+            text("SELECT value FROM platform_settings WHERE key = :k"), {"k": key}
+        )
     ).first()
     if row is not None and not env_declares(key):
         typed = typed_value(key, row[0])

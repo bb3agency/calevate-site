@@ -45,9 +45,7 @@ async def test_a_first_payment_racing_the_sweep_that_ends_its_trial_still_lands(
 
     async def sweep() -> None:
         async with tenant_session(tenant_id) as session:
-            await end_trial(
-                session, tenant_id=tenant_id, outcome=TRIAL_EXPIRED, reason="ran out"
-            )
+            await end_trial(session, tenant_id=tenant_id, outcome=TRIAL_EXPIRED, reason="ran out")
             ended.set()
             await release.wait()
 
@@ -71,9 +69,7 @@ async def test_a_first_payment_racing_the_sweep_that_ends_its_trial_still_lands(
     assert trial.erase_after is None, "the payment keeps what the client built"
 
 
-async def test_the_sweep_racing_a_first_payment_that_converts_its_trial_is_not_a_failure() -> (
-    None
-):
+async def test_the_sweep_racing_a_first_payment_that_converts_its_trial_is_not_a_failure() -> None:
     """The mirror: the sweep read the trial as active while a payment was converting it,
     then `end_trial` refused it `no_open_trial`, counted as a failed tenant and alarmed."""
     from datetime import UTC, datetime, timedelta
