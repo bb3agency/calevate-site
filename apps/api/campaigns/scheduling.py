@@ -1053,10 +1053,11 @@ async def fire_schedule(
     Outcomes:
 
     - `fired` — the gate passed, the CAS won, the campaign is `running`;
-    - `raced` — the CAS returned zero rows, i.e. another tick (or a human pressing
-      Launch) started it first. Fires ONCE is the invariant, and this is the branch that
-      proves the invariant held rather than the one that broke it. Not an alert: it is
-      the designed outcome of a lease that fails open;
+    - `raced` — the start is no longer this one (`_claim_occurrence`: cancelled, stopped,
+      moved), or another tick (or a human pressing Launch) started it first. Fires ONCE
+      is the invariant, and this is the branch that proves the invariant held rather than
+      the one that broke it. Not an alert: it is the designed outcome of a lease that
+      fails open;
     - `blocked` — the compliance gate refused AT FIRE TIME. Recorded onto the schedule
       so the client's screen can name it, and retried on the next tick until GRACE;
     - `expired` — still blocked GRACE after its start. The schedule is cleared and the
@@ -1075,6 +1076,13 @@ async def fire_schedule(
         )
     if now > due.start_at + GRACE:
         return await _expire(session, tenant_id=tenant_id, due=due)
+    if (
+        await _claim_occurrence(
+            session, campaign_id=due.campaign_id, occurrence_key=due.occurrence_key, kind=ONE_TIME
+        )
+        is None
+    ):
+        return "raced"
 
     try:
         await launch_campaign(session, tenant_id=tenant_id, campaign_id=due.campaign_id)
@@ -1228,9 +1236,14 @@ async def _expire(session: AsyncSession, *, tenant_id: UUID, due: DueSchedule) -
 
 
 async def _claim_occurrence(
-    session: AsyncSession, *, campaign_id: UUID, occurrence_key: str
+    session: AsyncSession, *, campaign_id: UUID, occurrence_key: str, kind: str = RECURRING
 ) -> dict[str, Any] | None:
     """Take the row lock, or discover that this occurrence is no longer ours to fire.
+
+    A one-time start (`kind=ONE_TIME`) is claimed the same way, because `launch_campaign`'s
+    own CAS accepts a draft, a stopped and a finished campaign too: a start the client
+    cancelled (`unschedule_campaign`, back to draft), stopped (`stop_campaign`) or moved to
+    another time after the tick read it as due must not fire on that stale read.
 
     **THIS IS THE WHOLE IDEMPOTENCY AND STOPPABILITY ARGUMENT**, and it is one statement
     because both properties come from the same fact: the identity in the WHERE clause is
@@ -1260,7 +1273,7 @@ async def _claim_occurrence(
                 "AND schedule->>'kind' = :kind AND schedule->>'start_at' = :key "
                 "FOR UPDATE"
             ),
-            {"cid": campaign_id, "kind": RECURRING, "key": occurrence_key},
+            {"cid": campaign_id, "kind": kind, "key": occurrence_key},
         )
     ).first()
     if row is None:

@@ -262,6 +262,13 @@ TICK_LEASE_TTL_S = 330
 #: (`retention._CAMPAIGN_CONTACT_ERASE_SQL`), and a write by id alone after the erasure
 #: would put an anonymised row back on the ladder for the next tick to claim.
 _STILL_CLAIMED = "status = 'dialing'"
+#: The same CAS for a contact settled while it waits, unclaimed (`_exhaust_spent_waiting`).
+_STILL_WAITING = "status = 'pending'"
+
+#: A claimed contact the owner switched off before its dial. Refunded like any refusal
+#: about us; switched off, it is not claimed again until it is put back.
+CONTACT_LEFT_OUT_RULE: Final = "contact_left_out"
+_STILL_INCLUDED_SQL = text("SELECT included FROM campaign_contacts WHERE id = :id")
 
 
 class ContactNoLongerClaimedError(Exception):
@@ -790,13 +797,17 @@ async def _settle_out_of_hours(
     after 12:00; without this it stayed "running", and `campaign.completed` waited, until
     its window next opened, usually the next morning."""
     await _resolve_unconfirmed_dials(tenant_id, campaign_id)
+    max_attempts = int(retry_policy.get("max_attempts", 3))
     async with tenant_session(tenant_id) as session:
         await _reap_stuck_dialing(
             session,
             campaign_id,
             tenant_id=tenant_id,
-            max_attempts=int(retry_policy.get("max_attempts", 3)),
+            max_attempts=max_attempts,
             retry_policy=retry_policy,
+        )
+        await _exhaust_spent_waiting(
+            session, campaign_id, tenant_id=tenant_id, max_attempts=max_attempts
         )
         await _settle_finished_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
 
@@ -1012,6 +1023,9 @@ async def _dispatch_for_campaign(
             max_attempts=max_attempts,
             retry_policy=retry_policy,
         )
+        await _exhaust_spent_waiting(
+            session, campaign_id, tenant_id=tenant_id, max_attempts=max_attempts
+        )
 
         # **FINISHING IS NOT DIALLING, AND IT MUST NOT SIT BEHIND THE DIAL GATE.** This
         # runs BEFORE the two campaign-level gates below, and that ordering is the whole
@@ -1144,7 +1158,7 @@ async def _dispatch_for_campaign(
                     "WITH picked AS MATERIALIZED ("
                     "  SELECT id, last_attempt_at AS prior_at, last_call_id AS prior_call "
                     "  FROM campaign_contacts WHERE campaign_id = :cid "
-                    "  AND status = 'pending' AND included "
+                    "  AND status = 'pending' AND included AND attempts < :max_attempts "
                     "  AND (next_attempt_at IS NULL OR next_attempt_at <= now()) "
                     "  AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = :cid "
                     "    AND c.status = 'running' AND c.archived_at IS NULL) "
@@ -1156,7 +1170,7 @@ async def _dispatch_for_campaign(
                     "RETURNING c.id, c.phone_e164, c.name, c.custom, c.attempts, "
                     "picked.prior_at, picked.prior_call"
                 ),
-                {"cid": campaign_id, "n": slots},
+                {"cid": campaign_id, "n": slots, "max_attempts": max_attempts},
             )
         ).all()
     # The claim is COMMITTED here — see this function's docstring. Everything below
@@ -1200,6 +1214,12 @@ async def _dispatch_for_campaign(
             )
             if stopped is not None:
                 await _refuse_contact(session, contact_id, rule=stopped, prior=prior)
+                blocked += 1
+                continue
+            # The person's own switch, for the same reason: the owner may leave someone out
+            # (`controls.leave_out`, `set_included`) while the batch claimed before it rings.
+            if not (await session.execute(_STILL_INCLUDED_SQL, {"id": contact_id})).scalar():
+                await _refuse_contact(session, contact_id, rule=CONTACT_LEFT_OUT_RULE, prior=prior)
                 blocked += 1
                 continue
 
@@ -2080,18 +2100,25 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
 
 
 async def _exhaust_contact(
-    session: Any, contact_id: UUID, *, tenant_id: UUID | None, campaign_id: UUID | None
+    session: Any,
+    contact_id: UUID,
+    *,
+    tenant_id: UUID | None,
+    campaign_id: UUID | None,
+    still: str = _STILL_CLAIMED,
 ) -> bool:
-    """Terminal `failed` + the once-per-contact escalation. One writer, three callers:
-    the spent ladder, an unconfirmed dial, and the reaper's unconfirmed backstop.
+    """Terminal `failed` + the once-per-contact escalation. One writer, four callers:
+    the spent ladder, an unconfirmed dial, the reaper's unconfirmed backstop, and a waiting
+    contact whose tries a lowered retry policy has already spent (`still` is then
+    `_STILL_WAITING`).
 
-    Returns whether the contact was still claimed, i.e. whether it was exhausted here. A
+    Returns whether the contact was still in `still`, i.e. whether it was exhausted here. A
     row an erasure settled first gets no escalation: that is a message to the person."""
     exhausted = (
         await session.execute(
             text(
                 "UPDATE campaign_contacts SET status = 'failed', updated_at = now() "
-                f"WHERE id = :id AND {_STILL_CLAIMED} RETURNING id"
+                f"WHERE id = :id AND {still} RETURNING id"
             ),
             {"id": contact_id},
         )
@@ -2114,6 +2141,45 @@ async def _exhaust_contact(
         extra={"campaign_id": str(campaign_id), "escalation_queued": queued},
     )
     return True
+
+
+#: Waiting contacts whose tries are already spent under the campaign's retry policy as it
+#: stands now: the tries can be lowered on a started campaign (`controls.STARTED_EDITABLE`),
+#: and only a failed try compares them. The claim skips these; this ends them, or the
+#: campaign would hold them `pending` and never complete. Bounded per visit, because each
+#: one queues its escalation inside the claiming transaction; the rest wait for the next.
+SPENT_WAITING_PER_VISIT: Final = 100
+_SPENT_WAITING_SQL = text(
+    "SELECT id FROM campaign_contacts WHERE campaign_id = :cid AND status = 'pending' "
+    "AND included AND attempts >= :max_attempts ORDER BY id LIMIT :cap FOR UPDATE SKIP LOCKED"
+)
+
+
+async def _exhaust_spent_waiting(
+    session: Any, campaign_id: UUID, *, tenant_id: UUID, max_attempts: int
+) -> int:
+    """End the waiting contacts a lowered retry policy has no tries left for, as a spent
+    ladder ends them, so the claim (which skips them) does not ring them past the policy and
+    the campaign can still complete. Returns how many."""
+    spent = (
+        (
+            await session.execute(
+                _SPENT_WAITING_SQL,
+                {"cid": campaign_id, "max_attempts": max_attempts, "cap": SPENT_WAITING_PER_VISIT},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for contact_id in spent:
+        await _exhaust_contact(
+            session,
+            UUID(str(contact_id)),
+            tenant_id=tenant_id,
+            campaign_id=campaign_id,
+            still=_STILL_WAITING,
+        )
+    return len(spent)
 
 
 async def _reap_stuck_dialing(
@@ -2196,10 +2262,8 @@ async def _reap_stuck_dialing(
 
     # The rest were dialled — the vendor named the call — and never produced a terminal
     # event. They go through `_record_failure`, the same ladder an unanswered call takes,
-    # rather than straight back to `pending`: the claim increments `attempts` but never
-    # compares it with `max_attempts`, so a bare return to `pending` let a contact whose
-    # calls kept stranding be rung again every reap cycle with no ceiling at all. A
-    # stranded dial is an attempt that rang, and it spends a rung like one.
+    # rather than straight back to `pending`: a stranded dial is an attempt that rang, it
+    # spends a rung like one, and the last rung ends with the escalation.
     reaped = (
         await session.execute(
             text(
