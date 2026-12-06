@@ -1548,7 +1548,8 @@ CRON_JOBS = [
     ),
     # ALERTS THAT WAITED (D-1048): what quiet hours held or the daily cap folded goes out as one
     # message once due. Every five minutes, so quiet hours end within five minutes of the hour.
-    # Bounded: one read of the due rows' accounts, at most RELEASE_TENANTS_PER_TICK of them.
+    # Bounded: at most RELEASE_TENANTS_PER_TICK accounts a tick, starting after the last one
+    # a previous tick reached (`fleet_walk.rotating_page`).
     # PHONE ALERTS (D-1054): every minute at :45s, the new hot leads, failed calls, low credit
     # and silent lines of each account holding a phone subscription go to the alert gate and,
     # when it says send, to `send_push`. Keyed per item, so a doubled tick queues nothing twice.

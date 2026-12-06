@@ -8,6 +8,7 @@ assertion is scoped to its own ids; nothing counts rows globally.
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -248,6 +249,53 @@ async def test_a_pause_keeps_where_a_held_line_is_so_it_is_given_back_after() ->
     # Line protection resumes from `held:…`; anything else waits for a person for ever.
     assert after is not None and after.last_outcome == "held:paused"
     assert after.state == "mitigated" and skips == 1
+
+
+async def test_an_outage_the_platform_still_reports_keeps_its_lines_held(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.engine.health import PlatformStatus
+    from apps.workers import healer
+
+    async with untenanted_session() as session:
+        incident_id, _ = await incidents.open_incident(
+            session,
+            key=incidents.dedupe_key("engine_outage", uuid.uuid4()),
+            playbook="engine_outage",
+            trigger_code="engine_platform_outage",
+            scope="platform",
+        )
+        opened = await incidents.read_incident(session, incident_id)
+        assert opened is not None
+        assert await incidents.advance(
+            session, opened, state="mitigated", next_in_s=0, outcome="held", attempted=True
+        )
+        held = await incidents.read_incident(session, incident_id)
+    restores: list[int] = []
+
+    async def no_tenants() -> list[UUID]:
+        return []
+
+    async def restore_platform(_incident: Any, **_kw: Any) -> None:
+        restores.append(1)
+
+    async def quiet(_minutes: int) -> int:
+        return 0
+
+    async def says_down() -> PlatformStatus:
+        return PlatformStatus(reachable=True, calls_operational=False, reported="major")
+
+    monkeypatch.setattr(healer, "_platform_tenants", no_tenants)
+    monkeypatch.setattr(healer, "_restore_platform", restore_platform)
+    monkeypatch.setattr(healer, "_engine_failures", quiet)
+    monkeypatch.setattr(healer, "platform_status", says_down)
+    assert held is not None
+    await healer._engine_outage(held)
+    async with untenanted_session() as session:
+        after = await incidents.read_incident(session, incident_id)
+    # No platform errors because every line is held, but the platform says calls are down.
+    assert restores == []
+    assert after is not None and after.state == "mitigated" and after.last_outcome == "held"
 
 
 # --- the health score from real calls -------------------------------------------------------
@@ -678,6 +726,41 @@ async def test_a_notice_another_tick_is_sending_is_skipped_not_sent_twice() -> N
         )
         assert await asyncio.wait_for(healer._notify_tenant(tenant_id), timeout=10) == 0
     assert await _notice_state(row_id, tenant_id) == (None, None, None)
+
+
+async def test_accounts_whose_notices_wait_do_not_hold_every_slot_of_a_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.workers import healer
+
+    mine = []
+    for n in range(2):
+        tenant_id, agent_id, _slug = await _org(f"noticewalk{n}")
+        await _seed(tenant_id, agent_id)
+        mine.append(tenant_id)
+    reached: list[UUID] = []
+
+    async def notify_tenant(tenant_id: UUID, _failures: Any = None) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(healer, "_notify_tenant", notify_tenant)
+    monkeypatch.setattr(healer, "NOTICE_BATCH", 1)
+    async with untenanted_session() as session:
+        waiting = len(
+            (
+                await session.execute(
+                    text(
+                        "SELECT DISTINCT tenant_id FROM heal_client_incidents WHERE "
+                        "notified_at IS NULL OR (state = 'resolved' AND restored_notified_at "
+                        "IS NULL AND notified_by IS DISTINCT FROM 'dashboard')"
+                    )
+                )
+            ).all()
+        )
+    for _ in range(waiting + 1):
+        await healer._deliver_client_notices(Counter())
+    assert set(mine) <= set(reached)
 
 
 def _unused(_: Any) -> None:  # pragma: no cover - keeps the import list honest for mypy
