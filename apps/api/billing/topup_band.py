@@ -46,17 +46,15 @@ def topup_max_inr() -> Decimal:
 async def _stored_limit(session: AsyncSession, key: str) -> Decimal:
     """The other limit as committed now: its console row, or the environment or default
     when it has none. Not `get_settings()`, which is this process's last refresh and can
-    predate a save another process has just committed."""
+    predate a save another process has just committed. A row the environment shadows, or
+    one this release no longer accepts, is not in force (`platform_config._resolve`)."""
     row = (
         await session.execute(
             text("SELECT value FROM platform_settings WHERE key = :k"), {"k": key}
         )
     ).first()
-    if row is not None and not env_declares(key):
-        typed = typed_value(key, row[0])
-        if typed is not None:
-            return Decimal(str(typed))
-    return Decimal(str(getattr(Settings(), key)))
+    typed = None if row is None or env_declares(key) else typed_value(key, row[0])
+    return Decimal(str(getattr(Settings(), key) if typed is None else typed))
 
 
 async def assert_band_holds(session: AsyncSession, key: str, stored: Any) -> None:
