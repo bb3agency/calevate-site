@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-
 from voice_worker.lines import line_for
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
@@ -299,7 +298,7 @@ async def test_a_tool_that_answers_after_the_last_line_is_not_spoken_over_it(
     phone = await stand.phone(key)
     await phone.until_agent_stops()
     phone.say(0.6)
-    while not call.tools:
+    while not call.tools:  # noqa: ASYNC110 - the double offers no event for it
         await asyncio.sleep(0.05)
     (live,) = stand.board.live
     await live.conductor.finish("shut_down", "trouble")

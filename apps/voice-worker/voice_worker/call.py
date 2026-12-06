@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any, Final
 
 from calevate_shared.voice_session import CallReport, CameBack, RefusedSession, VoiceSession
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
+from fastapi.websockets import WebSocketState
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -76,8 +77,10 @@ class Call:
         self._api = api
         self._context = LLMContext()
         for turn in session.came_back.turns if session.came_back else ():
-            role = "user" if turn.speaker == "caller" else "assistant"
-            self._context.add_message({"role": role, "content": turn.text})
+            if turn.speaker == "caller":
+                self._context.add_message({"role": "user", "content": turn.text})
+            else:
+                self._context.add_message({"role": "assistant", "content": turn.text})
         self.ledger = CallLedger(self._context)
         self._recorder = Recorder() if session.recording_url is not None else None
         self.conductor = Conductor(
@@ -119,6 +122,11 @@ class Call:
             self.ledger.close()
             # Uploading the audio is not part of the call.
             self._ended_at = datetime.now(UTC)
+            # The pipeline closes the carrier's stream when it stops. One that was never built,
+            # or never set up, has not, and the caller would wait on a silent line through the
+            # upload and the report, which may be retried for minutes.
+            if self._websocket.application_state is not WebSocketState.DISCONNECTED:
+                await _close(self._websocket)
 
     def _build(self, tools: CallTools) -> PipelineWorker:
         session, cfg, ledger, conductor = self._session, self._cfg, self.ledger, self.conductor
@@ -343,7 +351,8 @@ async def settle(call: Call, api: ApiClient) -> None:
 async def _close(websocket: WebSocket) -> None:
     try:
         await websocket.close()
-    except RuntimeError:
+    except (RuntimeError, WebSocketDisconnect):
+        # Closed by us already, or by the carrier while we were closing it.
         logger.debug("socket_already_closed")
 
 

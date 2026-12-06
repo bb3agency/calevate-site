@@ -94,10 +94,7 @@ class LeakCheck:
         # out instead, because the opening carries the AI and recording notices, which the
         # agent must be free to say again when asked (hard rule 5).
         self._rules = {
-            run
-            for part in parts
-            for run in _runs(part)
-            if all(word.isascii() for word in run)
+            run for part in parts for run in _runs(part) if all(word.isascii() for word in run)
         } - set(_runs(first_words))
         # A business may name an action with one plain word (`book`, `menu`: the API's rule is
         # `^[a-z][a-z0-9_]{2,39}$`). Such a name is also everyday speech, and looking for it
