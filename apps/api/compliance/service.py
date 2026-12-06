@@ -128,6 +128,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.engine import engine_for
 from apps.api.engine.capabilities import engine_capabilities
 from apps.api.legal.service import agreements_blocker
 
@@ -1082,7 +1083,13 @@ def _first_words_disclose(agent: Sequence[Any]) -> bool:
         recording_notice_line=str(recording_line or ""),
         recording_notice_enabled=bool(recording_on),
     )
-    fields = notice_fields(posture, call_is_recorded=engine_capabilities().records_audio)
+    # The engine the agent was published on records its calls or not, whatever is selected
+    # for new work now (D-1097): an engine switch leaves this agent where it is.
+    engine_ref = agent[3]
+    capabilities = (
+        engine_capabilities(engine_for(str(engine_ref))) if engine_ref else engine_capabilities()
+    )
+    fields = notice_fields(posture, call_is_recorded=capabilities.records_audio)
     ai_notice = fields["ai_notice"]
     openings = [(opening_line_of(body), False)]
     if str(agent[2]) == "both" and outbound_opening_of(body):
