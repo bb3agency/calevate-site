@@ -78,27 +78,36 @@ async def _words(tenant_id: UUID, question: str) -> RetrievalResult:
         )
 
 
-def _start(search: Coroutine[Any, Any, RetrievalResult]) -> asyncio.Task[RetrievalResult]:
+def _start(
+    search: Coroutine[Any, Any, RetrievalResult], *, kind: str
+) -> asyncio.Task[RetrievalResult]:
     task = asyncio.create_task(search)
     _finishing.add(task)
 
     def done(finished: asyncio.Task[RetrievalResult]) -> None:
+        # Every failure is logged here, once, rather than where the caller waits: a search
+        # the caller stopped waiting for (the usual way a stuck meaning search ends, at
+        # `ABANDON_S`) fails after nobody is awaiting it.
         _finishing.discard(finished)
-        if not finished.cancelled():
-            finished.exception()  # read, so a late failure is not reported as never retrieved
+        if finished.cancelled():
+            return
+        failure = finished.exception()
+        if failure is not None:
+            log.warning(
+                "in_call_knowledge_failed",
+                extra={"search": kind, "error": type(failure).__name__},
+            )
 
     task.add_done_callback(done)
     return task
 
 
 async def _answer(task: asyncio.Task[RetrievalResult], within: float) -> RetrievalResult | None:
-    """The search's result inside `within` seconds; None when it is late or failed."""
+    """The search's result inside `within` seconds; None when it is late or failed (the
+    failure is logged by `_start`'s callback)."""
     try:
         return await asyncio.wait_for(asyncio.shield(task), timeout=within)
-    except TimeoutError:
-        return None
-    except Exception as exc:  # a search that failed must not be what the caller hears
-        log.warning("in_call_knowledge_failed", extra={"error": type(exc).__name__})
+    except Exception:  # late or failed: neither must be what the caller hears
         return None
 
 
@@ -121,7 +130,8 @@ async def search_knowledge(*, tenant_id: UUID, question: str) -> dict[str, str]:
     asked = question.strip()[:QUESTION_CHARS]
     if not asked:
         return {"status": "nothing_found", "say": NOT_FOUND_SAY}
-    full, words = _start(_full(tenant_id, asked)), _start(_words(tenant_id, asked))
+    full = _start(_full(tenant_id, asked), kind="full")
+    words = _start(_words(tenant_id, asked), kind="words")
     result = await _answer(full, FULL_SEARCH_S)
     searched = "full"
     if result is None or not result.passages or result.served_tier != "t3":

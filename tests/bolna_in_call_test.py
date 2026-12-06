@@ -293,6 +293,43 @@ async def test_a_slow_meaning_search_is_answered_by_the_words_in_about_a_second(
     assert asyncio.get_running_loop().time() - started < 2.5
 
 
+async def test_a_meaning_search_that_fails_after_the_caller_was_answered_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The caller hears the words' answer; the meaning search that broke later is not lost."""
+    from calevate_shared.retrieval import RetrievalResult
+
+    released = asyncio.Event()
+
+    async def late_failure(*_args: object, **_kwargs: object) -> Any:
+        await released.wait()
+        raise RuntimeError("store went away")
+
+    async def words(*_args: object, **_kwargs: object) -> RetrievalResult:
+        return RetrievalResult(
+            passages=(), requested_tier="t3", served_tier="t3", provider="pgvector"
+        )
+
+    monkeypatch.setattr(in_call_knowledge, "_full", late_failure)
+    monkeypatch.setattr(in_call_knowledge, "_words", words)
+    monkeypatch.setattr(in_call_knowledge, "FULL_SEARCH_S", 0.05)
+    caplog.set_level("WARNING", logger=in_call_knowledge.__name__)
+    answer = await in_call_knowledge.search_knowledge(tenant_id=uuid.uuid4(), question="hours")
+    assert answer["status"] == "nothing_found"
+
+    released.set()
+    while in_call_knowledge._finishing:
+        await asyncio.sleep(0.01)
+    # Other tests' abandoned searches may finish inside this one: only ours is counted.
+    failed = [
+        r
+        for r in caplog.records
+        if r.getMessage() == "in_call_knowledge_failed"
+        and r.__dict__.get("error") == "RuntimeError"
+    ]
+    assert [r.__dict__.get("search") for r in failed] == ["full"]
+
+
 async def test_a_store_that_is_down_is_said_plainly(
     vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch
 ) -> None:
