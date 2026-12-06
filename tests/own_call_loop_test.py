@@ -956,6 +956,38 @@ async def test_an_answered_call_whose_report_never_came_keeps_its_minutes_and_it
     assert await ingests(handle) == 2
 
 
+async def test_a_call_whose_ending_was_never_heard_still_waits_for_its_report(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    row = await records.read_call(handle)
+    call = row.carrier_call_id or ""
+    carrier.said[call] = CarrierEvent(
+        carrier="plivo",
+        carrier_call_id=call,
+        status="completed",
+        terminal=True,
+        duration_s=row.time_limit_s,
+        ended_at=datetime.now(UTC),
+    )
+    # It ran to its limit, and the phone company's callback saying so was lost.
+    await set_call(
+        handle,
+        "opened_at = now() - make_interval(secs => time_limit_s + 360), "
+        "created_at = now() - make_interval(secs => time_limit_s + 400)",
+    )
+    with alert_scope() as raised:
+        await voice_calls.sweep_voice_calls({})
+    assert "voice_report_lost" not in raised
+    held = await records.read_call(handle)
+    assert held.settled_at is None and held.carrier_over_at is not None
+    await report(loop, handle)
+    settled = await records.read_call(handle)
+    assert settled.settled_at is not None and settled.cause != "report_lost"
+    assert await ingests(handle) == 1
+
+
 async def test_a_dial_nothing_was_heard_of_is_asked_about_then_given_up(
     place: Place, carrier: FakeCarrier
 ) -> None:

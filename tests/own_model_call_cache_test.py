@@ -265,7 +265,11 @@ def test_a_hit_count_above_the_input_is_held_to_the_input(google_key_and_prices:
         tenant_id=TENANT,
         call_id=uuid7(),
     )
-    assert rows[0][1] == Decimal("0") and rows[2][1] == Decimal("0.5")
+    # No output tokens and no uncached input: neither costs anything.
+    assert rows == [
+        ("llm_ktok_in", Decimal("0"), Decimal("0")),
+        (LLM_CACHED_UNIT_TYPE, Decimal("0.5"), Decimal("0.0238")),
+    ]
 
 
 @pytest.mark.parametrize("cached", [None, 0])
