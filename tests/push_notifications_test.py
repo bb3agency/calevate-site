@@ -470,7 +470,9 @@ async def test_quiet_hours_hold_a_hot_lead_and_the_release_sends_one_message(
     morning = _ist(date(2026, 11, 21), 8, 1)
     async with admin_session() as directory:
         due = (
-            await directory.execute(notifications._DUE_TENANTS, {"now": morning, "lim": 500})
+            await directory.execute(
+                notifications._DUE_TENANTS, {"now": morning, "after": None, "lim": 500}
+            )
         ).scalars()
         assert tenant_id in {UUID(str(t)) for t in due}
     assert await notifications.release_one(tenant_id, now=morning) == "released"
@@ -483,3 +485,31 @@ async def test_quiet_hours_hold_a_hot_lead_and_the_release_sends_one_message(
     message = browser.read(service.requests[0].content)
     assert message["title"] == "2 alerts waited for you"
     assert message["body"] == "Ravi reached your goal, and 1 more."
+
+
+async def test_the_phone_sweep_reaches_every_account_when_more_than_a_tick_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With more subscribed accounts than one tick reaches, consecutive ticks rotate through
+    all of them rather than serving the same first accounts by id every minute."""
+    _configure(monkeypatch)
+    mine = []
+    for _ in range(2):
+        tenant_id, _slug, _token = await _make_tenant()
+        await _subscribe(tenant_id, _Browser())
+        mine.append(tenant_id)
+    reached: list[UUID] = []
+
+    async def sweep_one(tenant_id: UUID, **_kw: Any) -> int:
+        reached.append(tenant_id)
+        return 0
+
+    monkeypatch.setattr(push_alerts, "sweep_one", sweep_one)
+    monkeypatch.setattr(push_alerts, "PUSH_TENANTS_PER_TICK", 1)
+    async with admin_session() as directory:
+        subscribed = len(
+            (await directory.execute(text("SELECT 1 FROM push_subscription_scan()"))).all()
+        )
+    for _ in range(subscribed + 1):
+        await push_alerts.sweep_phone_alerts({})
+    assert set(mine) <= set(reached)

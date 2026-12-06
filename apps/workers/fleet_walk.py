@@ -47,7 +47,7 @@ to stay under — the one outcome a deadline may not have.
 from __future__ import annotations
 
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
@@ -216,6 +216,35 @@ class WalkCursor:
             log.warning("fleet_walk_cursor_unwritable", extra={"error": type(exc).__name__})
 
 
+async def rotating_page[T](
+    walk: str,
+    fetch: Callable[[str | None, int], Awaitable[list[T]]],
+    *,
+    limit: int,
+    key: Callable[[T], str] = str,
+) -> list[T]:
+    """Up to `limit` items for a tick that reads its worklist a page at a time, starting after
+    the last item a previous tick of `walk` reached and wrapping round. `fetch(after, n)` returns
+    at most `n` items whose key is greater than `after` (all, from the first, for None), in key
+    order. The caller marks each item it finishes with `WalkCursor(walk).reached_key`.
+
+    A plain `ORDER BY id LIMIT n` serves the same first `n` accounts every tick whenever more
+    than `n` stay on the worklist (an account still inside its quiet hours, one whose message
+    could not go out), and the accounts past them are never reached at all.
+    """
+    after = await WalkCursor(walk).last()
+    page = await fetch(after, limit)
+    if after is None or len(page) >= limit:
+        return page
+    taken = {key(item) for item in page}
+    wrapped = [
+        item
+        for item in await fetch(None, limit - len(page))
+        if key(item) <= after and key(item) not in taken
+    ]
+    return page + wrapped
+
+
 async def resumed_walk[T](
     walk: str,
     items: Sequence[T],
@@ -249,4 +278,5 @@ __all__ = [
     "fleet_wide",
     "resumed_walk",
     "rotate_after",
+    "rotating_page",
 ]

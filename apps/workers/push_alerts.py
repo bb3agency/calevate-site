@@ -42,6 +42,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import preferences, push
 from apps.api.notifications.push import PushMessage
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.workers.fleet_walk import WalkCursor, rotating_page
 
 log = get_logger(__name__)
 
@@ -59,8 +60,11 @@ LOOKBACK: Final = timedelta(hours=24)
 MAX_DEVICES_PER_SEND: Final = 500
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (20.0, 60.0)
 
+#: The walk's name for its `fleet_walk` cursor: each tick starts after the last account reached.
+SWEEP_WALK: Final = "phone-alerts"
 _TENANTS = text(
     "SELECT scanned_tenant_id, first_subscribed_at FROM push_subscription_scan() "
+    "WHERE CAST(:after AS uuid) IS NULL OR scanned_tenant_id > CAST(:after AS uuid) "
     "ORDER BY scanned_tenant_id LIMIT :lim"
 )
 _SLUG = text("SELECT slug FROM organizations WHERE deleted_at IS NULL")
@@ -156,6 +160,12 @@ async def queue_send(session: AsyncSession, *, tenant_id: UUID, delivery_ids: li
     )
 
 
+async def _subscribed_accounts(after: str | None, limit: int) -> list[tuple[UUID, datetime]]:
+    async with admin_session() as directory:
+        rows = (await directory.execute(_TENANTS, {"after": after, "lim": limit})).all()
+    return [(UUID(str(r[0])), r[1]) for r in rows]
+
+
 async def sweep_phone_alerts(ctx: dict[str, Any]) -> str:
     """Every minute: new phone alerts for every account with a subscription. A failure in one
     account is counted and never stops the rest."""
@@ -163,11 +173,10 @@ async def sweep_phone_alerts(ctx: dict[str, Any]) -> str:
     if push.vapid_from(get_settings()) is None:
         return "push_off"
     now = datetime.now(UTC)
-    async with admin_session() as directory:
-        accounts = [
-            (UUID(str(r[0])), r[1])
-            for r in (await directory.execute(_TENANTS, {"lim": PUSH_TENANTS_PER_TICK})).all()
-        ]
+    accounts = await rotating_page(
+        SWEEP_WALK, _subscribed_accounts, limit=PUSH_TENANTS_PER_TICK, key=lambda a: str(a[0])
+    )
+    cursor = WalkCursor(SWEEP_WALK)
     queued = failed = 0
     for tenant_id, first in accounts:
         try:
@@ -178,6 +187,7 @@ async def sweep_phone_alerts(ctx: dict[str, Any]) -> str:
                 "phone_alert_sweep_failed",
                 extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
             )
+        await cursor.reached(tenant_id)
     return f"accounts={len(accounts)} queued={queued} failed={failed}"
 
 
