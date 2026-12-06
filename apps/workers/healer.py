@@ -1425,14 +1425,21 @@ async def _engine_outage(incident: Incident) -> None:
         )
         return
     quiet = await _engine_failures(QUIET_MINUTES) == 0
+    # The platform's own word that calls are down opens this incident (`_detect_outage`), so
+    # it also keeps it open: with every line held few requests reach the platform, and a
+    # quiet error count alone would give the lines back into the fault, for the next
+    # scoring to hold them all again.
+    status = await platform_status()
+    reports_down = status is not None and status.calls_operational is False
+    back = quiet and not reports_down
     await _record(
         playbook=incident.playbook,
         step="verify",
-        outcome="ok" if quiet else "failed",
+        outcome="ok" if back else "failed",
         incident_id=incident.id,
-        detail=f"platform_quiet={quiet}",
+        detail=f"platform_quiet={quiet} platform_reports_down={reports_down}",
     )
-    if not quiet:
+    if not back:
         await _advance(incident, state="mitigated", next_in_s=5 * 60)
         return
     await _restore_platform(incident, actor_type="healer", actor_id=None)
