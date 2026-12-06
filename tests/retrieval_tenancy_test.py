@@ -128,3 +128,35 @@ async def test_invalidating_one_tenant_leaves_the_other_alone() -> None:
         assert await cache.get(request_b, epoch="1:1") is not None
     finally:
         await cache.invalidate_tenant(request_b.tenant_id)
+
+
+async def test_the_facts_searched_are_the_ones_callers_hear_not_a_staged_draft() -> None:
+    """A recompile behind a staged script edit moves only the draft pointer
+    (`agents/t0.recompile_t0`), so the draft's block is not what the engine was sent. The
+    compiled-facts tier answers "what does my agent tell callers" from the applied version,
+    and its epoch moves only when that version does."""
+    from apps.api.agents.prompts import insert_prompt_version
+    from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER
+
+    tenant_id, agent_id = await _tenant_knowing("Fees", "A consultation costs 500 rupees.")
+    request = RetrievalRequest(tenant_id=tenant_id, question="what does a consultation cost")
+    async with tenant_session(tenant_id) as session:
+        before = await CompiledFactsRetriever(session).knowledge_epoch(request)
+        staged = f"{T0_HEADER}\n\n{T0_KNOWLEDGE_MARKER}\n- Fees: A consultation costs 900 rupees."
+        await insert_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body=f"A staged script.\n\n{staged}",
+            notes=None,
+            created_by=None,
+            compiled_t0_context=staged,
+            apply_live=False,
+        )
+    async with tenant_session(tenant_id) as session:
+        retriever = CompiledFactsRetriever(session)
+        result = await retriever.retrieve(request)
+        after = await retriever.knowledge_epoch(request)
+    spoken = " ".join(passage.text for passage in result.passages)
+    assert "500 rupees" in spoken and "900 rupees" not in spoken
+    assert after == before
