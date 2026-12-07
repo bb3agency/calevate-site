@@ -587,6 +587,41 @@ def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
     assert _read(termination_reason=reason).problem == problem
 
 
+@pytest.mark.parametrize(
+    ("changes", "not_placed", "told"),
+    [
+        ({}, None, []),
+        # Never dialled: the person keeps the attempt and nobody counts it as a call that rang.
+        (
+            {"termination_reason": "concurrency_limit_reached", "conversation_duration": 0},
+            "refused",
+            ["bolna_call_limit_lower"],
+        ),
+        (
+            {"termination_reason": "rate_limited", "conversation_duration": 0},
+            "refused",
+            ["bolna_call_limit_lower"],
+        ),
+        (
+            {"status": "balance-low", "termination_reason": None, "conversation_duration": 0},
+            "refused",
+            ["engine_dial_setup_refused"],
+        ),
+        # A failure Bolna also reports for a call that rang is not proof nobody was rung.
+        ({"termination_reason": "provider_error", "conversation_duration": 0}, None, []),
+    ],
+)
+def test_a_dial_bolna_refused_before_placing_it_rang_nobody(
+    monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any], not_placed: str | None, told: list[str]
+) -> None:
+    raised: list[str] = []
+    monkeypatch.setattr(
+        "apps.api.engine.bolna.alert", lambda _stage, code, **_kw: raised.append(code)
+    )
+    read = _read(**changes)
+    assert (read.not_placed_reason, raised) == (not_placed, told)
+
+
 def test_only_tokens_spent_on_our_own_model_key_are_ours() -> None:
     usage = parse_llm_usage(completed_call("e", agent="a", to="+1", frm=None)["usage_breakdown"])
     assert usage is not None
@@ -783,6 +818,67 @@ async def test_a_wallet_running_out_and_a_limit_below_ours_are_told_before_a_cal
         ("Bolna wallet", False),
         ("Calls at once", False),
     ]
+
+
+async def test_a_wallet_filled_again_and_a_limit_raised_close_their_alarms(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check runs hourly, so an alarm it raised every hour is never quiet for the hour
+    the sweep waits for: it is closed by the reading that finds the account healthy."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+    closed: list[tuple[str, str | None]] = []
+
+    async def read(_values: Any) -> Any:
+        return await engine.account()
+
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", read)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(
+        bolna_keys,
+        "resolve_alert",
+        lambda _stage, code, *, episode=None: closed.append((code, episode)),
+    )
+    vendor.wallet = 9.99
+    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 5000)
+    await bolna_keys._check_account({})
+    assert raised == ["bolna_wallet_low", "bolna_call_limit_lower"] and closed == []
+    vendor.wallet = 500
+    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 2)
+    await bolna_keys._check_account({})
+    assert closed == [
+        ("bolna_wallet_low", "bolna:wallet-low"),
+        ("bolna_call_limit_lower", "bolna:call-limit"),
+    ]
+
+
+async def test_an_account_page_that_cannot_be_read_does_not_stop_the_keys_being_put_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    raised: list[str] = []
+
+    async def stored() -> dict[str, str]:
+        return {}
+
+    async def unreadable(_values: Any) -> Any:
+        raise ProblemError(
+            kind="dependency", code="engine_unreachable", title="No answer", detail="-"
+        )
+
+    async def install(values: Any, *, replace_settings: frozenset[str]) -> Any:
+        return await engine.install_own_keys(values, replace_settings=replace_settings)
+
+    monkeypatch.setattr(bolna_keys, "_stored", stored)
+    monkeypatch.setattr(bolna_keys, "read_bolna_account", unreadable)
+    monkeypatch.setattr(bolna_keys, "install_bolna_keys", install)
+    monkeypatch.setattr(bolna_keys, "alert", lambda _stage, code, **_kw: raised.append(code))
+    monkeypatch.setattr(bolna_keys, "resolve_alert", lambda *_a, **_kw: None)
+    assert await bolna_keys.check_bolna_keys({}) == "installed=3 missing=0"
+    assert set(vendor.providers) == {"SARVAM", "GOOGLE", "CARTESIA"}
+    assert raised == ["bolna_keys_repaired"]
 
 
 async def test_a_key_saved_after_the_process_started_is_used(

@@ -227,6 +227,12 @@ _STATUS_OF_REASON: Final[dict[str, CallStatus]] = {
 _ACCOUNT_REASONS: Final = frozenset(
     {"insufficient_balance", "provider_account_balance", "account_suspended", "caller_id_rejected"}
 )
+#: Ends where too many calls were asked for at once and the dial was refused before it was
+#: placed ("Never dialed", `post-call/termination-reasons.md`). Nobody was rung, so the person
+#: keeps the attempt, as at a throttle of the dial itself. `provider_error` and
+#: `platform_error` are in the same table but are also used for a call that failed while it
+#: rang or ran, so they are not read as proof that nothing rang.
+_CROWDED_REASONS: Final = frozenset({"rate_limited", "concurrency_limit_reached"})
 #: Ends that say a person (or a machine) picked up, whatever the length.
 _REACHED_REASONS: Final = frozenset(
     {
@@ -1637,7 +1643,11 @@ class BolnaEngine:
             raise _bad_response("The voice platform described a call without its id.")
         call_id = named_handle("bolna", raw_id)
         raw_status = (_text(payload.get("status")) or "unknown").lower()
-        reason = _text(payload.get("termination_reason"))
+        # `balance-low` is the wallet being empty when the call was due (`concepts/glossary.md`),
+        # also on a record that names no reason.
+        reason = _text(payload.get("termination_reason")) or (
+            "insufficient_balance" if raw_status == "balance-low" else None
+        )
         telephony = _mapping(payload.get("telephony_data"))
         usage = _mapping(payload.get("usage_breakdown"))
         turns, unparsed = parse_transcript(payload.get("transcript"), call_id)
@@ -1663,6 +1673,15 @@ class BolnaEngine:
                 detail=f"Bolna ended a call with {reason}: every call meets the same refusal "
                 "until the account, its balance or its calling number is fixed",
                 episode=f"bolna:{reason}",
+            )
+        elif reason in _CROWDED_REASONS:
+            alert(
+                "CORE_LOGIC",
+                "bolna_call_limit_lower",
+                detail=f"Bolna refused a dial with {reason}: it was asked for more calls at once "
+                "than the account or the phone line takes. Nobody was rung and the call is tried "
+                "again; set Simultaneous calls on the Bolna account to Bolna's figure",
+                episode="bolna:call-limit",
             )
         elif reason in _PROVIDER_REASONS:
             alert(
@@ -1708,7 +1727,9 @@ class BolnaEngine:
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
-            not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
+            not_placed_reason="refused"
+            if reason in _ACCOUNT_REASONS or (reason in _CROWDED_REASONS and not duration)
+            else None,
             handoff=handoff,
             engine=self.name,
         )

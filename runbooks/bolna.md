@@ -38,7 +38,7 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 |---|---|---|
 | Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. `caller_id_rejected`: the number is not on this account. `account_suspended`: write to support@bolna.ai |
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
-| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more |
+| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
 | `engine_own_key_not_used` | Settings, Integrations in Bolna | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then check Bolna's Integrations page |
