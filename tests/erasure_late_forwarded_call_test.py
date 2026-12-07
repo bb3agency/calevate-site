@@ -123,3 +123,27 @@ async def test_a_forwarded_call_whose_caller_was_never_erased_files_nothing() ->
 
     assert refiled is None
     assert await _open_subjects(tenant_id) == []
+
+
+async def test_erasing_the_business_number_leaves_the_forwarded_callers_conversation() -> None:
+    tenant_id, agent_id = await _tenant()
+    call_id = await _forwarded_call_in_flight(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+                "text_redacted, created_at, updated_at) VALUES (:i, :t, :c, 0, 'caller', "
+                "'naaku delivery kavali', 'naaku delivery kavali', now(), now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "c": call_id},
+        )
+
+    await _erase(tenant_id, BUSINESS)
+
+    async with tenant_session(tenant_id) as session:
+        said = (
+            await session.execute(
+                text("SELECT text FROM transcript_turns WHERE call_id = :c"), {"c": call_id}
+            )
+        ).scalar()
+    assert said == "naaku delivery kavali"

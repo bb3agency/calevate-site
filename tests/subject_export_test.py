@@ -710,6 +710,37 @@ async def test_a_forwarded_call_showing_the_business_number_is_found_by_its_lead
     SubjectExportOut.model_validate(document)
 
 
+async def test_the_business_number_a_forward_showed_does_not_reach_that_callers_call() -> None:
+    """The number a forward showed is the business's own (D-746) — often the owner's own
+    mobile. An access request for it must not hand over the forwarded caller's call and
+    transcript: that conversation is the caller's, found through their lead.
+
+    FAILS IF: the export matches a hidden call by `from_e164`.
+    """
+    caller = f"+91904{uuid.uuid4().int % 10000000:07d}"
+    business = f"+91402{uuid.uuid4().int % 10000000:07d}"
+    tenant_id, agent_id, _, _ = await _tenant()
+    lead_id = await _seed_lead(tenant_id, agent_id, phone=caller)
+    hidden = await _seed_call(
+        tenant_id,
+        agent_id,
+        phone=business,
+        turns=[(0, "caller", "naaku delivery kavali", "naaku delivery kavali")],
+    )
+    own = await _seed_call(tenant_id, agent_id, phone=business)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET lead_id = :l, caller_id_hidden = true WHERE id = :c"),
+            {"l": lead_id, "c": hidden},
+        )
+
+    async with tenant_session(tenant_id) as session:
+        document = await build_subject_export(session, tenant_id=tenant_id, phone_e164=business)
+
+    assert [c["call_id"] for c in document["calls"]] == [str(own)]
+    assert document["transcripts"] == []
+
+
 def test_a_calls_next_step_note_is_masked_like_its_objections() -> None:
     """The next step's note is the caller's words too; another person's number in it is
     masked and the subject's own is left as written."""
