@@ -231,3 +231,27 @@ async def test_no_real_client_is_sent_to_the_test_engine(
         assert "engine_not_switchable" in answer.json()["type"]
     assert get_settings().engine == "bolna"
     assert await account.refs() == before
+
+
+@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+async def test_an_engine_on_our_own_line_is_not_priced_without_the_line(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    """A call a person takes over runs on our line after the agent leaves, and is metered with
+    no cost at all while the line has no price."""
+    attested: set[str] = {"studio", "byok_llm_voice"}
+
+    async def prices(_session: Any, *, engine: str, at: Any) -> dict[str, object]:
+        del engine, at
+        return dict.fromkeys(attested, object())
+
+    monkeypatch.setattr(engine_switch, "attested_minute_prices", prices)
+
+    async def price_ok() -> bool:
+        async with untenanted_session() as session:
+            ready = await engine_switch.readiness(session, engine)  # type: ignore[arg-type]
+        return next(check for check in ready.checks if check.code == "price").ok
+
+    assert not await price_ok()
+    attested.add("carrier")
+    assert await price_ok()

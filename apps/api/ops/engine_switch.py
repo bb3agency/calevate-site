@@ -36,7 +36,8 @@ from apps.api.agents.llm_models import NO_ATTESTED_PRICE_REASON, unofferable_rea
 from apps.api.agents.own_model import OWN_MODEL_PROVIDER, own_model_label
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
-    attested_rate_keys,
+    CARRIER_RATE_KEY,
+    attested_minute_prices,
     clear_rate_key,
 )
 from apps.api.core.errors import ProblemError
@@ -328,10 +329,15 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
     if engine != "fake":
         # Clear is sold on every engine, so its price is wanted before any voice is on offer.
         wanted = {clear_rate_key(engine)} | {row.rate_key for row in voices}
+        if engine in OWN_KEY_ENGINES:
+            # A call a person takes runs on our own account's line after the agent leaves, and
+            # without the line's price that call is metered with no cost at all
+            # (`engine_minutes.engine_minute_cost`, `transferred`).
+            wanted.add(CARRIER_RATE_KEY)
         attested = (
-            await attested_rate_keys(session, engine=engine, at=datetime.now(UTC))
+            set(await attested_minute_prices(session, engine=engine, at=datetime.now(UTC)))
             if engine in ATTESTED_MINUTE_ENGINES
-            else frozenset()
+            else set()
         )
         priced = wanted <= set(attested)
         checks.append(
