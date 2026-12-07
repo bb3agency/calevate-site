@@ -1,0 +1,110 @@
+"""A broken agent's numbers on our own carrier account rung through to the owner's phone, and given
+back (D-701, D-1097).
+
+On Bolna the agent-level hold (`agents/service.ForwardsLine`) depends on the broken agent obeying
+it. A number Bolna answers on our own Plivo account need not: the phone company is told to ring
+the owner before the call reaches Bolna (`engine/carrier_hold.py`), and is told to answer through
+Bolna again when the line is given back. ThinnestAI forwards its own numbers instead
+(`campaigns/engine_numbers.forward_agent_numbers`), and our own loop moves each call as it opens.
+
+Runs inside the caller's `tenant_session`; RLS scopes the numbers read.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+from uuid import UUID
+
+from calevate_shared.engine_scope import engine_of_handle
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
+from apps.api.engine import carrier_hold
+
+log = get_logger(__name__)
+
+#: The agent's numbers we record as brought onto the voice platform from our own Plivo account
+#: rather than rented from it (`phone_numbers.engine_owned`).
+_OWN_NUMBERS_SQL: Final = (
+    "SELECT id, e164, engine_number_ref FROM phone_numbers WHERE agent_id = :aid "
+    "AND released_at IS NULL AND provider = 'plivo' AND NOT engine_owned "
+    "AND engine_number_ref IS NOT NULL ORDER BY created_at, id"
+)
+
+
+def forwards_own_numbers() -> bool:
+    """Whether the voice platform takes calls on our own Plivo account, whose keys we hold."""
+    return get_settings().bolna_telephony_provider == "plivo" and carrier_hold.ready()
+
+
+async def _own_numbers(session: AsyncSession, agent_id: UUID) -> list[tuple[UUID, str]]:
+    rows = (await session.execute(text(_OWN_NUMBERS_SQL), {"aid": agent_id})).all()
+    return [
+        (UUID(str(r[0])), str(r[1]))
+        for r in rows
+        if engine_of_handle(str(r[2]), selected="thinnest") == "bolna"
+    ]
+
+
+async def forward_own_numbers(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone_e164: str
+) -> int:
+    """Ring `phone_e164` for every call to this agent's own-account numbers. How many now do. A
+    refusal alarms and leaves that number to the agent-level hold, which is in place too."""
+    if not forwards_own_numbers():
+        return 0
+    forwarded = 0
+    for number_id, e164 in await _own_numbers(session, agent_id):
+        try:
+            held = await carrier_hold.hold_number(e164, to=phone_e164)
+        except ProblemError as exc:
+            alert(
+                "CORE_LOGIC",
+                "healer_carrier_forward_refused",
+                detail=(
+                    "the phone company did not take a broken agent's number off to the client's "
+                    f"fallback phone ({exc.code}), so its callers depend on the agent handing "
+                    "them over, which it may not do."
+                ),
+                tenant_id=str(tenant_id),
+                number_id=str(number_id),
+            )
+            continue
+        forwarded += int(held)
+    log.info(
+        "healer_carrier_numbers_forwarded",
+        extra={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "count": forwarded},
+    )
+    return forwarded
+
+
+async def restore_own_numbers(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> int:
+    """Give each of this agent's own-account numbers back to the voice platform. How many were
+    held. A failure alarms and raises: a number left forwarded keeps every caller away from the
+    restored agent, so the line is not reported given back."""
+    if not carrier_hold.ready():
+        return 0
+    restored = 0
+    for number_id, e164 in await _own_numbers(session, agent_id):
+        try:
+            restored += int(await carrier_hold.release_number(e164))
+        except ProblemError:
+            alert(
+                "CORE_LOGIC",
+                "healer_carrier_forward_not_restored",
+                detail=(
+                    "a restored agent's number still rings the client's fallback phone, so "
+                    "callers do not reach the agent."
+                ),
+                tenant_id=str(tenant_id),
+                number_id=str(number_id),
+            )
+            raise
+    return restored
+
+
+__all__ = ["forward_own_numbers", "forwards_own_numbers", "restore_own_numbers"]

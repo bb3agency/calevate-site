@@ -525,6 +525,62 @@ class PlivoCarrier:
             json={"app_id": await self._application() if on else None},
         )
 
+    # --- a number's answering, read and put back (`engine/carrier_hold.py`) ------------------
+    # "Get an Account Phone Number" and "Update an Account Phone Number"
+    # (`plivo/numbers_account-phone-numbers.md`); the application routes are
+    # `plivo/account_api_application.md`.
+
+    async def number_application(self, e164: E164) -> str | None:
+        """The `application` a number on this account answers through, as Plivo writes it (a URI
+        naming the application's id), or None for none. Raises `EngineRejectedError` with
+        `object_absent` for a number this account does not hold."""
+        number = _digits(e164)
+        row = await self._request("GET", f"/Number/{number}/", route="/Number/{number}/")
+        value = row.get("application")
+        return str(value) if value else None
+
+    async def point_number(self, e164: E164, app_id: str | None) -> None:
+        number = _digits(e164)
+        await self._request(
+            "POST", f"/Number/{number}/", route="/Number/{number}/", json={"app_id": app_id}
+        )
+
+    async def application_named(self, name: str) -> Mapping[str, Any] | None:
+        page = await self._request(
+            "GET", "/Application/", route="/Application/", params={"app_name": name, "limit": 20}
+        )
+        for row in page.get("objects") or ():
+            if isinstance(row, dict) and row.get("app_name") == name and row.get("app_id"):
+                return row
+        return None
+
+    async def save_application(self, name: str, *, answer_url: str, app_id: str | None) -> str:
+        """Make the application `name`, or point the one `app_id` names at `answer_url`."""
+        wanted = {"answer_url": answer_url, "answer_method": "POST"}
+        if app_id is not None:
+            await self._request(
+                "POST",
+                f"/Application/{quote(app_id, safe='')}/",
+                route="/Application/{id}/",
+                json=wanted,
+            )
+            return app_id
+        made = await self._request(
+            "POST", "/Application/", route="/Application/", json={"app_name": name, **wanted}
+        )
+        made_id = made.get("app_id")
+        if not made_id:
+            raise _unusable("The phone company made an application without naming it.")
+        return str(made_id)
+
+    async def delete_application(self, app_id: str) -> None:
+        await self._request(
+            "DELETE",
+            f"/Application/{quote(app_id, safe='')}/",
+            route="/Application/{id}/",
+            absent_is_success=True,
+        )
+
     async def _application(self) -> str:
         """The application whose answer address is ours, its addresses brought up to date."""
         base = get_settings().webhook_base_url

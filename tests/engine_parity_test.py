@@ -75,19 +75,24 @@ def test_every_file_the_list_points_at_exists() -> None:
 
 
 @pytest.mark.parametrize(
-    ("handle", "status", "can_end"),
+    ("handle", "status", "own_line", "can_end"),
     [
-        ("pipecat:a.b", "in_progress", True),
-        ("thinnest-call", "ringing", True),
-        ("bolna:e-1", "in_progress", False),
-        ("pipecat:a.b", "completed", False),
+        ("pipecat:a.b", "in_progress", False, True),
+        ("thinnest-call", "ringing", False, True),
+        # Bolna ends a connected call only on a number of our own Plivo account.
+        ("bolna:e-1", "in_progress", False, False),
+        ("bolna:e-1", "in_progress", True, True),
+        ("pipecat:a.b", "completed", False, False),
     ],
 )
-def test_end_call_is_offered_by_what_the_calls_own_engine_can_do(
-    handle: str, status: str, can_end: bool, monkeypatch: pytest.MonkeyPatch
+def test_end_call_is_offered_by_what_the_calls_own_engine_and_line_can_do(
+    handle: str, status: str, own_line: bool, can_end: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from apps.api.core.settings import get_settings
 
     monkeypatch.setattr(get_settings(), "engine", "thinnest")
-    row = (uuid4(), datetime.now(UTC), status, None, False, handle)
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
+    monkeypatch.setattr(get_settings(), "plivo_auth_id", "MATEST")
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", "t" * 40)
+    row = (uuid4(), datetime.now(UTC), status, None, False, handle, own_line)
     assert call_item(row).can_end is can_end

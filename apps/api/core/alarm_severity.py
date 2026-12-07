@@ -540,6 +540,13 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # ring it back hear the platform's standard sentence; test calls go on.
     "trial_line_agent_not_held": "attention",
     "healer_forward_not_cleared": "page",
+    # The same two on Bolna, where the phone company forwards a number on our own account
+    # (`engine/carrier_hold.py`). A refusal leaves the agent's own hand-over in place; a number
+    # not put back keeps callers from the restored agent, and so does a hold whose record of the
+    # number's answering was deleted in the phone company's console.
+    "healer_carrier_forward_refused": "attention",
+    "healer_carrier_forward_not_restored": "page",
+    "carrier_hold_record_lost": "page",
     # A purchase the vendor did not answer clearly. Nothing charged; the client's repeat of the
     # same request finishes it or says it did not happen. A trend, not a page.
     "engine_number_purchase_unconfirmed": "record",
@@ -679,6 +686,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # DPDP §12: the statutory clock has already run out.
     "erasure_requests_overdue": "page",
     "processor_erasure_overdue": "page",
+    # The erasure job's own letter to a voice platform (`workers/engine_erasure_requests`): not
+    # sent because email is not set up, or sent with an outcome nobody can know. A person sends
+    # it by hand; the 30-day overdue page is the backstop.
+    "engine_erasure_request_not_sent": "attention",
+    "engine_erasure_request_unconfirmed": "attention",
     # D-943. The client's statutory clock, not ours: they answer, we chase.
     "rights_requests_due": "attention",
     "erasure_probe_deadline_exhausted": "attention",

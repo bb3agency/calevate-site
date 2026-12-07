@@ -2440,6 +2440,42 @@ class BolnaEngine:
         data = await self.request("GET", "/user/me", route="/user/me")
         return _usd(data.get("wallet")), _int(_mapping(data.get("concurrency")).get("max"))
 
+    # --- the live line, where the documents allow (`engine/bolna_line.py`) --------------
+
+    #: `forward_line` is the agent told to hand callers over, so a broken model may not
+    #: (`agents/service.line_forward_best_effort`).
+    forwards_line_by_agent: Final = True
+
+    async def hang_up_call(self, handle: str) -> None:
+        from apps.api.engine.bolna_line import hang_up_call
+
+        await hang_up_call(self, handle)
+
+    def ends_calls_from(self, *, own_line: bool) -> bool:
+        from apps.api.engine.bolna_line import ends_calls_from
+
+        return ends_calls_from(own_line=own_line)
+
+    async def forward_line(
+        self,
+        ref: EngineAgentRef,
+        *,
+        phone_e164: str,
+        line: str,
+        opening_line: str,
+        system_prompt: str,
+    ) -> None:
+        from apps.api.engine.bolna_line import forward_line
+
+        await forward_line(
+            self,
+            ref,
+            phone_e164=phone_e164,
+            line=line,
+            opening_line=opening_line,
+            system_prompt=system_prompt,
+        )
+
 
 __all__ = [
     "BOLNA_CAPABILITIES",
