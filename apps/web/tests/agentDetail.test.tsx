@@ -1095,9 +1095,33 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     openSection("settings");
     await renderClientPage(
       page,
-      routes({ "/v1/agents/agent-1": agent({ direction: "outbound", caller_memory_enabled: true }) }),
+      routes({
+        "/v1/agents/agent-1": agent({
+          direction: "outbound",
+          caller_memory_enabled: true,
+          caller_memory_recaps: true,
+        }),
+      }),
     );
     expect(await screen.findByText("Calling someone again, it recaps your last talk after hello.")).toBeTruthy();
+  });
+
+  it("promises no recap where calls bring an earlier talk up only when the person does", async () => {
+    // Engines told the earlier calls by us, not keeping them, never open a placed call on them.
+    openSection("settings");
+    const { container } = await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1": agent({
+          direction: "outbound",
+          caller_memory_enabled: true,
+          caller_memory_recaps: false,
+        }),
+      }),
+    );
+    await screen.findByText("Remembering callers");
+    expect(container.textContent).not.toContain("Calling someone again");
+    expect(container.textContent).not.toContain("When it calls someone");
   });
 
   it("says nothing of a placed call's recap on an agent that only answers, or with memory off", async () => {

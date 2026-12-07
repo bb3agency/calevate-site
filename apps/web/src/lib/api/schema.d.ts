@@ -8487,7 +8487,8 @@ export interface paths {
         put?: never;
         /**
          * Put back the opening the test's winner replaced
-         * @description Saved in its own transaction, then put on the calls as any script save is.
+         * @description Saved in its own transaction, then put on the calls through the script Save's own
+         *     put-live: past the script checks, and queued while the engine is not answering.
          */
         post: operations["undo_opening_v1_campaigns__campaign_id__opening_test_undo_post"];
         delete?: never;
@@ -18883,6 +18884,11 @@ export interface components {
              * @default false
              */
             caller_memory_paused: boolean;
+            /**
+             * Caller Memory Recaps
+             * @default false
+             */
+            caller_memory_recaps: boolean;
             /** Caller Memory Statement */
             caller_memory_statement?: string | null;
             /**
