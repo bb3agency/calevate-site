@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance import rights_desk
+from apps.api.compliance import deletion, rights_desk
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.models import RIGHTS_REMINDER_DAYS, RIGHTS_RESPONSE_DAYS
 from apps.api.compliance.subject_phone import SubjectPhone
@@ -144,6 +144,14 @@ async def log_rights_request(
     payload: RightsRequestIn, session: Session, request: Request, principal: DeskWriter
 ) -> RightsRequestOut:
     assert principal.tenant_id is not None
+    if payload.kind == "erasure":
+        await deletion.refuse_own_business_number(
+            session,
+            principal=principal,
+            phone_e164=payload.phone,
+            ip=client_request_ip(request),
+            via="rights_desk",
+        )
     logged = await rights_desk.log_request(
         session,
         tenant_id=principal.tenant_id,

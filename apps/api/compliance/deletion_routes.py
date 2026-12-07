@@ -295,6 +295,13 @@ async def request_erasure(
     # impersonation exists to prevent"). That argument did not go away when the rule did,
     # so it is stated here as its own lock instead of resting on one.
     assert_view_as_may(principal, "compliance.erasure_request")
+    await deletion.refuse_own_business_number(
+        session,
+        principal=principal,
+        phone_e164=payload.phone,
+        ip=client_request_ip(request),
+        via="data_rights",
+    )
 
     record = await deletion.request_erasure(
         session, tenant_id=principal.tenant_id, phone_e164=payload.phone
