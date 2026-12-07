@@ -37475,6 +37475,11 @@
       "InboundLineScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -37492,7 +37497,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_version"
         ],
         "title": "InboundLineScriptIn",
         "type": "object"
@@ -62218,6 +62224,12 @@
       "ScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Expected Digest",
+            "type": "string"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -62235,7 +62247,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_digest"
         ],
         "title": "ScriptIn",
         "type": "object"
@@ -80227,6 +80240,10 @@
             "title": "Script Details",
             "type": "array"
           },
+          "script_digest": {
+            "title": "Script Digest",
+            "type": "string"
+          },
           "script_live_version": {
             "anyOf": [
               {
@@ -80269,7 +80286,8 @@
           "script",
           "script_live_version",
           "proposal",
-          "source_ids"
+          "source_ids",
+          "script_digest"
         ],
         "title": "WorkspaceOut",
         "type": "object"
@@ -105587,6 +105605,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The script changed since the editor opened it"
+          },
           "default": {
             "content": {
               "application/problem+json": {}
@@ -114171,6 +114192,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The script changed since the editor opened it"
           },
           "422": {
             "content": {

@@ -128,6 +128,8 @@ class WorkspaceOut(_Out):
     step_outcomes_by_owner: bool = False
     #: The list columns the script speaks, for the People tab's chips (W6.2).
     script_details: list[str] = Field(default_factory=list, max_length=100)
+    #: Moves with every saved script; a script save sends it back as `expected_digest`.
+    script_digest: str
 
 
 def _proposal(p: workspace.CampaignProposal | None) -> CampaignProposalOut | None:
@@ -172,6 +174,7 @@ async def _workspace_out(session: AsyncSession, campaign_id: UUID) -> WorkspaceO
         step_outcomes_pending=w.step_outcomes_pending,
         step_outcomes_by_owner=w.step_outcomes_by_owner,
         script_details=workspace.script_details(w.script),
+        script_digest=w.script_digest,
     )
 
 
@@ -316,9 +319,18 @@ async def restore_script_version(
     )
 
 
+#: What a script save from a stale editor answers, for the OpenAPI document.
+SCRIPT_CHANGED_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
+    409: {"description": "The script changed since the editor opened it"}
+}
+
+
 class ScriptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     script: CallScript
+    #: The workspace's `script_digest` the editor opened: a script saved since then refuses
+    #: this save (409 `script_changed_elsewhere`) rather than being written over.
+    expected_digest: str = Field(min_length=32, max_length=32)
     #: The Pip draft this save keeps, settled in the same transaction, so a save whose
     #: put-live is refused does not leave the draft standing over the kept script.
     proposal_id: UUID | None = None
@@ -383,6 +395,7 @@ async def put_live_after_save(tenant_id: UUID, campaign_id: UUID, *, script: boo
 @router.put(
     "/{campaign_id}/script",
     response_model=WorkspaceOut,
+    responses=SCRIPT_CHANGED_RESPONSES,
     openapi_extra=permission_meta("leads:dispatch"),
     summary="Save the campaign's script; a running or paused campaign's calls get it at once",
 )
@@ -403,6 +416,7 @@ async def save_script(
         campaign_id,
         script=payload.script,
         proposal_id=payload.proposal_id,
+        expected_digest=payload.expected_digest,
     )
 
 
@@ -414,10 +428,12 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    expected_digest: str | None = None,
 ) -> WorkspaceOut:
     """Save, settle the draft it came from, then put it live: the one way the page's Save and
     Keep on a streamed draft both take. `script` None keeps the draft exactly as Pip wrote
-    it, read under the row lock (`script_draft.ready_script`), so a stale draft is refused."""
+    it, read under the row lock (`script_draft.ready_script`), so a stale draft is refused;
+    an edited script carries the digest of the script it was edited from."""
     assert principal.tenant_id is not None
     async with tenant_session(principal.tenant_id) as own:
         if script is None:
@@ -433,6 +449,7 @@ async def _save_then_put_live(
             script,
             author=author,
             made_by=principal.user_id,
+            expected_digest=expected_digest,
         )
         if proposal_id is not None and not await workspace.clear_proposal(
             own, campaign_id, proposal_id

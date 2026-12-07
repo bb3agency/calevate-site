@@ -165,6 +165,8 @@ export function workspaceFixture(over: Partial<CampaignWorkspace> = {}): Campaig
     script_live_version: null,
     step_outcomes_pending: false,
     step_outcomes_by_owner: false,
+    // md5 of nothing: the digest of a campaign with no script yet.
+    script_digest: "d41d8cd98f00b204e9800998ecf8427e",
     ...over,
   };
 }

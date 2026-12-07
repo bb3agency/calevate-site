@@ -35,6 +35,7 @@ from apps.api.campaigns import notes_live, number_catalog, script_draft, script_
 from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.campaigns.workspace_routes import (
     GIVE_TIME_DESCRIPTION,
+    SCRIPT_CHANGED_RESPONSES,
     TEST_CALLS_SHOWN,
     CampaignProposalIn,
     CampaignProposalOut,
@@ -320,6 +321,7 @@ async def update_line(
             name=payload.name,
             agent_id=payload.agent_id,
             main_task=payload.main_task,
+            made_by=principal.user_id,
         )
         if voice_changed:
             await write_audit(
@@ -442,6 +444,9 @@ async def line_notes_save(
 class InboundLineScriptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     script: CallScript
+    #: The line's `version` the editor opened: a script saved since then refuses this save
+    #: (409 `script_changed_elsewhere`) rather than being written over.
+    expected_version: int = Field(ge=0)
     #: The Pip draft this save keeps, settled in the same transaction.
     proposal_id: UUID | None = None
 
@@ -449,7 +454,7 @@ class InboundLineScriptIn(BaseModel):
 @router.put(
     "/{line_id}/script",
     response_model=InboundLineOut,
-    responses=SLOTS_FULL_RESPONSES,
+    responses={**SLOTS_FULL_RESPONSES, **SCRIPT_CHANGED_RESPONSES},
     openapi_extra=permission_meta("org:manage"),
     summary="Save the line's script and put it live on its numbers",
 )
@@ -457,7 +462,12 @@ async def save_script(
     line_id: UUID, payload: InboundLineScriptIn, request: Request, principal: Writer
 ) -> InboundLineOut:
     return await _save_then_put_live(
-        request, principal, line_id, script=payload.script, proposal_id=payload.proposal_id
+        request,
+        principal,
+        line_id,
+        script=payload.script,
+        proposal_id=payload.proposal_id,
+        expected_version=payload.expected_version,
     )
 
 
@@ -468,10 +478,12 @@ async def _save_then_put_live(
     *,
     script: CallScript | None,
     proposal_id: UUID | None,
+    expected_version: int | None = None,
 ) -> InboundLineOut:
     """Save, settle the draft it came from, then put the line live: the one way the page's
     Save and Keep on a streamed draft both take. `script` None keeps the draft exactly as
-    Pip wrote it, read under the row lock (`script_draft.ready_script`)."""
+    Pip wrote it, read under the row lock (`script_draft.ready_script`), which is that
+    Keep's compare-and-set; an edited script carries the version it was edited from."""
     tenant_id = _tenant(principal)
     async with tenant_session(tenant_id) as session:
         if script is None:
@@ -483,6 +495,7 @@ async def _save_then_put_live(
             script,
             author="owner" if proposal_id is None else "pip_draft",
             made_by=principal.user_id,
+            expected_version=expected_version,
         )
         if proposal_id is not None:
             await lines.clear_proposal(session, line_id, proposal_id)

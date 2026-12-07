@@ -97,6 +97,49 @@ describe("Save flow", () => {
     expect(await screen.findAllByText("The script changed meanwhile")).not.toHaveLength(0);
     expect(screen.getByRole("button", { name: "Save flow" })).toBeTruthy();
   });
+
+  it("sends the digest of the script it was edited from", async () => {
+    const view = await renderClientPage(
+      <ToastProvider>{<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />}</ToastProvider>,
+      {
+        ...routes(workspaceFixture({ script: SCRIPT, script_digest: "digest-saved" })),
+        [`${base}/workspace`]: workspaceFixture({ script: SCRIPT, script_digest: "digest-opened" }),
+      },
+    );
+    await editOutcome();
+    fireEvent.click(screen.getByRole("button", { name: "Save flow" }));
+    const put = await waitFor(() => {
+      const call = view.calls.find((c) => c.method === "PUT");
+      expect(call).toBeDefined();
+      return JSON.parse(call?.body ?? "{}") as { expected_digest?: string };
+    });
+    expect(put.expected_digest).toBe("digest-opened");
+  });
+
+  it("offers Reload on a stale save, which reads the script again and drops the edits", async () => {
+    const view = await renderClientPage(
+      <ToastProvider>{<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />}</ToastProvider>,
+      routes(
+        problem(409, {
+          type: "https://calevate.tech/problems/script_changed_elsewhere",
+          title: "We could not complete that",
+          status: 409,
+          detail: "Someone else changed this script after you opened it.",
+          remediation: "Reload to see their version, then make your change again.",
+        }),
+      ),
+    );
+    await editOutcome();
+    fireEvent.click(screen.getByRole("button", { name: "Save flow" }));
+    const reload = await screen.findByRole("button", { name: "Reload the script" });
+    const reads = () => view.calls.filter((c) => c.method === "GET" && c.path === `${base}/workspace`).length;
+    await waitFor(() => expect(reads()).toBeGreaterThan(1));
+    const before = reads();
+    fireEvent.click(reload);
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save flow" })).toBeNull());
+    expect(screen.queryByText("Someone else changed this script after you opened it.")).toBeNull();
+  });
 });
 
 describe("Show me on the compliance check's script line (C13-a)", () => {

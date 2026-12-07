@@ -25,16 +25,19 @@ THE TWO MONEY PAUSES BEHAVE DIFFERENTLY, ON PURPOSE.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
+from calevate_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable
+from apps.api.agents.opening_notices import queue_holder_opening_notices
 from apps.api.callbacks.service import call_off_for_stopped_campaigns
-from apps.api.campaigns import improve
+from apps.api.campaigns import agent_move, improve, workspace
 from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import (
@@ -144,8 +147,51 @@ def _not_a_draft(status: str, action: str) -> ProblemError:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Move:
+    """A new agent for a campaign with a script: the script with its openings naming the new
+    agent (None when none named the old one), and the note its version is saved with."""
+
+    script: CallScript | None
+    reason: str
+
+
+async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) -> _Move | None:
+    """Refuse a new agent whose calls would be held in another language than the campaign's
+    script (`campaigns/agent_move`), under the campaign's row lock so the script read is the
+    one the move keeps. None when the agent is the same or there is no script."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT agent_id, script, settings_overrides->>'language_primary' AS language "
+                "FROM campaigns WHERE id = :cid AND archived_at IS NULL FOR UPDATE"
+            ),
+            {"cid": campaign_id},
+        )
+    ).first()
+    script = None if row is None else workspace.read_call_script(row.script)
+    if row is None or script is None or row.agent_id == agent_id:
+        return None
+    was = await agent_move.read_voice(session, row.agent_id)
+    new = await agent_move.read_voice(session, agent_id)
+    # A campaign's own language is laid over whichever agent holds it (D-994).
+    agent_move.refuse_unspoken_script(
+        script_language=row.language or was.language,
+        new_language=row.language or new.language,
+        noun="campaign",
+    )
+    return _Move(
+        script=agent_move.follow_agent_name(script, old_name=was.name, new_name=new.name),
+        reason=agent_move.moved_reason(new.name),
+    )
+
+
 async def update_draft(
-    session: AsyncSession, *, campaign_id: UUID, changes: dict[str, Any]
+    session: AsyncSession,
+    *,
+    campaign_id: UUID,
+    changes: dict[str, Any],
+    made_by: UUID | None = None,
 ) -> list[str]:
     """Change a campaign's settings. Returns the names of the columns written.
 
@@ -155,6 +201,10 @@ async def update_draft(
     does (`routes.update_campaign`). Every id is resolved under the caller's own RLS before it
     is stored (`db/ownership.py`), and the agent must still be assignable (D-440), as at create.
     A name changed on its own is a rename and goes through in any status (`rename_campaign`).
+
+    A new agent keeps the campaign's script (D-992), refused when its calls would be held in
+    another language; the openings then introduce the new agent, saved as a script version,
+    and the notice weave is asked for any opening that no longer says the account's notices.
     """
     unknown = set(changes) - set(_EDITABLE)
     if unknown:
@@ -165,9 +215,11 @@ async def update_draft(
     if set(changes) == {"name"}:
         await rename_campaign(session, campaign_id=campaign_id, name=str(changes["name"]))
         return ["name"]
+    move: _Move | None = None
     if "agent_id" in changes:
         await assert_visible(session, "agent", changes["agent_id"])
         await assert_assignable(session, changes["agent_id"])
+        move = await _agent_move(session, campaign_id, changes["agent_id"])
     if "number_id" in changes:
         await assert_visible(session, "phone_number", changes["number_id"])
     if "classification" in changes:
@@ -233,6 +285,25 @@ async def update_draft(
             )
         ).one()
         await caller_help.queue_pass(session, tenant_id=owner[0], agent_id=owner[1])
+    if move is not None:
+        if move.script is not None:
+            # The owner's own move, so "put back" lands on this script, not the old name's.
+            await workspace.save_script(
+                session,
+                campaign_id,
+                move.script,
+                author="owner",
+                made_by=made_by,
+                reason=move.reason,
+            )
+        tenant_id = (
+            await session.execute(
+                text("SELECT tenant_id FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
+            )
+        ).scalar_one()
+        await queue_holder_opening_notices(
+            session, tenant_id=tenant_id, kind="campaign", holder_id=campaign_id
+        )
     return [column for column in _EDITABLE if column in values]
 
 

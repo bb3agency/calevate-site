@@ -30677,6 +30677,8 @@ export interface components {
         };
         /** InboundLineScriptIn */
         InboundLineScriptIn: {
+            /** Expected Version */
+            expected_version: number;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];
@@ -39767,6 +39769,8 @@ export interface components {
         };
         /** ScriptIn */
         ScriptIn: {
+            /** Expected Digest */
+            expected_digest: string;
             /** Proposal Id */
             proposal_id?: string | null;
             script: components["schemas"]["CallScript"];
@@ -46448,6 +46452,8 @@ export interface components {
             script: components["schemas"]["CallScript"] | null;
             /** Script Details */
             script_details?: string[];
+            /** Script Digest */
+            script_digest: string;
             /** Script Live Version */
             script_live_version: number | null;
             /** Source Ids */
@@ -62835,6 +62841,13 @@ export interface operations {
                     "application/json": components["schemas"]["WorkspaceOut"];
                 };
             };
+            /** @description The script changed since the editor opened it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description RFC-9457 problem+json */
             default: {
                 headers: {
@@ -69412,6 +69425,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InboundLineOut"];
                 };
+            };
+            /** @description The script changed since the editor opened it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC 9457 problem+json */
             422: {

@@ -929,7 +929,12 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # Each reads the campaign under the caller's RLS before anything else.
     ("GET", "/v1/campaigns/{campaign_id}/workspace", {}, {}),
     ("PUT", "/v1/campaigns/{campaign_id}/main-task", {"main_task": "idor sweep"}, {}),
-    ("PUT", "/v1/campaigns/{campaign_id}/script", {"script": {}}, {}),
+    (
+        "PUT",
+        "/v1/campaigns/{campaign_id}/script",
+        {"script": {}, "expected_digest": "0" * 32},
+        {},
+    ),
     ("PUT", "/v1/campaigns/{campaign_id}/sources", {"source_ids": []}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/sources/note", {"note": "idor sweep"}, {}),
     (
@@ -955,7 +960,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/inbound-lines/{line_id}/lead-suggestions/accept", {"ids": ["0" * 16]}, {}),
     ("POST", "/v1/inbound-lines/{line_id}/lead-suggestions/{suggestion_id}/accept", {}, {}),
     ("POST", "/v1/inbound-lines/{line_id}/lead-suggestions/{suggestion_id}/dismiss", {}, {}),
-    ("PUT", "/v1/inbound-lines/{line_id}/script", {"script": {}}, {}),
+    ("PUT", "/v1/inbound-lines/{line_id}/script", {"script": {}, "expected_version": 0}, {}),
     ("POST", "/v1/inbound-lines/{line_id}/publish", {}, {}),
     ("POST", "/v1/inbound-lines/{line_id}/proposal", {}, {}),
     ("DELETE", "/v1/inbound-lines/{line_id}/proposal/{line_proposal_id}", {}, {}),

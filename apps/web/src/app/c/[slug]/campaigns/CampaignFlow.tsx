@@ -43,7 +43,12 @@ import {
   showRequestOf,
   useScriptChecks,
 } from "@/lib/api/scriptChecks";
-import type { ScriptRestore, ScriptVersions as ScriptVersionsData } from "@/lib/api/scriptVersions";
+import {
+  isScriptChangedElsewhere,
+  type ScriptRestore,
+  type ScriptVersions as ScriptVersionsData,
+} from "@/lib/api/scriptVersions";
+import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -77,7 +82,9 @@ export function CampaignFlow({
   refusal,
   saving,
   saveError,
+  stamp,
   onSave,
+  onReload,
   onMapScenarios,
   mapping,
   languages,
@@ -115,7 +122,12 @@ export function CampaignFlow({
   saving: boolean;
   /** Why the last Save was refused, shown beside the Save button that caused it. */
   saveError?: unknown;
-  onSave: (next: CallScript) => Promise<void> | void;
+  /** The saved script's `script_digest`, which a Save sends back as the one it edited. */
+  stamp: string;
+  /** `editedFrom` is the digest of the saved script the draft was made from. */
+  onSave: (next: CallScript, editedFrom: string) => Promise<void> | void;
+  /** Read the saved script again after a Save refused as stale; the page remounts the flow. */
+  onReload?: () => Promise<unknown>;
   /** Ask Pip to map the scenarios; absent while it cannot (a draft to review first). */
   onMapScenarios?: () => void;
   mapping: boolean;
@@ -154,6 +166,11 @@ export function CampaignFlow({
   // While the owner has changes of their own, outcomes Pip wrote meanwhile are added to them
   // instead (`withPipOutcomes`), so their unsaved work is never thrown away.
   const shown = useRef(script);
+  // The digest of the saved script the draft holds all of, which a Save sends back. It follows
+  // a new saved script only when the draft takes all of it: reset to it, or a change that was
+  // only Pip's step outcomes, which are added to the draft. Anyone else's change leaves it
+  // behind, so the Save is refused rather than written over theirs.
+  const base = useRef(stamp);
   // The draft a Save sent. The server tidies what it stores (it wires a stated way out as a
   // branch, for one), so the saved script can differ from the draft that was sent; matching
   // on the sent draft, not on equality, is what lets a successful Save clear the edits.
@@ -164,10 +181,12 @@ export function CampaignFlow({
     const current = JSON.stringify(draft);
     if (current === JSON.stringify(before) || current === sent.current) {
       sent.current = null;
+      base.current = stamp;
       setDraft(script);
       setPast([]);
       setFuture([]);
     } else {
+      if (JSON.stringify(withPipOutcomes(before, before, script)) === JSON.stringify(script)) base.current = stamp;
       setDraft(withPipOutcomes(draft, before, script));
     }
     // Only a new script from the server starts this; the draft is read as it stands then.
@@ -390,7 +409,7 @@ export function CampaignFlow({
               onClick={async () => {
                 sent.current = JSON.stringify(draft);
                 try {
-                  await onSave(draft);
+                  await onSave(draft, base.current);
                 } catch {
                   // Refused: the reason shows beside this button (`saveError`).
                   sent.current = null;
@@ -415,7 +434,11 @@ export function CampaignFlow({
             )}
             {saveError != null && (
               <div className="w-full">
-                <ProblemNotice error={saveError} />
+                {isScriptChangedElsewhere(saveError) && onReload ? (
+                  <ScriptChangedElsewhere error={saveError} onReload={onReload} />
+                ) : (
+                  <ProblemNotice error={saveError} />
+                )}
               </div>
             )}
           </>

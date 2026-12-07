@@ -96,16 +96,26 @@ export function useSaveMainTask(session: Session, campaignId: string) {
   );
 }
 
-/** A script to save; `proposalId` names the Pip draft it keeps, settled by the same save. */
-export type CampaignScriptSave = { script: CallScript; proposalId?: string };
+/**
+ * A script to save. `expectedDigest` is the workspace's `script_digest` the editor opened, so a
+ * save landed since is refused (`script_changed_elsewhere`) instead of written over;
+ * `proposalId` names the Pip draft it keeps, settled by the same save.
+ */
+export type CampaignScriptSave = { script: CallScript; expectedDigest: string; proposalId?: string };
 
 export function useSaveCampaignScript(session: Session, campaignId: string) {
-  return useWorkspaceMutation(session, campaignId, ({ script, proposalId }: CampaignScriptSave) =>
+  return useWorkspaceMutation(session, campaignId, ({ script, expectedDigest, proposalId }: CampaignScriptSave) =>
     apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/script`, {
       method: "PUT",
-      body: proposalId ? { script, proposal_id: proposalId } : { script },
+      body: { script, expected_digest: expectedDigest, ...(proposalId ? { proposal_id: proposalId } : {}) },
     }),
   );
+}
+
+/** Read the workspace again, as a refused stale save asks; resolves once the newer copy is in. */
+export function useReloadCampaignWorkspace(session: Session, campaignId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: workspaceKey(session.orgSlug, campaignId) });
 }
 
 /** Put back one saved version, or the owner's own last one (`scriptVersions.ts`). */

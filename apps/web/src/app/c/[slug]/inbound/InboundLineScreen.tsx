@@ -62,6 +62,7 @@ import {
   useLineTestCalls,
   useLineTestNumbers,
   usePublishInboundLine,
+  useReloadInboundLine,
   useRequestLineScript,
   useRestoreLineScript,
   useSaveLineScript,
@@ -72,13 +73,14 @@ import {
 } from "@/lib/api/inboundLines";
 import { todayOf, useInboundToday } from "@/lib/api/inboundToday";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
-import { useScriptVersions } from "@/lib/api/scriptVersions";
+import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
 import { endingLabel } from "@/lib/callReview";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
+import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
 import {
   SHOW_FINDING_EVENT,
   findingWarnings,
@@ -417,7 +419,15 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const restore = useRestoreLineScript(session, line.id);
   const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline", successToast: restoredToast });
   const versions = useScriptVersions(session, { kind: "line", id: line.id }, line.script, line.script != null);
+  const reload = useReloadInboundLine(session, line.id);
   const [editing, setEditing] = useState(false);
+  // The version Edit script opened, which its Save sends back: a refetch while the owner edits
+  // must not move it, or a save landed meanwhile would be written over.
+  const [openedVersion, setOpenedVersion] = useState(line.version);
+  const openEditor = () => {
+    setOpenedVersion(line.version);
+    setEditing(true);
+  };
   //: The draft the owner chose to review part by part instead of in the live view.
   const [reviewing, setReviewing] = useState<string | null>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -438,12 +448,13 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   useEffect(() => {
     const show = (event: Event) => {
       if (!script) return;
+      setOpenedVersion(line.version);
       setEditing(true);
       setShowing({ stageId: (event as CustomEvent<{ stageId: string | null }>).detail?.stageId ?? null });
     };
     window.addEventListener(SHOW_FINDING_EVENT, show);
     return () => window.removeEventListener(SHOW_FINDING_EVENT, show);
-  }, [script]);
+  }, [script, line.version]);
   const failed = proposal?.status === "failed";
 
   const closeEditor = () => {
@@ -456,8 +467,18 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     });
   };
   // The draft kept is settled by the same save (`proposal_id`), so nothing is cleared after.
+  // A reviewed draft is kept over the script shown beside it, so it sends that version.
   const keep = (next: CallScript, proposalId?: string) =>
-    save.mutate({ script: next, proposalId }, { onSuccess: closeEditor });
+    save.mutate(
+      { script: next, proposalId, expectedVersion: proposalId ? line.version : openedVersion },
+      { onSuccess: closeEditor },
+    );
+  const reloadScript = async () => {
+    save.reset();
+    setEditing(false);
+    setShowing(null);
+    await reload();
+  };
 
   const reason = !hasTask
     ? "Save what this line is for first."
@@ -515,6 +536,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         <div className="mb-3">
           {isSlotsFull(save.error) ? (
             <SlotsFullProblem slug={session.orgSlug} error={save.error} />
+          ) : isScriptChangedElsewhere(save.error) ? (
+            <ScriptChangedElsewhere error={save.error} onReload={reloadScript} />
           ) : isScriptNeedsFix(save.error) ? (
             <ScriptNeedsFix holder={{ kind: "line", id: line.id }} canWrite={canWrite} refusal={refusal} />
           ) : proposal?.status === "ready" && isPromptTooLong(save.error) ? (
@@ -611,7 +634,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                   className={SECONDARY_BUTTON_SM}
                   disabled={!canWrite}
                   title={refusal}
-                  onClick={() => setEditing(true)}
+                  onClick={openEditor}
                 >
                   Edit script
                 </button>

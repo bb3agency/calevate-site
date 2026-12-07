@@ -12,7 +12,7 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
-import { apiRequest, type Session } from "./client";
+import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -31,6 +31,14 @@ export type ScriptRestore = {
 };
 
 export type ScriptHolder = { kind: "campaign" | "line"; id: string };
+
+/** A script save from an editor opened before another save landed (someone else's, or one of
+ * Pip's passes): nothing was written, and the page reloads the script to show the newer one. */
+export const SCRIPT_CHANGED_ELSEWHERE = "script_changed_elsewhere";
+
+export function isScriptChangedElsewhere(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && error.status === 409 && error.code === SCRIPT_CHANGED_ELSEWHERE;
+}
 
 const holderPath = ({ kind, id }: ScriptHolder) =>
   `${kind === "campaign" ? "/v1/campaigns" : "/v1/inbound-lines"}/${encodeURIComponent(id)}/script`;
