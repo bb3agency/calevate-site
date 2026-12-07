@@ -32,6 +32,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 
 HolderKind = Literal["campaign", "line"]
+
+#: The 409 code a script save from a stale editor gets, as the agent script builder answers it.
+SCRIPT_CHANGED_ELSEWHERE: Final = "script_changed_elsewhere"
 Author = Literal[
     "owner",
     "pip_draft",
@@ -312,6 +315,16 @@ def nothing_to_put_back(unavailable: str | None) -> ProblemError:
     )
 
 
+def script_changed_elsewhere() -> ProblemError:
+    """A holder's script save from an editor opened on an older script: someone else's save,
+    or one of Pip's own passes, landed since. Refused rather than written over it."""
+    return ProblemError.conflict(
+        SCRIPT_CHANGED_ELSEWHERE,
+        "Someone else changed this script after you opened it.",
+        remediation="Reload to see their version, then make your change again.",
+    )
+
+
 def restored_reason(at: datetime) -> str:
     """The reason a restore records: which version came back, its time in IST."""
     return f"You put back the version from {at.astimezone(IST).strftime('%d %b, %H:%M')}."
@@ -375,6 +388,7 @@ __all__ = [
     "KEEP",
     "REWRITE_REASON",
     "REWRITE_RULES",
+    "SCRIPT_CHANGED_ELSEWHERE",
     "Author",
     "HolderKind",
     "PutBack",
@@ -388,6 +402,7 @@ __all__ = [
     "put_back",
     "record",
     "restored_reason",
+    "script_changed_elsewhere",
     "script_to_restore",
     "versions",
     "versions_out",

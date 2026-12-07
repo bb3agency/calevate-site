@@ -29,6 +29,7 @@ from calevate_shared.lead_fields import core_meaning
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers
+from tests.holder_script_versions_test import campaign_digest
 from tests.script_heal_2026_11_24_test import PLAIN, _account, _campaign, _script
 
 pytestmark = pytest.mark.rls
@@ -94,7 +95,10 @@ async def _keep_script(tenant_id: UUID, campaign_id: UUID) -> None:
         tenant_id,
         "PUT",
         f"/v1/campaigns/{campaign_id}/script",
-        {"script": _script(PLAIN).model_dump(mode="json")},
+        {
+            "script": _script(PLAIN).model_dump(mode="json"),
+            "expected_digest": await campaign_digest(tenant_id, campaign_id),
+        },
     )
     assert saved.status_code == 200, saved.text
 

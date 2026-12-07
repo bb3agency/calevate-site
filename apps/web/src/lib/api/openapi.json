@@ -37470,6 +37470,11 @@
       "InboundLineScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -37487,7 +37492,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_version"
         ],
         "title": "InboundLineScriptIn",
         "type": "object"
@@ -62213,6 +62219,12 @@
       "ScriptIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Expected Digest",
+            "type": "string"
+          },
           "proposal_id": {
             "anyOf": [
               {
@@ -62230,7 +62242,8 @@
           }
         },
         "required": [
-          "script"
+          "script",
+          "expected_digest"
         ],
         "title": "ScriptIn",
         "type": "object"
@@ -80222,6 +80235,10 @@
             "title": "Script Details",
             "type": "array"
           },
+          "script_digest": {
+            "title": "Script Digest",
+            "type": "string"
+          },
           "script_live_version": {
             "anyOf": [
               {
@@ -80264,7 +80281,8 @@
           "script",
           "script_live_version",
           "proposal",
-          "source_ids"
+          "source_ids",
+          "script_digest"
         ],
         "title": "WorkspaceOut",
         "type": "object"
@@ -104966,7 +104984,7 @@
     },
     "/v1/campaigns/{campaign_id}/opening-test/undo": {
       "post": {
-        "description": "Saved in its own transaction, then put on the calls as any script save is.",
+        "description": "Saved in its own transaction, then put on the calls through the script Save's own\nput-live: past the script checks, and queued while the engine is not answering.",
         "operationId": "undo_opening_v1_campaigns__campaign_id__opening_test_undo_post",
         "parameters": [
           {
@@ -105581,6 +105599,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The script changed since the editor opened it"
           },
           "default": {
             "content": {
@@ -114166,6 +114187,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The script changed since the editor opened it"
           },
           "422": {
             "content": {

@@ -225,6 +225,9 @@ class UpdateCampaignIn(Strict):
     )
 
 
+#: The note on the script version a refused agent change puts back.
+AGENT_KEPT_REASON = "The agent could not be changed, so the opening introduces the agent again."
+
 #: Fields that cannot be cleared: sending null for one is a 422, not an erase.
 _REQUIRED_ON_EDIT = ("name", "agent_id", "classification", "concurrency", "retry_policy")
 
@@ -1550,11 +1553,13 @@ async def _update_settings(
     refuses a campaign already running or paused by its status, so through it nothing was
     published and the calls kept the old voice. A scheduled campaign holds no engine agent
     (D-1010) and gets the new voice when its start fires; one running without its own yet
-    gets it at its next dial (`engine_agent.dial_for`)."""
+    gets it at its next dial (`engine_agent.dial_for`). The openings the new agent renamed
+    (`controls.update_draft`) are put back with the old agent, through the script's own save."""
     assert principal.tenant_id is not None
     row = (
         await session.execute(
-            text("SELECT status, agent_id FROM campaigns WHERE id = :c"), {"c": campaign_id}
+            text("SELECT status, agent_id, script FROM campaigns WHERE id = :c"),
+            {"c": campaign_id},
         )
     ).first()
     if (
@@ -1563,9 +1568,13 @@ async def _update_settings(
         or "agent_id" not in changes
         or changes["agent_id"] == row[1]
     ):
-        return await controls.update_draft(session, campaign_id=campaign_id, changes=changes)
+        return await controls.update_draft(
+            session, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
+        )
     async with tenant_session(principal.tenant_id) as own:
-        written = await controls.update_draft(own, campaign_id=campaign_id, changes=changes)
+        written = await controls.update_draft(
+            own, campaign_id=campaign_id, changes=changes, made_by=principal.user_id
+        )
     try:
         await campaign_engine_agent.put_campaign_live(
             tenant_id=principal.tenant_id, campaign_id=campaign_id, require_holding=True
@@ -1576,6 +1585,17 @@ async def _update_settings(
                 text("UPDATE campaigns SET agent_id = :a WHERE id = :c"),
                 {"a": row[1], "c": campaign_id},
             )
+            before = campaign_workspace.read_call_script(row[2])
+            now = (await campaign_workspace.read_workspace(own, campaign_id)).script
+            if before is not None and before != now:
+                await campaign_workspace.save_script(
+                    own,
+                    campaign_id,
+                    before,
+                    author="owner",
+                    made_by=principal.user_id,
+                    reason=AGENT_KEPT_REASON,
+                )
         raise
     return written
 

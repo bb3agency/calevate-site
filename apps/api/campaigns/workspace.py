@@ -47,6 +47,10 @@ TITLE_MAX: Final = 200
 CAMPAIGN_SCRIPT_JOB: Final = "draft_campaign_script"
 #: A draft still "drafting" after this long is shown as failed: the job died without writing.
 STALE_AFTER_S: Final = 15 * 60
+#: What a campaign's script save compares, as the notice weave stamps a campaign
+#: (`agents/opening_notices`): a campaign keeps no version number, so its saved script's own
+#: digest; a campaign with no script yet has the digest of nothing, never null.
+SCRIPT_DIGEST_SQL: Final = "md5(COALESCE(CAST(script AS text), ''))"
 FAILED_NOTE: Final = "Pip could not write the script this time. Try again."
 
 ProposalStatus = Literal["drafting", "ready", "failed"]
@@ -100,6 +104,8 @@ class Workspace:
     #: An outcome is not one Pip wrote (the owner's, or written before Pip kept a record), so
     #: the owner may give the outcomes back to Pip to rewrite (`step_outcomes.hand_back_to_pip`).
     step_outcomes_by_owner: bool = False
+    #: `SCRIPT_DIGEST_SQL` of the saved script, which a script save sends back.
+    script_digest: str = ""
 
 
 def _script(raw: Any) -> CallScript | None:
@@ -146,7 +152,8 @@ async def _campaign_row(session: AsyncSession, campaign_id: UUID, *, lock: bool 
         await session.execute(
             text(
                 "SELECT id, tenant_id, agent_id, status, main_task, script, script_proposal, "
-                "script_live_version, step_outcomes_pip FROM campaigns "
+                f"script_live_version, step_outcomes_pip, {SCRIPT_DIGEST_SQL} AS script_digest "
+                "FROM campaigns "
                 "WHERE id = :cid AND archived_at IS NULL" + (" FOR UPDATE" if lock else "")
             ),
             {"cid": campaign_id},
@@ -174,6 +181,7 @@ async def read_workspace(session: AsyncSession, campaign_id: UUID) -> Workspace:
         step_outcomes_by_owner=step_outcomes.by_owner(
             script, step_outcomes.PipRecord.read(row.step_outcomes_pip)
         ),
+        script_digest=str(row.script_digest),
     )
 
 
@@ -210,15 +218,22 @@ async def save_script(
     made_by: UUID | None = None,
     reason: str | None = None,
     restored_from: UUID | None = None,
+    expected_digest: str | None = None,
 ) -> None:
     """The owner's edit, a reviewed Pip draft they kept, or a pass's write, kept as a version
     under `author` (`script_history`). Measured as the campaign's own
     engine agent Start sends, its notes included (`script_builder.refuse_job_if_too_long`),
     so Start can never be refused for its length. Pip repairs any line the script checks
-    fault once the owner stops saving (`agents/script_heal`)."""
+    fault once the owner stops saving (`agents/script_heal`).
+
+    `expected_digest` is the `script_digest` the editor opened, checked under the row lock: a
+    save landed since (another person's, or one of Pip's passes) is refused, never written
+    over. None for the platform's own writes, which make their own check."""
     from apps.api.agents import script_builder, script_heal
 
     row = await _campaign_row(session, campaign_id, lock=True)
+    if expected_digest is not None and str(row.script_digest) != expected_digest:
+        raise script_history.script_changed_elsewhere()
     await script_builder.refuse_job_if_too_long(
         session,
         kind="campaign",
@@ -732,6 +747,7 @@ __all__ = [
     "COPIED_KEY",
     "COPY_SOURCES_MAX",
     "MAIN_TASK_MAX",
+    "SCRIPT_DIGEST_SQL",
     "CampaignProposal",
     "CopySource",
     "CopySourceKind",

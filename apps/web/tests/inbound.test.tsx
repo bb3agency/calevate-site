@@ -267,7 +267,7 @@ describe("one inbound line", () => {
     expect(await screen.findByText("Give the line a short name.")).toBeTruthy();
   });
 
-  it("keeps Pip's draft by its proposal id, which saves and puts it live", async () => {
+  it("keeps Pip's draft by its proposal id and the version it was shown over", async () => {
     const proposal = {
       id: "prop-1",
       status: "ready" as const,
@@ -283,7 +283,7 @@ describe("one inbound line", () => {
     };
     const rendered = await renderClientPage(
       linePage(),
-      lineRoutes(line({ main_task: "Book visits.", proposal }), {
+      lineRoutes(line({ main_task: "Book visits.", proposal, version: 7 }), {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: line({ main_task: "Book visits.", script: proposal.script, live: true }),
       }),
     );
@@ -291,8 +291,45 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PUT", `/v1/inbound-lines/${LINE_ID}/script`)).toEqual({
       script: proposal.script,
+      expected_version: 7,
       proposal_id: "prop-1",
     });
+  });
+
+  it("says a stale save changed nothing and reloads the line from its Reload", async () => {
+    const proposal = {
+      id: "prop-1",
+      status: "ready" as const,
+      script: { ...SCRIPT, opening_line: "Namaskaram, thanks for calling Sri Clinic." },
+      base_script: EMPTY_SCRIPT,
+      left_out: [],
+      disclosure: null,
+      note: null,
+      reason: null,
+      why: {},
+      fixes: null,
+      requested_at: "2026-11-16T04:05:00Z",
+    };
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(line({ main_task: "Book visits.", proposal, version: 3 }), {
+        [`PUT /v1/inbound-lines/${LINE_ID}/script`]: problem(409, {
+          type: "https://calevate.tech/problems/script_changed_elsewhere",
+          title: "We could not complete that",
+          status: 409,
+          detail: "Someone else changed this script after you opened it.",
+          remediation: "Reload to see their version, then make your change again.",
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add it to my draft" }));
+    expect(await screen.findByText("Someone else changed this script after you opened it.")).toBeTruthy();
+    const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === `/v1/inbound-lines/${LINE_ID}`).length;
+    await waitFor(() => expect(reads()).toBeGreaterThan(1));
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Reload the script" }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByText("Someone else changed this script after you opened it.")).toBeNull());
   });
 
   it("switches an action off for this line only", async () => {

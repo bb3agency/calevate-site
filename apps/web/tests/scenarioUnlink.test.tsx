@@ -244,6 +244,7 @@ describe("undo after an unlink", () => {
           script={LINKED}
           canWrite
           saving={false}
+          stamp="digest-1"
           onSave={() => {}}
           mapping={false}
           languages={["te-IN"]}
