@@ -93,6 +93,8 @@ from apps.api.core.settings import (
 from apps.api.db.session import untenanted_session
 
 if TYPE_CHECKING:  # a cycle at runtime, a plain name to the type checker
+    from sqlalchemy.ext.asyncio import AsyncSession
+
     from apps.api.ops.secret_service import ResolvedSecrets
 
 log = get_logger(__name__)
@@ -1288,6 +1290,25 @@ def typed_value(field: str, stored: Any) -> Any:
     return _typed(field, stored)
 
 
+async def committed_value(session: AsyncSession, key: str) -> Any:
+    """The value of `key` in force as committed now: its console row, else the environment
+    or the code default. A cross-key save check reads this, not `get_settings()`, which is
+    this process's last refresh and can predate a save another process has just committed.
+    A row the environment shadows, or one this release no longer accepts, is not in force
+    (`_resolve`)."""
+    row = (
+        await session.execute(
+            text("SELECT value FROM platform_settings WHERE key = :k"), {"k": key}
+        )
+    ).first()
+    if row is not None and not env_declares(key):
+        try:
+            return typed_strict(key, row[0])
+        except ValidationError:
+            pass
+    return getattr(Settings(), key)
+
+
 def project(overrides: Mapping[str, Any]) -> tuple[Settings, ConfigSnapshot]:
     """What this process WOULD be running with exactly these overrides in force.
 
@@ -1782,6 +1803,7 @@ __all__ = [
     "ConfigSnapshot",
     "StoredRow",
     "applies_rule",
+    "committed_value",
     "describe",
     "etag_for",
     "is_secret_key",

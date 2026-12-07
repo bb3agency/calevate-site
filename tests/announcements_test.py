@@ -284,3 +284,30 @@ async def test_a_read_mark_without_an_offset_is_refused_not_a_crash() -> None:
             "/v1/notifications/seen", headers=headers, json={"through": "2026-11-03T10:00:00"}
         )
     assert naive.status_code == 422, naive.text
+
+
+async def test_an_erased_client_cannot_be_the_audience() -> None:
+    """A soft-deleted client is absent everywhere else in the console (`tenant_exists`), so an
+    announcement for it alone was a message nobody can ever read, accepted with a 201."""
+    ops = await _operator()
+    erased_id, _slug, _token = await _make_tenant()
+    async with tenant_session(erased_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned', deleted_at = now() WHERE id = :t"),
+            {"t": erased_id},
+        )
+    async with _client() as http:
+        refused = await http.post(
+            BASE,
+            headers=ops,
+            json={"message": "Only you", "audience": "tenant", "target_tenant_id": str(erased_id)},
+        )
+        made = await http.post(BASE, headers=ops, json={"message": "Everyone"})
+        assert made.status_code == 201, made.text
+        moved = await http.patch(
+            f"{BASE}/{made.json()['id']}",
+            headers=ops,
+            json={"audience": "tenant", "target_tenant_id": str(erased_id)},
+        )
+    assert refused.status_code == 404, refused.text
+    assert moved.status_code == 404, moved.text

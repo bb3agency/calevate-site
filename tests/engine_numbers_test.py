@@ -416,28 +416,106 @@ async def test_a_refused_record_puts_the_test_line_back(
     assert stored == f"+{trial}"
 
 
+async def _store_platform_line(key: str, e164: str | None, admin_id: uuid.UUID) -> None:
+    """A console row for one platform line, written past the save checks."""
+    async with untenanted_session() as session:
+        if e164 is None:
+            await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
+            return
+        await session.execute(
+            text(
+                "INSERT INTO platform_settings (key, value, updated_by, note) "
+                "VALUES (:k, CAST(:v AS jsonb), :by, 'fixture') ON CONFLICT (key) DO UPDATE "
+                "SET value = EXCLUDED.value"
+            ),
+            {"k": key, "v": json.dumps(e164), "by": admin_id},
+        )
+
+
 async def test_the_trial_number_may_not_be_the_forwarding_tests_second_number(
-    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch
+    vendor: FakeVendor,
 ) -> None:
     """The forwarding test rings from both numbers at once; the second number's save refused
-    the trial number, and the trial number's save must refuse the second number too."""
+    the trial number, and the trial number's save must refuse the second number too. The
+    check reads the second number as committed, not this process's last refresh, which can
+    predate a save another process has just made."""
     from apps.api.ops.config_service import current_revision, set_value
 
     admin_id, _headers = await _admin()
     second = _number()
     vendor.hold(second)
-    monkeypatch.setattr(get_settings(), "forwarding_test_second_number", f"+{second}")
-    async with untenanted_session() as session:
-        with pytest.raises(ProblemError) as refused:
-            await set_value(
-                session,
-                key="trial_caller_number",
-                value=f"+{second}",
-                note="same as the second number",
-                actor_id=admin_id,
-                expected_revision=await current_revision(session, "trial_caller_number"),
+    await _store_platform_line("forwarding_test_second_number", f"+{second}", admin_id)
+    assert get_settings().forwarding_test_second_number is None
+    try:
+        async with untenanted_session() as session:
+            with pytest.raises(ProblemError) as refused:
+                await set_value(
+                    session,
+                    key="trial_caller_number",
+                    value=f"+{second}",
+                    note="same as the second number",
+                    actor_id=admin_id,
+                    expected_revision=await current_revision(session, "trial_caller_number"),
+                )
+        assert refused.value.code == "forwarding_second_number_is_trial_number"
+    finally:
+        await _store_platform_line("forwarding_test_second_number", None, admin_id)
+
+
+async def test_one_number_saved_to_both_platform_lines_at_once_is_refused_once(
+    vendor: FakeVendor,
+) -> None:
+    """Two operators give the same number, one as the trial number and one as the second
+    number. The console's lock is per key, so each save used to read the other key's old
+    value and both landed, leaving the forwarding test ringing twice from one number."""
+    import asyncio
+
+    from apps.api.ops import config_service
+
+    admin_id, _headers = await _admin()
+    shared = _number()
+    vendor.hold(shared)
+    trial_checked = asyncio.Event()
+    release_trial = asyncio.Event()
+
+    async def save_trial() -> None:
+        async with untenanted_session() as session:
+            await config_service._gated_value(session, "trial_caller_number", f"+{shared}")
+            await session.execute(
+                text(
+                    "INSERT INTO platform_settings (key, value, updated_by, note) "
+                    "VALUES ('trial_caller_number', CAST(:v AS jsonb), :by, 't') "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+                ),
+                {"v": json.dumps(f"+{shared}"), "by": admin_id},
             )
-    assert refused.value.code == "forwarding_second_number_is_trial_number"
+            trial_checked.set()
+            await release_trial.wait()
+
+    async def save_second() -> None:
+        await trial_checked.wait()
+        async with untenanted_session() as session:
+            await config_service._gated_value(
+                session, "forwarding_test_second_number", f"+{shared}"
+            )
+
+    try:
+        trial = asyncio.create_task(save_trial())
+        second = asyncio.create_task(save_second())
+        # The trial task's own failure ends the wait too, rather than hanging the suite.
+        checked = asyncio.create_task(trial_checked.wait())
+        await asyncio.wait({trial, checked}, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+        if trial.done():
+            second.cancel()
+            trial.result()
+        await asyncio.sleep(0.3)
+        release_trial.set()
+        await trial
+        with pytest.raises(ProblemError) as raised:
+            await second
+        assert raised.value.code == "forwarding_second_number_is_trial_number"
+    finally:
+        await _store_platform_line("trial_caller_number", None, admin_id)
 
 
 async def test_the_trial_number_answered_by_calevates_line_agent_can_be_given(
