@@ -4131,6 +4131,11 @@
             "title": "Caller Memory Paused",
             "type": "boolean"
           },
+          "caller_memory_recaps": {
+            "default": false,
+            "title": "Caller Memory Recaps",
+            "type": "boolean"
+          },
           "caller_memory_statement": {
             "anyOf": [
               {
@@ -104966,7 +104971,7 @@
     },
     "/v1/campaigns/{campaign_id}/opening-test/undo": {
       "post": {
-        "description": "Saved in its own transaction, then put on the calls as any script save is.",
+        "description": "Saved in its own transaction, then put on the calls through the script Save's own\nput-live: past the script checks, and queued while the engine is not answering.",
         "operationId": "undo_opening_v1_campaigns__campaign_id__opening_test_undo_post",
         "parameters": [
           {

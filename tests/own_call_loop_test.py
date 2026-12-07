@@ -568,6 +568,18 @@ async def test_a_call_no_agent_may_take_is_refused_in_one_word(
     }
 
 
+async def test_a_person_ringing_our_test_number_back_is_refused_without_an_alarm(
+    loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared test number is ours, not an account's: a call back to it is not a number
+    somebody forgot to point away."""
+    monkeypatch.setattr(get_settings(), "trial_caller_number", "+919000000123")
+    with alert_scope() as raised:
+        assert (await rings(loop, "+919000000123"))["reason"] == "platform_line"
+        assert (await rings(loop, "+919000000124"))["reason"] == "number_unknown"
+    assert raised == ["voice_call_refused"]
+
+
 async def test_a_call_that_arrives_without_our_keys_is_refused_and_alarmed(
     place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -30,6 +30,7 @@ from calevate_shared.engine import (
 )
 from calevate_shared.engine_scope import engine_of_handle
 from calevate_shared.events import CallStatus
+from calevate_shared.extraction import ascii_digits
 from calevate_shared.voice_session import (
     CallReport,
     CameBack,
@@ -104,6 +105,7 @@ Refusal = Literal[
     "call_unknown",
     "call_over",
     "number_unknown",
+    "platform_line",
     "number_held",
     "no_agent",
     "agent_off",
@@ -254,6 +256,14 @@ class _Answerer:
     ref: str
 
 
+def _platform_line(e164: str) -> bool:
+    """Is `e164` one of the numbers our test calls ring from (the shared trial number, the
+    forwarding test's second number)?"""
+    settings = get_settings()
+    ours = {settings.trial_caller_number, settings.forwarding_test_second_number}
+    return ascii_digits(e164) in {ascii_digits(n) for n in ours if n}
+
+
 async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
     """Record the call against the agent that answers the number it rang."""
     if not claim.fresh():
@@ -270,7 +280,10 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
             )
         ).first()
     if found is None:
-        raise _RefusedError("number_unknown")
+        # Our own shared test numbers belong to no account: a person ringing one back after a
+        # test call is expected, and the `number_unknown` advice would have an operator give
+        # the number up.
+        raise _RefusedError("platform_line" if _platform_line(ours) else "number_unknown")
     tenant_id = UUID(str(found[0]))
     async with tenant_session(tenant_id) as session:
         answerer = await _answerer(session, tenant_id, UUID(str(found[1])))

@@ -25,9 +25,12 @@ shapes and our own stub servers.
 | Opt-out, call-back and hand-over said on a call | yes | yes | yes | `apps/api/worker/engine_actions.py` |
 | Hand-over to a person | yes | yes | yes | on our own loop a caller nobody picks up for comes back to the agent on the same call. Plivo moves a live call by request; on Exotel the call moves when our loop leaves it, which needs two more steps in the flow made by hand (`runbooks/carriers.md`). Until an operator turns on **The Exotel flow can put a caller through**, agents there offer a call-back instead (`apps/api/engine/carriers.py`) |
 | Remembering callers | yes | yes | yes | ThinnestAI keeps its own memory; on the others the agent is told the last calls' summaries from our records (`apps/api/crm/caller_lookup.py`, setting `caller_memory_calls_recalled`), so an erasure clears it |
+| A placed call recapping the last talk after hello | yes | absent | absent | ThinnestAI's own recap; elsewhere the agent brings an earlier call up only when the person does, and the screen promises no recap (`caller_memory_recaps`, `apps/api/agents/roster.py`) |
 | Knowledge and company training | yes | yes | yes | ThinnestAI holds the documents; on the others the agent asks our store (`search_knowledge`) |
 | Campaigns, lines at once, retries, voicemail | yes | yes | yes | `apps/workers/campaign_dispatch.py` |
-| Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py` |
+| The client buying a number on its own screen | yes | absent | absent | in the client's own workspace, `apps/api/campaigns/engine_number_routes.py`; elsewhere the screen asks the client to contact us and an operator adds one from the admin console |
+| Numbers: buy, record, attach, hold, release | yes | yes | yes | `apps/api/campaigns/engine_numbers.py`, `apps/api/campaigns/number_accounts.py`, `apps/api/admin/number_routes.py` |
+| Someone ringing the shared test number back hears that it only places test calls | yes | absent | absent | ThinnestAI's never-answering line agent (`converge_trial_line`, `apps/api/campaigns/engine_numbers.py`). Bolna has no such agent and its documentation does not say what a number with no agent does; our own loop hangs up, without an alarm (`apps/api/worker/voice_service.py`) |
 | Do-not-call | yes | yes | yes | our gate stops the dial on every engine; only ThinnestAI also keeps a copy (`apps/api/compliance/engine_dnc.py`) |
 | Checking a forwarded number by ringing it | yes | yes | yes | `apps/api/forwarding/testing.py`, once a shared trial number is chosen; on Bolna a connected leg cannot be hung up, so it ends at its one-minute limit |
 | Live calls | yes | yes | yes | `apps/api/live/topics.py` |
@@ -36,7 +39,8 @@ shapes and our own stub servers.
 | The healer: moving off a failed voice | yes | yes | yes | live on ThinnestAI, from the finished call elsewhere (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
 | The healer: ringing callers through to the owner's phone | yes | absent | carrier | `can_forward_line`, `apps/api/agents/service.py`; where it cannot, callers are asked to ring later and the screen says so |
 | Drift: the live script against ours | yes | yes | yes | `apps/workers/engine_reconciliation.py` |
-| Drift: each call setting, and places besides the phone | yes | absent | absent | nothing else answers on those engines, and a publish writes and reads back the whole agent |
+| Drift: each call setting | yes | yes | absent | `apps/api/agents/engine_settings.py`; Bolna's answering and placing versions are both read; our own loop reads the agent from our records on every call |
+| Drift: places besides the phone | yes | absent | absent | agents on the other engines answer the phone only |
 | Alarms when money or a key runs out | yes | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
 | What each call cost us | yes | yes | yes | attested prices; only ThinnestAI's own charge can be checked against ours (`apps/api/engine/charges.py`) |
 | Erasing a person | yes | by hand | yes | Bolna has no per-person deletion we may call, so an operator is told (`apps/api/compliance/processor_erasure.py`) |

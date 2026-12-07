@@ -68,7 +68,9 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
   const [reaccepting, setReaccepting] = useState(false);
   const paused = agent.caller_memory_paused && Boolean(agent.caller_memory_statement);
   const memoryOn = agent.caller_memory_enabled && !agent.caller_memory_paused;
-  const placesCalls = agent.direction !== "inbound";
+  // Only where calls recap on their own (`caller_memory_recaps`): elsewhere an agent brings an
+  // earlier talk up only when the person does, so saying it recaps would be untrue.
+  const recapsOnCalls = agent.direction !== "inbound" && agent.caller_memory_recaps;
   // Local, and only for the width of one refusal: the server decides whether an
   // attestation is still needed, so this is the record of "the client has now READ it",
   // which is a fact about this screen and about nothing else.
@@ -155,7 +157,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
             setCallerMemory.mutate({ enabled: next, accept: readStatement });
           }}
         />
-        {placesCalls && memoryOn && (
+        {recapsOnCalls && memoryOn && (
           // What a returning person hears on a call this agent places. Engine behaviour for
           // `pastConversations: recap` on a placed call: it answers their first words, then
           // recaps and asks whether to carry on (ThinnestAI docs, channels/voice.md
@@ -177,7 +179,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
             "Used only for that person's calls with you, never shared. Deleted after 180 days, or sooner if asked.",
             "Nothing about notes is said on calls. Your privacy notice page writes that sentence for you.",
             "If the statement you confirm changes, memory pauses on every agent until you accept the new one.",
-            ...(placesCalls
+            ...(recapsOnCalls
               ? [
                   "When it calls someone it has spoken to before, it answers their hello, says what you last talked about, and asks whether to carry on. A call-back they asked for just carries on.",
                 ]

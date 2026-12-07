@@ -110,6 +110,11 @@ class AgentOut(BaseModel):
     #: Calls can use what earlier calls with the person said. False: the switch would change
     #: nothing, so no screen offers it.
     caller_memory_available: bool = True
+    #: A call this agent places to someone it spoke to before opens by recapping that talk
+    #: after their hello. Only where the engine keeps the memory itself (ThinnestAI's
+    #: `pastConversations: recap`); elsewhere the agent is told the earlier calls and brings
+    #: them up only when the person does (`ENGINE_MEMORY_RULE`), so no screen promises a recap.
+    caller_memory_recaps: bool = False
     caller_memory_statement: str | None = None
     #: The caller follows the agent's steps on a screen of their own (D-906).
     caller_has_screen: bool = False
