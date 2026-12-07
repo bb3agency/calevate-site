@@ -583,8 +583,10 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
     tools, rules = _mapping(task.get("tools_config")), _mapping(task.get("task_config"))
     hearing = _mapping(tools.get("transcriber"))
     speaking = _mapping(tools.get("synthesizer"))
-    model = _mapping(_mapping(tools.get("llm_agent")).get("llm_config"))
+    thinking = _mapping(tools.get("llm_agent"))
+    model = _mapping(thinking.get("llm_config"))
     actions = held_tools(body) or {}
+    requests = _mapping(actions.get("tools_params"))
     transfers = [
         _mapping(
             _mapping(_mapping(actions.get("tools_params")).get(str(t.get("name")))).get("param")
@@ -601,14 +603,19 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
         config = _mapping(leg.get("provider_config"))
         # `voice` is the display name beside the id.
         named = {key: value for key, value in config.items() if key != "voice"}
-        return {**some(leg, "provider"), "provider_config": named}
+        return {
+            **some(leg, "provider", "stream", "caching", "buffer_size", "audio_format"),
+            "provider_config": named,
+        }
 
     return {
         "voice": voice_of(speaking),
-        "model": some(model, "provider", "model"),
+        "model": some(model, "provider", "model", "family", "agent_flow_type")
+        | some(thinking, "agent_type", "agent_flow_type")
+        | some(task, "toolchain"),
         "temperature": some(model, "temperature"),
         "reply_length": some(model, "max_tokens"),
-        "language": some(hearing, "provider", "model", "language")
+        "language": some(hearing, "provider", "model", "language", "stream")
         | {
             "languages": {
                 key: {
@@ -621,8 +628,24 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
             else {}
         },
         "vocabulary": some(hearing, "keywords"),
-        "turn_silence": some(hearing, "endpointing") | some(rules, "incremental_delay"),
+        "turn_silence": some(hearing, "endpointing")
+        | some(rules, "incremental_delay", "backchanneling"),
         "hand_over": [one.get("call_transfer_number") for one in transfers],
+        # Which in-call actions an agent holds is the actions sync's (`bolna_actions`). Compared
+        # here is only that both versions call the same ones at the same addresses: a save
+        # copies them from the version that answers.
+        "built_in_tools": {
+            str(t.get("name")): _mapping(requests.get(str(t.get("name")))).get("url")
+            for t in _rows(actions, "tools")
+            if t.get("key") != "transfer_call"
+        },
+        "call_summaries": some(body, "call_summary_enabled"),
+        "phone_line": {
+            "input": _mapping(tools.get("input")),
+            "output": _mapping(tools.get("output")),
+        }
+        | some(rules, "dtmf_enabled", "inbound_limit", "disallow_unknown_numbers"),
+        "opening_wait": some(rules, "welcome_message_delay"),
         "max_call_seconds": some(rules, "call_terminate"),
         "end_after_silence": some(rules, "hangup_after_silence"),
         "silence_prompt": some(
@@ -632,7 +655,9 @@ def _settings_of(body: Mapping[str, Any]) -> dict[str, Any]:
             "check_user_online_message",
         ),
         "end_call_on_finish": some(rules, "hangup_after_LLMCall", "call_hangup_message"),
-        "interruptions": some(rules, "number_of_words_for_interruption"),
+        "interruptions": some(
+            rules, "number_of_words_for_interruption", "interruptible_hangup_message"
+        ),
         "background_sound": some(rules, "ambient_noise", "ambient_noise_track"),
         "machine_detection": some(rules, "voicemail"),
         "scheduled_callbacks": some(rules, "auto_reschedule"),
@@ -1464,7 +1489,12 @@ class BolnaEngine:
         wanted = self._agent_body(cfg, placed=False, voice=voice, tools=tools)["agent_config"]
         moved = _moved(wanted, live)
         placed = await self._read_placed(raw)
-        if placed is None or not _keeps_the_answers(placed):
+        if (
+            placed is None
+            or not _keeps_the_answers(placed)
+            # A placed call says the opening its dial sends; anything else is said to everyone.
+            or placed.get("agent_welcome_message") != f"{{{FIRST_WORDS_VARIABLE}}}"
+        ):
             moved.append("placed_calls")
         else:
             wanted = self._agent_body(cfg, placed=True, voice=voice, tools=tools)["agent_config"]

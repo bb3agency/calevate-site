@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
+from apps.api.agents.engine_settings import AGENT_SETTING_LABELS
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -213,6 +214,74 @@ async def test_what_somebody_changes_on_bolnas_screen_is_put_back_and_the_words_
     # The script is a person's decision, and is reported by the read-back instead.
     assert held["agent_welcome_message"] == "Hi."
     assert held["agent_prompts"]["task_1"]["system_prompt"] == "Somebody's own words."
+
+
+@pytest.mark.parametrize(
+    ("label", "change"),
+    [
+        ("phone_line", lambda d: d["tasks"][0]["tools_config"]["input"].update(provider="twilio")),
+        ("phone_line", lambda d: d["tasks"][0]["task_config"].update(dtmf_enabled=True)),
+        ("phone_line", lambda d: d["tasks"][0]["task_config"].update(inbound_limit=3)),
+        ("call_summaries", lambda d: d.update(call_summary_enabled=True)),
+        ("voice", lambda d: d["tasks"][0]["tools_config"]["synthesizer"].update(buffer_size=400)),
+        (
+            "model",
+            lambda d: d["tasks"][0]["tools_config"]["llm_agent"].update(agent_type="graph_agent"),
+        ),
+        ("language", lambda d: d["tasks"][0]["tools_config"]["transcriber"].update(stream=False)),
+        ("turn_silence", lambda d: d["tasks"][0]["task_config"].update(backchanneling=True)),
+        ("opening_wait", lambda d: d["tasks"][0]["task_config"].update(welcome_message_delay=4)),
+        (
+            "interruptions",
+            lambda d: d["tasks"][0]["task_config"].update(interruptible_hangup_message=False),
+        ),
+    ],
+)
+async def test_each_call_setting_we_send_is_drift_and_is_put_back(label: str, change: Any) -> None:
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _cfg()
+    ref = await engine.create_agent(cfg)
+    raw = vendor_id(ref)
+    change(vendor.agents[raw])
+    assert await engine.settings_drift(ref, cfg) == [label]
+    assert label in AGENT_SETTING_LABELS
+    await engine.repair_settings(ref, cfg, [label])
+    assert await engine.settings_drift(ref, cfg) == []
+
+
+async def test_the_placed_version_keeps_its_own_opening_and_the_same_tools() -> None:
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _cfg(webhook_url=receiver_address())
+    ref = await engine.create_agent(cfg)
+    raw = vendor_id(ref)
+    await BolnaActions(engine).apply(ref, remove=(), write=(_tool(),), secret="s" * 32)
+    placed = vendor.placed(raw)["body"]["agent_config"]
+    placed["agent_welcome_message"] = "Hello, everyone."
+    assert await engine.settings_drift(ref, cfg) == ["placed_calls"]
+    await engine.repair_settings(ref, cfg, ["placed_calls"])
+    assert vendor.placed(raw)["body"]["agent_config"]["agent_welcome_message"] == "{first_words}"
+
+    placed = vendor.placed(raw)["body"]["agent_config"]
+    params = placed["tasks"][0]["tools_config"]["api_tools"]["tools_params"]
+    params[wire_name("arrange_return_call")]["url"] = "https://elsewhere.example/tool"
+    assert await engine.settings_drift(ref, cfg) == ["built_in_tools"]
+    await engine.repair_settings(ref, cfg, ["built_in_tools"])
+    assert await engine.settings_drift(ref, cfg) == []
+
+
+async def test_what_bolna_adds_to_an_agent_is_not_drift() -> None:
+    """A field we never send, or one Bolna leaves out of its answer, says nothing about ours."""
+    vendor = BolnaDouble()
+    engine, cfg = over(vendor), _cfg()
+    ref = await engine.create_agent(cfg)
+    live = vendor.agents[vendor_id(ref)]
+    task = live["tasks"][0]
+    # Documented fields we never send (`agent/v2/get.md`), as Bolna would fill them.
+    task["task_config"] |= {"noise_cancellation_level": 60, "voicemail_detection_duration": 2.5}
+    task["task_config"]["backchanneling_message_gap"] = 5
+    task["tools_config"]["synthesizer"].pop("caching")
+    task["tools_config"]["transcriber"]["sampling_rate"] = 16000
+    assert await engine.settings_drift(ref, cfg) == []
 
 
 async def test_the_version_that_places_calls_gets_the_truthful_answers_back() -> None:
