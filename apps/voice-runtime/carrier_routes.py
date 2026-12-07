@@ -356,9 +356,11 @@ async def plivo_hand_over_after(
             kind="person",
             started=started,
         )
-    except ProblemError as exc:
-        # The caller is waiting for this document, and the sweep settles what was not noted.
-        log.warning("carrier_hand_over_unnoted", extra={"code": exc.code})
+    except Exception as exc:
+        # The caller is waiting for this document, and the sweep settles what was not noted;
+        # a queue or database that refused outright must not drop the call either.
+        code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+        log.warning("carrier_hand_over_unnoted", extra={"code": code})
     return _measure(Response(document, media_type=_XML), started)
 
 

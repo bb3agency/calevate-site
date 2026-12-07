@@ -434,11 +434,19 @@ async def test_a_caller_nobody_picked_up_for_is_sent_back_to_the_agent(
         assert "<Stream" not in over.text and "<Hangup/>" in over.text
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ProblemError(kind="transient", code="x", title="x", detail="x"),
+        # The queue or the database refusing outright, not past a deadline.
+        RedisConnectionError("down"),
+    ],
+)
 async def test_the_caller_goes_back_even_when_nothing_can_be_written_down(
-    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
     async def full(*_: Any, **__: Any) -> dict[str, str]:
-        raise ProblemError(kind="transient", code="x", title="x", detail="x")
+        raise failure
 
     monkeypatch.setattr(carrier_routes, "settle", full)
     back = await hooks.post(
