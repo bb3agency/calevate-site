@@ -1087,8 +1087,8 @@ a push to `production` deploys itself. Steps 5 and 7 have not been run.
 > `calevate`, from the `production` branch (kept equal to `main`). By hand a deploy is:
 >
 > ```
-> # only when the release ships a migration, as a sudo-capable login, first:
-> sudo -u postgres pg_dump -Fc -d calevate -f /var/backups/calevate/pre-<short sha>-$(date +%F-%H%M).dump
+> # only when the release ships a migration, as a sudo-capable login, first (must print BACKUP OK):
+> sudo /usr/local/sbin/calevate-predeploy-backup
 > cd /var/www/calevate && sudo -u calevate scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web
 > ```
 >
@@ -1414,6 +1414,17 @@ What is in the repo, and where:
   verification that proves it worked and the erasure re-application that a restore makes
   necessary) and `runbooks/backup-restore-drill.md` (quarterly, alternating chains,
   recordable — OPERATIONS §6, evidence committed to `docs/evidence/`).
+- **Pre-deploy dumps — the one statement of their retention.** `calevate-predeploy-backup`
+  writes `/var/backups/calevate/pre-deploy-<UTC %Y%m%dT%H%M%SZ>.dump` before every deploy and
+  two rules prune them: that script keeps its newest 10 each time it writes one (the disk
+  ceiling, so a burst of deploys holds at most 10 even when all are under 14 days old), and
+  `scripts/backup/prune-predeploy-dumps.sh`, run by `basebackup.sh` after a successful push,
+  deletes any outside the newest 5 that is older than 14 days. A dump is therefore kept while
+  it is among the newest 10 AND (among the newest 5 OR under 14 days old); where the nightly
+  base backup is not installed only the first rule runs. Both select by that exact name and
+  nothing else, so a dump made by hand under any other name (`move.dump`, the older hand
+  deploy's `pre-<sha>-<date>.dump`) is never deleted by either: it holds every client's data,
+  so whoever made it deletes it once it has served its purpose.
 - **Retention: 35 days on both chains**, and that number is a data-protection commitment
   rather than a storage knob — see `infra/backup/README.md` §6–§7 for why, and for the DPDP
   consequence that erasure cannot reach into a backup. **It needs a decision-log entry.**

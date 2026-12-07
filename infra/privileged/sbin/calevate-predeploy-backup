@@ -19,9 +19,11 @@
 # Verified by reading its table of contents back with `pg_restore --list`; an unreadable
 # dump fails the run.
 #
-# Retention: the newest KEEP pre-deploy dumps are kept and older PRE-DEPLOY dumps only are
-# removed, so a run of deploys cannot fill the disk. Hand-made dumps in the same directory
-# (any other name) are never touched.
+# Retention: the newest KEEP of this script's own dumps (OWN_DUMP) are kept and older ones
+# removed, so a run of deploys cannot fill the disk; the nightly
+# scripts/backup/prune-predeploy-dumps.sh trims further. Which rule governs is stated once,
+# in docs/DEPLOYMENT.md §7 "Pre-deploy dumps". Any other name in the directory, such as a
+# hand-made move.dump, is never touched by either.
 
 set -Eeuo pipefail
 
@@ -33,6 +35,10 @@ fi
 DB=calevate
 DIR=/var/backups/calevate
 KEEP=10
+# The exact name written below; prune-predeploy-dumps.sh carries the same string, and
+# tests/predeploy_dump_prune_test.py holds the two equal. `pre-deploy-*.dump` alone would
+# also match a hand-made `pre-deploy-before-move.dump`.
+OWN_DUMP='pre-deploy-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump'
 # The dump is refused when less than this much disk would remain, so a backup never
 # becomes the thing that fills the host the database is running on.
 MIN_FREE_KB=$((2 * 1024 * 1024))
@@ -56,7 +62,9 @@ mv -- "$tmp" "$out"
 trap - EXIT
 
 # Newest first; everything after the KEEP-th pre-deploy dump goes.
-mapfile -t old < <(ls -1t "$DIR"/pre-deploy-*.dump 2>/dev/null | tail -n +$((KEEP + 1)))
+# OWN_DUMP is left unquoted on purpose so the shell expands it as a glob.
+# shellcheck disable=SC2086
+mapfile -t old < <(ls -1t -- "$DIR"/$OWN_DUMP 2>/dev/null | tail -n +$((KEEP + 1)))
 if (( ${#old[@]} > 0 )); then
   rm -f -- "${old[@]}"
 fi

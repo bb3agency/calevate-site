@@ -543,11 +543,10 @@ bypass "for testing", or weaken a Hard Rule to make something start.
 
 The same deploy a push to `production` runs, by hand, for when that cannot.
 
-1. **Back up the database** (as your sudo login). The dump holds customer data, so the folder is private to `postgres`:
+1. **Back up the database** (as your sudo login) with the same verified backup the automatic deploy takes. It must print `BACKUP OK`; the dump lands in `/var/backups/calevate`, private to `postgres`, and is pruned like every other pre-deploy dump (DEPLOYMENT §7 "Pre-deploy dumps"):
 
    ```sh
-   sudo install -d -m 700 -o postgres -g postgres /var/backups/calevate
-   sudo -u postgres pg_dump -Fc -d calevate -f /var/backups/calevate/pre-<sha>-$(date +%F-%H%M).dump
+   sudo /usr/local/sbin/calevate-predeploy-backup
    ```
 
 2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=thinnest` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks; the console then shows the key as set in the environment.
