@@ -181,3 +181,28 @@ def test_an_unknown_commit_aborts_rather_than_deploying_the_tip(
     assert result.returncode != 0
     assert "is not a commit in this checkout" in result.stderr
     assert _git(deploy_host, "rev-parse", "HEAD") == tip
+
+
+@requires_posix_shell
+def test_a_rollback_after_a_half_finished_deploy_deploys_everything(
+    deploy_host: Path, stub_path: str
+) -> None:
+    """`deployed-sha` advances only after a deploy finishes. When the release being rolled
+    away from failed half way (migrated, workers swapped, api red), the pointer still names
+    the commit the rollback goes TO, so `--changed` saw an empty diff and the rollback the
+    workflow dispatches (`--checkout <sha>`, no components) printed "nothing to deploy" and
+    exited 0 with the broken workers still running."""
+    previous = _git(deploy_host, "rev-parse", "HEAD~1")
+    state = deploy_host / ".deploy-state"
+    state.mkdir()
+    (state / "deployed-sha").write_text(previous + "\n")
+
+    result = _deploy(deploy_host, stub_path, "--checkout", previous, "--dry-run")
+
+    assert "nothing to deploy" not in result.stdout, result.stdout + result.stderr
+    plan = next(
+        (line for line in result.stdout.splitlines() if "plan: " in line and "changed" not in line),
+        "",
+    )
+    for component in ("api", "voice-runtime", "workers", "workers-bulk", "web", "nginx"):
+        assert component in plan.split(), (component, result.stdout)

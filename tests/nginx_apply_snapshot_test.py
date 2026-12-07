@@ -100,3 +100,30 @@ def test_the_script_installs_from_the_array_the_snapshot_rewrites() -> None:
     install_at = source.index("install_all() {")
     assert snapshot_at < install_at
     assert re.search(r'install -o root -g root -m 0644 "\$\{sources\[\$index\]\}"', source)
+
+
+def _install_all() -> str:
+    source = SCRIPT.read_text(encoding="utf-8")
+    start = source.index("install_all() {")
+    end = source.index("\n}\n", start)
+    return source[start : end + 3]
+
+
+def test_a_failed_install_of_any_file_reaches_the_restore_path() -> None:
+    """`install_all` runs inside `if ! { install_all && nginx -t; }`, where bash suspends
+    errexit for the whole function body. A failure on the first of two files used to be
+    masked by the second succeeding: the function returned 0, `nginx -t` passed against
+    the old copy still on disk, and nginx reloaded a half-installed set."""
+    assert BASH is not None
+    script = (
+        "set -Eeuo pipefail\n"
+        "sources=(/staged/a.conf /staged/b.conf)\n"
+        "destinations=(/etc/nginx/conf.d/a.conf /etc/nginx/conf.d/b.conf)\n"
+        'install() { [[ "${*: -1}" != */a.conf ]]; }\n'
+        "nginx() { :; }\n"
+        + _install_all()
+        + "if ! { install_all && nginx -t; }; then echo RESTORED; else echo RELOADED; fi\n"
+    )
+    result = subprocess.run([BASH, "-s"], input=script, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "RESTORED"

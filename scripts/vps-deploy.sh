@@ -50,7 +50,7 @@
 #   --expected-sha SHA    refuse to deploy anything other than this commit
 #   --checkout SHA        fetch, then move the deploy checkout to that commit and deploy
 #                         it. THE ROLLBACK PATH, and the only supported way to deploy a
-#                         commit that is not the branch tip. Implies --no-pull.
+#                         commit that is not the branch tip. Implies --no-pull, and --all unless components are named.
 #   --no-pull             do not `git pull`; deploy the tree as it stands
 #   --web-build FILE      a .tar.gz of apps/web's build made in CI for this same commit;
 #                         the web step unpacks it instead of building here. Ignored, with a
@@ -232,6 +232,17 @@ while [[ $# -gt 0 ]]; do
       SELECTED+=("$1"); MODE=explicit; shift ;;
   esac
 done
+
+# A ROLLBACK DEPLOYS EVERYTHING unless components are named. `--changed` diffs the recorded
+# `deployed-sha` against HEAD, and that pointer only advances after a deploy that finished:
+# when the release being rolled away from failed half way (migrated, workers swapped, api
+# red), the pointer still names the commit being rolled back TO, the diff is empty, and the
+# rollback would print "nothing to deploy" and exit 0 with the broken workers still running.
+# The workflow's rollback dispatch passes `--checkout <sha>` alone, so this cannot be left to
+# the caller remembering `--all`.
+if [[ -n "$CHECKOUT_SHA" && "$MODE" == changed ]]; then
+  MODE=all
+fi
 
 cd "$ROOT"
 
@@ -853,6 +864,17 @@ resolve_plan() {
 
   if (( ${#PLAN[@]} == 0 )); then
     log "nothing to deploy — HEAD is already live. (Use --all to force.)"
+    # Nothing between the pointer and HEAD maps to a component, so every component already
+    # runs what HEAD would build: the pointer moves to HEAD. Left behind, it keeps HEAD
+    # looking undeployed to `scripts/deploy/auto-deploy.sh`, which then takes a full
+    # pre-deploy backup every two minutes until the next code push, and that backup's
+    # keep-10 retention rotates out the dump taken before the last real migration.
+    if (( ! DRY_RUN )); then
+      mkdir -p "$STATE_DIR"
+      printf '%s\n' "$HEAD_SHA" > "$STATE_DIR/deployed-sha"
+      printf '%s %s image=none migrations=none (nothing to deploy)\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$HEAD_SHA" >> "$STATE_DIR/history"
+    fi
     exit 0
   fi
   log "plan: ${PLAN[*]}"
@@ -1296,7 +1318,9 @@ deploy_web() {
   fi
   if [[ -d "$web/.next" ]]; then mv "$web/.next" "$web/.next-prev"; fi
   mv "$web/.next-build" "$web/.next"
-  find "$web/.next/static" -type f -mtime +2 -delete 2>/dev/null || true
+  if ! find "$web/.next/static" -type f -mtime +2 -delete; then
+    warn "  could not drop static files older than two days from $web/.next/static (above)"
+  fi
 
   # START IF ABSENT, RELOAD IF PRESENT.
   #
@@ -1329,7 +1353,7 @@ deploy_web() {
 web_build_matches() {
   local file=$1 built here
   [[ -f "$file" ]] || { warn "  --web-build $file does not exist; building the web here"; return 1; }
-  built=$(tar -xzOf "$file" ./.calevate-commit 2>/dev/null || true)
+  built=$(tar -xzOf "$file" ./.calevate-commit 2>/dev/null) || built=""
   here=$(git -C "$ROOT" rev-parse HEAD)
   if [[ "$built" != "$here" ]]; then
     warn "  the CI web build is for ${built:-an unknown commit}, not $here; building the web here"
@@ -1370,8 +1394,15 @@ render_nginx() {
   fi
   export ROOT_DOMAIN TLS_LIVE_DIR ACME_WEBROOT ORIGIN_CERT_PATH ORIGIN_KEY_PATH CF_ORIGIN_PULL
 
+  # Rendered under the state directory, not /tmp. With NGINX_AUTO_RELOAD unset the step
+  # fails by printing `sudo install <rendered file> …` for a human, and when the deploy runs
+  # from `calevate-autodeploy.service` (PrivateTmp=yes) a /tmp path is in a namespace that
+  # is gone when the unit stops: the printed commands would name files nobody can reach.
+  # Only the newest render is kept, since a re-run renders and prints afresh.
   local staging
-  staging=$(mktemp -d)
+  mkdir -p "$STATE_DIR"
+  find "$STATE_DIR" -maxdepth 1 -type d -name 'nginx-render.*' -exec rm -rf {} +
+  staging=$(mktemp -d "$STATE_DIR/nginx-render.XXXXXX")
   # EXPLICIT VARIABLE LIST. `envsubst` with no argument substitutes EVERY `$name` it
   # finds — and an nginx config is nothing but `$name`: `$host`, `$remote_addr`,
   # `$binary_remote_addr` would all be replaced with empty strings, producing a file that
@@ -1397,7 +1428,7 @@ render_nginx() {
   # that no other server has.
   if voice_worker_here; then
     if [[ -r "$leaf" ]] && command -v openssl >/dev/null \
-       && ! openssl x509 -checkhost "voice.$ROOT_DOMAIN" -noout -in "$leaf" | grep -q 'does match'; then
+       && ! openssl x509 -checkhost "voice.$ROOT_DOMAIN" -noout -in "$leaf" | grep 'does match' >/dev/null; then
       die "the certificate at $leaf does not cover voice.$ROOT_DOMAIN, so every call to our own
      loop would be refused at the edge. Add the name to it (runbooks/voice-worker.md)."
     fi
@@ -1707,6 +1738,9 @@ if in_plan nginx; then
   install_nginx
 fi
 
-post_deploy_prune
+# Recorded BEFORE the prune: the prune is housekeeping, and a failure in it must not leave a
+# release that is fully live recorded as undeployed, so that the next `--changed` run
+# rebuilds and re-swaps everything this one already shipped.
 record_deploy
+post_deploy_prune
 summary

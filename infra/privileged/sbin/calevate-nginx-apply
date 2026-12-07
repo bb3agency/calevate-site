@@ -216,8 +216,11 @@ log "previous config backed up to $backup (${#preexisting[@]} existing, ${#intro
 # reboot, weeks later, with nobody connecting the two events.
 install_all() {
   local index
+  # `|| return 1`, because this runs inside the `if` below, where errexit is suspended for
+  # the whole body: without it a failed `install` of one file is ignored, the loop returns
+  # the LAST file's status, and `nginx -t` passes against the old copy still on disk.
   for index in "${!sources[@]}"; do
-    install -o root -g root -m 0644 "${sources[$index]}" "${destinations[$index]}"
+    install -o root -g root -m 0644 "${sources[$index]}" "${destinations[$index]}" || return 1
   done
 }
 
