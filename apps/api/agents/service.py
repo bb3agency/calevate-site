@@ -4502,6 +4502,7 @@ def _variant_config(
         update={
             "agent_id": str(variant_id),
             "name": f"{agent['name']} [variant {label}]",
+            "speaker_name": str(agent["name"]),
             "system_prompt": _script_for(engine, _arm_script(agent, body)),
             # The arm's body keeps its own outline; the agent's steps are not the arm's.
             "script_steps": (),
@@ -4891,6 +4892,7 @@ async def line_config(
         holder_fields={
             "holder": str(line_id),
             "name": f"{agent['name']} · {line.name}",
+            "speaker_name": str(agent["name"]),
             "direction": "inbound",
             # It also places its voice's call-backs and lead calls (D-1019 D2).
             "places_call_backs": True,
@@ -5492,6 +5494,7 @@ async def campaign_config(
         holder_fields={
             "holder": f"campaign:{campaign_id}",
             "name": f"{agent['name']} · {holder.name}"[:200],
+            "speaker_name": str(agent["name"]),
             "action_tools": tools,
         },
     )

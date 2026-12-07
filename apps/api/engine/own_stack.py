@@ -241,7 +241,7 @@ def hearing_terms(cfg: AgentConfig) -> list[str]:
     """The names a caller says and a general model mishears: the business's and the agent's,
     each also as the owner taught the voice to say it, because the recogniser writes a
     caller's words in the call's own script."""
-    names = introduction_names(name=cfg.name, business=cfg.business, body=cfg.system_prompt)
+    names = introduction_names(name=cfg.spoken_name, business=cfg.business, body=cfg.system_prompt)
     terms: dict[str, None] = {}
     for name in names:
         term = " ".join(name.replace(",", " ").split())
