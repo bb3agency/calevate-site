@@ -99,6 +99,8 @@ class BolnaDouble:
         self.next_answers: dict[str, list[httpx.Response]] = {}
         #: Refuse a save that lists a backup of any kind, as a region that cannot serve one does.
         self.refuse_backups = False
+        #: language -> the providers listed as not speaking it (`voice/get_providers.md`).
+        self.unspoken: dict[str, tuple[str, ...]] = {}
         self.saturated = saturated
         if saturated:
             self.agents[SATURATED_AGENT] = {"id": SATURATED_AGENT, "agent_name": "Busy"}
@@ -389,8 +391,11 @@ class BolnaDouble:
         held = self.executions.get(execution)
         if held is None:
             return _error(400, "Execution not found")
-        if held["status"] in ("queued", "scheduled"):
-            held["status"] = "stopped"
+        # "cancel pending calls before they are executed" (`calls/stop_call.md`); the page
+        # describes no answer but `400` for any other.
+        if held["status"] not in ("scheduled", "prepared", "queued", "rescheduled"):
+            return _error(400, "Only a queued or scheduled call can be stopped")
+        held["status"] = "stopped"
         return httpx.Response(
             200, json={"message": "done", "status": held["status"], "execution_id": execution}
         )
@@ -526,7 +531,14 @@ class BolnaDouble:
         providers: dict[str, dict[str, Any]] = {}
         for slug, provider, model, internal, _rows in _VOICES:
             row = providers.setdefault(
-                slug, {"id": provider, "slug": slug, "name": slug.title(), "models": []}
+                slug,
+                {
+                    "id": provider,
+                    "slug": slug,
+                    "name": slug.title(),
+                    "is_supported": slug not in self.unspoken.get(query["language"], ()),
+                    "models": [],
+                },
             )
             row["models"].append({"id": internal, "model_id": model, "is_supported": True})
         return httpx.Response(

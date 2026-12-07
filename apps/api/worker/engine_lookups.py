@@ -64,7 +64,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine.hosted_platform import bolna_lookup_values, hosted_agent_limits
 from apps.api.engine.own_stack import CALL_CLOCK
 from apps.api.engine.thinnest_actions import DELIVERED_AT_HEADER, SIGNATURE_HEADER, parse_call_start
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
@@ -284,7 +284,7 @@ def _bolna_body(variables: dict[str, str]) -> JSONResponse:
     one left out is one Bolna has to guess at, so every field we ever name is here, blank when
     we have nothing to say. The clock is what makes the date it adds an Indian one."""
     blank = dict.fromkeys(sorted(PLATFORM_CALL_VARIABLES), "")
-    return JSONResponse({**blank, **_filled(variables), **CALL_CLOCK})
+    return JSONResponse({**blank, **bolna_lookup_values(_filled(variables)), **CALL_CLOCK})
 
 
 def _bolna_ref(raw: str) -> str | None:
