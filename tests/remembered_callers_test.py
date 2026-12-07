@@ -158,3 +158,67 @@ async def test_staff_cannot_forget_and_an_unknown_call_is_not_found() -> None:
         missing = await http.post(f"{BASE}/{uuid.uuid4()}/forget", headers=_headers(owner, slug))
     assert refused.status_code == 403
     assert missing.status_code == 404
+
+
+async def _forwarded_call(
+    tenant_id: uuid.UUID, agent_id: uuid.UUID, *, business: str, given: str | None
+) -> uuid.UUID:
+    """A forward that showed the business's own number (D-746): `from_e164` is the business,
+    and the caller is the call-back number filed as the call's lead, when one was."""
+    call_id = await _call(tenant_id, agent_id, phone=business)
+    async with tenant_session(tenant_id) as session:
+        lead_id = None
+        if given is not None:
+            lead_id = uuid.uuid4()
+            await session.execute(
+                text(
+                    "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
+                    "status, data, schema_version, call_count, created_at, updated_at) VALUES "
+                    "(:id, :t, :a, :p, 'Lakshmi', 'inbound_call', 'new', '{}'::jsonb, 1, 1, "
+                    "now(), now())"
+                ),
+                {"id": lead_id, "t": tenant_id, "a": agent_id, "p": given},
+            )
+        await session.execute(
+            text("UPDATE calls SET caller_id_hidden = true, lead_id = :l WHERE id = :c"),
+            {"l": lead_id, "c": call_id},
+        )
+    return call_id
+
+
+async def test_a_forward_showing_the_business_number_is_the_caller_who_gave_their_number() -> None:
+    tenant_id, agent_id, slug = await _tenant()
+    business = _phone()
+    first, second = _phone(), _phone()
+    await _forwarded_call(tenant_id, agent_id, business=business, given=first)
+    call_id = await _forwarded_call(tenant_id, agent_id, business=business, given=second)
+    owner = await _member(tenant_id, "owner")
+    async with _client() as http:
+        listed = await http.get(BASE, headers=_headers(owner, slug))
+        forgot = await http.post(f"{BASE}/{call_id}/forget", headers=_headers(owner, slug))
+    assert sorted(row["last4"] for row in listed.json()["callers"]) == sorted(
+        [first[-4:], second[-4:]]
+    )
+    assert forgot.status_code == 201, forgot.text
+    async with tenant_session(tenant_id) as session:
+        refs = (
+            (await session.execute(text("SELECT subject_ref FROM deletion_requests")))
+            .scalars()
+            .all()
+        )
+    # Never the business's own number, whose erasure would reach every forwarded call.
+    assert refs == [subject_ref(second)]
+
+
+async def test_a_forward_with_no_number_given_has_no_caller_to_forget() -> None:
+    tenant_id, agent_id, slug = await _tenant()
+    call_id = await _forwarded_call(tenant_id, agent_id, business=_phone(), given=None)
+    owner = await _member(tenant_id, "owner")
+    async with _client() as http:
+        listed = await http.get(BASE, headers=_headers(owner, slug))
+        forgot = await http.post(f"{BASE}/{call_id}/forget", headers=_headers(owner, slug))
+    assert listed.json()["callers"] == []
+    assert forgot.status_code == 404
+    async with tenant_session(tenant_id) as session:
+        filed = (await session.execute(text("SELECT count(*) FROM deletion_requests"))).scalar()
+    assert filed == 0

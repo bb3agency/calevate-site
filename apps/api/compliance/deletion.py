@@ -1138,7 +1138,20 @@ async def refile_erasure_for_late_records(
     commit: the caller's transaction owns the row and the outbox job together, which is
     the property `request_erasure` is built on.
     """
-    candidates = sorted({phone for phone in phones if phone})
+    # The call's live lead is a subject of it too, exactly as `execute_deletion_request`
+    # reaches a call through `lead_id`: a forward that showed the business's own number
+    # (D-746) names its caller only by the call-back number filed as the lead, and an
+    # erasure of that number completing mid-call is otherwise never found again.
+    lead_phone = (
+        await session.execute(
+            text(
+                "SELECT l.phone_e164 FROM calls c JOIN leads l ON l.id = c.lead_id "
+                "WHERE c.id = :cid AND l.deleted_at IS NULL"
+            ),
+            {"cid": call_id},
+        )
+    ).scalar()
+    candidates = sorted({phone for phone in (*phones, lead_phone) if phone})
     if not candidates:
         return None
     # ONE ROUND TRIP, AND THE REF COMES BACK WITH THE ROW. This used to select only

@@ -3056,12 +3056,15 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # `lead_id` as well as the number columns: a forwarded call that showed the
         # business's own number (`caller_id_hidden`, D-746) carries that number in
         # `from_e164` and reaches this person only through the lead the pipeline filed
-        # under the call-back number they gave.
+        # under the call-back number they gave. For the same reason such a call is not
+        # matched by that `from_e164`: an erasure of the business's own number (often the
+        # owner's mobile) would otherwise destroy every forwarded caller's conversation.
         calls = (
             (
                 await session.execute(
                     text(
-                        "SELECT id FROM calls WHERE from_e164 = :phone OR to_e164 = :phone "
+                        "SELECT id FROM calls WHERE (from_e164 = :phone AND NOT caller_id_hidden) "
+                        "OR to_e164 = :phone "
                         "OR erased_subject_ref = :ref OR lead_id = ANY(:leads)"
                     ),
                     {"phone": phone, "ref": subject_handle, "leads": list(leads)},
