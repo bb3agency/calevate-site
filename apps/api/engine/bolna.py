@@ -35,6 +35,7 @@ WHAT SHAPES THIS ADAPTER
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import math
@@ -200,9 +201,12 @@ _STATUS_MAP: Final[dict[str, CallStatus]] = {
 _TERMINAL_RAW: Final = frozenset(
     {"completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"}
 )
-#: Our statuses of a dial that has left the queue: the phone rang or is ringing.
-_RANG: Final[frozenset[CallStatus]] = frozenset(
-    {"ringing", "in_progress", "completed", "no_answer", "busy", "voicemail"}
+#: Calls not yet handed to the phone company, the only ones the stop route acts on: it
+#: cancels "pending calls before they are executed" (`api-reference/calls/stop_call.md`).
+_UNDIALLED: Final = frozenset({"scheduled", "prepared", "queued", "rescheduled"})
+#: Calls whose dialling had started (`api-reference/errors.md`, "Execution status enum").
+_DIALLED: Final = frozenset(
+    {"initiated", "ringing", "in-progress", "call-disconnected", "completed", "no-answer", "busy"}
 )
 #: What a `termination_reason` says about a call whatever its `status` (a rejected call can
 #: still arrive as `completed`): `post-call/termination-reasons.md`, read 2 Dec 2026.
@@ -284,8 +288,9 @@ _SPEAKERS: Final[dict[str, Speaker]] = {"assistant": "agent", "user": "caller"}
 _PAGE_SIZE: Final = 50
 _MAX_PAGES: Final = 40
 _VOICE_PAGE_SIZE: Final = 100
-#: "The range between them cannot exceed 7 days" (`executions/get_executions.md`).
-_LISTING_STEP: Final = timedelta(days=7)
+#: "The range between them cannot exceed 7 days" (`executions/get_executions.md`), less the
+#: two milliseconds `_listing_moment` may widen a window by.
+_LISTING_STEP: Final = timedelta(days=7) - timedelta(milliseconds=2)
 #: How far from the moment we minted its id a call we placed can have been created: their clock
 #: and ours may differ, and a dial is given up on in seconds.
 _PLACED_BEFORE: Final = timedelta(minutes=2)
@@ -343,6 +348,24 @@ _VOICE_BUFFER: Final = 150
 #: asks for (`bolna_actions`). Ours alone, so it comes off again when the prompt is read back.
 EXECUTION_VARIABLE: Final = "execution_id"
 _CALL_ID_LINE: Final = f"\nCall id, for tools only, never said: {{{EXECUTION_VARIABLE}}}"
+#: The names Bolna fills on every call itself (`prompting/using-context.md`, "System
+#: variables"). A list column of a client's with one of these names is not sent: which value
+#: a call would then read is not documented, and `execution_id` is what every tool asks for.
+#: `timezone` is not here because the page asks for it in `user_data`.
+_SYSTEM_VARIABLES: Final = frozenset(
+    {
+        "agent_id",
+        EXECUTION_VARIABLE,
+        "call_sid",
+        "from_number",
+        "to_number",
+        "current_date",
+        "current_time",
+    }
+)
+#: How long to wait before saving again when Bolna answers that another save of the agent is
+#: still in progress (`409`, "Please retry": `agent/v2/versions/create.md`, `update.md`).
+_BUSY_WAITS_S: Final = (1.0, 2.0, 4.0)
 
 #: The phone companies Bolna sells numbers of (`phone-numbers/search.md` and `buy.md`,
 #: `provider`). A number on any other is bought from the company itself and listed by Bolna once
@@ -497,6 +520,21 @@ def _held(setting: str) -> bool:
 
 def _saved_key() -> str | None:
     return (get_settings().bolna_api_key or "").strip() or None
+
+
+def call_values(values: Mapping[str, str]) -> dict[str, str]:
+    """`values` without the names Bolna fills itself, for a dial's `user_data` and a caller
+    lookup's answer."""
+    return {key: value for key, value in values.items() if key not in _SYSTEM_VARIABLES}
+
+
+def _listing_moment(moment: datetime, *, upper: bool) -> str:
+    """A bound of an execution listing in the form the page gives: UTC, milliseconds, `Z`
+    (`executions/get_executions.md`, "Date filtering"). The page's millisecond is coarser than
+    a call's `created_at`, so the window is widened to whole milliseconds rather than cut: a
+    call made in the last one is in it, which `find_placed_call` relies on."""
+    utc = moment.astimezone(UTC) + timedelta(microseconds=999 if upper else 0)
+    return f"{utc:%Y-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
 
 
 def _our_call_id(document: bytes | None) -> str | None:
@@ -1278,11 +1316,11 @@ class BolnaEngine:
         pairing no region serves) refuses the whole save, and an agent without a backup is
         better than no agent, so it is saved once more without any and an operator is told."""
         try:
-            return await self.request(method, path, route=route, json=body)
+            return await self._save(method, path, route=route, body=body)
         except EngineRejectedError as exc:
             if exc.vendor_status != 400 or not _without_backups(body):
                 raise
-            saved = await self.request(method, path, route=route, json=body)
+            saved = await self._save(method, path, route=route, body=body)
         alert(
             "CORE_LOGIC",
             "engine_backups_refused",
@@ -1292,6 +1330,21 @@ class BolnaEngine:
             episode="bolna:backups",
         )
         return saved
+
+    async def _save(self, method: str, path: str, *, route: str, body: dict[str, Any]) -> Any:
+        """One save, sent again while Bolna answers that an earlier save of the same agent is
+        still being applied. Ours are serialised by `writing_agent`, so the one in progress is
+        the save just before (a version follows its agent's) or one made on Bolna's screen."""
+        waits = iter(_BUSY_WAITS_S)
+        while True:
+            try:
+                return await self.request(method, path, route=route, json=body)
+            except EngineRejectedError as exc:
+                wait = next(waits, None)
+                if exc.vendor_status != 409 or wait is None:
+                    raise
+                log.info("engine_agent_save_busy", extra={"engine": self.name, "route": route})
+                await asyncio.sleep(wait)
 
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         voice = await self._agent_voice(cfg)
@@ -1591,7 +1644,7 @@ class BolnaEngine:
             "recipient_phone_number": to,
             "from_phone_number": ctx.from_e164,
             "user_data": {
-                **variables,
+                **call_values(variables),
                 # The date Bolna adds to every prompt is the zone's named here, and a US one
                 # where none is (`prompting/using-context.md`, "Setting the timezone").
                 **CALL_CLOCK,
@@ -1608,17 +1661,15 @@ class BolnaEngine:
         return named_handle("bolna", handle)
 
     async def end_call(self, call_id: str) -> RecallOutcome:
-        """`POST /call/{id}/stop` stops "a queued or scheduled call" (`calls/stop_call.md`), so it
-        is sent only for one of those. A dial that has started is answered from its status
-        without a stop, which would be refused and read as a recall that failed."""
+        """`POST /call/{id}/stop` stops a call still waiting to be dialled, and only that
+        (`calls/stop_call.md`), so it is asked of nothing else. A call whose dialling began
+        rang; one that ended some other way before ringing was not stopped by us, and whether
+        it rang is not said."""
         raw = vendor_id(call_id)
         current = await self.get_execution(call_id)
-        if current.raw_status == "stopped":
-            return RecallOutcome.PREVENTED
-        if current.status in _RANG:
+        if current.raw_status in _DIALLED:
             return RecallOutcome.ALREADY_RUNNING
-        if current.terminal:
-            # Ended before it rang, by something other than a stop: nothing of ours caught it.
+        if current.raw_status not in _UNDIALLED:
             return RecallOutcome.UNKNOWN
         data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
@@ -1880,8 +1931,8 @@ class BolnaEngine:
                 f"/v2/agent/{raw}/executions",
                 route="/v2/agent/{id}/executions",
                 params={
-                    "from": start.isoformat(),
-                    "to": until.isoformat(),
+                    "from": _listing_moment(start, upper=False),
+                    "to": _listing_moment(until, upper=True),
                     "page_number": page,
                     "page_size": _PAGE_SIZE,
                     **filters,
@@ -2072,6 +2123,10 @@ class BolnaEngine:
             e164, raw = _text(row.get("phone_number")), _text(row.get("id"))
             if e164 is None or raw is None or not e164.startswith("+"):
                 continue
+            if row.get("telephony_provider") == "whatsapp":
+                # Listed beside the phone lines once calling is on (`phone-numbers/get_all.md`),
+                # and an agent linked to one answers WhatsApp calls (`inbound/agent.md`).
+                continue
             agent = _text(row.get("agent_id"))
             held.append(
                 ProvisionedNumber(
@@ -2101,7 +2156,10 @@ class BolnaEngine:
             )
             for trunk in _rows(payload, "trunks")
             for row in _rows(trunk, "numbers")
-            if (e164 := _text(row.get("e164")) or "").startswith("+")
+            # A number carries `is_deleted` (`trunks/list.md`, `TrunkNumber`); only trunks are
+            # said to be left out once deleted.
+            if row.get("is_deleted") is not True
+            and (e164 := _text(row.get("e164")) or "").startswith("+")
             and (raw := _text(row.get("id"))) is not None
         ]
 
@@ -2270,7 +2328,9 @@ class BolnaEngine:
             (p for p in _rows(listing, "providers") if _text(p.get("slug")) == provider), None
         )
         provider_id = _text(row.get("id")) if row is not None else None
-        if row is None or provider_id is None:
+        # Every provider is listed whatever the language; `is_supported` says whether it
+        # speaks this one (`voice/get_providers.md`).
+        if row is None or provider_id is None or row.get("is_supported") is False:
             return [], True
         found: list[tuple[str, dict[str, Any]]] = []
         whole = True

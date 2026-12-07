@@ -74,7 +74,9 @@ wallet and a lost answer; an agent changed on Bolna's screen; erasure.
 
 Only a real account can prove:
 
-- which storage address a recording redirects to, and how long its link lasts;
+- which storage address a recording redirects to, and how long its link lasts. The page says the
+  endpoint "returns" a link that expires in 24 hours (`changelog/may-2026.md`), not whether as a
+  redirect or in a body; we follow a redirect only;
 - whether the hosted version fills `{"$var": name}` in a tool's request, as its source does;
 - whether Bolna names our own keys in a call's cost the way its example does;
 - whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
@@ -86,6 +88,24 @@ Only a real account can prove:
 - that the account's phone number masking is off. With it on, `user_number` arrives as
   `+919*******10` (`agnost.md`, "Phone number masking"); an in-call opt-out reads the phone
   company's number first, but whether the caller lookup's `contact_number` and `telephony_data`
-  are masked too is not said, and a masked caller is a stranger to the lookup.
+  are masked too is not said, and a masked caller is a stranger to the lookup;
+- what a caller hears after switching language: each language's entry may carry its own
+  `system_prompt` and ours carry none, so the agent's own prompt (with its truthful answers)
+  should stay in force, but `customizations/multilingual-config-reference.md` does not say what an
+  entry without one runs on. Ask a test call a question in the second language, then whether it
+  is an AI;
+- whether `hangup_after_silence: 0` means "never", as Bolna's open source reads it. The reference
+  gives only a default of 10 seconds (`api-reference/agent/v2/create.md`, `ConversationConfig`),
+  and an agent with no silence limit set is sent 0. Stay silent on a test call for a minute;
+- whether `wallet` in `GET /user/me` is dollars, as the low-wallet alarm reads it: `user/info.md`
+  names no unit, and every cost on a call is in cents (`post-call/execution-payload.md`). Compare
+  it with the balance on Bolna's Account page;
+- whether `stopped` means a call that never rang: the status list says "Manually stopped via API"
+  (`api-reference/errors.md`) and the execution page "Call stopped mid-execution"
+  (`executions/get_execution.md`), so a stop is counted as prevented only from the stop route's own
+  answer;
+- on a SIP trunk, who answers a number we took off its agent: the trunk's
+  `default_inbound_agent_id`, when one is set on Bolna's screen (`trunks/assign_agent.md`). Leave
+  it empty on every trunk.
 
 Check each on the first test calls (`engine-switch.md`, Try one agent).

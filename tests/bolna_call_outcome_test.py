@@ -87,7 +87,9 @@ def _held(double: BolnaDouble, status: str) -> str:
         ("ringing", RecallOutcome.ALREADY_RUNNING, False),
         ("in-progress", RecallOutcome.ALREADY_RUNNING, False),
         ("no-answer", RecallOutcome.ALREADY_RUNNING, False),
-        ("stopped", RecallOutcome.PREVENTED, False),
+        # "Manually stopped via API" (`errors.md`) and "stopped mid-execution"
+        # (`get_execution.md`) disagree on whether it rang, so it is not read as prevented.
+        ("stopped", RecallOutcome.UNKNOWN, False),
         ("balance-low", RecallOutcome.UNKNOWN, False),
     ],
 )
