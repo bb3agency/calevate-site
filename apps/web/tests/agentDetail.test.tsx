@@ -1685,6 +1685,36 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
     expect(screen.getByRole("button", { name: "Bring it back" })).toBeTruthy();
   });
 
+  it("brings it back only through the set-up, and shows a refused one inline (restore republishes)", async () => {
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        ...DELETED,
+        "POST /v1/agents/agent-1/restore": problem(503, {
+          type: "urn:calevate:agents/engine_unavailable",
+          title: "The calling system did not answer",
+          detail: "We could not set this agent up again just now.",
+          remediation: "Try again in a minute.",
+        }),
+      }),
+    );
+
+    const restore = await screen.findByRole("button", { name: "Bring it back" });
+    expect(document.body.textContent).toContain("ready to try in the chat");
+    await waitFor(() => expect(restore.hasAttribute("disabled")).toBe(false));
+    await act(async () => {
+      fireEvent.click(restore);
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not set this agent up again just now.");
+    expect(alert.textContent).toContain("Try again in a minute.");
+    expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/restore"))).toBe(true);
+    // Still deleted: nothing on the page claims the agent is back.
+    expect(screen.getAllByText("Deleted").length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain("Agent brought back");
+  });
+
   it("still READS: the badge and what it was are on the page", async () => {
     // Deleting keeps the history — that is the whole reason the server archives rather
     // than erases — so a guard that hid the record would be a worse defect than the one
