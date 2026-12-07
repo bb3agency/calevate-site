@@ -156,9 +156,11 @@ builder_cache_flag() {
 reclaim_routine() {
   local project=${1:-calevate}
   log "reclaim tier 0: stopped containers ($project), dangling images, build cache -> $BUILD_CACHE_KEEP"
-  docker container prune --force --filter "label=com.docker.compose.project=$project" >/dev/null
-  docker image prune --force >/dev/null
-  docker builder prune --force "$(builder_cache_flag)" "$BUILD_CACHE_KEEP" >/dev/null
+  # `|| return 1` on each: the hygiene job calls this inside `if`, where bash suspends
+  # errexit for the whole body and only the LAST command's status would reach it.
+  docker container prune --force --filter "label=com.docker.compose.project=$project" >/dev/null || return 1
+  docker image prune --force >/dev/null || return 1
+  docker builder prune --force "$(builder_cache_flag)" "$BUILD_CACHE_KEEP" >/dev/null || return 1
 }
 
 # --- the per-commit tag cap ---------------------------------------------------------------
@@ -231,7 +233,7 @@ reclaim_for_build() {
   fi
 
   warn "reclaim tier 2: dropping per-commit app images except the newest. THE CHEAP
-     ROLLBACK IS GONE after this — 'git checkout <sha> && vps-deploy.sh --all --no-pull'
+     ROLLBACK IS GONE after this — 'vps-deploy.sh --checkout <sha> --all'
      will rebuild rather than reuse an image (DEPLOYMENT §4 step 6)."
   reclaim_app_image_tags "$repo" 1
   free=$(reclaim_free_gb "$root")

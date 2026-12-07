@@ -39,10 +39,11 @@ HYGIENE = REPO_ROOT / "scripts" / "deploy" / "host-hygiene.sh"
 DEPLOY = REPO_ROOT / "scripts" / "vps-deploy.sh"
 SUDOERS = REPO_ROOT / "infra" / "privileged" / "sudoers.d" / "calevate-deploy"
 NGINX_APPLY = REPO_ROOT / "infra" / "privileged" / "sbin" / "calevate-nginx-apply"
+PREDEPLOY_BACKUP = REPO_ROOT / "infra" / "privileged" / "sbin" / "calevate-predeploy-backup"
 HYGIENE_SERVICE = REPO_ROOT / "infra" / "hygiene" / "systemd" / "calevate-hygiene.service"
 HYGIENE_TIMER = REPO_ROOT / "infra" / "hygiene" / "systemd" / "calevate-hygiene.timer"
 
-SHELL_FILES = [RECLAIM, LOCK, HYGIENE, NGINX_APPLY]
+SHELL_FILES = [RECLAIM, LOCK, HYGIENE, NGINX_APPLY, PREDEPLOY_BACKUP]
 
 
 def _strip_comments(text: str) -> str:
@@ -65,10 +66,10 @@ def _strip_comments(text: str) -> str:
 def test_shell_parses(script: Path) -> None:
     """`bash -n` on every script this change added.
 
-    `calevate-nginx-apply` needs this more than the rest: CI's shell job globs `*.sh`
-    (`.github/workflows/ci.yml`) and that file deliberately has no extension, because the
-    sudoers policy names its installed path and a repository name that differs from the
-    installed name is a trap. So this test is its only parse gate.
+    The two root scripts under `infra/privileged/sbin/` deliberately have no extension,
+    because the sudoers policy names their installed paths and a repository name that
+    differs from the installed name is a trap. CI's shell job selects them by path beside
+    `*.sh` (`tests/ci_shell_coverage_test.py` holds that); this runs the parse here too.
     """
     subprocess.run(["bash", "-n", str(script)], check=True, capture_output=True)
 
@@ -283,6 +284,27 @@ def test_hygiene_reports_a_step_failure_rather_than_swallowing_it() -> None:
     body = _strip_comments(HYGIENE.read_text(encoding="utf-8"))
     assert "FAILED_STEPS" in body
     assert "exit 1" in body
+
+
+@requires_posix_shell
+def test_a_failed_prune_in_tier_0_is_reported_to_a_caller_that_asks() -> None:
+    """The hygiene job calls `reclaim_routine` inside `run_step`'s `if`, where bash
+    suspends errexit for the whole body: a container prune that failed used to be hidden
+    behind a build-cache prune that succeeded, and the step reported clean."""
+    out = _sourced(
+        RECLAIM,
+        script="""
+docker() {
+  case "$1 $2" in
+    "container prune") return 1 ;;
+    *) return 0 ;;
+  esac
+}
+log() { :; }
+if reclaim_routine calevate; then echo REPORTED_CLEAN; else echo REPORTED_FAILED; fi
+""",
+    )
+    assert out.strip() == "REPORTED_FAILED"
 
 
 def test_hygiene_alerts_through_the_one_existing_seam() -> None:

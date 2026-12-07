@@ -651,9 +651,13 @@ jobs:
 
       - name: Every shell script parses
         # `bash -n` is a parse, not a run — nothing here executes a deploy.
+        # `infra/privileged/sbin/*` by path: the root scripts carry no extension because the
+        # sudoers policy names their installed paths, so `*.sh` alone never saw the two
+        # scripts that run as root. `tests/ci_shell_coverage_test.py` holds both selections
+        # to every tracked file with a shell shebang.
         run: |
           set -euo pipefail
-          mapfile -t scripts < <(git ls-files '*.sh')
+          mapfile -t scripts < <(git ls-files '*.sh' 'infra/privileged/sbin/*')
           printf 'checking %d shell script(s)\n' "${#scripts[@]}"
           for script in "${scripts[@]}"; do bash -n "$script"; done
 
@@ -663,7 +667,7 @@ jobs:
         # `envsubst` variable list, and a `jq` filter). Gating on `info` would mean
         # decorating correct lines with disable comments to keep a check quiet, which is
         # how a check starts being edited around instead of read.
-        run: shellcheck -S warning $(git ls-files '*.sh')
+        run: shellcheck -S warning $(git ls-files '*.sh' 'infra/privileged/sbin/*')
 
       - name: Every compose file is valid and addresses a project of its own
         # `config` is client-side: it interpolates, merges and validates without a
