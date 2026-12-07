@@ -1725,7 +1725,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
     );
 
     const restore = await screen.findByRole("button", { name: "Bring it back" });
-    expect(document.body.textContent).toContain("ready to try in the chat");
+    expect(document.body.textContent).toContain("comes back switched off");
     await waitFor(() => expect(restore.hasAttribute("disabled")).toBe(false));
     await act(async () => {
       fireEvent.click(restore);

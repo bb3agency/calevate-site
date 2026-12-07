@@ -111,7 +111,7 @@ describe("the client's line protection screen", () => {
         },
       }),
     );
-    expect(await screen.findByText(/A badly broken agent may not manage it/)).toBeTruthy();
+    expect(await screen.findByText(/it tries to pass callers to this phone/)).toBeTruthy();
     expect(screen.queryByText("If your agent stops, callers ring this phone.")).toBeNull();
   });
 

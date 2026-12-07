@@ -154,7 +154,7 @@ function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
       <div className="space-y-8">
         <AgentHeader agent={agent} slug={slug} />
         <p className="max-w-prose text-sm text-ink-muted">
-          Read-only while deleted. It comes back switched off, set up again and ready to try in the chat.
+          Read-only while deleted. It comes back switched off.
         </p>
         <DeletedAgentBody agent={agent} slug={slug} />
       </div>

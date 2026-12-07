@@ -143,7 +143,7 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
     // owner's own move.
     busy: "Setting it up again…",
     done: "Agent brought back, ready to try in the chat",
-    hint: "It comes back set up and switched off, ready to try in the chat.",
+    hint: "It comes back switched off, ready to try in the chat.",
     icon: Undo2,
   },
 };
