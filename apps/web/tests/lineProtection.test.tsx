@@ -64,7 +64,12 @@ function routes(over: Routes = {}): Routes {
   return {
     "/v1/me": ME,
     "/v1/healer/incidents?days=30&limit=20": { open: 1, items: [INCIDENT] },
-    "/v1/healer/fallback-phone": { phone_e164: null, updated_at: null, forwarding_supported: true },
+    "/v1/healer/fallback-phone": {
+      phone_e164: null,
+      updated_at: null,
+      forwarding_supported: true,
+      forwarding_best_effort: false,
+    },
     "/v1/healer/proposals?days=30&limit=20": { pending: 1, items: [PROPOSAL] },
     ...over,
   };
@@ -94,6 +99,22 @@ describe("the client's line protection screen", () => {
     );
   });
 
+  it("says when callers are passed on by the agent itself, which a broken one may not do", async () => {
+    await renderClientPage(
+      <LineProtectionPage />,
+      routes({
+        "/v1/healer/fallback-phone": {
+          phone_e164: null,
+          updated_at: null,
+          forwarding_supported: true,
+          forwarding_best_effort: true,
+        },
+      }),
+    );
+    expect(await screen.findByText(/A badly broken agent may not manage it/)).toBeTruthy();
+    expect(screen.queryByText("If your agent stops, callers ring this phone.")).toBeNull();
+  });
+
   it("refuses a number that is not an Indian mobile before sending it", async () => {
     const { calls } = await renderClientPage(<LineProtectionPage />, routes());
     const input = await screen.findByLabelText("Indian mobile number");
@@ -111,6 +132,7 @@ describe("the client's line protection screen", () => {
           phone_e164: "+919876543210",
           updated_at: "2026-10-09T05:00:00Z",
           forwarding_supported: true,
+          forwarding_best_effort: false,
         },
       }),
     );

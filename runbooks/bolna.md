@@ -11,7 +11,11 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
   "regardless of other configuration settings" (`enterprise/indian-server-configuration.md`), and we
   connect three. Whether an Indian number may be carried that way is OPERATIONS gate E-8. Our own loop
   in Mumbai does not raise the question.
-- **It has no way to delete one call** through its API (gate E-4).
+- **It has no way to delete one call** through its API (gate E-4). Our erasure job writes to its
+  support for us; an operator records the answer.
+- **A connected call can be ended, and a held line forwarded by the phone company, only on numbers
+  of our own Plivo account.** On numbers Bolna rents the End call button is not shown, and a broken
+  agent's callers are handed over by the agent itself, which a broken agent may not do.
 
 ## Set it up
 
@@ -24,6 +28,9 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
    one missing, Bolna uses and bills its own.
 4. The phone line. Either connect our Plivo or Exotel account under Integrations in Bolna
    (`carriers.md`), or let Bolna rent numbers. Set **Phone carrier Bolna uses** in our console to match.
+   With Plivo, save the same Plivo account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` in our console:
+   they are what ends a connected call from the screen and forwards a held line. A different Plivo
+   account there reaches none of Bolna's calls.
    An Indian number needs the business's documents approved first.
 5. Set **Simultaneous calls on the Bolna account** to the total concurrency on Bolna's Account page.
 6. Set **Tell us when the Bolna wallet is low**, in dollars. It is read every hour; 0 switches it off.
@@ -40,6 +47,8 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
 | `bolna_call_limit_lower` | Total concurrency on Bolna's Account page | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more |
 | `engine_own_key_not_used` | Settings, Integrations in Bolna | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
+| `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
+| `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops/vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then check Bolna's Integrations page |
 | Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Where Bolna's call events come from** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
@@ -53,11 +62,34 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 Make the new key in Bolna, save it in our console, press Test, then delete the old one in Bolna. The next
 request uses the new one. Nothing is restarted.
 
+## Ending a call from the screen
+
+A test call's End call button asks Bolna for the call (`GET /executions/{id}`). Still waiting to ring:
+Bolna stops it. Ringing or connected on a number of our own Plivo account (`hosted_telephony` false,
+`provider` plivo): Plivo hangs it up by the id the call names (`provider_call_id`). Anything else is
+refused with "Hang up on your phone", and the button is not shown for calls rung from a number Bolna
+rents. If the call does not name its Plivo id yet, the owner is told to try again in a few seconds.
+
+## Line protection
+
+When the healer holds a broken agent's line and the client has a backup phone:
+
+- **Every number of the agent's on our own Plivo account** is pointed at an application of ours,
+  `calevate-hold-<the number's digits>`, whose answer rings the backup phone. The application's answer
+  URL keeps, as `was`, the Plivo application the number answered through before; when the line is
+  given back the number is pointed at that one again and the hold application is deleted. If it fails,
+  `healer_carrier_forward_not_restored` pages and the line stays held until it succeeds. By hand: point
+  the number at the `was` application in Plivo's console and delete the `calevate-hold-` application.
+- **The agent itself** is told to greet the caller, give the notices and hand over at once with Bolna's
+  transfer tool. This covers numbers Bolna rents and Exotel numbers. It is best effort: a broken model
+  may not call the tool. The client's screen says so. The next publish puts the agent back as it was.
+
 ## Someone asks to be erased
 
-Our own copies are erased by the ordinary job. For Bolna's copy, write to support@bolna.ai with the call
-ids (the part after `bolna:`), and record their answer in the request. It is not done until they say so in
-writing (`processor-erasure.md`).
+Our own copies are erased by the ordinary job. For Bolna's copy the job emails support@bolna.ai the call
+ids (the part after `bolna:`) itself, once (`getting-help.md`, "General Support"). Watch the Reply-To
+mailbox for their answer and record it on `/admin/ops/vendor-deletions`. It is not done until they say so
+in writing (`processor-erasure.md`).
 
 ## Prove the whole path without Bolna
 
@@ -70,7 +102,8 @@ proved and removes everything it made. `--list` names the parts, `--only campaig
 
 It proves: the keys and Check now; a call in and a call out, to the rupee; events that come early, late,
 twice or never; in-call actions, opt-out and a hand-over; numbers; a campaign; a busy Bolna, an empty
-wallet and a lost answer; an agent changed on Bolna's screen; erasure.
+wallet and a lost answer; an agent changed on Bolna's screen; erasure and its emailed request; ending a
+connected test call.
 
 Only a real account can prove:
 
@@ -79,6 +112,19 @@ Only a real account can prove:
 - whether Bolna names our own keys in a call's cost the way its example does;
 - whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
   that leg out;
-- whether a second number on one Exotel account maps to its own agent.
+- whether a second number on one Exotel account maps to its own agent;
+- whether `telephony_data.provider_call_id` is filled while a call rings or talks, or only once it ends,
+  and whether on Plivo it is the call's `CallUUID` that "Hang Up a Call" takes (until then End call may
+  say "try again" for the whole call);
+- whether `hosted_telephony` is `false` on a call on a number of our own connected Plivo account;
+- what Plivo's `application` reads on a number Bolna answers on our account (an application, or a
+  Zentrunk trunk, which the hold leaves alone), whether pointing it back restores Bolna's answering, and
+  whether a publish (`/inbound/setup`) re-points the number by itself during a hold;
+- whether Plivo shows the caller's own number to the backup phone on a forwarded call, as its `<Dial>`
+  default says;
+- whether Bolna's support acts on an emailed deletion request naming execution ids, and answers in
+  writing;
+- whether Bolna fills in, or rewrites, any setting we send so that the drift check reports it every half
+  hour (`engine_agent_settings_repaired` naming the same agent each time).
 
 Check each on the first test calls (`engine-switch.md`, Try one agent).

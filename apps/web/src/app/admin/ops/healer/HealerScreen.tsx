@@ -174,6 +174,15 @@ function Overview({ data }: { data: HealerOverview }) {
           </p>
         </NoticeBox>
       )}
+      {data.line_forwarding === "best_effort" && (
+        <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
+          <p className="mt-1">
+            On Bolna, numbers of our own Plivo account are forwarded to the client&apos;s backup
+            phone by Plivo. Every other number reaches the agent, told to hand each caller over at
+            once; a badly broken agent may not, and those callers stay with it.
+          </p>
+        </NoticeBox>
+      )}
       {data.unknown_paused.length > 0 && (
         <NoticeBox tone="warn" title="Some paused playbooks do not exist">
           <p className="mt-1">

@@ -8487,7 +8487,8 @@ export interface paths {
         put?: never;
         /**
          * Put back the opening the test's winner replaced
-         * @description Saved in its own transaction, then put on the calls as any script save is.
+         * @description Saved in its own transaction, then put on the calls through the script Save's own
+         *     put-live: past the script checks, and queued while the engine is not answering.
          */
         post: operations["undo_opening_v1_campaigns__campaign_id__opening_test_undo_post"];
         delete?: never;
@@ -9238,7 +9239,7 @@ export interface paths {
         put?: never;
         /**
          * End one of this campaign's test calls that is still ringing or connected
-         * @description Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the engine cannot end calls.
+         * @description Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the call's engine or line cannot end it, `call_not_endable_yet` when it cannot be ended until it connects.
          */
         post: operations["end_campaign_test_call_v1_campaigns__campaign_id__test_calls__call_id__end_post"];
         delete?: never;
@@ -28357,6 +28358,8 @@ export interface components {
         };
         /** FallbackPhoneOut */
         FallbackPhoneOut: {
+            /** Forwarding Best Effort */
+            forwarding_best_effort: boolean;
             /** Forwarding Supported */
             forwarding_supported: boolean;
             /** Phone E164 */
@@ -29953,6 +29956,11 @@ export interface components {
             enabled: boolean;
             /** Escalated Incidents */
             escalated_incidents: number;
+            /**
+             * Line Forwarding
+             * @enum {string}
+             */
+            line_forwarding: "forwarded" | "best_effort" | "message";
             metrics: components["schemas"]["HealerMetricsOut"];
             /** Open Incidents */
             open_incidents: number;
@@ -45074,6 +45082,12 @@ export interface components {
              * Format: date-time
              */
             due_at: string;
+            /** Email Unconfirmed */
+            email_unconfirmed: boolean;
+            /** Emailed At */
+            emailed_at: string | null;
+            /** Emailed To */
+            emailed_to: string | null;
             /** Holder */
             holder: string;
             /** Note */

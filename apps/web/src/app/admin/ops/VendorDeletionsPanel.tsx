@@ -124,6 +124,7 @@ function scopeWords(row: VendorDeletion): string {
 
 function stateOf(row: VendorDeletion): { text: string; tone: NoticeTone } {
   const late = new Date(row.due_at).getTime() < Date.now();
+  if (row.email_unconfirmed) return { text: "Email may not have gone", tone: "stop" };
   if (row.status === "open") return { text: late ? "Not asked, late" : "Not asked", tone: late ? "stop" : "warn" };
   return { text: late ? "No answer, late" : "Waiting for an answer", tone: late ? "warn" : "neutral" };
 }
@@ -180,6 +181,13 @@ function SentStep({ row }: { row: VendorDeletion }) {
         if (!sent.isPending) sent.mutate(reference);
       }}
     >
+      {row.email_unconfirmed && (
+        <p className="text-meta text-ink-muted">
+          We started emailing this request and could not tell whether it went. Check the sent
+          mail for reference {row.task_id}. If it went, record it as sent; if not, send it
+          yourself first. It is not emailed again by itself.
+        </p>
+      )}
       <label className="block">
         <span className={FIELD_LABEL}>Their ticket number (optional)</span>
         <input
@@ -217,6 +225,7 @@ function AnswerStep({ row, onDone }: { row: VendorDeletion; onDone: () => void }
     >
       <p className="text-meta text-ink-muted">
         Sent {formatISTDate(row.requested_at)}
+        {row.emailed_to ? ` by email to ${row.emailed_to}` : ""}
         {row.vendor_reference ? `, ticket ${row.vendor_reference}` : ""}.
       </p>
       <RadioGroup
