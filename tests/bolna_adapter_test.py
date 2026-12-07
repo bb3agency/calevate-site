@@ -518,7 +518,9 @@ def _read(**changes: Any) -> Any:
         ({"termination_reason": "user_hung_up", "conversation_duration": 0}, "completed"),
         ({"answered_by_voice_mail": True}, "voicemail"),
         ({"termination_reason": "voicemail_reached"}, "voicemail"),
-        ({"status": "call-disconnected", "termination_reason": None}, "completed"),
+        # The line dropped and the outcome has not landed: not an end the row may keep.
+        ({"status": "call-disconnected", "termination_reason": None}, "in_progress"),
+        ({"status": "call-disconnected", "termination_reason": "voicemail_reached"}, "in_progress"),
         ({"status": "some-new-word", "termination_reason": None}, "failed"),
     ],
 )

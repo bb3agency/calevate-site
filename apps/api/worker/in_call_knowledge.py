@@ -34,8 +34,9 @@ log = get_logger(__name__)
 
 #: How long the caller waits for the better answer.
 FULL_SEARCH_S: Final = 0.9
-#: How long after that the words alone may still take. Together inside every engine's patience
-#: (Bolna gives a tool ten seconds) and about a second in all.
+#: How long after that the words alone may still take: about a second in all, inside ThinnestAI's
+#: ten seconds for an action. How long Bolna waits for a tool no page of its docs says
+#: (`runbooks/bolna.md`, what only a real account can prove).
 WORDS_SEARCH_S: Final = 0.6
 #: When a search nobody is waiting for any more gives its database connection back.
 ABANDON_S: Final = 4.0

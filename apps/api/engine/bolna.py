@@ -183,7 +183,10 @@ _STATUS_MAP: Final[dict[str, CallStatus]] = {
     "initiated": "ringing",
     "ringing": "ringing",
     "in-progress": "in_progress",
-    "call-disconnected": "completed",
+    # "Soft terminal: line dropped, data still finalizing; `completed` follows". Filed as ended,
+    # it is final to the call row's upsert, which lets only `completed` replace an ended status,
+    # so a voicemail or an unanswered call that passed through it stayed `completed`.
+    "call-disconnected": "in_progress",
     "completed": "completed",
     "no-answer": "no_answer",
     "busy": "busy",
@@ -196,6 +199,10 @@ _STATUS_MAP: Final[dict[str, CallStatus]] = {
 #: `call-disconnected` is absent on purpose: the line dropped, the figures have not landed.
 _TERMINAL_RAW: Final = frozenset(
     {"completed", "no-answer", "busy", "failed", "canceled", "stopped", "error", "balance-low"}
+)
+#: Our statuses of a dial that has left the queue: the phone rang or is ringing.
+_RANG: Final[frozenset[CallStatus]] = frozenset(
+    {"ringing", "in_progress", "completed", "no_answer", "busy", "voicemail"}
 )
 #: What a `termination_reason` says about a call whatever its `status` (a rejected call can
 #: still arrive as `completed`): `post-call/termination-reasons.md`, read 2 Dec 2026.
@@ -226,6 +233,18 @@ _STATUS_OF_REASON: Final[dict[str, CallStatus]] = {
 #: Ends that are our set-up or our balance, so every later call meets them too.
 _ACCOUNT_REASONS: Final = frozenset(
     {"insufficient_balance", "provider_account_balance", "account_suspended", "caller_id_rejected"}
+)
+#: "Never dialed: the call was refused before it was placed" (`post-call/termination-reasons.md`).
+#: Nobody was rung, so the call spends none of the person's attempts and none of their day.
+_NEVER_DIALED: Final = _ACCOUNT_REASONS | frozenset(
+    {
+        "rate_limited",
+        "concurrency_limit_reached",
+        "inbound_not_allowed",
+        "provider_error",
+        "platform_error",
+        "canceled_via_api",
+    }
 )
 #: Ends that say a person (or a machine) picked up, whatever the length.
 _REACHED_REASONS: Final = frozenset(
@@ -962,7 +981,7 @@ def our_status(raw: str, reason: str | None, *, talked_s: int | None = None) -> 
     it is live there is none. A call that ended with no conversation and no reason that says
     somebody picked up reached nobody, however it is filed."""
     stated = _STATUS_OF_REASON.get(reason or "")
-    if stated is not None and raw in _TERMINAL_RAW | {"call-disconnected"}:
+    if stated is not None and raw in _TERMINAL_RAW:
         return stated
     if raw == "completed" and talked_s == 0 and reason not in _REACHED_REASONS:
         return "no_answer"
@@ -1585,12 +1604,18 @@ class BolnaEngine:
         return named_handle("bolna", handle)
 
     async def end_call(self, call_id: str) -> RecallOutcome:
-        """`POST /call/{id}/stop` stops a queued call (`calls/stop_call.md`). One already
-        talking is left alone, for the reason `VoiceEngine.end_call` gives."""
+        """`POST /call/{id}/stop` stops "a queued or scheduled call" (`calls/stop_call.md`), so it
+        is sent only for one of those. A dial that has started is answered from its status
+        without a stop, which would be refused and read as a recall that failed."""
         raw = vendor_id(call_id)
         current = await self.get_execution(call_id)
-        if current.status in ("in_progress", "completed"):
+        if current.raw_status == "stopped":
+            return RecallOutcome.PREVENTED
+        if current.status in _RANG:
             return RecallOutcome.ALREADY_RUNNING
+        if current.terminal:
+            # Ended before it rang, by something other than a stop: nothing of ours caught it.
+            return RecallOutcome.UNKNOWN
         data = await self.request("POST", f"/call/{raw}/stop", route="/call/{id}/stop")
         stopped = (_text(data.get("status")) or "").lower() == "stopped"
         return RecallOutcome.PREVENTED if stopped else RecallOutcome.UNKNOWN
@@ -1708,7 +1733,7 @@ class BolnaEngine:
             llm_usage=parse_llm_usage(usage),
             backup_usage=parse_backup_usage(usage),
             tts_characters=_int(usage.get("synthesizer_characters")),
-            not_placed_reason="refused" if reason in _ACCOUNT_REASONS else None,
+            not_placed_reason="refused" if reason in _NEVER_DIALED else None,
             handoff=handoff,
             engine=self.name,
         )

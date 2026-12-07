@@ -368,8 +368,11 @@ class BolnaActions:
             # Filed with the call only once its line is up; a call of ours says so itself.
             direction = "outbound" if reference is not None else "inbound"
         agent = row.get("agent_id")
-        person = row.get("user_number") or telephony.get(
-            "from_number" if direction == "inbound" else "to_number"
+        # The phone company's own number first, as `BolnaEngine._snapshot` reads it: with the
+        # account's phone number masking on, `user_number` arrives as `+919*******10`
+        # (`agnost.md`, "Phone number masking"), and an opt-out could not name the caller.
+        person = telephony.get("from_number" if direction == "inbound" else "to_number") or row.get(
+            "user_number"
         )
         status = str(row.get("status") or "")
         return LiveCall(

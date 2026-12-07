@@ -210,6 +210,29 @@ async def test_a_caller_on_bolna_is_taken_off_the_list_by_their_own_number(
         assert held == "inbound"
 
 
+async def test_an_opt_out_names_the_caller_when_the_account_masks_numbers(
+    vendor: BolnaDouble,
+) -> None:
+    """With phone number masking on, `user_number` is `+919*******10` (`agnost.md`); the phone
+    company's own number is the caller's."""
+    tenant_id, _agent, ref, secret = await _published(vendor)
+    call = _on_the_line(
+        vendor,
+        ref,
+        "+919*******04",
+        telephony_data={"call_type": "inbound", "from_number": "+919876512204"},
+    )
+    answer = await _post("opt-out", ref, secret, {"call_id": call})
+    assert answer.json()["status"] == "recorded"
+    async with tenant_session(tenant_id) as session:
+        numbers = (
+            await session.execute(
+                text("SELECT phone_e164 FROM dnc_list WHERE tenant_id = :t"), {"t": tenant_id}
+            )
+        ).scalars()
+        assert list(numbers) == ["+919876512204"]
+
+
 async def test_one_agents_secret_cannot_act_on_another_agents_call(vendor: BolnaDouble) -> None:
     _ta, _aa, ref_a, secret_a = await _published(vendor)
     _tb, _ab, ref_b, _secret_b = await _published(vendor)

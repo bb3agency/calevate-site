@@ -79,6 +79,13 @@ Only a real account can prove:
 - whether Bolna names our own keys in a call's cost the way its example does;
 - whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
   that leg out;
-- whether a second number on one Exotel account maps to its own agent.
+- whether a second number on one Exotel account maps to its own agent;
+- how long Bolna waits for a tool's answer before the agent goes on without it: no page says. A client's
+  own action is answered inside about eight seconds (two to read the live call, six for the action),
+  and a knowledge search inside about a second and a half;
+- that the account's phone number masking is off. With it on, `user_number` arrives as
+  `+919*******10` (`agnost.md`, "Phone number masking"); an in-call opt-out reads the phone
+  company's number first, but whether the caller lookup's `contact_number` and `telephony_data`
+  are masked too is not said, and a masked caller is a stranger to the lookup.
 
 Check each on the first test calls (`engine-switch.md`, Try one agent).
