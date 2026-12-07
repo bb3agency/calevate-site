@@ -957,7 +957,15 @@ async def care(world: World) -> None:
     asked = (await world.operator.ask("GET", "/v1/ops/vendor-deletions"))["waiting"]
     mine = [one for one in asked if one["tenant_id"] == str(client.tenant)]
     same("who must be asked", [(o["holder"], o["vendor_refs"]) for o in mine], [("Bolna", [call])])
-    world.ok("a person is erased here, and an operator is told which call to ask Bolna about")
+
+    async def emailed() -> dict[str, Any] | None:
+        listed = (await world.operator.ask("GET", "/v1/ops/vendor-deletions"))["waiting"]
+        row = next(o for o in listed if o["tenant_id"] == str(client.tenant))
+        return dict(row) if row["emailed_at"] else None
+
+    letter = await until("Bolna was written to", emailed)
+    same("written to", (letter["emailed_to"], letter["status"]), ("support@bolna.ai", "requested"))
+    world.ok("a person is erased here, and Bolna is written to with the call's id")
 
 
 async def repairs(world: World) -> None:

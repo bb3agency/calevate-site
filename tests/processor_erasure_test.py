@@ -824,6 +824,15 @@ async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_tas
         )
         # Code that settles the other platform's half can never close this one.
         assert not await settle_voice_engine_task(session, task_id=held.scalar_one())
+        # The letter to that platform is owed in the erasure's own transaction.
+        letters = await session.execute(
+            text(
+                "SELECT payload->>'engine' FROM outbox_messages "
+                "WHERE job = 'send_engine_erasure_request' AND payload->>'request_id' = :r"
+            ),
+            {"r": str(request_id)},
+        )
+        assert letters.scalars().all() == ["bolna"]
     assert [tuple(row) for row in tasks.all()] == [
         ("voice_engine", "open", [deletable]),
         ("voice_engine_manual", "open", [by_hand]),
