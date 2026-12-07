@@ -830,7 +830,9 @@ async def update_agent_route(
     # BEFORE the write, so an unavailable tier costs a 422 and no republish.
     llm_model: str | None = None
     if payload.set_llm_tier:
-        llm_model = await resolve_agent_tier(session, agent_id, payload.llm_tier)
+        llm_model = await resolve_agent_tier(
+            session, agent_id, payload.llm_tier, tenant_id=principal.tenant_id
+        )
     engine_model_id = (
         await engine_model_from_client(payload.engine_model_id)
         if payload.set_engine_model_id

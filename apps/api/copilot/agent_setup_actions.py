@@ -78,6 +78,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.db.ownership import assert_visible
+from apps.api.kb.service import lock_tenant_knowledge
 
 _ID: Final[dict[str, Any]] = {"type": "string", "description": "The agent's id, never invented."}
 
@@ -696,6 +697,11 @@ async def _execute_settings(
             moved.append("caller_has_screen")
             flips.append(f"agent.caller_has_screen_{'enabled' if screen.enabled else 'disabled'}")
     voice = {s: v for s, v in values.items() if s in VOICE_SETTINGS}
+    if "ai_model" in values or "purpose" in values:
+        # `update_agent` below waits for the tenant's knowledge lock; the voice and handling
+        # writers lock the agent row first, and a knowledge publish holding that lock writes
+        # every agent row, so it is taken before any of them.
+        await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     if voice:
         _state, voice_moved = await voice_tuning.set_voice_tuning(
             session,
@@ -726,7 +732,9 @@ async def _execute_settings(
                 text("SELECT llm_model FROM agents WHERE id = :aid"), {"aid": agent_id}
             )
         ).scalar()
-        model = await resolve_agent_tier(session, agent_id, values["ai_model"], field="ai_model")
+        model = await resolve_agent_tier(
+            session, agent_id, values["ai_model"], tenant_id=actor.tenant_id, field="ai_model"
+        )
         await lifecycle.update_agent(
             session,
             tenant_id=actor.tenant_id,
