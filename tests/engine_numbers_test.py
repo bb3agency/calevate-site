@@ -484,7 +484,8 @@ async def test_one_number_saved_to_both_platform_lines_at_once_is_refused_once(
             await session.execute(
                 text(
                     "INSERT INTO platform_settings (key, value, updated_by, note) "
-                    "VALUES ('trial_caller_number', CAST(:v AS jsonb), :by, 't')"
+                    "VALUES ('trial_caller_number', CAST(:v AS jsonb), :by, 't') "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
                 ),
                 {"v": json.dumps(f"+{shared}"), "by": admin_id},
             )
@@ -501,7 +502,12 @@ async def test_one_number_saved_to_both_platform_lines_at_once_is_refused_once(
     try:
         trial = asyncio.create_task(save_trial())
         second = asyncio.create_task(save_second())
-        await trial_checked.wait()
+        # The trial task's own failure ends the wait too, rather than hanging the suite.
+        checked = asyncio.create_task(trial_checked.wait())
+        await asyncio.wait({trial, checked}, timeout=30, return_when=asyncio.FIRST_COMPLETED)
+        if trial.done():
+            second.cancel()
+            trial.result()
         await asyncio.sleep(0.3)
         release_trial.set()
         await trial
