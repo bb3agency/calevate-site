@@ -404,3 +404,25 @@ async def test_a_neighbours_key_finds_nothing() -> None:
             if response.status_code != 404 or code != "not_found":
                 offenders.append(f"{method} {template} -> {response.status_code} {code}")
     assert not offenders, offenders
+
+
+async def test_a_forwarded_call_reports_its_caller_not_the_business_number() -> None:
+    """A forwarded call that showed the business's own number (D-746) names its caller only
+    through its lead, so the API reports the lead's number, never the business's."""
+    from tests.lead_dial_routes_test import _finished_call
+
+    tenant_id, agent_id, _h, key = await _keyed()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    call_id = await _finished_call(tenant_id, agent_id, lead_id, phone)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET direction = 'inbound', caller_id_hidden = true, "
+                "from_e164 = '+914012345678' WHERE id = :id"
+            ),
+            {"id": call_id},
+        )
+    async with _client() as http:
+        one = await http.get(f"/api/v1/calls/{call_id}", headers=key)
+    assert one.status_code == 200, one.text
+    assert one.json()["phone"] == phone
