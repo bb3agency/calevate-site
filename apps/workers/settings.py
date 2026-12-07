@@ -855,6 +855,10 @@ FUNCTIONS: list[Any] = [
 #:   re-reads an opt-out, a notice, a call problem or a workspace event, so the vendor's
 #:   re-send after a run that gave up (what `engine_optout_abandoned` asks an operator for) is
 #:   the only recovery, and a kept result refused it for an hour.
+#: * `settle_carrier_event` keeps nothing, for the same reason. Its id is the carrier's call
+#:   and what the callback says, and a run that gave up marks the inbox row failed, so the
+#:   phone company's re-send is re-claimed and must be allowed to run. The carrier sweep
+#:   settles a call whose callback never ran; it does not replay the callback.
 OUTBOX_RESULT_WINDOW_S: Final[int] = int(
     (OUTBOX_CLAIM_LEASE + timedelta(minutes=3)).total_seconds()
 )
@@ -870,6 +874,7 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     ingest_engine_notice.__name__: 0,
     ingest_engine_problem.__name__: 0,
     ingest_engine_workspace_event.__name__: 0,
+    settle_carrier_event.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,

@@ -4,6 +4,7 @@ while somebody waits on the line, and what they tell us afterwards."""
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import re
 import uuid
@@ -455,6 +456,106 @@ async def test_the_caller_goes_back_even_when_nothing_can_be_written_down(
     assert _stream(back.text).came_back
 
 
+async def _asgi_post(path: str, body: bytes, events: list[str]) -> bytes:
+    """Drive the app at the ASGI layer, so `events` shows when the response left beside
+    whatever the test's fakes append: an HTTP client returns only once the app has finished."""
+    target, _, query = path.partition("?")
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": target,
+        "raw_path": target.encode(),
+        "query_string": query.encode(),
+        "root_path": "",
+        "headers": [
+            (b"host", b"hooks"),
+            (b"content-type", b"application/x-www-form-urlencoded"),
+            (b"content-length", str(len(body)).encode()),
+        ],
+        "client": ("127.0.0.1", 1),
+        "server": ("hooks", 80),
+    }
+    sent = [{"type": "http.request", "body": body, "more_body": False}]
+    document = bytearray()
+
+    async def receive() -> dict[str, Any]:
+        return sent.pop(0) if sent else {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        if message["type"] == "http.response.body":
+            document.extend(message.get("body", b""))
+            if not message.get("more_body"):
+                events.append("document sent")
+
+    await voice_app(scope, receive, send)
+    return bytes(document)
+
+
+async def test_the_hand_over_document_is_sent_before_the_leg_is_noted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+
+    async def note(*_: Any, **__: Any) -> dict[str, str]:
+        events.append("noted")
+        return {"status": "accepted"}
+
+    monkeypatch.setattr(carrier_routes, "settle", note)
+    document = await _asgi_post(
+        _at("plivo/hand-over-after", ref=REF), b"DialALegUUID=c&DialStatus=busy", events
+    )
+    assert _stream(document.decode()).came_back
+    assert events == ["document sent", "noted"]
+
+
+async def test_a_note_that_cannot_be_written_is_logged_after_the_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+
+    async def broken(*_: Any, **__: Any) -> dict[str, str]:
+        events.append("tried")
+        raise RedisConnectionError("down")
+
+    class Log:
+        def warning(self, event: str, **kwargs: Any) -> None:
+            events.append(f"{event} {kwargs.get('extra')}")
+
+    monkeypatch.setattr(carrier_routes, "settle", broken)
+    monkeypatch.setattr(carrier_routes, "log", Log())
+    document = await _asgi_post(
+        _at("plivo/hand-over-after", ref=REF), b"DialALegUUID=c&DialStatus=completed", events
+    )
+    assert "<Hangup/>" in document.decode()
+    assert events == [
+        "document sent",
+        "tried",
+        "carrier_hand_over_unnoted {'code': 'ConnectionError'}",
+    ]
+
+
+async def test_a_note_after_the_document_is_not_measured_as_an_ack(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    acks: list[str] = []
+    monkeypatch.setattr(
+        carrier_routes,
+        "WEBHOOK_ACK",
+        dataclasses.replace(
+            carrier_routes.WEBHOOK_ACK, record=lambda _ms, *, provider: acks.append(provider)
+        ),
+    )
+    back = await hooks.post(
+        _at("plivo/hand-over-after", ref=REF),
+        data={"DialALegUUID": f"c-{uuid.uuid4()}", "DialStatus": "busy"},
+    )
+    assert back.status_code == 200 and queued[-1]["kind"] == "person"
+    assert acks == ["pipecat"]
+
+
 async def test_exotel_is_told_who_to_ring_only_while_a_caller_is_being_put_through(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
 ) -> None:
@@ -498,7 +599,8 @@ async def test_a_caller_who_cannot_come_back_to_the_agent_is_hung_up_and_we_hear
     monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
     monkeypatch.setattr(get_settings(), "voice_worker_stream_url", "")
     back = await hooks.post(
-        _at("plivo/hand-over-after", ref=REF), data={"DialALegUUID": "c", "DialStatus": "busy"}
+        _at("plivo/hand-over-after", ref=REF),
+        data={"DialALegUUID": f"c-{uuid.uuid4()}", "DialStatus": "busy"},
     )
     assert back.status_code == 200 and "<Hangup/>" in back.text and "<Stream" not in back.text
     assert raised == ["voice_call_not_answerable"] and queued[-1]["kind"] == "person"

@@ -1014,8 +1014,8 @@ async def settle(
         # rediscovery racing this delivery: benign, the work exists) or because a result
         # for that id is still in Redis from an earlier run (`keep_result`: NOT benign,
         # because the inbox re-claims a failed row by CAS and we are about to mark this one
-        # enqueued for a job nobody will run). Every engine job enqueued here keeps no
-        # result (`workers/settings.RESULT_WINDOW_S`); the carrier job still does.
+        # enqueued for a job nobody will run). Every job enqueued here, the engines' and
+        # the carriers', keeps no result (`workers/settings.RESULT_WINDOW_S`).
         #
         # The receiver cannot tell those apart — arq answers "no" the same way for both —
         # and it must not guess: refusing the ack would throw away the benign case, which

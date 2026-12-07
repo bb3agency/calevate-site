@@ -4,7 +4,9 @@ Two kinds of request, and the rule for each:
 
 * **A document** (`answer`, `hand-over`): somebody is on the line waiting for it. It is written
   from the request alone, with no database and no queue (hard rule 3), and says where this one
-  call's audio goes or who the caller is being put through to.
+  call's audio goes or who the caller is being put through to. A document that also reports
+  something (`hand-over-after`, the end of the person's leg) records it only after the
+  document has been sent.
 * **A callback** (`hangup`, `status`, `hand-over-result`): what became of a call. It goes
   through the inbox every engine's deliveries go through, its body sealed, and a worker reads it
   (`workers/voice_calls`).
@@ -26,6 +28,7 @@ Hard rule 6: no number is logged, and none is in any address we write in the cle
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import re
 import time
@@ -60,13 +63,14 @@ from apps.api.reliability.service import body_hash, inbox_fast_path_key
 from calevate_shared.carrier import CALLBACK_SECRET_PARAM
 from calevate_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.responses import JSONResponse
 from redis.exceptions import RedisError
 from starlette.datastructures import Headers
 from starlette.formparsers import MultiPartException, MultiPartParser
 from webhook_routes import (
     WEBHOOK_ACK,
+    AckMeter,
     InboxWork,
     WebhookAckOut,
     acknowledge_ignored,
@@ -113,6 +117,16 @@ _HANG_UP: Final = (
 
 #: A call that has nothing more to do.
 _OVER: Final = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'
+
+
+def _not_an_ack(ms: float, *, provider: str) -> None:
+    """Nobody waits on a note taken after its document has gone, so its time is not an ack;
+    `_measure` recorded the one the request made."""
+
+
+#: The inbox path for a note taken after the response. A slow one still raises
+#: `webhook_ack_slow`: the same Postgres or Redis is slow for the next caller who does wait.
+_AFTER_THE_DOCUMENT: Final = dataclasses.replace(WEBHOOK_ACK, record=_not_an_ack)
 
 _RefParam = Annotated[str, Query(max_length=200)]
 #: Which transfer of the call this is about.
@@ -326,10 +340,17 @@ async def plivo_hand_over(
 
 @router.post("/plivo/hand-over-after", include_in_schema=False)
 async def plivo_hand_over_after(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
+    request: Request,
+    tasks: BackgroundTasks,
+    ref: _RefParam = "",
+    transfer: _TransferParam = "1",
 ) -> Response:
     """The person's leg is over. Nobody picked up: the caller goes back to the agent, on whichever
-    of our loops has room. They talked, or the caller has gone: the call ends."""
+    of our loops has room. They talked, or the caller has gone: the call ends.
+
+    The leg is noted after the document is sent (`_note_person_leg`), not before: the caller
+    hears nothing until Plivo has the document, and the inbox claim may wait up to its
+    durable deadline on Postgres and the queue."""
     started = time.perf_counter()
     _admit(request, "plivo")
     fields = await carrier_fields(request)
@@ -347,21 +368,26 @@ async def plivo_hand_over_after(
             )
         except ProblemError as exc:
             _not_answerable("plivo", exc)
+    tasks.add_task(_note_person_leg, {**fields, "transfer": transfer}, _known_ref(ref))
+    return _measure(Response(document, media_type=_XML), started)
+
+
+async def _note_person_leg(fields: dict[str, Any], ref: str) -> None:
+    """Record the end of a person's leg, after its document has gone. Never raises: past the
+    response there is nobody to tell, and the carrier sweep settles what was not noted."""
     try:
         await _take_in(
-            {**fields, "transfer": transfer},
+            fields,
             Response(),
             "plivo",
-            _known_ref(ref),
+            ref,
             kind="person",
-            started=started,
+            started=time.perf_counter(),
+            meter=_AFTER_THE_DOCUMENT,
         )
     except Exception as exc:
-        # The caller is waiting for this document, and the sweep settles what was not noted;
-        # a queue or database that refused outright must not drop the call either.
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         log.warning("carrier_hand_over_unnoted", extra={"code": code})
-    return _measure(Response(document, media_type=_XML), started)
 
 
 @router.post(
@@ -482,7 +508,13 @@ async def exotel_hand_over_result(
             response, started, ENGINE, reason="the person's leg is not over", meter=WEBHOOK_ACK
         )
     return await _take_in(
-        fields, response, "exotel", _known_ref(ref), kind="person", started=started
+        fields,
+        response,
+        "exotel",
+        _known_ref(ref),
+        kind="person",
+        started=started,
+        meter=WEBHOOK_ACK,
     )
 
 
@@ -519,7 +551,13 @@ async def _callback(
         if transfer is not None:
             fields["transfer"] = transfer
         return await _take_in(
-            fields, response, carrier, _known_ref(ref), kind=kind, started=started
+            fields,
+            response,
+            carrier,
+            _known_ref(ref),
+            kind=kind,
+            started=started,
+            meter=WEBHOOK_ACK,
         )
 
     return await measured(
@@ -538,6 +576,7 @@ async def _take_in(
     *,
     kind: str,
     started: float,
+    meter: AckMeter,
 ) -> dict[str, str]:
     # A transfer's callbacks are told apart by their own words only. Any `CallStatus` beside them
     # is the caller's, the same on each, and would make the one that carries the person's
@@ -548,7 +587,7 @@ async def _take_in(
     if not call_id or not status:
         alert("ROUTE_HANDLER", "webhook_unkeyable", engine=ENGINE)
         return acknowledge_ignored(
-            response, started, ENGINE, reason="unusable execution key", meter=WEBHOOK_ACK
+            response, started, ENGINE, reason="unusable execution key", meter=meter
         )
     # A second transfer of one call says the same words as the first.
     again = fields.get("transfer", "1")
@@ -579,7 +618,7 @@ async def _take_in(
         json.dumps(fields, sort_keys=True).encode(),
         response=response,
         started=started,
-        meter=WEBHOOK_ACK,
+        meter=meter,
         signed=False,
     )
 
