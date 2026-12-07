@@ -189,9 +189,10 @@ def test_builder_cache_flag_is_asked_for_not_pinned() -> None:
                 # The library is allowed to NAME both — the detection asks the binary which
                 # it has and then remembers the answer, so both spellings appear exactly
                 # there and nowhere else.
-                assert all("_builder_cache_flag=" in line or "grep -q" in line for line in uses), (
-                    uses
-                )
+                assert all(
+                    "_builder_cache_flag=" in line or "builder prune --help" in line
+                    for line in uses
+                ), uses
             else:
                 assert not uses, f"{path.name} pins {spelling}; ask builder_cache_flag()"
 
@@ -454,3 +455,21 @@ def test_the_privileged_script_writes_only_under_etc_nginx() -> None:
     assert targets, "no install targets declared"
     for _name, path in targets:
         assert path.startswith("/etc/nginx/"), path
+
+
+@requires_posix_shell
+def test_the_builder_flag_probe_survives_a_writer_cut_off_by_its_reader() -> None:
+    """`grep -q` exits at its match, and under `pipefail` a `docker` still writing then
+    dies of SIGPIPE: the pipeline reads as "no match" and the deprecated spelling is
+    chosen on an engine that has the new one."""
+    out = _sourced(
+        RECLAIM,
+        script="""
+docker() {
+  printf '      --reserved-space bytes\\n'
+  local i; for (( i = 0; i < 20000; i++ )); do printf 'filler line of help text\\n'; done
+}
+builder_cache_flag
+""",
+    )
+    assert out.strip() == "--reserved-space"

@@ -132,7 +132,9 @@ reclaim_free_gb() {
 _builder_cache_flag=""
 builder_cache_flag() {
   if [[ -z "$_builder_cache_flag" ]]; then
-    if docker builder prune --help 2>/dev/null | grep -q -- '--reserved-space'; then
+    # `grep >/dev/null`, not `grep -q`: -q exits at the match, and under `pipefail` the
+    # SIGPIPE it can send `docker` would turn a match into "no".
+    if docker builder prune --help 2>/dev/null | grep -- '--reserved-space' >/dev/null; then
       _builder_cache_flag="--reserved-space"
     else
       _builder_cache_flag="--keep-storage"

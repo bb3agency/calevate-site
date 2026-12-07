@@ -674,3 +674,14 @@ echo "STAGED $NGINX_STAGING"
     assert staged.parent == state
     assert (staged / "calevate-site.conf").is_file()
     assert not stale.exists()
+
+
+def test_the_deploy_swallows_no_failure_with_or_true() -> None:
+    """The script's header promises no `|| true`, and an operator reads that promise as
+    "every failure here is loud". Two had crept into the web step."""
+    code = [
+        line
+        for line in SCRIPT.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    ]
+    assert not [line for line in code if re.search(r"\|\|\s*true\b", line)]

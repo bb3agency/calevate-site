@@ -1318,7 +1318,9 @@ deploy_web() {
   fi
   if [[ -d "$web/.next" ]]; then mv "$web/.next" "$web/.next-prev"; fi
   mv "$web/.next-build" "$web/.next"
-  find "$web/.next/static" -type f -mtime +2 -delete 2>/dev/null || true
+  if ! find "$web/.next/static" -type f -mtime +2 -delete; then
+    warn "  could not drop static files older than two days from $web/.next/static (above)"
+  fi
 
   # START IF ABSENT, RELOAD IF PRESENT.
   #
@@ -1351,7 +1353,7 @@ deploy_web() {
 web_build_matches() {
   local file=$1 built here
   [[ -f "$file" ]] || { warn "  --web-build $file does not exist; building the web here"; return 1; }
-  built=$(tar -xzOf "$file" ./.calevate-commit 2>/dev/null || true)
+  built=$(tar -xzOf "$file" ./.calevate-commit 2>/dev/null) || built=""
   here=$(git -C "$ROOT" rev-parse HEAD)
   if [[ "$built" != "$here" ]]; then
     warn "  the CI web build is for ${built:-an unknown commit}, not $here; building the web here"
@@ -1426,7 +1428,7 @@ render_nginx() {
   # that no other server has.
   if voice_worker_here; then
     if [[ -r "$leaf" ]] && command -v openssl >/dev/null \
-       && ! openssl x509 -checkhost "voice.$ROOT_DOMAIN" -noout -in "$leaf" | grep -q 'does match'; then
+       && ! openssl x509 -checkhost "voice.$ROOT_DOMAIN" -noout -in "$leaf" | grep 'does match' >/dev/null; then
       die "the certificate at $leaf does not cover voice.$ROOT_DOMAIN, so every call to our own
      loop would be refused at the edge. Add the name to it (runbooks/voice-worker.md)."
     fi
