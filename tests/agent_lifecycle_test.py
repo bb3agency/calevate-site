@@ -1585,3 +1585,51 @@ def test_the_archive_is_the_only_state_a_campaign_may_not_name() -> None:
     """Pinned so the set cannot quietly widen: refusing a DRAFT agent here would break the
     ordinary flow of assembling a campaign before publishing the agent it will use."""
     assert frozenset({"draft", "live", "paused"}) == lifecycle.ASSIGNABLE_STATUSES
+
+
+async def test_a_model_tier_change_waits_for_a_knowledge_publish_before_locking_the_agent() -> None:
+    """A knowledge publish holds the tenant's knowledge lock and then writes every agent row.
+    A tier change that locked its agent row first (to read the tier it is on) and then waited
+    for the knowledge lock (`update_agent`) closed that cycle into a 40P01. While a publish
+    holds the knowledge lock, the tier change must not be holding the agent row."""
+    from apps.api.kb.service import lock_tenant_knowledge
+    from sqlalchemy.exc import DBAPIError
+
+    _fresh_engine()
+    tenant_id, agent_id, token = await _tenant()
+    held = asyncio.Event()
+    release = asyncio.Event()
+
+    async def knowledge_publish() -> None:
+        async with tenant_session(tenant_id) as session:
+            await lock_tenant_knowledge(session, tenant_id=tenant_id)
+            held.set()
+            await release.wait()
+
+    async def tier_change() -> int:
+        await held.wait()
+        async with _client(_app()) as http:
+            response = await http.patch(
+                f"/v1/agents/{agent_id}",
+                json={"llm_tier": None},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        return response.status_code
+
+    publisher = asyncio.create_task(knowledge_publish())
+    changer = asyncio.create_task(tier_change())
+    await held.wait()
+    # Long enough for the tier change to reach the knowledge lock and wait there.
+    await asyncio.sleep(0.5)
+    row_free = True
+    try:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("SELECT 1 FROM agents WHERE id = :aid FOR UPDATE NOWAIT"), {"aid": agent_id}
+            )
+    except DBAPIError:
+        row_free = False
+    release.set()
+    await publisher
+    assert await changer == 200
+    assert row_free, "the tier change held the agent row while waiting for the knowledge lock"

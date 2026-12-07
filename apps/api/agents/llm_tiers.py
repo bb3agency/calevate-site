@@ -241,12 +241,25 @@ def resolve_tier_choice(
 
 
 async def resolve_agent_tier(
-    session: AsyncSession, agent_id: UUID, tier: LlmTier | None, *, field: str = "llm_tier"
+    session: AsyncSession,
+    agent_id: UUID,
+    tier: LlmTier | None,
+    *,
+    tenant_id: UUID,
+    field: str = "llm_tier",
 ) -> str | None:
     """The model one agent's tier choice stores — `PATCH /v1/agents/{id}`'s `llm_tier` and
     Pip's `agent_settings_set`. The agent's current model is read LOCKED so "the tier it is
     already on" and the write that depends on it see one row (`lifecycle.update_agent`
-    re-takes the same lock)."""
+    re-takes the same lock).
+
+    The tenant's knowledge lock is taken before the row lock, in the order
+    `lifecycle.update_agent` takes them: a knowledge publish holds it and then writes every
+    agent row, so holding this row while `update_agent` waits for it is a deadlock."""
+    # Imported here: `kb.service` imports `agents.t0`, which imports `agents.service`.
+    from apps.api.kb.service import lock_tenant_knowledge
+
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
     current = (
         await session.execute(
             text("SELECT llm_model FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),

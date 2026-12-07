@@ -20,7 +20,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.actions import service as actions_service
-from apps.api.agents import engine_settings
+from apps.api.agents import engine_settings, lifecycle
 from apps.api.agents import service as agents_service
 from apps.api.agents.publishing import engine_drift_for
 from apps.api.campaigns import engine_numbers
@@ -219,3 +219,37 @@ async def test_the_healer_holds_the_agents_live_lines_too() -> None:
 
     assert held == "paused"
     assert agents_service.CREDIT_STOP_MESSAGE in engine._agents[line_ref].opening_line
+
+
+async def test_a_lines_first_words_do_not_introduce_its_agent_twice() -> None:
+    """A line's engine agent is named for the line ("Asha · Front desk") and introduces
+    itself by its agent's name. The first words drop a sentence of the opening that names
+    the agent after the AI introduction (D-965); read against the line's label, nothing
+    matched, and every answered call said who it was twice."""
+    from calevate_shared.call_script import CallScript
+    from calevate_shared.engine import compose_first_utterance
+
+    _fresh_engine()
+    tenant_id, agent_id, _ = await _live_agent()
+    # A name the business's name does not contain, so only the agent's name can match.
+    name = "Asha"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET notice_ai_enabled = true WHERE id = :t"),
+            {"t": tenant_id},
+        )
+        await lifecycle.update_agent(session, tenant_id=tenant_id, agent_id=agent_id, name=name)
+        line_id = await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="Front desk",
+            script=CallScript(opening_line=f"నమస్కారం అండి. నేను {name}ని మాట్లాడుతున్నాను. మీకు ఏం కావాలి అండి?"),
+            created_by=None,
+        )
+        cfg = await agents_service.line_config(session, tenant_id=tenant_id, line_id=line_id)
+
+    first = compose_first_utterance(cfg)
+    assert cfg.name != name, "the line's engine agent is labelled for the line"
+    assert name in cfg.ai_notice
+    assert first.count(name) == 1, first

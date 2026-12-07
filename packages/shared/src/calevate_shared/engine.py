@@ -4645,7 +4645,12 @@ class AgentConfig(BaseModel):
     #: engine agent is never found as, and written over, its agent's. None for the agent's
     #: own. Excluded from every dump: stored configs and their digests do not move.
     holder: str | None = Field(default=None, exclude=True)
+    #: The engine agent's name on the platform. A line's or campaign's labels its holder
+    #: ("Anjali · Spring offer"), so it is not the name the agent introduces itself by.
     name: str
+    #: The name the agent introduces itself by, when `name` labels a holder; None speaks as
+    #: `name`. Read through `spoken_name`. Excluded from every dump, like `holder`.
+    speaker_name: str | None = Field(default=None, exclude=True)
     direction: Literal["inbound", "outbound", "both"]
     #: An answering engine agent that also places calls: an inbound line's (D-1019 D2), which
     #: rings the call-backs and lead calls of an agent that holds no engine agent of its own.
@@ -4885,6 +4890,11 @@ class AgentConfig(BaseModel):
     #: (`HostedAgentLimits.native_steps`). When set, `system_prompt` no longer holds the same
     #: outline (`call_script.without_outline`), so the model reads it once.
     script_steps: tuple[NativeStep, ...] = ()
+
+    @property
+    def spoken_name(self) -> str:
+        """The name the agent says on a call, which its first words must not say twice."""
+        return self.speaker_name or self.name
 
 
 class DisclosurePosture(BaseModel):
@@ -5196,7 +5206,7 @@ def compose_first_utterance(cfg: AgentConfig) -> str:
         # An outbound agent's opening opens the calls it places, whose reason names the
         # business (`placed_call_first_words`).
         names=introduction_names(
-            name=cfg.name,
+            name=cfg.spoken_name,
             business="" if cfg.direction == "outbound" else cfg.business,
             body=cfg.system_prompt,
         ),
@@ -5280,7 +5290,7 @@ def compose_placed_call_first_words(cfg: AgentConfig) -> str | None:
         ai_notice=cfg.ai_notice,
         language=cfg.language_primary,
         business=cfg.business,
-        agent_name=cfg.name,
+        agent_name=cfg.spoken_name,
     )
 
 

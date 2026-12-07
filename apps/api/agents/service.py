@@ -4502,6 +4502,7 @@ def _variant_config(
         update={
             "agent_id": str(variant_id),
             "name": f"{agent['name']} [variant {label}]",
+            "speaker_name": str(agent["name"]),
             "system_prompt": _script_for(engine, _arm_script(agent, body)),
             # The arm's body keeps its own outline; the agent's steps are not the arm's.
             "script_steps": (),
@@ -4891,6 +4892,7 @@ async def line_config(
         holder_fields={
             "holder": str(line_id),
             "name": f"{agent['name']} · {line.name}",
+            "speaker_name": str(agent["name"]),
             "direction": "inbound",
             # It also places its voice's call-backs and lead calls (D-1019 D2).
             "places_call_backs": True,
@@ -5454,7 +5456,46 @@ async def campaign_agent_row(
     # holds none of its own and calls out on one lent to it for each call (`dispatch_call`).
     held["direction"] = "outbound"
     held["has_phone_number"] = False
+    if held["language_primary"] != agent["language_primary"]:
+        held = await _notices_in(session, held, language=str(held["language_primary"]))
     return held
+
+
+async def _notices_in(session: AsyncSession, row: AgentRow, *, language: str) -> AgentRow:
+    """`row` with its notice sentences in `language`, for a campaign whose script language is
+    not its agent's: the agent's own are written in the agent's language and would open a
+    call in another. From the templates a new agent in that language is born with, as an
+    agent's own language change rewrites them (`lifecycle._rewrite_notices`)."""
+    # Imported here: both reach this module (`voice_pick` through the voice catalogue,
+    # `compliance.disclosure` through `optout` and ingest).
+    from apps.api.agents.voice_pick import voice_gender
+    from apps.api.compliance.disclosure import (
+        ai_disclosure_for,
+        bundled_disclosure_line,
+        caller_memory_notice_for,
+        recording_notice_for,
+    )
+
+    ai_line = ai_disclosure_for(
+        language=language,
+        business=str(row.get("business_name") or ""),
+        name=str(row["name"]),
+        gender=await voice_gender(session, row["engine_voice_id"]),
+        body=row["prompt"],
+    )
+    recording_line = recording_notice_for(language=language)
+    return cast(
+        AgentRow,
+        {
+            **row,
+            "ai_disclosure_line": ai_line,
+            "recording_notice_line": recording_line,
+            "caller_memory_notice_line": caller_memory_notice_for(language=language),
+            "disclosure_line": bundled_disclosure_line(
+                ai_disclosure_line=ai_line, recording_notice_line=recording_line
+            ),
+        },
+    )
 
 
 async def campaign_config(
@@ -5492,6 +5533,7 @@ async def campaign_config(
         holder_fields={
             "holder": f"campaign:{campaign_id}",
             "name": f"{agent['name']} · {holder.name}"[:200],
+            "speaker_name": str(agent["name"]),
             "action_tools": tools,
         },
     )
