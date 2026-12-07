@@ -612,7 +612,10 @@ def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
     ],
 )
 def test_a_dial_bolna_refused_before_placing_it_rang_nobody(
-    monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any], not_placed: str | None, told: list[str]
+    monkeypatch: pytest.MonkeyPatch,
+    changes: dict[str, Any],
+    not_placed: str | None,
+    told: list[str],
 ) -> None:
     raised: list[str] = []
     monkeypatch.setattr(

@@ -328,7 +328,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
     has_clear = any(row.source == "engine" for row in voices)
     if engine != "fake":
         # Clear is sold on every engine, so its price is wanted before any voice is on offer.
-        wanted = {clear_rate_key(engine)} | {row.rate_key for row in voices}
+        wanted: set[str] = {clear_rate_key(engine)} | {row.rate_key for row in voices}
         if engine in OWN_KEY_ENGINES:
             # A call a person takes runs on our own account's line after the agent leaves, and
             # without the line's price that call is metered with no cost at all
