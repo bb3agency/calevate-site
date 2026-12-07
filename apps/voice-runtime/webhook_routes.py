@@ -1012,9 +1012,10 @@ async def settle(
         # A CLAIMED TRANSITION WITH NO JOB BEHIND IT. `enqueue` returns None when arq
         # refuses the id — because an identical job is already queued (a poller
         # rediscovery racing this delivery: benign, the work exists) or because a result
-        # for that id is still in Redis from an earlier run (`keep_result`, one hour by
-        # default: NOT benign, because the inbox re-claims a failed row by CAS and we are
-        # about to mark this one enqueued for a job nobody will run).
+        # for that id is still in Redis from an earlier run (`keep_result`: NOT benign,
+        # because the inbox re-claims a failed row by CAS and we are about to mark this one
+        # enqueued for a job nobody will run). Every engine job enqueued here keeps no
+        # result (`workers/settings.RESULT_WINDOW_S`); the carrier job still does.
         #
         # The receiver cannot tell those apart — arq answers "no" the same way for both —
         # and it must not guess: refusing the ack would throw away the benign case, which
@@ -1029,8 +1030,8 @@ async def settle(
         if work.job != INGEST_JOB:
             # A call event is re-read by the execution poller whatever happens here. An
             # opt-out, an erasure, a captured lead, an escalation, a call problem or a key
-            # change has no poller: if arq refused it for a failed earlier run, nothing
-            # will ever act on it, and an opt-out not acted on is hard rule 5. `alert()`
+            # change has no poller: if arq refused it for any reason but a copy in flight,
+            # nothing will ever act on it, and an opt-out not acted on is hard rule 5. `alert()`
             # never raises, so the ack is not at risk.
             alert(
                 "ROUTE_HANDLER",

@@ -851,6 +851,10 @@ FUNCTIONS: list[Any] = [
 #:   re-send of that event (`webhook_claimed_without_job`: claimed, never run) and every
 #:   poller re-drive of the call, while the listing window moved past it. Duplicate
 #:   deliveries are refused by the inbox claim, not by this id.
+#: * The other signed-event jobs keep nothing, for that reason and a sharper one: no poller
+#:   re-reads an opt-out, a notice, a call problem or a workspace event, so the vendor's
+#:   re-send after a run that gave up (what `engine_optout_abandoned` asks an operator for) is
+#:   the only recovery, and a kept result refused it for an hour.
 OUTBOX_RESULT_WINDOW_S: Final[int] = int(
     (OUTBOX_CLAIM_LEASE + timedelta(minutes=3)).total_seconds()
 )
@@ -862,6 +866,10 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     deliver_team_alert.__name__: OUTBOX_RESULT_WINDOW_S,
     run_post_call_pipeline.__name__: 0,
     ingest_engine_event.__name__: 0,
+    ingest_engine_opt_out.__name__: 0,
+    ingest_engine_notice.__name__: 0,
+    ingest_engine_problem.__name__: 0,
+    ingest_engine_workspace_event.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,
