@@ -141,6 +141,13 @@ async def forget_caller(
     phone = await caller_of_call(session, call_id=call_id)
     if phone is None:
         raise ProblemError.not_found("Caller")
+    await deletion.refuse_own_business_number(
+        session,
+        principal=principal,
+        phone_e164=phone,
+        ip=client_request_ip(request),
+        via="remembered_callers",
+    )
     record = await deletion.request_erasure(
         session, tenant_id=principal.tenant_id, phone_e164=phone
     )

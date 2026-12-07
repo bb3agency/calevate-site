@@ -137,11 +137,13 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
   },
   restore: {
     label: "Bring it back",
-    busy: "Restoring…",
-    done: "Agent brought back, switched off",
-    // Off rather than live: only a publish with its read-back can prove what the calling
-    // system holds after the agent sat retired.
-    hint: "It comes back switched off.",
+    // The restore republishes the agent with the business's knowledge and answers only
+    // once that has worked, so the wait is the set-up; a refused publish leaves it deleted
+    // and the server's problem shows inline. Off rather than live: switching on is the
+    // owner's own move.
+    busy: "Setting it up again…",
+    done: "Agent brought back, ready to try in the chat",
+    hint: "It comes back set up and switched off, ready to try in the chat.",
     icon: Undo2,
   },
 };

@@ -1781,7 +1781,7 @@ class KbTarget:
 #: which answers the line's numbers with its own script (D-997). An archived agent's
 #: documents were withdrawn when it was archived (`withdraw_agent_knowledge`), a concluded
 #: arm's when it concluded (`withdraw_arm_knowledge`) and an archived line's when it was
-#: archived (`withdraw_line_knowledge`); a restored agent is caught up on its next publish.
+#: archived (`withdraw_line_knowledge`); restoring an agent republishes it, which catches it up.
 #: Ordered so the attach order — and therefore which holder a partial failure reaches — is
 #: reproducible.
 _VENDOR_TARGETS_SQL = """
@@ -3505,8 +3505,8 @@ async def withdraw_agent_knowledge(
     For `agents/lifecycle.archive_agent`: the vendor agent object is left standing there
     (its executions are records we hold a retention obligation over), so its documents
     would otherwise stay billed and claimed for an agent nobody can call. The claims go with
-    the copies, so the drift and orphan sweeps stop counting them; a restored agent is
-    caught up on its next publish.
+    the copies, so the drift and orphan sweeps stop counting them; `restore_agent`
+    republishes the agent, which catches it up.
 
     BEST EFFORT, and that is the decision: archiving must not fail because a vendor would
     not delete a document. A copy that would not come down keeps its claim — so it stays
