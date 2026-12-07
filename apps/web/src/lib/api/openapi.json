@@ -30613,6 +30613,10 @@
       "FallbackPhoneOut": {
         "additionalProperties": false,
         "properties": {
+          "forwarding_best_effort": {
+            "title": "Forwarding Best Effort",
+            "type": "boolean"
+          },
           "forwarding_supported": {
             "title": "Forwarding Supported",
             "type": "boolean"
@@ -30644,7 +30648,8 @@
         "required": [
           "phone_e164",
           "updated_at",
-          "forwarding_supported"
+          "forwarding_supported",
+          "forwarding_best_effort"
         ],
         "title": "FallbackPhoneOut",
         "type": "object"
@@ -35305,6 +35310,15 @@
             "title": "Escalated Incidents",
             "type": "integer"
           },
+          "line_forwarding": {
+            "enum": [
+              "forwarded",
+              "best_effort",
+              "message"
+            ],
+            "title": "Line Forwarding",
+            "type": "string"
+          },
           "metrics": {
             "$ref": "#/components/schemas/HealerMetricsOut"
           },
@@ -35346,6 +35360,7 @@
         },
         "required": [
           "enabled",
+          "line_forwarding",
           "paused",
           "unknown_paused",
           "shadow",
@@ -76370,6 +76385,33 @@
             "title": "Due At",
             "type": "string"
           },
+          "email_unconfirmed": {
+            "title": "Email Unconfirmed",
+            "type": "boolean"
+          },
+          "emailed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailed At"
+          },
+          "emailed_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailed To"
+          },
           "holder": {
             "title": "Holder",
             "type": "string"
@@ -76472,6 +76514,9 @@
           "opened_at",
           "due_at",
           "requested_at",
+          "emailed_to",
+          "emailed_at",
+          "email_unconfirmed",
           "vendor_reference",
           "answered_at",
           "note"
@@ -106867,7 +106912,7 @@
     },
     "/v1/campaigns/{campaign_id}/test-calls/{call_id}/end": {
       "post": {
-        "description": "Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the engine cannot end calls.",
+        "description": "Only a call on this campaign's own test-call list, which rings the owner's phone. A call already over is a no-op. `call_not_endable` when the call's engine or line cannot end it, `call_not_endable_yet` when it cannot be ended until it connects.",
         "operationId": "end_campaign_test_call_v1_campaigns__campaign_id__test_calls__call_id__end_post",
         "parameters": [
           {

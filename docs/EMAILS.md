@@ -76,7 +76,7 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 | L2 | Caller needs your team | the same calls as L1, to the team half of the hot-lead list | every verified team address | A caller needs your team | `workers/team_alerts.py` |
 | L3 | Caller-alert address code | a team contact address is added (SEC sender: it is a code) | that address | Your code for caller alerts | `workers/team_alerts.py` |
 
-### Operator (`OPS`, to our own team only)
+### Operator (`OPS`, to our own team, and O5 to a vendor)
 
 | # | Email | Trigger | Recipient | Subject today | Code |
 |---|---|---|---|---|---|
@@ -84,6 +84,7 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 | O2 | Alarm cleared | an episode stays quiet | `alerts_email` | [calevate/{env}/{service}] Cleared: {headline} ({code}) | `workers/alerts.py` |
 | O3 | Complimentary grant made | a super admin grants credit | every super admin | Calevate: {business} {what} | `workers/comp_notices.py` |
 | O4 | Backup alarms | the host's backup checks fail | `/etc/calevate/alerts.env` | set by `scripts/backup/*`, not by the app transport | `scripts/backup/` |
+| O5 | Erasure request to a voice platform | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | Data deletion request: {n} calls · Data deletion request: {n} agents (its own ids only, at most once per task) | `workers/engine_erasure_requests.py` |
 
 ### Not sent today
 

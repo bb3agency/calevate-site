@@ -60,6 +60,7 @@ _PLACED: Final = 1
 _INBOUND: Final = 2
 _HAND_OVER: Final = 3
 _CAME_BACK: Final = 4
+_FORWARD: Final = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +78,9 @@ class CallClaim:
     came_back: bool = False
     #: Who a live caller is being put through to: the document that dials them, never a stream.
     hands_over: bool = False
+    #: Every call to a number goes to `to_number` while a broken agent's line is held
+    #: (`engine/carrier_hold.py`). Not about one call, so it is never judged by `fresh`.
+    forwards: bool = False
 
     def fresh(self, now: float | None = None) -> bool:
         age = (time.time() if now is None else now) - self.written_at
@@ -184,6 +188,12 @@ def hand_over_claim(ref: str, *, to: str, caller_id: str) -> str:
     return _claim(_HAND_OVER, ref, numbers=(caller_id, to))
 
 
+def forward_claim(*, to: str) -> str:
+    """Where every caller of a held number is put through. The address it rides in lives as long
+    as the hold and is withdrawn with it."""
+    return _claim(_FORWARD, "", numbers=("", to))
+
+
 def read_claim(claim: str, signature: str) -> CallClaim | None:
     """The claim, or None for one we did not write."""
     key = call_claim_key(claim, signature)
@@ -201,7 +211,7 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
                 carrier_call_id=carrier_call_id,
                 came_back=kind == _CAME_BACK,
             )
-        if kind not in (_INBOUND, _HAND_OVER):
+        if kind not in (_INBOUND, _HAND_OVER, _FORWARD):
             return None
         head = raw[: len(raw) - len(rest)]
         show = _numbers_mask(key, head, rest[:_NONCE]).decryptor()
@@ -216,6 +226,7 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
         from_number=from_number,
         to_number=to_number,
         hands_over=kind == _HAND_OVER,
+        forwards=kind == _FORWARD,
     )
 
 
@@ -292,6 +303,7 @@ __all__ = [
     "CallClaim",
     "callback_address",
     "came_back_claim",
+    "forward_claim",
     "hand_over_address",
     "hand_over_claim",
     "inbound_claim",

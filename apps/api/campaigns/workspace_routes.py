@@ -55,7 +55,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
-from apps.api.engine.hang_up import HangsUpCalls
+from apps.api.engine.hang_up import HangsUpCalls, can_end
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
@@ -1476,8 +1476,18 @@ class CampaignTestCallItem(_Out):
 _LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
+#: Whether a listed call (alias `k`) rang from or to a number on our own carrier account: a
+#: number we record as brought rather than rented from the voice platform. Our side of the call
+#: is its caller id going out and the number rung coming in.
+OWN_LINE_SQL: Final = (
+    "EXISTS (SELECT 1 FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
+    "AND n.e164 = CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.from_e164 END)"
+)
+
+
 def test_call_item(row: Any) -> CampaignTestCallItem:
-    """One listed test call, from (id, placed at, status, seconds, has recording, handle)."""
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle, on our
+    own line)."""
     status = str(row[2])
     return CampaignTestCallItem(
         call_id=row[0],
@@ -1485,7 +1495,9 @@ def test_call_item(row: Any) -> CampaignTestCallItem:
         status=status,
         duration_s=row[3],
         has_recording=bool(row[4]),
-        can_end=status in _LIVE_CALL_STATUSES and isinstance(engine_for(str(row[5])), HangsUpCalls),
+        can_end=can_end(
+            engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES, own_line=bool(row[6])
+        ),
     )
 
 
@@ -1502,7 +1514,7 @@ async def campaign_test_calls(
     rows = await session.execute(
         text(
             "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
-            "k.engine_call_id "
+            f"k.engine_call_id, {OWN_LINE_SQL} "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
@@ -1536,7 +1548,8 @@ async def remove_campaign_test_call(
     summary="End one of this campaign's test calls that is still ringing or connected",
     description=(
         "Only a call on this campaign's own test-call list, which rings the owner's phone. "
-        "A call already over is a no-op. `call_not_endable` when the engine cannot end calls."
+        "A call already over is a no-op. `call_not_endable` when the call's engine or line "
+        "cannot end it, `call_not_endable_yet` when it cannot be ended until it connects."
     ),
 )
 async def end_campaign_test_call(

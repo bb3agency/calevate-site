@@ -2,11 +2,11 @@
 
 Two kinds of request, and the rule for each:
 
-* **A document** (`answer`, `hand-over`): somebody is on the line waiting for it. It is written
-  from the request alone, with no database and no queue (hard rule 3), and says where this one
-  call's audio goes or who the caller is being put through to. A document that also reports
-  something (`hand-over-after`, the end of the person's leg) records it only after the
-  document has been sent.
+* **A document** (`answer`, `hand-over`, `forward`): somebody is on the line waiting for it. It is
+  written from the request alone, with no database and no queue (hard rule 3), and says where this
+  one call's audio goes or who the caller is being put through to. A document that also reports
+  something (`hand-over-after`, the end of the person's leg) records it only after the document
+  has been sent.
 * **A callback** (`hangup`, `status`, `hand-over-result`): what became of a call. It goes
   through the inbox every engine's deliveries go through, its body sealed, and a worker reads it
   (`workers/voice_calls`).
@@ -156,6 +156,18 @@ def plivo_hand_over_document(
         f'<Dial callerId={quoteattr(caller_id)} timeout="{PERSON_RING_S}" '
         f'timeLimit="{get_settings().hand_over_max_minutes * 60}" redirect="true" '
         f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
+        f"<Number>{escape(to)}</Number></Dial></Response>"
+    )
+
+
+def plivo_forward_document(*, to: str) -> str:
+    """Ring the person and nothing after: a held number's caller talks to them or the call ends.
+    No `callerId`, so the person sees who is calling ("Dial Attributes": the default is the
+    caller's own)."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?><Response>'
+        f'<Dial timeout="{PERSON_RING_S}" '
+        f'timeLimit="{get_settings().hand_over_max_minutes * 60}">'
         f"<Number>{escape(to)}</Number></Dial></Response>"
     )
 
@@ -335,6 +347,22 @@ async def plivo_hand_over(
             base, "plivo", "hand-over-after", ref=ref, transfer=transfer
         ),
     )
+    return _measure(Response(document, media_type=_XML), started)
+
+
+@router.api_route("/plivo/forward", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_forward(
+    request: Request, claim: _RefParam = "", signature: _RefParam = ""
+) -> Response:
+    """A call to a number held while its agent is broken (`engine/carrier_hold.py`): put through
+    to the phone the claim names."""
+    started = time.perf_counter()
+    _admit(request, "plivo")
+    who = read_claim(claim, signature)
+    if who is None or not who.forwards or not who.to_number:
+        log.warning("carrier_forward_unsigned")
+        return _measure(Response(_HANG_UP, media_type=_XML), started)
+    document = plivo_forward_document(to=who.to_number.lstrip("+"))
     return _measure(Response(document, media_type=_XML), started)
 
 
@@ -626,6 +654,7 @@ async def _take_in(
 __all__ = [
     "CARRIER_EVENT_JOB",
     "carrier_fields",
+    "plivo_forward_document",
     "plivo_hand_over_document",
     "plivo_stream_document",
     "router",

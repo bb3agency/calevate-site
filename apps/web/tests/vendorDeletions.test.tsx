@@ -25,6 +25,9 @@ function deletion(over: Partial<VendorDeletion> = {}): VendorDeletion {
     opened_at: "2026-12-01T06:00:00Z",
     due_at: "2026-12-31T06:00:00Z",
     requested_at: null,
+    emailed_to: null,
+    emailed_at: null,
+    email_unconfirmed: false,
     vendor_reference: null,
     answered_at: null,
     note: null,
@@ -94,5 +97,26 @@ describe("deletions to ask a vendor for", () => {
     );
     expect(screen.queryByText("Deletions to ask for")).toBeNull();
     expect(calls).toEqual([]);
+  });
+
+  it("says where the request was emailed, and warns when an email may not have gone", async () => {
+    const emailed = deletion({
+      status: "requested",
+      requested_at: "2026-12-02T06:00:00Z",
+      emailed_to: "support@bolna.ai",
+      emailed_at: "2026-12-02T06:00:00Z",
+    });
+    const unsure = deletion({ task_id: "task-2", client: "Bharat Tiles", email_unconfirmed: true });
+    await renderAdminPage(<VendorDeletionsPanel access={ALLOWED} />, {
+      [VENDOR_DELETIONS_PATH]: board([emailed, unsure]),
+    });
+    expect(await screen.findByText("Email may not have gone")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Record the answer of Bolna/ }));
+    const answer = await screen.findByRole("dialog", { name: "The answer from Bolna" });
+    expect(within(answer).getByText(/by email to support@bolna\.ai/)).toBeTruthy();
+    fireEvent.click(within(answer).getByRole("button", { name: /Close/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask Bolna about one caller of Bharat Tiles" }));
+    const ask = await screen.findByRole("dialog", { name: "Ask Bolna" });
+    expect(within(ask).getByText(/It is not emailed again by itself/)).toBeTruthy();
   });
 });

@@ -351,6 +351,14 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A restored agent's calls are still forwarded",
         "One client's callers ring the client's own phone instead of the agent.",
     ),
+    "healer_carrier_forward_not_restored": _s(
+        "A restored agent's number still rings the backup phone",
+        "One client's callers ring the client's own phone instead of the agent.",
+    ),
+    "carrier_hold_record_lost": _s(
+        "A held number cannot be given back by itself",
+        "One client's callers ring the client's own phone until the number is put back by hand.",
+    ),
     "healer_needs_person": _s(
         "The auto-healer needs a person",
         "An incident it could not fix is waiting for an operator.",

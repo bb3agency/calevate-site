@@ -4,6 +4,9 @@
 switch, a do-not-call recall) pull back dials nobody answered, and must never hang up on a
 person mid-sentence. A test call is the other case: the person on the line is the owner who
 placed it, and "End call" is them asking for exactly that.
+
+Whether a call can be ended is the engine's that made it (`engine_for`), and on Bolna also the
+line's: only a call on our own carrier account can be ended once it rings.
 """
 
 from __future__ import annotations
@@ -18,4 +21,20 @@ class HangsUpCalls(Protocol):
     async def hang_up_call(self, handle: str) -> None: ...
 
 
-__all__ = ["HangsUpCalls"]
+@runtime_checkable
+class EndsSomeCalls(Protocol):
+    """An engine that can end a connected call only on some lines: Bolna, on a number of our own
+    carrier account (`engine/bolna_line.py`). Its `hang_up_call` refuses the others."""
+
+    def ends_calls_from(self, *, own_line: bool) -> bool: ...
+
+
+def can_end(engine: object, *, live: bool, own_line: bool) -> bool:
+    """Whether the End call control is offered for a call on `engine` that is still `live`, rung
+    from or to a number on our own carrier account (`own_line`)."""
+    if not live or not isinstance(engine, HangsUpCalls):
+        return False
+    return not isinstance(engine, EndsSomeCalls) or engine.ends_calls_from(own_line=own_line)
+
+
+__all__ = ["EndsSomeCalls", "HangsUpCalls", "can_end"]

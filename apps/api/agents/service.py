@@ -2497,10 +2497,12 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 
 @runtime_checkable
 class ForwardsLine(Protocol):
-    """An adapter that can put every caller of an agent through to another phone, on a carrier
-    that moves a live call (`can_forward_line`). ThinnestAI forwards the number instead
-    (`apply_healer_silence`, D-743), and Bolna moves a call only when the agent's model decides
-    to, which is not a forward while the agent is what is broken."""
+    """An adapter that can put every caller of an agent through to another phone
+    (`can_forward_line`). Our own loop has the phone company move each call as it opens.
+    ThinnestAI forwards the number instead (`apply_healer_silence`, D-743). Bolna tells the agent
+    to hand every caller over with its transfer tool, which a broken model may not do
+    (`line_forward_best_effort`), and its numbers on our own Plivo account are forwarded by the
+    phone company as well (`healer/carrier_forwards.py`)."""
 
     async def forward_line(
         self,
@@ -2520,6 +2522,12 @@ def can_forward_line(engine: VoiceEngine) -> bool:
     return numbers_can_forward() or (
         isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
     )
+
+
+def line_forward_best_effort(engine: VoiceEngine) -> bool:
+    """Is the forward the agent's own hand-over rather than the phone company's? Then it works
+    only while the agent can still follow an instruction, and the screens say so."""
+    return getattr(engine, "forwards_line_by_agent", False) is True and can_forward_line(engine)
 
 
 def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
@@ -2597,6 +2605,13 @@ async def apply_healer_silence(
                 await speaker.override_call_script(target, **_credit_stop_words(speaker, row))
 
         await _tell_answering(session, row=row, tell=forward)
+        from apps.api.healer.carrier_forwards import forward_own_numbers
+
+        # The agent's hand-over depends on the agent; a number the phone company forwards does
+        # not, so each one that can be is forwarded there too.
+        await forward_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
+        )
         held = "forwarded"
     elif engine.capabilities.has("script_override"):
         await _override_answering(session, engine, row=row, **_credit_stop_words(engine, row))
@@ -2619,7 +2634,11 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     whose wallet emptied meanwhile keeps a credit silence: the stamp is handed over rather
     than cleared, so the publish's own settle re-applies the credit stop."""
     from apps.api.compliance.service import credits_exhausted
+    from apps.api.healer.carrier_forwards import restore_own_numbers
 
+    # Before the stamp is read: a hold whose stamp was rolled back after the phone company moved
+    # the number is still given back, and a failure here raises before anything is changed.
+    await restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
     next_reason = (
         INBOUND_SILENCE_CREDITS if await credits_exhausted(session, tenant_id=tenant_id) else None
     )
@@ -8753,6 +8772,7 @@ __all__ = [
     "in_call_model",
     "lift_healer_silence",
     "line_config",
+    "line_forward_best_effort",
     "number_inbound_line",
     "number_on_inbound_line",
     "number_stayed_behind",

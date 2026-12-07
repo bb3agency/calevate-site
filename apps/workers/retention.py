@@ -1175,6 +1175,17 @@ async def _release_tenant_engine_erasures(session: AsyncSession, *, tenant_id: U
     return len(requests)
 
 
+async def _owe_erasure_letter(session: AsyncSession, *, tenant_id: UUID, request_id: UUID) -> None:
+    """The written request to a platform that deletes no single call, sent once this erasure
+    commits (`workers/engine_erasure_requests`)."""
+    # The literal, so `scripts/check_job_wiring` reads the job name at its enqueue site.
+    await enqueue_outbox(
+        session,
+        job="send_engine_erasure_request",
+        payload={"tenant_id": str(tenant_id), "request_id": str(request_id), "engine": "bolna"},
+    )
+
+
 async def _sweep_in_batches(
     session: AsyncSession, statement: str, params: dict[str, Any]
 ) -> tuple[int, bool]:
@@ -3619,6 +3630,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         #
         # One call per processor because each task quotes ITS vendor's ids: the carrier
         # cannot act on an engine's execution id, nor the engine on a carrier's call id.
+        if by_hand:
+            await _owe_erasure_letter(session, tenant_id=tenant_id, request_id=request_id)
         for processor, refs in (
             ("voice_engine", engine_call_ids),
             ("voice_engine_manual", by_hand),
@@ -4594,6 +4607,7 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 processors=("voice_engine_manual",),
             )
             proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
+            await _owe_erasure_letter(session, tenant_id=tenant_id, request_id=request_id)
             proof["actions"]["voice_platform_by_hand"] = (
                 f"{len(by_hand)} agent(s) and every call they ran also held by a voice platform: "
                 "not confirmed deleted yet; a person asks for it and records the answer on the "

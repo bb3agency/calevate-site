@@ -95,9 +95,11 @@ function BackupPhone({ session, allowed }: { session: Realm["session"]; allowed:
           }}
         >
           <p className="text-body text-ink-muted">
-            {phone.data?.forwarding_supported
-              ? "If your agent stops, callers ring this phone."
-              : "If your agent stops, callers hear “try again later”."}
+            {phone.data?.forwarding_best_effort
+              ? "If your agent stops, it passes callers to this phone. A badly broken agent may not manage it, and those callers stay with the agent."
+              : phone.data?.forwarding_supported
+                ? "If your agent stops, callers ring this phone."
+                : "If your agent stops, callers hear “try again later”."}
           </p>
           <Field
             id="backup-phone"

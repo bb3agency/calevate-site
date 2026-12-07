@@ -5,7 +5,8 @@ lose. This is the list, read from the code (D-1098). `tests/engine_parity_test.p
 two tables marked **checked** stop matching it, or when a file named here is gone.
 
 Words: **yes** works · **absent** cannot be done there, and the screen hides it or says what
-happens instead · **carrier** depends on the phone company in use. Nothing below has been heard on
+happens instead · **carrier** depends on the phone company in use · **best effort** works only
+while the agent can still follow an instruction, and the screen says so. Nothing below has been heard on
 a real Bolna call or a real call of our own loop: it is proved against the vendors' documented
 shapes and our own stub servers.
 
@@ -14,7 +15,7 @@ shapes and our own stub servers.
 | Feature | ThinnestAI | Bolna | Own loop | Where |
 |---|---|---|---|---|
 | Test calls, free trial and paid, to the owner's phone | yes | yes | yes | `apps/api/agents/trial_calls.py` (there are no browser test calls on any engine) |
-| End a test call from the screen | yes | absent | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`; Bolna stops only a call still waiting to ring |
+| End a test call from the screen | yes | carrier | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`. On Bolna a waiting call is stopped by Bolna, and a ringing or connected one is ended by Plivo when it runs on a number of our own Plivo account (`apps/api/engine/bolna_line.py`). On a number Bolna rents, or on Exotel, which documents no way to end a call from outside, the button is not shown |
 | Test chat with an agent | yes | yes | yes | `apps/api/agents/own_stack_chat.py` on our own keys |
 | Voices, previews, speed, pronunciation | yes | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
 | Cloning a voice from our console | yes | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
@@ -37,13 +38,13 @@ shapes and our own stub servers.
 | Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py` |
 | The healer: speech habits and script | yes | yes | yes | `runs_our_call_rules`, `apps/api/engine/hosted_platform.py` |
 | The healer: moving off a failed voice | yes | yes | yes | live on ThinnestAI, from the finished call elsewhere (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
-| The healer: ringing callers through to the owner's phone | yes | absent | carrier | `can_forward_line`, `apps/api/agents/service.py`; where it cannot, callers are asked to ring later and the screen says so |
+| The healer: ringing callers through to the owner's phone | yes | carrier, else best effort | carrier | `can_forward_line`, `apps/api/agents/service.py`. On Bolna a number of our own Plivo account is pointed at the owner's phone by Plivo and given back as it was (`apps/api/engine/carrier_hold.py`); every other number reaches the agent, told to hand each caller over with Bolna's transfer tool, which a broken agent may not do (`apps/api/engine/bolna_line.py`). Bolna documents no setting that sends every call to a phone |
 | Drift: the live script against ours | yes | yes | yes | `apps/workers/engine_reconciliation.py` |
-| Drift: each call setting | yes | yes | absent | `apps/api/agents/engine_settings.py`; Bolna's answering and placing versions are both read; our own loop reads the agent from our records on every call |
-| Drift: places besides the phone | yes | absent | absent | agents on the other engines answer the phone only |
+| Drift: each call setting | yes | yes | absent | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop reads the agent from our records on every call |
+| Drift: places besides the phone | yes | absent | absent | nothing else answers on those engines |
 | Alarms when money or a key runs out | yes | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
 | What each call cost us | yes | yes | yes | attested prices; only ThinnestAI's own charge can be checked against ours (`apps/api/engine/charges.py`) |
-| Erasing a person | yes | by hand | yes | Bolna has no per-person deletion we may call, so an operator is told (`apps/api/compliance/processor_erasure.py`) |
+| Erasing a person | yes | by request | yes | Bolna has no per-call deletion we may call, so the erasure job emails Bolna's support the call ids, once (`apps/workers/engine_erasure_requests.py`), and an operator records Bolna's written answer (`apps/api/compliance/processor_erasure.py`) |
 | Retention and data export | yes | yes | yes | our own records |
 
 ## Agent settings a call ignores (checked)
@@ -68,8 +69,9 @@ Every `runtime_checkable` protocol that any of the three adapters answers.
 | Ability | ThinnestAI | Bolna | Own loop | Without it |
 |---|---|---|---|---|
 | `FindsPlacedCalls` | yes | yes | yes | Bolna has no search by our id: the agent's calls created around the dial are read, and each gives our id back |
-| `ForwardsLine` | no | no | yes | ThinnestAI forwards the number itself; Bolna's callers are asked to ring later |
-| `HangsUpCalls` | yes | no | yes | no End call button |
+| `EndsSomeCalls` | no | yes | no | every call it can hang up, it can hang up whatever the line |
+| `ForwardsLine` | no | yes | yes | ThinnestAI forwards the number itself |
+| `HangsUpCalls` | yes | yes | yes | no End call button |
 | `HoldsCatalogue` | yes | no | no | models come from our own list |
 | `HoldsTrialLine` | yes | no | no | a trial number needs no lending step |
 | `HostsVoices` | yes | yes | yes | |

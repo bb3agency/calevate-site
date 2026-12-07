@@ -53,6 +53,7 @@ from apps.api.main import app
 from apps.api.reliability import call_claims
 from apps.api.reliability.call_claims import (
     came_back_claim,
+    forward_claim,
     hand_over_claim,
     inbound_claim,
     placed_claim,
@@ -673,6 +674,9 @@ async def test_a_forged_or_moved_claim_opens_nothing(place: Place, loop: httpx.A
         == "claim_not_ours"
     )
     assert await asked(carrier_call_id="somebody-elses") == "claim_not_ours"
+    # A held number's forward document is ours, and opens no call.
+    forward = forward_claim(to="+919876500099")
+    assert await asked(claim=forward, signature=sign_call_claim(forward)) == "claim_not_ours"
     assert (await records.read_call(theirs)).opened_at is None
 
 

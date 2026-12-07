@@ -35,6 +35,7 @@ from apps.api.campaigns import notes_live, number_catalog, script_draft, script_
 from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.campaigns.workspace_routes import (
     GIVE_TIME_DESCRIPTION,
+    OWN_LINE_SQL,
     SCRIPT_CHANGED_RESPONSES,
     TEST_CALLS_SHOWN,
     CampaignProposalIn,
@@ -1118,10 +1119,10 @@ async def line_test_calls(
     await lines.read_line(session, line_id)
     rows = await session.execute(
         text(
-            "SELECT id, created_at, status, duration_s, recording_url IS NOT NULL, "
-            "engine_call_id FROM calls "
-            "WHERE inbound_line_id = :lid AND (trial_call OR paid_test_call) "
-            "ORDER BY created_at DESC, id DESC LIMIT :n"
+            "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
+            f"k.engine_call_id, {OWN_LINE_SQL} FROM calls k "
+            "WHERE k.inbound_line_id = :lid AND (k.trial_call OR k.paid_test_call) "
+            "ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
         {"lid": line_id, "n": TEST_CALLS_SHOWN},
     )

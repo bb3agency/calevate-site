@@ -195,6 +195,7 @@ from apps.workers.engine_customer_data import (
     push_engine_dnc,
     remove_engine_dnc,
 )
+from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
 from apps.workers.engine_retention import sweep_engine_retention, sync_engine_retention
 from apps.workers.engine_signals import (
@@ -748,6 +749,9 @@ FUNCTIONS: list[Any] = [
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,
+        # The written erasure request to a voice platform that deletes no single call, from
+        # the outbox the erasure job writes (`compliance/processor_erasure`).
+        send_engine_erasure_request,
         # D-932. The client's email after a KYC review is decided, promised through the
         # outbox by `compliance/kyc_review.decide_kyc_review`.
         notify_kyc_decision,
