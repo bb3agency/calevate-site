@@ -134,6 +134,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A client's number is missing at the voice platform",
         "One client's inbound calls may be going unanswered.",
     ),
+    "carrier_numbers_without_credentials": _s(
+        "Clients' numbers are on a phone carrier we no longer hold keys for",
+        "Those clients cannot place calls from these numbers, and nothing can give them back.",
+    ),
     "engine_ingest_abandoned": _s(
         "A finished call could not be recorded",
         "One call has no record, so its lead, transcript and usage are missing.",

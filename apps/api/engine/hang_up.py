@@ -26,12 +26,13 @@ class EndsSomeCalls(Protocol):
     """An engine that can end a connected call only on some lines: Bolna, on a number of our own
     carrier account (`engine/bolna_line.py`). Its `hang_up_call` refuses the others."""
 
-    def ends_calls_from(self, *, own_line: bool) -> bool: ...
+    def ends_calls_from(self, *, own_line: str | None) -> bool: ...
 
 
-def can_end(engine: object, *, live: bool, own_line: bool) -> bool:
-    """Whether the End call control is offered for a call on `engine` that is still `live`, rung
-    from or to a number on our own carrier account (`own_line`)."""
+def can_end(engine: object, *, live: bool, own_line: str | None) -> bool:
+    """Whether the End call control is offered for a call on `engine` that is still `live`.
+    `own_line` is the carrier recorded for the number of our own carrier account it rang from or
+    to, None when it rang on none."""
     if not live or not isinstance(engine, HangsUpCalls):
         return False
     return not isinstance(engine, EndsSomeCalls) or engine.ends_calls_from(own_line=own_line)

@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.engine import carrier_hold
 
 log = get_logger(__name__)
@@ -37,8 +36,10 @@ _OWN_NUMBERS_SQL: Final = (
 
 
 def forwards_own_numbers() -> bool:
-    """Whether the voice platform takes calls on our own Plivo account, whose keys we hold."""
-    return get_settings().bolna_telephony_provider == "plivo" and carrier_hold.ready()
+    """Whether we hold the keys to our own Plivo account. Asked of Plivo whichever carrier Bolna
+    is set to dial new calls through: a number stays on the carrier that rents it, and the
+    numbers read are only those recorded on Plivo (`_OWN_NUMBERS_SQL`)."""
+    return carrier_hold.ready()
 
 
 async def _own_numbers(session: AsyncSession, agent_id: UUID) -> list[tuple[UUID, str]]:

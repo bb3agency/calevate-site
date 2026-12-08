@@ -186,15 +186,21 @@ async def test_a_waiting_call_is_stopped_by_bolna_and_an_ended_one_is_left(
 @pytest.mark.parametrize(
     ("provider", "own_line", "keys", "offered"),
     [
-        ("plivo", True, True, True),
-        ("plivo", False, True, False),
-        ("plivo", True, False, False),
-        ("exotel", True, True, False),
-        ("trunk", True, True, False),
+        ("plivo", "plivo", True, True),
+        ("plivo", None, True, False),
+        ("plivo", "plivo", False, False),
+        ("plivo", "bolna", True, False),
+        # The number's own carrier decides, not the one Bolna now dials new calls through.
+        ("exotel", "plivo", True, True),
+        ("trunk", "plivo", True, True),
     ],
 )
 def test_end_call_is_offered_only_on_our_own_plivo_line(
-    monkeypatch: pytest.MonkeyPatch, provider: str, own_line: bool, keys: bool, offered: bool
+    monkeypatch: pytest.MonkeyPatch,
+    provider: str,
+    own_line: str | None,
+    keys: bool,
+    offered: bool,
 ) -> None:
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", provider)
     if not keys:
@@ -489,6 +495,27 @@ async def test_a_number_not_given_back_keeps_the_line_held_and_says_so(
             )
     assert raised == ["healer_carrier_forward_not_restored"]
     assert len(plivo.apps) == 1
+    async with tenant_session(tenant_id) as session:
+        restored = await carrier_forwards.restore_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id
+        )
+    assert restored == 1 and plivo.numbers[number[1:]]["application"] == BOLNAS_APP
+
+
+async def test_a_plivo_line_is_still_held_after_bolna_moves_to_another_carrier(
+    plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The number stays on Plivo, which rings the owner, whatever Bolna dials new calls through."""
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    tenant_id, agent_id, _ref, number = await _bolna_agent_with_own_number(
+        over(BolnaDouble()), plivo
+    )
+    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "exotel")
+    async with tenant_session(tenant_id) as session:
+        held = await carrier_forwards.forward_own_numbers(
+            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=OWNER
+        )
+    assert held == 1 and plivo.numbers[number[1:]]["application"] != BOLNAS_APP
     async with tenant_session(tenant_id) as session:
         restored = await carrier_forwards.restore_own_numbers(
             session, tenant_id=tenant_id, agent_id=agent_id

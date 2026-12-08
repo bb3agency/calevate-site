@@ -345,11 +345,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "carrier": _m(
         "voice-engine",
         "own-loop",
-        "Phone carrier our call loop uses",
-        "The carrier that places and answers our call loop's calls.",
+        "Phone carrier for new numbers",
+        "The carrier our call loop searches and rents new numbers on.",
         _OWN_LOOP,
-        details="Its account keys must be saved first. Each number belongs to the carrier that "
-        "rents it, so move the numbers before you change this.",
+        details="Its account keys must be saved first. A number already rented stays on its own "
+        "carrier, and its calls, transfers and release still go there, so keep that carrier's "
+        "keys saved while it holds a number.",
     ),
     "pipecat_max_concurrent_calls": _m(
         "voice-engine",
@@ -2469,8 +2470,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
 HIGH_RISK: Final[dict[str, str]] = {
     "engine": "New calls and publishes go to the engine you choose. Agents already live stay "
     "where they are until the Switch engine screen moves them.",
-    "carrier": "Our call loop places its next call on the carrier you choose, from numbers that "
-    "carrier rents.",
+    "carrier": "New numbers are searched and rented on the carrier you choose. Numbers already "
+    "rented keep calling and answering on their own carrier.",
     "bolna_telephony_provider": "Every agent on Bolna is republished onto the carrier you choose.",
     "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
     "voice_worker_service_host": "Calls connect to silence if this name is wrong.",

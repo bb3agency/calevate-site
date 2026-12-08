@@ -1476,18 +1476,19 @@ class CampaignTestCallItem(_Out):
 _LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
-#: Whether a listed call (alias `k`) rang from or to a number on our own carrier account: a
-#: number we record as brought rather than rented from the voice platform. Our side of the call
-#: is its caller id going out and the number rung coming in.
+#: The carrier recorded for the number of our own carrier account a listed call (alias `k`) rang
+#: from or to, NULL for none: a number we record as brought rather than rented from the voice
+#: platform. Our side of the call is its caller id going out and the number rung coming in. A
+#: live `e164` is one row (`uq_phone_numbers_e164_live`).
 OWN_LINE_SQL: Final = (
-    "EXISTS (SELECT 1 FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
+    "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
     "AND n.e164 = CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.from_e164 END)"
 )
 
 
 def test_call_item(row: Any) -> CampaignTestCallItem:
-    """One listed test call, from (id, placed at, status, seconds, has recording, handle, on our
-    own line)."""
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle, the
+    carrier of our own line it rang on)."""
     status = str(row[2])
     return CampaignTestCallItem(
         call_id=row[0],
@@ -1496,7 +1497,7 @@ def test_call_item(row: Any) -> CampaignTestCallItem:
         duration_s=row[3],
         has_recording=bool(row[4]),
         can_end=can_end(
-            engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES, own_line=bool(row[6])
+            engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES, own_line=row[6]
         ),
     )
 

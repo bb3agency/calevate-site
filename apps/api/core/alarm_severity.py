@@ -350,6 +350,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_bought_but_not_recorded": "page",
     "number_rented_but_unrecorded": "page",
     "number_recorded_but_not_held": "page",
+    # Clients' numbers on a carrier whose keys were removed: their dials fail until restored.
+    "carrier_numbers_without_credentials": "page",
     # Money, but a CATALOGUE gap rather than a movement: the recurring cost is unpriced
     # until somebody fills it in, and no client is debited wrongly in the meantime.
     "number_rental_price_missing": "attention",

@@ -2555,7 +2555,7 @@ class BolnaEngine:
 
         await hang_up_call(self, handle)
 
-    def ends_calls_from(self, *, own_line: bool) -> bool:
+    def ends_calls_from(self, *, own_line: str | None) -> bool:
         from apps.api.engine.bolna_line import ends_calls_from
 
         return ends_calls_from(own_line=own_line)

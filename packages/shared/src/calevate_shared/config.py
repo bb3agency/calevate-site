@@ -489,7 +489,9 @@ class Settings(BaseSettings):
     #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
     #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
     bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
-    #: The phone carrier our own call loop (`ENGINE=pipecat`) dials and answers on.
+    #: The phone carrier our own call loop (`ENGINE=pipecat`) searches and rents NEW numbers on.
+    #: A number already held stays on its own carrier, which its handle names, and everything
+    #: done with it goes there (`apps/api/engine/carriers.py`).
     carrier: Literal["plivo", "exotel"] = "plivo"
     plivo_auth_id: str | None = Field(default=None, max_length=64)
     plivo_auth_token: str | None = Field(default=None, max_length=128)

@@ -2,8 +2,12 @@
 
 `ENGINE=pipecat` needs four things of a carrier: place a call whose audio goes to our loop,
 send a ringing number's audio there too, end a call, and rent and route numbers. Each carrier
-class here is those four and nothing else, so which one a deployment uses is the console
-setting `carrier` and no caller knows.
+class here is those four and nothing else.
+
+WHICH CARRIER. A number stays on the carrier that rents it, so everything done to a number we
+hold, or to a call on one, goes to THAT carrier: its handle names it (`number_handle`), as an
+engine's handle names the engine (`engine_for`). The console setting `carrier` only says where
+NEW numbers are searched and bought, so changing it strands nothing.
 
 VERIFIED-VENDOR-DOCS, read 2 Dec 2026, under `own-loop-findings/2026-12-02/`: Plivo
 `plivo/voice_api_calls.md`, `plivo/numbers_*.md`, `plivo/account_api_application.md`;
@@ -22,7 +26,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final, Protocol
+from typing import Any, Final, Protocol, get_args
 from urllib.parse import quote
 
 import httpx
@@ -33,6 +37,7 @@ from calevate_shared.engine import (
     NumberSpec,
     ProvisionedNumber,
 )
+from calevate_shared.engine_scope import ENGINE_SEPARATOR, named_handle
 from calevate_shared.events import CallDirection, CallStatus
 from calevate_shared.voice_session import CarrierName
 from redis.exceptions import RedisError
@@ -833,13 +838,52 @@ class ExotelCarrier:
 
 _CARRIERS: dict[CarrierName, Carrier] = {}
 
+#: Every carrier our loop can hold numbers on.
+CARRIERS: Final[tuple[CarrierName, ...]] = get_args(CarrierName)
+#: The engine whose handles a number on our carrier account carries.
+_ENGINE: Final = "pipecat"
+
 
 def carrier(name: CarrierName | None = None) -> Carrier:
-    """The carrier our loop uses, or one named by a call made on it."""
+    """The carrier `name`, or with none the one new numbers are bought on (`Settings.carrier`).
+    Anything about a number or call we already hold names its own."""
     wanted = name or get_settings().carrier
     if wanted not in _CARRIERS:
         _CARRIERS[wanted] = PlivoCarrier() if wanted == "plivo" else ExotelCarrier()
     return _CARRIERS[wanted]
+
+
+def number_handle(name: CarrierName, ref: str) -> str:
+    """A number on our carrier account as we hold it: `pipecat:<carrier>:<carrier's id>`."""
+    return named_handle(_ENGINE, f"{name}{ENGINE_SEPARATOR}{ref}")
+
+
+def number_at(handle: str | None) -> tuple[CarrierName, str] | None:
+    """(the carrier that holds a number, its own id for it), or None for a handle that names no
+    carrier of ours: another engine's number, or one recorded by hand without its carrier."""
+    head, separator, rest = (handle or "").partition(ENGINE_SEPARATOR)
+    if head == _ENGINE:
+        head, separator, rest = rest.partition(ENGINE_SEPARATOR)
+    if not separator or head not in CARRIERS or not rest:
+        return None
+    return head, rest
+
+
+def carriers_holding_numbers() -> list[Carrier]:
+    """The carrier new numbers are bought on, then every other whose keys we hold. The first is
+    always asked, so its missing keys are said rather than read as a carrier holding nothing;
+    one whose keys were removed cannot be asked, and `stranded_carrier` names it."""
+    first = carrier()
+    return [first, *(carrier(n) for n in CARRIERS if n != first.name and carrier(n).ready())]
+
+
+def stranded_carrier(handle: str | None) -> CarrierName | None:
+    """The carrier holding this number when we no longer hold its keys: the number can then be
+    neither dialled from, given back nor listed. None for one we can reach, or not ours."""
+    held = number_at(handle)
+    if held is None or carrier(held[0]).ready():
+        return None
+    return held[0]
 
 
 def install_carrier(instance: Carrier | None) -> None:
@@ -850,6 +894,7 @@ def install_carrier(instance: Carrier | None) -> None:
 
 
 __all__ = [
+    "CARRIERS",
     "RING_SECONDS",
     "Carrier",
     "CarrierEvent",
@@ -857,7 +902,11 @@ __all__ = [
     "PlivoCarrier",
     "callback_address",
     "carrier",
+    "carriers_holding_numbers",
     "install_carrier",
+    "number_at",
+    "number_handle",
     "plus",
     "read_event",
+    "stranded_carrier",
 ]

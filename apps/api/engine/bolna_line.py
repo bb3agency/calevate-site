@@ -39,7 +39,6 @@ from calevate_shared.voice_session import CarrierName
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.carriers import carrier
 from apps.api.engine.vendor_http import EngineRejectedError
@@ -70,12 +69,15 @@ def _not_endable() -> ProblemError:
     )
 
 
-def ends_calls_from(*, own_line: bool) -> bool:
+def ends_calls_from(*, own_line: str | None) -> bool:
     """Whether a call rung from or to one of our numbers can be ended from the screen: the number
-    is on our own carrier account (`own_line`), Bolna dials through a phone company that ends
-    calls for us, and we hold that account's keys. `hang_up_call` checks the call itself."""
-    provider = get_settings().bolna_telephony_provider
-    return own_line and provider in _ENDS_ON_OUR_ACCOUNT and carrier(provider).ready()
+    is on our own carrier account at a phone company that ends calls for us (`own_line`, the
+    carrier recorded for it), and we hold that account's keys. The number's own carrier and not
+    the one Bolna is set to dial through, which may have changed since it was rented.
+    `hang_up_call` checks the call itself."""
+    if own_line not in _ENDS_ON_OUR_ACCOUNT:
+        return False
+    return carrier(own_line).ready()
 
 
 def _line_of(payload: Mapping[str, Any]) -> tuple[CarrierName, str]:
