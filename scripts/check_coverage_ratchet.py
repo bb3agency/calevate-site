@@ -689,7 +689,7 @@ def measure(report: Mapping[str, Any], areas: Iterable[Area] | None = None) -> l
 #: Bumped whenever the manifest's shape changes. A manifest from another version is
 #: refused rather than read leniently: a field this code expects and does not find is a
 #: fact it did not check, and an unchecked fact inside a trust check is the hole itself.
-MANIFEST_SCHEMA = 1
+MANIFEST_SCHEMA = 2
 
 #: `coverage run -m pytest` writes `.coverage` when the PROCESS exits — a moment AFTER
 #: pytest's own `sessionfinish`, never before. So the data file may be somewhat newer than
@@ -740,6 +740,11 @@ class RunManifest:
     skip_reasons: Mapping[str, int]
     services: Mapping[str, Mapping[str, Any]]
     pre_suite_state: Mapping[str, Mapping[str, Any]]
+    #: Collected tests per test file, keyed by the file part of the node id. A sharded run
+    #: is vouched for by these adding up, shard by shard, to the whole suite's.
+    files: Mapping[str, int]
+    #: `SHARD_ENV` as the run saw it, or None for a run that was not part of a shard set.
+    shard: str | None
 
     @classmethod
     def parse(cls, raw: Mapping[str, Any]) -> RunManifest:
@@ -766,6 +771,8 @@ class RunManifest:
             skip_reasons=dict(raw["skip_reasons"]),
             services=dict(raw["services"]),
             pre_suite_state=dict(raw["pre_suite_state"]),
+            files={str(name): int(count) for name, count in dict(raw["files"]).items()},
+            shard=None if raw["shard"] is None else str(raw["shard"]),
         )
 
     @property
@@ -895,27 +902,255 @@ def _stale_state(name: str, state: Mapping[str, Any]) -> list[str]:
 
 
 def unvouched_run(data_file: Path) -> list[str]:
-    """`vouch()` against the manifest on disk, plus the two ways it can be missing."""
-    path = data_file
-    where = manifest_path(path)
+    """`vouch()` against the run on disk, plus the ways it can be missing or unmergeable."""
+    manifest, failures = load_run(data_file)
+    if manifest is None:
+        return failures
+    return failures + vouch(manifest, data_file.stat().st_mtime if data_file.exists() else 0.0)
+
+
+def load_run(data_file: Path) -> tuple[RunManifest | None, list[str]]:
+    """The run behind `data_file`: one serial manifest, or a shard set merged into one.
+
+    A serial manifest beside the data file wins. `make coverage-ratchet` writes one and
+    `scripts/ratchet_shards.py` deletes it before a sharded run starts, so whichever of
+    the two ran last is the one found.
+    """
+    where = manifest_path(data_file)
     if not where.exists():
-        return [
+        if shards_dir(data_file).is_dir():
+            return merge_shards(data_file)
+        return None, [
             f"there is no run manifest at {where.name} beside this measurement. The only "
             "run this check can vouch for is one that recorded itself, which means the "
             "suite has to be started with `-p scripts.check_coverage_ratchet` — what `make "
-            "coverage-ratchet` and CI's test step do. A `.coverage` with nothing beside it "
-            "came from an unknown invocation against an unknown database, and this check "
-            "will not turn that into a verdict."
+            "coverage-ratchet`, `make coverage-ratchet-sharded` and CI's test step do. A "
+            "`.coverage` with nothing beside it came from an unknown invocation against an "
+            "unknown database, and this check will not turn that into a verdict."
         ]
+    manifest = read_manifest(where)
+    if isinstance(manifest, str):
+        return None, [
+            f"the run manifest at {where.name} is {manifest} — truncated, hand-edited, or "
+            "written by a different version of this script. Re-run `make coverage-ratchet`."
+        ]
+    return manifest, []
+
+
+def read_manifest(where: Path) -> RunManifest | str:
+    """The manifest at `where`, or a phrase saying why there is none to read."""
     try:
-        manifest = RunManifest.parse(json.loads(where.read_text(encoding="utf-8")))
+        return RunManifest.parse(json.loads(where.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        return "missing"
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        return [
-            f"the run manifest at {where.name} is unreadable ({type(exc).__name__}: {exc}) — "
-            "truncated, hand-edited, or written by a different version of this script. "
-            "Re-run `make coverage-ratchet`."
+        return f"unreadable ({type(exc).__name__}: {exc})"
+
+
+# --- 1b. a sharded run: N processes that together are the whole suite ----------
+#
+# `scripts/ratchet_shards.py` collects the whole suite once (the PLAN: a `--collect-only`
+# run over `testpaths`, recorded by the plugin below), splits its files across N shards
+# and runs each under `coverage run --parallel-mode` with its own database, Redis db and
+# `COVERAGE_FILE` directory. Each shard named its files, so on its own each is a FILTERED
+# run and unscorable. What makes the set scorable is proved here from the shards' own
+# manifests, never from the orchestrator's say-so: every shard of one run reported, they
+# partition exactly the files the plan collected with exactly the plan's test counts,
+# and each saved a measurement. Only then are they summed into one manifest that
+# `vouch()` judges by the same rules as a serial run.
+
+#: How a run learns it is part of a shard set: `<run id> plan` or `<run id> <i>/<n>`.
+SHARD_ENV: Final = "CALEVATE_RATCHET_SHARD"
+
+
+def shards_dir(data_file: Path) -> Path:
+    """Where a sharded run keeps its plan and its shards, beside the combined data file."""
+    return data_file.with_name(data_file.name + "-shards")
+
+
+def shard_data_file(data_file: Path, index: int) -> Path:
+    """The `COVERAGE_FILE` shard `index` runs with; its manifest lands beside it."""
+    return shards_dir(data_file) / f"shard-{index}" / data_file.name
+
+
+def plan_data_file(data_file: Path) -> Path:
+    """The `COVERAGE_FILE` the plan's collection runs with, so its manifest lands here."""
+    return shards_dir(data_file) / "plan" / data_file.name
+
+
+def _parse_shard(tag: str | None) -> tuple[str, int, int] | None:
+    """`<run id> <i>/<n>` -> (run id, i, n); anything else -> None."""
+    match = re.fullmatch(r"(\S+) (\d+)/(\d+)", tag or "")
+    if match is None:
+        return None
+    return match[1], int(match[2]), int(match[3])
+
+
+def _shard_data_mtime(data_file: Path) -> float | None:
+    """When this shard's parallel-mode data was last written; None if it saved none."""
+    stamps = [
+        found.stat().st_mtime
+        for found in data_file.parent.glob(data_file.name + ".*")
+        if not found.name.endswith("-journal")
+    ]
+    return max(stamps) if stamps else None
+
+
+def merge_shards(data_file: Path) -> tuple[RunManifest | None, list[str]]:
+    """The shard set beside `data_file` as ONE manifest, or the reasons it is not one."""
+    plan = read_manifest(manifest_path(plan_data_file(data_file)))
+    if isinstance(plan, str):
+        return None, [
+            f"this is a sharded run, but its plan (the whole-suite collection the shards "
+            f"are checked against) is {plan}. Without it nothing proves the shards add up "
+            "to the suite. Re-run `make coverage-ratchet-sharded`."
         ]
-    return vouch(manifest, path.stat().st_mtime if path.exists() else 0.0)
+    failures: list[str] = []
+    run_id = (plan.shard or "").removesuffix(" plan")
+    if not run_id or plan.shard != f"{run_id} plan":
+        failures.append(f"the plan does not identify a shard run (it recorded {plan.shard!r}).")
+    if plan.exit_status or plan.collection_errors or not plan.files:
+        failures.append(
+            f"collecting the whole suite for the plan did not succeed: exit "
+            f"{plan.exit_status}, {plan.collection_errors} collection error(s), "
+            f"{len(plan.files)} test file(s) collected."
+        )
+
+    shards: dict[int, RunManifest] = {}
+    expected: set[int] = set()
+    for where in sorted(shards_dir(data_file).glob(f"shard-*/{data_file.name}-run.json")):
+        manifest = read_manifest(where)
+        if isinstance(manifest, str):
+            failures.append(f"{where.parent.name}'s manifest is {manifest}.")
+            continue
+        parsed = _parse_shard(manifest.shard)
+        if parsed is None or parsed[0] != run_id:
+            failures.append(
+                f"{where.parent.name} belongs to another run ({manifest.shard!r}; the plan "
+                f"is {run_id!r}). A shard re-run on its own is a different run, and its "
+                "pass says nothing about this one."
+            )
+            continue
+        _, index, count = parsed
+        if where.parent.name != f"shard-{index}" or (expected and len(expected) != count):
+            failures.append(
+                f"{where.parent.name} says it is shard {index + 1}/{count}, which does not "
+                "fit its directory or the other shards' count."
+            )
+            continue
+        expected |= set(range(count))
+        shards[index] = manifest
+    for index in sorted(expected - set(shards)):
+        failures.append(
+            f"shard {index + 1}/{len(expected)} left no manifest: it crashed, was killed, or "
+            "never started, so its share of the suite was not measured."
+        )
+    if not shards:
+        failures.append("no shard of this run left a manifest, so nothing was measured.")
+        return None, failures
+
+    owner: dict[str, int] = {}
+    for index, manifest in sorted(shards.items()):
+        label = f"shard {index + 1}/{len(expected)}"
+        failures += _shard_failures(label, manifest, shard_data_file(data_file, index))
+        for name, count in manifest.files.items():
+            if name in owner:
+                failures.append(f"{name} ran in shard {owner[name] + 1} AND in {label}.")
+            owner[name] = index
+            if plan.files.get(name) != count:
+                failures.append(
+                    f"{label} collected {count} test(s) from {name}; the whole suite "
+                    f"collects {plan.files.get(name, 0)} there."
+                )
+    unrun = sorted(set(plan.files) - set(owner))
+    if unrun:
+        failures.append(
+            f"{len(unrun)} test file(s) of the whole suite ran in no shard "
+            f"({', '.join(unrun[:3])}{'…' if len(unrun) > 3 else ''})."
+        )
+    combined_at = data_file.stat().st_mtime if data_file.exists() else 0.0
+    if any(
+        (stamp := _shard_data_mtime(shard_data_file(data_file, index))) is not None
+        and stamp > combined_at
+        for index in shards
+    ):
+        failures.append(
+            "the combined measurement is older than a shard's data: it was combined before "
+            "every shard had finished. Re-run `make coverage-ratchet-sharded`."
+        )
+    return _merged(plan, shards), failures
+
+
+def _shard_failures(label: str, manifest: RunManifest, data_file: Path) -> list[str]:
+    """What one shard must show on its own, beyond what `vouch()` asks of the sum."""
+    failures: list[str] = []
+    args = sorted(str(arg) for arg in manifest.selection.get("args", []))
+    if args != sorted(manifest.files):
+        failures.append(
+            f"{label} was not started on exactly the files it collected ({len(args)} "
+            f"argument(s), {len(manifest.files)} file(s)): a shard runs whole test files "
+            "and nothing else."
+        )
+    stamp = _shard_data_mtime(data_file)
+    if stamp is None:
+        failures.append(
+            f"{label} saved no coverage data: its process died after its tests ran, so "
+            "what they executed is missing from the combined measurement."
+        )
+    elif not -PAIRING_OLDER_SECONDS <= stamp - manifest.finished_at <= PAIRING_NEWER_SECONDS:
+        failures.append(f"{label}'s coverage data and its manifest are not from one run.")
+    return failures
+
+
+def _merged(plan: RunManifest, shards: Mapping[int, RunManifest]) -> RunManifest:
+    """The shard set summed into one run for `vouch()`.
+
+    The SELECTION is the plan's, because the plan is the run that saw `testpaths` whole
+    and the partition check in `merge_shards` is what lets it speak for the set; a
+    keyword, mark or `--last-failed` on any shard is carried over so `vouch()` still
+    refuses it. Services and starting states are kept per shard, since each shard probed
+    its own database and Redis db.
+    """
+    rows = [shards[index] for index in sorted(shards)]
+    count = len(rows)
+    skips: dict[str, int] = {}
+    for row in rows:
+        for reason, seen in row.skip_reasons.items():
+            skips[reason] = skips.get(reason, 0) + seen
+    selection = dict(plan.selection)
+    for key in ("keyword", "markexpr", "last_failed"):
+        selection[key] = selection.get(key) or next(
+            (row.selection[key] for row in rows if row.selection.get(key)), ""
+        )
+
+    def per_shard(attribute: str) -> dict[str, Mapping[str, Any]]:
+        return {
+            f"{name} (shard {index + 1}/{count})": value
+            for index, row in enumerate(rows)
+            for name, value in getattr(row, attribute).items()
+        }
+
+    return RunManifest(
+        schema=MANIFEST_SCHEMA,
+        finished_at=max(row.finished_at for row in rows),
+        coverage_active=all(row.coverage_active for row in rows),
+        exit_status=next((row.exit_status for row in rows if row.exit_status), 0),
+        passed=sum(row.passed for row in rows),
+        failed=sum(row.failed for row in rows),
+        errors=sum(row.errors for row in rows),
+        skipped=sum(row.skipped for row in rows),
+        xfailed=sum(row.xfailed for row in rows),
+        collected=sum(row.collected for row in rows),
+        collection_errors=plan.collection_errors + sum(row.collection_errors for row in rows),
+        collection_skips=plan.collection_skips + sum(row.collection_skips for row in rows),
+        deselected=plan.deselected + sum(row.deselected for row in rows),
+        selection=selection,
+        skip_reasons=dict(sorted(skips.items(), key=lambda item: -item[1])[:TOP_SKIP_REASONS]),
+        services=per_shard("services"),
+        pre_suite_state=per_shard("pre_suite_state"),
+        files=dict(plan.files),
+        shard=plan.shard,
+    )
 
 
 # --- 2. is this measurement worth scoring at all? -----------------------------
@@ -1418,11 +1653,8 @@ def _run_note(data_file: Path) -> str:
     module docstring), so it has to be VISIBLE: a reader comparing their two-unit failure
     against CI's run needs to be able to see that theirs skipped ninety more tests.
     """
-    try:
-        raw = json.loads(manifest_path(data_file).read_text(encoding="utf-8"))
-        return f"  run: {RunManifest.parse(raw).shape}"
-    except (OSError, ValueError, KeyError, TypeError):  # pragma: no cover - vouched first
-        return ""
+    manifest, _ = load_run(data_file)
+    return f"  run: {manifest.shape}" if manifest else ""
 
 
 def _refuse(reasons: Iterable[str]) -> int:
@@ -1553,6 +1785,7 @@ _RECORD: dict[str, Any] = {
     "skip_reasons": {},
     "services": {},
     "pre_suite_state": {},
+    "files": {},
 }
 
 
@@ -1735,6 +1968,10 @@ def pytest_deselected(items: list[Any]) -> None:
 
 def pytest_collection_finish(session: Any) -> None:
     _RECORD["collected"] = len(session.items)
+    files: dict[str, int] = _RECORD["files"]
+    for item in session.items:
+        name = str(item.nodeid).split("::", 1)[0]
+        files[name] = files.get(name, 0) + 1
 
 
 def pytest_collectreport(report: Any) -> None:
@@ -1777,12 +2014,16 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
     Beside it, and named after it, so `--data-file` moves both together. When coverage is
     NOT tracing, the manifest still gets written (marked `coverage_active: false`) next to
     the default data file: an uninstrumented run that leaves a stale `.coverage` in place
-    must invalidate it, not inherit its credibility.
+    must invalidate it, not inherit its credibility. "The default" honours `COVERAGE_FILE`,
+    coverage's own variable for where the data file goes, which is how a sharded run's
+    uninstrumented plan lands in its own directory.
     """
     import coverage
 
     current = coverage.Coverage.current()
-    data_file = DATA_FILE
+    data_file = (
+        Path(os.environ["COVERAGE_FILE"]).resolve() if "COVERAGE_FILE" in os.environ else DATA_FILE
+    )
     if current is not None:
         configured = getattr(current.config, "data_file", None)
         if configured:
@@ -1823,6 +2064,8 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
         ),
         "services": _RECORD["services"],
         "pre_suite_state": _RECORD["pre_suite_state"],
+        "files": dict(sorted(_RECORD["files"].items())),
+        "shard": os.environ.get(SHARD_ENV) or None,
     }
     manifest_path(data_file).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
