@@ -32,7 +32,7 @@ from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from voice_worker.api_client import ApiClient, ApiUnavailableError
+from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
     CarrierStream,
     NotACallError,
@@ -57,6 +57,11 @@ _WORDLESS_TURN_S: Final = 3.0
 #: A provider that cannot be reached holds the pipeline back this long and no longer.
 _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
+#: The audio is put away before the report, which says whether it was. A store that has not taken
+#: it by then costs the recording and never the report.
+RECORDING_PATIENCE_S: Final = 300.0
+#: The longest `settle` takes, which a process that is stopping waits out (`serve.py`).
+SETTLE_BUDGET_S: Final = RECORDING_PATIENCE_S + REPORT_BUDGET_S
 
 
 class Call:
@@ -255,11 +260,12 @@ class Call:
         if self._recorder is not None and self._session.recording_url is not None:
             try:
                 audio = await self._recorder.finish()
-                if audio is not None and self._session.came_back is not None:
-                    audio = await self._with_the_audio_so_far(self._session.came_back, audio)
-                if audio is not None:
-                    address = self._session.recording_url.get_secret_value()
-                    recorded = await self._api.put_recording(address, audio)
+                async with asyncio.timeout(RECORDING_PATIENCE_S):
+                    if audio is not None and self._session.came_back is not None:
+                        audio = await self._with_the_audio_so_far(self._session.came_back, audio)
+                    if audio is not None:
+                        address = self._session.recording_url.get_secret_value()
+                        recorded = await self._api.put_recording(address, audio)
             except Exception as exc:
                 logger.opt(exception=exc).error("recording_lost")
             finally:

@@ -9,7 +9,11 @@ process is stopping.
 
 STOPPING. The first SIGTERM refuses new calls and lets the ones on finish, for up to
 `DRAIN_SECONDS`; calls still on then are told goodbye. The process leaves when the last report
-has been delivered. Whatever stops it must wait longer than that (`compose.voice.yml`).
+has been delivered or given up, which takes at most `call.SETTLE_BUDGET_S` after the last call.
+Whatever stops it must wait longer than all of that (`compose.voice.yml`). A second SIGTERM
+changes nothing: it is how `docker compose up` replaces a container that is already draining, and
+it would otherwise end the calls and lose the reports a deploy waited for. A second SIGINT, a
+person at a terminal, ends it at once.
 
 STUCK. Docker restarts a process that ends and never one that hangs, so a thread ends this one when
 its event loop has not turned for `_STUCK_S`.
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import signal
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -30,15 +35,14 @@ import uvicorn
 from fastapi import FastAPI, Response, WebSocket
 from loguru import logger
 from voice_worker.api_client import ApiClient, ApiStanding
-from voice_worker.call import Call, settle, talk
+from voice_worker.call import SETTLE_BUDGET_S, Call, settle, talk
 from voice_worker.logs import set_up_logging
 from voice_worker.recorder import clear_left_over_audio
 from voice_worker.settings import WorkerSettings, settings
 from voice_worker.warm_up import warm_up
 
-#: After the drain: time for a goodbye and for the reports behind it.
+#: After the drain: time for a goodbye. The reports behind it have `SETTLE_BUDGET_S`.
 _LAST_CALLS_S: Final = 20.0
-_LAST_REPORTS_S: Final = 60.0
 #: The carrier's own close code for "try again later".
 _BUSY: Final = 1013
 #: Between two askings of whether our API takes this loop's secret.
@@ -198,11 +202,19 @@ class DrainingServer(uvicorn.Server):
 
     def handle_exit(self, sig: int, frame: FrameType | None) -> None:
         if self._board.draining:
-            # Asked twice: whoever is asking cannot wait.
-            super().handle_exit(sig, frame)
+            if sig == signal.SIGINT:
+                super().handle_exit(sig, frame)
+            else:
+                # Logged from the loop: a signal handler that takes the logger's lock can find
+                # it held by the code it interrupted.
+                asyncio.get_running_loop().call_soon_threadsafe(self._asked_again)
             return
         self._board.draining = True
         asyncio.get_running_loop().call_soon_threadsafe(self._begin)
+
+    def _asked_again(self) -> None:
+        board = self._board
+        logger.bind(calls=board.sockets, reports_pending=board.settling).info("already_draining")
 
     def _begin(self) -> None:
         self._drain_task = asyncio.get_running_loop().create_task(self._drain())
@@ -220,7 +232,7 @@ class DrainingServer(uvicorn.Server):
         for call in list(board.live):
             await call.conductor.finish("shut_down", "trouble")
         await self._until(lambda: not board.sockets, _LAST_CALLS_S)
-        await self._until(lambda: not board.settling, _LAST_REPORTS_S)
+        await self._until(lambda: not board.settling, SETTLE_BUDGET_S)
         logger.bind(calls=board.sockets, reports_pending=board.settling).info("drained")
         self.should_exit = True
 
