@@ -191,7 +191,7 @@ def require_switchable(engine: EngineName) -> None:
         raise ProblemError.business_rule(
             "engine_not_switchable",
             f"{ENGINE_LABELS[engine]} cannot carry real calls.",
-            remediation="Choose ThinnestAI, Bolna or our own call loop.",
+            remediation="Choose one of the engines offered on this screen.",
         )
 
 
