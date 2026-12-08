@@ -312,18 +312,6 @@ def test_a_call_back_step_on_an_account_that_cannot_keep_one_is_ours() -> None:
     assert result["verdict"] == "failed" and result["owner"] == "platform"
 
 
-def test_a_platform_failure_while_agreements_wait_points_at_the_agreements() -> None:
-    result = decide(
-        probe_scenario("ai", "te-IN"),
-        [_turn("మీకు ఏం కావాలి అండి?")],
-        None,
-        language="te-IN",
-        unjudged_reason="",
-        rules=test_conversations.RuleContext(agreements_waiting=True),
-    )
-    assert result["owner"] == "setting" and result["setting"]["area"] == "agreements"
-
-
 def test_the_judges_answer_is_held_to_the_run_and_the_vocabulary() -> None:
     judged = agent_test_ai.judgements_from_model(
         {

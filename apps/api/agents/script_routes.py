@@ -680,8 +680,6 @@ class TestConversationsOut(BaseModel):
     #: Why tests cannot run now, in the owner's words. Null exactly when `available`.
     unavailable_reason: str | None
     cost_note: str
-    #: Why the agent under test is behind the instructions we give every agent, or null.
-    waiting_update: str | None = None
     latest: TestRunOut | None
     #: Finished runs, newest first, for the score over time.
     history: list[TestHistoryOut]
@@ -1006,7 +1004,6 @@ async def _tests_out(
         available=ready.available,
         unavailable_reason=ready.reason,
         cost_note=test_conversations.COST_NOTE,
-        waiting_update=await test_conversations.waiting_update(session, tenant_id, agent_id),
         latest=_run_out(run, ready.live_version, previous) if run is not None else None,
         history=[
             TestHistoryOut(

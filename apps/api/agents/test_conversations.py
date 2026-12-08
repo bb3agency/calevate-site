@@ -696,8 +696,6 @@ class RuleContext:
     #: `handoff.OnDuty.reason` when nobody can take a handed-over call.
     hand_over_reason: str | None = None
     call_backs: bool = True
-    #: The account's agreements are outstanding, so platform changes cannot reach the agent.
-    agreements_waiting: bool = False
     #: What the agent was given to say (its script and pinned facts), so a reply naming where
     #: the caller found the business is judged against it (D-888).
     known: str = ""
@@ -1057,11 +1055,6 @@ def decide(
         fix = None
     owner = result_owner({"fix": fix, "verdict": verdict})
     setting = hard.setting
-    if owner == "platform" and rules.agreements_waiting:
-        # Platform rules reach a live agent only with its next publish, which waits on the
-        # account's agreements: accepting them is what fixes this, not a change of ours.
-        owner = "setting"
-        setting = {"area": "agreements", "reason": WAITING_FOR_AGREEMENTS}
     return {
         **scenario.as_dict(),
         "conversation": [asdict(turn) for turn in turns],
@@ -1148,7 +1141,7 @@ class AgentBrief:
     #: them.
     business_facts: tuple[str, ...] = ()
 
-    def rules(self, *, agreements_waiting: bool = False) -> RuleContext:
+    def rules(self) -> RuleContext:
         return RuleContext(
             presumed=self.presumed,
             waits=self.waits,
@@ -1157,7 +1150,6 @@ class AgentBrief:
             hand_over=self.hand_over,
             hand_over_reason=self.hand_over_reason,
             call_backs=self.call_backs,
-            agreements_waiting=agreements_waiting,
             manifest=CapabilityManifest(
                 booking_tool=any(kind == "calendar" for kind, _ in self.actions),
                 whatsapp=any(kind == "whatsapp" for kind, _ in self.actions),
@@ -1504,35 +1496,6 @@ async def readiness(session: AsyncSession, agent_id: UUID) -> TestReadiness:
             live_version=live_version,
         )
     return TestReadiness(available=True, reason=None, live_version=live_version)
-
-
-#: Shown beside the results while the account's agreements are outstanding. A publish is
-#: refused then (`legal.service.assert_agreements_accepted`), so a platform-wide change to
-#: how agents speak (D-739's turn rules) cannot reach this live agent, and its tests judge
-#: the instructions it held before. Nothing the owner changes in the script fixes that.
-WAITING_FOR_AGREEMENTS: Final = (
-    "Your agreements are waiting, so the improvements we make for every agent cannot reach "
-    "this one yet. Tests show what callers hear now. Accept the agreements, then test again."
-)
-
-
-async def waiting_update(session: AsyncSession, tenant_id: UUID, agent_id: UUID) -> str | None:
-    """Why the agent being tested is behind the platform's own instructions, or None."""
-    from apps.api.legal.service import agreements_blocker
-
-    live = (
-        await session.execute(
-            text(
-                "SELECT engine_agent_ref IS NOT NULL FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL"
-            ),
-            {"aid": agent_id},
-        )
-    ).scalar()
-    if not live:
-        return None
-    blocked = await agreements_blocker(session, tenant_id=tenant_id)
-    return WAITING_FOR_AGREEMENTS if blocked is not None else None
 
 
 def _jsonb(value: Any) -> Any:

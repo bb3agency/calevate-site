@@ -2766,7 +2766,6 @@ const CLIENT_SCREENS: Screen[] = [
         available: true,
         unavailable_reason: null,
         cost_note: "Tests are not charged to your account.",
-        waiting_update: "Your agreements are waiting, so the improvements we make for every agent cannot reach this one yet.",
         latest: {
           id: "run-2",
           status: "done",

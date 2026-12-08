@@ -17,12 +17,10 @@
  * outside the score: the owner cannot change it, so it never sinks their result (D-828).
  */
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { TEXT_ACTION } from "@/components/console/section";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -173,20 +171,6 @@ export function TestSection({
 
   return (
     <div className="space-y-5">
-      {data?.waiting_update && (
-        // The server's words: `data-server-text` keeps them out of the line-length guard.
-        <div data-server-text>
-          <NoticeBox
-            tone="warn"
-            title={data.waiting_update}
-            action={
-              <Link href={links.agreements} className={TEXT_ACTION}>
-                Open agreements
-              </Link>
-            }
-          />
-        </div>
-      )}
       {data && !data.available && (
         <p data-server-text className="text-body text-ink-muted">
           {data.unavailable_reason}

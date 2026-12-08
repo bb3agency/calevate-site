@@ -621,8 +621,6 @@ export interface TestConversations {
   available: boolean;
   unavailable_reason: string | null;
   cost_note: string;
-  /** Why the agent under test is behind the instructions every agent gets. */
-  waiting_update?: string | null;
   latest: TestRun | null;
   history: TestHistoryEntry[];
   /** Saved tests and real-call questions the latest set does not have yet. */

@@ -159,7 +159,6 @@ function tests(latest: TestRun | null, over: Partial<TestConversations> = {}): T
     available: true,
     unavailable_reason: null,
     cost_note: "Not charged.",
-    waiting_update: null,
     latest,
     history: [],
     waiting_tests: 0,
@@ -187,7 +186,7 @@ const card = (title: string) => screen.getByText(title).closest("li") as HTMLEle
 
 describe("the practice tests in Training", () => {
   it("scores only what the owner's script decides and keeps our side apart (the screenshot)", async () => {
-    const { container } = await page(tests(run(), { waiting_update: "Your agreements are waiting." }));
+    const { container } = await page(tests(run()));
     // One verdict: a number, not a sentence.
     expect(await screen.findByRole("heading", { name: "1 of 2 OK" })).toBeTruthy();
     // The bar is tiny and wordless; the number above says it.
@@ -207,7 +206,7 @@ describe("the practice tests in Training", () => {
     expect(person.textContent).toContain("Check it yourself");
     fireEvent.click(within(person).getByRole("button", { name: "See the chat" }));
     expect(screen.getAllByText(", Telugu").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Your agreements are waiting/)).toBeTruthy();
+    expect(screen.queryByText(/Your agreements are waiting/)).toBeNull();
     // No trend against a different set of tests.
     expect(screen.queryByText(/than last time/)).toBeNull();
   });

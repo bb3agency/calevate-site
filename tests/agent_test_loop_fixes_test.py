@@ -372,16 +372,3 @@ async def test_an_improve_job_that_is_refused_tells_the_owner_why(
 
 
 # --- (e) the agent is behind while the agreements wait -------------------------------------
-
-
-async def test_a_live_agent_with_agreements_waiting_says_its_tests_are_on_older_instructions() -> (
-    None
-):
-    tenant_id, _slug, _token = await _make_tenant()
-    async with tenant_session(tenant_id) as session:
-        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = 'ag_t' WHERE id = :id"), {"id": agent_id}
-        )
-        note = await test_conversations.waiting_update(session, tenant_id, agent_id)
-    assert note == test_conversations.WAITING_FOR_AGREEMENTS

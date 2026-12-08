@@ -43269,8 +43269,6 @@ export interface components {
              * @default 0
              */
             waiting_tests: number;
-            /** Waiting Update */
-            waiting_update?: string | null;
         };
         /**
          * TestFixHolderOut

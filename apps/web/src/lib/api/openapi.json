@@ -71427,17 +71427,6 @@
             "default": 0,
             "title": "Waiting Tests",
             "type": "integer"
-          },
-          "waiting_update": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waiting Update"
           }
         },
         "required": [
