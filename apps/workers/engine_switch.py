@@ -45,7 +45,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, known_engine
-from apps.api.ops.engine_switch import move_one, queue_walk
+from apps.api.ops.engine_switch import AGENT_ON_ENGINE_SQL, move_one, queue_walk
 from apps.workers.engine_outage import engine_unavailable
 from apps.workers.fleet_walk import WalkCursor
 from apps.workers.live_apply import read_what_was_saved
@@ -76,7 +76,7 @@ _CLAIM: Final = text(
 )
 _NEXT: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-    "WHERE active AND left_at IS NULL AND engine <> :to "
+    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine <> :to "
     "AND (CAST(:ct AS uuid) IS NULL OR (tenant_id, agent_id) > "
     "(CAST(:ct AS uuid), CAST(:ca AS uuid))) ORDER BY tenant_id, agent_id LIMIT :n"
 )

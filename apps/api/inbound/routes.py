@@ -56,9 +56,10 @@ from apps.api.campaigns.workspace_routes import (
     holder_give_time_out,
     job_notes_out,
     part_focus,
+    platform_line_digits,
     remember_test_number,
     saved_test_numbers,
-    test_call_item,
+    test_call_items,
 )
 from apps.api.campaigns.workspace_routes import _proposal as proposal_out
 from apps.api.compliance.audit import write_audit
@@ -1124,9 +1125,13 @@ async def line_test_calls(
             "WHERE k.inbound_line_id = :lid AND (k.trial_call OR k.paid_test_call) "
             "ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
-        {"lid": line_id, "n": TEST_CALLS_SHOWN},
+        {
+            "lid": line_id,
+            "n": TEST_CALLS_SHOWN,
+            "platform_lines": await platform_line_digits(session),
+        },
     )
-    return [test_call_item(r) for r in rows]
+    return await test_call_items(rows)
 
 
 @router.get(

@@ -3,6 +3,12 @@
 Built from `heal_incidents` rows an operator or the outage playbook marked `public`, and
 nothing else: no tenant, no agent, no alarm code, no count of affected clients. A
 component's state is the worst open public incident filed against it.
+
+Every public incident names a component: the outage playbook files under `calls`, a
+hand-written post must pick one, and making an incident public refuses one with none
+(`healer/routes.put_incident_status`). The page shows only those, so an ongoing problem
+always turns its component away from "operational". A row with no component (made public
+before that rule) is left off rather than shown as ongoing beside an all-clear board.
 """
 
 from __future__ import annotations
@@ -34,7 +40,7 @@ OUTAGE_PLAYBOOKS: Final = frozenset({"engine_outage"})
 class PublicIncident:
     id: str
     title: str
-    component: str | None
+    component: str
     state: Literal["ongoing", "resolved"]
     started_at: datetime
     resolved_at: datetime | None
@@ -59,7 +65,8 @@ async def status_page(session: AsyncSession) -> StatusPage:
         await session.execute(
             text(
                 "SELECT id, public_title, component, playbook, opened_at, resolved_at "
-                "FROM heal_incidents WHERE public AND (resolved_at IS NULL OR opened_at >= "
+                "FROM heal_incidents WHERE public AND component IS NOT NULL "
+                "AND (resolved_at IS NULL OR opened_at >= "
                 "now() - make_interval(days => :days)) ORDER BY (resolved_at IS NULL) DESC, "
                 "opened_at DESC LIMIT :limit"
             ),
@@ -68,7 +75,7 @@ async def status_page(session: AsyncSession) -> StatusPage:
     ).all()
     worst: dict[str, ComponentState] = {}
     for row in rows:
-        if row[5] is not None or row[2] is None:
+        if row[5] is not None:
             continue
         state: ComponentState = "outage" if row[3] in OUTAGE_PLAYBOOKS else "degraded"
         if worst.get(row[2]) != "outage":
@@ -83,7 +90,7 @@ async def status_page(session: AsyncSession) -> StatusPage:
             PublicIncident(
                 id=str(row[0]),
                 title=str(row[1]),
-                component=row[2],
+                component=str(row[2]),
                 state="ongoing" if row[5] is None else "resolved",
                 started_at=row[4],
                 resolved_at=row[5],

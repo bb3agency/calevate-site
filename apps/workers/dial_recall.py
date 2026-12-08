@@ -189,20 +189,6 @@ def engine_of_dial(dial: QueuedDial, engine: VoiceEngine) -> VoiceEngine:
 async def _recall() -> str:
     """One run: pull back every queued dial the engine will let us pull back."""
     engine = get_engine()
-    if not engine.holds_credentials():
-        # An engine configured by name with no key cannot be asked to stop anything, and
-        # the operator who just threw the switch must not read silence as success.
-        alert(
-            "WORKER_TERMINAL",
-            "dial_recall_impossible",
-            detail=(
-                "outbound was halted but the voice platform holds no credentials here, so "
-                "no queued dial could be recalled; dials already accepted by the vendor "
-                "will ring"
-            ),
-        )
-        return "skipped_no_credentials"
-
     status = await get_platform_status(force_refresh=True)
     if not status.outbound_halted:
         # Released between the enqueue and the run. Tearing down a campaign that an
@@ -221,9 +207,17 @@ async def _recall() -> str:
     #: reason, one rule along.
     still_live: list[UUID] = []
     unreachable: list[UUID] = []
+    #: Dials held by an engine with no key here, by engine. Decided per dial, not by the
+    #: selected engine: after a switch the old engine's dials may be stoppable when the new
+    #: one's are not, or the other way round (D-1097).
+    uncredentialed: dict[str, list[UUID]] = defaultdict(list)
     for dial in dials:
+        holder = engine_of_dial(dial, engine)
+        if not holder.holds_credentials():
+            uncredentialed[holder.name].append(dial.call_id)
+            continue
         try:
-            outcome = await engine_of_dial(dial, engine).end_call(dial.engine_call_id)
+            outcome = await holder.end_call(dial.engine_call_id)
         except Exception as exc:
             # ONE DIAL'S FAILURE IS NOT THE RUN'S — `report_stalled_pipeline`'s argument,
             # and sharper here: the loop is what stops phones ringing, and abandoning it
@@ -257,6 +251,7 @@ async def _recall() -> str:
         )
 
     total_prevented = sum(len(v) for v in prevented.values())
+    unasked = sum(len(v) for v in uncredentialed.values())
     # THE NUMBER AN OPERATOR ACTS ON. Everything we cannot say we stopped, together —
     # answered-but-running, answered-but-silent, and never answered at all.
     not_stopped = still_live + unreachable
@@ -269,6 +264,7 @@ async def _recall() -> str:
             "prevented": total_prevented,
             "still_live": len(still_live),
             "unreachable": len(unreachable),
+            "uncredentialed": unasked,
             "tenants": len(prevented),
             "capped": capped,
         },
@@ -284,6 +280,19 @@ async def _recall() -> str:
             detail=(
                 f"the recall scan hit its {RECALL_SCAN_LIMIT}-dial cap, so more dials may "
                 "still be queued at the vendor; re-post the halt to run another pass"
+            ),
+        )
+
+    if uncredentialed:
+        # The operator who just threw the switch must not read silence as success.
+        named = ", ".join(str(c) for ids in uncredentialed.values() for c in ids[:_ALERT_ID_LIMIT])
+        alert(
+            "WORKER_TERMINAL",
+            "dial_recall_impossible",
+            detail=(
+                f"outbound was halted but {unasked} queued dial(s) are held by a voice "
+                f"platform with no credentials here ({', '.join(sorted(uncredentialed))}), "
+                f"so they could not be recalled and will ring. Call ids: {named}"
             ),
         )
 
@@ -306,7 +315,8 @@ async def _recall() -> str:
 
     return (
         f"found={len(dials)} prevented={total_prevented} "
-        f"still_live={len(still_live)} unreachable={len(unreachable)}"
+        f"still_live={len(still_live)} unreachable={len(unreachable)} "
+        f"uncredentialed={unasked}"
     )
 
 

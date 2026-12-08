@@ -28,6 +28,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.thinnest_numbers import ThinnestNumbers, set_thinnest_numbers
 from apps.api.main import app
+from apps.api.ops import config_service
 from apps.workers import number_rental
 from calevate_shared.engine import ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
@@ -320,7 +321,7 @@ async def test_a_number_the_platform_does_not_hold_or_another_client_answers_is_
 
 
 async def test_a_calevate_number_is_offered_only_while_no_client_and_no_test_call_uses_it(
-    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch
+    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch, platform_line: Any
 ) -> None:
     """Founder, 3 Nov 2026: a Calevate number given to one client is that client's alone, and
     never one free-trial or forwarding test calls ring from."""
@@ -331,8 +332,8 @@ async def test_a_calevate_number_is_offered_only_while_no_client_and_no_test_cal
     trial, forwarding, given, free = _number(), _number(), _number(), _number()
     for number in (trial, forwarding, given, free):
         vendor.hold(number)
-    monkeypatch.setattr(get_settings(), "trial_caller_number", f"+{trial}")
-    monkeypatch.setattr(get_settings(), "forwarding_test_second_number", f"+{forwarding}")
+    await platform_line("trial_caller_number", f"+{trial}")
+    await platform_line("forwarding_test_second_number", f"+{forwarding}")
     assert (await _record(neighbour, {"e164": f"+{given}"}, headers)).status_code == 201
 
     page = await _get(f"/v1/admin/numbers/tenants/{tenant_id}/engine", headers)
@@ -414,6 +415,45 @@ async def test_a_refused_record_puts_the_test_line_back(
             expected_revision=await current_revision(session, "trial_caller_number"),
         )
     assert stored == f"+{trial}"
+
+
+async def test_a_test_line_saved_on_another_process_is_released_and_audited(
+    vendor: FakeVendor, monkeypatch: pytest.MonkeyPatch, platform_line: Any
+) -> None:
+    """This process's settings still say no trial number; another process has just saved
+    one. Giving that number to a client takes it off test use first, read as committed, and
+    the release's audit row says what the setting was and what it is now."""
+    admin_id, headers = await _admin()
+    await _attested(admin_id)
+    tenant_id, _agent_id, _ref = await _client_with_agent()
+    trial = _number()
+    vendor.hold(trial)
+    monkeypatch.setattr(get_settings(), "trial_caller_number", None)
+    await platform_line("trial_caller_number", f"+{trial}")
+    summaries: list[dict[str, Any]] = []
+    real_write_audit = config_service.write_audit
+
+    async def spy(session: Any, **kwargs: Any) -> Any:
+        if kwargs.get("action") == "platform.config_set":
+            summaries.append(kwargs["summary"])
+        return await real_write_audit(session, **kwargs)
+
+    monkeypatch.setattr(config_service, "write_audit", spy)
+
+    recorded = await _record(tenant_id, {"e164": f"+{trial}"}, headers)
+    assert recorded.status_code == 201, recorded.text
+
+    async with untenanted_session() as session:
+        stored = (
+            await session.execute(
+                text("SELECT value FROM platform_settings WHERE key = 'trial_caller_number'")
+            )
+        ).scalar_one()
+    assert stored is None
+    assert len(summaries) == 1, "the release must leave one audit row"
+    assert summaries[0]["config_key"] == "trial_caller_number"
+    assert summaries[0]["old"] == f"+{trial}"
+    assert summaries[0]["new"] is None
 
 
 async def _store_platform_line(key: str, e164: str | None, admin_id: uuid.UUID) -> None:

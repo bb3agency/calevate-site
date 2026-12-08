@@ -254,7 +254,7 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "dial_recall_impossible": _s(
         "Queued calls could not be recalled after outbound was halted",
-        "Every dial already queued at the voice platform will still ring.",
+        "Dials queued at a voice platform with no key here will still ring.",
     ),
     "dial_recall_abandoned": _s(
         "Recalling queued calls failed after outbound was halted",

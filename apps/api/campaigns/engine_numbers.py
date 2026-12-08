@@ -63,6 +63,7 @@ from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.platform_config import committed_value
 from apps.api.core.queue import enqueue
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
@@ -373,7 +374,6 @@ async def record_engine_number(
     purpose: str | None,
     series: str | None = None,
     engine_number_ref: str | None = None,
-    platform_line_released: bool = False,
 ) -> RecordedEngineNumber:
     """Record a number the voice platform holds against `tenant_id`, price it, attach it.
 
@@ -385,11 +385,7 @@ async def record_engine_number(
     provider = engine_number_provider()
     if provider is None:
         raise _refuse_off_engine()
-    # `platform_line_released`: the caller has just taken it off test use and committed that,
-    # which this process's settings may not show yet (`admin.number_routes`).
-    if not platform_line_released and (
-        is_platform_line(e164) or is_platform_line(engine_number_ref)
-    ):
+    if await is_platform_line(session, e164, engine_number_ref):
         raise ProblemError.conflict(
             "engine_number_is_platform_line",
             "This number is one Calevate's own test calls ring from (free-trial or forwarding "
@@ -500,7 +496,7 @@ async def record_engine_number(
     if move_after:
         try:
             vendor_ref = await move_into_client_workspace(
-                session, tenant_id=tenant_id, number_id=number_id, platform_line_released=True
+                session, tenant_id=tenant_id, number_id=number_id
             )
             attachment = await sync_number_attachment(session, number_id=number_id)
         except ProblemError as exc:
@@ -775,10 +771,11 @@ async def reconcile_engine_number_attachments() -> NumberReconciliation:
     for tenant_id in await live_tenants():
         async with tenant_session(tenant_id) as scoped:
             rows = (await scoped.execute(text(_ENGINE_ROWS), {"provider": provider})).all()
+            lines = await platform_lines(scoped) if rows else frozenset()
         for number_id, e164, ref, held in rows:
             handle = str(ref or e164)
             key = _key(scope_of(handle), handle)
-            if scope_of(handle) is None and is_platform_line(handle):
+            if scope_of(handle) is None and digits(handle) in lines:
                 # A platform line is ours, lent per test call (D-697, D-746).
                 # Recorded against a client, the sweep would re-point it under a live call.
                 _alarm_trial_number_recorded(tenant_id)
@@ -883,6 +880,10 @@ def _alarm_reconciliation(*, unrecorded: int, missing: int, repaired: int) -> No
 # --- the shared trial number (D-697) -----------------------------------------------------
 
 
+#: The console settings that name a number Calevate's own test calls ring from.
+PLATFORM_LINE_KEYS: Final = ("trial_caller_number", "forwarding_test_second_number")
+
+
 def trial_number_ref() -> str | None:
     """The shared trial number as our handle (its digits, unscoped: it is held in the
     developer workspace), or None while the console names none."""
@@ -890,17 +891,22 @@ def trial_number_ref() -> str | None:
     return digits(number) if number else None
 
 
-def platform_lines() -> frozenset[str]:
+async def platform_lines(session: AsyncSession) -> frozenset[str]:
     """The digits of every number Calevate's own test calls ring from: the shared free-trial
     number (D-697) and the forwarding test's second number (D-746). Each is lent per test
-    call, so none may ever be a client's number."""
-    settings = get_settings()
-    numbers = (settings.trial_caller_number, settings.forwarding_test_second_number)
-    return frozenset(digits(number) for number in numbers if number)
+    call, so none may ever be a client's number.
+
+    Read as committed rather than from this process's settings, which lag a save made on
+    another process: a number set as a test line a moment ago must already be refused to a
+    client, and one just taken off test use must already be given."""
+    numbers = [await committed_value(session, key) for key in PLATFORM_LINE_KEYS]
+    return frozenset(digits(str(number)) for number in numbers if number)
 
 
-def is_platform_line(e164_or_ref: str | None) -> bool:
-    return bool(e164_or_ref) and digits(str(e164_or_ref)) in platform_lines()
+async def is_platform_line(session: AsyncSession, *e164_or_refs: str | None) -> bool:
+    """Whether any of the given numbers or handles is a platform line."""
+    lines = await platform_lines(session)
+    return any(value and digits(str(value)) in lines for value in e164_or_refs)
 
 
 #: What anybody who rings the shared trial number back hears (founder, 11 Oct 2026). English:
@@ -1216,8 +1222,9 @@ async def forward_agent_numbers(
     pause the caller applies anyway. Idempotent: a number already forwarding there is left.
     """
     forwarded = 0
+    lines = await platform_lines(session)
     for number_id, ref in await _agent_numbers(session, agent_id):
-        if is_platform_line(ref):
+        if digits(ref) in lines:
             continue
         try:
             await thinnest_numbers().set_forward(ref, phone_e164)
@@ -1360,7 +1367,6 @@ async def move_into_client_workspace(
     *,
     tenant_id: UUID,
     number_id: UUID,
-    platform_line_released: bool = False,
 ) -> str:
     """Move one of this client's numbers into its own workspace, keeping the digits, and
     answer its new handle.
@@ -1386,9 +1392,7 @@ async def move_into_client_workspace(
             remediation="Buy a number for this client from its Numbers page.",
         )
     current = str(row[0])
-    # `platform_line_released`: the record step has just taken it off test use, which this
-    # process's settings may not show yet.
-    if not platform_line_released and (is_platform_line(current) or is_platform_line(str(row[2]))):
+    if await is_platform_line(session, current, str(row[2])):
         raise ProblemError.conflict(
             "engine_number_is_platform_line",
             "This number is one Calevate's own test calls ring from (free-trial or forwarding "

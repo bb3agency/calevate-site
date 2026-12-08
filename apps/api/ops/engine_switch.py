@@ -363,10 +363,16 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
 
 # --- what would move -------------------------------------------------------------------
 
-#: Agents still on another engine than `:to`: a route in use, not one left behind.
+#: An `engine_agent_routes` row naming an agent that works on its engine: in use, not left
+#: behind, and not a campaign's. A campaign's old engine agent is kept, unmarked, until its
+#: calls have settled, so counting it would show an agent already moved as still to move.
+#: Every count and walk of "agents on an engine" filters with this one predicate.
+AGENT_ON_ENGINE_SQL: Final = "active AND left_at IS NULL AND campaign_id IS NULL"
+
+#: Agents still on another engine than `:to`.
 _TO_MOVE_SQL: Final = text(
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-    "WHERE active AND left_at IS NULL AND engine <> :to ORDER BY tenant_id, agent_id"
+    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine <> :to ORDER BY tenant_id, agent_id"
 )
 _CLIENTS_WITH_AGENTS_SQL: Final = text(
     "SELECT DISTINCT tenant_id FROM engine_agent_routes WHERE active ORDER BY tenant_id"
@@ -802,7 +808,7 @@ async def agents_on(engine: EngineName) -> list[AgentHere]:
             await session.execute(
                 text(
                     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-                    "WHERE active AND left_at IS NULL AND campaign_id IS NULL AND engine = :engine "
+                    f"WHERE {AGENT_ON_ENGINE_SQL} AND engine = :engine "
                     "ORDER BY tenant_id, agent_id LIMIT :n"
                 ),
                 {"engine": engine, "n": PREVIEW_LIST_MAX},

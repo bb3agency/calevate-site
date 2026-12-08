@@ -275,10 +275,10 @@ async def test_a_move_that_never_clears_alarms_once_its_attempts_run_out(
 
 @pytest.mark.parametrize("setting", ["trial_caller_number", "forwarding_test_second_number"])
 async def test_a_number_calevate_test_calls_ring_from_never_moves(
-    vendor: MovingVendor, monkeypatch: pytest.MonkeyPatch, setting: str
+    vendor: MovingVendor, platform_line: Any, setting: str
 ) -> None:
     tenant_id, number_id, number, _workspace, _scoped = await _platform_held_number(vendor)
-    monkeypatch.setattr(get_settings(), setting, f"+{number}")
+    await platform_line(setting, f"+{number}")
     with pytest.raises(ProblemError) as refused:
         async with tenant_session(tenant_id) as session:
             await engine_numbers.move_into_client_workspace(

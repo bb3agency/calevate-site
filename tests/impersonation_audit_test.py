@@ -97,6 +97,7 @@ async def _forget_the_window(admin_id: uuid.UUID, tenant_id: uuid.UUID) -> None:
     The marker key is the whole mechanism, so deleting it IS "60 seconds passed" —
     and a test that slept would be a 60-second test asserting a constant.
     """
+    await auth_module.drain_read_markers()
     await get_redis().delete(f"calevate:imp:seen:{admin_id}:{tenant_id}")
 
 
