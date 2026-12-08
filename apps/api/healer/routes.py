@@ -977,6 +977,14 @@ async def put_incident_status(
 ) -> IncidentOut:
     step_up.require(x_confirm_action, status_confirmation(incident_id))
     incident = await _incident_or_404(session, incident_id)
+    if payload.title is not None and payload.component is None and incident.component is None:
+        # The page is a component board: a public problem filed under no component would
+        # read "ongoing" beside every component reading operational (`healer/status.py`).
+        raise ProblemError.business_rule(
+            "status_component_required",
+            "A problem shown on the status page says which part of Calevate it affects.",
+            remediation="Pick the part it affects: phone calls, numbers, dashboard or assistant.",
+        )
     await incidents.set_public(
         session, incident_id, title=payload.title, component=payload.component
     )

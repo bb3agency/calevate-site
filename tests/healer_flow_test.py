@@ -632,6 +632,44 @@ async def test_the_public_status_page_names_no_client() -> None:
     assert all(i.id != str(incident_id) for i in page.incidents)
 
 
+async def test_a_public_problem_always_names_the_component_it_turns_from_operational() -> None:
+    """A public incident with no component read "ongoing" while every component read
+    operational. Making one public without a component is refused, and one already public
+    without a component is not shown."""
+    incident_id = await _incident()
+    headers = {
+        "Authorization": f"Bearer {await _admin()}",
+        "X-Confirm-Action": f"post_status:{incident_id}",
+    }
+    async with _client() as client:
+        refused = await client.put(
+            f"/v1/ops/healer/incidents/{incident_id}/status",
+            json={"title": "Some calls are not connecting"},
+            headers=headers,
+        )
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["type"].endswith("/status_component_required")
+        async with untenanted_session() as session:
+            await incidents.set_public(
+                session, incident_id, title="Some calls are not connecting", component=None
+            )
+        page = (await client.get("/v1/public/status")).json()
+    assert all(i["id"] != str(incident_id) for i in page["incidents"])
+
+    async with _client() as client:
+        posted = await client.put(
+            f"/v1/ops/healer/incidents/{incident_id}/status",
+            json={"title": "Some calls are not connecting", "component": "calls"},
+            headers=headers,
+        )
+        assert posted.status_code == 200, posted.text
+        page = (await client.get("/v1/public/status")).json()
+    assert any(i["id"] == str(incident_id) for i in page["incidents"])
+    assert {c["key"]: c["state"] for c in page["components"]}["calls"] != "operational"
+    async with untenanted_session() as session:
+        await incidents.set_public(session, incident_id, title=None, component=None)
+
+
 async def _notice_state(row_id: UUID, tenant_id: UUID) -> tuple[Any, Any, Any]:
     async with tenant_session(tenant_id) as session:
         row = (
