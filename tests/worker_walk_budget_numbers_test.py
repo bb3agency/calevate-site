@@ -280,7 +280,7 @@ async def test_one_unreadable_account_does_not_stop_the_other_renewals(
     async def _renewing(tenant_id: uuid.UUID) -> list[Any]:
         if tenant_id == broken:
             raise RuntimeError("this account's numbers could not be read")
-        return [(uuid.uuid4(), datetime.now(UTC) - timedelta(days=40), Decimal("999"), None)]
+        return [(uuid.uuid4(), datetime.now(UTC) - timedelta(days=40), Decimal("999"), None, None)]
 
     async def _collect(_session: Any, *, tenant_id: uuid.UUID, **_: Any) -> str:
         collected.append(tenant_id)
