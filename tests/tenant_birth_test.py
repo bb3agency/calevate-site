@@ -50,6 +50,7 @@ from sqlalchemy import text
 from tests.commercial_terms_test import _make_admin, _tenant
 from tests.conftest import FakeS3
 from tests.member_invitations_test import mailed_invitation_token
+from tests.signup_support import signup_terms_body
 
 TENANTS = "/v1/admin/tenants"
 INVITATIONS = "/v1/admin/tenants/{tenant_id}/invitations"
@@ -600,7 +601,11 @@ async def test_self_serve_signup_asks_for_the_web_address_too(
         response = await http.post(
             "/v1/auth/signup",
             headers=_auth(founder),
-            json={"business_name": HINDI_NAME, "vertical_template": "clinic"},
+            json={
+                "business_name": HINDI_NAME,
+                "vertical_template": "clinic",
+                **signup_terms_body(),
+            },
         )
 
     assert response.status_code == 422, response.text

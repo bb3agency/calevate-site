@@ -6719,7 +6719,7 @@ export interface paths {
         put?: never;
         /**
          * Create a self-serve tenant for the signed-in user (D-34, FLOWS §2)
-         * @description The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853).
+         * @description The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853). The agreements and the no-cold-calls pledge the form showed (`GET /v1/public/signup-terms`) are recorded in the same transaction, accepted by the new owner; a version that is no longer current is refused and no account is made.
          */
         post: operations["signup_v1_auth_signup_post"];
         delete?: never;
@@ -17159,6 +17159,26 @@ export interface paths {
          * @description Unauthenticated and identical for everyone. The list rate (the entry pack's Clear rate), the lowest rate any pack delivers on each voice, the client-facing name of each voice tier, and the static pack catalogue: amount, credits, both per-minute rates and both talk times. The same builder serves the authenticated `/v1/billing/topups/packs`. Nothing about the caller is read or returned.
          */
         get: operations["read_public_rate_card_v1_public_rate_card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/signup-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The agreements and the no-cold-calls pledge the signup form asks for
+         * @description The four agreements with their current versions and the wording the owner agrees to, and the current no-cold-calls pledge. `POST /v1/auth/signup` records both against the new account's owner and refuses a version that is no longer current.
+         */
+        get: operations["read_signup_terms_v1_public_signup_terms_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -40501,6 +40521,16 @@ export interface components {
             /** Self Serve Signup */
             self_serve_signup: boolean;
         };
+        /**
+         * SignupAgreementsIn
+         * @description The first tick: every agreement, at the version the form was served.
+         */
+        SignupAgreementsIn: {
+            /** Documents */
+            documents: components["schemas"]["SignupDocumentIn"][];
+            /** Statement Version */
+            statement_version: string;
+        };
         /** SignupCompleteIn */
         SignupCompleteIn: {
             /** Code */
@@ -40520,8 +40550,30 @@ export interface components {
             /** Subject Id */
             subject_id: string;
         };
+        /** SignupDocumentIn */
+        SignupDocumentIn: {
+            /** Slug */
+            slug: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * SignupDocumentOut
+         * @description One agreement the signup form asks for, at the version a signup must echo.
+         */
+        SignupDocumentOut: {
+            /** Href */
+            href: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
         /** SignupIn */
         SignupIn: {
+            agreements: components["schemas"]["SignupAgreementsIn"];
             /** Billing Email */
             billing_email?: string | null;
             /** Business Name */
@@ -40534,6 +40586,7 @@ export interface components {
              * @enum {string}
              */
             plan_tier: "self_serve" | "trial";
+            pledge: components["schemas"]["SignupPledgeIn"];
             /** Slug */
             slug?: string | null;
             /** Vertical Template */
@@ -40559,6 +40612,16 @@ export interface components {
              */
             tenant_id: string;
         };
+        /**
+         * SignupPledgeIn
+         * @description The second tick: the no-cold-calls pledge, as the form was served it.
+         */
+        SignupPledgeIn: {
+            /** Text Sha256 */
+            text_sha256: string;
+            /** Version */
+            version: number;
+        };
         /** SignupStartIn */
         SignupStartIn: {
             /**
@@ -40566,6 +40629,27 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /**
+         * SignupTermsOut
+         * @description What the signup form's two ticks agree to (D-855: two promises, two ticks).
+         *
+         *     Every string is the server's, so the versions a signup echoes are the ones the person
+         *     was shown, and a form left open across a publication is refused rather than recorded.
+         */
+        SignupTermsOut: {
+            /** Acceptance Statement */
+            acceptance_statement: string;
+            /** Acceptance Statement Version */
+            acceptance_statement_version: string;
+            /** Documents */
+            documents: components["schemas"]["SignupDocumentOut"][];
+            /** Pledge Text */
+            pledge_text: string;
+            /** Pledge Text Sha256 */
+            pledge_text_sha256: string;
+            /** Pledge Version */
+            pledge_version: number;
         };
         /** SizeOut */
         SizeOut: {
@@ -78702,6 +78786,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditPacksOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_signup_terms_v1_public_signup_terms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupTermsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

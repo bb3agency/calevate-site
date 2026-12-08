@@ -57,6 +57,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
@@ -318,6 +319,49 @@ def _row_out(row: readiness.ReadinessRow) -> ReadinessRowOut:
     )
 
 
+async def accept_and_audit(
+    session: AsyncSession,
+    *,
+    actor: Principal,
+    tenant_id: UUID,
+    user_id: UUID,
+    slug: str,
+    version: str,
+    statement_version: str,
+    ip: str | None,
+) -> legal_service.Acceptance:
+    """One acceptance and its audit entry, in the caller's transaction. Shared by this
+    screen and by self-serve signup, which records the four agreements as the account is
+    born (`tenancy/signup.py`)."""
+    acceptance = await legal_service.record_acceptance(
+        session,
+        tenant_id=tenant_id,
+        slug=slug,
+        version=version,
+        statement_version=statement_version,
+        user_id=user_id,
+    )
+    await write_audit(
+        session,
+        action="legal.agreement_accepted",
+        actor=actor,
+        tenant_id=tenant_id,
+        object_type="legal_acceptances",
+        object_id=acceptance.document_slug,
+        # THE CALLER'S ADDRESS IS RECORDED HERE AND NOWHERE ELSE. The ledger row carries
+        # no `ip` column on purpose (`legal/models.py` argues it): this entry is written
+        # in the same transaction, names the same act, and lives in the hash-chained log.
+        ip=ip,
+        summary={
+            "document_slug": acceptance.document_slug,
+            "document_version": acceptance.document_version,
+            "statement_version": acceptance.statement_version,
+            "provisional": catalogue.is_provisional(acceptance.document_version),
+        },
+    )
+    return acceptance
+
+
 @router.post(
     "/acceptances",
     response_model=LegalReadinessOut,
@@ -344,31 +388,15 @@ async def accept(
         # nobody is the one thing this ledger must never contain.
         raise ProblemError.forbidden("An agreement can only be accepted by a named person.")
 
-    acceptance = await legal_service.record_acceptance(
+    await accept_and_audit(
         session,
+        actor=principal,
         tenant_id=principal.tenant_id,
+        user_id=principal.user_id,
         slug=payload.slug,
         version=payload.version,
         statement_version=payload.statement_version,
-        user_id=principal.user_id,
-    )
-    await write_audit(
-        session,
-        action="legal.agreement_accepted",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="legal_acceptances",
-        object_id=acceptance.document_slug,
-        # THE CALLER'S ADDRESS IS RECORDED HERE AND NOWHERE ELSE. The ledger row carries
-        # no `ip` column on purpose (`legal/models.py` argues it): this entry is written
-        # in the same transaction, names the same act, and lives in the hash-chained log.
         ip=client_request_ip(request),
-        summary={
-            "document_slug": acceptance.document_slug,
-            "document_version": acceptance.document_version,
-            "statement_version": acceptance.statement_version,
-            "provisional": catalogue.is_provisional(acceptance.document_version),
-        },
     )
     # The WHOLE screen back, not an acknowledgement: accepting the third of four
     # agreements changes `may_operate`, the blocker list and the nav badge, and a console
@@ -377,4 +405,4 @@ async def accept(
     return await read_readiness(session, principal)
 
 
-__all__ = ["router"]
+__all__ = ["accept_and_audit", "router"]

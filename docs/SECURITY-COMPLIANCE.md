@@ -188,7 +188,8 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 >   be called, never purchased or scraped lists. Versioned; every acceptance records who,
 >   when, which version, the SHA-256 of the exact text and the IP
 >   (`outbound_pledge_acceptances`, append-only, plus an `audit_log` row); a new version
->   blocks outbound until re-accepted.
+>   blocks outbound until re-accepted. A self-serve owner takes it at signup, as its own
+>   tick beside the agreements' (§3).
 >
 > **UNCHANGED:** the DNC scrub on every dial, calling hours, the list-consent provenance
 > (purchased lists refused), the AI disclosure and the truthful answers (hard rule 5), the
@@ -393,11 +394,27 @@ cite the same string:
   it. Only the organisation OWNER may accept (`org:manage`, client realm, refused to an
   impersonating operator), and acceptance is recorded per document per version in the
   append-only `legal_acceptances` ledger with the exact wording the person was shown.
-  **Acceptance is currently PROVISIONAL and says so on the screen**: the documents have
-  not been through legal review (`PENDING_LEGAL_REVIEW`), so every version carries a
-  `+pre-review` suffix and every acceptance is re-demanded when that changes — which is a
-  property of the version string, not a special case. LEGAL-OPS-PLAYBOOK §13: "Templates
-  + draft banner are not a defence."
+  **When acceptance happens.** A self-serve account accepts at signup: the signup form
+  (`GET /v1/public/signup-terms`) asks two separate, unticked ticks (D-855) — the four
+  agreements, its label the acceptance statement with a link to each document, and the
+  no-cold-calls pledge printed in full — and `POST /v1/auth/signup` records both in the
+  transaction that creates the account, through the same writers the Agreements screen
+  and the pledge screen use: one `legal_acceptances` row per document and one
+  `outbound_pledge_acceptances` row, the new owner as accepter, each with its `audit_log`
+  entry carrying the owner and the caller's address. A signup missing either tick, naming
+  fewer than all four documents, or echoing a version that changed while the form was
+  open (`legal_version_not_current`, `legal_statement_not_current`,
+  `outbound_pledge_version_stale`) creates no account. An operator-created account keeps
+  the earlier path: its owner accepts later in their own console (the Agreements screen,
+  or the ticks before a first test call, which show only what is still outstanding).
+  Every gate above still asks on every action, so a material new version or a new pledge
+  version re-opens it exactly as before.
+  **Acceptance is no longer provisional.** `catalogue.PENDING_LEGAL_REVIEW` is `False`
+  since 2 September 2026 (flipped on the founder's instruction, as recorded beside the
+  flag in `legal/catalogue.py`), so versions carry
+  no `+pre-review` suffix and the reviewed acceptance statement is the one in force; rows
+  accepted before that still read as provisional (`catalogue.is_provisional`) and the
+  flip re-demanded them.
 - Per-tenant caps (`spend_state`) not exceeded (`spend_cap`), and the prepaid wallet not
   exhausted (`no_credits`). The effective ceiling is `LEAST(admin, client)` — a client may
   lower their own at will and may never loosen it past the admin's (SURFACES §2b) — and a

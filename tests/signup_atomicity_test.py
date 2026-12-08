@@ -41,6 +41,7 @@ from apps.api.tenancy import signup as signup_service
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist
+from tests.signup_support import signup_terms
 
 # --- helpers ------------------------------------------------------------------
 
@@ -139,6 +140,7 @@ async def test_a_failed_owner_write_leaves_no_organization_at_all() -> None:
             vertical_template="clinic",
             billing_email=None,
             plan_tier="self_serve",
+            terms=signup_terms(),
         )
 
     row = await _org_by_slug(slug)
@@ -187,6 +189,7 @@ async def test_the_slug_survives_the_failure_and_can_be_used_again() -> None:
             vertical_template="clinic",
             billing_email=None,
             plan_tier="self_serve",
+            terms=signup_terms(),
         )
 
     user_id = await _mirrored_user()
@@ -197,6 +200,7 @@ async def test_the_slug_survives_the_failure_and_can_be_used_again() -> None:
         vertical_template="clinic",
         billing_email=None,
         plan_tier="self_serve",
+        terms=signup_terms(),
     )
     assert created["slug"] == slug
     assert created["plan_tier"] == "self_serve"
@@ -214,6 +218,7 @@ async def test_the_tier_and_the_owner_land_with_the_tenant() -> None:
         vertical_template="clinic",
         billing_email=None,
         plan_tier="trial",
+        terms=signup_terms(),
     )
     tenant_id = created["id"]
 

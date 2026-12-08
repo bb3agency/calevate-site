@@ -243,8 +243,13 @@ class TestWiring:
 
         RAISED 63 -> 64 for `GET /v1/worker/voice` (D-1098), our own call loop asking whether the
         secret it holds is the console's. The same `verify_loop` as its three routes above, with
-        the same 401; it reads nothing and answers one word."""
-        assert len(exempt) <= 64, sorted(exempt)
+        the same 401; it reads nothing and answers one word.
+
+        RAISED 64 -> 65 for `GET /v1/public/signup-terms`: the signup form shows the
+        agreements and the no-cold-calls pledge it asks the owner to tick before anyone has
+        an organization. Its body is the published documents' titles and versions, the
+        acceptance wording and the pledge text, all code constants identical for everyone."""
+        assert len(exempt) <= 65, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

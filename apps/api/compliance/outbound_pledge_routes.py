@@ -87,6 +87,40 @@ async def read_outbound_pledge(session: Session, principal: PledgeReader) -> Out
     return _out(await read_pledge(session, tenant_id=principal.tenant_id))
 
 
+async def accept_pledge_and_audit(
+    session: AsyncSession,
+    *,
+    actor: Principal,
+    tenant_id: UUID,
+    user_id: UUID,
+    version: int,
+    text_sha256: str,
+    ip: str | None,
+) -> UUID:
+    """The acceptance row and its audit entry, in the caller's transaction. Shared by this
+    route and by self-serve signup, which takes the pledge as the account is born
+    (`tenancy/signup.py`)."""
+    acceptance_id: UUID = await accept_pledge(
+        session,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        version=version,
+        text_sha256=text_sha256,
+        ip=ip,
+    )
+    await write_audit(
+        session,
+        action="outbound_pledge.accepted",
+        actor=actor,
+        tenant_id=tenant_id,
+        object_type="outbound_pledge_acceptance",
+        object_id=str(acceptance_id),
+        ip=ip,
+        summary={"version": version, "text_sha256": text_sha256},
+    )
+    return acceptance_id
+
+
 @router.post(
     "",
     response_model=OutboundPledgeOut,
@@ -114,26 +148,16 @@ async def accept_outbound_pledge(
             "The pledge has to be accepted by somebody at your own business.",
             remediation="Sign in to your own account and accept it there.",
         )
-    ip = client_request_ip(request)
-    acceptance_id: UUID = await accept_pledge(
+    await accept_pledge_and_audit(
         session,
+        actor=principal,
         tenant_id=principal.tenant_id,
         user_id=person,
         version=body.version,
         text_sha256=body.text_sha256,
-        ip=ip,
-    )
-    await write_audit(
-        session,
-        action="outbound_pledge.accepted",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="outbound_pledge_acceptance",
-        object_id=str(acceptance_id),
-        ip=ip,
-        summary={"version": body.version, "text_sha256": body.text_sha256},
+        ip=client_request_ip(request),
     )
     return _out(await read_pledge(session, tenant_id=principal.tenant_id))
 
 
-__all__ = ["router"]
+__all__ = ["accept_pledge_and_audit", "router"]

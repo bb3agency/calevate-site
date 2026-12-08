@@ -13,8 +13,10 @@ import { ClientRealmProvider } from "@/lib/api/session";
 import { adminAuthn } from "@/lib/authn/adminAuthn";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
+import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
+import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 import { recordUnanswered } from "./unansweredRoutes";
 
 export { allowUnansweredRoutes } from "./unansweredRoutes";
@@ -377,6 +379,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // THE BUSINESS TYPES (`calevate_shared/verticals.json`), answered as shipped: every
         // business-type picker and label reads them. A test about the list names the route.
         if (scoped === `GET ${BUSINESS_TYPES_PATH}`) return jsonResponse(BUSINESS_TYPES_FIXTURE);
+        // THE SIGNUP TICKS' TEXTS, answered as the server shapes them: the signup form reads
+        // them on mount. A test about a stale or failed read names the route.
+        if (scoped === `GET ${SIGNUP_TERMS_PATH}`) return jsonResponse(SIGNUP_TERMS_FIXTURE);
         // PIP'S NOTES (D-936), answered "nothing noticed" by default: the dashboard reads them.
         // A test about the notes names the route itself.
         if (scoped === "GET /v1/copilot/notes") {

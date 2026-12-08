@@ -64188,6 +64188,33 @@
         "title": "SignInOptionsOut",
         "type": "object"
       },
+      "SignupAgreementsIn": {
+        "additionalProperties": false,
+        "description": "The first tick: every agreement, at the version the form was served.",
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SignupDocumentIn"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Documents",
+            "type": "array"
+          },
+          "statement_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Statement Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documents",
+          "statement_version"
+        ],
+        "title": "SignupAgreementsIn",
+        "type": "object"
+      },
       "SignupCompleteIn": {
         "additionalProperties": false,
         "properties": {
@@ -64244,9 +64271,65 @@
         "title": "SignupCompleteOut",
         "type": "object"
       },
+      "SignupDocumentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "version"
+        ],
+        "title": "SignupDocumentIn",
+        "type": "object"
+      },
+      "SignupDocumentOut": {
+        "additionalProperties": false,
+        "description": "One agreement the signup form asks for, at the version a signup must echo.",
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "href",
+          "version"
+        ],
+        "title": "SignupDocumentOut",
+        "type": "object"
+      },
       "SignupIn": {
         "additionalProperties": false,
         "properties": {
+          "agreements": {
+            "$ref": "#/components/schemas/SignupAgreementsIn"
+          },
           "billing_email": {
             "anyOf": [
               {
@@ -64286,6 +64369,9 @@
             "title": "Plan Tier",
             "type": "string"
           },
+          "pledge": {
+            "$ref": "#/components/schemas/SignupPledgeIn"
+          },
           "slug": {
             "anyOf": [
               {
@@ -64307,7 +64393,9 @@
         },
         "required": [
           "business_name",
-          "vertical_template"
+          "vertical_template",
+          "agreements",
+          "pledge"
         ],
         "title": "SignupIn",
         "type": "object"
@@ -64360,6 +64448,28 @@
         "title": "SignupOut",
         "type": "object"
       },
+      "SignupPledgeIn": {
+        "additionalProperties": false,
+        "description": "The second tick: the no-cold-calls pledge, as the form was served it.",
+        "properties": {
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "text_sha256"
+        ],
+        "title": "SignupPledgeIn",
+        "type": "object"
+      },
       "SignupStartIn": {
         "additionalProperties": false,
         "properties": {
@@ -64373,6 +64483,49 @@
           "email"
         ],
         "title": "SignupStartIn",
+        "type": "object"
+      },
+      "SignupTermsOut": {
+        "additionalProperties": false,
+        "description": "What the signup form's two ticks agree to (D-855: two promises, two ticks).\n\nEvery string is the server's, so the versions a signup echoes are the ones the person\nwas shown, and a form left open across a publication is refused rather than recorded.",
+        "properties": {
+          "acceptance_statement": {
+            "title": "Acceptance Statement",
+            "type": "string"
+          },
+          "acceptance_statement_version": {
+            "title": "Acceptance Statement Version",
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/SignupDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "pledge_text": {
+            "title": "Pledge Text",
+            "type": "string"
+          },
+          "pledge_text_sha256": {
+            "title": "Pledge Text Sha256",
+            "type": "string"
+          },
+          "pledge_version": {
+            "title": "Pledge Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documents",
+          "acceptance_statement",
+          "acceptance_statement_version",
+          "pledge_version",
+          "pledge_text",
+          "pledge_text_sha256"
+        ],
+        "title": "SignupTermsOut",
         "type": "object"
       },
       "SizeOut": {
@@ -100064,7 +100217,7 @@
     },
     "/v1/auth/signup": {
       "post": {
-        "description": "The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853).",
+        "description": "The caller holds a first-party session and no organization yet. Creates the organization and its retention policies, makes the caller its owner and starts the free trial (test calls only until the first payment). No agent is made: the owner makes the first one (D-853). The agreements and the no-cold-calls pledge the form showed (`GET /v1/public/signup-terms`) are recorded in the same transaction, accepted by the new owner; a version that is no longer current is refused and no account is made.",
         "operationId": "signup_v1_auth_signup_post",
         "requestBody": {
           "content": {
@@ -127501,6 +127654,34 @@
           }
         },
         "summary": "The self-serve rate card \u2014 list rate and credit packs \u2014 for the public site",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/public/signup-terms": {
+      "get": {
+        "description": "The four agreements with their current versions and the wording the owner agrees to, and the current no-cold-calls pledge. `POST /v1/auth/signup` records both against the new account's owner and refuses a version that is no longer current.",
+        "operationId": "read_signup_terms_v1_public_signup_terms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupTermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The agreements and the no-cold-calls pledge the signup form asks for",
         "tags": [
           "public"
         ]

@@ -660,6 +660,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
             "`public_read` rate profile and a 300s public cache."
         )
     ),
+    "GET /v1/public/signup-terms": PublicRoute(
+        why=(
+            "The agreements and the no-cold-calls pledge the signup form's two ticks accept, "
+            "read before its caller has an organization. GENUINELY OPEN: the body is the "
+            "published documents' titles and versions (each document is public on /legal), "
+            "the acceptance wording and the pledge text, all code constants identical for "
+            "everyone; no tenant, principal or setting is read. Writes nothing, `public_read`."
+        )
+    ),
     "GET /v1/public/status": PublicRoute(
         why=(
             "The public status page at status.calevate.tech (D-701): whether phone calls, "

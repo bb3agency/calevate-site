@@ -39,10 +39,19 @@ step with SEC-COMP §1. What is different is only the CALLER:
 **What a fresh self-serve tenant CANNOT do**, so nobody reads this as a dialer being
 handed out (R-11): it has no agent yet, no number, and its wallet is empty —
 and the compliance gate already refuses a self-serve tenant with an exhausted wallet.
-Calling requires a verified business (`compliance/kyc.py`, refused at dial time as
-`kyc_missing`) and an accepted no-cold-calls pledge (`outbound_pledge_missing`). Neither
-is anything this module can grant. There is no human review of the first campaign: the
-founder removed it (D-783).
+Calling customers requires a verified business (`compliance/kyc.py`, refused at dial time
+as `kyc_missing`), which nothing here can grant. There is no human review of the first
+campaign: the founder removed it (D-783).
+
+**The agreements and the pledge are taken HERE, by the owner, as two ticks** (D-855: two
+promises, never one bundle). The signup form shows both, the request echoes the versions it
+showed, and the birth transaction records them through the same writers the agreements
+screen and the pledge screen use, the owner as accepter and the caller's address on the
+audit rows. A version that changed while the form was open is refused by those writers and
+takes the whole account with it, so there is no account without both. Every gate still asks
+for them (D-692, D-697(2)): a document re-published materially, or a new pledge version,
+re-opens them exactly as before. Accounts an operator creates keep the old path: their
+owner accepts later.
 
 ONE TRANSACTION (the gap that used to be here). This module once let
 `create_organization` commit the tenant root and then wrote the tier and the owner
@@ -57,6 +66,7 @@ forever by a soft-deleted shell.
 from __future__ import annotations
 
 import unicodedata
+from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -67,11 +77,15 @@ from apps.api.authn.subjects import load_subject
 from apps.api.billing.referrals import attribute_referral
 from apps.api.billing.trials import start_new_account_trial
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.outbound_pledge_routes import accept_pledge_and_audit
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import LimitProfile, address_bucket, bucket_subject, consume
 from apps.api.core.settings import get_settings
+from apps.api.legal import catalogue
+from apps.api.legal.routes import accept_and_audit
 
 log = get_logger(__name__)
 
@@ -388,6 +402,49 @@ async def assert_signup_quota(*, user_id: UUID, ip: str | None) -> None:
     await _consume("ip", address_bucket(ip) or "unknown", SIGNUPS_PER_IP_PER_HOUR)
 
 
+@dataclass(frozen=True, slots=True)
+class SignupTerms:
+    """What the owner ticked on the signup form, at the versions the form showed."""
+
+    #: `(slug, version)` per agreement.
+    documents: tuple[tuple[str, str], ...]
+    statement_version: str
+    pledge_version: int
+    pledge_text_sha256: str
+
+
+def assert_terms_complete(terms: SignupTerms) -> None:
+    """Every agreement a gate asks for, each named once.
+
+    The versions are not judged here: `legal.service.record_acceptance` and
+    `outbound_pledge.accept_pledge` refuse a stale one inside the birth transaction, which
+    keeps one rule for what counts as current.
+    """
+    slugs = [slug for slug, _ in terms.documents]
+    if len(slugs) == len(set(slugs)) and set(slugs) == set(catalogue.BLOCKING_SLUGS):
+        return
+    raise ProblemError(
+        kind="validation",
+        code="signup_agreements_incomplete",
+        title="Accept the agreements to continue",
+        detail="Every agreement has to be accepted, once each, to set up a business.",
+        fields=[
+            {
+                "field": "agreements",
+                "rule": "complete",
+                "message": "Accept: "
+                + ", ".join(
+                    spec.title
+                    for spec in catalogue.DOCUMENTS
+                    if spec.slug in catalogue.ACCEPTABLE_SLUGS
+                )
+                + ".",
+            }
+        ],
+        remediation="Reload the page and tick the agreements box.",
+    )
+
+
 async def create_self_serve_tenant(
     *,
     user_id: UUID,
@@ -396,6 +453,7 @@ async def create_self_serve_tenant(
     vertical_template: str,
     billing_email: str | None,
     plan_tier: SelfServeTier,
+    terms: SignupTerms,
     ip: str | None = None,
     referred_by: UUID | None = None,
 ) -> dict[str, Any]:
@@ -414,8 +472,9 @@ async def create_self_serve_tenant(
     """
 
     async def _audit(session: AsyncSession, tenant_id: UUID) -> None:
-        """The free trial and the audit row, the last writes of the birth transaction, so
-        there is no self-serve account without its trial (D-703, D-853)."""
+        """The free trial, the audit row, the agreements and the pledge: the last writes of
+        the birth transaction, so there is no self-serve account without its trial (D-703,
+        D-853) or without what its owner ticked (D-855)."""
         await start_new_account_trial(
             session, tenant_id=tenant_id, actor=None, ip=ip, reason="self-serve signup"
         )
@@ -433,6 +492,29 @@ async def create_self_serve_tenant(
                 "vertical_template": vertical_template,
                 "referred": str(referred_by is not None),
             },
+        )
+        # The person signing up, as the owner they have just become: the accepter of both
+        # ticks, named on each audit row as the agreements and pledge screens name them.
+        owner = Principal(realm="client", user_id=user_id, tenant_id=tenant_id, role="owner")
+        for document_slug, version in terms.documents:
+            await accept_and_audit(
+                session,
+                actor=owner,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                slug=document_slug,
+                version=version,
+                statement_version=terms.statement_version,
+                ip=ip,
+            )
+        await accept_pledge_and_audit(
+            session,
+            actor=owner,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            version=terms.pledge_version,
+            text_sha256=terms.pledge_text_sha256,
+            ip=ip,
         )
 
     created = await admin_service.create_organization(
@@ -462,9 +544,11 @@ __all__ = [
     "SIGNUPS_PER_USER_PER_HOUR",
     "SIGNUP_QUOTA",
     "SelfServeTier",
+    "SignupTerms",
     "assert_email_verified",
     "assert_signup_open",
     "assert_signup_quota",
+    "assert_terms_complete",
     "clean_business_name",
     "create_self_serve_tenant",
     "derive_slug",

@@ -36,6 +36,7 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from tests.signup_support import signup_terms_body
 
 pytestmark = [pytest.mark.rls]
 
@@ -441,6 +442,7 @@ async def test_the_signup_quota_fails_closed_when_the_same_redis_is_gone(
                 "business_name": "Sunrise Dental",
                 "slug": f"rl-{uuid.uuid4().hex[:8]}",
                 "vertical_template": "clinic",
+                **signup_terms_body(),
             },
         )
     assert refused.status_code == 503, refused.text
