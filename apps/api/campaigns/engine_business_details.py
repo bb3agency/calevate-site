@@ -32,7 +32,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.campaigns.engine_numbers import is_platform_line, owe_number_move
+from apps.api.campaigns.engine_numbers import owe_number_move, platform_lines
 from apps.api.compliance.kyc import NumberingSubmission, numbering_submission_bundle
 from apps.api.compliance.kyc_documents import current_documents, open_document
 from apps.api.core.errors import ProblemError
@@ -41,6 +41,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.thinnest_numbers import (
     BusinessDetails,
     BusinessDocument,
+    digits,
     thinnest_numbers,
 )
 from apps.api.engine.thinnest_workspace import workspace_not_provisioned
@@ -127,8 +128,9 @@ _WAITING_MOVES_SQL: Final = (
 async def queue_waiting_moves(session: AsyncSession, *, tenant_id: UUID) -> int:
     rows = (await session.execute(text(_WAITING_MOVES_SQL))).all()
     queued = 0
+    lines = await platform_lines(session)
     for number_id, ref, e164 in rows:
-        if is_platform_line(str(ref)) or is_platform_line(str(e164)):
+        if digits(str(ref)) in lines or digits(str(e164)) in lines:
             continue
         await owe_number_move(session, tenant_id=tenant_id, number_id=number_id)
         queued += 1

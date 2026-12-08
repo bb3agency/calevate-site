@@ -1228,6 +1228,59 @@ async def hosted_rows() -> Any:
         await store.cleanup()
 
 
+@pytest.fixture
+async def platform_line() -> AsyncIterator[Any]:
+    """Set a platform line (`trial_caller_number`, `forwarding_test_second_number`) as a
+    committed console row, the way the number paths read it. Patching `get_settings()` does
+    not reach them: they read the committed value so a save on another process counts at
+    once. Each key it touched is put back as it was afterwards."""
+    admin_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Lines', 'superadmin', now(), now())"
+            ),
+            {"id": admin_id},
+        )
+    before: dict[str, Any] = {}
+
+    async def store(key: str, e164: str | None) -> None:
+        async with untenanted_session() as session:
+            if key not in before:
+                before[key] = (
+                    await session.execute(
+                        text("SELECT value, updated_by FROM platform_settings WHERE key = :k"),
+                        {"k": key},
+                    )
+                ).first()
+            await _write_platform_line(session, key, e164, admin_id)
+
+    yield store
+    async with untenanted_session() as session:
+        for key, row in before.items():
+            if row is None:
+                await _write_platform_line(session, key, None, admin_id)
+            else:
+                await _write_platform_line(session, key, row[0], row[1])
+
+
+async def _write_platform_line(
+    session: Any, key: str, value: str | None, admin_id: uuid.UUID
+) -> None:
+    if value is None:
+        await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
+        return
+    await session.execute(
+        text(
+            "INSERT INTO platform_settings (key, value, updated_by, note) "
+            "VALUES (:k, CAST(:v AS jsonb), :by, 'fixture') ON CONFLICT (key) DO UPDATE "
+            "SET value = EXCLUDED.value"
+        ),
+        {"k": key, "v": json.dumps(value), "by": admin_id},
+    )
+
+
 #: Put one person on an agent's handover list in a test, as the profile writer would: a
 #: business contact first, then the agent's selection of it (D-695). Parameters: `:id`
 #: (the member row), `:tid`, `:aid`, `:label`, `:phone`, `:pos`.

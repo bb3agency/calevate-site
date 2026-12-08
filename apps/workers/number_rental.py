@@ -331,7 +331,8 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         return "skipped"
     listed = await get_engine().list_engine_numbers()
     held = {number.engine_number_ref for number in listed}
-    test_lines = {n.engine_number_ref for n in listed if is_platform_line(n.e164)}
+    async with untenanted_session() as glob:
+        test_lines = {n.engine_number_ref for n in listed if await is_platform_line(glob, n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
     rows = [row for row in await _bought_numbers() if here is None or row[2] == here]

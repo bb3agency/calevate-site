@@ -59,6 +59,7 @@ import asyncio
 from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Literal, Protocol, cast
 from uuid import UUID
 
@@ -583,11 +584,12 @@ def _set_read_markers_after_commit(session: Session) -> None:
     for marker, window_s in pending.items():
         task = loop.create_task(_set_read_marker(marker, window_s))
         _landing_markers[marker] = task
-        task.add_done_callback(
-            lambda done, key=marker: (
-                _landing_markers.pop(key, None) if _landing_markers.get(key) is done else None
-            )
-        )
+        task.add_done_callback(partial(_forget_landed_marker, marker))
+
+
+def _forget_landed_marker(marker: str, done: asyncio.Task[None]) -> None:
+    if _landing_markers.get(marker) is done:
+        del _landing_markers[marker]
 
 
 def _drop_read_markers_after_rollback(session: Session, previous: SessionTransaction) -> None:

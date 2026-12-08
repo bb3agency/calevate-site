@@ -23,13 +23,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import service as agents_service
 from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
-from apps.api.campaigns.engine_numbers import is_platform_line
+from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, engine_named, engines_holding_credentials
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
@@ -107,7 +107,9 @@ async def free_numbers(engine: EngineName) -> list[ProvisionedNumber]:
     """What the account holds that no client has and our own test calls do not ring from."""
     held = await engine_named(engine).list_engine_numbers()
     taken = await recorded_number_digits()
-    return [n for n in held if digits(n.e164) not in taken and not is_platform_line(n.e164)]
+    async with untenanted_session() as glob:
+        taken |= await platform_lines(glob)
+    return [n for n in held if digits(n.e164) not in taken]
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +169,7 @@ async def record_held_number(
     value most likely to be wrong, and a number the account does not hold answers nobody."""
     engine = engine_holding(provider)
     assert engine is not None
-    if is_platform_line(e164):
+    if await is_platform_line(session, e164):
         raise ProblemError.conflict(
             "engine_number_is_platform_line",
             "Calevate's own test calls ring from this number, so it cannot be given to a client.",

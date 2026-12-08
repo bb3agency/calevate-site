@@ -62,6 +62,8 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.audit import write_audit
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import (
@@ -827,9 +829,54 @@ async def propagate() -> int:
     return snapshot.version
 
 
+async def audit_config_write(
+    session: AsyncSession,
+    result: WriteResult,
+    *,
+    actor: Principal,
+    ip: str | None,
+    action: str,
+    reason: str,
+) -> None:
+    """§9's row for a console setting change: actor, key, old → new, source and the stated
+    reason. Every path that writes a console setting records it through here, so a test
+    line cleared by giving its number to a client reads like the same change made on the
+    settings screen.
+
+    Written on the caller's session, so the change and the record of who made it land
+    together or neither does (BACKEND-PATTERNS §4 applied to configuration).
+
+    The VALUES are in the summary because they are the change itself and this table holds
+    no credentials by construction (`is_secret_key` refuses those at the boundary). The
+    summary goes through `redact_mapping` on its way to the log stream like every other
+    one, so a value that does look secret-shaped is masked there anyway.
+    """
+    await write_audit(
+        session,
+        action=action,
+        actor=actor,
+        object_type="platform_settings",
+        object_id=result.key,
+        ip=ip,
+        summary={
+            "config_key": result.key,
+            "old": result.old,
+            "new": result.new,
+            # Where the value will now come FROM. `db` for a set, and for a revert
+            # whichever layer takes over — which is the fact an operator needs, because
+            # "reverted" does not mean "back to the code default" on a deployment that
+            # also sets the variable in its environment.
+            "source": "db" if result.new is not None else "env_or_default",
+            "reason": reason,
+            "config_version": result.version,
+        },
+    )
+
+
 __all__ = [
     "Sentinel",
     "WriteResult",
+    "audit_config_write",
     "clear_value",
     "current_revision",
     "propagate",
