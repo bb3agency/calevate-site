@@ -37647,6 +37647,17 @@
             ],
             "title": "Component"
           },
+          "engine_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Label"
+          },
           "escalated_at": {
             "anyOf": [
               {
@@ -95939,7 +95950,7 @@
     },
     "/v1/agents/{agent_id}/restore": {
       "post": {
-        "description": "It comes back INACTIVE, not active. Nothing can prove the voice platform still holds a retired agent's configuration, and the only thing that establishes it is a publish \u2014 so activate it afterwards, deliberately.",
+        "description": "It comes back INACTIVE, not active: ready, not taking calls. The restore republishes it, the account's knowledge included, and answers only once that publish has succeeded; a refused publish leaves the agent archived and its problem is the answer. Activate it afterwards, deliberately.",
         "operationId": "restore_agent_route_v1_agents__agent_id__restore_post",
         "parameters": [
           {

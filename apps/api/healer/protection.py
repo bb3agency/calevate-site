@@ -20,27 +20,34 @@ OUTBOUND: the agent's running campaigns are paused and marked with the incident
 contacts whose last attempt during the incident was a broken call get the attempt back,
 the same refund `_refuse_contact` gives a dial blocked on our side.
 
-Every function here runs inside the caller's `tenant_session` (RLS is the scoping).
+Every function here but `outage_covers` runs inside the caller's `tenant_session` (RLS is
+the scoping); that one reads the platform's open outages first and opens its own.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from calevate_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.service import (
+    CAMPAIGN_HOLDING_STATUSES,
     INBOUND_SILENCE_HEALER,
     HealerHold,
     apply_healer_silence,
     lift_healer_silence,
 )
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
+from apps.api.healer import incidents
 from apps.api.healer.health import SHORT_CALL_S
 from apps.api.integrations import events as integration_events
 
@@ -294,10 +301,59 @@ async def resolve_client_rows(session: AsyncSession, *, incident_id: UUID) -> in
     return int(getattr(result, "rowcount", 0) or 0)
 
 
-async def live_answering_agents(session: AsyncSession) -> list[UUID]:
+#: Every engine agent that answers or calls for these agents: their own, their live inbound
+#: lines' (D-997) and their running or paused campaigns' (D-1003).
+_AGENT_REFS_SQL = (
+    "SELECT a.id, a.engine_agent_ref FROM agents a WHERE a.id = ANY(:ids) "
+    "AND a.engine_agent_ref IS NOT NULL UNION ALL "
+    "SELECT l.agent_id, l.engine_agent_ref FROM inbound_lines l WHERE l.agent_id = ANY(:ids) "
+    "AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
+    "AND l.engine_agent_ref IS NOT NULL UNION ALL "
+    "SELECT g.agent_id, g.engine_agent_ref FROM campaigns g WHERE g.agent_id = ANY(:ids) "
+    "AND g.archived_at IS NULL AND g.engine_agent_ref IS NOT NULL AND g.status = ANY(:holding)"
+)
+
+
+async def agent_engines(
+    session: AsyncSession, agent_ids: Sequence[UUID]
+) -> dict[UUID, frozenset[str]]:
+    """The engines each agent's calls run on, read from the handles that answer or call for
+    it (D-1097: an agent stays on the engine that made it until it is moved). An agent with no
+    handle yet is the selected engine's, where its first publish goes."""
+    if not agent_ids:
+        return {}
+    selected = get_settings().engine
+    rows = (
+        await session.execute(
+            text(_AGENT_REFS_SQL),
+            {"ids": list(agent_ids), "holding": list(CAMPAIGN_HOLDING_STATUSES)},
+        )
+    ).all()
+    found: dict[UUID, set[str]] = {}
+    for agent_id, ref in rows:
+        found.setdefault(UUID(str(agent_id)), set()).add(
+            engine_of_handle(str(ref), selected=selected)
+        )
+    return {a: frozenset(found.get(a) or {selected}) for a in agent_ids}
+
+
+async def outage_covers(tenant_id: UUID, agent_id: UUID) -> bool:
+    """Whether an open engine outage already holds this agent's line: one is open for an
+    engine its calls run on. Answers without a tenant read while no outage is open."""
+    async with untenanted_session() as session:
+        open_engines = set(await incidents.open_outages(session))
+    if not open_engines:
+        return False
+    async with tenant_session(tenant_id) as session:
+        engines = await agent_engines(session, [agent_id])
+    return bool(engines[agent_id] & open_engines)
+
+
+async def live_answering_agents(session: AsyncSession, *, engine: str | None = None) -> list[UUID]:
     """The tenant's live agents that answer calls, for a platform-wide hold: those that answer
     as themselves and those a live inbound line answers in the voice of. Whether the agent
-    holds an engine agent of its own is not asked (D-1019); its lines hold theirs."""
+    holds an engine agent of its own is not asked (D-1019); its lines hold theirs. With
+    `engine`, only the agents with calls on that engine (`agent_engines`)."""
     rows = (
         await session.execute(
             text(
@@ -309,18 +365,24 @@ async def live_answering_agents(session: AsyncSession) -> list[UUID]:
             )
         )
     ).all()
-    return [UUID(str(r[0])) for r in rows]
+    agents = [UUID(str(r[0])) for r in rows]
+    if engine is None:
+        return agents
+    engines = await agent_engines(session, agents)
+    return [a for a in agents if engine in engines[a]]
 
 
 __all__ = [
     "ClientIncidentKind",
     "Held",
     "Restored",
+    "agent_engines",
     "client_incident",
     "fallback_phone",
     "forward_target",
     "healer_holds_line",
     "live_answering_agents",
+    "outage_covers",
     "protect_agent",
     "resolve_client_rows",
     "restore_agent",

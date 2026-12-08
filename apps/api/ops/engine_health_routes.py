@@ -2,7 +2,9 @@
 
 What a client is shown comes from the dial hold (`engine/outage.hold_is_on`), the same fact
 the dialler acts on, so the banner, the paused test-call button and a waiting campaign can
-never disagree with whether calls are actually going out. The client is told that one fact
+never disagree with whether calls are actually going out. The hold is per engine, so it is
+read on the engines this client's agents run on (D-1097): one engine failing shows no banner
+to a client whose calls go out on another. The client is told that one fact
 and when it began; not the route, the error class or the counts, which they cannot act on,
 and never the provider's name (D-679).
 
@@ -16,6 +18,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
+from calevate_shared.engine_scope import engine_of_handle
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
@@ -23,9 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import global_db
+from apps.api.core.deps import db, global_db
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
+from apps.api.core.settings import get_settings
+from apps.api.engine import acting_on
 from apps.api.engine.answering import OUTAGE_MIN_FAILURES, engine_outage
 from apps.api.engine.health import SPIKE_THRESHOLD, SPIKE_WINDOW_MINUTES
 from apps.api.engine.outage import TRIP_AFTER_FAILURES, hold_is_on, hold_started_at
@@ -34,6 +39,7 @@ router = APIRouter(prefix="/v1/ops/engine-health", tags=["ops"])
 client_router = APIRouter(prefix="/v1/phone-service", tags=["phone-service"])
 
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+Session = Annotated[AsyncSession, Depends(db)]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 #: Every client role holds `org:read`: knowing calls are paused is not a privilege.
 AnyClient = Annotated[Principal, Depends(requires("org:read"))]
@@ -94,10 +100,32 @@ class EngineHealthOut(BaseModel):
     openapi_extra=permission_meta("org:read"),
     summary="Is the phone service answering? Backs the 'calls are paused' banner",
 )
-async def phone_service(_: AnyClient) -> PhoneServiceOut:
-    if not await hold_is_on():
-        return PhoneServiceOut(state="answering")
-    return PhoneServiceOut(state="not_answering", since=await hold_started_at())
+async def phone_service(_: AnyClient, session: Session) -> PhoneServiceOut:
+    for engine in await _client_engines(session):
+        with acting_on(engine):
+            if await hold_is_on():
+                return PhoneServiceOut(state="not_answering", since=await hold_started_at())
+    return PhoneServiceOut(state="answering")
+
+
+#: Every engine agent the client's calls go through: its agents', its lines' and its
+#: campaigns'. Read under the client's own session, so RLS scopes it.
+_CLIENT_REFS_SQL = text(
+    "SELECT engine_agent_ref FROM agents WHERE deleted_at IS NULL "
+    "AND engine_agent_ref IS NOT NULL UNION "
+    "SELECT engine_agent_ref FROM inbound_lines WHERE archived_at IS NULL "
+    "AND engine_agent_ref IS NOT NULL UNION "
+    "SELECT engine_agent_ref FROM campaigns WHERE archived_at IS NULL "
+    "AND engine_agent_ref IS NOT NULL"
+)
+
+
+async def _client_engines(session: AsyncSession) -> list[str]:
+    """The engines this client's calls run on; the selected one for a client with none yet,
+    where its first publish goes."""
+    selected = get_settings().engine
+    refs = (await session.execute(_CLIENT_REFS_SQL)).scalars()
+    return sorted({engine_of_handle(str(ref), selected=selected) for ref in refs} or {selected})
 
 
 @router.get(

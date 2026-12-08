@@ -293,12 +293,14 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
     ),
     Playbook(
         key="engine_outage",
-        title="Voice platform outage",
+        title="Voice engine outage",
         triggers=(ENGINE_PLATFORM_OUTAGE,),
-        action="Post on the status page, protect every client's line, pause every campaign "
-        "and page the founder. There is no second voice platform to move calls to.",
-        verify="No platform failures for fifteen minutes and agents read back.",
-        undo="Give every line back, resume the campaigns it paused, re-queue failed attempts.",
+        action="Post on the status page, protect the line of every agent on the failing "
+        "engine, pause their campaigns and page the founder. Calls are never moved to "
+        "another engine by themselves.",
+        verify="No failures on that engine for fifteen minutes, and it does not report calls down.",
+        undo="Give back the lines it held, resume the campaigns it paused, re-queue failed "
+        "attempts.",
         max_attempts=1,
         cooldown_s=5 * 60,
         blast_radius="platform",

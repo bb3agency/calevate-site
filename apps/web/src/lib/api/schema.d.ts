@@ -5175,7 +5175,7 @@ export interface paths {
         put?: never;
         /**
          * Bring an agent back out of the archive (archived -> inactive)
-         * @description It comes back INACTIVE, not active. Nothing can prove the voice platform still holds a retired agent's configuration, and the only thing that establishes it is a publish — so activate it afterwards, deliberately.
+         * @description It comes back INACTIVE, not active: ready, not taking calls. The restore republishes it, the account's knowledge included, and answers only once that publish has succeeded; a refused publish leaves the agent archived and its problem is the answer. Activate it afterwards, deliberately.
          */
         post: operations["restore_agent_route_v1_agents__agent_id__restore_post"];
         delete?: never;
@@ -30734,6 +30734,8 @@ export interface components {
             automatic: boolean;
             /** Component */
             component: ("calls" | "dashboard" | "numbers" | "assistant") | null;
+            /** Engine Label */
+            engine_label?: string | null;
             /** Escalated At */
             escalated_at: string | null;
             /** Finding */

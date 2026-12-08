@@ -348,8 +348,9 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "unavailable.",
     ),
     "engine_platform_outage": _s(
-        "The voice platform is having an outage",
-        "Every client: lines are held and campaigns are paused until it recovers.",
+        "A voice engine is having an outage",
+        "Every client with agents on it: their lines are held and campaigns paused until it "
+        "recovers.",
     ),
     "healer_forward_not_cleared": _s(
         "A restored agent's calls are still forwarded",

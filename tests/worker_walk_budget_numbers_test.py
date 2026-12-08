@@ -212,7 +212,7 @@ async def test_a_cut_short_health_pass_skips_the_fleet_wide_judgments(
     outage_fleets: list[Any] = []
     judged: list[Any] = []
 
-    async def _outage(broken: set[uuid.UUID], tally: Any, *, fleet: Any = None) -> None:
+    async def _outage(broken: dict[str, set[uuid.UUID]], tally: Any, *, fleet: Any = None) -> None:
         outage_fleets.append(fleet)
 
     monkeypatch.setattr(healer, "alert", alerts)
