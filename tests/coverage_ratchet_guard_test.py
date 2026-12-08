@@ -1101,6 +1101,13 @@ class TestTheRecorderRecordsWhatHappened:
             capture_output=True,
             text=True,
             check=False,
+            # A sharded gate runs this test inside a shard: its coverage file and shard number
+            # would make the probe a shard of that run instead of a run of its own.
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("COVERAGE_FILE", "COVERAGE_PROCESS_START", "CALEVATE_RATCHET_SHARD")
+            },
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
 

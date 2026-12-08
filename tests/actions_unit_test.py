@@ -319,6 +319,13 @@ async def test_whatsapp_send_blocked_when_the_dispatch_gate_refuses(
 
 @pytest.mark.asyncio
 async def test_whatsapp_send_delivers_when_opted_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The provider's host is not looked up: the test proves the send, not DNS.
+    from apps.api.integrations import egress_guard
+
+    async def _public(host: str, port: int) -> tuple[str, ...]:
+        return ("142.250.183.10",)
+
+    monkeypatch.setattr(egress_guard, "resolve_addresses", _public)
     monkeypatch.setattr(execution, "resolve_credential", _fake_secret("KEY"))
     monkeypatch.setattr(whatsapp, "check_dispatch", _fake_allowed_dispatch())
     monkeypatch.setattr(whatsapp, "read_messaging_consent", _fake_consent(messageable=True))
@@ -347,6 +354,13 @@ async def test_whatsapp_send_delivers_when_opted_in(monkeypatch: pytest.MonkeyPa
 async def test_whatsapp_send_is_addressed_to_the_number_the_gate_cleared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The provider's host is not looked up: the test proves the send, not DNS.
+    from apps.api.integrations import egress_guard
+
+    async def _public(host: str, port: int) -> tuple[str, ...]:
+        return ("142.250.183.10",)
+
+    monkeypatch.setattr(egress_guard, "resolve_addresses", _public)
     """The gate and the consent read are asked about the NORMALIZED number, so the message
     must go to that number too, not to the raw string the model or engine supplied."""
     asked: list[str] = []

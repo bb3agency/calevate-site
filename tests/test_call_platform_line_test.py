@@ -44,7 +44,7 @@ def _bolna_holds(monkeypatch: pytest.MonkeyPatch, *, rented: bool | None) -> lis
 
 
 def _row(*, status: str = "in_progress", line: str | None = TRIAL) -> tuple[Any, ...]:
-    return (uuid.uuid4(), datetime.now(UTC), status, None, False, "bolna:e-1", False, line)
+    return (uuid.uuid4(), datetime.now(UTC), status, None, False, "bolna:e-1", None, line)
 
 
 async def test_a_call_from_the_trial_number_on_our_own_account_can_be_ended(

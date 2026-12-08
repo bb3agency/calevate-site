@@ -51,7 +51,7 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 | `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
 | `engine_own_key_not_used` | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
 | `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
-| `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops/vendor-deletions` | `processor-erasure.md` §3 |
+| `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops#vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then press Check now on the set-up page |
 | Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Where Bolna's call events come from** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
@@ -91,7 +91,7 @@ When the healer holds a broken agent's line and the client has a backup phone:
 
 Our own copies are erased by the ordinary job. For Bolna's copy the job emails support@bolna.ai the call
 ids (the part after `bolna:`) itself, once (`getting-help.md`, "General Support"). Watch the Reply-To
-mailbox for their answer and record it on `/admin/ops/vendor-deletions`. It is not done until they say so
+mailbox for their answer and record it on `/admin/ops#vendor-deletions`. It is not done until they say so
 in writing (`processor-erasure.md`).
 
 ## Prove the whole path without Bolna
