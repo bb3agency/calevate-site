@@ -200,7 +200,7 @@ async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
         realm="admin", user_id=admin_id, tenant_id=None, role="superadmin"
     )
 
-    class _ReadFailed(Exception):
+    class _ReadFailedError(Exception):
         pass
 
     try:
@@ -208,8 +208,8 @@ async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
             await auth_module.record_admin_tenant_read_as(
                 session, principal=principal, tenant_id=tenant_id, ip="203.0.113.9", route="t"
             )
-            raise _ReadFailed
-    except _ReadFailed:
+            raise _ReadFailedError
+    except _ReadFailedError:
         pass
     await auth_module.drain_read_markers()
     assert not await get_redis().exists(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
