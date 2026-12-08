@@ -5,7 +5,7 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 `bolna-findings/snapshots/2026-12-02/pages/docs/`, read on 2 Dec 2026. The adapter is
 `apps/api/engine/bolna.py`.
 
-**Two things to know before choosing it.**
+**Three things to know before choosing it.**
 
 - **Calls run on servers in the United States.** Connecting any key of ours sends a call there
   "regardless of other configuration settings" (`enterprise/indian-server-configuration.md`), and we
@@ -108,53 +108,54 @@ twice or never; in-call actions, opt-out and a hand-over; numbers; a campaign; a
 wallet and a lost answer; an agent changed on Bolna's screen; erasure and its emailed request; ending a
 connected test call.
 
-Only a real account can prove:
+Only a real account can prove, grouped as the first test calls meet them (account, call, numbers,
+our Plivo account, erasure, drift):
 
-- which storage address a recording redirects to, and how long its link lasts. The page says the
-  endpoint "returns" a link that expires in 24 hours (`changelog/may-2026.md`), not whether as a
-  redirect or in a body; we follow a redirect only;
-- whether the hosted version fills `{"$var": name}` in a tool's request, as its source does;
-- whether Bolna names our own keys in a call's cost the way its example does;
-- whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
-  that leg out;
-- whether a second number on one Exotel account maps to its own agent;
-- how long Bolna waits for a tool's answer before the agent goes on without it: no page says. A client's
-  own action is answered inside about eight seconds (two to read the live call, six for the action),
-  and a knowledge search inside about a second and a half;
-- that the account's phone number masking is off. With it on, `user_number` arrives as
-  `+919*******10` (`agnost.md`, "Phone number masking"); an in-call opt-out reads the phone
-  company's number first, but whether the caller lookup's `contact_number` and `telephony_data`
-  are masked too is not said, and a masked caller is a stranger to the lookup;
-- what a caller hears after switching language: each language's entry may carry its own
-  `system_prompt` and ours carry none, so the agent's own prompt (with its truthful answers)
-  should stay in force, but `customizations/multilingual-config-reference.md` does not say what an
-  entry without one runs on. Ask a test call a question in the second language, then whether it
-  is an AI;
-- whether `hangup_after_silence: 0` means "never", as Bolna's open source reads it. The reference
-  gives only a default of 10 seconds (`api-reference/agent/v2/create.md`, `ConversationConfig`),
-  and an agent with no silence limit set is sent 0. Stay silent on a test call for a minute;
-- whether `wallet` in `GET /user/me` is dollars, as the low-wallet alarm reads it: `user/info.md`
-  names no unit, and every cost on a call is in cents (`post-call/execution-payload.md`). Compare
-  it with the balance on Bolna's Account page;
-- whether `stopped` means a call that never rang: the status list says "Manually stopped via API"
-  (`api-reference/errors.md`) and the execution page "Call stopped mid-execution"
-  (`executions/get_execution.md`), so a stop is counted as prevented only from the stop route's own
-  answer;
-- on a SIP trunk, who answers a number we took off its agent: the trunk's
-  `default_inbound_agent_id`, when one is set on Bolna's screen (`trunks/assign_agent.md`). Leave
-  it empty on every trunk;
-- whether `telephony_data.provider_call_id` is filled while a call rings or talks, or only once it ends,
-  and whether on Plivo it is the call's `CallUUID` that "Hang Up a Call" takes (until then End call may
-  say "try again" for the whole call);
-- whether `hosted_telephony` is `false` on a call on a number of our own connected Plivo account;
-- what Plivo's `application` reads on a number Bolna answers on our account (an application, or a
-  Zentrunk trunk, which the hold leaves alone), whether pointing it back restores Bolna's answering, and
-  whether a publish (`/inbound/setup`) re-points the number by itself during a hold;
-- whether Plivo shows the caller's own number to the backup phone on a forwarded call, as its `<Dial>`
-  default says;
-- whether Bolna's support acts on an emailed deletion request naming execution ids, and answers in
-  writing;
-- whether Bolna fills in, or rewrites, any setting we send so that the drift check reports it every half
-  hour (`engine_agent_settings_repaired` naming the same agent each time).
+1. That the account's phone number masking is off. With it on, `user_number` arrives as
+   `+919*******10` (`agnost.md`, "Phone number masking"); an in-call opt-out reads the phone
+   company's number first, but whether the caller lookup's `contact_number` and `telephony_data`
+   are masked too is not said, and a masked caller is a stranger to the lookup.
+2. Whether `wallet` in `GET /user/me` is dollars, as the low-wallet alarm reads it: `user/info.md`
+   names no unit, and every cost on a call is in cents (`post-call/execution-payload.md`). Compare
+   it with the balance on Bolna's Account page.
+3. Whether Bolna names our own keys in a call's cost the way its example does.
+4. Whether the hosted version fills `{"$var": name}` in a tool's request, as its source does.
+5. How long Bolna waits for a tool's answer before the agent goes on without it: no page says. A client's
+   own action is answered inside about eight seconds (two to read the live call, six for the action),
+   and a knowledge search inside about a second and a half.
+6. What a caller hears after switching language: each language's entry may carry its own
+   `system_prompt` and ours carry none, so the agent's own prompt (with its truthful answers)
+   should stay in force, but `customizations/multilingual-config-reference.md` does not say what an
+   entry without one runs on. Ask a test call a question in the second language, then whether it
+   is an AI.
+7. Whether `hangup_after_silence: 0` means "never", as Bolna's open source reads it. The reference
+   gives only a default of 10 seconds (`api-reference/agent/v2/create.md`, `ConversationConfig`),
+   and an agent with no silence limit set is sent 0. Stay silent on a test call for a minute.
+8. Whether `completed` can come before a handed-over leg ends, and whether `conversation_duration` leaves
+   that leg out.
+9. Whether `stopped` means a call that never rang: the status list says "Manually stopped via API"
+   (`api-reference/errors.md`) and the execution page "Call stopped mid-execution"
+   (`executions/get_execution.md`), so a stop is counted as prevented only from the stop route's own
+   answer, and a call a recall finds already `stopped` is counted as unknown.
+10. Which storage address a recording redirects to, and how long its link lasts. The page says the
+    endpoint "returns" a link that expires in 24 hours (`changelog/may-2026.md`), not whether as a
+    redirect or in a body; we follow a redirect only.
+11. Whether a second number on one Exotel account maps to its own agent.
+12. On a SIP trunk, who answers a number we took off its agent: the trunk's
+    `default_inbound_agent_id`, when one is set on Bolna's screen (`trunks/assign_agent.md`). Leave
+    it empty on every trunk.
+13. Whether `hosted_telephony` is `false` on a call on a number of our own connected Plivo account.
+14. Whether `telephony_data.provider_call_id` is filled while a call rings or talks, or only once it ends,
+    and whether on Plivo it is the call's `CallUUID` that "Hang Up a Call" takes (until then End call may
+    say "try again" for the whole call).
+15. What Plivo's `application` reads on a number Bolna answers on our account (an application, or a
+    Zentrunk trunk, which the hold leaves alone), whether pointing it back restores Bolna's answering, and
+    whether a publish (`/inbound/setup`) re-points the number by itself during a hold.
+16. Whether Plivo shows the caller's own number to the backup phone on a forwarded call, as its `<Dial>`
+    default says.
+17. Whether Bolna's support acts on an emailed deletion request naming execution ids, and answers in
+    writing.
+18. Whether Bolna fills in, or rewrites, any setting we send so that the drift check reports it every half
+    hour (`engine_agent_settings_repaired` naming the same agent each time).
 
 Check each on the first test calls (`engine-switch.md`, Try one agent).

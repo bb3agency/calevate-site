@@ -15,7 +15,7 @@ shapes and our own stub servers.
 | Feature | ThinnestAI | Bolna | Own loop | Where |
 |---|---|---|---|---|
 | Test calls, free trial and paid, to the owner's phone | yes | yes | yes | `apps/api/agents/trial_calls.py` (there are no browser test calls on any engine) |
-| End a test call from the screen | yes | carrier | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`. On Bolna a waiting call is stopped by Bolna, and a ringing or connected one is ended by Plivo when it runs on a number of our own Plivo account (`apps/api/engine/bolna_line.py`). On a number Bolna rents, or on Exotel, which documents no way to end a call from outside, the button is not shown |
+| End a test call from the screen | yes | carrier | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`. On Bolna a waiting call is stopped by Bolna, and a ringing or connected one is ended by Plivo when it runs on a number of our own Plivo account, the shared trial number included (`apps/api/engine/bolna_line.py`). On a number Bolna rents, or on Exotel, which documents no way to end a call from outside, the button is not shown |
 | Test chat with an agent | yes | yes | yes | `apps/api/agents/own_stack_chat.py` on our own keys |
 | Voices, previews, speed, pronunciation | yes | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
 | Cloning a voice from our console | yes | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
